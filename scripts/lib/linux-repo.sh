@@ -3,7 +3,27 @@
 # publish-linux-repo.sh, so the computer that signs and the runner that uploads refuse the same things in the same words.
 # Each function fails through the caller's die.
 
-# The release's repository archive, with its unsigned metadata, as release-targets.json names it.
+# The app's Linux RIDs whose .deb and .rpm the one repository serves, as release-targets.json declares them.
+linux_repo_rids() { # linux_repo_rids <definition>
+  jq -r '.components.app.targets[] | select([.packages[]? | select(.kind == "deb")] | length > 0) | .rid' "$1" | tr -d '\r'
+}
+
+# A RID's architecture as apt and as rpm name it.
+linux_repo_arches() { # linux_repo_arches <rid>
+  case "$1" in
+    linux-x64) echo 'amd64 x86_64' ;;
+    linux-arm64) echo 'arm64 aarch64' ;;
+    *) die "no .deb or .rpm architecture for $1" ;;
+  esac
+}
+
+# Each architecture's apt indexes under <root>, relative to it, sorted.
+linux_repo_indexes() { # linux_repo_indexes <root>
+  (cd "$1" && find dists/stable/main -mindepth 2 -maxdepth 2 -path 'dists/stable/main/binary-*/Packages*' -type f | LC_ALL=C sort)
+}
+
+# The release's repository archive, with its unsigned metadata, as release-targets.json names it. One archive serves
+# every CPU's packages and keeps the linux-x64 name it has had since its first release.
 linux_repo_archive() { # linux_repo_archive <definition> <version>
   local name
   name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "repository") | .pattern' "$1" \
@@ -35,6 +55,7 @@ linux_repo_fetch() { # linux_repo_fetch <root> <definition> <version> <work>
 # Only forward: the live Packages names an earlier version, or there is none yet. With "same", the version the live
 # Packages names may be this one, so a publication that stopped part way can run again; no older one is ever accepted,
 # since older metadata keeps its valid signature for good. Only a 404 means there is none; any other failure is no answer.
+# amd64's Packages is read for the live version, since every release carries amd64 and each index names the same one.
 linux_repo_require_forward() { # linux_repo_require_forward <origin> <version> <work> <later|same>
   local status live
   status="$(curl -sS -H 'Cache-Control: no-cache' -o "$3/live-Packages" -w '%{http_code}' "$1/dists/stable/main/binary-amd64/Packages")" \
@@ -64,12 +85,16 @@ linux_repo_verify_signatures() { # linux_repo_verify_signatures <public-key> <wo
   rm -f "$keyring" "$2/inrelease-text"
 }
 
-# apt's Release over dists/stable's indexes, with the fields keypaste's repository has always carried, dated now.
+# apt's Release over dists/stable's indexes, with the fields keypaste's repository has always carried, dated now, naming
+# the architectures it holds indexes for.
 linux_repo_write_release() { # linux_repo_write_release <dists/stable folder>
+  local architectures
+  architectures="$(find "$1/main" -mindepth 1 -maxdepth 1 -type d -name 'binary-*' | sed 's|.*/binary-||' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+  [ -n "$architectures" ] || die "$1 holds no binary-<arch> indexes"
   apt-ftparchive \
     -o APT::FTPArchive::Release::Origin=keypaste -o APT::FTPArchive::Release::Label=keypaste \
     -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
-    -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
+    -o APT::FTPArchive::Release::Architectures="$architectures" -o APT::FTPArchive::Release::Components=main \
     release "$1" > "$1.Release"
   mv "$1.Release" "$1/Release"
 }
@@ -97,7 +122,8 @@ linux_repo_require_back_to() { # linux_repo_require_back_to <origin> <definition
 # are never the old ones replayed: the same Packages, the same packages in primary.xml, a later Release date.
 linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
   local index was now
-  for index in dists/stable/main/binary-amd64/Packages dists/stable/main/binary-amd64/Packages.gz keypaste.sources keypaste.repo; do
+  [ "$(linux_repo_indexes "$1")" = "$(linux_repo_indexes "$2")" ] || die "the rebuilt metadata holds other architectures' indexes than the published one"
+  for index in $(linux_repo_indexes "$1") keypaste.sources keypaste.repo; do
     cmp -s "$1/$index" "$2/$index" || die "the rebuilt $index is not the published one"
   done
   linux_repo_rpm_checksums "$1" > "$2/published-rpms"

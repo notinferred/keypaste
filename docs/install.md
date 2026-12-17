@@ -48,7 +48,7 @@ brew install notinferred/keypaste/keypaste
 
 ### Ubuntu and Debian
 
-On x64 Ubuntu 24.04 or later and Debian 13 or later, keypaste's apt repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date. The repository is signed with keypaste's repository key. Download the key and show its fingerprint. If `gpg` is missing, run `sudo apt install gpg` first.
+On x64 Ubuntu 24.04 or later and Debian 13 or later, and from 1.1.0 on arm64, keypaste's apt repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date. The repository is signed with keypaste's repository key. Download the key and show its fingerprint. If `gpg` is missing, run `sudo apt install gpg` first.
 
 ```sh
 curl -fsSLO https://dl.keypaste.com/keypaste.gpg
@@ -68,7 +68,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-ubuntu-o
 
 ### Fedora
 
-On x64 Fedora releases that Fedora still supports, keypaste's dnf repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date:
+On x64 Fedora releases that Fedora still supports, and from 1.1.0 on arm64, keypaste's dnf repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date:
 
 ```sh
 sudo curl -fsSLo /etc/yum.repos.d/keypaste.repo https://dl.keypaste.com/keypaste.repo
