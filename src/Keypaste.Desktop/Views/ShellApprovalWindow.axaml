@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A claim card for a shell's load, Deny or Allow in this terminal. The folder and names sit in a block of fixed height that

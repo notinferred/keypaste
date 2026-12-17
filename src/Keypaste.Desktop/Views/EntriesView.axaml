@@ -20,7 +20,7 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="4,0" />
     </Style>
-    <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/ItemSheet.axaml" />
     <!-- A plain value that takes lines, an Access or an Address, wraps level as notes do. -->
     <Style Selector="SelectableTextBlock.value.lines">
       <Setter Property="TextWrapping" Value="Wrap" />

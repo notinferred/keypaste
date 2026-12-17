@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
     <!-- As 142 draws it: each outcome under a quiet label, its rows split by hairlines with no box round them. -->
     <Style Selector="StackPanel.moved-group > TextBlock.moved-label">
       <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

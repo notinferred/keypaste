@@ -19,7 +19,7 @@
                     WindowStartupLocation="Manual">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
     <Style Selector="Border.unlock-card">
       <Setter Property="Background" Value="{DynamicResource KpSurface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />

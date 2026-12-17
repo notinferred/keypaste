@@ -18,7 +18,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A value an agent hands over: the question first, the value masked with Reveal so the person can check it is the one they expect,

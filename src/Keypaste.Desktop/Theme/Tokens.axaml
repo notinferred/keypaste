@@ -62,6 +62,10 @@
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
+      <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
+      <BoxShadows x:Key="KpShadowPromptInactive">0 8 24 0 #59000000</BoxShadows>
+      <BoxShadows x:Key="KpShadowClaim">0 22 60 0 #73000000</BoxShadows>
+      <BoxShadows x:Key="KpShadowClaimInactive">0 8 24 0 #40000000</BoxShadows>
 
       <!-- The parts' own colours. -->
       <SolidColorBrush x:Key="KpSwitchOff" Color="{StaticResource KpWhiteA12}" />
