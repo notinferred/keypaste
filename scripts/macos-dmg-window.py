@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKGROUND = ROOT / "packaging" / "macos" / "dmg-background.tiff"
 # Where build-macos-dmg.sh puts the background on the volume; a dot keeps it out of Finder's window.
 BACKGROUND_ON_VOLUME = ".background/background.tiff"
-# Lucide's icons, ISC-licensed (third_party/lucide/UPSTREAM.md), which the app draws its own icons from.
-LUCIDE = ROOT / "third_party" / "lucide" / "icons"
+# The notinferred icons library's interface drawings (third_party/notinferred-icons/UPSTREAM.md), which the app draws its icons from.
+ICONS = ROOT / "third_party" / "notinferred-icons" / "interface"
 
 WIDTH, HEIGHT = 600, 380
 ICON_SIZE = 128
@@ -46,13 +46,13 @@ ARROW = "#86868B"
 FONT = "/System/Library/Fonts/HelveticaNeue.ttc"
 
 
-def lucide_polylines(name):
-    """The icon's paths as polylines on Lucide's 24-unit grid; Lucide's arrows use only M, L, H and V."""
+def icon_polylines(name):
+    """The icon's paths as polylines on the library's 24-unit grid; its arrows use only M, L, H and V."""
     import re
     import xml.etree.ElementTree as ET
 
     lines = []
-    for path in ET.parse(LUCIDE / f"{name}.svg").getroot().iter("{http://www.w3.org/2000/svg}path"):
+    for path in ET.parse(ICONS / f"{name}.svg").getroot().iter("{http://www.w3.org/2000/svg}path"):
         tokens = re.findall(r"[MmLlHhVv]|-?[0-9.]+", path.get("d"))
         x = y = 0.0
         command, index = None, 0
@@ -86,13 +86,13 @@ def render(scale):
     image = Image.new("RGB", (WIDTH * pixels, HEIGHT * pixels), SURFACE)
     draw = ImageDraw.Draw(image)
 
-    # Lucide's arrow-right, its 24-unit grid scaled uniformly to ARROW_BOX and centred between the icons; its 2-unit
+    # The library's arrow-right, its 24-unit grid scaled uniformly to ARROW_BOX and centred between the icons; its 1.6-unit
     # stroke, round caps and round joins scale with it.
     unit = ARROW_BOX / 24 * pixels
     left = ((APP[0] + APPLICATIONS[0]) / 2 - ARROW_BOX / 2) * pixels
     top = (APP[1] - ARROW_BOX / 2) * pixels
-    radius = unit
-    for line in lucide_polylines("arrow-right"):
+    radius = 0.8 * unit
+    for line in icon_polylines("arrow-right"):
         points = [(left + x * unit, top + y * unit) for x, y in line]
         draw.line(points, fill=ARROW, width=round(2 * radius))
         for px, py in points:

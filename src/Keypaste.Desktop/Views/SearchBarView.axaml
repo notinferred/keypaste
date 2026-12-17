@@ -234,7 +234,7 @@
                   ToolTip.Tip="{Binding ScopeName}">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <TextBlock Name="ScopeLabel" Classes="label" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" IsVisible="{Binding HasScopeChoice}" />
+              <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" IsVisible="{Binding HasScopeChoice}" />
             </StackPanel>
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}">

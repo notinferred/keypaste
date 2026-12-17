@@ -961,7 +961,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private static readonly NewItemFieldOption[] _allOptions =
     [
         new(NewItemField.Username, "Username", "user"),
-        new(NewItemField.Password, "Password", "key-round"),
+        new(NewItemField.Password, "Password", "key"),
         new(NewItemField.Url, "Website", "link"),
         new(NewItemField.OneTimeCode, "One-time code", "clock"),
         new(NewItemField.Notes, "Notes", "file-text"),

@@ -1,6 +1,6 @@
 # Third-party notices
 
-keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Inter, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
+keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Inter, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, the notinferred icons library's interface icons, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
 
 ## KeePassLib
 
@@ -94,11 +94,15 @@ Copyright 2022 The Fragment-Mono Project Authors (https://github.com/weiweihuang
 
 The Regular face is kept unmodified beside `scripts/demo/render-gif.py`, which draws the demo's terminal in it; no shipped binary carries it. The font remains under the OFL.
 
+## notinferred icons
+
+The [notinferred icons library](https://github.com/notinferred/icons)'s interface drawings are original work licensed under the GNU Affero General Public License version 3 only; the full text is in `third_party/notinferred-icons/LICENSE`, and [UPSTREAM.md](third_party/notinferred-icons/UPSTREAM.md) records the commit.
+
+The interface family is vendored as SVG at `third_party/notinferred-icons/`. [icons-to-axaml.py](scripts/icons-to-axaml.py) converts the ones the desktop app uses into path geometry in `src/Keypaste.Desktop/Theme/Icons.axaml`, and [macos-dmg-window.py](scripts/macos-dmg-window.py) draws the disk image window's arrow from one. The shapes are not otherwise modified.
+
 ## Lucide
 
-Copyright (c) Lucide Contributors 2022; portions copyright (c) Cole Bemis 2013-2022 as part of Feather (MIT). Licensed under the ISC License; the full text is in `third_party/lucide/LICENSE`, and [UPSTREAM.md](third_party/lucide/UPSTREAM.md) records the release.
-
-The icons are vendored as SVG at `third_party/lucide/icons/`. [lucide-to-axaml.py](scripts/lucide-to-axaml.py) converts the ones the desktop app uses into path geometry in `src/Keypaste.Desktop/Theme/Icons.axaml`, which the app strokes at its own width; the browser extension inlines the ones it uses as SVG. The shapes are not otherwise modified.
+Copyright (c) Lucide Contributors 2022; portions copyright (c) Cole Bemis 2013-2022 as part of Feather (MIT). Licensed under the ISC License. The browser extension inlines the Lucide icons it uses as SVG and carries the licence's full text on its options page.
 
 ## Simple Icons
 

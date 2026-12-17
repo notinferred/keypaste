@@ -5,7 +5,7 @@ namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>One row of a place's list, such as a Settings section or Security's Shared links, whose words are read each time for the language in force.</summary>
 /// <param name="name">The list's words for it.</param>
-/// <param name="icon">The Lucide icon its row and its pane's tile draw.</param>
+/// <param name="icon">The interface icon its row and its pane's tile draw.</param>
 /// <param name="screen">The screen that shows it: the place itself, or a screen of its own drawn in the same frame.</param>
 /// <param name="automationId">Its row's automation id, which no language changes.</param>
 /// <param name="startsGroup">Whether a hairline sets it apart from the rows above it.</param>

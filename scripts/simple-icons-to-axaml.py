@@ -32,9 +32,9 @@ proton railway reddit redis render resend revolut sentry shopify signal spotify 
 telegram terraform tiktok trello twitch uber venmo vercel vultr whatsapp wise wordpress x youtube zapier zoom
 """.split()
 
-_spec = importlib.util.spec_from_file_location("lucide", ROOT / "scripts" / "lucide-to-axaml.py")
-_lucide = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_lucide)
+_spec = importlib.util.spec_from_file_location("icons", ROOT / "scripts" / "icons-to-axaml.py")
+_icons = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_icons)
 
 
 def vendor(package):
@@ -67,7 +67,7 @@ def geometry(slug):
     paths = [child for child in svg if child.tag.split("}")[-1] == "path"]
     if len(paths) != 1:
         raise SystemExit(f"{slug}.svg holds {len(paths)} paths, not one")
-    return "F1 " + _lucide.path_tokens(paths[0].attrib["d"])
+    return "F1 " + _icons.path_tokens(paths[0].attrib["d"])
 
 
 def main():

@@ -156,7 +156,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>A recent search can be forgotten and an item's password copied, by a button at the row's end.</summary>
     internal bool HasAction => Kind is SuggestionKind.Recent or SuggestionKind.Item;
 
-    internal string ActionIcon => Kind == SuggestionKind.Recent ? "x" : "key-round";
+    internal string ActionIcon => Kind == SuggestionKind.Recent ? "x" : "key";
 
     internal string ActionLabel => Kind == SuggestionKind.Recent ? Strings.RemoveFromRecentSearches
         : _handsBack ? UseText.CopyWithKeys(ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
