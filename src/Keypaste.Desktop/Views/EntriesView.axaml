@@ -621,10 +621,9 @@
             <!-- All kinds: narrows the list to one kind of item, inside whatever place it shows. -->
             <!-- The design's kinds row: 36 high, its words in the body size. -->
             <Button x:Name="KindMenu"
-                    Classes="ghost"
+                    Classes="ghost size-13"
                     HorizontalAlignment="Left"
                     Height="36"
-                    FontSize="{DynamicResource KpFontSizeBody}"
                     Padding="0,0,8,0"
                     AutomationProperties.Name="{x:Static res:Strings.AllKinds}"
                     AutomationProperties.HelpText="{Binding KindTitle}">

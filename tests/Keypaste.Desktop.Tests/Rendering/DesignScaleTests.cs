@@ -16,7 +16,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed partial class DesignScaleTests
 {
     // 18, 22, 30, 36 and 84 are the design's item header, section gap, item pane and sheet offsets, and 60 its shadow's blur, the room a menu keeps for it.
-    private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
+    // 1 between the sidebar's rows, 5 round a field's 28 cell in its 38 row and 7 between a button's icon and its words, as the design's source sets them.
+    private static readonly HashSet<double> _spacing = [0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
     // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
     private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
     // 12 is a chevron's, as the design sizes a chevron.
