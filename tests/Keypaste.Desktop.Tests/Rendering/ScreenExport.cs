@@ -91,6 +91,7 @@ public sealed class ScreenExport
             FieldScreensExport.DrawFieldRows(frames);
             await RuleScreensExport.Draw(frames);
             ImportScreensExport.Draw(frames);
+            ScreenDrawing.DrawDesignSample(frames);
 
             var missing = DesignShots.Frames.Select(shot => (Name: shot.Key, Frame: shot.Value))
                 .Concat(DesignShots.Undrawn.Select(window => (Name: window.Key, window.Value.Frame)))
