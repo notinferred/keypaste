@@ -106,7 +106,8 @@
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
   </Style>
 
   <!-- An item's title is words, so sans: in its pane at heading size, in a list at row size.
