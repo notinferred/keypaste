@@ -21,12 +21,12 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
             <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Location}">
-              <ctl:KpIcon Icon="file" Size="{DynamicResource KpIconSize}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="mono primary" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="fw-note size-12-5" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

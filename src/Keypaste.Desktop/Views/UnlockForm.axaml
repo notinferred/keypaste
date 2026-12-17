@@ -27,9 +27,9 @@
         <TextBlock Name="OpenHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
         <Border Name="ChosenFile" Classes="fw-box fw-section fw-chosen">
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <ctl:KpIcon Icon="file" Size="{DynamicResource KpIconSize}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+            <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding SelectedName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedLocation}" />
+              <TextBlock Classes="mono primary" Text="{Binding SelectedName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedLocation}" />
               <TextBlock Classes="fw-note size-12-5" Text="{Binding SelectedFolder}" TextWrapping="NoWrap" TextTrimming="PrefixCharacterEllipsis" />
             </StackPanel>
             <Button Name="ChangeFile" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.ChangeEllipsis}" Command="{Binding BrowseCommand}" VerticalAlignment="Center" />
@@ -175,7 +175,7 @@
 
         <!-- Opening a KeePass file's one reassurance line: the file stays KeePass. -->
         <Grid Classes="fw-reassure" ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsOpenFile}">
-          <ctl:KpIcon Icon="check" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+          <ctl:KpIcon Classes="muted" Icon="check" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="fw-sub size-13" Text="{x:Static res:Strings.KeypasteKeepsYourFileAsKeePass}" />
         </Grid>
 
@@ -235,7 +235,7 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.SavedIn}" />
       <Border Classes="fw-row">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Name="SavedIn" Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding SavedIn}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Name="SavedIn" Classes="mono primary" Text="{Binding SavedIn}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
           <Button Name="ChangeLocation" Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.ChangeEllipsis}" Command="{Binding ChangeLocationCommand}" />
         </Grid>
       </Border>
