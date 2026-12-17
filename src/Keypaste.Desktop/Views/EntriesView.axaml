@@ -207,7 +207,7 @@
       <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" Label="{Binding DisplayName}"
                     ctl:EditInPlace.IsEditor="True" ctl:FormKeys.Confirm="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.KeepCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.RestoreCommand, FallbackValue={x:Null}}">
         <StackPanel>
-          <ctl:FieldCell Classes="in-place" Classes.error="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.HasEditProblem, FallbackValue=False}" IsEnabled="{Binding IsWritable}">
+          <ctl:FieldCell Classes="in-place" HasError="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.HasEditProblem, FallbackValue=False}" IsEnabled="{Binding IsWritable}">
             <Panel>
               <TextBox x:Name="TemplateFieldText"
                        Classes="bare"
@@ -267,7 +267,7 @@
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <StackPanel>
-          <ctl:FieldCell Classes="in-place" Classes.error="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.HasEditProblem, FallbackValue=False}" IsEnabled="{Binding IsWritable}">
+          <ctl:FieldCell Classes="in-place" HasError="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).Detail.HasEditProblem, FallbackValue=False}" IsEnabled="{Binding IsWritable}">
             <!-- The value keeps two thirds of a narrow cell to be typed in; the chip takes the rest, up to its own width, its words cut. -->
             <Grid ColumnSpacing="6">
               <Grid.ColumnDefinitions>
@@ -803,7 +803,7 @@
                               ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="title">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
-                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" Classes.error="{Binding HasTitleProblem}" Height="28" IsVisible="{Binding IsEditingTitle}"
+                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" HasError="{Binding HasTitleProblem}" Height="28" IsVisible="{Binding IsEditingTitle}"
                                      ctl:EditInPlace.IsEditor="{Binding IsEditingTitle}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                         <TextBox x:Name="DraftTitle" Classes="bare item-title" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
@@ -1042,7 +1042,7 @@
                             <ctl:FieldCell IsVisible="{Binding ShowsAddUsername}">
                               <TextBlock x:Name="NoUsername" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.UsernameOrEmail}" />
                             </ctl:FieldCell>
-                            <ctl:FieldCell x:Name="UsernameEditor" Classes="in-place" Classes.error="{Binding HasEditProblem}" IsVisible="{Binding IsEditingUsername}"
+                            <ctl:FieldCell x:Name="UsernameEditor" Classes="in-place" HasError="{Binding HasEditProblem}" IsVisible="{Binding IsEditingUsername}"
                                            ctl:EditInPlace.IsEditor="{Binding IsEditingUsername}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                               <ctl:UsernameBox x:Name="DraftUsername"
                                                Classes="bare"
@@ -1081,7 +1081,7 @@
                               <TextBlock x:Name="NoPassword" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.TypeOrGenerateOne}" />
                             </ctl:FieldCell>
                             <StackPanel IsVisible="{Binding IsEditingPassword}">
-                              <ctl:FieldCell x:Name="PasswordEditor" Classes="in-place" Classes.error="{Binding HasEditProblem}"
+                              <ctl:FieldCell x:Name="PasswordEditor" Classes="in-place" HasError="{Binding HasEditProblem}"
                                              ctl:EditInPlace.IsEditor="{Binding IsEditingPassword}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                                 <ctl:SecretEditor x:Name="ReplacementPassword"
                                                   Classes="in-place"
@@ -1167,7 +1167,7 @@
                             <ctl:FieldCell IsVisible="{Binding ShowsAddUrl}">
                               <TextBlock x:Name="NoUrl" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.ExampleWebAddress}" />
                             </ctl:FieldCell>
-                            <ctl:FieldCell x:Name="UrlEditor" Classes="in-place" Classes.error="{Binding HasEditProblem}" IsVisible="{Binding IsEditingUrl}"
+                            <ctl:FieldCell x:Name="UrlEditor" Classes="in-place" HasError="{Binding HasEditProblem}" IsVisible="{Binding IsEditingUrl}"
                                            ctl:EditInPlace.IsEditor="{Binding IsEditingUrl}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                               <TextBox x:Name="DraftUrl" Classes="bare" Text="{Binding DraftUrl}" PlaceholderText="https://" AutomationProperties.Name="{x:Static res:Strings.URL}" />
                             </ctl:FieldCell>
@@ -1196,7 +1196,7 @@
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="notes">
                           <StackPanel>
                           <!-- Lines are typed in a box of a fixed height that scrolls, so the rows under it never move while the notes are edited. -->
-                          <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" Classes.error="{Binding HasEditProblem}" IsVisible="{Binding IsEditingNotes}"
+                          <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" HasError="{Binding HasEditProblem}" IsVisible="{Binding IsEditingNotes}"
                                          ctl:EditInPlace.IsEditor="{Binding IsEditingNotes}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                             <TextBox x:Name="DraftNotes" Classes="bare lines" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" Height="96" VerticalContentAlignment="Top" />
                           </ctl:FieldCell>

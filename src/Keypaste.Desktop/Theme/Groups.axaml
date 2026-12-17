@@ -226,7 +226,7 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
-  <Style Selector="ctl|FieldCell.in-place.error /template/ Border#Cell">
+  <Style Selector="ctl|FieldCell.in-place:error /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">

@@ -30,9 +30,29 @@ internal class FieldCell : ContentControl
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldCell, object?>(nameof(Actions));
 
+    /// <summary>Whether the value in the cell was refused, such as a keep the vault would not take; the cell shows it as <c>:error</c>.</summary>
+    internal static readonly StyledProperty<bool> HasErrorProperty =
+        AvaloniaProperty.Register<FieldCell, bool>(nameof(HasError));
+
     internal object? Actions
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    internal bool HasError
+    {
+        get => GetValue(HasErrorProperty);
+        set => SetValue(HasErrorProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == HasErrorProperty)
+        {
+            PseudoClasses.Set(":error", change.GetNewValue<bool>());
+        }
     }
 }
