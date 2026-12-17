@@ -153,6 +153,7 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
     <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LetterSpacing" Value="-0.4" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <!-- A key beside a hover button's word, such as ⌘R or ↵, dim and small. -->
