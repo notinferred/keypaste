@@ -5,6 +5,8 @@
   <!--
     Every value of keypaste's design system, each once, by its design name: colours, type, sizes, spacing, radii and
     effects, and the values of the parts built from them. Views read these keys and hold no literal of their own.
+    A colour names what it is for and reads its raw value from the palette in Primitives.axaml; a shadow writes its colour
+    here, since a BoxShadows value is parsed from text and can't read a resource.
 
     The app is dark only.
 
@@ -18,39 +20,39 @@
 
     <ResourceDictionary x:Key="Dark">
       <!-- Colour. -->
-      <SolidColorBrush x:Key="KpPage" Color="#05080F" />
-      <SolidColorBrush x:Key="KpWindow" Color="#03060C" />
-      <SolidColorBrush x:Key="KpInk" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="KpText2" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="KpMuted" Color="#8A96A8" />
-      <SolidColorBrush x:Key="KpDim" Color="#5D6878" />
-      <SolidColorBrush x:Key="KpAccent" Color="#4B93FF" />
-      <SolidColorBrush x:Key="KpAccentText" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="KpAgent" Color="#B2A4FE" />
-      <SolidColorBrush x:Key="KpDanger" Color="#FF9B9B" />
-      <SolidColorBrush x:Key="KpSuccess" Color="#9FD8B0" />
-      <SolidColorBrush x:Key="KpWarn" Color="#E8C37A" />
-      <SolidColorBrush x:Key="KpSurface" Color="#0B111C" />
-      <SolidColorBrush x:Key="KpLine" Color="#12FFFFFF" />
-      <SolidColorBrush x:Key="KpSel" Color="#244B93FF" />
-      <SolidColorBrush x:Key="KpFillControl" Color="#0DFFFFFF" />
-      <SolidColorBrush x:Key="KpFillHover" Color="#09FFFFFF" />
-      <SolidColorBrush x:Key="KpFillTable" Color="#06FFFFFF" />
-      <SolidColorBrush x:Key="KpAgentTint" Color="#0DB2A4FE" />
-      <SolidColorBrush x:Key="KpAgentTintStrong" Color="#24B2A4FE" />
-      <SolidColorBrush x:Key="KpAgentLine" Color="#38B2A4FE" />
-      <SolidColorBrush x:Key="KpDangerTint" Color="#1FFF7878" />
-      <SolidColorBrush x:Key="KpWarnTint" Color="#12E8C37A" />
-      <SolidColorBrush x:Key="KpWarnLine" Color="#4DE8C37A" />
-      <SolidColorBrush x:Key="KpPaneSide" Color="#EB04070D" />
-      <SolidColorBrush x:Key="KpPaneList" Color="#CC060A12" />
-      <SolidColorBrush x:Key="KpPaneItem" Color="#61050911" />
-      <SolidColorBrush x:Key="KpRingSurface" Color="#17FFFFFF" />
-      <SolidColorBrush x:Key="KpScrim" Color="#8C020408" />
+      <SolidColorBrush x:Key="KpPage" Color="{StaticResource KpNight39}" />
+      <SolidColorBrush x:Key="KpWindow" Color="{StaticResource KpNight29}" />
+      <SolidColorBrush x:Key="KpInk" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="KpText2" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="KpMuted" Color="{StaticResource KpSlate60}" />
+      <SolidColorBrush x:Key="KpDim" Color="{StaticResource KpSlate42}" />
+      <SolidColorBrush x:Key="KpAccent" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="KpAccentText" Color="{StaticResource KpBlue78}" />
+      <SolidColorBrush x:Key="KpAgent" Color="{StaticResource KpViolet82}" />
+      <SolidColorBrush x:Key="KpDanger" Color="{StaticResource KpRed80}" />
+      <SolidColorBrush x:Key="KpSuccess" Color="{StaticResource KpGreen74}" />
+      <SolidColorBrush x:Key="KpWarn" Color="{StaticResource KpAmber69}" />
+      <SolidColorBrush x:Key="KpSurface" Color="{StaticResource KpNight76}" />
+      <SolidColorBrush x:Key="KpLine" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="KpSel" Color="{StaticResource KpBlue65A14}" />
+      <SolidColorBrush x:Key="KpFillControl" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="KpFillHover" Color="{StaticResource KpWhiteA4}" />
+      <SolidColorBrush x:Key="KpFillTable" Color="{StaticResource KpWhiteA2}" />
+      <SolidColorBrush x:Key="KpAgentTint" Color="{StaticResource KpViolet82A5}" />
+      <SolidColorBrush x:Key="KpAgentTintStrong" Color="{StaticResource KpViolet82A14}" />
+      <SolidColorBrush x:Key="KpAgentLine" Color="{StaticResource KpViolet82A22}" />
+      <SolidColorBrush x:Key="KpDangerTint" Color="{StaticResource KpRed74A12}" />
+      <SolidColorBrush x:Key="KpWarnTint" Color="{StaticResource KpAmber69A7}" />
+      <SolidColorBrush x:Key="KpWarnLine" Color="{StaticResource KpAmber69A30}" />
+      <SolidColorBrush x:Key="KpPaneSide" Color="{StaticResource KpNight33A92}" />
+      <SolidColorBrush x:Key="KpPaneList" Color="{StaticResource KpNight47A80}" />
+      <SolidColorBrush x:Key="KpPaneItem" Color="{StaticResource KpNight43A38}" />
+      <SolidColorBrush x:Key="KpRingSurface" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="KpScrim" Color="{StaticResource KpNight20A55}" />
       <!-- The mark's ink on the dark window: the brand's light ink. -->
-      <SolidColorBrush x:Key="KpMarkInk" Color="#F2F2F0" />
+      <SolidColorBrush x:Key="KpMarkInk" Color="{StaticResource KpPaper95}" />
       <!-- Text and icons on an accent fill: the primary button's white. -->
-      <SolidColorBrush x:Key="KpOnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="KpOnAccent" Color="{StaticResource KpWhite}" />
 
       <!-- Effect. -->
       <!-- line as a field's underline: Avalonia draws no BoxShadow on a Border whose sides differ in thickness, so an underlined field draws its hairline as edit-line's rest. -->
@@ -62,44 +64,44 @@
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
 
       <!-- The parts' own colours. -->
-      <SolidColorBrush x:Key="KpSwitchOff" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="KpTimerAgent" Color="#99B2A4FE" />
-      <SolidColorBrush x:Key="KpTimerPlain" Color="#808A96A8" />
-      <SolidColorBrush x:Key="KpProgressTrack" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="KpSpinnerRing" Color="#24FFFFFF" />
-      <SolidColorBrush x:Key="KpSkeleton" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="KpCheckboxRing" Color="#40FFFFFF" />
-      <SolidColorBrush x:Key="KpSuccessTint" Color="#1F9FD8B0" />
+      <SolidColorBrush x:Key="KpSwitchOff" Color="{StaticResource KpWhiteA12}" />
+      <SolidColorBrush x:Key="KpTimerAgent" Color="{StaticResource KpViolet82A60}" />
+      <SolidColorBrush x:Key="KpTimerPlain" Color="{StaticResource KpSlate60A50}" />
+      <SolidColorBrush x:Key="KpProgressTrack" Color="{StaticResource KpWhiteA8}" />
+      <SolidColorBrush x:Key="KpSpinnerRing" Color="{StaticResource KpWhiteA14}" />
+      <SolidColorBrush x:Key="KpSkeleton" Color="{StaticResource KpWhiteA6}" />
+      <SolidColorBrush x:Key="KpCheckboxRing" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="KpSuccessTint" Color="{StaticResource KpGreen74A12}" />
       <!-- Projects. -->
-      <SolidColorBrush x:Key="KpCommandChip" Color="#59000000" />
-      <SolidColorBrush x:Key="KpDropDim" Color="#D103060C" />
-      <SolidColorBrush x:Key="KpDropTarget" Color="#E60B111C" />
-      <SolidColorBrush x:Key="KpDropTargetLine" Color="#8C4B93FF" />
-      <SolidColorBrush x:Key="KpSettingWordLine" Color="#59FFFFFF" />
-      <SolidColorBrush x:Key="KpShareOptionRing" Color="#804B93FF" />
-      <SolidColorBrush x:Key="KpShareOptionFill" Color="#0F4B93FF" />
+      <SolidColorBrush x:Key="KpCommandChip" Color="{StaticResource KpBlackA35}" />
+      <SolidColorBrush x:Key="KpDropDim" Color="{StaticResource KpNight29A82}" />
+      <SolidColorBrush x:Key="KpDropTarget" Color="{StaticResource KpNight76A90}" />
+      <SolidColorBrush x:Key="KpDropTargetLine" Color="{StaticResource KpBlue65A55}" />
+      <SolidColorBrush x:Key="KpSettingWordLine" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="KpShareOptionRing" Color="{StaticResource KpBlue65A50}" />
+      <SolidColorBrush x:Key="KpShareOptionFill" Color="{StaticResource KpBlue65A6}" />
 
       <!-- Today's parts. -->
-      <SolidColorBrush x:Key="KpBgPanel" Color="#06FFFFFF" />
-      <SolidColorBrush x:Key="KpBgActiveHover" Color="#334B93FF" />
-      <SolidColorBrush x:Key="KpBgRaised" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#0DFFFFFF" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="#12FFFFFF" />
-      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#0DFFFFFF" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#17FFFFFF" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#24FFFFFF" />
-      <SolidColorBrush x:Key="KpBorderControl" Color="#40FFFFFF" />
+      <SolidColorBrush x:Key="KpBgPanel" Color="{StaticResource KpWhiteA2}" />
+      <SolidColorBrush x:Key="KpBgActiveHover" Color="{StaticResource KpBlue65A20}" />
+      <SolidColorBrush x:Key="KpBgRaised" Color="{StaticResource KpWhiteA12}" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="KpBgSearchFocused" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="KpBorderStrong" Color="{StaticResource KpWhiteA14}" />
+      <SolidColorBrush x:Key="KpBorderControl" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpMatch" Color="Transparent" />
-      <SolidColorBrush x:Key="KpOnMatch" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="KpInfo" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#E8C37A" />
-      <SolidColorBrush x:Key="KpAccentHover" Color="#4488F0" />
-      <SolidColorBrush x:Key="KpAccentPress" Color="#3D7AD9" />
-      <SolidColorBrush x:Key="KpAccentHalo" Color="#408FB8FF" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="{StaticResource KpBlue78}" />
+      <SolidColorBrush x:Key="KpInfo" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="{StaticResource KpBlue78}" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="{StaticResource KpAmber69}" />
+      <SolidColorBrush x:Key="KpAccentHover" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="KpAccentPress" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="KpAccentHalo" Color="{StaticResource KpBlue78A25}" />
       <BoxShadows x:Key="KpWaitingHalo">0 0 0 3 #408FB8FF</BoxShadows>
-      <SolidColorBrush x:Key="KpDangerTintHover" Color="#2EFF7878" />
-      <SolidColorBrush x:Key="KpDangerTintPressed" Color="#3DFF7878" />
+      <SolidColorBrush x:Key="KpDangerTintHover" Color="{StaticResource KpRed74A18}" />
+      <SolidColorBrush x:Key="KpDangerTintPressed" Color="{StaticResource KpRed74A24}" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
@@ -239,14 +241,14 @@
   <Thickness x:Key="KpFieldPadding">12,0</Thickness>
 
   <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
-  <SolidColorBrush x:Key="KpMonogram1" Color="#3A7BD5" />
-  <SolidColorBrush x:Key="KpMonogram2" Color="#2F9E6E" />
-  <SolidColorBrush x:Key="KpMonogram3" Color="#C2410C" />
-  <SolidColorBrush x:Key="KpMonogram4" Color="#7C4DCC" />
-  <SolidColorBrush x:Key="KpMonogram5" Color="#B4235A" />
-  <SolidColorBrush x:Key="KpMonogram6" Color="#5B6472" />
-  <SolidColorBrush x:Key="KpMonogram7" Color="#0E7490" />
-  <SolidColorBrush x:Key="KpOnMonogram" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="KpMonogram1" Color="{StaticResource KpBlue53}" />
+  <SolidColorBrush x:Key="KpMonogram2" Color="{StaticResource KpGreen40}" />
+  <SolidColorBrush x:Key="KpMonogram3" Color="{StaticResource KpOrange40}" />
+  <SolidColorBrush x:Key="KpMonogram4" Color="{StaticResource KpViolet55}" />
+  <SolidColorBrush x:Key="KpMonogram5" Color="{StaticResource KpRose42}" />
+  <SolidColorBrush x:Key="KpMonogram6" Color="{StaticResource KpSlate40}" />
+  <SolidColorBrush x:Key="KpMonogram7" Color="{StaticResource KpTeal31}" />
+  <SolidColorBrush x:Key="KpOnMonogram" Color="{StaticResource KpWhite}" />
 
   <!-- Motion: 120ms and 200ms on one curve, no bounce, for overlays appearing (dialog, toast).
        Hover, press and selection change instantly: a fade leaves a control's drawn state depending

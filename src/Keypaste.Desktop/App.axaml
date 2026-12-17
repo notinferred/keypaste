@@ -4,11 +4,13 @@
              Name="keypaste"
              RequestedThemeVariant="Dark">
 
-  <!-- Dark only. Resources come before styles because the styles read tokens as static resources. -->
+  <!-- Dark only. Resources come before styles because the styles read tokens as static resources, and the dictionaries
+       merge by layer: the palette, then the semantic tokens and Fluent's keys that read it, then icons and part themes. -->
 
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://keypaste-app/Theme/Primitives.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Tokens.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Fluent.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Icons.axaml" />
