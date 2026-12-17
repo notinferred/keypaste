@@ -22,6 +22,49 @@
       tile              the 32px icon square; ctl:Monogram is an item's lettered tile
   -->
 
+  <!-- Menus' default themes, Fluent's beneath them: their variants as classes and their states as pseudo-classes. -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
+      <!-- Every menu, a button's, a row's or the menu button's: 28px rows with an icon gutter, the focused or pointed row filled. -->
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+        <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
+        <Setter Property="MinWidth" Value="{DynamicResource KpMenuBoxMinWidth}" />
+      </Style>
+      <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
+      <Style Selector="^.raised">
+        <Setter Property="Margin" Value="60,36,60,84" />
+        <Setter Property="MinWidth" Value="232" />
+      </Style>
+      <Style Selector="^.raised /template/ Border">
+        <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Style Selector="^">
+        <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+      </Style>
+      <Style Selector="^:pointerover, ^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <!-- A menu's heading, such as "New in Personal": a caption over its rows, never a row that is off. -->
+      <Style Selector="^.heading">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      </Style>
+      <Style Selector="^.danger">
+        <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
   <Style Selector="Border.card">
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
@@ -461,43 +504,9 @@
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
 
-  <!-- Every menu, a button's, a row's or the menu button's: 28px rows with an icon gutter, the focused or pointed row filled. -->
-  <Style Selector="MenuFlyoutPresenter">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
-    <Setter Property="MinWidth" Value="{DynamicResource KpMenuBoxMinWidth}" />
-  </Style>
-  <Style Selector="MenuItem">
-    <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-  </Style>
-  <Style Selector="MenuItem:pointerover, MenuItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
-  <Style Selector="MenuFlyoutPresenter.raised">
-    <Setter Property="Margin" Value="60,36,60,84" />
-    <Setter Property="MinWidth" Value="232" />
-  </Style>
-  <Style Selector="MenuFlyoutPresenter.raised /template/ Border">
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
-  </Style>
   <!-- A separator spans the pointed row's fill, inside the menu's padding alike, so the two line up. -->
   <Style Selector="MenuFlyoutPresenter.raised Separator">
     <Setter Property="Margin" Value="0,4" />
-  </Style>
-  <!-- A menu's heading, such as "New in Personal": a caption over its rows, never a row that is off. -->
-  <Style Selector="MenuItem.heading">
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="MenuItem.danger">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="MenuItem.danger ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
