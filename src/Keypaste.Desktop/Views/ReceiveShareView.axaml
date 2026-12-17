@@ -9,8 +9,8 @@
 
   <!-- A share link opened in keypaste: how often it opens, before a view is spent; then its fields, each copied by a press,
        and the two ways to keep them. Closing drops them, and asks first while the link would not open again. -->
-  <Border Name="ReceiveDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="ReceiveDialog"
+          Classes="sheet"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
           KeyboardNavigation.TabNavigation="Cycle">
@@ -199,5 +199,5 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>

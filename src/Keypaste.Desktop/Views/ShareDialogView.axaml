@@ -25,8 +25,8 @@
   </UserControl.Styles>
 
   <!-- Share…, from an item's ⋯ menu: DESIGN's sheet. The link it makes is copied and stays here until Done, since keypaste keeps no key to show it again. -->
-  <Border Name="ShareDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="ShareDialog"
+          Classes="sheet"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelCommand}"
           ctl:FormKeys.Draft="{Binding Draft}"
@@ -307,5 +307,5 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>

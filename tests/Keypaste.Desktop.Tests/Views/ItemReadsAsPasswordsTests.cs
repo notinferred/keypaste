@@ -226,7 +226,7 @@ public sealed class ItemReadsAsPasswordsTests
         entries.Detail.KeepCommand.Press();
         shell.Settle();
 
-        var error = shell.Named<Border>("EntriesError");
+        var error = shell.Named<ToastBox>("EntriesError");
         Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
         Assert.Contains(error.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
         Assert.True(entries.Detail.IsEditingNotes, "the refused keep ended the edit");

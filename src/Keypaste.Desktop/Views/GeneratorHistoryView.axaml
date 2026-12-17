@@ -7,8 +7,8 @@
              x:DataType="vm:GeneratorHistoryViewModel">
 
   <!-- The generator history: every value kept, newest first, each masked with its item and time; its eye, copy and delete act on one, Clear history on all. -->
-  <Border Name="GeneratorHistoryDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="GeneratorHistoryDialog"
+          Classes="sheet"
           ctl:FormKeys.Cancel="{Binding CloseCommand}"
           KeyboardNavigation.TabNavigation="Cycle"
           MaxHeight="640">
@@ -76,6 +76,6 @@
         </ScrollViewer>
       </Panel>
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 
 </UserControl>

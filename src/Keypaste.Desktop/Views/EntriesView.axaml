@@ -1831,9 +1831,9 @@
                          Placement="Center"
                          IsOpen="{Binding ShowsLoosening}"
                          ShouldUseOverlayLayer="True">
-                    <Border x:Name="TypeLoosening" Classes="dialog" Width="{DynamicResource KpSheetWidth}">
+                    <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
                       <views:LooseningFormView DataContext="{Binding Loosening}" />
-                    </Border>
+                    </ctl:SheetBox>
                   </Popup>
                   <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->
                   <Popup x:Name="OpenedNotePopup"
@@ -1844,7 +1844,7 @@
                          ShouldUseOverlayLayer="True"
                          Opened="OnOpenedNoteShown"
                          Closed="OnOpenedNoteClosed">
-                    <Border x:Name="OpenedNote" Classes="dialog" Width="{DynamicResource KpSheetWidth}" MaxHeight="520"
+                    <ctl:SheetBox x:Name="OpenedNote" Width="{DynamicResource KpSheetWidth}" MaxHeight="520"
                             DataContext="{Binding OpenedNote}" x:DataType="vm:OpenedNote"
                             AutomationProperties.Name="{Binding Name}"
                             ctl:FormKeys.Cancel="{Binding Close}">
@@ -1860,7 +1860,7 @@
                           </ctl:FieldCell>
                         </ScrollViewer>
                       </DockPanel>
-                    </Border>
+                    </ctl:SheetBox>
                   </Popup>
                   <!-- Type and rules for the field its ⋯ menu opened it from. -->
                   <Popup x:Name="TypeAndRulesPopup"

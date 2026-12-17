@@ -5,6 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
@@ -154,7 +155,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<GeneratorPopover>());
         Assert.True(popover.IsEffectivelyVisible);
-        var card = shell.Named<Border>("GeneratorCard");
+        var card = shell.Named<SheetBox>("GeneratorCard");
         Assert.Equal(340, card.Bounds.Width);
 
         var opener = shell.Named<Button>(anchor);

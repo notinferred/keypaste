@@ -193,4 +193,81 @@
     </Style>
   </ControlTheme>
 
+  <!-- DESIGN's sheet-box (ctl:SheetBox): the surface with its ring and shadow, the card radius, 22 / 24 / 18 in; sheet sets a
+       window-level sheet 520 wide and centred, inside the scrim's 24 px padding so its top sits at DESIGN's 84 px. -->
+  <ControlTheme x:Key="{x:Type ctl:SheetBox}" TargetType="ctl:SheetBox">
+    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{StaticResource KpShadow}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.sheet">
+      <Setter Property="Width" Value="{DynamicResource KpSheetWidth}" />
+      <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,60,0,0" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's toast (ctl:ToastBox): the surface with its ring and shadow, the card radius, at least toast-height, 14 by 6 in. -->
+  <ControlTheme x:Key="{x:Type ctl:ToastBox}" TargetType="ctl:ToastBox">
+    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpToastHeight}" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{StaticResource KpShadow}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- DESIGN's key-hint (ctl:KeyHint): at least 18 square, 4 in, the control fill with a hairline under it. -->
+  <ControlTheme x:Key="{x:Type ctl:KeyHint}" TargetType="ctl:KeyHint">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{DynamicResource KpKeycapLine}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
 </ResourceDictionary>

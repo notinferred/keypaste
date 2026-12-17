@@ -28,15 +28,14 @@ internal sealed class DropCue : Panel
         IsVisible = false;
         _frame[!Border.BorderBrushProperty] = this.GetResourceObservable("KpText2").ToBinding();
 
-        var caption = new Border
+        var caption = new ToastBox
         {
-            Child = _words,
+            Content = _words,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(24),
         };
 
-        caption.Classes.Add("toast");
         Children.Add(_frame);
         Children.Add(caption);
     }

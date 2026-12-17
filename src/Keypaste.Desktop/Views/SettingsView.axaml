@@ -841,7 +841,7 @@
     <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->
     <Border Name="SignInSheet" Classes="backdrop" Padding="24" DataContext="{Binding Account}" x:DataType="vm:AccountViewModel"
             IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}">
-      <Border Classes="dialog sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}" KeyboardNavigation.TabNavigation="Cycle">
+      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}" KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="14">
           <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
           <views:AccountSignInView DataContext="{Binding SignIn}" />
@@ -852,7 +852,7 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
   </Panel>
 

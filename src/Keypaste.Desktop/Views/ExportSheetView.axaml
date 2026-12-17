@@ -7,7 +7,7 @@
              x:DataType="vm:ExportSheetViewModel">
 
   <!-- DESIGN 206: the vault and its count, the KeePass file it is exported as, then Cancel and Export…, which opens the save dialog. -->
-  <Border Name="ExportSheet" Classes="dialog sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+  <ctl:SheetBox Name="ExportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
     <StackPanel Spacing="14">
       <StackPanel Spacing="4">
         <TextBlock Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -30,5 +30,5 @@
         <Button Name="ExportVault" Classes="primary" Content="{x:Static res:Strings.ExportLabel}" Command="{Binding ExportCommand}" />
       </StackPanel>
     </StackPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>
