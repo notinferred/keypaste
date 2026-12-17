@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
     <Style Selector="Border.diff-line.removed">
       <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     </Style>

@@ -73,7 +73,7 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/ItemSheet.axaml" />
 
     <!-- Every value is typed borderless in its row, as a field edited in place is: no box or fill, the edit line under it while it holds the keyboard. -->
     <Style Selector="Border.in-pane TextBox.in-row /template/ Border#PART_BorderElement, Border.in-pane TextBox.in-row:pointerover /template/ Border#PART_BorderElement, Border.in-pane AutoCompleteBox.in-row TextBox /template/ Border#PART_BorderElement">

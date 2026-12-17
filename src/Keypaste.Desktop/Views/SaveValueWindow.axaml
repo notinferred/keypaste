@@ -18,7 +18,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A claim card that asks for a value. The agent never receives what is typed. The value, the agent's words and the

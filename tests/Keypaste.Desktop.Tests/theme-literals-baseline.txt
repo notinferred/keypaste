@@ -196,7 +196,6 @@ PromptHead.axaml Height 1
 PromptHead.axaml Margin 2
 PromptHead.axaml Spacing 1
 PromptHead.axaml Width 1
-PromptStyles.axaml Spacing 1
 ReceiveShareView.axaml ColumnSpacing 1
 ReceiveShareView.axaml Margin 4
 ReceiveShareView.axaml Spacing 13
