@@ -142,7 +142,7 @@ classify() {
 
   if judge save-entry; then
     nonce="$(fact_of "$dir" nonce)"; readback="$(fact_of "$dir" username_readback)"
-    if [ "$(fact_of "$dir" vault_changed_by_edit)" != true ]; then result=contradiction; why='Save completed and the vault file did not change'
+    if [ "$(fact_of "$dir" vault_changed_by_edit)" != true ]; then result=contradiction; why='Return kept the edit and the vault file did not change'
     elif [ -z "$readback" ]; then result=unreached; why='no CLI/MCP read of the saved username'
     elif [ "$readback" != "$nonce" ]; then result=contradiction; why="the app saved '$nonce' and the CLI/MCP read '$readback'"
     else result=pass; why='the username saved in the app is the one keypaste mcp released'
@@ -154,7 +154,7 @@ classify() {
   blocked="$after_unlock"
   if judge add-variable; then
     ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"; typed="$(fact_of "$dir" variable_value)"
-    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Save completed and the vault file did not change'
+    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Return kept the edit and the vault file did not change'
     elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste run or get printed nothing for $VARIABLE"
     elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste run injected a value other than the one keypaste get reads'
     elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste run injected a $VARIABLE other than the one typed in the app"
@@ -353,16 +353,17 @@ first_session() {
   agree_and_unlock "$MASTER" || return 0
   if [ "$(platform)" != windows ]; then link_from_settings "$APP" || true; fi
 
-  act items go RailEntries || return 0
+  act items go PlaceAll || return 0
   act entry-listed drive find "$ENTRY_TITLE" || return 0
 
+  # A click on the username edits that field alone, in place, its box taking the keyboard; Return keeps it with one save.
   NONCE="edited-in-app-$RANDOM$RANDOM"
   fact nonce "$NONCE"
   before="$(sha256_of "$VAULT")"
   act select-entry drive select "$ENTRY_TITLE" \
-    && act edit-entry drive invoke id:EditItem \
+    && act edit-entry drive click id:UsernameText \
     && act username drive set-named id:DraftUsername "$NONCE" \
-    && act save-entry drive invoke id:SaveEdit \
+    && act save-entry drive key Return \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
@@ -385,8 +386,8 @@ first_session() {
 env_run() {
   local child="${BASH:-/bin/bash}"
   fact env_list "$(cli project show "$PROJECT" 2>&1 || true)"
-  # The app adds a new key as a field of the project's home entry.
-  fact get_output "$(cli get "env/$PROJECT/.env" --field "$VARIABLE" --reveal 2>/dev/null || true)"
+  # The app adds a new key as an item of its own, env/<project>/<KEY>.
+  fact get_output "$(cli get "env/$PROJECT/$VARIABLE" --field "$VARIABLE" --reveal 2>/dev/null || true)"
   fact run_output "$(printf '%s\n' "$MASTER" | "$KP" run "$PROJECT" --vault "$VAULT_NATIVE" -- "$child" -c "printf %s \"\$$VARIABLE\"" 2>/dev/null | tr -d '\r' || true)"
 }
 
@@ -514,7 +515,7 @@ selftest() {
       '{"action":"screenshot","status":"ok","detail":"colours=412 size=1000x680"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
-      '{"action":"save-entry","status":"ok","detail":"invoked Save"}' \
+      '{"action":"save-entry","status":"ok","detail":"sent Return"}' \
       '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \

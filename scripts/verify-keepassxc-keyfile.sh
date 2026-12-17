@@ -8,10 +8,10 @@
 # This one covers keyfiles: a vault KeePassXC protected with a KEYFILE is one
 # keypaste opens, writes and hands back, in every form such a keyfile can take. It also covers
 # `keypaste access`, which changes a vault's password and keyfile, and KeePassXC opens the result
-# with the new factors and refuses the old ones. Last, the one keyfile keypaste makes: the desktop's
-# create form makes a vault with a keyfile it writes, and its Settings replaces that keyfile with
-# another it writes, each through tests/Keypaste.AppDriver, and KeePassXC opens the vault with the
-# keyfile keypaste made and refuses the one replaced.
+# with the new factors and refuses the old ones. Last, the one keyfile keypaste makes: the desktop
+# creates a vault and its Settings adds a keyfile it writes, then replaces that keyfile with another
+# it writes, each through tests/Keypaste.AppDriver, and KeePassXC opens the vault with the keyfile
+# keypaste made and refuses the one replaced.
 #
 # WHO MAKES WHAT, which is the whole honesty of this gate:
 #
