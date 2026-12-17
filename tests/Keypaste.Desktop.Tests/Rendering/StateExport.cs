@@ -41,4 +41,23 @@ public sealed class StateExport
             File.WriteAllLines(Path.Combine(output, "missing.txt"), listed.Except(drawn));
         }
     });
+
+    /// <summary>
+    /// Each shared part alone, under the ID the design's components page gives it, into KEYPASTE_COMPONENTS_OUT, with
+    /// <c>missing.txt</c> naming each drawn part the theme has no single style for.
+    /// </summary>
+    [Fact]
+    public Task The_components_are_drawn_under_their_ids() => HeadlessSession.On(() =>
+    {
+        var root = Environment.GetEnvironmentVariable("KEYPASTE_COMPONENTS_OUT");
+        Assert.SkipWhen(string.IsNullOrEmpty(root), "KEYPASTE_COMPONENTS_OUT is not set");
+        var output = Directory.CreateDirectory(root!).FullName;
+        InterfaceZoom.Set(100);
+        PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
+
+        ComponentSheet.Draw(output);
+
+        Assert.All(ComponentSheet.Parts, part => Assert.True(File.Exists(Path.Combine(output, part.Id + ".png")), part.Id + " was not drawn"));
+        File.WriteAllLines(Path.Combine(output, "missing.txt"), ComponentSheet.Missing.Select(part => $"{part.Key}: {part.Value}"));
+    });
 }
