@@ -12,39 +12,67 @@
                     in every state; here so it follows the rules above
   -->
 
-  <Style Selector="ListBox">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
+  <!-- Each control's default theme, Fluent's beneath it: its variants as classes and its states as pseudo-classes. -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type ListBox}" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+      <Style Selector="^">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+      </Style>
+      <Style Selector="^.segmented">
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemsPanel">
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </Setter>
+      </Style>
+    </ControlTheme>
 
-  <Style Selector="ListBoxItem">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="Padding" Value="12,6" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
+    <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+      <!-- Thin, dark scrollbars, which hide or stay as the system says (SystemScrollBars). -->
+      <Style Selector="^">
+        <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+      <Style Selector="^">
+        <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
   <Style Selector="ListBoxItem:selected ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- Muted text falls under 4.5:1 on a hovered or selected row, so it takes the secondary colour there. -->
-  <Style Selector="ListBoxItem:pointerover :is(TextBlock).muted, ListBoxItem:pointerover :is(TextBlock).caption,
-                   ListBoxItem:selected :is(TextBlock).muted, ListBoxItem:selected :is(TextBlock).caption">
+  <Style Selector="ListBoxItem:pointerover :is(TextBlock).muted, ListBoxItem:pointerover :is(TextBlock).caption, ListBoxItem:selected :is(TextBlock).muted, ListBoxItem:selected :is(TextBlock).caption">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
@@ -85,10 +113,7 @@
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.nav > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.nav > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.nav > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
@@ -132,14 +157,6 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
-  <!-- Thin, dark scrollbars, which hide or stay as the system says (SystemScrollBars). -->
-  <Style Selector="ScrollViewer">
-    <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
-  </Style>
-  <Style Selector="ScrollBar">
-    <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
-  </Style>
-
   <Style Selector="ListBox.segmented > ListBoxItem">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
@@ -153,20 +170,17 @@
     <Setter Property="BoxShadow" Value="none" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
-  <Style Selector="ListBox.segmented > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.segmented > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.segmented > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-  <Style Selector="ListBox.segmented > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.segmented > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.segmented > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
-                   ListBox.segmented > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.segmented > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgRaised}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
-  <!-- Inside the row, since the list scrolls and clips what is drawn outside it. -->
+  <!-- Inside the row, since the list scrolls and clips what is drawn outside it. A style, not part of ListBoxItem's theme, so the
+       ring shows over a list's own rows, such as segmented's, which clear the shadow. -->
   <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
   </Style>
