@@ -1135,12 +1135,15 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on Tags edits them in place; adding a tag that puts the item in a project first says which, and its confirm writes it.
+  # A click on Tags edits them in place and the tag joins the edit. The keyboard leaving the editor keeps it, as Return does: the
+  # first keep only says which project the tag puts the item in, and leaving again writes it.
   attempt edit drive click id:TagsRow || return 1
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
-  attempt add-tag-asks drive invoke id:EditAddTag || return 1
+  attempt add-tag drive invoke id:EditAddTag || return 1
+  attempt keep-asks drive focus id:EntryMenu || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
-  saved tagged_ms confirm-tag drive invoke id:ConfirmTagChange || return 1
+  attempt back drive focus id:EditTag || return 1
+  saved tagged_ms confirm-tag drive focus id:EntryMenu || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
