@@ -23,7 +23,7 @@ A drawing and its build differ "very few and clear" when a reviewer can name eve
 a few at most, and allows only a small share of pixels off, about two words of body text in a window.
 
 With --states, the list of drawn states, it also writes <out>/states.md: every listed state, scored, failed or missing
-(no built frame), and the count of each; a state's own "max_regions" or "max_off" in the list overrides the bar. The run
+(no built frame), not the app or superseded by a later decision (neither gated), and the count of each; a state's own "max_regions" or "max_off" in the list overrides the bar. The run
 exits 1 when a scored ID misses its bar. With --baseline, a scores.csv written before a change, each line also gives the
 earlier scores, and the run exits 1 when any ID got worse by more than noise (ssim down 0.002, off up 0.2 points or more
 regions). Needs Pillow and numpy.
@@ -171,10 +171,12 @@ def read_states(path: Path) -> list[dict]:
 
 def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> None:
     """Writes states.md: every listed state with its result, and how many were drawn, scored, failed and missing."""
-    lines, counts = [], {"pass": 0, "fail": 0, "missing": 0, "not the app": 0}
+    lines, counts = [], {"pass": 0, "fail": 0, "missing": 0, "not the app": 0, "superseded": 0}
     for state in states:
         found = scores.get(state["id"])
-        if state.get("not_app"):
+        if state.get("superseded"):
+            result, detail = "superseded", state["superseded"]
+        elif state.get("not_app"):
             result, detail = "not the app", state["not_app"]
         elif found is None:
             result, detail = "missing", "the app renders no frame of this state yet"
@@ -184,7 +186,7 @@ def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> Non
         counts[result] += 1
         lines.append(f"| `{state['id']}` | {result} | {detail} |")
     summary = (f"{len(states)} drawn states: {counts['pass'] + counts['fail']} rendered ({counts['pass']} pass, {counts['fail']} fail), "
-               f"{counts['missing']} missing, {counts['not the app']} not the app.")
+               f"{counts['missing']} missing, {counts['not the app']} not the app, {counts['superseded']} superseded.")
     (out / "states.md").write_text(summary + "\n\n| State | Result | Detail |\n| --- | --- | --- |\n" + "\n".join(lines) + "\n",
                                    encoding="utf-8")
     print(summary)
@@ -279,11 +281,12 @@ def selftest() -> int:
         check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], bar=(3, 100)) == 1, "four regions miss a bar of three")
         states = root / "states.json"
         states.write_text(json.dumps({"states": [{"id": "apart", "max_regions": 4}, {"id": "same"}, {"id": "only-drawn"},
-                                                 {"id": "tray", "not_app": "the system draws it"}]}))
+                                                 {"id": "tray", "not_app": "the system draws it"},
+                                                 {"id": "welcome", "superseded": "a later decision"}]}))
         check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart", "same"], states, bar=(3, 100)) == 0,
               "a state's own bar overrides the default")
         table = (later / "states.md").read_text()
-        check("4 drawn states: 2 rendered (2 pass, 0 fail), 1 missing, 1 not the app." in table, "states.md counts each result")
+        check("5 drawn states: 2 rendered (2 pass, 0 fail), 1 missing, 1 not the app, 1 superseded." in table, "states.md counts each result")
         check("| `only-drawn` | missing |" in table, "a listed state with no frame is missing")
 
         Image.fromarray(canvas).save(built / "moved.png")
