@@ -342,7 +342,7 @@
                     AutomationProperties.HelpText="{Binding Title}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Name="VaultTitle" Classes="size-11-5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="180" VerticalAlignment="Center" />
-                <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" />
+                <ctl:KpIcon Classes="dim" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
               </StackPanel>
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
@@ -551,7 +551,7 @@
       <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
       <ctl:ToastBox IsVisible="{Binding HasNotice}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+          <ctl:KpIcon Classes="info" Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
           <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
                      Name="Notice"
                      ctl:Announcer.Says="{Binding Notice}"
@@ -580,7 +580,7 @@
               <!-- What the last change did, and the way back while nothing has been written since. -->
               <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
+                  <ctl:KpIcon Classes="ok" Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <!-- Its one action and the key that does the same (DESIGN, Toast: Undo ⌘Z). -->
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding CanUndo}">
@@ -595,7 +595,7 @@
 
               <ctl:ToastBox Name="EntriesError" IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Name="DismissError" Grid.Column="2" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissErrorCommand}" />
                 </Grid>
@@ -607,14 +607,14 @@
             <StackPanel Spacing="8">
               <ctl:ToastBox IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
               </ctl:ToastBox>
 
               <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+                  <ctl:KpIcon Classes="info" Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
               </ctl:ToastBox>
@@ -651,7 +651,7 @@
                       <!-- What the open project's record could not match back after an edit in another app. -->
                       <ctl:ToastBox Name="RecordNotice" IsVisible="{Binding HasRecordNotice}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+                          <ctl:KpIcon Classes="info" Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                           <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding RecordNotice}" Text="{Binding RecordNotice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                         </Grid>
                       </ctl:ToastBox>
@@ -666,14 +666,14 @@
             <StackPanel Spacing="8">
               <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
+                  <ctl:KpIcon Classes="ok" Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
               </ctl:ToastBox>
 
               <ctl:ToastBox IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
               </ctl:ToastBox>
@@ -685,8 +685,8 @@
             <ctl:ToastBox IsVisible="{Binding HasNotice}">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Top" Margin="0,2,0,0">
-                  <ctl:KpIcon Icon="info" Size="16" IsVisible="{Binding !IsBroken}" Foreground="{DynamicResource KpInfo}" />
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" IsVisible="{Binding IsBroken}" Foreground="{DynamicResource KpWarn}" />
+                  <ctl:KpIcon Classes="info" Icon="info" Size="16" IsVisible="{Binding !IsBroken}" />
+                  <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" IsVisible="{Binding IsBroken}" />
                 </Panel>
                 <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
                            Name="Message"
@@ -867,7 +867,7 @@
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}">
         <StackPanel Spacing="8">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <ctl:KpIcon Icon="clipboard-check" Size="16" Foreground="{DynamicResource KpSuccess}" />
+            <ctl:KpIcon Classes="ok" Icon="clipboard-check" Size="16" />
             <TextBlock VerticalAlignment="Center"
                        IsVisible="{Binding Clipboard.ShowsLabel}"
                        ctl:Announcer.Says="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}"
@@ -907,9 +907,9 @@
             <ctl:ToastBox PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Top" Margin="0,2,0,0">
-                  <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding IsSuccess}" />
-                  <ctl:KpIcon Icon="info" Size="16" Foreground="{DynamicResource KpInfo}" IsVisible="{Binding IsInformation}" />
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpAccentText}" IsVisible="{Binding IsWarning}" />
+                  <ctl:KpIcon Classes="ok" Icon="circle-check" Size="16" IsVisible="{Binding IsSuccess}" />
+                  <ctl:KpIcon Classes="info" Icon="info" Size="16" IsVisible="{Binding IsInformation}" />
+                  <ctl:KpIcon Classes="accent" Icon="alert-triangle" Size="16" IsVisible="{Binding IsWarning}" />
                 </Panel>
                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                   <TextBlock ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="320" />

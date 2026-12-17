@@ -175,7 +175,7 @@
         <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
         <Border Classes="statement">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-            <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+            <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
             <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
           </Grid>
         </Border>
@@ -186,7 +186,7 @@
                 <DataTemplate x:DataType="x:String">
                   <Border Classes="boxed-row">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                      <ctl:KpIcon Icon="file" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                      <ctl:KpIcon Classes="muted" Icon="file" Size="14" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
                   </Border>

@@ -220,7 +220,7 @@
 
         <!-- At rest: the icon, "Search 341 items" and the shortcut, in the dim colour. -->
         <Grid Name="RestFace" ColumnDefinitions="Auto,*,Auto" Margin="6,0" VerticalAlignment="Center" IsHitTestVisible="False">
-          <ctl:KpIcon Icon="search" Size="16" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <ctl:KpIcon Classes="dim" Icon="search" Size="16" VerticalAlignment="Center" Margin="0,0,8,0" />
           <TextBlock Grid.Column="1" Name="RestPlaceholder" Classes="size-13" Foreground="{DynamicResource KpDim}" Text="{Binding Placeholder}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           <TextBlock Grid.Column="2" Name="ShortcutHint" Classes="shortcut size-12" Foreground="{DynamicResource KpDim}" Text="{x:Static vm:SearchBarViewModel.ShortcutHint}" VerticalAlignment="Center" />
         </Grid>
@@ -255,7 +255,7 @@
             </Button.Flyout>
           </Button>
 
-          <ctl:KpIcon Name="FieldIcon" Grid.Column="0" Icon="search" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <ctl:KpIcon Classes="dim" Name="FieldIcon" Grid.Column="0" Icon="search" Size="16" Margin="0,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False" />
 
           <TextBox Name="TitleSearch"
                    Grid.Column="2"
@@ -405,7 +405,7 @@
                   <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
                     <ctl:Monogram Title="{Binding Item.DisplayTitle}" Id="{Binding Item.Hue}" Mark="{Binding Item.Mark}" Size="24" IsVisible="{Binding HasTile}" VerticalAlignment="Center" />
                     <Panel Width="24" Height="24" IsVisible="{Binding !HasTile}" VerticalAlignment="Center" Classes.away="{Binding IsHeading}">
-                      <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpText2}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <ctl:KpIcon Classes="secondary" Icon="{Binding Icon}" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                       <ctl:MatchText Classes.size-13="{Binding !IsHeading}" Classes.size-11-5="{Binding IsHeading}" Bolds="True" Whole="{Binding Text}" Spans="{Binding TextMarks}" TextTrimming="CharacterEllipsis" />

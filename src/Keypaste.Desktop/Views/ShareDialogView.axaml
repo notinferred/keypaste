@@ -37,7 +37,7 @@
         <!-- Why no link was made, above the footer on the danger tint; where trying again could help, the primary is Try again. -->
         <Border Classes="statement" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding IsUnavailable}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
             <TextBlock Grid.Column="1"
                        x:Name="Unavailable"
                        Classes="size-13"
@@ -49,7 +49,7 @@
 
         <Border Classes="statement" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
             <TextBlock Grid.Column="1"
                        x:Name="ShareError"
                        Classes="size-13"

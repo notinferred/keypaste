@@ -12,7 +12,7 @@
   <StackPanel Name="AgentRulesCard" Classes="sections">
     <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-        <ctl:KpIcon Icon="triangle-alert" Size="16" Foreground="{DynamicResource KpDanger}" VerticalAlignment="Top" />
+        <ctl:KpIcon Classes="danger" Icon="triangle-alert" Size="16" VerticalAlignment="Top" />
         <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                    ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
       </Grid>

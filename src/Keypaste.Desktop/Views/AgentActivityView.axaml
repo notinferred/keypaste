@@ -107,7 +107,7 @@
                   <TextBlock Classes="row-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
                   <!-- The look in progress, as a quiet last row where the tools it finds will appear. -->
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding Spins}">
-                    <ctl:KpIcon Icon="refresh-cw" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" Classes.spinning="{Binding Spins}" />
+                    <ctl:KpIcon Classes="muted" Icon="refresh-cw" Size="14" VerticalAlignment="Center" Classes.spinning="{Binding Spins}" />
                     <TextBlock Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding Title}" />
                   </Grid>
                 </Panel>
@@ -165,14 +165,14 @@
           <StackPanel Spacing="8">
             <Border Classes="group padded" IsVisible="{Binding IsUnavailable}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" />
                 <TextBlock Grid.Column="1" Classes="body secondary" Text="{Binding Status}" TextWrapping="Wrap" />
               </Grid>
             </Border>
 
             <Border IsVisible="{Binding HasAuditRefusal}" CornerRadius="{DynamicResource KpRadiusCard}" Background="{DynamicResource KpDangerTint}" Padding="12,8">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpDanger}" />
+                <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Name="AuditRefusalText" Classes="body secondary" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding AuditRefusal}" Text="{Binding AuditRefusal}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
             </Border>
@@ -180,7 +180,7 @@
             <Border IsVisible="{Binding HasClientsProblem}" CornerRadius="{DynamicResource KpRadiusCard}" Background="{DynamicResource KpDangerTint}" Padding="12,8"
                     ToolTip.Tip="{Binding ClientsProblemDetail}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpDanger}" />
+                <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Name="ClientsProblemText" Classes="body secondary" ctl:Announcer.Says="{Binding ClientsProblem}" Text="{Binding ClientsProblem}"
                            AutomationProperties.HelpText="{Binding ClientsProblemDetail}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
@@ -193,7 +193,7 @@
                 <DataTemplate x:DataType="vm:ActivityRow">
                   <Border Classes="group padded">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                      <ctl:KpIcon Icon="clock" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                      <ctl:KpIcon Classes="muted" Icon="clock" Size="14" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Wants}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Wants}" />
                       <TextBlock Grid.Column="2" Classes="size-13 secondary" Text="{Binding LeftText}" VerticalAlignment="Center" />
                       <Button Grid.Column="3" Name="ShowPrompt" Classes="sm" Content="{x:Static res:Strings.ShowPrompt}" VerticalAlignment="Center"
@@ -300,7 +300,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
                     <Border Background="Transparent" VerticalAlignment="Center" ToolTip.Tip="{x:Static res:Strings.RulesPrecedence}" AutomationProperties.Name="{x:Static res:Strings.RulesPrecedence}">
-                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" />
+                      <ctl:KpIcon Classes="muted" Icon="info" Size="14" />
                     </Border>
                   </StackPanel>
                   <Border Classes="group boxed">
@@ -530,7 +530,7 @@
                         ctl:FormKeys.Cancel="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
               <Border Classes="statement">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                  <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpDanger}" VerticalAlignment="Top" />
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
                   <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                              Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
                 </Grid>
@@ -587,8 +587,8 @@
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
             </StackPanel>
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasCheckMessage}">
-              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding Reaches}" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" IsVisible="{Binding !Reaches}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="ok" Icon="check" Size="14" IsVisible="{Binding Reaches}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" IsVisible="{Binding !Reaches}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Name="CheckMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" TextWrapping="Wrap" />
             </Grid>
 

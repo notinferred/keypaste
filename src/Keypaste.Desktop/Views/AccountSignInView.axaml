@@ -51,7 +51,7 @@
 
     <Border Classes="group padded" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding HasError}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-        <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+        <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
         <TextBlock Grid.Column="1"
                    x:Name="SignInError"
                    Classes="size-13"

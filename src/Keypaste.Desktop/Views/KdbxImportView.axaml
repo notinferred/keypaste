@@ -109,7 +109,7 @@
       <!-- The file card: its name and, once unlocked, how many items it holds; its format is the tooltip. -->
       <Border Classes="group padded" ToolTip.Tip="{Binding CardFormat}">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Grid.Column="0" Icon="file-lock-2" Size="16" Margin="0,0,12,0" Foreground="{DynamicResource KpMuted}" />
+          <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="file-lock-2" Size="16" Margin="0,0,12,0" />
           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
             <TextBlock Classes="mono size-13" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
             <TextBlock
@@ -129,7 +129,7 @@
                       Margin="12,0,0,0"
                       VerticalAlignment="Center"
                       IsVisible="{Binding IsDecrypted}">
-            <ctl:KpIcon Icon="lock-open" Size="14" Foreground="{DynamicResource KpSuccess}" />
+            <ctl:KpIcon Classes="ok" Icon="lock-open" Size="14" />
             <TextBlock Classes="ok size-13" Text="{x:Static res:Strings.Decrypted}" VerticalAlignment="Center" />
           </StackPanel>
           <StackPanel Grid.Column="2"
@@ -138,7 +138,7 @@
                       Margin="12,0,0,0"
                       VerticalAlignment="Center"
                       IsVisible="{Binding IsLocked}">
-            <ctl:KpIcon Icon="lock" Size="14" Foreground="{DynamicResource KpMuted}" />
+            <ctl:KpIcon Classes="muted" Icon="lock" Size="14" />
             <TextBlock Classes="muted size-13" Text="{x:Static res:Strings.Locked}" VerticalAlignment="Center" />
           </StackPanel>
           <StackPanel Grid.Column="2"
@@ -147,7 +147,7 @@
                       Margin="12,0,0,0"
                       VerticalAlignment="Center"
                       IsVisible="{Binding IsUnreadable}">
-            <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" />
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" />
             <TextBlock Classes="danger size-13" Text="{x:Static res:Strings.CantRead}" VerticalAlignment="Center" />
           </StackPanel>
         </Grid>
@@ -169,8 +169,8 @@
                    ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
                    IsVisible="{Binding HasMessage}" />
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Grid.Column="0" Icon="file-key" Size="14" Margin="0,0,8,0"
-                      Foreground="{DynamicResource KpMuted}" />
+          <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="file-key" Size="14" Margin="0,0,8,0"
+                      />
           <TextBlock Grid.Column="1"
                      Classes="mono secondary size-12"
                      Text="{Binding KeyfileName}"
@@ -190,8 +190,8 @@
         </Grid>
         <!-- A YubiKey slot the file needs as well, as the unlock screen asks one. -->
         <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding OffersHardwareKey}">
-          <ctl:KpIcon Grid.Column="0" Icon="usb" Size="14" Margin="0,0,8,0"
-                      Foreground="{DynamicResource KpMuted}" />
+          <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="usb" Size="14" Margin="0,0,8,0"
+                      />
           <TextBlock Grid.Column="1"
                      Classes="secondary size-13"
                      Text="{Binding HardwareKeyLabel}"
@@ -249,12 +249,12 @@
                                    Text="{Binding CountText}"
                                    VerticalAlignment="Center" />
                       </StackPanel>
-                      <ctl:KpIcon Grid.Column="2"
+                      <ctl:KpIcon Classes="muted" Grid.Column="2"
                                   Icon="arrow-right"
                                   Size="14"
                                   Margin="0,0,8,0"
                                   HorizontalAlignment="Center"
-                                  Foreground="{DynamicResource KpMuted}" />
+                                  />
                       <TextBox Grid.Column="3"
                                Theme="{StaticResource DestinationField}"
                                Classes.blocked="{Binding Blocks}"
