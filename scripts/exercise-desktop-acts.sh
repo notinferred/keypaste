@@ -1135,13 +1135,12 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A tag is added in the item's in-place editor; its first Save only says which project the tag puts the item in, and Save again writes it.
-  attempt edit drive invoke id:EditItem || return 1
+  # A click on Tags edits them in place; adding a tag that puts the item in a project first says which, and its confirm writes it.
+  attempt edit drive click id:TagsRow || return 1
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
-  attempt add-tag drive invoke id:EditAddTag || return 1
-  attempt save-asks drive invoke id:SaveEdit || return 1
+  attempt add-tag-asks drive invoke id:EditAddTag || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
-  saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
+  saved tagged_ms confirm-tag drive invoke id:ConfirmTagChange || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
@@ -1159,12 +1158,12 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # Edit turns the item's pane into inputs in place behind the toolbar's one Save; the item's one custom field is hidden, so its
-  # value box starts empty, keeping the value unless one is typed.
-  attempt edit drive invoke id:EditItem || return 1
+  # A click on the item's one custom field edits it in place; hidden, its value box starts empty, keeping the value unless one is
+  # typed, and Return keeps the edit and saves it.
+  attempt edit drive click "$FIELD" || return 1
   attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value drive type "$VALUE2" || return 1
-  saved replaced_ms save drive invoke id:SaveEdit || return 1
+  saved replaced_ms save drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt project open_project || return 1
   run_child
@@ -1211,7 +1210,7 @@ act_approve_deny() {
   attempt prompt drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   screenshot approve-prompt "$PROMPT"
   # A real click on the app's main window takes focus with no second app; however long the prompt waits without focus, no allow can be pressed.
-  attempt main-front drive click id:RailNav || { mcp_finish; return 1; }
+  attempt main-front drive click id:Nav || { mcp_finish; return 1; }
   allow_reading 'not enabled' 15 > /dev/null
   sleep 2
   fact allow_unfocused "$(allow_reading 'not enabled' 0)"
