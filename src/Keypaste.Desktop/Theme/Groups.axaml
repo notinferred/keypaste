@@ -19,7 +19,7 @@
       ctl:FieldCell          a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
                              the keyboard; input draws the control edge round the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
       ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
-      ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 12.5
+      ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
       StackPanel.edit-actions  an Edit row's actions before its input, in a column the form shares under Grid.IsSharedSizeScope so its inputs line up
       ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
   -->
@@ -299,7 +299,7 @@
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
   </Style>
 
-  <!-- A field's value: 13/400 in the primary text from the cell's start; a hidden one in the monospace at 12.5, masked, shown and typed alike, its digits and
+  <!-- A field's value: 13/400 in the primary text from the cell's start; a hidden one in the monospace at 14, masked, shown and typed alike, its digits and
        symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
@@ -316,7 +316,7 @@
   <Style Selector="ctl|FieldCell ctl|RevealedValue">
     <Setter Property="KeepsMaskRoom" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="FontSize" Value="14" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />

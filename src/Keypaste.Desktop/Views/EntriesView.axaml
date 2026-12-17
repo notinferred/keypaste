@@ -954,7 +954,7 @@
               </Border>
 
             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                          ctl:FieldRow.LabelWidth="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).PaneLabels.Width, Mode=TwoWay, FallbackValue=203}">
+                          ctl:FieldRow.LabelWidth="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).PaneLabels.Width, Mode=TwoWay, FallbackValue=130}">
               <Panel>
               <!-- At most 640 wide, centred in the pane as Passwords centres its cards. -->
               <StackPanel x:Name="ItemColumn" Spacing="16" Margin="36,0,36,24" >
