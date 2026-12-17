@@ -50,8 +50,11 @@ internal static partial class ScreenDrawing
         ("NODE_ENV", "production", true),
     ];
 
-    /// <summary>App 01, 02, 03, 04 and 07 from the design's sample vault, under the names <see cref="DesignShots"/> pairs with the shots.</summary>
-    internal static void DrawDesignSample(string output)
+    /// <summary>The main window's drawn states, by the IDs <see cref="DrawMainWindowStates"/> writes.</summary>
+    internal static readonly string[] MainWindowStates = ["app-01-main", "app-02-no-access", "app-03-hover", "app-04-editing", "app-07-search"];
+
+    /// <summary>The main window's drawn states from the design's sample vault, each under its state ID.</summary>
+    internal static void DrawMainWindowStates(string output)
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-design-sample-").FullName;
 
@@ -76,27 +79,27 @@ internal static partial class ScreenDrawing
             var entries = Assert.IsType<EntriesViewModel>(shell.Content);
             entries.GroupByCommand.Execute(ListGrouping.None);
             entries.Selected = entries.Rows.First(row => row.Title == ".env.newsletter");
-            Save(window, output, "design-app-02");
+            Save(window, output, "app-02-no-access");
 
             // An agent holding an Always allow until the vault locks names itself in the access strip.
             SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), "Claude Code has access until lock");
             SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
             SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
-            Save(window, output, "design-app-01");
+            Save(window, output, "app-01-main");
 
             var pointed = window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == "DATABASE_URL");
             WindowInput.Hover(window, pointed);
-            Save(window, output, "design-app-03");
+            Save(window, output, "app-03-hover");
             WindowInput.Leave(window);
 
             entries.Detail!.EditPartCommand.Press(ItemParts.Field("NEWSLETTER_FROM"));
             WindowInput.Drain();
-            Save(window, output, "design-app-04");
+            Save(window, output, "app-04-editing");
             entries.Detail.RestoreCommand.Press();
 
             shell.SearchBar.Run("env");
             WindowInput.Drain();
-            Save(window, output, "design-app-07");
+            Save(window, output, "app-07-search");
         }
         finally
         {
