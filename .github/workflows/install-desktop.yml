@@ -124,9 +124,9 @@ jobs:
           || inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
           || inputs.runner == 'ubuntu-24.04-arm' && '[{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"}]'
           || inputs.runner == 'macos-15' && '[{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
-          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
+          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
           || inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
-          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
+          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
           ) }}
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.
