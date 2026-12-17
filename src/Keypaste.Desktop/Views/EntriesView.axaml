@@ -53,7 +53,8 @@
         </FocusAdornerTemplate>
       </Setter>
     </Style>
-    <Style Selector="ListBox.items ctl|MatchText.row-title">
+    <!-- MatchText is styled as a TextBlock, so its rows are found by that name. -->
+    <Style Selector="ListBox.items TextBlock.row-title">
       <Setter Property="FontWeight" Value="Normal" />
     </Style>
     <Style Selector="ListBox.items ctl|KpIcon.row-kind">
@@ -739,9 +740,9 @@
                                    ToolTip.Tip="{Binding SecondLine}"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
-                    <!-- A dot while an agent uses it, and the accent's while Security found a problem with the password; a result's folder or vault in its badge. -->
+                    <!-- The agent mark while an agent uses it, and the accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <Border Classes="dot info" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
+                      <Border Classes="agent-mark" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
                       <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                       <Border Name="RowTrail"
                               Classes="trail"
