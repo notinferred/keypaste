@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.Desktop.Controls">
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:views="using:Keypaste.Desktop.Views">
 
   <!--
     Full-window flows, the vault screens (DESIGN, Lock screen and full-window flows; app additions A01 to A05): one centred 400 px column
@@ -15,6 +16,7 @@
   </Style>
   <Style Selector="TextBlock.fw-sub">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,8,0,0" />
@@ -52,6 +54,7 @@
        drawing's dim, so it reads on the window at 4.5:1; dim is for disabled text. -->
   <Style Selector="TextBlock.fw-label">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,14,0,4" />
@@ -66,6 +69,7 @@
   <!-- A helper line under a field, 11.5, 4 under it, muted so it reads at 4.5:1; error in danger. -->
   <Style Selector="TextBlock.fw-help">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,4,0,0" />
@@ -275,6 +279,7 @@
   <Style Selector="TextBlock.fw-centred">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,24,0,0" />
@@ -291,6 +296,14 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Restore a backup… under the form, where it is offered: a vault locked in the main window has no foot, so its form offers it; the full
+       window's foot already does. -->
+  <Style Selector="Button.fw-restore-link">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="views|UnlockForm:not(.full-window) Button.fw-restore-link.offered">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="WrapPanel.factors">
     <Setter Property="ItemSpacing" Value="14" />
@@ -309,14 +322,14 @@
     <Setter Property="Background" Value="{DynamicResource KpAccent}" />
   </Style>
 
-  <!-- The strength meter under a new master password: 2 px, its share in the strength's colour. -->
+  <!-- The strength meter under a new master password, 8 under it: 3 px, its share in the strength's colour on the progress track. -->
   <Style Selector="ProgressBar.fw-meter">
-    <Setter Property="MinHeight" Value="2" />
-    <Setter Property="Height" Value="2" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpProgressHeight}" />
+    <Setter Property="Height" Value="{DynamicResource KpProgressHeight}" />
     <Setter Property="Minimum" Value="0" />
     <Setter Property="Maximum" Value="1" />
-    <Setter Property="Margin" Value="0,10,0,0" />
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+    <Setter Property="Background" Value="{DynamicResource KpProgressTrack}" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <!-- Nothing typed has no strength, so the meter draws nothing rather than a second line under the field; it keeps its place so the form does not move. -->

@@ -326,8 +326,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether a backup can be restored from here, as File › Restore a backup… does.</summary>
     internal bool OffersRestore => HasBackups && IsOpening;
 
-    /// <summary>Whether "Restore a backup…" shows under the form: after a refused unlock, or for a vault only a backup can bring back.</summary>
-    internal bool OffersRestoreLink => OffersRestore && (IsError || IsRestoreOnly);
+    /// <summary>Whether "Restore a backup…" shows under the form: for a vault that couldn't be read, or one only a backup can bring back; not
+    /// for a wrong password, which a backup made under the same password wouldn't open either.</summary>
+    internal bool OffersRestoreLink => OffersRestore && (IsRestoreOnly || (IsError && !_keyRefused));
+
+    // Whether what the screen says is that the key given was wrong, as against a file that couldn't be read.
+    private bool _keyRefused;
 
     /// <summary>
     /// Whether the selection is a path with no readable vault at it, chosen only because it has
@@ -394,21 +398,31 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         var again = _upgradeAgain;
         _upgradeAgain = null;
         _upgradeAllowed = _selectedPath;
-        UpgradeAsk = null;
+        UpgradeFailed = false;
 
+        // The ask stays while the upgrade runs, and again if the upgraded file couldn't be saved, so the person can try again or say Not now.
         if (again is not null)
         {
             await again().ConfigureAwait(true);
         }
 
-        ForgetUpgradeSecret();
+        if (!UpgradeFailed)
+        {
+            UpgradeAsk = null;
+            ForgetUpgradeSecret();
+        }
     }
+
+    /// <summary>Whether the upgrade the person said Upgrade now for couldn't save the file, so the ask offers Try again.</summary>
+    [ObservableProperty]
+    internal partial bool UpgradeFailed { get; private set; }
 
     /// <summary>Not now: the vault stays locked and unchanged.</summary>
     [RelayCommand]
     internal void NotNow()
     {
         UpgradeAsk = null;
+        UpgradeFailed = false;
         _upgradeAgain = null;
         _upgradeAllowed = null;
         ForgetUpgradeSecret();
@@ -1420,6 +1434,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 return;
             }
 
+            // The upgrade couldn't save the file: the vault is unchanged, the ask stays with Try again, and the password waits for it.
+            if (outcome == UnlockOutcome.UpgradeFailed && IsAskingUpgrade)
+            {
+                UpgradeFailed = true;
+                _upgradeAgain = UnlockAsync;
+                return;
+            }
+
             if (outcome == UnlockOutcome.Opened)
             {
                 Remember(path, keyfile, slot);
@@ -1451,6 +1473,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             });
             // A vault can't say which part of its key was wrong, so each part that was given is marked; a password never typed is not.
             IsPasswordRefused = outcome == UnlockOutcome.WrongPassword && typed;
+            _keyRefused = outcome == UnlockOutcome.WrongPassword;
+            OnPropertyChanged(nameof(OffersRestoreLink));
             IsKeyfileRefused = (outcome == UnlockOutcome.WrongPassword && keyfile is not null) || outcome == UnlockOutcome.KeyfileUnusable;
             IsHardwareKeyRefused = outcome == UnlockOutcome.WrongPassword && slot is not null;
             ResetPassword();
@@ -1987,6 +2011,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         // Whatever the screen says next, it no longer says the file is missing or the password was wrong.
         MissingPath = null;
         IsPasswordRefused = false;
+        _keyRefused = false;
         IsKeyfileRefused = false;
         IsHardwareKeyRefused = false;
         Failed = failed;

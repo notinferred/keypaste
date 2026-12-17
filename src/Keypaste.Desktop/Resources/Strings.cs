@@ -267,6 +267,7 @@ public static class Strings
     public static string CopyValueMenu => Manager.GetString("CopyValueMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyValues => Manager.GetString("CopyValues", CultureInfo.CurrentUICulture)!;
     public static string CopyWithKeysValue => Manager.GetString("CopyWithKeysValue", CultureInfo.CurrentUICulture)!;
+    public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
     public static string CrashReports => Manager.GetString("CrashReports", CultureInfo.CurrentUICulture)!;
     public static string Create => Manager.GetString("Create", CultureInfo.CurrentUICulture)!;
     public static string CreateAKeypasteVault => Manager.GetString("CreateAKeypasteVault", CultureInfo.CurrentUICulture)!;

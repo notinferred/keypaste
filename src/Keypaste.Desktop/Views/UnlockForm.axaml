@@ -89,14 +89,7 @@
                          AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
         <TextBlock Name="PasswordMessage" Classes="fw-help muted form-message" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
         <!-- A vault locked in the shell has no foot, so the form offers Restore a backup…; the lock screen keeps it in its foot. -->
-        <Button Name="RestoreBackup" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}">
-          <Button.IsVisible>
-            <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="OffersRestoreLink" />
-              <Binding Path="$parent[views:UnlockView]" Converter="{x:Static ObjectConverters.IsNull}" />
-            </MultiBinding>
-          </Button.IsVisible>
-        </Button>
+        <Button Name="RestoreBackup" Classes="link fw-restore-link" Classes.offered="{Binding OffersRestoreLink}" HorizontalAlignment="Left" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
 
         <!-- Use a key: one entry for every kind of key, offered until one is chosen; the key used last on this computer comes chosen. -->
         <Button Name="UseAKey" Classes="ghost fw-use-key" IsEnabled="{Binding CanTypePassword}" AutomationProperties.Name="{x:Static res:Strings.UseAKey}">
@@ -236,7 +229,7 @@
       <TextBlock Name="CreateHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.CreateAVaultTitle}" />
       <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.AKeePassFileOnThisComputer}" />
 
-      <TextBlock Name="NewVaultTitleLabel" Classes="fw-label lead" Text="{x:Static res:Strings.Name}" />
+      <TextBlock Name="NewVaultTitleLabel" Classes="fw-label section" Text="{x:Static res:Strings.Name}" />
       <TextBox Name="NewVaultTitle" Classes="fw-field" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
 
       <TextBlock Classes="fw-label" Text="{x:Static res:Strings.SavedIn}" />
@@ -318,15 +311,31 @@
       <Border Classes="statement warn fw-note-box">
         <Grid ColumnDefinitions="Auto,*">
           <ctl:KpIcon Icon="alert-triangle" />
-          <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.UpdateKeypasteOnYourOtherDevicesFirst}" ToolTip.Tip="{Binding UpgradeAsk}" />
+          <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.UpdateKeypasteOnYourOtherDevicesFirst}" ToolTip.Tip="{Binding UpgradeAsk}" IsVisible="{Binding !UpgradeFailed}" />
+          <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" IsVisible="{Binding UpgradeFailed}" ctl:Announcer.Says="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" />
         </Grid>
       </Border>
       <StackPanel Classes="fw-actions">
-        <Button Name="NotNow" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" />
+        <Button Name="NotNow" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
         <Button Name="UpgradeNow" Classes="primary" Classes.busy="{Binding Busy}" Command="{Binding UpgradeNowCommand}" AutomationProperties.Name="{x:Static res:Strings.UpgradeNow}">
           <StackPanel Classes="face">
             <ctl:Spinner IsVisible="{Binding Busy}" />
-            <TextBlock Text="{x:Static res:Strings.UpgradeNow}" IsVisible="{Binding !Busy}" />
+            <TextBlock Text="{x:Static res:Strings.UpgradeNow}">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!Busy" />
+                  <Binding Path="!UpgradeFailed" />
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
+            <TextBlock Text="{x:Static res:Strings.TryAgain}">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!Busy" />
+                  <Binding Path="UpgradeFailed" />
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
             <TextBlock Text="{x:Static res:Strings.UpgradingEllipsis}" IsVisible="{Binding Busy}" />
           </StackPanel>
         </Button>

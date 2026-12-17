@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -29,12 +30,12 @@ internal static partial class ScreenDrawing
         "A01-unlock-password--hardware-key-remembered", "A01-unlock-password--hardware-key-touch", "A01-unlock-password--locked-idle",
         "A01-unlock-password--locked-from-terminal", "A01-unlock-password--file-dragged", "A01-unlock-password--file-new",
         "A01-unlock-password--file-left-unopened",
-        "A02-vault-upgrade-ask--ask", "A02-vault-upgrade-ask--upgrading",
+        "A02-vault-upgrade-ask--ask", "A02-vault-upgrade-ask--upgrading", "A02-vault-upgrade-ask--failed",
         "A03-vault-screen--create", "A03-vault-screen--files-found", "A03-vault-screen--ready", "A03-vault-screen--mismatch",
         "A03-vault-screen--creating", "A03-vault-screen--create-from-files",
         "A04-restore-backup--choose", "A04-restore-backup--backups-menu", "A04-restore-backup--key-file-remembered",
         "A04-restore-backup--checking", "A04-restore-backup--refused", "A04-restore-backup--confirm",
-        "A05-several-vaults--locked-in-window", "A05-several-vaults--wrong-password",
+        "A05-several-vaults--locked-in-window", "A05-several-vaults--vault-menu", "A05-several-vaults--wrong-password",
     ];
 
     // The drawings' clock: the vault locked at 09:12, read in UTC so every machine shows the same time.
@@ -56,6 +57,7 @@ internal static partial class ScreenDrawing
             DrawHandedStates(vaults, output);
             DrawUpgradeStates(vaults, output);
             DrawCreateStates(home, output);
+            Environment.SetEnvironmentVariable("HOME", home);
             DrawRestoreStates(vaults, output);
             DrawLockedInWindow(vaults, output);
         }
@@ -73,28 +75,54 @@ internal static partial class ScreenDrawing
         {
             Home = home;
             var documents = Directory.CreateDirectory(Path.Combine(home, "Documents")).FullName;
-            Personal = Path.Combine(documents, "Personal vault.kdbx");
-            Restorable = Path.Combine(documents, "Personal.kdbx");
+            Personal = Path.Combine(documents, "Personal.kdbx");
+            LockVault = Path.Combine(documents, "Personal vault.kdbx");
             Keyfile = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "Keys")).FullName, "Personal.keyx");
             Work = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "Downloads")).FullName, "Work.kdbx");
             File.WriteAllText(Keyfile, "drawn key file");
 
-            foreach (var path in new[] { Personal, Restorable, Work })
+            foreach (var path in new[] { LockVault, Work })
             {
                 using var vault = ClaimedVault.Create(path, _master);
                 vault.Save();
             }
 
-            // Personal vault has a backup, so the foot offers Restore a backup… as the drawings do.
+            // Personal holds what the restore's confirmation draws, 341 items and 3 projects, and was written today at 09:05.
+            using (var vault = ClaimedVault.Create(Personal, _master))
+            {
+                foreach (var project in new[] { "api", "site", "worker" })
+                {
+                    Assert.True(ProjectTag.TryFor(project, EnvProfileNames.Default, out var tag, out _));
+                    vault.CreateEntry(new VaultEntry { Title = $".env.{project}" }, [new FieldWrite("PORT", "8080", Protect: false, Type: FieldType.Text)], [tag]);
+                }
+
+                for (var i = 1; i <= 338; i++)
+                {
+                    vault.AddEntry(new VaultEntry { Title = $"site{i}.example", Username = "sam", Password = $"Kq{i}-v9!Qe7#Lw2@Rz5" });
+                }
+
+                vault.Save();
+            }
+
+            // The drawings' backups, the oldest damaged; with them each foot offers Restore a backup….
             var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(Personal)).FullName;
-            File.Copy(Personal, Path.Combine(backups, "Personal vault.20261216T194700Z.kdbx"));
+            foreach (var stamp in new[] { "20261216T194700Z", "20261215T080200Z", "20261211T173000Z" })
+            {
+                File.Copy(Personal, Path.Combine(backups, $"Personal.{stamp}.kdbx"));
+            }
+
+            File.WriteAllText(Path.Combine(backups, "Personal.20261202T101400Z.kdbx"), "damaged");
+            File.SetLastWriteTimeUtc(Personal, new DateTime(2026, 12, 17, 9, 5, 0, DateTimeKind.Utc));
+            var lockBackups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(LockVault)).FullName;
+            File.Copy(LockVault, Path.Combine(lockBackups, "Personal vault.20261216T194700Z.kdbx"));
         }
 
         internal string Home { get; }
 
         internal string Personal { get; }
 
-        internal string Restorable { get; }
+        /// <summary>The vault the final pass's lock drawings, 111 to 115, name.</summary>
+        internal string LockVault { get; }
 
         internal string Keyfile { get; }
 
@@ -103,6 +131,18 @@ internal static partial class ScreenDrawing
         /// <summary>Makes <paramref name="path"/> the one vault this computer opened, with the key it used last.</summary>
         internal void Remember(string path, string? keyfile = null, int? slot = null) =>
             Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(Home), [new Core.Recent.RecentVault(path, _vaultScreenNow, keyfile, slot)]);
+    }
+
+    /// <summary>Shows a vault screen and lets it put the keyboard where it opens with, as a person sees it once the window is up.</summary>
+    private static MainWindow ShowVaultScreen(UnlockView view)
+    {
+        var window = Show(view);
+        for (var pass = 0; pass < 5; pass++)
+        {
+            WindowInput.Drain();
+        }
+
+        return window;
     }
 
     private static ManualClock VaultScreenClock() => new(_vaultScreenNow) { Zone = TimeZoneInfo.Utc };
@@ -127,7 +167,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files, new SoftwareYubiKey(new byte[20])))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             Save(window, output, "A01-unlock-password--rest");
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--typing");
@@ -148,18 +188,21 @@ internal static partial class ScreenDrawing
         {
             using var session = VaultScreenSession(files);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, lockedBy: reason);
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             Save(window, output, id);
             window.Close();
         }
 
+        // The final pass's lock drawings name the vault Personal vault.
+        files.Remember(files.LockVault);
+
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             var clock = VaultScreenClock();
             var waiting = new WaitingToUnlock(clock);
-            var vault = VaultIdentity.Of(files.Home, files.Personal);
+            var vault = VaultIdentity.Of(files.Home, files.LockVault);
             waiting.TryAdd(UnlockWaitKind.Agent, "Claude Code", vault, "DATABASE_URL", out _);
             waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", vault, "fill github.com", out _);
             waiting.TryAdd(UnlockWaitKind.Terminal, "Terminal", vault, "run in keypaste-services", out _);
@@ -173,13 +216,13 @@ internal static partial class ScreenDrawing
         {
             using (var master = TempVault.Secret(_master))
             {
-                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.Personal, master.Value));
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.LockVault, master.Value));
             }
 
             Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
             session.Lock(VaultLockReason.Manual);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "111-lock");
             unlock.Type('x');
@@ -197,7 +240,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--key-file-remembered");
             window.Close();
@@ -209,7 +252,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--key-file-missing");
             window.Close();
@@ -223,7 +266,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files, device))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--hardware-key-remembered");
             var unlocking = unlock.UnlockAsync();
@@ -234,12 +277,12 @@ internal static partial class ScreenDrawing
             window.Close();
         }
 
-        files.Remember(files.Personal, files.Keyfile, 2);
+        files.Remember(files.LockVault, files.Keyfile, 2);
 
         using (var session = VaultScreenSession(files, device))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
         {
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 11);
             var unlocking = unlock.UnlockAsync();
             Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
@@ -279,33 +322,39 @@ internal static partial class ScreenDrawing
         window.Close();
     }
 
-    /// <summary>The one-time upgrade ask, upgrading, and its save refused.</summary>
+    /// <summary>The one-time upgrade ask, upgrading, and its save refused, which keeps the ask with Try again.</summary>
     private static void DrawUpgradeStates(VaultScreenFiles files, string output)
     {
         files.Remember(files.Personal);
 
         using var session = VaultScreenSession(files);
         using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-        var window = Show(new UnlockView { DataContext = unlock });
+        var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
         SetDrawnState(unlock, nameof(unlock.UpgradeAsk), Core.Upgrades.UpgradeNotice.Ask(files.Personal));
         Save(window, output, "A02-vault-upgrade-ask--ask");
         SetDrawnState(unlock, nameof(unlock.Busy), true);
         Save(window, output, "A02-vault-upgrade-ask--upgrading");
         SetDrawnState(unlock, nameof(unlock.Busy), false);
+        SetDrawnState(unlock, nameof(unlock.UpgradeFailed), true);
+        Save(window, output, "A02-vault-upgrade-ask--failed");
         window.Close();
     }
 
     /// <summary>The vault screen: the create form it opens on with no KeePass file found, its states, and the files found first.</summary>
     private static void DrawCreateStates(string home, string output)
     {
-        var empty = Directory.CreateDirectory(Path.Combine(home, "nothing-opened")).FullName;
-        var created = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "Documents", "New")).FullName, "Personal vault.kdbx");
+        // A computer that has opened no vault: a home of its own, whose ~/Documents holds no vault yet.
+        var fresh = Directory.CreateDirectory(Path.Combine(home, "fresh")).FullName;
+        Environment.SetEnvironmentVariable("HOME", fresh);
+        var empty = Directory.CreateDirectory(Path.Combine(fresh, "nothing-opened")).FullName;
+        var created = Path.Combine(Directory.CreateDirectory(Path.Combine(fresh, "Documents")).FullName, "Personal.kdbx");
+        home = fresh;
         var picker = new FakeVaultFilePicker();
 
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, VaultScreenClock(), home: empty))
         using (var creating = new UnlockViewModel(session, empty, picker, () => { }))
         {
-            var window = Show(new UnlockView { DataContext = creating });
+            var window = ShowVaultScreen(new UnlockView { DataContext = creating });
             creating.BeginCreate(created);
             TypeNewAndConfirm(creating, 16, 0);
             Save(window, output, "A03-vault-screen--create");
@@ -335,7 +384,7 @@ internal static partial class ScreenDrawing
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, VaultScreenClock(), home: empty))
         using (var opening = new UnlockViewModel(session, empty, picker, () => { }, keePassXcConfigs: () => [ini]))
         {
-            var window = Show(new UnlockView { DataContext = opening });
+            var window = ShowVaultScreen(new UnlockView { DataContext = opening });
             Save(window, output, "A03-vault-screen--files-found");
             opening.BeginCreate(created);
             TypeNewAndConfirm(opening, 16, 0);
@@ -360,20 +409,12 @@ internal static partial class ScreenDrawing
     /// <summary>Restoring a backup: choosing one, its menu, with the key file used last, checking, refused, and the confirmation.</summary>
     private static void DrawRestoreStates(VaultScreenFiles files, string output)
     {
-        var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(files.Restorable)).FullName;
-        foreach (var stamp in new[] { "20261216T194700Z", "20261215T080200Z", "20261211T173000Z" })
-        {
-            File.Copy(files.Restorable, Path.Combine(backups, $"Personal.{stamp}.kdbx"));
-        }
-
-        File.WriteAllText(Path.Combine(backups, "Personal.20261202T101400Z.kdbx"), "damaged");
-
         foreach (var keyfile in new[] { null, files.Keyfile })
         {
-            files.Remember(files.Restorable, keyfile);
+            files.Remember(files.Personal, keyfile);
             using var session = VaultScreenSession(files);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-            var window = Show(new UnlockView { DataContext = unlock });
+            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
             unlock.StartRestoreCommand.Press();
             var restore = unlock.Restore!;
 
@@ -424,7 +465,7 @@ internal static partial class ScreenDrawing
     private static void DrawLockedInWindow(VaultScreenFiles files, string output)
     {
         var clock = VaultScreenClock();
-        var workVault = Path.Combine(Path.GetDirectoryName(files.Personal)!, "Work vault.kdbx");
+        var workVault = Path.Combine(Path.GetDirectoryName(files.Personal)!, "Work.kdbx");
         using (var vault = ClaimedVault.Create(workVault, _master))
         {
             vault.Save();
@@ -448,9 +489,10 @@ internal static partial class ScreenDrawing
         var window = Show(new ShellView { DataContext = shell });
         vaults.LockAlone(work);
         clock.Advance(TimeSpan.FromSeconds(1));
-        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "Work vault"));
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "Work"));
         var locked = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;
         Save(window, output, "A05-several-vaults--locked-in-window");
+        SaveMenu(window, "VaultHeading", output, "A05-several-vaults--vault-menu");
         TypeInto(locked, 10);
         Wait(locked.UnlockAsync());
         Save(window, output, "A05-several-vaults--wrong-password");

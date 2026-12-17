@@ -7,12 +7,12 @@ namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>One backup, as the restore panel lists it.</summary>
 /// <remarks>The time comes from the backup's name, which is the only one a copy keeps.</remarks>
-internal sealed class BackupRow(VaultBackup backup, bool isDamaged)
+internal sealed class BackupRow(VaultBackup backup, bool isDamaged, TimeZoneInfo zone)
 {
     internal VaultBackup Backup { get; } = backup;
 
     internal string Taken { get; } =
-        PersonTime.Moment(backup.TakenAt.ToLocalTime());
+        PersonTime.Moment(TimeZoneInfo.ConvertTime(backup.TakenAt, zone));
 
     /// <summary>The row as the backup pop-up names it.</summary>
     internal string Label => $"Backup from {Taken}";
@@ -52,7 +52,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal const string OtherPrograms =
         "Close anything else that has this vault open first, KeePassXC included: it keeps its own copy and will not notice the change.";
 
-    private const string _refused = "That password doesn't open this backup, or the backup is damaged.";
+    private const string _refused = "Wrong password, or the backup is damaged.";
 
     private const string _refusedWithKeyfile = "That password and key file don't open this backup, or the backup is damaged.";
 
@@ -101,7 +101,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         ClearKeyfileCommand = new RelayCommand(() => SetKeyfile(null), () => IsChoosing && !Busy && KeyfilePath is not null);
         KeyfilePath = keyfilePath;
 
-        Rows = [.. VaultBackups.List(vaultPath).Select(backup => new BackupRow(backup, !KdbxHeader.IsVaultFile(backup.Path)))];
+        Rows = [.. VaultBackups.List(vaultPath).Select(backup => new BackupRow(backup, !KdbxHeader.IsVaultFile(backup.Path), clock.LocalTimeZone))];
         _selected = Rows.FirstOrDefault(row => !row.IsDamaged);
     }
 
@@ -181,7 +181,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal bool HasNote => HasMessage && !IsError;
 
     internal string Taken => Validated is { } summary
-        ? $"Backup taken {PersonTime.Moment(summary.Backup.TakenAt.ToLocalTime())}."
+        ? $"Backup taken {PersonTime.Moment(Local(summary.Backup.TakenAt))}."
         : string.Empty;
 
     internal string Holds => Validated is { } summary
@@ -194,13 +194,20 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         { Replaces: null } => "There is no file at the vault's path now, so nothing is replaced.",
         { Replaces: { } facts } =>
             $"It replaces {DisplayTextSanitizer.Sanitize(Path.GetFileName(facts.Path)).Text}, {Size(facts.Length)}, last written " +
-            $"{PersonTime.Moment(facts.ModifiedAt.ToLocalTime())}" +
+            $"{PersonTime.Moment(Local(facts.ModifiedAt))}" +
             (KdbxHeader.IsVaultFile(facts.Path) ? "." : ", which is not readable as a vault.") +
             " That file is kept as a backup first.",
     };
 
+    // The replaced file by when it was written: today's by its time alone.
+    private string Written(DateTimeOffset at) =>
+        at.Date == Local(_clock.GetUtcNow()).Date ? $"Today’s file, {PersonTime.Clock(at)}" : $"The file from {PersonTime.Moment(at)}";
+
+    // A time in the person's zone, as this computer's clock gives it.
+    private DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone);
+
     /// <summary>The confirmation's Taken row: when the backup was taken.</summary>
-    internal string TakenAt => Validated is { } summary ? PersonTime.Moment(summary.Backup.TakenAt.ToLocalTime()) : string.Empty;
+    internal string TakenAt => Validated is { } summary ? PersonTime.Moment(Local(summary.Backup.TakenAt)) : string.Empty;
 
     /// <summary>The confirmation's Holds row: how many items and projects the backup holds.</summary>
     internal string HoldsCount => Validated is { } summary
@@ -213,7 +220,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         null => string.Empty,
         { Replaces: null } => "Nothing, no file is there now",
         { Replaces: { } facts } =>
-            $"The file written {PersonTime.Moment(facts.ModifiedAt.ToLocalTime())}" +
+            Written(Local(facts.ModifiedAt)) +
             (KdbxHeader.IsVaultFile(facts.Path) ? string.Empty : ", not readable as a vault") + " · kept as a backup",
     };
 

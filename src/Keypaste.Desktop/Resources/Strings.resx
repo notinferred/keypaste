@@ -1444,4 +1444,5 @@
   <data name="Taken" xml:space="preserve"><value>Taken</value></data>
   <data name="Holds" xml:space="preserve"><value>Holds</value></data>
   <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
+  <data name="CouldntSaveTheUpgradeCheckTheFileCanBeWritten" xml:space="preserve"><value>Couldn’t save the upgrade. Check the file can be written.</value></data>
 </root>

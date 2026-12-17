@@ -32,7 +32,7 @@ namespace Keypaste.Desktop.Tests.Views;
 public sealed class UnlockScreenDrawnTests
 {
     [Fact]
-    public Task Open_another_vault_lists_the_other_vaults_this_computer_opened_then_a_file_and_a_new_vault() => HeadlessSession.On(() =>
+    public Task Open_another_vault_lists_the_other_vaults_this_computer_opened_then_a_file_and_the_foot_offers_a_new_vault() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         var other = Path.Combine(fixture.Home, "other.kdbx");
@@ -51,9 +51,11 @@ public sealed class UnlockScreenDrawnTests
         WindowInput.Drain();
 
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["other", "Open a vault…", "Create a vault…"], items.Select(item => item.Header as string));
+        Assert.Equal(["other", "Open a vault…"], items.Select(item => item.Header as string));
         Assert.Same(model.BrowseCommand, items[1].Command);
-        Assert.Same(model.StartCreateCommand, items[2].Command);
+
+        // Create a vault… is offered once, in the foot beside Open another vault….
+        Assert.Same(model.StartCreateCommand, Named<Button>(window, "CreateAVaultFoot").Command);
 
         items[0].Command!.Execute(null);
         menu.Hide();

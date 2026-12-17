@@ -3,7 +3,7 @@
 
 Usage:
   python3 scripts/visual-diff.py --reference <dir> --built <dir> --out <dir> [--tolerance N] [--baseline <scores.csv>]
-                                 [--shots <name>...] [--states <states.json>] [--max-regions N] [--max-off P]
+                                 [--shots <name>...] [--states <states.json>] [--max-regions N] [--max-off P] [--platform mac|windows|linux]
   python3 scripts/visual-diff.py --selftest
 
 A reference is <id>.png, a picture of the drawing at the size the app draws its frame (1280 x 800 at 1x for a window, a
@@ -26,7 +26,9 @@ With --states, the list of drawn states, it also writes <out>/states.md: every l
 (no built frame), not the app or superseded by a later decision (neither gated), and the count of each; a state's own "max_regions" or "max_off" in the list overrides the bar. The run
 exits 1 when a scored ID misses its bar. With --baseline, a scores.csv written before a change, each line also gives the
 earlier scores, and the run exits 1 when any ID got worse by more than noise (ssim down 0.002, off up 0.2 points or more
-regions). Needs Pillow and numpy.
+regions). With --states, each box the list's "masks" give for --platform (default mac), a region of every listed window that the
+operating system draws rather than the app, such as macOS's title-bar buttons, is taken from the drawing before scoring. Needs
+Pillow and numpy.
 """
 
 from __future__ import annotations
@@ -143,10 +145,14 @@ def contrast_diff(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, bo
     return image
 
 
-def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int, bar: tuple[int, float]) -> Score:
+def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int, bar: tuple[int, float],
+          masked: list[tuple[int, int, int, int]] = ()) -> Score:
     reference, built = load(reference_path), load(built_path)
     size = "" if reference.shape == built.shape else f"{built.shape[1]}x{built.shape[0]}"
     reference, built = common(reference, built)
+    # What the operating system draws over the window, never the app, is taken from the drawing, so it counts as no difference.
+    for left, top, width, height in masked:
+        built[top:top + height, left:left + width] = reference[top:top + height, left:left + width]
     mask = off_mask(reference, built, tolerance)
     boxes = regions(mask)
     contrast_diff(reference, built, mask, boxes).save(out / f"{shot}.png")
@@ -167,6 +173,13 @@ def worse(now: Score, before: Score) -> bool:
 def read_states(path: Path) -> list[dict]:
     listed = json.loads(path.read_text(encoding="utf-8"))
     return listed["states"] if isinstance(listed, dict) else listed
+
+
+def read_masks(path: Path, platform: str) -> list[tuple[int, int, int, int]]:
+    """The boxes the list's masks give for a platform: each a region of a window frame the operating system draws, not the app."""
+    listed = json.loads(path.read_text(encoding="utf-8"))
+    masks = listed.get("masks", {}) if isinstance(listed, dict) else {}
+    return [tuple(box) for mask in masks.values() for box in mask.get(platform, [])]
 
 
 def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> None:
@@ -193,17 +206,20 @@ def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> Non
 
 
 def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path | None, shots: list[str] | None,
-        states: Path | None = None, bar: tuple[int, float] = (MAX_REGIONS, MAX_OFF)) -> int:
+        states: Path | None = None, bar: tuple[int, float] = (MAX_REGIONS, MAX_OFF), platform: str = "mac") -> int:
     out.mkdir(parents=True, exist_ok=True)
     listed = read_states(states) if states else []
     bars = {state["id"]: (state.get("max_regions", bar[0]), state.get("max_off", bar[1])) for state in listed}
+    masked = read_masks(states, platform) if states else []
+    windows = {state["id"] for state in listed}
     names = sorted(path.stem for path in reference.glob("*.png") if (built / path.name).exists())
     if shots:
         names = [name for name in names if name in shots]
     if not names:
         print("no ID has both a reference and a built frame", file=sys.stderr)
         return 2
-    scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, bars.get(name, bar)) for name in names]
+    scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, bars.get(name, bar),
+                    masked if name in windows else []) for name in names]
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
@@ -288,6 +304,13 @@ def selftest() -> int:
         table = (later / "states.md").read_text()
         check("5 drawn states: 2 rendered (2 pass, 0 fail), 1 missing, 1 not the app, 1 superseded." in table, "states.md counts each result")
         check("| `only-drawn` | missing |" in table, "a listed state with no frame is missing")
+        masked = root / "masked.json"
+        masked.write_text(json.dumps({"masks": {"os-buttons": {"why": "the system draws them", "mac": [[0, 0, 12, 12]], "windows": []}},
+                                      "states": [{"id": "apart"}]}))
+        check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], masked, bar=(3, 100)) == 0,
+              "a masked box counts as no difference on its platform")
+        check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], masked, bar=(3, 100), platform="windows") == 1,
+              "a mask applies only on its own platform")
 
         Image.fromarray(canvas).save(built / "moved.png")
         run(reference, built, out, DEFAULT_TOLERANCE, None, ["moved"])
@@ -312,6 +335,7 @@ def main() -> int:
     parser.add_argument("--states", type=Path)
     parser.add_argument("--max-regions", type=int, default=MAX_REGIONS)
     parser.add_argument("--max-off", type=float, default=MAX_OFF)
+    parser.add_argument("--platform", choices=["mac", "windows", "linux"], default="mac")
     parser.add_argument("--selftest", action="store_true")
     arguments = parser.parse_args()
     if arguments.selftest:
@@ -319,7 +343,7 @@ def main() -> int:
     if not (arguments.reference and arguments.built and arguments.out):
         parser.error("--reference, --built and --out are required")
     return run(arguments.reference, arguments.built, arguments.out, arguments.tolerance, arguments.baseline, arguments.shots,
-               arguments.states, (arguments.max_regions, arguments.max_off))
+               arguments.states, (arguments.max_regions, arguments.max_off), arguments.platform)
 
 
 if __name__ == "__main__":

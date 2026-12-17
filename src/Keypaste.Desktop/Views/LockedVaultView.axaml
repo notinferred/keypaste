@@ -4,7 +4,7 @@
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.LockedVaultView"
              x:DataType="vm:LockedVaultViewModel"
-             Background="{DynamicResource KpPaneItem}">
+             Background="Transparent">
 
   <!-- A locked vault while another stays open: the unlock form in the list's room, asking only for that vault. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
