@@ -5,7 +5,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// Writes each drawn state the app renders to <c>&lt;state ID&gt;.png</c> at the design's 1280 by 800, for
-/// <c>scripts/visual-diff.py</c> to score against the drawing of the same state. It runs only when KEYPASTE_STATES_OUT names a
+/// <c>scripts/visual-diff.py</c> to score against the drawing of the same state, and <c>scripts/compare-screens.py</c> to set
+/// beside it on one page. It runs only when KEYPASTE_STATES_OUT names a
 /// folder:
 /// <code>
 /// KEYPASTE_STATES_OUT=/tmp/states KEYPASTE_STATES=&lt;states.json&gt; bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.StateExport

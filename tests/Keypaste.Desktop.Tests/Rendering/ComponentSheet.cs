@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 
@@ -17,6 +18,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 internal static class ComponentSheet
 {
     private const double _inset = 8;
+
+    private const string _focused = "sheet-focused";
 
     /// <summary>Each part: its ID, its cell's size and how the theme builds it.</summary>
     internal static IReadOnlyList<(string Id, int Width, int Height, Func<Control> Build)> Parts { get; } =
@@ -41,7 +44,7 @@ internal static class ComponentSheet
 
         ("field-rest", 420, 50, () => Field("news@acme.dev")),
         ("field-placeholder", 420, 50, () => Field(string.Empty, "Username or email")),
-        ("field-editing", 420, 50, () => Pseudo(Field("news@acme.dev"), ":focus", ":focus-within")),
+        ("field-editing", 420, 50, () => Focused(Field("news@acme.dev"))),
 
         ("list-row", 320, 46, () => Row("line-rows", "Postgres - Default")),
         ("list-row-selected", 320, 46, () => Row("line-rows", "Postgres - Default", selected: true)),
@@ -97,6 +100,11 @@ internal static class ComponentSheet
                 Content = new Border { Padding = new Thickness(_inset), Child = part },
             };
             window.Show();
+            if (part.Classes.Contains(_focused))
+            {
+                part.Focus(NavigationMethod.Tab);
+            }
+
             WindowInput.Drain();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
             WindowInput.Drain();
@@ -166,7 +174,12 @@ internal static class ComponentSheet
         return border;
     }
 
-    private static T Focused<T>(T control) where T : Control => Pseudo(control, ":focus", ":focus-visible");
+    // Marks a part to take keyboard focus once its window shows, which is what draws the theme's focus look.
+    private static T Focused<T>(T control) where T : Control
+    {
+        control.Classes.Add(_focused);
+        return control;
+    }
 
     private static T Disabled<T>(T control) where T : Control
     {
