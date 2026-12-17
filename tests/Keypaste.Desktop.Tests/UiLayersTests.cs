@@ -17,8 +17,11 @@ public sealed partial class UiLayersTests
 {
     private const string _baseline = "ui-layers-baseline.txt";
 
-    // The token layer: the design's values, Fluent's resources mapped onto them, and the brands' own colours.
-    private static readonly string[] _tokenFiles = ["Tokens.axaml", "Fluent.axaml", "ServiceIcons.axaml"];
+    // The raw colours: the design's palette and the brands' own colours.
+    private static readonly string[] _paletteFiles = ["Primitives.axaml", "ServiceIcons.axaml"];
+
+    // The semantic tokens and Fluent's keys mapped onto them, which read the palette and write a colour only in a shadow.
+    private static readonly string[] _tokenFiles = ["Tokens.axaml", "Fluent.axaml"];
 
     [GeneratedRegex("#[0-9A-Fa-f]{6,8}\\b")]
     private static partial Regex ColourLiteral();
@@ -29,14 +32,35 @@ public sealed partial class UiLayersTests
     [GeneratedRegex("<ControlTheme\\s")]
     private static partial Regex ControlTheme();
 
+    [GeneratedRegex("<Color x:Key=\"([^\"]+)\"")]
+    private static partial Regex PaletteKey();
+
     [Fact]
-    public void Colours_are_written_only_in_the_token_files()
+    public void Colours_are_written_only_in_the_palette()
     {
         var theme = Path.Combine(Desktop(), "Theme");
         var found = Directory.EnumerateFiles(theme, "*.axaml")
-            .Where(file => !_tokenFiles.Contains(Path.GetFileName(file)))
-            .SelectMany(file => ColourLiteral().Matches(File.ReadAllText(file)).Select(match => $"{Path.GetFileName(file)}: {match.Value}"));
+            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)))
+            .SelectMany(file => File.ReadLines(file)
+                .Where(line => !(_tokenFiles.Contains(Path.GetFileName(file)) && line.Contains("<BoxShadows ", StringComparison.Ordinal)))
+                .SelectMany(line => ColourLiteral().Matches(line).Select(match => $"{Path.GetFileName(file)}: {match.Value}")));
         Assert.Empty(found);
+    }
+
+    /// <summary>Above the token files a colour is read by what it is for, so a palette key appears only in them.</summary>
+    [Fact]
+    public void Only_the_token_files_read_the_palette()
+    {
+        var desktop = Desktop();
+        var keys = PaletteKey().Matches(File.ReadAllText(Path.Combine(desktop, "Theme", "Primitives.axaml"))).Select(match => match.Groups[1].Value).ToList();
+        Assert.NotEmpty(keys);
+        var palette = new Regex($"\\b({string.Join('|', keys)})\\b");
+        var readers = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal))
+            .Where(file => !Path.GetRelativePath(desktop, file).Replace('\\', '/').StartsWith("obj/", StringComparison.Ordinal))
+            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)) && !_tokenFiles.Contains(Path.GetFileName(file)))
+            .SelectMany(file => palette.Matches(File.ReadAllText(file)).Select(match => $"{Path.GetRelativePath(desktop, file)}: {match.Value}"));
+        Assert.Empty(readers);
     }
 
     [Fact]
