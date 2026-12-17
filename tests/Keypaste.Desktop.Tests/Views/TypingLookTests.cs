@@ -37,7 +37,7 @@ public sealed class TypingLookTests
         var input = Field(field);
         var window = Show(input);
 
-        // The forms' full-window column is the only place .fw-field is styled, so those fields are drawn inside it.
+        // .fw-field is the theme's full-window field, styled wherever it is drawn.
         input.Focus(NavigationMethod.Pointer);
         if (input is TextBox box)
         {
@@ -164,7 +164,6 @@ public sealed class TypingLookTests
     private static MainWindow Show(Control control)
     {
         var form = new UserControl { Content = new StackPanel { Margin = new Thickness(40), Children = { control } } };
-        form.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Views/FullWindowStyles.axaml") });
         var window = new MainWindow { Width = 480, Height = 240 };
         window.FindControl<ContentControl>("Root")!.Content = form;
         window.Show();

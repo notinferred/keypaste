@@ -215,7 +215,8 @@ public sealed class UnlockScreenDrawnTests
         var button = new Rect(quick.TranslatePoint(default, window)!.Value, quick.Bounds.Size);
         Assert.True(button.Bottom <= field.Top, "Windows Hello is not above the password");
         Assert.Equal(field.Width, button.Width);
-        Assert.Equal(30, button.Height);
+        // 111 draws the quick unlock as the column's wide button, 34 tall.
+        Assert.Equal(34, button.Height);
         Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible, "Unlock showed beside the Windows Hello that leads");
 
         // Typed, the field masks one dot per character, and no line says what Return does.
@@ -460,7 +461,7 @@ public sealed class UnlockScreenDrawnTests
         Assert.Equal(default, frame.BorderThickness);
         Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpEditLine"), frame.BoxShadow);
 
-        Named<Button>(window, "ChooseKeyfile").Focus();
+        Named<Button>(window, "UseAKey").Focus();
         WindowInput.Drain();
         Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpLineUnder"), frame.BoxShadow);
     });

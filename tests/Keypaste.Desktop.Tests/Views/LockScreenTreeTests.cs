@@ -49,7 +49,7 @@ public sealed class LockScreenTreeTests
     });
 
     [Fact]
-    public Task A_vault_without_a_slot_offers_the_YubiKey_beside_the_key_file_and_the_screen_names_no_agent() => HeadlessSession.On(() =>
+    public Task A_vault_without_a_slot_offers_every_kind_of_key_in_Use_a_key_and_the_screen_names_no_agent() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -59,18 +59,20 @@ public sealed class LockScreenTreeTests
         var window = Show(model);
 
         var names = Names(window);
-        Assert.Contains("Unlock with a key file too", names);
-        Assert.Contains("Unlock with a YubiKey too", names);
+        Assert.Contains("Use a key", names);
         Assert.DoesNotContain(names, name => name.Contains("agent", StringComparison.OrdinalIgnoreCase));
 
-        var yubiKey = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "UseHardwareKey");
-        WindowInput.Reveal(window, yubiKey);
-        WindowInput.Press(window, yubiKey);
-        WindowInput.Release(window, yubiKey);
+        var useAKey = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "UseAKey");
+        var (menu, _) = Rendering.Menus.Open(useAKey);
+        var kinds = menu.Items.OfType<MenuItem>().Where(item => item.IsVisible).ToList();
+        Assert.Equal(["Key file…", "Hardware key"], kinds.Select(item => item.Header as string));
+        kinds[1].Command!.Execute(null);
+        menu.Hide();
 
         names = Names(window);
-        Assert.Contains("YubiKey · slot 2", names);
-        Assert.DoesNotContain("Unlock with a YubiKey too", names);
+        Assert.Contains("YubiKey", names);
+        Assert.Contains("slot 2", names);
+        Assert.DoesNotContain("Use a key", names);
     });
 
     [Fact]
@@ -84,7 +86,8 @@ public sealed class LockScreenTreeTests
         var window = Show(model);
 
         var names = Names(window);
-        Assert.Contains("YubiKey · slot 2", names);
+        Assert.Contains("YubiKey", names);
+        Assert.Contains("slot 2", names);
         Assert.Contains("Unlock without a YubiKey", names);
     });
 

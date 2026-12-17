@@ -1385,7 +1385,7 @@
   <data name="InsertYourKeyThenTouchIt" xml:space="preserve"><value>Insert your key, then touch it</value></data>
   <data name="KeypasteKeepsYourFileAsKeePass" xml:space="preserve"><value>keypaste keeps your file as KeePass. KeePassXC still opens it.</value></data>
   <data name="CreateAVaultTitle" xml:space="preserve"><value>Create a vault</value></data>
-  <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file on this computer. KeePassXC opens it too.</value></data>
+  <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file that KeePassXC opens too.</value></data>
   <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
   <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can&apos;t recover this password</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
@@ -1433,4 +1433,15 @@
   <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
   <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>
   <data name="KeypasteRunsThisCommand" xml:space="preserve"><value>keypaste runs this command</value></data>
+  <data name="UseAKey" xml:space="preserve"><value>Use a key</value></data>
+  <data name="TouchYourKey" xml:space="preserve"><value>Touch your key.</value></data>
+  <data name="WaitingForYourKey" xml:space="preserve"><value>Waiting for your key…</value></data>
+  <data name="UpgradingEllipsis" xml:space="preserve"><value>Upgrading…</value></data>
+  <data name="NeedsAOneTimeUpgrade" xml:space="preserve"><value>Needs a one-time upgrade</value></data>
+  <data name="UpdateKeypasteOnYourOtherDevicesFirst" xml:space="preserve"><value>Update keypaste on your other devices first.</value></data>
+  <data name="StopUsingThisKey" xml:space="preserve"><value>Stop using this key</value></data>
+  <data name="CheckingEllipsis" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Taken" xml:space="preserve"><value>Taken</value></data>
+  <data name="Holds" xml:space="preserve"><value>Holds</value></data>
+  <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
 </root>

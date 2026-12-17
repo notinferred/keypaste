@@ -314,7 +314,7 @@ public sealed class SayWhatIsHappeningTests
         // A control shown since the last layout pass has no template, so no label or icon, until a pass applies it, and a drain may run none.
         window.UpdateLayout();
         Assert.Contains(label, window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
-        Assert.Contains(window.GetVisualDescendants().OfType<KpIcon>(), mark => mark.IsEffectivelyVisible && mark.Classes.Contains("spinning"));
+        Assert.Contains(window.GetVisualDescendants().OfType<Control>(), mark => mark.IsEffectivelyVisible && (mark is Keypaste.Desktop.Controls.Spinner || mark is KpIcon && mark.Classes.Contains("spinning")));
     }
 
     /// <summary>A key that answers only once the test lets it, without asking for a touch, so a cheap unlock or create can't finish before its wait is seen (#75).</summary>

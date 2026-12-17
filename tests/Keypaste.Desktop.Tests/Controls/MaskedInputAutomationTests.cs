@@ -339,7 +339,7 @@ public sealed class MaskedInputAutomationTests
 
     private static readonly string[] _unlockScreenLabels =
     [
-        "KeePassXC's databases", "Backups", "Unlock", "Master password", "Type it again", "Check this backup", "Unlock with a key file too", "Unlock without a key file", "Unlock with a YubiKey too",
+        "KeePassXC's databases", "Backups", "Unlock", "Master password", "Type it again", "Check this backup", "Use a key", "Upgrade now", "Unlock without a key file",
         "Unlock without a YubiKey", "Key file", "Hardware key", "Choose a key file", "No key file", "Unlock with Windows Hello", "Unlock with Touch ID", "Unlock with your Mac password", "Create vault", "Open",
         "Open a KeePass file", "Use keypaste from the terminal", "Reveal Master password", "Reveal Type it again", "keypaste",
     ];

@@ -207,6 +207,13 @@
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
+  <!-- Vault screens (app additions' logo rule): the wordmark 22 high, 64 from the window's top; the column under the 44 px title bar; the foot 22 from the bottom. -->
+  <x:Double x:Key="KpVaultMarkHeight">22</x:Double>
+  <x:Double x:Key="KpUnlockCardWidth">328</x:Double>
+  <Thickness x:Key="KpVaultMarkMargin">0,64,0,0</Thickness>
+  <Thickness x:Key="KpVaultBodyMargin">0,44,0,0</Thickness>
+  <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
+  <CornerRadius x:Key="KpRadiusIcon">10</CornerRadius>
   <x:Double x:Key="KpToastHeight">36</x:Double>
   <x:Double x:Key="KpToastFootGap">16</x:Double>
   <Thickness x:Key="KpMenuBoxPad">6</Thickness>

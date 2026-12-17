@@ -123,13 +123,16 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     /// keeps the factors the vault had when it was taken, so after an access change it is the old one.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile))]
+    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile), nameof(KeyfileFolder))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(ClearKeyfileCommand))]
     internal partial string? KeyfilePath { get; private set; }
 
     internal string KeyfileName => KeyfilePath is null ? string.Empty : Path.GetFileName(KeyfilePath);
 
     internal bool HasKeyfile => KeyfilePath is not null;
+
+    /// <summary>The key file's folder, the home folder written as ~, muted after its name.</summary>
+    internal string KeyfileFolder => KeyfilePath is { } path && Path.GetDirectoryName(path) is { } folder ? UnlockViewModel.HomeShort(folder) : string.Empty;
 
     /// <summary>Whether the check asks the YubiKey the unlock screen had chosen, as a copy made under one needs.</summary>
     internal bool UsesHardwareKey => _newHardwareKey is not null;
@@ -196,14 +199,35 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
             " That file is kept as a backup first.",
     };
 
+    /// <summary>The confirmation's Taken row: when the backup was taken.</summary>
+    internal string TakenAt => Validated is { } summary ? PersonTime.Moment(summary.Backup.TakenAt.ToLocalTime()) : string.Empty;
+
+    /// <summary>The confirmation's Holds row: how many items and projects the backup holds.</summary>
+    internal string HoldsCount => Validated is { } summary
+        ? $"{Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "project", "projects")}"
+        : string.Empty;
+
+    /// <summary>The confirmation's Replaces row: the file now at the vault's path, which is kept as a backup first.</summary>
+    internal string ReplacesFile => Validated switch
+    {
+        null => string.Empty,
+        { Replaces: null } => "Nothing, no file is there now",
+        { Replaces: { } facts } =>
+            $"The file written {PersonTime.Moment(facts.ModifiedAt.ToLocalTime())}" +
+            (KdbxHeader.IsVaultFile(facts.Path) ? string.Empty : ", not readable as a vault") + " · kept as a backup",
+    };
+
 #pragma warning disable CA1822
     internal string Note => PasswordNote;
 
     internal string Warning => OtherPrograms;
+
+    /// <summary>The confirmation's one warning, short.</summary>
+    internal string CloseOthersFirst => "Close KeePassXC and any other app using this vault first.";
 #pragma warning restore CA1822
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConfirming), nameof(Taken), nameof(Holds), nameof(Replaces))]
+    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConfirming), nameof(Taken), nameof(Holds), nameof(Replaces), nameof(TakenAt), nameof(HoldsCount), nameof(ReplacesFile))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(ChooseKeyfileCommand), nameof(ClearKeyfileCommand), nameof(ConfirmCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     private partial VaultBackupSummary? Validated { get; set; }
