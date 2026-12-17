@@ -13,7 +13,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// the app starts, and fails a frame holding more than one accent element. Dark is also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders
 /// add <c>s-</c> frames on small screens, and in pseudo-locales into a folder each. <c>design</c> holds the frames of the design's
 /// shots under the shots' names (<see cref="DesignShots"/>), a window drawn at the design's reference 1280 by 800, and each
-/// window the design never drew with the part it was built from, for <c>scripts/compare-screens.py</c>. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
+/// window the design never drew with the part it was built from, for <c>scripts/compare-screens.py</c>, and <c>scripts/visual-diff.py</c>
+/// scores each shot against a picture of its design. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
 /// </summary>
 // One collection with ScreenRenderer, since both set the walk state ScreenDrawing.Save reads.
 [Collection(nameof(ScreenDrawing))]
