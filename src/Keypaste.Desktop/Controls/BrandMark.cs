@@ -5,7 +5,7 @@ using Avalonia.Media;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A keypaste mark drawn from its outlines: the ink, and for the wordmark its square stop.
+/// A keypaste mark drawn from its outlines: the ink, and for the wordmark its square dot.
 /// </summary>
 /// <remarks>
 /// The outlines are the brand's artwork, written into <c>Theme/BrandOutlines.axaml</c> by <c>scripts/brand-outlines.py</c>.
@@ -21,21 +21,21 @@ internal abstract class BrandOutline : Control
     internal static readonly StyledProperty<Geometry?> InkGeometryProperty =
         AvaloniaProperty.Register<BrandOutline, Geometry?>(nameof(InkGeometry));
 
-    internal static readonly StyledProperty<Geometry?> StopGeometryProperty =
-        AvaloniaProperty.Register<BrandOutline, Geometry?>(nameof(StopGeometry));
+    internal static readonly StyledProperty<Geometry?> DotGeometryProperty =
+        AvaloniaProperty.Register<BrandOutline, Geometry?>(nameof(DotGeometry));
 
     internal static readonly StyledProperty<IBrush?> InkBrushProperty =
         AvaloniaProperty.Register<BrandOutline, IBrush?>(nameof(InkBrush));
 
-    internal static readonly StyledProperty<IBrush?> StopBrushProperty =
-        AvaloniaProperty.Register<BrandOutline, IBrush?>(nameof(StopBrush));
+    internal static readonly StyledProperty<IBrush?> DotBrushProperty =
+        AvaloniaProperty.Register<BrandOutline, IBrush?>(nameof(DotBrush));
 
     internal static readonly StyledProperty<Rect> ViewBoxProperty =
         AvaloniaProperty.Register<BrandOutline, Rect>(nameof(ViewBox));
 
     static BrandOutline()
     {
-        AffectsRender<BrandOutline>(ViewBoxProperty, InkGeometryProperty, StopGeometryProperty, InkBrushProperty, StopBrushProperty);
+        AffectsRender<BrandOutline>(ViewBoxProperty, InkGeometryProperty, DotGeometryProperty, InkBrushProperty, DotBrushProperty);
         AffectsMeasure<BrandOutline>(ViewBoxProperty);
     }
 
@@ -52,10 +52,10 @@ internal abstract class BrandOutline : Control
         set => SetValue(InkGeometryProperty, value);
     }
 
-    internal Geometry? StopGeometry
+    internal Geometry? DotGeometry
     {
-        get => GetValue(StopGeometryProperty);
-        set => SetValue(StopGeometryProperty, value);
+        get => GetValue(DotGeometryProperty);
+        set => SetValue(DotGeometryProperty, value);
     }
 
     internal IBrush? InkBrush
@@ -64,10 +64,10 @@ internal abstract class BrandOutline : Control
         set => SetValue(InkBrushProperty, value);
     }
 
-    internal IBrush? StopBrush
+    internal IBrush? DotBrush
     {
-        get => GetValue(StopBrushProperty);
-        set => SetValue(StopBrushProperty, value);
+        get => GetValue(DotBrushProperty);
+        set => SetValue(DotBrushProperty, value);
     }
 
     /// <summary>The height the mark takes when neither its Width nor its Height is set.</summary>
@@ -120,9 +120,9 @@ internal abstract class BrandOutline : Control
                 context.DrawGeometry(InkBrush, null, InkGeometry);
             }
 
-            if (StopGeometry is not null)
+            if (DotGeometry is not null)
             {
-                context.DrawGeometry(StopBrush, null, StopGeometry);
+                context.DrawGeometry(DotBrush, null, DotGeometry);
             }
         }
     }
@@ -137,7 +137,7 @@ internal sealed class BrandMark : BrandOutline
     protected override double DefaultHeight => 22;
 }
 
-/// <summary>The wordmark: "keypaste" with its square stop. Never set beside the mark.</summary>
+/// <summary>The wordmark: "keypaste" with its square dot. Never set beside the mark.</summary>
 internal sealed class BrandWordmark : BrandOutline
 {
     /// <summary>The mark reads one way under every culture.</summary>

@@ -2,7 +2,7 @@
 """Writes the geometry BrandMark and BrandWordmark draw from the brand's own artwork.
 
 Reads assets/brand/iris.svg, the Iris mark in one inherited colour, and assets/brand/wordmark.svg, the outlined
-wordmark with its lettering and its square stop, and writes src/Keypaste.Desktop/Theme/BrandOutlines.axaml: each
+wordmark with its lettering and its square dot, and writes src/Keypaste.Desktop/Theme/BrandOutlines.axaml: each
 mark's paths as written, and its full view box, so the clear space around the mark stays part of its size.
 
     python3 scripts/brand-outlines.py
@@ -39,7 +39,7 @@ def main():
         raise SystemExit("iris.svg must be one path in currentColor")
     wordmark_box, wordmark = read("wordmark.svg")
     if len(wordmark) != 2:
-        raise SystemExit("wordmark.svg must be two paths: the lettering, then the stop")
+        raise SystemExit("wordmark.svg must be two paths: the lettering, then the dot")
 
     TARGET.write_text(
         '<ResourceDictionary xmlns="https://github.com/avaloniaui"\n'
@@ -50,7 +50,7 @@ def main():
         + geometry("KpIrisGeometry", iris[0][1])
         + view_box("KpWordmarkViewBox", wordmark_box)
         + geometry("KpWordmarkInkGeometry", wordmark[0][1])
-        + geometry("KpWordmarkStopGeometry", wordmark[1][1])
+        + geometry("KpWordmarkDotGeometry", wordmark[1][1])
         + "\n</ResourceDictionary>\n",
         encoding="utf-8",
         newline="\n",

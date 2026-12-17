@@ -24,13 +24,13 @@ public sealed class BrandMarkTests
             AssertInside(mark.InkGeometry, mark.ViewBox);
             // Every blade parsed: the iris spans most of its box, inside its clear space.
             Assert.InRange(mark.InkGeometry!.Bounds.Width, 44, 52);
-            Assert.Null(mark.StopGeometry);
+            Assert.Null(mark.DotGeometry);
             Assert.Equal(Color.Parse("#F2F2F0"), ColorOf(mark.InkBrush));
         });
     });
 
     [Fact]
-    public Task The_wordmark_is_ink_lettering_with_an_accent_stop() => HeadlessSession.On(() =>
+    public Task The_wordmark_is_ink_lettering_with_an_accent_dot() => HeadlessSession.On(() =>
     {
         var wordmark = new BrandWordmark { Height = 22 };
         Show(wordmark, () =>
@@ -39,9 +39,9 @@ public sealed class BrandMarkTests
             // Layout rounds the width up to a whole pixel.
             Assert.Equal(22 * box.Width / box.Height, wordmark.DesiredSize.Width, 1.0);
             AssertInside(wordmark.InkGeometry, box);
-            AssertInside(wordmark.StopGeometry, box);
+            AssertInside(wordmark.DotGeometry, box);
             Assert.Equal(Color.Parse("#E6EBF3"), ColorOf(wordmark.InkBrush));
-            Assert.Equal(Color.Parse("#4B93FF"), ColorOf(wordmark.StopBrush));
+            Assert.Equal(Color.Parse("#4B93FF"), ColorOf(wordmark.DotBrush));
         });
     });
 

@@ -10,13 +10,13 @@
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
   </ControlTheme>
 
-  <!-- The lettering in the ink, the stop in the accent. -->
+  <!-- The lettering in the ink, the dot in the accent. -->
   <ControlTheme x:Key="{x:Type ctl:BrandWordmark}" TargetType="ctl:BrandWordmark">
     <Setter Property="ViewBox" Value="{DynamicResource KpWordmarkViewBox}" />
     <Setter Property="InkGeometry" Value="{DynamicResource KpWordmarkInkGeometry}" />
-    <Setter Property="StopGeometry" Value="{DynamicResource KpWordmarkStopGeometry}" />
+    <Setter Property="DotGeometry" Value="{DynamicResource KpWordmarkDotGeometry}" />
     <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
-    <Setter Property="StopBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
   </ControlTheme>
 
