@@ -38,7 +38,7 @@ public sealed class McpVaultMoveTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    /// <summary>Moving a vault broke the AI tools pinned to it by path (BACKLOG, founder, 2026-11-30).</summary>
+    /// <summary>Moving a vault broke the AI tools pinned to it by path (BACKLOG, 2026-11-30).</summary>
     [Fact]
     public void Tools_pinned_to_the_old_file_are_pointed_at_the_new_one_with_setups_plan()
     {

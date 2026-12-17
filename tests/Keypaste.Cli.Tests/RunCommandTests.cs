@@ -556,7 +556,7 @@ public sealed class RunCommandTests
         Assert.Contains("stage dev", harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>A script or CI job names its stage: with no terminal attached and none chosen, a stage-free file or a sealed folder starts nothing (founder decision, 2026-12-06).</summary>
+    /// <summary>A script or CI job names its stage: with no terminal attached and none chosen, a stage-free file or a sealed folder starts nothing.</summary>
     [Fact]
     public void Run_WithNoTerminalAndNoStageChosen_AStageFreeFileOrASealedFolderStartsNothing()
     {

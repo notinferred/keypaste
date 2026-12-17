@@ -529,7 +529,7 @@
       </StackPanel>
     </Grid>
 
-    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130; founder, 2026-12-03): the vault's own, then the screen's, with the toasts just above them. -->
+    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130): the vault's own, then the screen's, with the toasts just above them. -->
     <StackPanel Name="Notices"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"

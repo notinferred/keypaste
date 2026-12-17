@@ -16,7 +16,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// Draws the field types' rule screens for the founder's review, dark only: Every agent's More specific rules, the loosening confirmation
+/// Draws the field types' rule screens for review, dark only: Every agent's More specific rules, the loosening confirmation
 /// as a sheet, and Security's guessed-types finding. It runs only when KEYPASTE_FIELD_SCREENS_OUT names a folder:
 /// <code>
 /// KEYPASTE_FIELD_SCREENS_OUT=/tmp/rules bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.RuleScreensExport

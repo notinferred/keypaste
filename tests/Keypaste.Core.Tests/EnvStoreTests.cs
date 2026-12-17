@@ -598,7 +598,7 @@ public sealed class EnvStoreTests : IDisposable
 
     /// <summary>
     /// Removing a variable whose item holds nothing else moves the item to Trash, where it can be restored; the last item of a stage stays,
-    /// so the stage stays listed until it is removed itself (founder, 2026-12-14: "Move to Trash (Rec.)").
+    /// so the stage stays listed until it is removed itself.
     /// </summary>
     [Fact]
     public void Remove_MovesAnItemLeftHoldingNothingToTrash_ButKeepsAStagesLastItem()

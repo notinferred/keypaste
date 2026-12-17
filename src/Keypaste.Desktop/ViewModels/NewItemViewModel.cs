@@ -714,7 +714,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The line under the title naming what a switch kept from the kind before, such as "Kept from Login: Website, One-time code."; empty when
-    /// nothing was (founder, 2026-12-14: "Noted (Rec.)").
+    /// nothing was.
     /// </summary>
     internal string CarriedOver => _carried.Count > 0
         ? UseText.KeptFrom(_carriedFrom, string.Join(", ", _carried))

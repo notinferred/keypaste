@@ -203,7 +203,7 @@ An area covers what its jobs build and read: the backend plans every file its so
 
 ### Changing CI
 
-A change to CI, the workflows, the actions they use or what a job runs, is made as the founder set it out: "Any change to CI is a change like any other: it goes through a PR, gets one full run on that PR before merge, and states which layer, tier and class it affects and why", refined with "name the first field "area", not "layer". "Layer" is reserved for code, tests, local setup and CI. Each CI PR states area, tier and class." and "Batch related CI changes into one PR so the full run is paid once, and the run must be on the PR's final commit." (founder, 2026-12-08), amended with "a CI-changing PR gets one run of the workflow that actually exercises the change; for release-only scripts that is the next release-candidate run." (founder, 2026-12-10). A CI change fails in ways no local check shows, so its pull request names what it can break and is proven on the runners before it lands.
+A change to CI, the workflows, the actions they use or what a job runs, is a change like any other: it goes through a pull request, which states the area, tier and class it affects and why. The first field is named area, not layer, since layer is reserved for code, tests, local setup and CI. Related CI changes go in one pull request, so the run is paid once. That pull request gets one run of the workflow that exercises the change: on its final commit before merge, or, for a change only release scripts run, the next release candidate's run. A CI change fails in ways no local check shows, so its pull request names what it can break and is proven on the runners before it lands.
 
 | Field | What it says | Values |
 |---|---|---|

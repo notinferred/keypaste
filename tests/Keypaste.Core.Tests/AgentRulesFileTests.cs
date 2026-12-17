@@ -182,7 +182,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.False(read.Rules.EveryAgentRuns);
         Assert.Equal((true, (bool?)null), (read.Rules.RunFor("claude-code"), read.Rules.RunFor("cursor")));
         Assert.Equal((true, false, false), (read.Rules.Runs("claude-code"), read.Rules.Runs("cursor"), read.Rules.Runs("gemini-cli")));
-        // Its rules by category are not read: every type starts at its default until the upgrade's notice (founder, 2026-12-14: "Reset to new defaults").
+        // Its rules by category are not read: every type starts at its default until the upgrade's notice.
         Assert.Empty(read.Rules.Rules);
         Assert.Equal(AccessRule.Ask, read.Rules.ForTarget(new RuledType(FieldType.Note)).Rule);
         Assert.DoesNotContain("password", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);

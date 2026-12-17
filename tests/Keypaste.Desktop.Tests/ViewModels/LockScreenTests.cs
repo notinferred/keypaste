@@ -126,7 +126,7 @@ public sealed class LockScreenTests : IDisposable
 
     /// <summary>
     /// Locate… names the AI tools pinned to the missing vault's old place and hands them on to be moved only once the vault opens
-    /// at the new one, since a KeePass file carries nothing that says it is the same vault (BACKLOG, founder, 2026-11-30).
+    /// at the new one, since a KeePass file carries nothing that says it is the same vault (BACKLOG, 2026-11-30).
     /// </summary>
     [Fact]
     public async Task A_located_vault_hands_on_the_AI_tools_pinned_to_its_old_place_only_once_it_opens()

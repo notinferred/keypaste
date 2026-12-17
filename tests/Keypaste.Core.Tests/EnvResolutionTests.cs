@@ -256,7 +256,7 @@ public sealed class EnvResolutionTests : IDisposable
     /// <summary>
     /// The folder decides nothing: a lower-case field is in acme's set on the item titled with it, in <c>env/acme</c>, a KeePassXC-made
     /// <c>Env/acme</c> or anywhere else, and out of it on an item titled otherwise, while a capitalised one is in either way
-    /// (founder, 2026-12-14: "Title names it (Rec.)").
+    ///.
     /// </summary>
     [Theory]
     [InlineData("env", "api_key", true)]

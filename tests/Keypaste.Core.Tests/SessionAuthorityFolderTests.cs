@@ -14,7 +14,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// A run's and the hook's folder file over a real pipe (T-31, T-65, T-76): the owner verifies the exact bytes sent, asks once per
 /// folder on this computer, shows a changed or unsealed file against the last verified copy, seals it only at the person's Seal
-/// again, never uses an unverified file, and finds the file's vault by its project ID among those unlocked (founder decision 10). A project
+/// again, never uses an unverified file, and finds the file's vault by its project ID among those unlocked. A project
 /// verb's edit that names no project takes it from the same verified file and Yes, never from the project line the terminal read.
 /// </summary>
 [Trait("Level", "Integration")]

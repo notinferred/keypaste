@@ -83,7 +83,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Contains("gitlab", entries.Rows.Select(row => row.Title));
     }
 
-    /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Show opens the folder it went to with it selected (founder, 2026-12-06).</summary>
+    /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Show opens the folder it went to with it selected.</summary>
     [Fact]
     public void An_item_moved_out_of_the_folder_in_view_leaves_its_list_and_Show_opens_where_it_went()
     {
@@ -108,7 +108,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Empty(shell.Toasts.Shown);
     }
 
-    /// <summary>The moved items leave a list that no longer holds them at once, and a toast says where they went, with Show and Undo (founder, 2026-12-06).</summary>
+    /// <summary>The moved items leave a list that no longer holds them at once, and a toast says where they went, with Show and Undo.</summary>
     [Fact]
     public void Several_chosen_items_move_to_a_folder_in_one_save_and_Undo_moves_each_back()
     {

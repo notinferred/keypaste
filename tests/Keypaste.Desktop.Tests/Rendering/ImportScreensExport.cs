@@ -13,8 +13,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// Draws the typed .env review, New item's change of kind and a new database's kept connection string to PNGs, in the dark theme, for the
-/// founder's choice between the ways carry-over is shown (F-3). It runs only when KEYPASTE_FIELD_SCREENS_OUT names a folder:
+/// Draws the typed .env review, New item's change of kind and a new database's kept connection string to PNGs, in the dark theme, for a
+/// choice between the ways carry-over is shown (F-3). It runs only when KEYPASTE_FIELD_SCREENS_OUT names a folder:
 /// <code>
 /// KEYPASTE_FIELD_SCREENS_OUT=/tmp/fields bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.ImportScreensExport
 /// </code>

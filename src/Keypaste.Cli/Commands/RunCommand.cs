@@ -504,7 +504,7 @@ internal static class RunCommand
             : context.Environment.Get("USERPROFILE") is { Length: > 0 } profile ? profile
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// <summary>Whether no terminal is attached and none chose a stage, so a stage-free reference has no stage to take (founder decision, 2026-12-06).</summary>
+    /// <summary>Whether no terminal is attached and none chose a stage, so a stage-free reference has no stage to take.</summary>
     private static bool Headless(CliContext context) => !context.Prompt.IsInteractive && TerminalChosen(context) is null;
 
     private static int NoStage(CliContext context, string what) =>

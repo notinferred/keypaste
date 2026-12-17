@@ -318,7 +318,7 @@ public sealed class AppCommandsTests : IDisposable
 
     /// <summary>
     /// Delete with the keyboard on a field's row asks to remove that field, never the item, and while the item is edited Delete
-    /// touches nothing but the text being typed (BACKLOG, founder 2026-12-04: "The Delete key offers to delete a field, pending confirmation").
+    /// touches nothing but the text being typed (BACKLOG, 2026-12-04).
     /// </summary>
     [Fact]
     public Task Delete_on_a_fields_row_asks_to_remove_that_field_and_never_deletes_the_item_while_editing() => HeadlessSession.On(() =>

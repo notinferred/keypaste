@@ -217,7 +217,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>
     /// The stricter type this computer's app recorded for the field, when its type was since loosened elsewhere: agents keep getting it as
-    /// that until the person confirms the new type here (founder, 2026-12-14: "Confirm on this computer (Rec.)").
+    /// that until the person confirms the new type here.
     /// </summary>
     internal FieldType? HeldAs { get; }
 

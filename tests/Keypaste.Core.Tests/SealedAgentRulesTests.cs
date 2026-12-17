@@ -693,7 +693,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(moved, File.ReadAllText(_file.Path));
         Assert.DoesNotMatch(@"run = \d", moved);
         Assert.Contains($"name = \"{_agent}\"\nrun = \"on\"\n", moved, StringComparison.Ordinal);
-        // Rules by category are not carried over: every type starts at its default (founder, 2026-12-14: "Reset to new defaults").
+        // Rules by category are not carried over: every type starts at its default.
         Assert.DoesNotContain("password = ", moved, StringComparison.Ordinal);
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Null(_rules.Ignored);
