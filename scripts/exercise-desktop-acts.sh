@@ -1238,6 +1238,8 @@ act_approve_deny() {
   drive --window "$PROMPT" invoke id:AllowOnce > /dev/null 2>&1 || true
   sleep 2
   fact unfocused_invoke "$(prompt_answer "$mark")"
+  # An invoke that answered the card is the evidence's contradiction, not a step that could not be done.
+  if [ "$(fact_of "$OUT" approve-deny unfocused_invoke)" != 'open none' ]; then mcp_finish; return 0; fi
   attempt main-again click_main || { mcp_finish; return 1; }
   # A person's click on the allow of a card not in front only brings it forward; macOS's accessibility focus moves no key window between one app's windows.
   # Linux's and Windows' click bring the window forward before clicking, which a person's click never does.
@@ -1247,7 +1249,7 @@ act_approve_deny() {
   sleep 2
   fact front_click "$(prompt_answer "$mark")"
   # A click or an invoke on a card that has been in front 300 ms counts.
-  if [ "$(fact_of "$OUT" approve-deny unfocused_invoke)" != 'open none' ] || [ "$(fact_of "$OUT" approve-deny front_click)" != 'open none' ]; then mcp_finish; return 0; fi
+  if [ "$(fact_of "$OUT" approve-deny front_click)" != 'open none' ]; then mcp_finish; return 0; fi
   attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
   attempt allowed replied 60 3 || { mcp_finish; return 1; }
   fact allow_error "$(reply_of 3 '.result.isError // false')"
