@@ -292,7 +292,7 @@ class PageWriter:
 <title>{text(title)}</title>
 <style>
 body {{ margin: 0; padding: 24px; background: #05080f; color: #e6ebf3;
-  font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }}
+  font: 14px/1.5 Gantari, system-ui, -apple-system, "Segoe UI", sans-serif; }}
 h1 {{ font-size: 22px; margin: 0 0 4px; }}
 h2 {{ font-size: 17px; margin: 40px 0 12px; }}
 a {{ color: inherit; }}

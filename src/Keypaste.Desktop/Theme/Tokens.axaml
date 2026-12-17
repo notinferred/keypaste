@@ -26,7 +26,7 @@
       <SolidColorBrush x:Key="KpDim" Color="#5D6878" />
       <SolidColorBrush x:Key="KpAccent" Color="#4B93FF" />
       <SolidColorBrush x:Key="KpAccentText" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="KpAgent" Color="#B4A6FF" />
+      <SolidColorBrush x:Key="KpAgent" Color="#B2A4FE" />
       <SolidColorBrush x:Key="KpDanger" Color="#FF9B9B" />
       <SolidColorBrush x:Key="KpSuccess" Color="#9FD8B0" />
       <SolidColorBrush x:Key="KpWarn" Color="#E8C37A" />
@@ -36,9 +36,9 @@
       <SolidColorBrush x:Key="KpFillControl" Color="#0DFFFFFF" />
       <SolidColorBrush x:Key="KpFillHover" Color="#09FFFFFF" />
       <SolidColorBrush x:Key="KpFillTable" Color="#06FFFFFF" />
-      <SolidColorBrush x:Key="KpAgentTint" Color="#0DB4A6FF" />
-      <SolidColorBrush x:Key="KpAgentTintStrong" Color="#24B4A6FF" />
-      <SolidColorBrush x:Key="KpAgentLine" Color="#38B4A6FF" />
+      <SolidColorBrush x:Key="KpAgentTint" Color="#0DB2A4FE" />
+      <SolidColorBrush x:Key="KpAgentTintStrong" Color="#24B2A4FE" />
+      <SolidColorBrush x:Key="KpAgentLine" Color="#38B2A4FE" />
       <SolidColorBrush x:Key="KpDangerTint" Color="#1FFF7878" />
       <SolidColorBrush x:Key="KpWarnTint" Color="#12E8C37A" />
       <SolidColorBrush x:Key="KpWarnLine" Color="#4DE8C37A" />
@@ -47,6 +47,8 @@
       <SolidColorBrush x:Key="KpPaneItem" Color="#61050911" />
       <SolidColorBrush x:Key="KpRingSurface" Color="#17FFFFFF" />
       <SolidColorBrush x:Key="KpScrim" Color="#8C020408" />
+      <!-- The mark's ink on the dark window: the brand's light ink. -->
+      <SolidColorBrush x:Key="KpMarkInk" Color="#F2F2F0" />
       <!-- Text and icons on an accent fill: the primary button's white. -->
       <SolidColorBrush x:Key="KpOnAccent" Color="#FFFFFF" />
 
@@ -59,7 +61,7 @@
 
       <!-- The parts' own colours. -->
       <SolidColorBrush x:Key="KpSwitchOff" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="KpTimerAgent" Color="#99B4A6FF" />
+      <SolidColorBrush x:Key="KpTimerAgent" Color="#99B2A4FE" />
       <SolidColorBrush x:Key="KpTimerPlain" Color="#808A96A8" />
       <SolidColorBrush x:Key="KpProgressTrack" Color="#14FFFFFF" />
       <SolidColorBrush x:Key="KpSpinnerRing" Color="#24FFFFFF" />
@@ -103,9 +105,9 @@
   <!-- Effect: the shadow of cards and windows above others. -->
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
-  <!-- Type. Inter and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own.
-       The design's 500 draws its 400 face, the only one it has below 600, so text it sets at 500 is regular here. -->
-  <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Inter</FontFamily>
+  <!-- Type. Gantari and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own;
+       a character Gantari lacks, such as a key symbol or an arrow, draws in the system's sans. -->
+  <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Gantari</FontFamily>
   <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono</FontFamily>
   <x:Double x:Key="KpFontSizeTitle">20</x:Double>
   <x:Double x:Key="KpFontSizeSheetTitle">16</x:Double>
@@ -123,6 +125,7 @@
   <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
   <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
   <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
+  <FontWeight x:Key="KpWeightEmphasis">Medium</FontWeight>
   <FontWeight x:Key="KpWeightTitle">SemiBold</FontWeight>
 
   <!-- Size. -->

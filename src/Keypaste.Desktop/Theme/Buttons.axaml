@@ -64,6 +64,9 @@
   </Style>
 
   <!-- primary / accent -->
+  <Style Selector="Button.primary, ToggleButton.primary">
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
+  </Style>
   <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />

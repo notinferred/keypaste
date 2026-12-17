@@ -10,7 +10,6 @@ after the last letter's ink. Outlines are the source of truth, so no font is ven
     assets/brand/                           keypaste-glyph-{dark,light,mono}.svg,
                                              keypaste-wordmark-{dark,light,mono}.svg,
                                              keypaste-app-icon.svg, keypaste-favicon.svg
-    src/Keypaste.Desktop/Theme/BrandOutlines.axaml  the geometry BrandMark and BrandWordmark draw
 
 and scripts/render-app-icon.py rasterizes the two tiles, and scripts/render-menu-bar-icon.py the mono glyph for
 the macOS menu bar. It reads the variable font from
@@ -18,6 +17,8 @@ google/fonts, ofl/heptaslab/HeptaSlab[wght].ttf (SIL Open Font License 1.1), and
 bytes, so the same file always gives the same outlines. Needs fontTools, uharfbuzz and skia-pathops.
 
     python scripts/outline-brand-marks.py <path to HeptaSlab[wght].ttf>
+
+The app itself draws the Iris mark and the Gantari wordmark, written by scripts/brand-outlines.py.
 """
 
 import hashlib
@@ -200,20 +201,6 @@ def marks(glyph, wordmark):
     return files
 
 
-def axaml(glyph, wordmark):
-    return (
-        '<ResourceDictionary xmlns="https://github.com/avaloniaui"\n'
-        '                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n\n'
-        "  <!-- Written by scripts/outline-brand-marks.py from Hepta Slab; regenerate rather than edit.\n"
-        "       Units are 1/100 em with each mark's top-left at the origin. -->\n"
-        f'  <StreamGeometry x:Key="KpGlyphInkGeometry">{glyph["ink"]}</StreamGeometry>\n'
-        f'  <StreamGeometry x:Key="KpGlyphDotGeometry">{glyph["dot"]}</StreamGeometry>\n'
-        f'  <StreamGeometry x:Key="KpWordmarkInkGeometry">{wordmark["ink"]}</StreamGeometry>\n'
-        f'  <StreamGeometry x:Key="KpWordmarkDotGeometry">{wordmark["dot"]}</StreamGeometry>\n\n'
-        "</ResourceDictionary>\n"
-    )
-
-
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -222,8 +209,7 @@ def main():
     files = marks(glyph, wordmark)
     for name, text in files.items():
         (ROOT / "assets" / "brand" / name).write_text(text, encoding="utf-8", newline="\n")
-    (ROOT / "src" / "Keypaste.Desktop" / "Theme" / "BrandOutlines.axaml").write_text(axaml(glyph, wordmark), encoding="utf-8", newline="\n")
-    print(f"wrote {len(files)} marks to assets/brand and BrandOutlines.axaml")
+    print(f"wrote {len(files)} marks to assets/brand")
 
 
 if __name__ == "__main__":

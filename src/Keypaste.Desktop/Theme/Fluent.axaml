@@ -231,7 +231,7 @@
   <Thickness x:Key="SystemControlFocusVisualSecondaryThickness">2</Thickness>
   <Thickness x:Key="SystemControlFocusVisualMargin">-4</Thickness>
 
-  <FontFamily x:Key="ContentControlThemeFontFamily">avares://keypaste-app/Assets/Fonts#Inter</FontFamily>
+  <StaticResource x:Key="ContentControlThemeFontFamily" ResourceKey="KpSans" />
   <x:Double x:Key="ControlContentThemeFontSize">13</x:Double>
   <CornerRadius x:Key="ControlCornerRadius">7</CornerRadius>
   <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
