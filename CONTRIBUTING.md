@@ -48,7 +48,7 @@ Release
 
 Upkeep
 
-14. **Ownership.** The founder alone advertises, withdraws and overrides a gate, in a reviewed commit that says why. The author of a change that breaks a release branch reverts it.
+14. **Ownership.** The maintainer alone advertises, withdraws and overrides a gate, in a reviewed commit that says why. The author of a change that breaks a release branch reverts it.
 15. **Security.** Every job holds the least permission it needs; signing secrets reach only the signed packaging and release jobs; a fork's pull request waits for approval and gets no secret; third-party actions are pinned by commit.
 16. **Change process.** These rules change by a pull request that raises the version above and says what changed in one line.
 17. **Changing CI.** A change to CI goes through a pull request that states its area, tier and class and why, and gets one run of the workflow that exercises it: a full run on its final commit before merge, or, for a change only `release.yml` runs, the next release candidate after merge; related changes share one pull request, so the run is paid once ([Changing CI](#changing-ci)).
