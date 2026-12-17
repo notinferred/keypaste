@@ -23,7 +23,7 @@
 
   <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <Border Classes="dialog sheet"
+    <ctl:SheetBox Classes="sheet"
             KeyboardNavigation.TabNavigation="Cycle">
       <StackPanel Spacing="16">
 
@@ -253,7 +253,7 @@
         </StackPanel>
 
       </StackPanel>
-    </Border>
+    </ctl:SheetBox>
   </ScrollViewer>
 
 </UserControl>

@@ -422,7 +422,7 @@
 
   <!-- Connect, as a sheet over the screen: the tools found, the setup prompt and, closed, the entry for a tool set up by hand; or one tool's part, Add it for me first. -->
   <Border Name="ConnectSheet" Classes="backdrop" Padding="24" IsVisible="{Binding HasSheet}">
-    <Border Classes="dialog sheet"
+    <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="16">
@@ -631,20 +631,20 @@
           </Grid>
         </StackPanel>
       </ScrollViewer>
-    </Border>
+    </ctl:SheetBox>
   </Border>
 
   <!-- A rule that gives agents more is confirmed in DESIGN's Confirmation form, as a sheet over the screen:
        Every agent's, and the open agent's own. -->
   <Border Name="GrantConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding EveryAgent.IsConfirming, FallbackValue=False}">
-    <Border Classes="dialog sheet">
+    <ctl:SheetBox Classes="sheet">
       <views:LooseningFormView DataContext="{Binding EveryAgent.Form}" />
-    </Border>
+    </ctl:SheetBox>
   </Border>
   <Border Name="AgentAllowConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding Selected.Settings.IsConfirming, FallbackValue=False}">
-    <Border Classes="dialog sheet">
+    <ctl:SheetBox Classes="sheet">
       <views:LooseningFormView DataContext="{Binding Selected.Settings.Form}" />
-    </Border>
+    </ctl:SheetBox>
   </Border>
   </Panel>
 

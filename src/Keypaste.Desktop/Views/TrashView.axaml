@@ -168,7 +168,7 @@
   <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the Trash: the action as its title,
        one boxed statement, up to three names, then Cancel, the default, and the action named for what it does. -->
   <Border Name="TrashConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True">
-    <Border Name="TrashConfirmationForm" Classes="dialog sheet"
+    <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}"
             KeyboardNavigation.TabNavigation="Cycle">
       <StackPanel Spacing="12">
@@ -205,7 +205,7 @@
           </StackPanel>
         </Grid>
       </StackPanel>
-    </Border>
+    </ctl:SheetBox>
   </Border>
   </Panel>
 </UserControl>

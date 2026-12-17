@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
         shell.Frame();
 
-        var toast = shell.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("toast") && border.DataContext is Toast);
+        var toast = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.DataContext is Toast);
         Assert.True(toast.IsEffectivelyVisible);
         var hit = Hit(shell.Window, toast);
         Assert.True(hit is Visual visual && (visual == toast || toast.IsVisualAncestorOf(visual)), $"the toast did not take the pointer: {hit}");
@@ -95,7 +96,7 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
         shell.Frame();
 
-        var clear = shell.Named<Border>("ClipboardToast").GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "Clear now");
+        var clear = shell.Named<ToastBox>("ClipboardToast").GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "Clear now");
         Assert.True(clear.IsEffectivelyVisible);
         var hit = Hit(shell.Window, clear);
 

@@ -9,7 +9,7 @@
 
   <!-- Uninstall keypaste…, over the unlock screen or Settings › About › Diagnostics: the look, then the list, the removal and what is left, on the modal backdrop. -->
   <Border Name="RemovalSheet" Classes="backdrop" Padding="24" IsVisible="{Binding IsOpen}">
-    <Border Name="RemovalDialog" Classes="dialog sheet"
+    <ctl:SheetBox Name="RemovalDialog" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseCommand}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16">
@@ -25,7 +25,7 @@
           <views:ComputerRemovalForms Classes="in-dialog" IsVisible="{Binding ShowsForm}" />
         </StackPanel>
       </ScrollViewer>
-    </Border>
+    </ctl:SheetBox>
   </Border>
 
 </UserControl>

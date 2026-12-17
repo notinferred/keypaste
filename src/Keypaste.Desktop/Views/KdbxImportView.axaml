@@ -51,7 +51,7 @@
 
   </UserControl.Styles>
 
-  <Border Classes="dialog sheet"
+  <ctl:SheetBox Classes="sheet"
           KeyboardNavigation.TabNavigation="Cycle">
     <DockPanel>
 
@@ -286,6 +286,6 @@
       </ScrollViewer>
 
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 
 </UserControl>

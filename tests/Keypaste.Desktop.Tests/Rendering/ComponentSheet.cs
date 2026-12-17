@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
+using Keypaste.Desktop.Controls;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -64,15 +65,15 @@ internal static class ComponentSheet
         ("tag-ok", 120, 36, () => Chip("Reaches", "ok")),
         ("tag-warn", 120, 36, () => Chip("Weak", "warn")),
         ("tag-danger", 120, 36, () => Chip("Leaked", "danger")),
-        ("keycap", 80, 34, () => Surface("keycap", new TextBlock { Text = "⌘K" })),
+        ("keycap", 80, 34, () => new KeyHint { Content = new TextBlock { Text = "⌘K" } }),
         ("agent-mark", 40, 32, () => Surface("agent-mark", null, new Thickness(4))),
         ("icon-tile", 60, 52, () => Surface("tile", null)),
         ("icon-tile-agent", 60, 52, () => Surface("place-tile agent", null)),
 
         ("note-warn", 420, 56, () => Surface("statement warn", Text("The vault was changed on another computer."), stretch: true)),
         ("note-info", 420, 56, () => Surface("statement", Text("The vault was changed on another computer."), stretch: true)),
-        ("toast", 360, 52, () => Surface("toast", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "ghost") } })),
-        ("sheet", 360, 120, () => Surface("dialog", new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } }, stretch: true)),
+        ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "ghost") } } }),
+        ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
     ];
 
     /// <summary>Each drawn part the theme holds no single style for, and what the app draws instead.</summary>
@@ -91,7 +92,7 @@ internal static class ComponentSheet
         foreach (var (id, width, height, build) in Parts)
         {
             var part = build();
-            part.HorizontalAlignment = part is Border { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            part.HorizontalAlignment = part is Control { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
             part.VerticalAlignment = VerticalAlignment.Top;
             var window = new Window
             {

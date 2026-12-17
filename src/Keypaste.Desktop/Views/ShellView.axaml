@@ -549,7 +549,7 @@
                 MaxWidth="560">
 
       <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
-      <Border Classes="toast" IsVisible="{Binding HasNotice}">
+      <ctl:ToastBox IsVisible="{Binding HasNotice}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
           <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
@@ -569,7 +569,7 @@
                     Command="{Binding DismissNoticeCommand}" />
           </StackPanel>
         </Grid>
-      </Border>
+      </ctl:ToastBox>
 
       <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
       <ContentControl Name="ScreenNotices" Content="{Binding Content}">
@@ -578,7 +578,7 @@
           <DataTemplate DataType="vm:EntriesViewModel">
             <StackPanel Spacing="8">
               <!-- What the last change did, and the way back while nothing has been written since. -->
-              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+              <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                   <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -586,38 +586,38 @@
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding CanUndo}">
                     <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
-                    <Border x:Name="UndoKeyHint" Classes="keycap" IsVisible="{Binding OffersUndoKey}">
+                    <ctl:KeyHint x:Name="UndoKeyHint" IsVisible="{Binding OffersUndoKey}">
                       <TextBlock Text="{x:Static plat:ShortcutText.UndoKey}" />
-                    </Border>
+                    </ctl:KeyHint>
                   </StackPanel>
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
 
-              <Border Name="EntriesError" Classes="toast" IsVisible="{Binding HasError}">
+              <ctl:ToastBox Name="EntriesError" IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                   <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Name="DismissError" Grid.Column="2" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissErrorCommand}" />
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
             </StackPanel>
           </DataTemplate>
 
           <DataTemplate DataType="vm:EnvSetsViewModel">
             <StackPanel Spacing="8">
-              <Border Classes="toast" IsVisible="{Binding HasError}">
+              <ctl:ToastBox IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                   <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
 
-              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+              <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                   <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
 
               <ContentControl Content="{Binding OpenProject}">
                 <ContentControl.IsVisible>
@@ -630,7 +630,7 @@
                   <DataTemplate DataType="vm:EnvProjectViewModel">
                     <StackPanel Spacing="8">
                       <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
-                      <Border Name="MoveBanner" Classes="toast">
+                      <ctl:ToastBox Name="MoveBanner">
                         <Border.IsVisible>
                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="Folder.OffersMove" />
@@ -646,15 +646,15 @@
                             <Button Name="MoveIntoKeypaste" Classes="sm" Classes.primary="{Binding !IsFormOpen}" Content="{x:Static res:Strings.MoveIntoKeypasteLabel}" Command="{Binding Folder.BeginMoveCommand}" />
                           </StackPanel>
                         </ctl:HeaderRow>
-                      </Border>
+                      </ctl:ToastBox>
 
                       <!-- What the open project's record could not match back after an edit in another app. -->
-                      <Border Name="RecordNotice" Classes="toast" IsVisible="{Binding HasRecordNotice}">
+                      <ctl:ToastBox Name="RecordNotice" IsVisible="{Binding HasRecordNotice}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                           <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
                           <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding RecordNotice}" Text="{Binding RecordNotice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                         </Grid>
-                      </Border>
+                      </ctl:ToastBox>
                     </StackPanel>
                   </DataTemplate>
                 </ContentControl.DataTemplates>
@@ -664,25 +664,25 @@
 
           <DataTemplate DataType="vm:TrashViewModel">
             <StackPanel Spacing="8">
-              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+              <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                   <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
 
-              <Border Classes="toast" IsVisible="{Binding HasError}">
+              <ctl:ToastBox IsVisible="{Binding HasError}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                   <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
-              </Border>
+              </ctl:ToastBox>
             </StackPanel>
           </DataTemplate>
 
           <!-- One sentence about a log file that is unreadable or unchecked; an edited one says so in the status. A log never written to is the empty state on the screen. -->
           <DataTemplate DataType="vm:LogViewModel">
-            <Border Classes="toast" IsVisible="{Binding HasNotice}">
+            <ctl:ToastBox IsVisible="{Binding HasNotice}">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Top" Margin="0,2,0,0">
                   <ctl:KpIcon Icon="info" Size="16" IsVisible="{Binding !IsBroken}" Foreground="{DynamicResource KpInfo}" />
@@ -703,7 +703,7 @@
                         Command="{Binding KeepThisLogCommand}"
                         IsVisible="{Binding OffersKeepLog}" />
               </Grid>
-            </Border>
+            </ctl:ToastBox>
           </DataTemplate>
 
           <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a
@@ -763,7 +763,7 @@
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}" Padding="24">
       <!-- Undrawn, built from DESIGN's sheet: title, one sub line, the footer. -->
-      <Border Name="TouchDialog" Classes="dialog sheet">
+      <ctl:SheetBox Name="TouchDialog" Classes="sheet">
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Border Classes="dot waiting" />
@@ -777,14 +777,14 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
 
     <!-- Asked before a place change or an Escape loses what was typed. Above every other dialog, since Share's Escape asks too. -->
     <Border Classes="backdrop" IsVisible="{Binding HasDiscardPrompt}" Padding="24">
       <!-- DESIGN's confirmation form: the action as the title, the statement, Cancel first and the action named for it. -->
-      <Border Name="DiscardDialog"
-              Classes="dialog sheet"
+      <ctl:SheetBox Name="DiscardDialog"
+              Classes="sheet"
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="12">
           <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
@@ -798,13 +798,13 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
 
     <!-- New folder…, Rename folder… and Delete folder…: a name, or a deletion asked first with Cancel first and the action named by its result last. -->
     <Border Classes="backdrop" IsVisible="{Binding HasFolderPrompt}" Padding="24">
-      <Border Name="FolderDialog"
-              Classes="dialog sheet"
+      <ctl:SheetBox Name="FolderDialog"
+              Classes="sheet"
               DataContext="{Binding FolderPrompt}"
               x:DataType="vm:FolderPrompt"
               KeyboardNavigation.TabNavigation="Cycle">
@@ -825,7 +825,7 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
 
     <!-- The smart group editor: a name, conditions every listed item meets, and the count of what meets them now. -->
@@ -838,8 +838,8 @@
 
     <!-- A file the system or a second start named. Asked because only the person may lock this vault for it, so Cancel holds the keyboard and Return is not the action. -->
     <Border Classes="backdrop" IsVisible="{Binding HasHandedPrompt}" Padding="24">
-      <Border Name="HandedDialog"
-              Classes="dialog sheet"
+      <ctl:SheetBox Name="HandedDialog"
+              Classes="sheet"
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="12">
           <TextBlock Name="HandedPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding HandedPrompt}" />
@@ -852,7 +852,7 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
 
     <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130). The clipboard countdown is one; Toasts says anything else. -->
@@ -864,7 +864,7 @@
                 MaxWidth="420">
 
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
-      <Border Name="ClipboardToast" Classes="toast" IsVisible="{Binding Clipboard.IsVisible}">
+      <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}">
         <StackPanel Spacing="8">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <ctl:KpIcon Icon="clipboard-check" Size="16" Foreground="{DynamicResource KpSuccess}" />
@@ -894,7 +894,7 @@
                        Value="{Binding Clipboard.Fraction}"
                        IsVisible="{Binding Clipboard.IsCounting}" />
         </StackPanel>
-      </Border>
+      </ctl:ToastBox>
 
       <ItemsControl ItemsSource="{Binding Toasts.Shown}" ClipToBounds="False">
         <ItemsControl.ItemsPanel>
@@ -904,7 +904,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:Toast">
-            <Border Classes="toast" PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
+            <ctl:ToastBox PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Top" Margin="0,2,0,0">
                   <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding IsSuccess}" />
@@ -937,7 +937,7 @@
                   <ctl:KpIcon Icon="x" Size="14" />
                 </Button>
               </Grid>
-            </Border>
+            </ctl:ToastBox>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

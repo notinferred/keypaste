@@ -101,7 +101,7 @@
         <DataTemplate x:DataType="vm:CrashReportRow">
           <Border Classes="backdrop" Padding="24" IsVisible="{Binding IsViewing}">
             <!-- Undrawn, built from DESIGN's sheet. -->
-            <Border Classes="dialog sheet"
+            <ctl:SheetBox Classes="sheet"
                     ctl:FormKeys.Cancel="{Binding CloseViewCommand}" ctl:ShowInView.OnShow="True">
               <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="0,0,0,12" Text="{Binding Title}" />
@@ -114,7 +114,7 @@
                   <SelectableTextBlock Name="CrashReportJson" Classes="mono secondary size-12" TextWrapping="Wrap" Text="{Binding Json}" />
                 </ScrollViewer>
               </DockPanel>
-            </Border>
+            </ctl:SheetBox>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

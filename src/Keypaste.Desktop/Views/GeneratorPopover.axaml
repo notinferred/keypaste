@@ -51,8 +51,8 @@
   <!-- The generator is a popover at the field it opened from: a click outside it cancels, as Escape does. -->
   <Canvas Name="PopoverLayer" Background="Transparent">
     <!-- DESIGN's generator popover: about 340 px on the menu surface, with no list of recent values. -->
-    <Border Name="GeneratorCard"
-            Classes="dialog"
+    <ctl:SheetBox Name="GeneratorCard"
+           
             Width="{DynamicResource KpGeneratorWidth}"
             Padding="14">
       <StackPanel Name="GeneratorBody" Spacing="12" KeyboardNavigation.TabNavigation="Cycle">
@@ -257,7 +257,7 @@
         </Border>
 
       </StackPanel>
-    </Border>
+    </ctl:SheetBox>
   </Canvas>
 
 </UserControl>

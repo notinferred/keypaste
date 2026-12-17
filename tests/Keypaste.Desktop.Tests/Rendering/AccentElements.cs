@@ -201,7 +201,7 @@ internal static class AccentElements
         var centre = new Point((box.X + (box.Width / 2d)) / scaling, (box.Y + (box.Height / 2d)) / scaling);
 
         return window.GetVisualAt(centre)?.GetSelfAndVisualAncestors().FirstOrDefault(ancestor =>
-                ancestor is Border border && (border.Classes.Contains("dialog") || border.Classes.Contains("form"))
+                ancestor is SheetBox || ancestor is Border border && border.Classes.Contains("form")
                 || ancestor is Control control && (FormKeys.GetConfirm(control) is not null || FormKeys.GetCancel(control) is not null)
                 || ancestor is TopLevel)
             ?? window;
@@ -260,7 +260,7 @@ internal static class AccentElements
         var dialog = window.GetVisualDescendants()
             .OfType<Border>()
             .Where(border => border.Classes.Contains("backdrop") && border.IsEffectivelyVisible)
-            .SelectMany(backdrop => backdrop.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("dialog")))
+            .SelectMany(backdrop => backdrop.GetVisualDescendants().OfType<SheetBox>())
             .FirstOrDefault(border => border.IsEffectivelyVisible);
 
         return dialog is null ? everything : Bounds(dialog, window, scaling, inflate: 0).Intersect(everything);
