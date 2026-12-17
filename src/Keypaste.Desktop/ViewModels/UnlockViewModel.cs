@@ -784,6 +784,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether <see cref="Message"/> says something was refused or failed, which the screen draws in red.</summary>
     internal bool IsError => Failed && HasMessage;
 
+    /// <summary>Whether the second password didn't match the first, which marks Type it again until the next keystroke in either.</summary>
+    [ObservableProperty]
+    internal partial bool IsConfirmRefused { get; private set; }
+
     /// <summary>Whether what the screen says is that a typed password may be wrong, which marks and shakes the field until the next keystroke.</summary>
     [ObservableProperty]
     internal partial bool IsPasswordRefused { get; private set; }
@@ -953,6 +957,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         edit();
+        IsConfirmRefused = false;
         RateNew();
         OnPropertyChanged(nameof(NewMaskedLength));
         OnPropertyChanged(nameof(ConfirmMaskedLength));
@@ -1656,6 +1661,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         if (_new.Length == 0 || !_new.ValueEquals(_confirm))
         {
             Fail(ExplainCreation(_new.Length == 0 ? VaultCreationOutcome.EmptyPassword : VaultCreationOutcome.PasswordsDoNotMatch, null));
+            IsConfirmRefused = _new.Length > 0;
             return;
         }
 
@@ -1808,7 +1814,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         VaultCreationOutcome.PathAlreadyExists => "There's already a file there. Choose a name that isn't taken.",
         VaultCreationOutcome.EmptyPassword => "A vault needs a master password. Type one.",
-        VaultCreationOutcome.PasswordsDoNotMatch => "Those two passwords aren't the same. Type them again.",
+        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don't match.",
         VaultCreationOutcome.KeyfileUnusable => "That key file can't be used. Choose it again, or another.",
         VaultCreationOutcome.KeyfileIsFragile =>
             "keypaste won't make a vault that needs this file: it is keyed by the file's exact bytes, so one edit to it loses the vault. Choose a KeePass key file.",

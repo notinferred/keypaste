@@ -76,12 +76,11 @@ internal static partial class ScreenDrawing
             Home = home;
             var documents = Directory.CreateDirectory(Path.Combine(home, "Documents")).FullName;
             Personal = Path.Combine(documents, "Personal.kdbx");
-            LockVault = Path.Combine(documents, "Personal vault.kdbx");
             Keyfile = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "Keys")).FullName, "Personal.keyx");
             Work = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "Downloads")).FullName, "Work.kdbx");
             File.WriteAllText(Keyfile, "drawn key file");
 
-            foreach (var path in new[] { LockVault, Work })
+            foreach (var path in new[] { Work })
             {
                 using var vault = ClaimedVault.Create(path, _master);
                 vault.Save();
@@ -113,16 +112,11 @@ internal static partial class ScreenDrawing
 
             File.WriteAllText(Path.Combine(backups, "Personal.20261202T101400Z.kdbx"), "damaged");
             File.SetLastWriteTimeUtc(Personal, new DateTime(2026, 12, 17, 9, 5, 0, DateTimeKind.Utc));
-            var lockBackups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(LockVault)).FullName;
-            File.Copy(LockVault, Path.Combine(lockBackups, "Personal vault.20261216T194700Z.kdbx"));
         }
 
         internal string Home { get; }
 
         internal string Personal { get; }
-
-        /// <summary>The vault the final pass's lock drawings, 111 to 115, name.</summary>
-        internal string LockVault { get; }
 
         internal string Keyfile { get; }
 
@@ -190,8 +184,7 @@ internal static partial class ScreenDrawing
             window.Close();
         }
 
-        // The final pass's lock drawings name the vault Personal vault.
-        files.Remember(files.LockVault);
+        files.Remember(files.Personal);
 
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
@@ -199,7 +192,7 @@ internal static partial class ScreenDrawing
             var window = ShowInFront(new UnlockView { DataContext = unlock });
             var clock = VaultScreenClock();
             var waiting = new WaitingToUnlock(clock);
-            var vault = VaultIdentity.Of(files.Home, files.LockVault);
+            var vault = VaultIdentity.Of(files.Home, files.Personal);
             waiting.TryAdd(UnlockWaitKind.Agent, "Claude Code", vault, "DATABASE_URL", out _);
             waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", vault, "fill github.com", out _);
             waiting.TryAdd(UnlockWaitKind.Terminal, "Terminal", vault, "run in keypaste-services", out _);
@@ -213,7 +206,7 @@ internal static partial class ScreenDrawing
         {
             using (var master = TempVault.Secret(_master))
             {
-                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.LockVault, master.Value));
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.Personal, master.Value));
             }
 
             Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
@@ -274,7 +267,7 @@ internal static partial class ScreenDrawing
             window.Close();
         }
 
-        files.Remember(files.LockVault, files.Keyfile, 2);
+        files.Remember(files.Personal, files.Keyfile, 2);
 
         using (var session = VaultScreenSession(files, device))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))

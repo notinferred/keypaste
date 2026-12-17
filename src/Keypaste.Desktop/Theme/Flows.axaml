@@ -170,7 +170,7 @@
     <Setter Property="Spacing" Value="7" />
   </Style>
   <Style Selector="Button.fw-use-key ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.fw-use-key ctl|KpIcon.chevron">
@@ -268,9 +268,16 @@
   <Style Selector="Grid.fw-pair">
     <Setter Property="ColumnSpacing" Value="8" />
   </Style>
-  <!-- A boxed table's name column, 110 wide, as the restore's confirmation draws it. -->
+  <!-- A step's boxed table, as the restore's confirmation draws it: rows 38 high, 14 in and 12 from the end, the name column 110 wide. -->
+  <Style Selector="Border.boxed.fw-section Border.boxed-row">
+    <Setter Property="Padding" Value="14,0,12,0" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+  </Style>
+  <Style Selector="Border.boxed.fw-section Border.boxed-row > Grid.fw-pair">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Border.boxed-row > Grid.fw-pair > TextBlock.muted">
-    <Setter Property="MinWidth" Value="102" />
+    <Setter Property="MinWidth" Value="110" />
   </Style>
   <Style Selector="Border.statement.fw-note-box">
     <Setter Property="Margin" Value="0,14,0,0" />
@@ -301,13 +308,20 @@
   <Style Selector="StackPanel.fw-links">
     <Setter Property="Orientation" Value="Horizontal" />
   </Style>
+  <!-- Each link's words sit on the drawn line, 1.4 times their size high, at the foot of the link's 20 px target, which reaches above them. -->
   <Style Selector="StackPanel.fw-links > Button.link">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Padding" Value="0,2,0,0" />
+    <Setter Property="VerticalContentAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="StackPanel.fw-links > Button.link /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
   </Style>
   <Style Selector="StackPanel.fw-links > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <!-- Restore a backup… under the form, where it is offered: a vault locked in the main window has no foot, so its form offers it; the full
        window's foot already does. -->

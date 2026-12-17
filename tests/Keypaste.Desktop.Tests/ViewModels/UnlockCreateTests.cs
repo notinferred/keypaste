@@ -159,7 +159,8 @@ public sealed class UnlockCreateTests : IDisposable
         Assert.Equal(0, _unlockedCalls);
         Assert.False(_session.IsUnlocked);
         Assert.False(File.Exists(_home.FreeVaultPath));
-        Assert.Contains("aren't the same", model.Message, StringComparison.Ordinal);
+        Assert.Equal("The passwords don't match.", model.Message);
+        Assert.True(model.IsConfirmRefused);
         Assert.Equal(before, _home.Snapshot());
         Assert.Empty(Remembered());
     }

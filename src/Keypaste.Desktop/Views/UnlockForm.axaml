@@ -263,6 +263,7 @@
       <ctl:MaskedInput Name="ConfirmPassword"
                        Sink="{Binding ConfirmInput}"
                        Classes="fw-field"
+                       Classes.refused="{Binding IsConfirmRefused}"
                        PlaceholderText="{x:Static res:Strings.MasterPassword}"
                        MaskedLength="{Binding ConfirmMaskedLength}"
                        RevealSource="{Binding ConfirmRevealed}"
