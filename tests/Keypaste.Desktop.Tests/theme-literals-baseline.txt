@@ -152,11 +152,6 @@ LoginChoiceWindow.axaml Width 1
 LooseningFormView.axaml ColumnSpacing 1
 LooseningFormView.axaml Margin 1
 LooseningFormView.axaml Spacing 1
-Shell/MainWindow.axaml ColumnSpacing 1
-Shell/MainWindow.axaml FontWeight 1
-Shell/MainWindow.axaml Margin 1
-Shell/MainWindow.axaml Padding 1
-Shell/MainWindow.axaml Spacing 2
 MigrationSummaryWindow.axaml ColumnSpacing 4
 MigrationSummaryWindow.axaml Margin 2
 MigrationSummaryWindow.axaml MaxWidth 4

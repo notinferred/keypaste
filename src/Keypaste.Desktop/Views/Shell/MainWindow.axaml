@@ -39,32 +39,21 @@
                             VerticalAlignment="Bottom" />
 
     <!-- The first-close sheet: asked once, the first time the window closes, whether closing keeps keypaste running in the menu bar or tray. -->
-    <Border Name="FirstClose" Background="{DynamicResource KpScrim}" IsVisible="False">
-      <Border Name="FirstCloseSheet"
-              Width="{DynamicResource KpSheetWidth}"
-              Margin="0,84,0,0"
-              Padding="24,22,24,18"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Top"
-              Background="{DynamicResource KpSurface}"
-              BorderBrush="{DynamicResource KpRingSurface}"
-              BorderThickness="1"
-              CornerRadius="{DynamicResource KpRadiusCard}"
-              BoxShadow="{StaticResource KpShadow}"
-              KeyboardNavigation.TabNavigation="Cycle">
-        <StackPanel Spacing="14">
-          <TextBlock Name="FirstCloseTitle" Classes="size-16" FontWeight="SemiBold" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" />
-          <TextBlock Name="FirstCloseLine" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" TextWrapping="Wrap" />
-          <StackPanel Spacing="4">
+    <Border Name="FirstClose" Classes="backdrop" IsVisible="False">
+      <ctl:SheetBox Name="FirstCloseSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Classes="sheet-body">
+          <TextBlock Name="FirstCloseTitle" Classes="dialog-title" TextWrapping="Wrap" />
+          <TextBlock Name="FirstCloseLine" Classes="sheet-sub" TextWrapping="Wrap" />
+          <StackPanel Classes="labelled">
             <RadioButton Name="KeepRunning" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.KeepRunning}" />
             <RadioButton Name="QuitWhenClosed" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.QuitWhenClosed}" />
           </StackPanel>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.FirstCloseSettingsNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{x:Static res:Strings.FirstCloseSettingsNote}" />
             <Button Name="FirstCloseDone" Grid.Column="1" Classes="primary" Content="{x:Static res:Strings.Done}" />
           </Grid>
         </StackPanel>
-      </Border>
+      </ctl:SheetBox>
     </Border>
 
     <!-- Windows and Linux have no menu bar, so the menus open from the ≡ app menu, at the title bar's right just before the window
