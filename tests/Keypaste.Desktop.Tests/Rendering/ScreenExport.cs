@@ -11,10 +11,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </code>
 /// (PowerShell: <c>$env:KEYPASTE_SCREENS_OUT="$env:TEMP\screens"</c> first.) It writes every screen into a <c>dark</c> folder, as
 /// the app starts, and fails a frame holding more than one accent element. Dark is also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders
-/// add <c>s-</c> frames on small screens, and in pseudo-locales into a folder each. <c>design</c> holds the frames of the design's
-/// shots under the shots' names (<see cref="DesignShots"/>), a window drawn at the design's reference 1280 by 800, and each
-/// window the design never drew with the part it was built from, for <c>scripts/compare-screens.py</c>, and <c>scripts/visual-diff.py</c>
-/// scores each shot against a picture of its design. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
+/// add <c>s-</c> frames on small screens, and in pseudo-locales into a folder each. <see cref="StateExport"/> writes the drawn states
+/// a comparison with the design reads. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
 /// </summary>
 // One collection with ScreenRenderer, since both set the walk state ScreenDrawing.Save reads.
 [Collection(nameof(ScreenDrawing))]
@@ -74,44 +72,4 @@ public sealed class ScreenExport
 
     [Fact]
     public Task The_agents_screen_is_drawn_with_grants_clients_and_tokens() => HeadlessSession.On(() => ScreenDrawing.DrawAgents(Prepare()));
-
-    /// <summary>Each design shot the app draws, under the shot's name, so a comparison pairs it with the design by name alone.</summary>
-    [Fact]
-    public Task The_design_shots_are_drawn_under_their_names() => HeadlessSession.On(async () =>
-    {
-        var output = Directory.CreateDirectory(Path.Combine(Root(), "design", _palette)).FullName;
-        var frames = Directory.CreateTempSubdirectory("keypaste-design-frames-").FullName;
-
-        try
-        {
-            InterfaceZoom.Set(100);
-            SetSystem();
-            ScreenDrawing.DrawEveryScreen(frames);
-            await ScreenDrawing.DrawAgents(frames);
-            FieldScreensExport.DrawFieldRows(frames);
-            await RuleScreensExport.Draw(frames);
-            ImportScreensExport.Draw(frames);
-            ScreenDrawing.DrawDesignSample(frames);
-
-            var missing = DesignShots.Frames.Select(shot => (Name: shot.Key, Frame: shot.Value))
-                .Concat(DesignShots.Undrawn.Select(window => (Name: window.Key, window.Value.Frame)))
-                .Where(shot => !File.Exists(Path.Combine(frames, shot.Frame + ".png"))).Select(shot => $"{shot.Name}: {shot.Frame}").ToList();
-            Assert.True(missing.Count == 0, "frames the design's shots name that the renderer no longer draws:\n" + string.Join('\n', missing));
-
-            foreach (var (shot, frame) in DesignShots.Frames)
-            {
-                File.Copy(Path.Combine(frames, frame + ".png"), Path.Combine(output, shot + ".png"), overwrite: true);
-            }
-
-            // An undrawn window has no design to pair with, so its note, after the "--" compare-screens.py reads, says what it was built from.
-            foreach (var (window, (frame, part)) in DesignShots.Undrawn)
-            {
-                File.Copy(Path.Combine(frames, frame + ".png"), Path.Combine(output, $"{window}--undrawn, built from {part}.png"), overwrite: true);
-            }
-        }
-        finally
-        {
-            Directory.Delete(frames, recursive: true);
-        }
-    });
 }

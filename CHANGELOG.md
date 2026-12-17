@@ -29,6 +29,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Lighter text on macOS:** Text draws grayscale and without the extra stroke weight macOS adds to hinted text, as the design draws it. Switches, tags and key hints take the design's sizes and colours: a 28 by 16 switch, 20-high tags in the label size, 18-high keys.
 - **No sentences about keys:** Lines such as "Return unlocks · Esc closes", "Esc denies", "Esc cancels", "Esc clears" and "Tab moves to the next field · Esc discards" are gone from the lock screen, the unlock card, cards, sheets, the search and New item. The keys work as before, and menus and a focused field still show their shortcuts.
 - **Helper lines you can read:** Quiet lines that tell you something, such as "keypaste can't recover this password", what Always allow keeps, or how to edit a pane, are drawn in the readable grey, at 4.5:1 or more on their background, rather than the dim grey kept for disabled text.
 - **Password fields edit like text:** Every password field, the master password on the lock screen and the vault screen, a new password in a sheet, Settings' unlock methods, a backup's password and a request's value, now has a caret that the arrows, Home, End and a click move, and typing, Backspace and Delete act where it stands. It still draws one dot per character, and nothing in it can be selected, copied or undone.

@@ -270,11 +270,12 @@
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
   </Style>
 
+  <!-- The kit's tag: 20 high, 7 in, the control fill, its words at the label size in the muted colour. -->
   <Style Selector="Border.chip">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
-    <Setter Property="Padding" Value="8,0" />
-    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="7,0" />
+    <Setter Property="MinHeight" Value="20" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
@@ -284,6 +285,11 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="MinHeight" Value="22" />
+  </Style>
+  <Style Selector="Border.chip > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A tag: a name in words beside its icons, and its remove button while the chip is pointed at or holds the keyboard. -->
   <Style Selector="Border.chip.tag TextBlock">
@@ -354,16 +360,21 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
+  <!-- The kit's key: at least 18 square, 4 in, the control fill with a hairline under it, the key in words at the label size, muted. -->
   <Style Selector="Border.keycap">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="BoxShadow" Value="inset 0 -1 0 0 #0FFFFFFF" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
-    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Height" Value="18" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.keycap > TextBlock">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Border.dot">
