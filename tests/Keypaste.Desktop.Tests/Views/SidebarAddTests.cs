@@ -38,7 +38,7 @@ public sealed class SidebarAddTests
         Assert.True(Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem?.IsChoosingTemplate);
     });
 
-    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them.</summary>
+    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them, or as far left of it as the design draws it on macOS.</summary>
     [Fact]
     public Task The_title_bar_holds_New_and_Lock_beside_the_centred_search() => HeadlessSession.On(() =>
     {
@@ -50,8 +50,8 @@ public sealed class SidebarAddTests
         double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
         var search = shell.Named<SearchBarView>("SearchBar");
         var middle = Left(search) + (search.Bounds.Width / 2);
-        Assert.Equal(WindowChrome.SearchWidth, search.Bounds.Width, 0.5);
-        Assert.Equal(640, middle, 0.5);
+        Assert.Equal(WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset), search.Bounds.Width, 0.5);
+        Assert.Equal(640 - (WindowChrome.ActionsAtEnd ? WindowChrome.MacSearchShift : 0), middle, 0.5);
 
         var newButton = shell.Named<Button>(_newName);
         var lockButton = shell.Named<Button>(_lockName);

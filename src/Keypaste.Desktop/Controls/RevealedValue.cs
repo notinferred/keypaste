@@ -98,6 +98,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<IBrush?> SymbolBrushProperty =
         AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(SymbolBrush));
 
+    /// <summary>What the dots are drawn in, quieter than a shown value; the text's brush when unset.</summary>
+    internal static readonly StyledProperty<IBrush?> MaskBrushProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(MaskBrush));
+
     /// <summary>Whether a value shown on one line asks only for its mask's room, cut at the cell's end, so a reveal changes nothing around the cell.</summary>
     internal static readonly StyledProperty<bool> KeepsMaskRoomProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsMaskRoom));
@@ -116,7 +120,7 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty);
         AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
     }
 
@@ -215,6 +219,12 @@ internal sealed class RevealedValue : Control
     {
         get => GetValue(SymbolBrushProperty);
         set => SetValue(SymbolBrushProperty, value);
+    }
+
+    internal IBrush? MaskBrush
+    {
+        get => GetValue(MaskBrushProperty);
+        set => SetValue(MaskBrushProperty, value);
     }
 
     internal IBrush? RevealBackground
@@ -565,7 +575,7 @@ internal sealed class RevealedValue : Control
             FlowDirection.LeftToRight,
             new Typeface(FontFamily),
             FontSize,
-            Foreground);
+            _shown is null ? MaskBrush ?? Foreground : Foreground);
 
         if (drawn is null && _shown is { } shown)
         {

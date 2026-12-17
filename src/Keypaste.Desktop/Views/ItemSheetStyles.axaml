@@ -65,7 +65,7 @@
 
   <!-- A custom field's name, typed where its label reads: the label's weight, and its size, size-12, in a cell's edge. -->
   <Style Selector="TextBox.name-input">
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
   </Style>

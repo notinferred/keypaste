@@ -35,8 +35,9 @@
       <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
 
-    <!-- Items' rows: one line 30 high, inset from the pane's edges with rounded corners, no hairlines; selected on the selection fill. -->
+    <!-- Items' rows: one line 30 high, inset from the pane's edges with rounded corners, no hairlines, in the secondary text; selected on the selection fill in the ink. -->
     <Style Selector="ListBox.items > ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
       <!-- KpRowMargin across, the rows touching; KpRowPad inside. -->
       <Setter Property="Margin" Value="6,0" />
       <Setter Property="Padding" Value="12,0" />
@@ -52,14 +53,18 @@
         </FocusAdornerTemplate>
       </Setter>
     </Style>
-    <Style Selector="ListBox.items ctl|MatchText.row-title">
+    <!-- MatchText is styled as a TextBlock, so its rows are found by that name. -->
+    <Style Selector="ListBox.items TextBlock.row-title">
       <Setter Property="FontWeight" Value="Normal" />
     </Style>
     <Style Selector="ListBox.items ctl|KpIcon.row-kind">
       <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
+    <Style Selector="ListBox.items > ListBoxItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
     <Style Selector="ListBox.items ListBoxItem:selected ctl|KpIcon.row-kind">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="ListBox.items > ListBoxItem.under-site">
       <Setter Property="Padding" Value="32,6,12,6" />
@@ -179,15 +184,15 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
 
-    <!-- The item header's tile: 36 on the table fill, its kind's icon in the accent. -->
+    <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
     <Style Selector="Border.item-tile">
       <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
       <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-      <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
     </Style>
     <Style Selector="Border.item-tile ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="TextBlock.placeholder">
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -562,7 +567,7 @@
       <!-- The list: its header with the title, its count and the order menu, the All kinds menu, then its rows. Drawn above the item so its menus can lie over it. -->
       <Border x:Name="ListColumn" ZIndex="1" Background="{DynamicResource KpPaneList}" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="18,0,12,4">
+          <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="18,0,16,0">
             <!-- The place's title and how many items it lists, then the order in force, which opens Group by and Sort by. -->
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
               <TextBlock x:Name="ListTitle"
@@ -576,7 +581,7 @@
                          VerticalAlignment="Center" />
               <TextBlock x:Name="ListCount"
                          Grid.Column="1"
-                         Classes="size-14"
+                         Classes="size-13"
                          Foreground="{DynamicResource KpDim}"
                          Margin="8,0,0,0"
                          Text="{Binding ListCount}"
@@ -614,9 +619,11 @@
               </Button>
             </Grid>
             <!-- All kinds: narrows the list to one kind of item, inside whatever place it shows. -->
+            <!-- The design's kinds row: 36 high, its words in the body size. -->
             <Button x:Name="KindMenu"
-                    Classes="ghost sm"
+                    Classes="ghost size-13"
                     HorizontalAlignment="Left"
+                    Height="36"
                     Padding="0,0,8,0"
                     AutomationProperties.Name="{x:Static res:Strings.AllKinds}"
                     AutomationProperties.HelpText="{Binding KindTitle}">
@@ -732,9 +739,9 @@
                                    ToolTip.Tip="{Binding SecondLine}"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
-                    <!-- A dot while an agent uses it, and the accent's while Security found a problem with the password; a result's folder or vault in its badge. -->
+                    <!-- The agent mark while an agent uses it, and the accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <Border Classes="dot info" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
+                      <Border Classes="agent-mark" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
                       <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                       <Border Name="RowTrail"
                               Classes="trail"
@@ -784,27 +791,27 @@
             <DockPanel>
               <!-- The item's header: its 36 tile, its title in the monospace, edited in place by a click, the kind and the vault under it, and its
                    buttons at the right; a menu drawn over the rows. -->
-              <Border x:Name="ItemHeader" DockPanel.Dock="Top" ZIndex="1" Padding="36,24,36,14">
+              <Border x:Name="ItemHeader" DockPanel.Dock="Top" ZIndex="1" Padding="36,30,36,18">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                  <Border x:Name="ItemTile" Classes="item-tile" VerticalAlignment="Top" ToolTip.Tip="{Binding KindLabel}">
+                  <Border x:Name="ItemTile" Classes="item-tile" VerticalAlignment="Center" ToolTip.Tip="{Binding KindLabel}">
                     <ctl:KpIcon Icon="{Binding KindIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
-                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <Panel>
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
-                      <ctl:FieldCell x:Name="TitleCell" Classes="title-cell" Background="Transparent" Height="32" IsVisible="{Binding !IsEditingTitle}"
+                      <ctl:FieldCell x:Name="TitleCell" Classes="title-cell" Background="Transparent" Height="28" IsVisible="{Binding !IsEditingTitle}"
                               ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="title">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
-                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" Classes.error="{Binding HasTitleProblem}" Height="32" IsVisible="{Binding IsEditingTitle}"
+                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" Classes.error="{Binding HasTitleProblem}" Height="28" IsVisible="{Binding IsEditingTitle}"
                                      ctl:EditInPlace.IsEditor="{Binding IsEditingTitle}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                         <TextBox x:Name="DraftTitle" Classes="bare item-title" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
                     </Panel>
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock x:Name="ItemKind" Classes="caption" TextWrapping="NoWrap" Text="{Binding KindLabel}" />
-                      <TextBlock Classes="caption" TextWrapping="NoWrap" Text="·" />
-                      <TextBlock x:Name="ItemVault" Classes="caption" TextWrapping="NoWrap" Text="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).ItemVaultTitle, FallbackValue={x:Null}}" />
+                      <TextBlock x:Name="ItemKind" Classes="muted size-12-5" Text="{Binding KindLabel}" />
+                      <TextBlock Classes="muted size-12-5" Text="·" />
+                      <TextBlock x:Name="ItemVault" Classes="muted size-12-5" Text="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).ItemVaultTitle, FallbackValue={x:Null}}" />
                     </StackPanel>
                     <TextBlock x:Name="TitleProblem"
                                Classes="caption danger"
@@ -819,7 +826,7 @@
                     </TextBlock>
                     <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
-                  <StackPanel x:Name="ItemToolbar" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                  <StackPanel x:Name="ItemToolbar" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <!-- A save in progress, then its outcome for a moment: the spinner with "Saving…", then "Saved" (final 409a, 409b). -->
                 <StackPanel x:Name="SaveState" Orientation="Horizontal" Spacing="8" Height="30" IsVisible="{Binding HasSaveWords}">
                   <ctl:Spinner IsVisible="{Binding IsSaving}" />

@@ -103,7 +103,8 @@
   <!-- Effect: the shadow of cards and windows above others. -->
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
-  <!-- Type. Inter and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own. -->
+  <!-- Type. Inter and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own.
+       The design's 500 draws its 400 face, the only one it has below 600, so text it sets at 500 is regular here. -->
   <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Inter</FontFamily>
   <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono</FontFamily>
   <x:Double x:Key="KpFontSizeTitle">20</x:Double>
@@ -122,7 +123,6 @@
   <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
   <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
   <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
-  <FontWeight x:Key="KpWeightEmphasis">Medium</FontWeight>
   <FontWeight x:Key="KpWeightTitle">SemiBold</FontWeight>
 
   <!-- Size. -->

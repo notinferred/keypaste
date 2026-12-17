@@ -33,9 +33,9 @@
       <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
-      <SolidColorBrush x:Key="ButtonForeground" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E6EBF3" />
+      <SolidColorBrush x:Key="ButtonForeground" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#C3CBD7" />
       <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5D6878" />
       <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#5D6878" />
@@ -44,9 +44,9 @@
       <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
-      <SolidColorBrush x:Key="ToggleButtonForeground" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#E6EBF3" />
+      <SolidColorBrush x:Key="ToggleButtonForeground" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#C3CBD7" />
       <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#5D6878" />
 
       <SolidColorBrush x:Key="TextControlBackground" Color="#0DFFFFFF" />

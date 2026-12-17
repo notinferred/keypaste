@@ -128,7 +128,7 @@
           <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
           <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
             <StackPanel Spacing="2">
-              <TextBlock x:Name="ReceivedTitle" Classes="row-title" FontFamily="{DynamicResource KpMono}" FontWeight="Medium" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
+              <TextBlock x:Name="ReceivedTitle" Classes="row-title" FontFamily="{DynamicResource KpMono}" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
               <TextBlock x:Name="ReceivedSender" Classes="caption" TextWrapping="Wrap" Text="{Binding SenderText}"
                          IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock x:Name="ReceivedViewsLeft" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />

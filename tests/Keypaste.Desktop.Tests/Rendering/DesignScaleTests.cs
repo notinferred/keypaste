@@ -16,7 +16,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed partial class DesignScaleTests
 {
     // 18, 22, 30, 36 and 84 are the design's item header, section gap, item pane and sheet offsets, and 60 its shadow's blur, the room a menu keeps for it.
-    private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
+    // 1 between the sidebar's rows, 5 round a field's 28 cell in its 38 row and 7 between a button's icon and its words, as the design's source sets them.
+    private static readonly HashSet<double> _spacing = [0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
     // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
     private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
     // 12 is a chevron's, as the design sizes a chevron.
@@ -192,17 +193,17 @@ public sealed partial class DesignScaleTests
             where SizeClasses(element).Any(size => size is > 13) && !_masks.Contains((string?)element.Attribute("Text") ?? string.Empty)
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 
-    /// <summary>The design's small size, 12, is for counts and shortcuts in sans; any other sans text at 12 is a label in the medium weight.</summary>
+    /// <summary>The design's small size, 12, is for counts and shortcuts in sans; any other sans text at 12 is a label.</summary>
     [Fact]
     public void Sans_at_12_is_a_label_a_count_or_a_shortcut() =>
         Assert.Empty(
             from file in Files()
             let document = XDocument.Load(file)
-            let monoOrLabel = ClassesSetting("FontFamily", "{DynamicResource KpMono}").Concat(ClassesSetting("FontWeight", "Medium")).ToHashSet()
+            let monoOrLabel = ClassesSetting("FontFamily", "{DynamicResource KpMono}").Append("label").ToHashSet()
             from element in document.Descendants()
             where element.Name.LocalName is "TextBlock" or "SelectableTextBlock"
             where SizeClasses(element).Contains(12)
-            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["medium", "strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
+            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
             where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["prompt-call", "prompt-list", "terminal"]))
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 

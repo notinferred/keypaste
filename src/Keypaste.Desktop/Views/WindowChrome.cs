@@ -51,6 +51,12 @@ internal static class WindowChrome
     /// <summary>The search field's width, centred in the title bar, <c>KpSearchWidth</c>.</summary>
     public const double SearchWidth = 360;
 
+    /// <summary>How far left of the window's centre the search sits on macOS, as the design draws it beside the traffic lights.</summary>
+    public const double MacSearchShift = 60;
+
+    /// <summary>The 4 the search's frame keeps round its field on each side, for its focus ring.</summary>
+    public const double SearchRingInset = 4;
+
     /// <summary>The title bar's side padding, <c>KpBarPad</c>.</summary>
     public const double BarPad = 16;
 

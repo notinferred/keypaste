@@ -48,7 +48,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// Draws every screen of the app with a demo vault, for <see cref="ScreenRenderer"/>'s layout checks and
 /// <see cref="ScreenExport"/>'s files. Add a screen by adding a <see cref="Save"/> call to one of <see cref="_screens"/>.
 /// </summary>
-internal static class ScreenDrawing
+internal static partial class ScreenDrawing
 {
     private const string _master = "correct horse battery staple";
 

@@ -175,7 +175,7 @@
                       </ToggleButton>
                       <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" FontWeight="Medium" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
+                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
                                      Text="{Binding Keys[0].TokenKind}" IsVisible="{Binding HasOneKey}" />
                           <TextBlock Name="RecommendationKey" Classes="size-13" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">

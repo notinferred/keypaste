@@ -219,13 +219,13 @@
         <Border Name="Box" />
 
         <!-- At rest: the icon, "Search 341 items" and the shortcut, in the dim colour. -->
-        <Grid Name="RestFace" ColumnDefinitions="Auto,*,Auto" Margin="8,0" VerticalAlignment="Center" IsHitTestVisible="False">
-          <ctl:KpIcon Icon="search" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <Grid Name="RestFace" ColumnDefinitions="Auto,*,Auto" Margin="6,0" VerticalAlignment="Center" IsHitTestVisible="False">
+          <ctl:KpIcon Icon="search" Size="16" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" Margin="0,0,8,0" />
           <TextBlock Grid.Column="1" Name="RestPlaceholder" Classes="size-13" Foreground="{DynamicResource KpDim}" Text="{Binding Placeholder}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           <TextBlock Grid.Column="2" Name="ShortcutHint" Classes="shortcut size-12" Foreground="{DynamicResource KpDim}" Text="{x:Static vm:SearchBarViewModel.ShortcutHint}" VerticalAlignment="Center" />
         </Grid>
 
-        <Grid Name="Inside" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="8,0,0,0" VerticalAlignment="Stretch">
+        <Grid Name="Inside" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="6,0,0,0" VerticalAlignment="Stretch">
 
           <Button Name="Scope"
                   Grid.Column="1"
@@ -233,7 +233,7 @@
                   AutomationProperties.Name="{Binding ScopeName}"
                   ToolTip.Tip="{Binding ScopeName}">
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Name="ScopeLabel" Classes="size-12 medium" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Name="ScopeLabel" Classes="label" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" IsVisible="{Binding HasScopeChoice}" />
             </StackPanel>
             <Button.Flyout>
@@ -255,7 +255,7 @@
             </Button.Flyout>
           </Button>
 
-          <ctl:KpIcon Name="FieldIcon" Grid.Column="0" Icon="search" Size="16" Margin="0,0,10,0" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <ctl:KpIcon Name="FieldIcon" Grid.Column="0" Icon="search" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" IsHitTestVisible="False" />
 
           <TextBox Name="TitleSearch"
                    Grid.Column="2"

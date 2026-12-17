@@ -193,7 +193,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Border.strip Button.link TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <!-- The access strip's End, in danger: it ends an agent's access. -->
   <Style Selector="Border.strip Button.link.end TextBlock">
@@ -346,7 +346,7 @@
 
   <Style Selector="Border.chip > TextBlock">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -493,7 +493,7 @@
   </Style>
 
 
-  <!-- A place's tile and name in the item pane's header: the item header's 36 tile with its icon in the accent, and the name at the title size, 600, or the monospace's 500 for a machine name. -->
+  <!-- A place's tile and name in the item pane's header: the item header's 36 tile with its icon in the accent, and the name at the title size, 600, or the monospace, regular, for a machine name. -->
   <Style Selector="Border.place-tile">
     <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
     <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
@@ -512,7 +512,7 @@
   </Style>
   <Style Selector="TextBlock.place-title.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
 <!-- An agent's tile: the agent's strong tint with its icon in the agent's colour (DESIGN, Item header). -->

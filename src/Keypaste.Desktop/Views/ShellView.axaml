@@ -109,11 +109,12 @@
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
     </Style>
+    <!-- The design's sidebar rows: 28 high, 1 apart, 12 in from their tint's edge, the icon 8 before the name. -->
     <Style Selector="ListBox.nav > ListBoxItem">
       <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
       <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="Margin" Value="12,0" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Margin" Value="0,0,0,1" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
@@ -129,11 +130,12 @@
     <Style Selector="ListBox.nav > ListBoxItem TextBlock.count">
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
-    <!-- A group's label, Projects or Folders: the heading's size and colour, with room above it, as the sidebar's heading reads. -->
+    <!-- A group's label, Projects or Folders: the heading's size and colour, 16 above it and 6 under, as the sidebar's heading reads. -->
     <Style Selector="ListBox.nav > ListBoxItem.section">
-      <Setter Property="Margin" Value="12,14,12,2" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Padding" Value="12,0,12,6" />
+      <Setter Property="VerticalContentAlignment" Value="Bottom" />
     </Style>
     <Style Selector="ListBox.nav > ListBoxItem.section TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -181,8 +183,18 @@
     </Style>
 
     <!-- The panes are tinted layers over the backdrop, split by hairlines, never floating cards. -->
+    <!-- The title bar lies over the panes' columns, each column's tint under it as under the pane: the sidebar's to 244, the list's to 564, the item's after. -->
     <Style Selector="Border#TitleBar">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0,0" EndPoint="565,0">
+          <GradientStop Offset="0" Color="#EB04070D" />
+          <GradientStop Offset="0.4319" Color="#EB04070D" />
+          <GradientStop Offset="0.4319" Color="#CC060A12" />
+          <GradientStop Offset="0.9982" Color="#CC060A12" />
+          <GradientStop Offset="0.9982" Color="#61050911" />
+          <GradientStop Offset="1" Color="#61050911" />
+        </LinearGradientBrush>
+      </Setter>
       <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
@@ -207,7 +219,7 @@
       <Setter Property="MinHeight" Value="30" />
       <Setter Property="Padding" Value="8,0" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -222,10 +234,11 @@
     <Style Selector="Button#VaultHeading">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="Margin" Value="12,0" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="12,2,12,6" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
       <Setter Property="FontWeight" Value="Normal" />
@@ -252,10 +265,10 @@
             <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
 
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
-            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
               <Button Name="NewButton" Classes="bar" WindowDecorationProperties.ElementRole="User"
                       ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="7">
                   <ctl:KpIcon Icon="plus" Size="16" />
                   <TextBlock Classes="size-12-5" Text="{x:Static res:Strings.NewLabel}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -318,7 +331,7 @@
 
         <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Security, Agents and Settings at its foot. -->
         <Border Name="Sidebar" Grid.Column="0" IsVisible="{Binding ShowsSidebar}">
-          <DockPanel Margin="0,16,0,12">
+          <DockPanel Margin="10,12">
 
             <Button Name="VaultHeading"
                     DockPanel.Dock="Top"
@@ -338,7 +351,6 @@
 
             <ListBox Name="FootNav"
                      DockPanel.Dock="Bottom"
-                     Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
                      ItemsSource="{Binding FootPlaces}"
@@ -347,7 +359,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:NavItem">
                   <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <Border Grid.Column="2"
                             Name="AgentsDot"
@@ -367,7 +379,6 @@
             </ListBox>
 
             <ListBox Name="Nav"
-                     Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
                      ItemsSource="{Binding SidebarRows}"
@@ -376,7 +387,7 @@
               <ListBox.DataTemplates>
                 <DataTemplate DataType="vm:PlaceRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
@@ -386,14 +397,14 @@
                 </DataTemplate>
                 <DataTemplate DataType="vm:ProjectRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
-                    <ctl:KpIcon Icon="box" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="box" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="vm:FolderRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
@@ -515,10 +526,10 @@
              only those; saved rules outlast the lock, so they are counted beside Review and removed on the agent's page. -->
         <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
                 x:DataType="vm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <Border Classes="agent-mark" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Name="AccessSentence" Text="{Binding Sentence}" ctl:Announcer.Says="{Binding Sentence}"
-                       Foreground="{DynamicResource KpInk}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
               <TextBlock Name="AccessSavedRules" Text="{Binding SavedRules}" IsVisible="{Binding HasSavedRules}" VerticalAlignment="Center" />
               <Button Name="ReviewAccess" Classes="link" Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />

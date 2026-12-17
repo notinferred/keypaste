@@ -8,7 +8,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// An item's title in its header is drawn in the monospace at the title size, 500, as the design draws every item's header; in the list a title that
+/// An item's title in its header is drawn in the monospace at the title size, regular, as the design draws every item's header; in the list a title that
 /// reads as words stays in the interface face. A field's label takes the label face whatever it names, so the face never tells protected from plain.
 /// </summary>
 /// <remarks>
@@ -56,9 +56,9 @@ public sealed class TitleTypographyTests
 
     private static FontFamily Mono => (FontFamily)Avalonia.Application.Current!.FindResource("KpMono")!;
 
-    private static TextStyle Heading(FontFamily family) => new(new Typeface(family, weight: FontWeight.Medium), 20);
+    private static TextStyle Heading(FontFamily family) => new(new Typeface(family), 20, -0.4);
 
-    private static TextStyle Row(FontFamily family) => new(new Typeface(family, weight: FontWeight.SemiBold), 13);
+    private static TextStyle Row(FontFamily family) => new(new Typeface(family), 13);
 
     private static RenderedShell Open(string title, string? secondVault = null)
     {

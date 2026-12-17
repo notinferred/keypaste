@@ -9,7 +9,7 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.status">
-      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="TextBlock.status.ok">
@@ -77,7 +77,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                           <Border Classes="dot" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" />
-                          <TextBlock Classes="status size-12" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
+                          <TextBlock Classes="status label" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
                         </StackPanel>
                         <Button Grid.Column="2"
                                 Name="RevokeRow"

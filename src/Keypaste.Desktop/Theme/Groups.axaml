@@ -12,7 +12,7 @@
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
-      ctl:FieldRow           a row 40 high: its label 12/500 in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
+      ctl:FieldRow           a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
                              the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row
                              that goes on from the one above; LabelContent puts a control, such as a field's name being typed, in the label's place;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
@@ -54,7 +54,7 @@
         <Panel>
         <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
         <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
-        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,6">
+        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,5">
           <TextBlock Name="Label"
                      Classes="label"
                      Text="{TemplateBinding Label}"
@@ -99,10 +99,10 @@
   <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <!-- Every field's label, one style everywhere: 12/500 in the secondary text (DESIGN Type, Label). -->
+  <!-- Every field's label, one style everywhere: the body size, regular, in the secondary text. -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- A row named by a control, such as a custom field's name being typed, keeps its value where the label's row keeps it. -->
@@ -159,8 +159,9 @@
   </Style>
   <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector=":is(TextBlock).section-heading">
     <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
@@ -308,6 +309,7 @@
     <Setter Property="TextAlignment" Value="Left" />
   </Style>
   <Style Selector="ctl|RevealedValue">
+    <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
   </Style>
