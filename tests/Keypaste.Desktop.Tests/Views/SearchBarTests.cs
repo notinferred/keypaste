@@ -90,8 +90,8 @@ public sealed class SearchBarTests
         var box = shell.Named<Border>("Box");
 
         var drawn = Bounds(shell, box);
-        Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
-        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, drawn.Width, 1);
+        Assert.Equal((shell.Window.Bounds.Width / 2) - (Keypaste.Desktop.Views.WindowChrome.ActionsAtEnd ? Keypaste.Desktop.Views.WindowChrome.MacSearchShift : 0), drawn.Center.X, 1);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth, drawn.Width, 1);
         Assert.Equal(1, shell.Named<Grid>("RestFace").Opacity);
         Assert.Equal(Keypaste.Desktop.Resources.UseText.SearchItems(shell.Shell.VaultInView.CountOf(ItemPlace.All)), shell.Named<TextBlock>("RestPlaceholder").Text);
         Assert.Equal(SearchBarViewModel.ShortcutHint, shell.Named<TextBlock>("ShortcutHint").Text);
@@ -202,8 +202,8 @@ public sealed class SearchBarTests
 
         TabInto(shell);
         var drawn = Bounds(shell, box);
-        Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
-        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, drawn.Width, 1);
+        Assert.Equal((shell.Window.Bounds.Width / 2) - (Keypaste.Desktop.Views.WindowChrome.ActionsAtEnd ? Keypaste.Desktop.Views.WindowChrome.MacSearchShift : 0), drawn.Center.X, 1);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth, drawn.Width, 1);
         Assert.Equal(28, drawn.Height, 1);
 
         // The filter sits inside the field's right end.
@@ -241,7 +241,7 @@ public sealed class SearchBarTests
         Assert.True(field.IsFocused, "Find left the field without the keyboard");
         Assert.Contains("focused", bar.Classes);
         Assert.DoesNotContain("keyboard", bar.Classes);
-        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
 
         // The search shortcut focuses the bar the way Find does.
         shell.Window.FocusManager!.Focus(null);
