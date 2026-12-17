@@ -7,15 +7,15 @@
              x:DataType="vm:GeneratorHistoryViewModel">
 
   <!-- The generator history: every value kept, newest first, each masked with its item and time; its eye, copy and delete act on one, Clear history on all. -->
-  <Border Name="GeneratorHistoryDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="GeneratorHistoryDialog"
+          Classes="sheet"
           ctl:FormKeys.Cancel="{Binding CloseCommand}"
           KeyboardNavigation.TabNavigation="Cycle"
           MaxHeight="640">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,16">
         <Grid ColumnDefinitions="Auto,*">
-          <ctl:KpIcon Grid.Column="0" Icon="history" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
+          <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="history" Size="16" Margin="0,0,8,0" />
           <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" VerticalAlignment="Center" />
         </Grid>
         <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.GeneratorHistoryNote}" />
@@ -76,6 +76,6 @@
         </ScrollViewer>
       </Panel>
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 
 </UserControl>

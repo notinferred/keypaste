@@ -352,7 +352,7 @@ public sealed class KeepUnsavedWorkTests
         TestAccount.SignIn(shell.Home);
         shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
         RenderedShell.Drain();
-        var dialog = shell.Named<Border>("ShareDialog");
+        var dialog = shell.Named<SheetBox>("ShareDialog");
         Assert.Same(shell.Shell.Share!.CreateCommand, FormKeys.GetConfirm(dialog));
 
         shell.Named<TextBox>("Recipient").Text = "someone";
@@ -380,7 +380,7 @@ public sealed class KeepUnsavedWorkTests
         using var shell = new RenderedShell();
         shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
         RenderedShell.Drain();
-        var dialog = shell.Named<Border>("ShareDialog");
+        var dialog = shell.Named<SheetBox>("ShareDialog");
         var signIn = shell.Shell.Share!.SignIn!;
         Assert.Same(signIn.SendCommand, FormKeys.GetConfirm(dialog));
         Assert.True(shell.Named<Button>("CancelSignIn").IsEffectivelyVisible);

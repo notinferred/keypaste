@@ -61,7 +61,7 @@
       <TextBlock Classes="group size-11-5" Text="{x:Static res:Strings.Special}" />
       <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,10,0,0">
-        <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+        <ctl:KpIcon Classes="muted" Icon="eye-off" Size="14" VerticalAlignment="Center" />
         <TextBlock Classes="caption" Text="{x:Static res:Strings.StartsHidden}" VerticalAlignment="Center" />
       </StackPanel>
     </StackPanel>

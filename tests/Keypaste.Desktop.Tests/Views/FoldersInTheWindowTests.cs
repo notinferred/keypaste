@@ -41,7 +41,7 @@ public sealed class FoldersInTheWindowTests
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasSmartGroupEditor);
-        Assert.True(shell.Named<Border>("SmartGroupDialog").IsEffectivelyVisible);
+        Assert.True(shell.Named<SheetBox>("SmartGroupDialog").IsEffectivelyVisible);
         Assert.True(shell.Named<TextBox>("SmartGroupName").IsFocused, "the editor did not take the keyboard");
         shell.Tap(shell.Named<Button>("CancelSmartGroup"));
         RenderedShell.Drain();
@@ -134,7 +134,7 @@ public sealed class FoldersInTheWindowTests
         menu[0].Run();
         RenderedShell.Drain();
 
-        Assert.True(shell.Named<Border>("FolderDialog").IsEffectivelyVisible);
+        Assert.True(shell.Named<SheetBox>("FolderDialog").IsEffectivelyVisible);
         Assert.True(shell.Named<TextBox>("FolderName").IsFocused, "the dialog did not take the keyboard");
         shell.Named<TextBox>("FolderName").Text = "Cloud";
         shell.Tap(shell.Named<Button>("ConfirmFolder"));

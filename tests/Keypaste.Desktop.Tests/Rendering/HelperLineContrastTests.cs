@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
@@ -74,8 +75,7 @@ public sealed class HelperLineContrastTests
         foot.Children.Add(new TextBlock { Text = "Send the two separately." });
         var hint = new TextBlock { Text = "Click a name or value to edit it" };
         hint.Classes.Add("hint");
-        var sheet = new Border { Child = new StackPanel { Children = { hint, foot } } };
-        sheet.Classes.Add("dialog");
+        var sheet = new SheetBox { Content = new StackPanel { Children = { hint, foot } } };
         Measure(new Window { Width = 600, Height = 300, Content = sheet }, "a sheet");
 
         Assert.Contains(Resources.Strings.KeypasteCantRecoverThisPassword, measured);

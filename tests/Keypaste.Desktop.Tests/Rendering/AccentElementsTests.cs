@@ -86,8 +86,7 @@ public sealed class AccentElementsTests
     [Fact]
     public Task Only_the_dialog_counts_over_a_backdrop() => HeadlessSession.On(() =>
     {
-        var dialog = new Border { Child = Primary("Import"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        dialog.Classes.Add("dialog");
+        var dialog = new SheetBox { Content = Primary("Import"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var backdrop = new Border { Child = dialog };
         backdrop.Classes.Add("backdrop");
         var behind = Row(Primary("New"), Primary("Save"));

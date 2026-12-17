@@ -21,7 +21,7 @@
   </UserControl.Styles>
 
   <!-- DESIGN 204: what kind of file, which file, the plaintext warning for an export, then Cancel and Continue into its dialog. -->
-  <Border Name="ImportSheet" Classes="dialog sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+  <ctl:SheetBox Name="ImportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
     <StackPanel Spacing="14">
       <StackPanel Spacing="4">
         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" />
@@ -56,7 +56,7 @@
 
       <Border Name="ImportPlaintextWarning" Classes="statement warn" IsVisible="{Binding WarnsPlaintext}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-          <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+          <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
           <TextBlock Grid.Column="1" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
         </Grid>
       </Border>
@@ -66,5 +66,5 @@
         <Button Name="ContinueImport" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" />
       </StackPanel>
     </StackPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>

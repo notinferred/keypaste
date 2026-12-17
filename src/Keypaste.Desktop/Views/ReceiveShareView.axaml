@@ -9,8 +9,8 @@
 
   <!-- A share link opened in keypaste: how often it opens, before a view is spent; then its fields, each copied by a press,
        and the two ways to keep them. Closing drops them, and asks first while the link would not open again. -->
-  <Border Name="ReceiveDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="ReceiveDialog"
+          Classes="sheet"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
           KeyboardNavigation.TabNavigation="Cycle">
@@ -18,7 +18,7 @@
       <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
         <Border Classes="statement" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
             <TextBlock Grid.Column="1" x:Name="ReceiveError" Classes="size-13" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
           </Grid>
         </Border>
@@ -199,5 +199,5 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>

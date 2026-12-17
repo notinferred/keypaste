@@ -9,6 +9,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
@@ -153,7 +154,7 @@ public sealed class FinishThePolishTests
         Assert.False(entries.MoveChosenAsync("Work").Finish());
         shell.Frame();
 
-        var error = shell.Named<Border>("EntriesError");
+        var error = shell.Named<ToastBox>("EntriesError");
         Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
         Assert.Equal(head, BoundsIn(root, shell.Named<TextBlock>("ListTitle")));
         Assert.True(BoundsIn(root, error).Bottom >= root.Bounds.Height - WindowChrome.NoticeMargin.Bottom - 1, $"the notice ends at {BoundsIn(root, error).Bottom} of {root.Bounds.Height}, above the window's foot");

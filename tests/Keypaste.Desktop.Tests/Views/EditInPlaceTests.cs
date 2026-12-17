@@ -204,7 +204,7 @@ public sealed class EditInPlaceTests
         Assert.Contains("changed this vault", entries.Error, StringComparison.Ordinal);
         Assert.True(entries.Detail!.IsEditingUrl, "the edit closed on a keep that was refused");
         Assert.True(entries.Detail!.HasEditProblem, "the refused keep said nothing under its row");
-        Assert.True(shell.Named<FieldCell>("UrlEditor").Classes.Contains("error"), "the refused keep drew no danger line");
+        Assert.True(shell.Named<FieldCell>("UrlEditor").Classes.Contains(":error"), "the refused keep drew no danger line");
 
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("theirs", file.Find(_github)!.Username);
@@ -259,7 +259,7 @@ public sealed class EditInPlaceTests
         Assert.True(shell.Named<Button>("UndoFieldDelete").IsEffectivelyVisible, "the notice's Undo is not drawn");
         // Its word drawn, not an empty box: a notice's catch-all template once drew a button's words as nothing.
         Assert.True(shell.Named<Button>("UndoFieldDelete").Bounds.Width > 0, "the notice's Undo is drawn with no width");
-        Assert.True(shell.Named<Border>("UndoKeyHint").IsEffectivelyVisible, "the notice shows no Undo key");
+        Assert.True(shell.Named<KeyHint>("UndoKeyHint").IsEffectivelyVisible, "the notice shows no Undo key");
         Assert.Contains("Region", entries.Notice, StringComparison.Ordinal);
         entries.UndoCommand.Press();
         shell.Settle();

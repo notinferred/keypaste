@@ -8,8 +8,8 @@
 
   <!-- The smart group editor, drawn over the shell on the modal backdrop: a name, the conditions every listed item meets, each a rule and a value,
        and how many of the vault's items meet them as they stand. Save is the dialog's one filled button; Delete shows only for a saved group. -->
-  <Border Name="SmartGroupDialog"
-          Classes="dialog sheet"
+  <ctl:SheetBox Name="SmartGroupDialog"
+          Classes="sheet"
           KeyboardNavigation.TabNavigation="Cycle">
     <StackPanel Spacing="12">
       <TextBlock Name="SmartGroupHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
@@ -86,5 +86,5 @@
         </StackPanel>
       </Grid>
     </StackPanel>
-  </Border>
+  </ctl:SheetBox>
 </UserControl>

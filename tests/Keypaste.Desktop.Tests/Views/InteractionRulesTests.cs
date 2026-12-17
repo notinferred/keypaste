@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -159,10 +160,10 @@ public sealed partial class InteractionRulesTests
         entries.DeleteCommand.Press();
         RenderedShell.Drain();
 
-        var notices = shell.Named<StackPanel>("Notices").GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("toast")).ToList();
+        var notices = shell.Named<StackPanel>("Notices").GetVisualDescendants().OfType<ToastBox>().ToList();
         Assert.All(notices, note => Assert.False(note.Background is Avalonia.Media.ISolidColorBrush { Color: { R: 0xF2, G: 0xB5, B: 0x44 } }, "a notice is tinted amber"));
         Assert.Contains(notices, note => note.IsEffectivelyVisible);
-        Assert.Contains(notices, note => note.Name == "EntriesError" && note.GetVisualDescendants().OfType<KpIcon>().Any(icon => icon.Icon == "alert-triangle"));
+        Assert.Contains(notices, note => note.Name == "EntriesError" && note.GetLogicalDescendants().OfType<KpIcon>().Any(icon => icon.Icon == "alert-triangle"));
     });
 
     [Fact]
