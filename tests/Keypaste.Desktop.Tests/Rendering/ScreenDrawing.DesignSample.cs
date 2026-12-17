@@ -82,7 +82,7 @@ internal static partial class ScreenDrawing
 
         try
         {
-            var path = Path.Combine(directory, "Personal vault.kdbx");
+            var path = Path.Combine(directory, "Personal.kdbx");
             FillDesignSample(path);
 
             using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(_sampleNow), home: directory);
