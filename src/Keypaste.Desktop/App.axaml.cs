@@ -290,6 +290,14 @@ internal sealed partial class App : Application, IDisposable
             Quit,
             () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
         _tray.Show(_preferences.StaysInTray);
+        _ = FollowTrayInkAsync();
+
+        // The system raises this when its theme changes, the taskbar's or panel's with it.
+        if (PlatformSettings is { } platform)
+        {
+            platform.ColorValuesChanged += OnColorValuesChanged;
+        }
+
         _searchShortcut = GlobalShortcutFor is { } system ? new SearchShortcut(system(), _preferences, SearchAtPersonsAct) : null;
         _preferences.Changed += OnPreferencesChanged;
         _window.Closing += OnMainWindowClosing;
@@ -1904,6 +1912,20 @@ internal sealed partial class App : Application, IDisposable
         set => Resources[_scrollBarsAutoHide] = value;
     }
 
+    private void OnColorValuesChanged(object? sender, Avalonia.Platform.PlatformColorValues values) => _ = FollowTrayInkAsync();
+
+    private async Task FollowTrayInkAsync()
+    {
+        var dark = await TrayInk.IsDarkAsync(Tmds.DBus.Protocol.DBusAddress.Session).ConfigureAwait(false);
+        UiThread.Post(() =>
+        {
+            if (_tray is { } tray)
+            {
+                tray.DarkInk = dark;
+            }
+        });
+    }
+
     private async Task FollowScrollBarsAsync()
     {
         var autoHide = await SystemScrollBars.AutoHideAsync(Tmds.DBus.Protocol.DBusAddress.Session).ConfigureAwait(false);
@@ -1932,6 +1954,11 @@ internal sealed partial class App : Application, IDisposable
         CloseUnlockCard();
         _unlock?.Dispose();
         _unlock = null;
+        if (PlatformSettings is { } platform)
+        {
+            platform.ColorValuesChanged -= OnColorValuesChanged;
+        }
+
         _tray?.Dispose();
         _tray = null;
         _searchShortcut?.Dispose();

@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Renders the app icon from the brand's tiles, each on its platform's grid.
+"""Renders every platform icon from the Iris mark, assets/brand/iris.svg, each on its platform's grid.
 
-Reads assets/brand/keypaste-app-icon.svg and keypaste-favicon.svg, which
-scripts/outline-brand-marks.py writes, and writes src/Keypaste.Desktop/Assets/keypaste.ico (PNG payloads
-at 16-256 px), keypaste-256.png (the tile alone, for the tray and Claude Desktop),
-packaging/linux/com.keypaste.app.svg and .png, and packaging/macos/keypaste.icns (PNG payloads at
-128-1024 px). Sizes up to 16 px use the favicon cut, whose larger k keeps its serifs apart that
-small. Needs Pillow.
+The mark is one master at every size: its whole 64-unit view box, clear space included, scaled once. Where the icon's
+surroundings are unknown, as for an app icon in Windows' Explorer, Start and taskbar, a Linux launcher or the Dock, the mark
+is light ink on keypaste's dark tile (DESIGN 1.8b's opaque export). A tray icon stays unboxed, light or dark ink, which
+the running app picks from the system theme; macOS's menu bar takes a template image it inks itself. This writes
 
-    python scripts/render-app-icon.py
+    src/Keypaste.Desktop/Assets/keypaste.ico             the app icon, PNG payloads at 16-256 px
+    src/Keypaste.Desktop/Assets/keypaste-256.png         the app icon's tile alone, for Claude Desktop's extension
+    src/Keypaste.Desktop/Assets/keypaste-tray-{light,dark}.ico   Windows' tray, PNG payloads at 16-64 px
+    src/Keypaste.Desktop/Assets/keypaste-tray-{light,dark}.png   a Linux tray, 64 px
+    src/Keypaste.Desktop/Assets/keypaste-menu-bar.png    macOS's menu bar template, black on transparent, 64 px
+    packaging/linux/com.keypaste.app.svg and .png        the launcher icon on GNOME's grid
+    packaging/macos/keypaste.icns                        the app icon on Apple's template, PNG payloads at 128-1024 px
+
+Needs Pillow.
+
+    python3 scripts/render-app-icon.py
 """
 
 import io
@@ -20,13 +28,17 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-BRAND = ROOT / "assets" / "brand"
+IRIS = ROOT / "assets" / "brand" / "iris.svg"
 ASSETS = ROOT / "src" / "Keypaste.Desktop" / "Assets"
 LINUX_SVG = ROOT / "packaging" / "linux" / "com.keypaste.app.svg"
 LINUX_PNG = LINUX_SVG.with_suffix(".png")
 MACOS_ICNS = ROOT / "packaging" / "macos" / "keypaste.icns"
 
+# The brand's light ink, and keypaste's window colour as the dark ink and the tile.
+LIGHT_INK, DARK_INK, TILE = "#F2F2F0", "#03060C", "#03060C"
+TILE_RADIUS = 15
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 SUPERSAMPLE = 16
 CURVE_STEPS = 24
 ICNS_TYPES = {128: b"ic07", 256: b"ic08", 512: b"ic09", 1024: b"ic10"}
@@ -40,23 +52,32 @@ LINUX_TILE = 104 / 128
 SVG = "{http://www.w3.org/2000/svg}"
 
 
-def tile(name):
-    """The tile's radius and fill, and each path's fill and contours, on its 64-unit grid."""
-    root = ET.parse(BRAND / name).getroot()
-    rect = root.find(f"{SVG}rect")
-    paths = [(path.get("fill"), contours(path.get("d"))) for path in root.iter(f"{SVG}path")]
-    return {"radius": float(rect.get("rx")), "fill": rect.get("fill"), "paths": paths}
+def iris():
+    """The mark's path data and its contours on its 64-unit view box."""
+    root = ET.parse(IRIS).getroot()
+    if root.get("viewBox").split() != ["0", "0", "64", "64"]:
+        raise SystemExit(f"{IRIS.name} must have the 64-unit view box")
+    d = next(root.iter(f"{SVG}path")).get("d")
+    return d, contours(d)
 
 
 def contours(d):
-    """The path's closed contours as point lists, with each curve flattened."""
-    tokens = re.findall(r"[MLHVQCZ]|-?[0-9.]+", d)
-    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "C": 6, "Z": 0}
-    shapes, points, index = [], [], 0
+    """The path's closed contours as point lists, each curve flattened; a command's numbers may repeat it, as SVG allows."""
+    tokens = re.findall(r"[A-Za-z]|-?[0-9]*\.?[0-9]+", d)
+    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "Z": 0}
+    shapes, points, index, command = [], [], 0, None
     while index < len(tokens):
-        command = tokens[index]
-        values = [float(token) for token in tokens[index + 1:index + 1 + arity[command]]]
-        index += 1 + arity[command]
+        if tokens[index].isalpha():
+            command = tokens[index]
+            index += 1
+            if command not in arity:
+                raise SystemExit(f"{IRIS.name} has a '{command}' segment; this renderer draws M, L, H, V, Q and Z")
+            if command == "Z":
+                shapes.append(points)
+                points = []
+                continue
+        values = [float(token) for token in tokens[index:index + arity[command]]]
+        index += arity[command]
         here = points[-1] if points else (0.0, 0.0)
         if command == "M":
             if points:
@@ -68,39 +89,30 @@ def contours(d):
             points.append((values[0], here[1]))
         elif command == "V":
             points.append((here[0], values[0]))
-        elif command == "Q":
-            (cx, cy), (x, y) = values[0:2], values[2:4]
-            points += [bezier((here, (cx, cy), (x, y)), step / CURVE_STEPS) for step in range(1, CURVE_STEPS + 1)]
-        elif command == "C":
-            controls = (here, tuple(values[0:2]), tuple(values[2:4]), tuple(values[4:6]))
-            points += [bezier(controls, step / CURVE_STEPS) for step in range(1, CURVE_STEPS + 1)]
         else:
-            shapes.append(points)
-            points = []
+            control, end = values[0:2], values[2:4]
+            for step in range(1, CURVE_STEPS + 1):
+                t = step / CURVE_STEPS
+                points.append(tuple((1 - t) ** 2 * a + 2 * (1 - t) * t * c + t * t * b for a, c, b in zip(here, control, end)))
     if points:
         shapes.append(points)
     return shapes
 
 
-def bezier(controls, t):
-    while len(controls) > 1:
-        controls = [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(controls, controls[1:])]
-    return controls[0]
-
-
-def render(design, size, supersample=SUPERSAMPLE):
+def render(shapes, size, ink, tile=None, radius=TILE_RADIUS, supersample=SUPERSAMPLE):
+    """The mark at size px in ink, its view box filling the canvas, on a rounded tile when one is given."""
     big = size * supersample
     unit = big / 64
     image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    ImageDraw.Draw(image).rounded_rectangle((0, 0, big - 1, big - 1), radius=design["radius"] * unit, fill=design["fill"])
-    for fill, shapes in design["paths"]:
-        # Even-odd: each contour toggles coverage, so a counter inside a letter stays open.
-        mask = Image.new("L", (big, big), 0)
-        for shape in shapes:
-            contour = Image.new("L", (big, big), 0)
-            ImageDraw.Draw(contour).polygon([(x * unit, y * unit) for x, y in shape], fill=255)
-            mask = ImageChops.logical_xor(mask.convert("1"), contour.convert("1")).convert("L")
-        image.paste(Image.new("RGBA", (big, big), fill), (0, 0), mask)
+    if tile:
+        ImageDraw.Draw(image).rounded_rectangle((0, 0, big - 1, big - 1), radius=radius * unit, fill=tile)
+    # Even-odd: each contour toggles coverage; the blades are apart, so each fills whole.
+    mask = Image.new("1", (big, big), 0)
+    for shape in shapes:
+        contour = Image.new("1", (big, big), 0)
+        ImageDraw.Draw(contour).polygon([(x * unit, y * unit) for x, y in shape], fill=1)
+        mask = ImageChops.logical_xor(mask, contour)
+    image.paste(Image.new("RGBA", (big, big), ink), (0, 0), mask.convert("L"))
     return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -123,11 +135,20 @@ def ico(images):
     return header + entries + b"".join(payloads)
 
 
-def on_canvas(design, size, margin, radius=None, shadow=None):
+def icns(images):
+    """An ICNS container holding PNG payloads under the ic07-ic10 types, which macOS 10.7 and later read."""
+    chunks = b"".join(
+        ICNS_TYPES[image.width] + struct.pack(">I", 8 + len(payload)) + payload
+        for image in images
+        for payload in [png(image)]
+    )
+    return b"icns" + struct.pack(">I", 8 + len(chunks)) + chunks
+
+
+def on_canvas(shapes, size, margin, radius=TILE_RADIUS, shadow=None):
     """The tile centred on a transparent canvas of size px, margin px in from each edge, over its shadow if it has one."""
-    tile = size - 2 * margin
-    art = design if radius is None else {**design, "radius": radius}
-    image = render(art, tile, supersample=4 if tile > 256 else SUPERSAMPLE)
+    side = size - 2 * margin
+    image = render(shapes, side, LIGHT_INK, TILE, radius, supersample=4 if side > 256 else SUPERSAMPLE)
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     if shadow:
         alpha = image.getchannel("A").point(lambda value: round(value * shadow["opacity"]))
@@ -148,39 +169,34 @@ def share_margin(size, share):
     return round(size * (1 - share) / 2)
 
 
-def linux_svg():
-    """The app icon's drawing at 256 px, scaled onto GNOME's grid."""
-    opening, rest = (BRAND / "keypaste-app-icon.svg").read_text(encoding="utf-8").split("\n", 1)
-    body = rest.rsplit("</svg>", 1)[0]
+def linux_svg(d):
+    """The launcher icon as a drawing at 256 px: the tile on GNOME's grid, the mark's view box filling it."""
     offset = 64 * (1 - LINUX_TILE) / 2
-    drawing = "".join(f"  {line}\n" for line in body.splitlines())
     return (
-        opening.replace('width="1024" height="1024"', 'width="256" height="256"', 1)
-        + f'\n  <g transform="translate({offset:g} {offset:g}) scale({LINUX_TILE:g})">\n{drawing}  </g>\n</svg>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" role="img" aria-label="keypaste">\n'
+        "  <!-- Written by scripts/render-app-icon.py from assets/brand/iris.svg; regenerate rather than edit. -->\n"
+        f'  <g transform="translate({offset:g} {offset:g}) scale({LINUX_TILE:g})">\n'
+        f'    <rect width="64" height="64" rx="{TILE_RADIUS}" fill="{TILE}"/>\n'
+        f'    <path fill="{LIGHT_INK}" d="{d}"/>\n'
+        "  </g>\n</svg>\n"
     )
-
-
-def icns(images):
-    """An ICNS container holding PNG payloads under the ic07-ic10 types, which macOS 10.7 and later read."""
-    chunks = b"".join(
-        ICNS_TYPES[image.width] + struct.pack(">I", 8 + len(payload)) + payload
-        for image in images
-        for payload in [png(image)]
-    )
-    return b"icns" + struct.pack(">I", 8 + len(chunks)) + chunks
 
 
 def main():
-    app_icon, favicon = tile("keypaste-app-icon.svg"), tile("keypaste-favicon.svg")
-    windows = [on_canvas(favicon if size <= 16 else app_icon, size, windows_margin(size)) for size in SIZES]
-    (ASSETS / "keypaste.ico").write_bytes(ico(windows))
-    render(app_icon, 256).save(ASSETS / "keypaste-256.png", format="PNG", optimize=True)
-    LINUX_SVG.write_text(linux_svg(), encoding="utf-8", newline="\n")
-    on_canvas(app_icon, 256, share_margin(256, LINUX_TILE)).save(LINUX_PNG, format="PNG", optimize=True)
-    macos = [on_canvas(app_icon, size, share_margin(size, MACOS_TILE), MACOS_RADIUS, MACOS_SHADOW) for size in ICNS_TYPES]
+    d, shapes = iris()
+    (ASSETS / "keypaste.ico").write_bytes(ico([on_canvas(shapes, size, windows_margin(size)) for size in SIZES]))
+    render(shapes, 256, LIGHT_INK, TILE).save(ASSETS / "keypaste-256.png", format="PNG", optimize=True)
+    for name, ink in (("light", LIGHT_INK), ("dark", DARK_INK)):
+        (ASSETS / f"keypaste-tray-{name}.ico").write_bytes(ico([render(shapes, size, ink) for size in TRAY_SIZES]))
+        render(shapes, 64, ink).save(ASSETS / f"keypaste-tray-{name}.png", format="PNG", optimize=True)
+    render(shapes, 64, "#000000").save(ASSETS / "keypaste-menu-bar.png", format="PNG", optimize=True)
+    LINUX_SVG.write_text(linux_svg(d), encoding="utf-8", newline="\n")
+    on_canvas(shapes, 256, share_margin(256, LINUX_TILE)).save(LINUX_PNG, format="PNG", optimize=True)
+    macos = [on_canvas(shapes, size, share_margin(size, MACOS_TILE), MACOS_RADIUS, MACOS_SHADOW) for size in ICNS_TYPES]
     MACOS_ICNS.parent.mkdir(exist_ok=True)
     MACOS_ICNS.write_bytes(icns(macos))
-    print(f"wrote keypaste.ico ({', '.join(map(str, SIZES))}), keypaste-256.png, {LINUX_SVG.name}, {LINUX_PNG.name} and {MACOS_ICNS.name}")
+    print("wrote keypaste.ico, keypaste-256.png, the tray icons, keypaste-menu-bar.png, "
+          f"{LINUX_SVG.name}, {LINUX_PNG.name} and {MACOS_ICNS.name}")
 
 
 if __name__ == "__main__":

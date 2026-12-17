@@ -27,6 +27,7 @@ internal sealed class AppTray : IDisposable
     private readonly NativeMenuItem _open;
     private readonly NativeMenuItem _lock;
     private TrayIcon? _icon;
+    private bool _darkInk;
 
     /// <param name="application">The application the icon is listed on.</param>
     /// <param name="open">Brings the window forward.</param>
@@ -96,14 +97,9 @@ internal sealed class AppTray : IDisposable
     {
         if (shown && _icon is null)
         {
-            using var image = AssetLoader.Open(new Uri(
-                OperatingSystem.IsWindows() ? "avares://keypaste-app/Assets/keypaste.ico"
-                : OperatingSystem.IsMacOS() ? "avares://keypaste-app/Assets/keypaste-menu-bar.png"
-                : "avares://keypaste-app/Assets/keypaste-256.png"));
-
             _icon = new TrayIcon
             {
-                Icon = new WindowIcon(image),
+                Icon = Image(_darkInk),
                 ToolTipText = "keypaste",
                 Menu = Menu,
             };
@@ -127,6 +123,37 @@ internal sealed class AppTray : IDisposable
         {
             _icon.IsVisible = shown;
         }
+    }
+
+    /// <summary>The mark's ink in the tray: dark on a light taskbar or panel, light otherwise; macOS's menu bar inks its own.</summary>
+    internal bool DarkInk
+    {
+        get => _darkInk;
+        set
+        {
+            if (_darkInk == value)
+            {
+                return;
+            }
+
+            _darkInk = value;
+
+            if (_icon is not null)
+            {
+                _icon.Icon = Image(value);
+            }
+        }
+    }
+
+    /// <summary>The unboxed mark: a template the menu bar inks on macOS, else the light or dark ink, an ICO of each size on Windows.</summary>
+    private static WindowIcon Image(bool darkInk)
+    {
+        var ink = darkInk ? "dark" : "light";
+        using var image = AssetLoader.Open(new Uri(
+            OperatingSystem.IsMacOS() ? "avares://keypaste-app/Assets/keypaste-menu-bar.png"
+            : OperatingSystem.IsWindows() ? $"avares://keypaste-app/Assets/keypaste-tray-{ink}.ico"
+            : $"avares://keypaste-app/Assets/keypaste-tray-{ink}.png"));
+        return new WindowIcon(image);
     }
 
     /// <summary>Lock is offered only while a vault is open, and the status row says what is unlocked.</summary>

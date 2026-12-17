@@ -110,7 +110,7 @@
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
   <!-- Type. Gantari and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own;
-       a character Gantari lacks, such as a key symbol or an arrow, draws in the system's sans. -->
+       a character Gantari lacks, such as a key symbol or an arrow, draws in JetBrains Mono (BundledFonts), then the system's. -->
   <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Gantari</FontFamily>
   <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono</FontFamily>
   <x:Double x:Key="KpFontSizeTitle">20</x:Double>

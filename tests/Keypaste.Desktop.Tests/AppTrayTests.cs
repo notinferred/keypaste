@@ -89,4 +89,29 @@ public sealed class AppTrayTests
         tray.Dispose();
         Assert.DoesNotContain(icon, TrayIcon.GetIcons(application)!);
     });
+
+    /// <summary>The mark sits unboxed in the tray, in the ink the system's taskbar or panel asks for, changed in place when the theme changes.</summary>
+    [Fact]
+    public Task The_icon_takes_the_ink_the_tray_asks_for() => HeadlessSession.On(() =>
+    {
+        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => false, () => { }, () => { }, () => "Locked");
+        tray.Show(true);
+        var light = tray.Icon!.Icon;
+
+        tray.DarkInk = true;
+        var dark = tray.Icon!.Icon;
+        Assert.NotSame(light, dark);
+
+        tray.DarkInk = true;
+        Assert.Same(dark, tray.Icon!.Icon);
+    });
+
+    [Theory]
+    [InlineData("keypaste-tray-light.ico")]
+    [InlineData("keypaste-tray-dark.ico")]
+    [InlineData("keypaste-tray-light.png")]
+    [InlineData("keypaste-tray-dark.png")]
+    [InlineData("keypaste-menu-bar.png")]
+    public Task Each_platform_s_tray_image_is_bundled(string name) => HeadlessSession.On(() =>
+        Assert.True(Avalonia.Platform.AssetLoader.Exists(new Uri("avares://keypaste-app/Assets/" + name)), name));
 }
