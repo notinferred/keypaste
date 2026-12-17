@@ -23,7 +23,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed class HelperLineContrastTests
 {
     // The classes a helper line wears; a sheet's footer line is found by where it sits.
-    private static readonly string[] _helperClasses = ["fw-note", "hint", "claim-always", "claim-foot-line"];
+    private static readonly string[] _helperClasses = ["fw-note", "fw-help", "hint", "claim-always", "claim-foot-line"];
 
     private const double _minimum = 4.5;
 

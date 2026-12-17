@@ -856,8 +856,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Whatever the current destination shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes))]
+    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
     internal partial object? Content { get; private set; }
+
+    /// <summary>Whether the title bar offers search, New and Lock: not while the vault in view is locked, as the lock screen offers none (app additions A05).</summary>
+    internal bool ShowsVaultActions => Content is not LockedVaultViewModel;
 
     /// <summary>Whether the screen in view draws its own list and item panes over the backdrop, as All items does; any other sits on the item pane's tint.</summary>
     internal bool DrawsOwnPanes => Content is EntriesViewModel;

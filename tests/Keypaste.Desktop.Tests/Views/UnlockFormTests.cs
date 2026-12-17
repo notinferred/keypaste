@@ -33,14 +33,14 @@ public sealed class UnlockFormTests
         Assert.Equal(34, unlock.Bounds.Height);
         Assert.True(unlock.TranslatePoint(default, window)!.Value.Y > password.TranslatePoint(default, window)!.Value.Y);
 
-        Named<Button>(window, "ChooseKeyfile").Focus();
+        Named<Button>(window, "UseAKey").Focus();
         WindowInput.Drain();
         Assert.False(password.IsKeyboardFocusWithin);
         Assert.Equal(34, password.Bounds.Height);
     });
 
     [Fact]
-    public Task The_vault_is_named_as_a_screens_heading_over_a_400_wide_field_with_a_message_slot_kept_before_Unlock() => HeadlessSession.On(() =>
+    public Task The_vault_is_named_as_a_screens_heading_over_a_400_wide_field_with_Use_a_key_between_it_and_Unlock() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -57,7 +57,10 @@ public sealed class UnlockFormTests
         var unlock = Named<Button>(window, "Unlock");
         Assert.Equal(400, password.Bounds.Width);
         Assert.Equal(400, unlock.Bounds.Width);
-        Assert.Equal(40, Top(unlock, window) - Bottom(password, window));
+        // As the drawing (A01): Use a key 10 under the field and 30 tall, then Unlock 24 under it.
+        var useAKey = Named<Button>(window, "UseAKey");
+        Assert.Equal(10, Top(useAKey, window) - Bottom(password, window));
+        Assert.Equal(64, Top(unlock, window) - Bottom(password, window));
         Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 

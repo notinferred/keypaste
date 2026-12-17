@@ -19,6 +19,14 @@ internal sealed partial class UnlockViewModel
     /// <summary>Whether the vault screen's foot offers Open a file…: anywhere but the form opening a file already, which has its own Change….</summary>
     internal bool OffersOpenAFile => FirstRun is not null && (ShowsFirstRunStep || IsCreating);
 
+    /// <summary>The line under the locked vault's name: why it locked, where a file this computer hasn't opened is, or Locked.</summary>
+    internal string Lede => HasLockNote ? LockNote
+        : LedeIsPath ? DisplayTextSanitizer.Escaped(HomeShort(_selectedPath!))
+        : Strings.Locked;
+
+    /// <summary>Whether the lede is the path of a file this computer hasn't opened, every character of it shown.</summary>
+    internal bool LedeIsPath => !HasLockNote && NewFileLocation is not null && _selectedPath is not null;
+
     /// <summary>Whether the lock screen draws its locked vault: the form opens a vault outside the vault screen.</summary>
     internal bool ShowsLockedVault => IsOpening && FirstRun is null;
 
@@ -247,7 +255,7 @@ internal sealed partial class UnlockViewModel
         OnPropertyChanged(nameof(NewIsStrong));
     }
 
-    private static string HomeShort(string path)
+    internal static string HomeShort(string path)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 

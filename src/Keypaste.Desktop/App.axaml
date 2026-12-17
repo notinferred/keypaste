@@ -33,6 +33,8 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Groups.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Chrome.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/TextSizes.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Flows.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/UnlockCard.axaml" />
   </Application.Styles>
 
 </Application>

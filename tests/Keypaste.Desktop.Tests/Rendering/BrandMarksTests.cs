@@ -20,7 +20,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed class BrandMarksTests
 {
     [Fact]
-    public Task The_unlocked_app_and_the_lock_screen_show_no_mark() => HeadlessSession.On(() =>
+    public Task The_unlocked_app_shows_no_mark_and_the_lock_screen_heads_with_the_wordmark() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-marks-");
 
@@ -30,7 +30,10 @@ public sealed class BrandMarksTests
         shell.PressLock();
         Assert.True(shell.IsLocked);
 
-        Assert.Empty(Visible<BrandWordmark>(shell.Window));
+        // The logo rule: every full-window vault screen heads with the wordmark, 22 high and 64 from the window's top.
+        var wordmark = Assert.Single(Visible<BrandWordmark>(shell.Window));
+        Assert.Equal(22, wordmark.Bounds.Height);
+        Assert.Equal(64, wordmark.TranslatePoint(default, shell.Window)!.Value.Y);
         Assert.Empty(Visible<BrandMark>(shell.Window));
     });
 

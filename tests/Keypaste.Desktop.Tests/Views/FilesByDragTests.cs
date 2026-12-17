@@ -253,7 +253,7 @@ public sealed class FilesByDragTests
 
         Assert.Equal(selected, screen.Model.SelectedPath);
         Assert.Equal(1, screen.Model.MaskedLength);
-        Assert.Contains("left other.kdbx unopened while a password is typed here", screen.Model.Message, StringComparison.Ordinal);
+        Assert.Equal("other.kdbx was left unopened.", screen.Model.Message);
         Finish(screen);
     });
 

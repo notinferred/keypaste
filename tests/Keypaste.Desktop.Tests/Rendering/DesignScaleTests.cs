@@ -17,7 +17,9 @@ public sealed partial class DesignScaleTests
 {
     // 18, 22, 30, 36 and 84 are the design's item header, section gap, item pane and sheet offsets, and 60 its shadow's blur, the room a menu keeps for it.
     // 1 between the sidebar's rows, 5 round a field's 28 cell in its 38 row and 7 between a button's icon and its words, as the design's source sets them.
-    private static readonly HashSet<double> _spacing = [0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
+    // 9 between a note's icon and its words, 28 above a vault screen's actions, 44 the title bar a vault screen's column sits under and 64 the wordmark's
+    // place on it, as the final kit and the app additions set them.
+    private static readonly HashSet<double> _spacing = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 30, 32, 36, 40, 44, 56, 60, 64, 84];
     // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
     private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
     // 12 is a chevron's, as the design sizes a chevron.
@@ -95,6 +97,7 @@ public sealed partial class DesignScaleTests
         ["Groups -10,0,0,0"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
         ["Buttons -4"] = "A split button's half draws its focus ring 4px outside itself, as Fluent draws every button's.",
         ["SearchBarView -4"] = "The search's focus ring is drawn 4px outside the bar, a 2px gap and a 2px ring.",
+        ["Flows -2,0,0,0"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
         ["Controls 4,0,-8,0"] = "A masked field's eye sits in the field's end padding, 4px in from its edge, so the dots keep their room.",
     };
 

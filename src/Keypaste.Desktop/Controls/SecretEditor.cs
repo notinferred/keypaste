@@ -492,7 +492,9 @@ internal sealed class SecretEditor : Control
 
         // A value longer than the cell scrolls so the caret stays in it.
         var offset = Math.Min(0, bounds.Width - _caretWidth - caretX);
-        var top = (bounds.Height - text.Height) / 2;
+        // An empty field lays out no line, so its caret takes a dot's line height, as the field measures itself by.
+        var lineHeight = drawn.Length == 0 ? Layout("•").Height : text.Height;
+        var top = (bounds.Height - lineHeight) / 2;
 
         using (context.PushClip(bounds))
         {
@@ -500,7 +502,7 @@ internal sealed class SecretEditor : Control
 
             if (HasCaret)
             {
-                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top, _caretWidth, text.Height));
+                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top, _caretWidth, lineHeight));
             }
         }
     }

@@ -127,6 +127,33 @@
     </Setter>
   </ControlTheme>
 
+  <!-- A full-window vault screen (app additions A01 to A05): the item pane's tint over the whole window, a hairline under the title bar,
+       the wordmark 22 high and centred 64 from the top, the column centred in the room under the title bar, and the foot's links 22 from the bottom. -->
+  <ControlTheme x:Key="{x:Type ctl:VaultScreen}" TargetType="ctl:VaultScreen">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="{TemplateBinding Background}">
+          <Border Height="{DynamicResource KpBarHeight}" VerticalAlignment="Top" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,0,1" />
+          <ctl:BrandWordmark Height="{DynamicResource KpVaultMarkHeight}"
+                             Margin="{DynamicResource KpVaultMarkMargin}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Top"
+                             IsVisible="{TemplateBinding ShowsMark}" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Margin="{DynamicResource KpVaultBodyMargin}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+          <ContentPresenter Name="PART_Foot"
+                            Margin="{DynamicResource KpVaultFootMargin}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Content="{TemplateBinding Foot}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <!-- The spinner (DESIGN, 1.16): a ring at 14 px in the spinner's line, its accent arc turning once a second. -->
   <ControlTheme x:Key="{x:Type ctl:Spinner}" TargetType="ctl:Spinner">
     <Setter Property="Width" Value="{DynamicResource KpSpinnerSize}" />

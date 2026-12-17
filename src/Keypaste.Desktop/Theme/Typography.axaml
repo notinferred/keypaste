@@ -109,6 +109,12 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
   </Style>
+  <!-- A path or name inside a sentence, in the monospace as a whole line would be. -->
+  <Style Selector="Run.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+  </Style>
 
   <!-- An item's title is words, so sans: in its pane at heading size, in a list at row size.
        A variable's key is machine text and stays mono. -->

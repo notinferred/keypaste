@@ -79,7 +79,6 @@ internal sealed partial class UnlockView : UserControl
         }
 
         menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Keypaste.Desktop.Resources.Strings.OpenAVault, Command = model.BrowseCommand });
-        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Keypaste.Desktop.Resources.Strings.CreateAVault, Command = model.StartCreateCommand });
     }
 
     // The terms of use over the window, to read and never to agree to: agreeing waits for an online service's first use.

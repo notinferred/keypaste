@@ -37,7 +37,7 @@ public sealed class TypingLookTests
         var input = Field(field);
         var window = Show(input);
 
-        // The forms' full-window column is the only place .fw-field is styled, so those fields are drawn inside it.
+        // .fw-field is the theme's full-window field, styled wherever it is drawn.
         input.Focus(NavigationMethod.Pointer);
         if (input is TextBox box)
         {
@@ -62,6 +62,23 @@ public sealed class TypingLookTests
         var bounds = Bounds(input, window);
         Assert.True(frame.Counts(accent, bounds.X + 2, bounds.Bottom - 2, bounds.Width - 30, 2) > (bounds.Width - 30) / 2, $"{field} draws no edit-line under it");
         Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, bounds.Width - 30, bounds.Height - 8) >= 8, $"{field} draws no caret inside it");
+    });
+
+    /// <summary>An empty password field with the keyboard draws its caret too, at a line's height, as a person sees where typing goes.</summary>
+    [Fact]
+    public Task An_empty_focused_password_field_draws_its_caret() => HeadlessSession.On(() =>
+    {
+        var accent = Token("KpAccent");
+        using var typed = new Core.SecretBuffer();
+        var input = (MaskedInput)Field("MaskedInput.fw-field");
+        var window = Show(input);
+        input.Sink = new FormSecret(() => typed, edit => edit(), _ => Task.CompletedTask);
+        input.Focus(NavigationMethod.Pointer);
+        WindowInput.Drain();
+        var frame = Pixels.Capture(window);
+
+        var bounds = Bounds(input, window);
+        Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, 6, bounds.Height - 8) >= 8, "an empty field draws no caret");
     });
 
     [Fact]
@@ -164,7 +181,6 @@ public sealed class TypingLookTests
     private static MainWindow Show(Control control)
     {
         var form = new UserControl { Content = new StackPanel { Margin = new Thickness(40), Children = { control } } };
-        form.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Views/FullWindowStyles.axaml") });
         var window = new MainWindow { Width = 480, Height = 240 };
         window.FindControl<ContentControl>("Root")!.Content = form;
         window.Show();

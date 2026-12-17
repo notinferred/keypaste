@@ -70,6 +70,37 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(path));
     }
 
+    /// <summary>An upgrade that can't save the file keeps the ask, with Try again, and the vault locked and unchanged; Try again upgrades it once it can.</summary>
+    [Fact]
+    public async Task An_upgrade_that_cant_save_keeps_the_ask_and_try_again_upgrades_it()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var before = File.ReadAllBytes(path);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
+        using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+
+        // A file where the copy kept before the upgrade must go stops the save on every platform, as a folder keypaste can't write does.
+        var backups = VaultBackups.DirectoryFor(path);
+        File.WriteAllText(backups, "not a directory");
+        await unlock.UpgradeNowAsync();
+        File.Delete(backups);
+
+        Assert.True(unlock.UpgradeFailed);
+        Assert.True(unlock.IsAskingUpgrade);
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(before, File.ReadAllBytes(path));
+
+        await unlock.UpgradeNowAsync();
+
+        Assert.False(unlock.UpgradeFailed);
+        Assert.False(unlock.IsAskingUpgrade);
+        Assert.True(session.IsUnlocked);
+        Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(path));
+    }
+
     [Fact]
     public void A_vault_a_newer_keypaste_wrote_is_not_unlocked()
     {

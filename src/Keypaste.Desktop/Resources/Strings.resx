@@ -191,7 +191,6 @@
   <data name="KeepBoth" xml:space="preserve"><value>Keep both</value></data>
   <data name="KeepBothLandsEachBesideYoursUnderX77358f" xml:space="preserve"><value>Keep both lands each beside yours under a numbered name, such as GitHub (2). Nothing in your vault is replaced.</value></data>
   <data name="KeyFile" xml:space="preserve"><value>Key file</value></data>
-  <data name="KeypasteHasntOpenedThisFileBefore" xml:space="preserve"><value>keypaste hasn't opened this file before:</value></data>
   <data name="KeypasteHelp" xml:space="preserve"><value>keypaste help</value></data>
   <data name="KeypasteHome" xml:space="preserve"><value>keypaste home</value></data>
   <data name="KeypasteInATerminal" xml:space="preserve"><value>keypaste in a terminal</value></data>
@@ -363,8 +362,6 @@
   <data name="TakeThisItemOutOfTheStage" xml:space="preserve"><value>Take this item out of the stage; the item and its fields stay</value></data>
   <data name="TermsOfUse" xml:space="preserve"><value>Terms of use</value></data>
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
-  <data name="UseKeyFileLabel" xml:space="preserve"><value>Use key file…</value></data>
-  <data name="YubiKeyLabel" xml:space="preserve"><value>YubiKey…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
   <data name="AgreeingTurnsCrashReportsOn" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and turns crash reports on.</value></data>
   <data name="AgreeingSendsYourSignInLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and sends your sign-in link.</value></data>
@@ -398,8 +395,6 @@
   <data name="UnlockCardTitle" xml:space="preserve"><value>keypaste: unlock</value></data>
   <data name="ExpiredNothingWasGiven" xml:space="preserve"><value>Expired, nothing was given</value></data>
   <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
-  <data name="UnlockWithAKeyFileToo" xml:space="preserve"><value>Unlock with a key file too</value></data>
-  <data name="UnlockWithAYubiKeyToo" xml:space="preserve"><value>Unlock with a YubiKey too</value></data>
   <data name="UnlockWithTouchId" xml:space="preserve"><value>Unlock with Touch ID</value></data>
   <data name="UnlockWithWindowsHello" xml:space="preserve"><value>Unlock with Windows Hello</value></data>
   <data name="UnlockWithYourMacPassword" xml:space="preserve"><value>Unlock with your Mac password</value></data>
@@ -434,7 +429,6 @@
   <data name="RestoreABackupLabel" xml:space="preserve"><value>Restore a backup…</value></data>
   <data name="LearnMore" xml:space="preserve"><value>Learn more</value></data>
   <data name="ShowTheMenu" xml:space="preserve"><value>Show the menu</value></data>
-  <data name="CheckingThisBackup" xml:space="preserve"><value>Checking this backup…</value></data>
   <data name="Passphrase" xml:space="preserve"><value>Passphrase</value></data>
   <data name="CopyGroupValue" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="DisconnectLabel" xml:space="preserve"><value>Disconnect…</value></data>
@@ -1382,10 +1376,9 @@
   <data name="OpenAFileEllipsis" xml:space="preserve"><value>Open a file…</value></data>
   <data name="UnlockingAnswersNoneOfThese" xml:space="preserve"><value>Unlocking answers none of these.</value></data>
   <data name="HardwareKey" xml:space="preserve"><value>Hardware key</value></data>
-  <data name="InsertYourKeyThenTouchIt" xml:space="preserve"><value>Insert your key, then touch it</value></data>
   <data name="KeypasteKeepsYourFileAsKeePass" xml:space="preserve"><value>keypaste keeps your file as KeePass. KeePassXC still opens it.</value></data>
   <data name="CreateAVaultTitle" xml:space="preserve"><value>Create a vault</value></data>
-  <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file on this computer. KeePassXC opens it too.</value></data>
+  <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file that KeePassXC opens too.</value></data>
   <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
   <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can&apos;t recover this password</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
@@ -1433,4 +1426,16 @@
   <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
   <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>
   <data name="KeypasteRunsThisCommand" xml:space="preserve"><value>keypaste runs this command</value></data>
+  <data name="UseAKey" xml:space="preserve"><value>Use a key</value></data>
+  <data name="TouchYourKey" xml:space="preserve"><value>Touch your key.</value></data>
+  <data name="WaitingForYourKey" xml:space="preserve"><value>Waiting for your key…</value></data>
+  <data name="UpgradingEllipsis" xml:space="preserve"><value>Upgrading…</value></data>
+  <data name="NeedsAOneTimeUpgrade" xml:space="preserve"><value>Needs a one-time upgrade</value></data>
+  <data name="UpdateKeypasteOnYourOtherDevicesFirst" xml:space="preserve"><value>Update keypaste on your other devices first.</value></data>
+  <data name="CheckingEllipsis" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Taken" xml:space="preserve"><value>Taken</value></data>
+  <data name="Holds" xml:space="preserve"><value>Holds</value></data>
+  <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
+  <data name="CouldntSaveTheUpgradeCheckTheFileCanBeWritten" xml:space="preserve"><value>Couldn’t save the upgrade. Check the file can be written.</value></data>
+  <data name="ACopyIsKeptIn" xml:space="preserve"><value>A copy is kept in</value></data>
 </root>

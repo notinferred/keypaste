@@ -7,12 +7,12 @@ namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>One backup, as the restore panel lists it.</summary>
 /// <remarks>The time comes from the backup's name, which is the only one a copy keeps.</remarks>
-internal sealed class BackupRow(VaultBackup backup, bool isDamaged)
+internal sealed class BackupRow(VaultBackup backup, bool isDamaged, TimeZoneInfo zone)
 {
     internal VaultBackup Backup { get; } = backup;
 
     internal string Taken { get; } =
-        PersonTime.Moment(backup.TakenAt.ToLocalTime());
+        PersonTime.Moment(TimeZoneInfo.ConvertTime(backup.TakenAt, zone));
 
     /// <summary>The row as the backup pop-up names it.</summary>
     internal string Label => $"Backup from {Taken}";
@@ -52,7 +52,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal const string OtherPrograms =
         "Close anything else that has this vault open first, KeePassXC included: it keeps its own copy and will not notice the change.";
 
-    private const string _refused = "That password doesn't open this backup, or the backup is damaged.";
+    private const string _refused = "Wrong password, or the backup is damaged.";
 
     private const string _refusedWithKeyfile = "That password and key file don't open this backup, or the backup is damaged.";
 
@@ -101,7 +101,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         ClearKeyfileCommand = new RelayCommand(() => SetKeyfile(null), () => IsChoosing && !Busy && KeyfilePath is not null);
         KeyfilePath = keyfilePath;
 
-        Rows = [.. VaultBackups.List(vaultPath).Select(backup => new BackupRow(backup, !KdbxHeader.IsVaultFile(backup.Path)))];
+        Rows = [.. VaultBackups.List(vaultPath).Select(backup => new BackupRow(backup, !KdbxHeader.IsVaultFile(backup.Path), clock.LocalTimeZone))];
         _selected = Rows.FirstOrDefault(row => !row.IsDamaged);
     }
 
@@ -123,13 +123,16 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     /// keeps the factors the vault had when it was taken, so after an access change it is the old one.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile))]
+    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile), nameof(KeyfileFolder))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(ClearKeyfileCommand))]
     internal partial string? KeyfilePath { get; private set; }
 
     internal string KeyfileName => KeyfilePath is null ? string.Empty : Path.GetFileName(KeyfilePath);
 
     internal bool HasKeyfile => KeyfilePath is not null;
+
+    /// <summary>The key file's folder, the home folder written as ~, muted after its name.</summary>
+    internal string KeyfileFolder => KeyfilePath is { } path && Path.GetDirectoryName(path) is { } folder ? UnlockViewModel.HomeShort(folder) : string.Empty;
 
     /// <summary>Whether the check asks the YubiKey the unlock screen had chosen, as a copy made under one needs.</summary>
     internal bool UsesHardwareKey => _newHardwareKey is not null;
@@ -178,7 +181,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal bool HasNote => HasMessage && !IsError;
 
     internal string Taken => Validated is { } summary
-        ? $"Backup taken {PersonTime.Moment(summary.Backup.TakenAt.ToLocalTime())}."
+        ? $"Backup taken {PersonTime.Moment(Local(summary.Backup.TakenAt))}."
         : string.Empty;
 
     internal string Holds => Validated is { } summary
@@ -191,19 +194,47 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         { Replaces: null } => "There is no file at the vault's path now, so nothing is replaced.",
         { Replaces: { } facts } =>
             $"It replaces {DisplayTextSanitizer.Sanitize(Path.GetFileName(facts.Path)).Text}, {Size(facts.Length)}, last written " +
-            $"{PersonTime.Moment(facts.ModifiedAt.ToLocalTime())}" +
+            $"{PersonTime.Moment(Local(facts.ModifiedAt))}" +
             (KdbxHeader.IsVaultFile(facts.Path) ? "." : ", which is not readable as a vault.") +
             " That file is kept as a backup first.",
+    };
+
+    // The replaced file by when it was written: today's by its time alone.
+    private string Written(DateTimeOffset at) =>
+        at.Date == Local(_clock.GetUtcNow()).Date ? $"Today’s file, {PersonTime.Clock(at)}" : $"The file from {PersonTime.Moment(at)}";
+
+    // A time in the person's zone, as this computer's clock gives it.
+    private DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone);
+
+    /// <summary>The confirmation's Taken row: when the backup was taken.</summary>
+    internal string TakenAt => Validated is { } summary ? PersonTime.Moment(Local(summary.Backup.TakenAt)) : string.Empty;
+
+    /// <summary>The confirmation's Holds row: how many items and projects the backup holds.</summary>
+    internal string HoldsCount => Validated is { } summary
+        ? $"{Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "project", "projects")}"
+        : string.Empty;
+
+    /// <summary>The confirmation's Replaces row: the file now at the vault's path, which is kept as a backup first.</summary>
+    internal string ReplacesFile => Validated switch
+    {
+        null => string.Empty,
+        { Replaces: null } => "Nothing, no file is there now",
+        { Replaces: { } facts } =>
+            Written(Local(facts.ModifiedAt)) +
+            (KdbxHeader.IsVaultFile(facts.Path) ? string.Empty : ", not readable as a vault") + " · kept as a backup",
     };
 
 #pragma warning disable CA1822
     internal string Note => PasswordNote;
 
     internal string Warning => OtherPrograms;
+
+    /// <summary>The confirmation's one warning, short.</summary>
+    internal string CloseOthersFirst => "Close KeePassXC and any other app using this vault first.";
 #pragma warning restore CA1822
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConfirming), nameof(Taken), nameof(Holds), nameof(Replaces))]
+    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConfirming), nameof(Taken), nameof(Holds), nameof(Replaces), nameof(TakenAt), nameof(HoldsCount), nameof(ReplacesFile))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(ChooseKeyfileCommand), nameof(ClearKeyfileCommand), nameof(ConfirmCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     private partial VaultBackupSummary? Validated { get; set; }

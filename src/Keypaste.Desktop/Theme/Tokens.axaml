@@ -126,6 +126,9 @@
   <x:Double x:Key="KpFontSizeMeta">12.5</x:Double>
   <x:Double x:Key="KpFontSizeSmall">12</x:Double>
   <x:Double x:Key="KpFontSizeLabel">11.5</x:Double>
+  <!-- The design sets text 1.4 times its size high; these are a meta line's and a label's, a label's to the whole pixel, since layout rounds a height up and 16.1 would take 17. -->
+  <x:Double x:Key="KpLineHeightMeta">17.5</x:Double>
+  <x:Double x:Key="KpLineHeightLabel">16</x:Double>
   <x:Double x:Key="KpFontSizeLaterTag">10</x:Double>
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
@@ -207,6 +210,13 @@
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
+  <!-- Vault screens (app additions' logo rule): the wordmark 22 high, 64 from the window's top; the column under the 44 px title bar; the foot 22 from the bottom. -->
+  <x:Double x:Key="KpVaultMarkHeight">22</x:Double>
+  <x:Double x:Key="KpUnlockCardWidth">328</x:Double>
+  <Thickness x:Key="KpVaultMarkMargin">0,64,0,0</Thickness>
+  <Thickness x:Key="KpVaultBodyMargin">0,44,0,0</Thickness>
+  <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
+  <CornerRadius x:Key="KpRadiusIcon">10</CornerRadius>
   <x:Double x:Key="KpToastHeight">36</x:Double>
   <x:Double x:Key="KpToastFootGap">16</x:Double>
   <Thickness x:Key="KpMenuBoxPad">6</Thickness>

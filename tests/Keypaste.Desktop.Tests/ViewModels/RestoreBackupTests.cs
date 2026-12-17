@@ -210,6 +210,8 @@ public sealed class RestoreBackupTests : IDisposable
 
         await RestoreNewest(unlock);
 
+        // If the restored vault didn't open, the screen's line says why.
+        Assert.True(session.IsUnlocked, unlock.Message);
         Assert.Equal("v0", session.Unlocked!.Find(_entry)?.Password);
     }
 
@@ -708,6 +710,9 @@ public sealed class RestoreBackupTests : IDisposable
         Assert.True(restore.IsConfirming, restore.Message);
 
         await restore.ConfirmAsync();
+
+        // A restore that put the backup in place closes its form; one that didn't keeps it, saying why.
+        Assert.True(unlock.Restore is null, unlock.Restore?.Message);
     }
 
     /// <summary>Moves every backup's stamp back an hour, so the next save is outside the floor.</summary>

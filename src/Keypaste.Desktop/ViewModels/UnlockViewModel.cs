@@ -326,8 +326,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether a backup can be restored from here, as File › Restore a backup… does.</summary>
     internal bool OffersRestore => HasBackups && IsOpening;
 
-    /// <summary>Whether "Restore a backup…" shows under the form: after a refused unlock, or for a vault only a backup can bring back.</summary>
-    internal bool OffersRestoreLink => OffersRestore && (IsError || IsRestoreOnly);
+    /// <summary>Whether "Restore a backup…" shows under the form: for a vault that couldn't be read, or one only a backup can bring back; not
+    /// for a wrong password, which a backup made under the same password wouldn't open either.</summary>
+    internal bool OffersRestoreLink => OffersRestore && (IsRestoreOnly || (IsError && !_keyRefused));
+
+    // Whether what the screen says is that the key given was wrong, as against a file that couldn't be read.
+    private bool _keyRefused;
 
     /// <summary>
     /// Whether the selection is a path with no readable vault at it, chosen only because it has
@@ -371,11 +375,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>What the form asks before a vault's one-time upgrade, while it asks; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAskingUpgrade), nameof(IsOpening), nameof(ShowsWelcome))]
+    [NotifyPropertyChangedFor(nameof(IsAskingUpgrade), nameof(IsOpening), nameof(ShowsWelcome), nameof(UpgradeCopyFolder))]
     internal partial string? UpgradeAsk { get; private set; }
 
     /// <summary>Whether the form asks before a vault's one-time upgrade, in the password's place.</summary>
     internal bool IsAskingUpgrade => UpgradeAsk is not null;
+
+    /// <summary>Where the upgrade keeps its copy of the file, the home folder written as ~, while it asks.</summary>
+    internal string UpgradeCopyFolder => UpgradeAsk is not null && _selectedPath is { } path ? Shown(HomeShort(VaultBackups.DirectoryFor(path))) : string.Empty;
 
     // The vault the person said Upgrade now for, which the next unlock upgrades without asking again.
     private string? _upgradeAllowed;
@@ -391,21 +398,31 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         var again = _upgradeAgain;
         _upgradeAgain = null;
         _upgradeAllowed = _selectedPath;
-        UpgradeAsk = null;
+        UpgradeFailed = false;
 
+        // The ask stays while the upgrade runs, and again if the upgraded file couldn't be saved, so the person can try again or say Not now.
         if (again is not null)
         {
             await again().ConfigureAwait(true);
         }
 
-        ForgetUpgradeSecret();
+        if (!UpgradeFailed)
+        {
+            UpgradeAsk = null;
+            ForgetUpgradeSecret();
+        }
     }
+
+    /// <summary>Whether the upgrade the person said Upgrade now for couldn't save the file, so the ask offers Try again.</summary>
+    [ObservableProperty]
+    internal partial bool UpgradeFailed { get; private set; }
 
     /// <summary>Not now: the vault stays locked and unchanged.</summary>
     [RelayCommand]
     internal void NotNow()
     {
         UpgradeAsk = null;
+        UpgradeFailed = false;
         _upgradeAgain = null;
         _upgradeAllowed = null;
         ForgetUpgradeSecret();
@@ -443,7 +460,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// open or create remembers it again. The file's location is recorded, never its contents (T-27).
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile))]
+    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile), nameof(KeyfileFolder), nameof(IsKeyfileMissing), nameof(KeyfileHelp))]
     [NotifyCanExecuteChangedFor(nameof(UnlockCommand), nameof(ClearKeyfileCommand))]
     internal partial string? KeyfilePath { get; private set; }
 
@@ -452,6 +469,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         KeyfilePath is null ? string.Empty : System.IO.Path.GetFileName(KeyfilePath);
 
     internal bool HasKeyfile => KeyfilePath is not null;
+
+    /// <summary>The key file's folder, the home folder written as ~, muted after its name.</summary>
+    internal string KeyfileFolder => KeyfilePath is { } path && System.IO.Path.GetDirectoryName(path) is { } folder ? Shown(HomeShort(folder)) : string.Empty;
+
+    /// <summary>Whether the key file used last is gone from where it was, so the screen says so before any unlock is tried.</summary>
+    internal bool IsKeyfileMissing => KeyfilePath is { } path && !System.IO.File.Exists(path);
+
+    /// <summary>The line under the key file's row while it is missing; otherwise empty.</summary>
+    internal string KeyfileHelp => IsKeyfileMissing ? $"Not found in {KeyfileFolder}." : string.Empty;
 
     /// <summary>Whether this build reaches hardware keys, so the screen offers one.</summary>
     internal bool OffersHardwareKey => _session.HardwareKeys is not null;
@@ -473,13 +499,16 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// vault fills it with the slot that vault last opened with, and a successful open remembers it.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(OtherSlotLabel), nameof(NeedsTheWindow))]
+    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(HardwareKeySlotText), nameof(OtherSlotLabel), nameof(NeedsTheWindow))]
     [NotifyCanExecuteChangedFor(nameof(UnlockCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand), nameof(ClearHardwareKeyCommand))]
     internal partial int? HardwareKeySlot { get; private set; }
 
     internal bool UsesHardwareKey => HardwareKeySlot is not null;
 
     internal string HardwareKeyLabel => HardwareKeySlot is { } slot ? Invariant($"YubiKey · slot {slot}") : string.Empty;
+
+    /// <summary>The slot the hardware key answers in, muted after its name.</summary>
+    internal string HardwareKeySlotText => HardwareKeySlot is { } slot ? Invariant($"slot {slot}") : string.Empty;
 
     internal string OtherSlotLabel => HardwareKeySlot == 1 ? "Use slot 2" : "Use slot 1";
 
@@ -563,7 +592,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Where a file handed here is when keypaste has not opened it, every character of it visible, until another is selected: typing does not clear it, because it is what tells a look-alike from the person's vault.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNewFileLocation), nameof(NewFileNotice))]
+    [NotifyPropertyChangedFor(nameof(HasNewFileLocation), nameof(NewFileNotice), nameof(Lede), nameof(LedeIsPath))]
     internal partial string? NewFileLocation { get; private set; }
 
     internal bool HasNewFileLocation => NewFileLocation is not null;
@@ -755,6 +784,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether <see cref="Message"/> says something was refused or failed, which the screen draws in red.</summary>
     internal bool IsError => Failed && HasMessage;
 
+    /// <summary>Whether the second password didn't match the first, which marks Type it again until the next keystroke in either.</summary>
+    [ObservableProperty]
+    internal partial bool IsConfirmRefused { get; private set; }
+
     /// <summary>Whether what the screen says is that a typed password may be wrong, which marks and shakes the field until the next keystroke.</summary>
     [ObservableProperty]
     internal partial bool IsPasswordRefused { get; private set; }
@@ -814,7 +847,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     // A keyfile or a hardware key alone is a whole answer: KeePassXC makes vaults with no password.
     private bool CanUnlock =>
-        !Busy && CanTypePassword && (_master.Length > 0 || KeyfilePath is not null || HardwareKeySlot is not null);
+        !Busy && CanTypePassword && !IsKeyfileMissing && (_master.Length > 0 || KeyfilePath is not null || HardwareKeySlot is not null);
 
     // The confirmation is not required to be non-empty here: an empty one that does not match is
     // VaultCreation's refusal to make, not a reason to grey out the button and explain nothing.
@@ -924,6 +957,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         edit();
+        IsConfirmRefused = false;
         RateNew();
         OnPropertyChanged(nameof(NewMaskedLength));
         OnPropertyChanged(nameof(ConfirmMaskedLength));
@@ -1032,9 +1066,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             return;
         }
 
-        if (HandedWait() is { } why)
+        if (HandedWait() is not null)
         {
-            Message = $"keypaste left {name} unopened while {why}. Open it again when you're done.";
+            Message = $"{name} was left unopened.";
             return;
         }
 
@@ -1405,6 +1439,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 return;
             }
 
+            // The upgrade couldn't save the file: the vault is unchanged, the ask stays with Try again, and the password waits for it.
+            if (outcome == UnlockOutcome.UpgradeFailed && IsAskingUpgrade)
+            {
+                UpgradeFailed = true;
+                _upgradeAgain = UnlockAsync;
+                return;
+            }
+
             if (outcome == UnlockOutcome.Opened)
             {
                 Remember(path, keyfile, slot);
@@ -1429,11 +1471,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 return;
             }
 
-            Fail(outcome == UnlockOutcome.KeyfileUnusable && keyfile is not null
-                ? ExplainKeyfile(VaultKeyfile.Inspect(keyfile).Outcome)
-                : Explain(outcome, slot is not null));
+            Fail(outcome switch
+            {
+                UnlockOutcome.KeyfileUnusable when keyfile is not null => ExplainKeyfile(VaultKeyfile.Inspect(keyfile).Outcome),
+                _ => Explain(outcome, slot is not null),
+            });
             // A vault can't say which part of its key was wrong, so each part that was given is marked; a password never typed is not.
             IsPasswordRefused = outcome == UnlockOutcome.WrongPassword && typed;
+            _keyRefused = outcome == UnlockOutcome.WrongPassword;
+            OnPropertyChanged(nameof(OffersRestoreLink));
             IsKeyfileRefused = (outcome == UnlockOutcome.WrongPassword && keyfile is not null) || outcome == UnlockOutcome.KeyfileUnusable;
             IsHardwareKeyRefused = outcome == UnlockOutcome.WrongPassword && slot is not null;
             ResetPassword();
@@ -1615,6 +1661,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         if (_new.Length == 0 || !_new.ValueEquals(_confirm))
         {
             Fail(ExplainCreation(_new.Length == 0 ? VaultCreationOutcome.EmptyPassword : VaultCreationOutcome.PasswordsDoNotMatch, null));
+            IsConfirmRefused = _new.Length > 0;
             return;
         }
 
@@ -1767,7 +1814,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         VaultCreationOutcome.PathAlreadyExists => "There's already a file there. Choose a name that isn't taken.",
         VaultCreationOutcome.EmptyPassword => "A vault needs a master password. Type one.",
-        VaultCreationOutcome.PasswordsDoNotMatch => "Those two passwords aren't the same. Type them again.",
+        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don't match.",
         VaultCreationOutcome.KeyfileUnusable => "That key file can't be used. Choose it again, or another.",
         VaultCreationOutcome.KeyfileIsFragile =>
             "keypaste won't make a vault that needs this file: it is keyed by the file's exact bytes, so one edit to it loses the vault. Choose a KeePass key file.",
@@ -1970,6 +2017,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         // Whatever the screen says next, it no longer says the file is missing or the password was wrong.
         MissingPath = null;
         IsPasswordRefused = false;
+        _keyRefused = false;
         IsKeyfileRefused = false;
         IsHardwareKeyRefused = false;
         Failed = failed;

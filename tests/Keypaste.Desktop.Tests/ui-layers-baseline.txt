@@ -10,8 +10,6 @@ EnvSetsView.axaml ControlTheme 1
 ExportImportView.axaml Style 2
 FieldTypeMenuView.axaml Style 6
 FileSealWindow.axaml Style 7
-FirstRunView.axaml Style 2
-FullWindowStyles.axaml Style 29
 GeneratorPopover.axaml Style 9
 ImportSheetView.axaml Style 2
 KdbxImportView.axaml Style 5
@@ -31,6 +29,4 @@ SharingView.axaml Style 5
 ShellView.axaml Style 26
 TermsWindow.axaml Style 2
 TrashView.axaml ControlTheme 1
-UnlockCardWindow.axaml Style 17
-UnlockForm.axaml Style 5
 ValuePromptWindow.axaml Style 4

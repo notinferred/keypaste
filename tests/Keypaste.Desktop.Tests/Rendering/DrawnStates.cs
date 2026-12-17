@@ -16,6 +16,7 @@ internal static class DrawnStates
     internal static IReadOnlyList<(string[] Ids, Action<string> Draw)> Groups { get; } =
     [
         (ScreenDrawing.MainWindowStates, ScreenDrawing.DrawMainWindowStates),
+        (ScreenDrawing.VaultScreenStates, ScreenDrawing.DrawVaultScreenStates),
     ];
 
     /// <summary>Every state ID the app renders.</summary>

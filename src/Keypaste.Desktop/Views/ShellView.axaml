@@ -265,7 +265,7 @@
             <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
 
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
-            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" IsVisible="{Binding ShowsVaultActions}">
               <Button Name="NewButton" Classes="bar" WindowDecorationProperties.ElementRole="User"
                       ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -315,6 +315,7 @@
 
           <!-- The app's one search, centred on the window at its width, or in the room the bar's ends leave in a narrow window. -->
           <views:SearchBarView Name="SearchBar"
+                               IsVisible="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).ShowsVaultActions, FallbackValue=True}"
                                DataContext="{Binding SearchBar}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -704,6 +705,11 @@
                         IsVisible="{Binding OffersKeepLog}" />
               </Grid>
             </ctl:ToastBox>
+          </DataTemplate>
+
+          <!-- A locked vault has no notices of its own; without this the shell's own template would draw its form a second time here. -->
+          <DataTemplate DataType="vm:LockedVaultViewModel">
+            <Panel />
           </DataTemplate>
 
           <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a

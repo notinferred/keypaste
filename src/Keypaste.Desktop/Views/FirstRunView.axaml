@@ -6,43 +6,32 @@
              x:Class="Keypaste.Desktop.Views.FirstRunView"
              x:DataType="vm:FirstRunViewModel">
 
-  <UserControl.Styles>
-    <StyleInclude Source="avares://keypaste-app/Views/FullWindowStyles.axaml" />
-    <!-- A found file's row is found by its id, as a click on it lands on the row. -->
-    <Style Selector="ListBox#KeePassXcList > ListBoxItem">
-      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
-      <Setter Property="MinHeight" Value="48" />
-      <Setter Property="Padding" Value="14,0" />
-    </Style>
-    <Style Selector="ListBox#KeePassXcList">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-  </UserControl.Styles>
 
   <!-- The vault screen with KeePass files found on this computer: they come first, then Create a vault. With none found the screen is
        the unlock form's create form, and Open a file… and the terms of use are links at the window's foot either way. -->
   <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
-    <ctl:BrandWordmark Height="26" HorizontalAlignment="Left" />
-    <TextBlock Classes="fw-label label" Margin="0,24,0,8" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+    <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
+    <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
     <Border Classes="fw-box">
       <ListBox Name="KeePassXcList"
+               Classes="fw-files"
                AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
                ItemsSource="{Binding KeePassXc}"
                SelectedItem="{Binding SelectedKeePassXc}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" ToolTip.Tip="{Binding Location}">
-              <ctl:KpIcon Icon="file" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Location}">
+              <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="mono primary" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="fw-note size-12-5" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
     </Border>
-    <Button Name="CreateVault" Classes="fw-wide lg" Margin="0,24,0,0" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
+    <Button Name="CreateVault" Classes="fw-wide fw-under-table lg" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
   </StackPanel>
 </UserControl>
