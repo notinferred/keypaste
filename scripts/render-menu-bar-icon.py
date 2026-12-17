@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Renders the macOS menu bar's template image from the one-colour icon.
+"""Renders the macOS menu bar's template image from the Iris mark.
 
-Reads assets/brand/keypaste-glyph-mono.svg, which scripts/outline-brand-marks.py writes, and writes
-src/Keypaste.Desktop/Assets/keypaste-menu-bar.png: the "k." in black on transparent, centred on a square
-canvas, which macOS tints for the menu bar's appearance because the tray icon is marked a template.
-The glyph's outline is straight segments only, so it needs no library beyond the standard one.
+Reads assets/brand/iris.svg and writes src/Keypaste.Desktop/Assets/keypaste-menu-bar.png: the mark's whole view box,
+clear space included, in black on transparent, which macOS tints for the menu bar's appearance because the tray icon is
+marked a template, so the mark takes the menu bar's own ink and no box. It needs no library beyond the standard one.
 
     python3 scripts/render-menu-bar-icon.py
 """
@@ -16,27 +15,28 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "assets" / "brand" / "keypaste-glyph-mono.svg"
+SOURCE = ROOT / "assets" / "brand" / "iris.svg"
 TARGET = ROOT / "src" / "Keypaste.Desktop" / "Assets" / "keypaste-menu-bar.png"
 
 SIZE = 64
-# The glyph's height on the canvas, leaving the margin a menu bar icon keeps above and below.
-GLYPH_HEIGHT = 52
 SUPERSAMPLE = 16
+CURVE_STEPS = 24
 SVG = "{http://www.w3.org/2000/svg}"
 
 
 def contours(d):
-    """The path's closed contours as point lists; only straight segments are expected."""
-    tokens = re.findall(r"[A-Za-z]|-?[0-9.]+", d)
-    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "Z": 0}
-    shapes, points, index = [], [], 0
+    """The path's closed contours as point lists, each curve flattened; a command's numbers may repeat it, as SVG allows."""
+    tokens = re.findall(r"[A-Za-z]|-?[0-9]*\.?[0-9]+", d)
+    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "Z": 0}
+    shapes, points, index, command = [], [], 0, None
     while index < len(tokens):
-        command = tokens[index]
-        if command not in arity:
-            raise SystemExit(f"{SOURCE.name} has a '{command}' segment; this renderer draws straight segments only")
-        values = [float(token) for token in tokens[index + 1:index + 1 + arity[command]]]
-        index += 1 + arity[command]
+        if tokens[index].isalpha():
+            command = tokens[index]
+            index += 1
+            if command not in arity:
+                raise SystemExit(f"{SOURCE.name} has a '{command}' segment; this renderer draws M, L, H, V, Q and Z")
+        values = [float(token) for token in tokens[index:index + arity[command]]]
+        index += arity[command]
         here = points[-1] if points else (0.0, 0.0)
         if command == "M":
             if points:
@@ -48,6 +48,11 @@ def contours(d):
             points.append((values[0], here[1]))
         elif command == "V":
             points.append((here[0], values[0]))
+        elif command == "Q":
+            (cx, cy), end = values[0:2], values[2:4]
+            for step in range(1, CURVE_STEPS + 1):
+                t = step / CURVE_STEPS
+                points.append(tuple((1 - t) ** 2 * a + 2 * (1 - t) * t * c + t * t * b for a, c, b in zip(here, (cx, cy), end)))
         else:
             shapes.append(points)
             points = []
@@ -91,14 +96,14 @@ def png(covered):
 def main():
     root = ET.parse(SOURCE).getroot()
     _, _, width, height = (float(value) for value in root.get("viewBox").split())
-    scale = GLYPH_HEIGHT / height
-    left, top = (SIZE - width * scale) / 2, (SIZE - GLYPH_HEIGHT) / 2
+    scale = SIZE / max(width, height)
+    left, top = (SIZE - width * scale) / 2, (SIZE - height * scale) / 2
     shapes = [
         [(left + x * scale, top + y * scale) for x, y in shape]
         for path in root.iter(f"{SVG}path")
         for shape in contours(path.get("d"))]
     TARGET.write_bytes(png(coverage(shapes, SIZE, SIZE)))
-    print(f"wrote {TARGET.relative_to(ROOT)} ({SIZE} px, the glyph {GLYPH_HEIGHT} px high)")
+    print(f"wrote {TARGET.relative_to(ROOT)} ({SIZE} px, the whole view box)")
 
 
 if __name__ == "__main__":
