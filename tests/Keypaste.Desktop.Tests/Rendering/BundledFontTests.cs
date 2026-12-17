@@ -23,6 +23,27 @@ public sealed class BundledFontTests
         Assert.StartsWith(_bundled, Mono.ToString(), StringComparison.Ordinal);
     });
 
+    /// <summary>
+    /// On macOS hinted text goes through Core Graphics' font smoothing, which thickens every stroke, and subpixel text keeps it even
+    /// unhinted; the design is drawn with smoothing off, so each window draws its text grayscale and unhinted there.
+    /// </summary>
+    [Fact]
+    public Task A_window_draws_text_as_the_design_does_on_macOS() => HeadlessSession.On(() =>
+    {
+        var window = new Window { Width = 100, Height = 100 };
+        window.Show();
+
+        try
+        {
+            var expected = OperatingSystem.IsMacOS() ? (TextRenderingMode.Antialias, TextHintingMode.None) : (TextRenderingMode.Unspecified, TextHintingMode.Unspecified);
+            Assert.Equal(expected, (TextOptions.GetTextRenderingMode(window), TextOptions.GetTextHintingMode(window)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Theory]
     [InlineData("KpSans", "Inter", new[] { 400, 500, 600 })]
     [InlineData("KpMono", "JetBrains Mono", new[] { 400, 500, 600 })]
