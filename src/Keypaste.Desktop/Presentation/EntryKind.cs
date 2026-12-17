@@ -81,7 +81,7 @@ internal static class EntryKinds
         _ => Strings.Password,
     };
 
-    /// <summary>The interface icon the row draws, as the design system's icon table gives each kind one.</summary>
+    /// <summary>The interface icon the row draws, as Theme/icon-meanings.json gives each kind one.</summary>
     internal static string Icon(EntryKind kind) => kind switch
     {
         EntryKind.Login => "globe",
@@ -91,9 +91,9 @@ internal static class EntryKinds
         EntryKind.Server => "server",
         EntryKind.Card => "credit-card",
         EntryKind.Identity => "id-card",
-        EntryKind.SshKey => "key-square",
+        EntryKind.SshKey => "private-key",
         EntryKind.Wifi => "wifi",
         EntryKind.Project => "braces",
-        _ => "lock",
+        _ => "password",
     };
 }

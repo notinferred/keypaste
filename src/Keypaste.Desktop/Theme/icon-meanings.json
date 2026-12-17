@@ -1,0 +1,31 @@
+{
+  "about": "The interface icon each item kind and field type draws, by the notinferred icons library's ID. The app's EntryKinds.Icon and FieldTypeMenu.Icon follow it (IconMeaningsTests), and the design kit's icons.js is generated from it, so both show one icon per meaning.",
+  "kinds": {
+    "Login": "globe",
+    "None": "password",
+    "Note": "file-text",
+    "ApiKey": "key",
+    "Database": "database",
+    "Server": "server",
+    "Card": "credit-card",
+    "Identity": "id-card",
+    "SshKey": "private-key",
+    "Wifi": "wifi",
+    "Project": "braces"
+  },
+  "fieldTypes": {
+    "Text": "file-text",
+    "Url": "globe",
+    "Email": "mail",
+    "Date": "calendar",
+    "Checkbox": "square-check",
+    "Secret": "password",
+    "Note": "book-open",
+    "File": "file",
+    "Certificate": "certificate",
+    "OneTimeCode": "one-time-code",
+    "PrivateKey": "private-key",
+    "Passkey": "passkey",
+    "Reference": "reference"
+  }
+}
