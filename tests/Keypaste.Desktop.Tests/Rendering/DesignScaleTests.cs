@@ -98,7 +98,7 @@ public sealed partial class DesignScaleTests
         ["Buttons -4"] = "A split button's half draws its focus ring 4px outside itself, as Fluent draws every button's.",
         ["SearchBarView -4"] = "The search's focus ring is drawn 4px outside the bar, a 2px gap and a 2px ring.",
         ["Flows -2,0,0,0"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
-        ["Controls 4,0,-8,0"] = "A masked field's eye sits in the field's end padding, 4px in from its edge, so the dots keep their room.",
+        ["Parts 4,0,-8,0"] = "A masked field's eye sits in the field's end padding, 4px in from its edge, so the dots keep their room.",
     };
 
     /// <summary>Every radius off the list there is: a focus ring drawn outside a rounded surface follows its corners, so its radius is the surface's plus the ring's offset.</summary>
