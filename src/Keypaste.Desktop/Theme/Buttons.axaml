@@ -3,12 +3,12 @@
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!--
-    Buttons. With no class a button is the design's default button, 30px tall: the surface with a hairline round it. Classes:
+    Buttons. With no class a button is the design's default button, 30px tall: the control fill, no line, its words 12.5 regular in the secondary text. Classes:
       primary (or Fluent's accent)  filled with the system's accent; the one primary action in a view
-      ghost                         plain: no fill or line until hovered: Deny, Cancel; the same while its menu is open
+      ghost                         the design's quiet button: no fill until hovered, its words muted, 8 in; the same while its menu is open
       danger                        danger tint: Revoke, Delete; at 13px like every button
       icon                          a 30px square for an icon alone; add ghost for no fill, sm for a 28px row action
-      link                          text colour, no box, a 20px target: "Choose…"
+      link                          the accent as text, no box, a 20px target: "Choose…"
       more                          the 30px ⋯ button whose Flyout is a ctl:ButtonMenu
       split-face / split-menu       the two halves of a split button, in a Border.split with a Border.split-line between: the face acts, the ▾ opens its menu
       capsule                       a toolbar's quiet pill, as Passwords' Edit and Share: the group's surface and no line; add icon for an icon alone, or more for ⋯
@@ -38,8 +38,8 @@
 
   <Style Selector="Button, ToggleButton, RepeatButton">
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <!-- The focus ring is drawn 4px outside the button, which a button clips to its bounds by default. -->
     <Setter Property="ClipToBounds" Value="False" />
@@ -49,9 +49,8 @@
     <Setter Property="Padding" Value="12,0" />
   </Style>
 
-  <!-- What has no surface of its own has no line round it either. -->
-  <Style Selector="Button.primary, ToggleButton.primary, Button.ghost, ToggleButton.ghost, Button.link, Button.danger, Button.fold,
-                   ToggleButton.disclosure, Button.more">
+  <!-- No button draws a line round itself. -->
+  <Style Selector="Button, ToggleButton">
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
@@ -65,9 +64,6 @@
   </Style>
 
   <!-- primary / accent -->
-  <Style Selector="Button.primary">
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
   <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
@@ -85,13 +81,7 @@
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundDisabled}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <Style Selector="Button.accent">
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
   <!-- A primary that opens a menu, such as Items' "+": the accent whether its menu is open or not. -->
-  <Style Selector="ToggleButton.primary">
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
   <Style Selector="ToggleButton.primary /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.primary:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
@@ -107,10 +97,13 @@
   </Style>
 
   <!-- ghost -->
+  <Style Selector="Button.ghost, ToggleButton.ghost">
+    <Setter Property="Padding" Value="8,0" />
+  </Style>
   <Style Selector="Button.ghost /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -175,13 +168,12 @@
   <Style Selector="Button.link">
     <Setter Property="Padding" Value="0,2" />
     <Setter Property="MinHeight" Value="20" />
-    <Setter Property="FontSize" Value="12" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <!-- Every link takes accent-text (DESIGN, Colour): text in the accent, never a filled accent element. -->
+  <!-- Every link is the accent as text, never a filled accent element. -->
   <Style Selector="Button.link /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
@@ -190,10 +182,6 @@
   <Style Selector="Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <!-- An item's History, as Mail draws a link in its header: the accent as text, 600. -->
-  <Style Selector="Button.link.accent">
-    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.link.accent /template/ ContentPresenter#PART_ContentPresenter, Button.link.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
