@@ -248,28 +248,28 @@ The desktop app's look is built in layers, each depending only on the ones below
 
 | Layer | What it holds | Where |
 |---|---|---|
-| Primitive tokens | Raw values: colours, sizes and the bundled font files | `Desktop/Assets/Fonts/`, the literal values in `Desktop/Theme/Tokens.axaml`, `Fluent.axaml` and the brands' colours in `ServiceIcons.axaml` |
-| Semantic tokens | What a value is for: surface, ink, muted text, accent, focus ring, line, the spacing and type scales | `Desktop/Theme/Tokens.axaml`, as `Kp…` resources |
+| Primitive tokens | Raw values: the palette's colours, named by hue and lightness, the brands' colours and the bundled font files | `Desktop/Theme/Primitives.axaml`, `ServiceIcons.axaml`, `Desktop/Assets/Fonts/` |
+| Semantic tokens | What a value is for: surface, ink, muted text, accent, focus ring, line, the spacing and type scales; Fluent's own keys mapped onto the palette | `Desktop/Theme/Tokens.axaml`, as `Kp…` resources, and `Fluent.axaml` |
 | Base control themes | Built-in controls (Button, TextBox, ListBox, ToggleSwitch…) with variants as style classes (`primary`, `ghost`, `danger`) and states as pseudo-classes (`:pointerover`, `:pressed`, `:focus-visible`, `:disabled`) | `Desktop/Theme/*.axaml` |
 | Parts | Lookless `TemplatedControl`s for what no built-in control is, such as a field row or the secret editor, each with its `ControlTheme` in `Theme/` | `Desktop/Controls/`, their themes in `Desktop/Theme/Controls.axaml` |
 | Patterns | Parts composed the same way on several screens, only where that repeats | `Desktop/Controls/` |
 | Views | Windows and user controls that lay out parts and bind them, and style nothing | `Desktop/Views/` |
 | View models | State and commands, with no visual type | `Desktop/ViewModels/` |
 
-`App.axaml` merges the token dictionaries first, then the control themes and styles, in that order. Only semantic tokens are referenced above the token files.
+`App.axaml` merges the palette, then the semantic tokens, then the control themes and styles, in that order. Only semantic tokens are referenced above the token files.
 
 **Held by tests** (`Level=Rules`):
 
-- `UiLayersTests`: colour literals appear only in the token files; a `ControlTheme` lives in `Theme/` or, for a menu item container bound to a view's own choices, in that view; views may hold no more style blocks and control themes than `ui-layers-baseline.txt` allows.
+- `UiLayersTests`: a raw colour appears only in the palette (`Primitives.axaml`, `ServiceIcons.axaml`), and `Tokens.axaml` and `Fluent.axaml` write one only in a shadow; only those two read the palette's keys; a `ControlTheme` lives in `Theme/` or, for a menu item container bound to a view's own choices, in that view; views may hold no more style blocks and control themes than `ui-layers-baseline.txt` allows.
 - `ThemeLiteralsTests`: views may hold no more literal colours, fonts, sizes or spacings than `theme-literals-baseline.txt` allows.
 
 Both baselines only shrink: a test fails when a view holds less than its line allows, until the line comes down, and a line is removed at zero.
 
-**Where the code stands.** Most base themes are still `Style` selectors on built-in controls and on `Border` classes (surfaces such as `chip`, `keycap`, `toast`, `dialog`), not `ControlTheme`s. Twenty-nine views hold their own style blocks, three of them shared style files in `Views/` (`FullWindowStyles`, `ItemSheetStyles`, `PromptStyles`). Primitive and semantic tokens share `Tokens.axaml`. Moving these into the layers above brings each baseline line down.
+**Where the code stands.** The palette (`Primitives.axaml`) is apart from the semantic tokens, and only the token files read it. The built-in controls `Buttons.axaml`, `Inputs.axaml`, `Lists.axaml` and `Surfaces.axaml` style have their default `ControlTheme`s, from Button and TextBox to ListBoxItem, ScrollBar and MenuItem, with variants as classes and states as pseudo-classes. The sheet-box, toast and key hint are parts (`SheetBox`, `ToastBox`, `KeyHint`), a field cell sets its own `:error`, icons take a tone class instead of a colour, and the prompt and item sheet styles are themes in `Theme/`. Still styles: rules that reach a control through a list or a pattern (`ListBox.nav > ListBoxItem`, `Border.strip`), which want item container themes or parts of their own; the surfaces still drawn as a `Border` with a class (`chip`, `card`, `strip`, `statement`, `table`, `dot`, `tile`, `badge`); states views still bind as classes on built-in controls (`busy`, `arming`, `refused`); and the lock screens' shared `Views/FullWindowStyles.axaml`. Twenty-seven files in `Views/` hold 242 style blocks and 11 menu item themes of their own, and the views' 1,333 literal values are nearly all layout, which each screen moves into the theme as its area is rebuilt.
 
 **Adding a part or a variant.**
 
-- A value: add a semantic token to `Tokens.axaml`, which reads its primitive there; never write the value in a theme or view.
+- A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme or view.
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Controls.axaml`, its states as pseudo-classes the control sets.
 - In a view: use the part and bind it; set no colour, font, size or spacing.
