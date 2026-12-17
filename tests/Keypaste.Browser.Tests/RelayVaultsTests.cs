@@ -31,7 +31,7 @@ public sealed class RelayVaultsTests : IAsyncDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// The founder's case: the relay started while another vault was chosen, then the app opened one no list named yet. The
+    /// The case found in use: the relay started while another vault was chosen, then the app opened one no list named yet. The
     /// app records it in the account as it opens, and the relay reaches its owner without the browser restarting it.
     /// </summary>
     [Fact]

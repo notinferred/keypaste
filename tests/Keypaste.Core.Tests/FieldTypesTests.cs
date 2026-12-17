@@ -7,7 +7,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class FieldTypesTests
 {
-    /// <summary>Each type's descriptor, as PRODUCT's Field types and the founder's picks of 2026-12-14 set them.</summary>
+    /// <summary>Each type's descriptor, as PRODUCT's Field types and the decisions of 2026-12-14 set them.</summary>
     public static TheoryData<FieldType, string, FieldMenuGroup, bool, AccessRule, ReleaseForm> Descriptors => new()
     {
         { FieldType.Text, "text", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },

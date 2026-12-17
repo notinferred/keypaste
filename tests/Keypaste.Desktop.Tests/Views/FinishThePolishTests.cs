@@ -138,7 +138,7 @@ public sealed class FinishThePolishTests
         Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBlock>("ListTitle"))), "a toast covers the list's head");
     });
 
-    /// <summary>A notice lies at the window's foot over the content, so nothing under it moves (F.130; founder, 2026-12-03).</summary>
+    /// <summary>A notice lies at the window's foot over the content, so nothing under it moves (F.130).</summary>
     [Fact]
     public Task A_notice_lies_over_the_content_at_the_windows_foot_and_moves_nothing() => HeadlessSession.On(() =>
     {

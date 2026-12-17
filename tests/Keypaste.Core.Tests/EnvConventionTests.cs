@@ -21,7 +21,7 @@ public sealed class EnvConventionTests
     public void A_project_read_back_from_its_group_is_the_one_it_was_made_for() =>
         Assert.Equal("acme-api", EnvConvention.ProjectOf(EnvConvention.GroupPath("acme-api")));
 
-    /// <summary>The item's title names a lower-case variable, wherever the item sits; capitals are variables on any item (founder, 2026-12-14: "Title names it (Rec.)").</summary>
+    /// <summary>The item's title names a lower-case variable, wherever the item sits; capitals are variables on any item.</summary>
     [Theory]
     [InlineData("api_url", "api_url", true)]
     [InlineData("api_url", "api_url (2)", true)]

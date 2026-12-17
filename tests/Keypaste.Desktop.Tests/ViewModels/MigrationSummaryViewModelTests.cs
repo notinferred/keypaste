@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels;
 
 /// <summary>
-/// The migration summary (the founder's screen 3A): one group per outcome, each folder a row with its project or reason at the end,
+/// The migration summary (screen 3A): one group per outcome, each folder a row with its project or reason at the end,
 /// a folder that loaded another stage told how to pick it again, and Done its only answer besides Open Projects.
 /// </summary>
 [Trait("Level", "UI")]

@@ -224,7 +224,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
     /// <summary>
     /// A setup key, a Private key and a Passkey are Blocked by default; a rule for every type never loosens them, and only a rule naming
-    /// one, confirmed in the app, releases its value (founder, 2026-12-14: "Releases the value (Rec.)").
+    /// one, confirmed in the app, releases its value.
     /// </summary>
     [Theory]
     [InlineData("DEPLOY_KEY", FieldType.PrivateKey, "SENTINEL-TYPED-PRIVATE-KEY")]

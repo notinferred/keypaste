@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// A field type the app saw is written under the seal when the vault locks, so a looser type another program or a synced copy writes while
-/// keypaste is closed keeps the stricter one at the next unlock (founder, 2026-12-14: "Confirm on this computer (Rec.)").
+/// keypaste is closed keeps the stricter one at the next unlock.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SeenTypesAcrossLockTests : IDisposable

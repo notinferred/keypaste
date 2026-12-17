@@ -724,8 +724,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # A published version can't be changed, so this is the blocking gate: "the before-publish install is the blocking gate
-  # and must use the exact files and checksums that will be published, with no rebuild in between" (founder, 2026-12-08).
+  # A published version can't be changed, so this is the blocking gate, and it must use the exact
+  # files and checksums that will be published, with no rebuild in between.
   # Each route installs from stage's artifact, through entries the writers that publish them render over those files.
   preinstall:
     name: install before publishing (${{ matrix.route }}, ${{ matrix.os }})

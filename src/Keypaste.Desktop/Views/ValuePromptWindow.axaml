@@ -96,7 +96,7 @@
 
         <!-- Values the vault holds under other names, by item and field and never by value, with the marks their fields carry; a login says
              plainly that Use this gives its password away. Use this is an allow, armed as Use once is; a row's own button is DESIGN's
-             accepted exception to three buttons a prompt (founder, 2026-12-06). -->
+             accepted exception to three buttons a prompt. -->
         <StackPanel Name="Suggestions" Spacing="6">
           <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">

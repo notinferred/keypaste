@@ -375,7 +375,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
 
     /// <summary>
     /// A reload's withdrawal is the owner's, not a question left unanswered, so it starts no cooldown and
-    /// the edit asked again at once is put to the person, as after a lock (T-11; founder decision, 2026-10-22).
+    /// the edit asked again at once is put to the person, as after a lock (T-11).
     /// </summary>
     [Fact]
     public async Task AnEditAskedAgainRightAfterAReload_IsAsked()

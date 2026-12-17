@@ -99,7 +99,7 @@ public sealed class TypeRulesTests
 
     /// <summary>
     /// A type this computer's app confirmed keeps its rule when the vault stores a looser one, as another KeePass app or a synced copy may
-    /// write, until the person confirms the new type here (founder, 2026-12-14: "Confirm on this computer (Rec.)").
+    /// write, until the person confirms the new type here.
     /// </summary>
     [Fact]
     public void A_looser_type_written_elsewhere_keeps_the_confirmed_types_rule()

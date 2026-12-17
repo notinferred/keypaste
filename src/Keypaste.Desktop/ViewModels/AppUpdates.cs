@@ -76,7 +76,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>How long one automatic check waits for the next.</summary>
     internal static readonly TimeSpan BetweenChecks = TimeSpan.FromHours(24);
 
-    /// <summary>How long after this computer first found a release a quit may install it unasked (founder, 2026-12-08).</summary>
+    /// <summary>How long after this computer first found a release a quit may install it unasked.</summary>
     internal static readonly TimeSpan InstallAtQuitAfter = TimeSpan.FromHours(48);
 
     /// <summary>

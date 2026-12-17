@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// seed is zeroed before that returns. The countdown is worked out from the period alone, so the other ticks read nothing from the vault.
 /// </para>
 /// <para>
-/// The code shows, as the founder chose for the type (2026-12-14, #1): it is what the person types into a site, and it is good only until
+/// The code shows: it is what the person types into a site, and it is good only until
 /// its period ends.
 /// </para>
 /// </remarks>

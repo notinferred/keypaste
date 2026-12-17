@@ -256,7 +256,7 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>What the notes' eye shows: the item's notes are a Note, which starts hidden (founder, 2026-12-14: "Also Note and Certificate").</summary>
+    /// <summary>What the notes' eye shows: the item's notes are a Note, which starts hidden.</summary>
     internal IRevealSource NotesShown => _notesShown ??= new NotesReveal(this);
 
     private NotesReveal? _notesShown;
@@ -426,7 +426,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>
     /// Whether a field going from one type to another gives agents more: a type less strict, or one that leaves a Private key, a Passkey or a
-    /// one-time code, whose stored value no rule for every type releases (founder, 2026-12-14: #25, #26).
+    /// one-time code, whose stored value no rule for every type releases.
     /// </summary>
     internal static bool Loosens(FieldType from, FieldType to) =>
         from != to && (FieldTypes.Strictness(to) < FieldTypes.Strictness(from) || from is FieldType.PrivateKey or FieldType.Passkey or FieldType.OneTimeCode);

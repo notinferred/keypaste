@@ -178,7 +178,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>
     /// Move to folder: moves every chosen row into the folder in one save; a moved item the list no longer holds leaves it at once, and a toast
     /// says where they went, with Show, which opens the folder with the item, and Undo, which moves each back, and when the move changes which
-    /// agents see them (founder, 2026-12-06, replacing the item held in the list it left).
+    /// agents see them (replacing the item held in the list it left).
     /// </summary>
     /// <param name="groupPath">The folder's group path, or empty for the vault's top level.</param>
     /// <returns>Whether anything moved.</returns>

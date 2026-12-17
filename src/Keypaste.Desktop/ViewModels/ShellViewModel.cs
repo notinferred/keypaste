@@ -2162,7 +2162,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Points the AI tools pinned to a moved vault's old place at <paramref name="to"/>, where it just opened, saying so while
-    /// it runs and naming afterwards each tool changed and each left with what to run (founder, 2026-12-06: "No, tell after").
+    /// it runs and naming afterwards each tool changed and each left with what to run.
     /// </summary>
     internal async Task MoveToolsAsync(string from, string to)
     {

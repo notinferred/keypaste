@@ -15,7 +15,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// Draws the field screens of S-0030 in the dark theme, for the founder's review of the parts DESIGN did not draw. It runs only when
+/// Draws the field screens of S-0030 in the dark theme, for review of the parts DESIGN did not draw. It runs only when
 /// KEYPASTE_FIELD_SCREENS_OUT names a folder:
 /// <code>
 /// KEYPASTE_FIELD_SCREENS_OUT=/tmp/fields bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.FieldScreensExport

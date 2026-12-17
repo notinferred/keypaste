@@ -75,7 +75,7 @@ public sealed record ClashPrompt
     /// The item a picker opens with chosen: of the values the person entered, the one whose item changed most recently, the first of those
     /// changed at once; never one an agent supplied, whose save is often the newest change (T-79), nor one dated after now, which a clock
     /// or another app could have set; null when none is left. Choosing is not answering: Use still takes the person's click, or Return on a
-    /// Use they focused (founder, 2026-12-06).
+    /// Use they focused.
     /// </summary>
     /// <param name="options">The items, in the picker's order.</param>
     /// <param name="now">This computer's time.</param>

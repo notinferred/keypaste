@@ -18,8 +18,8 @@ name: install
 #
 # A dispatch with routes also installs the version through the public package managers, once update-feed.yml has
 # written the Homebrew tap and Scoop bucket and publish-linux-repo.yml the apt and dnf repository for it: the record
-# docs/RELEASE.md's Installation-verified column cites. It only records: release.yml's preinstall was the gate, and "if it
-# fails, withdraw the version and ship the fix as the next patch version" (founder, 2026-12-08).
+# docs/RELEASE.md's Installation-verified column cites. It only records: release.yml's preinstall was the gate, and if it
+# fails, the version is withdrawn and the fix ships as the next patch version.
 
 on:
   workflow_dispatch:

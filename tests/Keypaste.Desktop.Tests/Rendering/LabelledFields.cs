@@ -44,7 +44,7 @@ internal static class LabelledFields
     }
 
     // The search field names itself by its icon and its one word, a title's picker and an item's title are their headings; a mapping row's field takes its column's head; the box inside an AutoCompleteBox is that box's own.
-    // A custom field's row in Edit is named by the name typed where its label reads, so its name and value are the row's own label (founder, 2026-11-29).
+    // A custom field's row in Edit is named by the name typed where its label reads, so its name and value are the row's own label.
     private static bool AsksForAValue(Control control) =>
         control is TextBox or MaskedInput or AutoCompleteBox or ComboBox or NumericUpDown or CalendarDatePicker
         && !control.Classes.Contains("search")

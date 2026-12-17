@@ -320,7 +320,7 @@ TARGETS
     case "$(jqr ".components.\"$c\".signing.macos // \"none\"" "$def")" in none | developer-id) ;; *) note "$c: macOS signing policy is neither none nor developer-id" ;; esac
     while IFS=$'\037' read -r rid kind pattern internal signed tool_version tool_sha runtime_version runtime_sha tool_sha512 basis disclosed; do
       [ -n "$rid" ] || continue
-      # The founder's exceptions to signed-or-unpublished: the linux-x64 AppImage, attested as the Linux CLI is, and the
+      # The exceptions to signed-or-unpublished: the linux-x64 AppImage, attested as the Linux CLI is, and the
       # linux-x64 .deb, .rpm and repository metadata, which apt and dnf check against the repository the founder signs.
       if [ -n "$basis" ]; then
         case "$basis" in
