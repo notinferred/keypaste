@@ -38,9 +38,13 @@ internal static class JourneyDriver
         subscribe.Invoke(lifetime, null);
     }
 
+    // Laid out first: a part that has just been shown, such as a toast, applies its template and so holds its content only then.
     internal static T Named<T>(Window window, string name)
-        where T : Control =>
-        window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name && control.IsEffectivelyVisible);
+        where T : Control
+    {
+        window.UpdateLayout();
+        return window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name && control.IsEffectivelyVisible);
+    }
 
     internal static ListBoxItem Row(Window window, string list, Func<object?, bool> which) =>
         Named<ListBox>(window, list).GetVisualDescendants().OfType<ListBoxItem>().Single(item => which(item.DataContext));
