@@ -140,9 +140,7 @@
         "win-x64",
         "win-arm64"
       ],
-      "declared_not_packaged": {
-        "linux-arm64": "No desktop arm64 package job exists. 3.9d owns adding one; docs/RELEASE.md records the RID as declared but absent from the package matrix."
-      },
+      "declared_not_packaged": {},
       "archive_pattern": "keypaste-app-{version}-{rid}.{ext}",
       "publishes": "packages",
       "origin": "https://dl.keypaste.com/v{version}/",
@@ -223,6 +221,62 @@
           "floor_evidence": "runner-image",
           "install_check": null,
           "install_check_absent": "There is no public desktop release to install. 4.7a packages candidates and 4.7b exercises them."
+        },
+        {
+          "rid": "linux-arm64",
+          "runner": "ubuntu-24.04-arm",
+          "archive": "tar.gz",
+          "cpu": "arm64",
+          "packages": [
+            {
+              "kind": "appimage",
+              "pattern": "keypaste-app-{version}-{rid}.AppImage",
+              "internal": false,
+              "signed": false,
+              "unsigned_basis": "attestation",
+              "unsigned_disclosed_in": [
+                "CHANGELOG.md",
+                "docs/RELEASE.md"
+              ],
+              "tool": "appimagetool",
+              "tool_version": "1.9.1",
+              "tool_sha256": "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158",
+              "runtime": "type2-runtime",
+              "runtime_version": "20251108",
+              "runtime_sha256": "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444"
+            },
+            {
+              "kind": "deb",
+              "pattern": "keypaste-app-{version}-{rid}.deb",
+              "internal": false,
+              "signed": false,
+              "unsigned_basis": "repository",
+              "unsigned_disclosed_in": [
+                "docs/RELEASE.md"
+              ],
+              "tool": "nfpm",
+              "tool_version": "2.49.0",
+              "tool_sha256": "d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
+            },
+            {
+              "kind": "rpm",
+              "pattern": "keypaste-app-{version}-{rid}.rpm",
+              "internal": false,
+              "signed": false,
+              "unsigned_basis": "repository",
+              "unsigned_disclosed_in": [
+                "docs/RELEASE.md"
+              ],
+              "tool": "nfpm",
+              "tool_version": "2.49.0",
+              "tool_sha256": "d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
+            }
+          ],
+          "advertised": false,
+          "os_floor": "glibc 2.39",
+          "floor_evidence": "runner-image",
+          "install_check": null,
+          "install_check_absent": "No release publishes linux-arm64 yet. 1.1.0 is its first; install-desktop.yml installs a candidate AppImage, .deb and .rpm on ubuntu-24.04-arm and upgrade-desktop.yml upgrades it there."
         },
         {
           "rid": "osx-arm64",

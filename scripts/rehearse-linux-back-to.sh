@@ -5,11 +5,12 @@
 #
 # What is not the real thing, and why: the origin is a local folder that fake curl and aws read and write, since the
 # rehearsal holds no bucket credential; verify-provenance.sh is a stand-in that copies the ci run's files, since no
-# release.yml attestation exists for them; the key is a throwaway, since the repository key is the founder's alone; and
+# release.yml attestation exists for them; the key is a throwaway, since the repository key never reaches CI; and
 # the definition is a scratch one where <good> is the last known good and <withdrawn> is published and withdrawn.
 #
 # Usage: rehearse-linux-back-to.sh <ci-files-dir> <out-dir>
-#   <ci-files-dir>  a ci run's app-linux-x64 artifact: its .deb, .rpm and repository archive, any version
+#   <ci-files-dir>  a ci run's app-linux-<rid> and app-linux-repository artifacts together: every Linux target's .deb and
+#                   .rpm and the repository archive naming them, any version
 #   <out-dir>       receives the moved-back origin, its repository archive (back-to-repository.tar.gz) and a log
 set -euo pipefail
 
@@ -25,17 +26,22 @@ mkdir -p "$2"
 out="$(cd "$2" && pwd)"
 for tool in gpg gpgv jq apt-ftparchive createrepo_c; do command -v "$tool" >/dev/null 2>&1 || die "no $tool"; done
 
-name() { # the definition's file name for <kind> at <version>
-  jq -r --arg kind "$1" '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == $kind) | .pattern' \
-    "$ROOT/release-targets.json" | tr -d '\r' | sed -e "s/{version}/$2/g" -e 's/{rid}/linux-x64/g'
+name() { # the definition's file name for <kind> at <version>, for <rid> or linux-x64
+  local rid="${3:-linux-x64}"
+  jq -r --arg kind "$1" --arg rid "$rid" '.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == $kind) | .pattern' \
+    "$ROOT/release-targets.json" | tr -d '\r' | sed -e "s/{version}/$2/g" -e "s/{rid}/$rid/g"
 }
-found() { # the one file of <kind> in the ci run's files, whatever its version
+found() { # the one file of <kind> for <rid> in the ci run's files, whatever its version
   local pattern
-  pattern="$(name "$1" VERSION)"
+  pattern="$(name "$1" VERSION "${2:-}")"
   find "$ci" -maxdepth 1 -name "${pattern%%VERSION*}*${pattern#*VERSION}" ! -name '*.sha256' | head -n 1
 }
-deb="$(found deb)" rpm="$(found rpm)" archive="$(found repository)"
-[ -f "$deb" ] && [ -f "$rpm" ] && [ -f "$archive" ] || die "$ci holds no .deb, .rpm and repository archive"
+rids="$(jq -r '.components.app.targets[] | select([.packages[]? | select(.kind == "deb")] | length > 0) | .rid' "$ROOT/release-targets.json" | tr -d '\r')"
+deb="$(found deb linux-x64)" rpm="$(found rpm linux-x64)" archive="$(found repository)"
+for rid in $rids; do
+  [ -f "$(found deb "$rid")" ] && [ -f "$(found rpm "$rid")" ] || die "$ci holds no $rid .deb and .rpm"
+done
+[ -f "$archive" ] || die "$ci holds no repository archive"
 
 stage="$(mktemp -d)"
 trap 'GNUPGHOME="$stage/gnupg" gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "$stage"' EXIT
@@ -53,8 +59,10 @@ gpg --batch --quiet --passphrase '' --quick-generate-key 'throwaway rehearsal ke
 gpg --batch --armor --export > "$stage/root/packaging/linux/keypaste.asc"
 
 # The last known good, as published: its files under the definition's names, which verify-provenance.sh's stand-in hands over.
-cp "$deb" "$stage/release/$(name deb "$GOOD")"
-cp "$rpm" "$stage/release/$(name rpm "$GOOD")"
+for rid in $rids; do
+  cp "$(found deb "$rid")" "$stage/release/$(name deb "$GOOD" "$rid")"
+  cp "$(found rpm "$rid")" "$stage/release/$(name rpm "$GOOD" "$rid")"
+done
 cp "$archive" "$stage/release/$(name repository "$GOOD")"
 cat > "$stage/root/scripts/verify-provenance.sh" <<STANDIN
 #!/usr/bin/env bash

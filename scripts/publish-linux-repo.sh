@@ -159,6 +159,15 @@ CURL
   rebuilt "$tmp/other-repo" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
   printf 'repo_gpgcheck=0\n' > "$tmp/other-repo/keypaste.repo"
   expect refused 'rebuilt metadata with another keypaste.repo' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-repo"
+  # Each architecture's index: a release that indexed arm64 too is rebuilt with it, and with no other set.
+  arm64() { mkdir -p "$1/dists/stable/main/binary-arm64"; printf '%s\n' "$2" > "$1/dists/stable/main/binary-arm64/Packages"; gzip -9 -n -c "$1/dists/stable/main/binary-arm64/Packages" > "$1/dists/stable/main/binary-arm64/Packages.gz"; }
+  rebuilt "$tmp/published-both" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'; arm64 "$tmp/published-both" 'Filename: v1.0.1/keypaste-arm64.deb'
+  rebuilt "$tmp/later-both" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'; arm64 "$tmp/later-both" 'Filename: v1.0.1/keypaste-arm64.deb'
+  rebuilt "$tmp/other-arm64" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'; arm64 "$tmp/other-arm64" 'Filename: v1.0.2/keypaste-arm64.deb'
+  expect accepted 'rebuilt metadata naming both architectures the published one did' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later-both"
+  expect refused 'rebuilt metadata dropping the arm64 index' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later"
+  expect refused 'rebuilt metadata adding an arm64 index' linux_repo_check_rebuilt "$tmp/published" "$tmp/later-both"
+  expect refused 'rebuilt metadata with another arm64 Packages' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/other-arm64"
 
   [ "$failed" -eq 0 ] || die "publish-linux-repo.sh's refusals do not hold"
   echo "publish-linux-repo.sh refuses what it should"
@@ -192,14 +201,21 @@ linux_repo_fetch "$ROOT" "$DEFINITION" "$version" "$work"
 if [ "$mode" = prepare ]; then
   for tool in apt-ftparchive createrepo_c; do command -v "$tool" >/dev/null 2>&1 || die "no $tool; it rebuilds the metadata"; done
   linux_repo_require_back_to "$ORIGIN" "$DEFINITION" "$version" "$work" "$ROOT"
-  rpm_name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "rpm") | .pattern' "$DEFINITION" \
-    | tr -d '\r' | sed -e "s/{version}/$version/g" -e 's/{rid}/linux-x64/g')"
-  [ -f "$work/release/$rpm_name" ] || die "the published release holds no $rpm_name"
-  mkdir -p "$out/dists/stable/main/binary-amd64" "$out/rpm" "$work/rpms"
-  cp "$work/dists/stable/main/binary-amd64/Packages" "$work/dists/stable/main/binary-amd64/Packages.gz" "$out/dists/stable/main/binary-amd64/"
+  mkdir -p "$out/rpm" "$work/rpms"
+  # Each architecture the published metadata indexed, and each .rpm the release published: a release before arm64 joined
+  # has amd64's alone, and linux_repo_check_rebuilt refuses any other set than the published one.
+  for index in $(linux_repo_indexes "$work"); do
+    mkdir -p "$out/$(dirname "$index")"
+    cp "$work/$index" "$out/$index"
+  done
   cp "$work/keypaste.sources" "$work/keypaste.repo" "$out/"
   linux_repo_write_release "$out/dists/stable"
-  cp "$work/release/$rpm_name" "$work/rpms/"
+  for rid in $(linux_repo_rids "$DEFINITION"); do
+    rpm_name="$(jq -r --arg rid "$rid" '.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == "rpm") | .pattern' "$DEFINITION" \
+      | tr -d '\r' | sed -e "s/{version}/$version/g" -e "s/{rid}/$rid/g")"
+    if [ -f "$work/release/$rpm_name" ]; then cp "$work/release/$rpm_name" "$work/rpms/"; fi
+  done
+  [ -n "$(ls "$work/rpms")" ] || die "the published release holds no .rpm"
   createrepo_c --no-database --general-compress-type gz --revision "$(date -u +%s)" --baseurl "$ORIGIN/v$version/" \
     --outputdir "$out/rpm" "$work/rpms" >&2
   linux_repo_check_rebuilt "$work" "$out"
@@ -239,8 +255,7 @@ for file in "$work"/rpm/repodata/*; do
   case "$(basename "$file")" in repomd.xml | repomd.xml.asc) continue ;; esac
   put "$file" "rpm/repodata/$(basename "$file")" 'public, max-age=31536000, immutable'
 done
-put "$work/dists/stable/main/binary-amd64/Packages" dists/stable/main/binary-amd64/Packages no-cache
-put "$work/dists/stable/main/binary-amd64/Packages.gz" dists/stable/main/binary-amd64/Packages.gz no-cache
+for index in $(linux_repo_indexes "$work"); do put "$work/$index" "$index" no-cache; done
 put "$PUBLIC_KEY" keypaste.asc no-cache
 put "$work/keypaste.sources" keypaste.sources no-cache
 put "$work/keypaste.repo" keypaste.repo no-cache
@@ -250,8 +265,8 @@ put "$work/rpm/repodata/repomd.xml.asc" rpm/repodata/repomd.xml.asc no-cache
 put "$work/rpm/repodata/repomd.xml" rpm/repodata/repomd.xml no-cache
 
 # 5. What the origin serves now is what was verified here.
-for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease dists/stable/main/binary-amd64/Packages \
-  dists/stable/main/binary-amd64/Packages.gz rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg keypaste.sources keypaste.repo; do
+for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease $(linux_repo_indexes "$work") \
+  rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg keypaste.sources keypaste.repo; do
   curl -fsS -H 'Cache-Control: no-cache' -o "$work/served" "$ORIGIN/$key" || die "$ORIGIN/$key is not served"
   local_copy="$work/$key"
   [ "$key" != keypaste.gpg ] || local_copy="$work/keyring.gpg"

@@ -158,10 +158,10 @@ readonly EXTRA_DISPATCHED="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"suc
 # them, and the jobs a tag's run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
 readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + workflows","conclusion":"success"},{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"test (windows-2025)","conclusion":"success"},{"name":"aot publish (linux-x64)","conclusion":"success"},{"name":"ci ok","conclusion":"success"}'
 readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
-readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
+readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (linux-arm64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"},{"name":"package-signed (linux repository)","conclusion":"success"}'
 readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
 # shellcheck disable=SC2016 # the fixtures hold workflow ${{ }} text literally
-readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
+readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package (linux repository)","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 readonly WEEKLY_ONLY_SKIPPED='{"name":"cultures-full","conclusion":"skipped"},{"name":"scaled-tests (${{ matrix.os }})","conclusion":"skipped"}'
 readonly WHOLE="$BLOCKING,$DESKTOP,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"
@@ -187,7 +187,9 @@ AN_UNKNOWN_JOB_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"n
 A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
-readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED \
+# The repository metadata's signed job skipped, as when a Linux package-signed job failed before it.
+REPOSITORY_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"package-signed (linux repository)","conclusion":"success"/"package-signed (linux repository)","conclusion":"skipped"/')")"
+readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED REPOSITORY_SKIPPED \
   NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED WEEKLY_ONLY_JOBS_SKIPPED AN_UNKNOWN_JOB_SKIPPED \
   A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
 JOBS="$WHOLE_RUN"
@@ -235,6 +237,8 @@ JOBS="$NO_DESKTOP_JOB"
 run_case "lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$PACKAGED_UNSIGNED"
 run_case "packaged-unsigned"    ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$REPOSITORY_SKIPPED"
+run_case "repository-metadata-skipped" ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$NO_SIGNED_JOB"
 run_case "lists-no-package-signed-job" ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$CHECKS_SKIPPED"

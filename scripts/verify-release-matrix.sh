@@ -320,16 +320,16 @@ TARGETS
     case "$(jqr ".components.\"$c\".signing.macos // \"none\"" "$def")" in none | developer-id) ;; *) note "$c: macOS signing policy is neither none nor developer-id" ;; esac
     while IFS=$'\037' read -r rid kind pattern internal signed tool_version tool_sha runtime_version runtime_sha tool_sha512 basis disclosed; do
       [ -n "$rid" ] || continue
-      # The exceptions to signed-or-unpublished: the linux-x64 AppImage, attested as the Linux CLI is, and the
-      # linux-x64 .deb, .rpm and repository metadata, which apt and dnf check against the repository the founder signs.
+      # The exceptions to signed-or-unpublished: the Linux AppImages, attested as the Linux CLI is, and the Linux .deb and
+      # .rpm with the one repository metadata archive, which apt and dnf check against the signed repository.
       if [ -n "$basis" ]; then
         case "$basis" in
           attestation)
-            [ "$kind" = appimage ] && [ "$rid" = linux-x64 ] \
-              || note "$c/$rid: $kind package claims attestation in place of a signature, which only the linux-x64 AppImage may" ;;
+            case "$kind:$rid" in appimage:linux-x64 | appimage:linux-arm64) true ;; *) false ;; esac \
+              || note "$c/$rid: $kind package claims attestation in place of a signature, which only the linux-x64 and linux-arm64 AppImages may" ;;
           repository)
-            case "$kind" in deb | rpm | repository) [ "$rid" = linux-x64 ] ;; *) false ;; esac \
-              || note "$c/$rid: $kind package claims repository in place of a signature, which only the linux-x64 .deb, .rpm and repository metadata may" ;;
+            case "$kind:$rid" in deb:linux-x64 | rpm:linux-x64 | deb:linux-arm64 | rpm:linux-arm64 | repository:linux-x64) true ;; *) false ;; esac \
+              || note "$c/$rid: $kind package claims repository in place of a signature, which only the linux-x64 and linux-arm64 .deb and .rpm and the linux-x64 repository metadata may" ;;
           *) note "$c/$rid: $kind package names unsigned_basis '$basis'; the only bases are attestation and repository" ;;
         esac
         [ "$signed" = false ] || note "$c/$rid: $kind package names an unsigned_basis and is not recorded unsigned"
@@ -1393,7 +1393,7 @@ expect_refusal "floor-evidence-undefined" "is not defined in docs/RELEASE.md" \
 expect_refusal "no-install-check-and-no-reason" "no written reason it has none" \
   "$(mutate no-install-check-and-no-reason '.components.cli.targets[1] |= (del(.install_check_absent) | .install_check = null)')"
 expect_refusal "declared-not-packaged-unexplained" "no reason recorded" \
-  "$(mutate declared-not-packaged-unexplained '.components.app.declared_not_packaged = {}')"
+  "$(mutate declared-not-packaged-unexplained '.components.app.targets |= map(select(.rid != "linux-arm64"))')"
 expect_refusal "published-rid-dropped" "is no longer an advertised cli target" \
   "$(mutate published-rid-dropped '.components.cli.targets |= map(select(.rid != "linux-arm64"))')"
 expect_refusal "published-empty" "published is empty" \
@@ -1508,7 +1508,7 @@ expect_repo_refusal "target-nothing-else-declares" "and the definition says" \
   "$FAKE"
 
 expect_repo_refusal "csproj-and-definition-disagree" "and the definition says" \
-  "$(mutate csproj-and-definition-disagree '.components.app.runtime_identifiers -= ["linux-arm64"] | .components.app.declared_not_packaged = {}')" \
+  "$(mutate csproj-and-definition-disagree '.components.app.runtime_identifiers -= ["linux-arm64"] | .components.app.targets |= map(select(.rid != "linux-arm64"))')" \
   "$FAKE"
 
 expect_repo_refusal "installer-undeclared" "builds an msi package and app declares none" \
@@ -1516,7 +1516,7 @@ expect_repo_refusal "installer-undeclared" "builds an msi package and app declar
   "$FAKE"
 
 expect_repo_refusal "appimage-undeclared" "builds an appimage package and app declares none" \
-  "$(mutate appimage-undeclared '(.components.app.targets[] | select(.rid == "linux-x64")) |= del(.packages)')" \
+  "$(mutate appimage-undeclared '(.components.app.targets[] | select(.rid | startswith("linux-"))) |= del(.packages)')" \
   "$FAKE"
 
 expect_repo_refusal "dmg-undeclared" "builds an dmg package and app declares none" \
