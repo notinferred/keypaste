@@ -248,22 +248,27 @@ The desktop app's look is built in layers, each depending only on the ones below
 
 | Layer | What it holds | Where |
 |---|---|---|
-| Primitive tokens | Raw values: the palette's colours, named by hue and lightness, the brands' colours and the bundled font files | `Desktop/Theme/Primitives.axaml`, `ServiceIcons.axaml`, `Desktop/Assets/Fonts/` |
-| Semantic tokens | What a value is for: surface, ink, muted text, accent, focus ring, line, the spacing and type scales; Fluent's own keys mapped onto the palette | `Desktop/Theme/Tokens.axaml`, as `Kp…` resources, and `Fluent.axaml` |
-| Base control themes | Built-in controls (Button, TextBox, ListBox, ToggleSwitch…) with variants as style classes (`primary`, `ghost`, `danger`) and states as pseudo-classes (`:pointerover`, `:pressed`, `:focus-visible`, `:disabled`) | `Desktop/Theme/*.axaml` |
-| Parts | Lookless `TemplatedControl`s for what no built-in control is, such as a field row or the secret editor, each with its `ControlTheme` in `Theme/` | `Desktop/Controls/`, their themes in `Desktop/Theme/Controls.axaml` |
-| Patterns | Parts composed the same way on several screens, only where that repeats | `Desktop/Controls/` |
-| Views | Windows and user controls that lay out parts and bind them, and style nothing | `Desktop/Views/` |
-| View models | State and commands, with no visual type | `Desktop/ViewModels/` |
+| Primitive tokens | Raw values: the palette's colours, named by hue and lightness, the brands' colours and the bundled font files | `Desktop/Theme/Tokens/Primitives.axaml`, `Theme/Icons/ServiceIcons.axaml`, `Desktop/Assets/Fonts/` |
+| Semantic tokens | What a value is for: surface, ink, muted text, accent, focus ring, line, the spacing and type scales; Fluent's own keys mapped onto the palette | `Desktop/Theme/Tokens/Tokens.axaml`, as `Kp…` resources, and `Fluent.axaml` |
+| Base control themes | Built-in controls (Button, TextBox, ListBox, ToggleSwitch…) with variants as style classes (`primary`, `ghost`, `danger`) and states as pseudo-classes (`:pointerover`, `:pressed`, `:focus-visible`, `:disabled`); a list's rows as item container themes (`SidebarRow`, `ItemRow`) | `Desktop/Theme/Controls/` |
+| Parts | Lookless `TemplatedControl`s for what no built-in control is, such as a field row or the secret editor, each with its `ControlTheme` | `Desktop/Controls/`, their themes in `Desktop/Theme/Parts/` |
+| Patterns | Parts composed the same way on several screens, only where that repeats, as classes on a part (`Border.title-bar`, `Grid.item-row`) | `Desktop/Theme/Patterns/` |
+| Icons | The icon library's drawings, the marks and what each kind and field type draws (`icon-meanings.json`) | `Desktop/Theme/Icons/` |
+| Views | Windows and user controls that lay out parts and bind them, and style nothing | `Desktop/Views/<Feature>/` |
+| View models | State and commands, with no visual type | `Desktop/ViewModels/<Feature>/` |
 
 `App.axaml` merges the palette, then the semantic tokens, then the control themes and styles, in that order. Only semantic tokens are referenced above the token files.
+
+**Folders.** Theme holds one folder per layer: `Tokens/`, `Controls/`, `Parts/`, `Icons/` and `Patterns/`. Views and view models sit in one folder per feature, the same in both layers and in their tests: `Shell` (the window, title bar, sidebar, strips and notices), `Vault` (lock, unlock, create, restore), `Items` (the list, the item pane, fields, new item and field types), `Search`, `Generator`, `Settings`, `Security`, `Agents`, `Cards` (prompt and approval windows, tray), `Sheets` (import, export and share) and `Projects`. Each namespace matches its folder, as `Keypaste.Desktop.Views.Items`, and a file in a feature folder holds one type named as the file; partial classes split by concern keep the type's name first (`ShellViewModel.Sidebar.cs`). A feature moves into its folders as its area is rebuilt.
 
 **Held by tests** (`Level=Rules`):
 
 - `UiLayersTests`: a raw colour appears only in the palette (`Primitives.axaml`, `ServiceIcons.axaml`), and `Tokens.axaml` and `Fluent.axaml` write one only in a shadow; only those two read the palette's keys; a `ControlTheme` lives in `Theme/` or, for a menu item container bound to a view's own choices, in that view; views may hold no more style blocks and control themes than `ui-layers-baseline.txt` allows.
 - `ThemeLiteralsTests`: views may hold no more literal colours, fonts, sizes or spacings than `theme-literals-baseline.txt` allows.
+- `FolderLayoutTests`: Theme holds only its layer folders; each namespace matches its folder; a file in a feature folder holds one type named as the file; and no view or view model joins the files still directly in `Views/` and `ViewModels/` (`flat-files-baseline.txt`).
+- `ComponentTaxonomyTests`: each part of the component sheet names the DESIGN-TAXONOMY values (DX IDs) it draws, or why it has none yet.
 
-Both baselines only shrink: a test fails when a view holds less than its line allows, until the line comes down, and a line is removed at zero.
+The baselines only shrink: a test fails when a view holds less than its line allows, until the line comes down, and a line is removed at zero.
 
 **Where the code stands.** The palette (`Primitives.axaml`) is apart from the semantic tokens, and only the token files read it. The built-in controls `Buttons.axaml`, `Inputs.axaml`, `Lists.axaml` and `Surfaces.axaml` style have their default `ControlTheme`s, from Button and TextBox to ListBoxItem, ScrollBar and MenuItem, with variants as classes and states as pseudo-classes. The sheet-box, toast and key hint are parts (`SheetBox`, `ToastBox`, `KeyHint`), a field cell sets its own `:error`, icons take a tone class instead of a colour, and the prompt and item sheet styles are themes in `Theme/`. Still styles: rules that reach a control through a list or a pattern (`ListBox.nav > ListBoxItem`, `Border.strip`), which want item container themes or parts of their own; the surfaces still drawn as a `Border` with a class (`chip`, `card`, `strip`, `statement`, `table`, `dot`, `tile`, `badge`); states views still bind as classes on built-in controls (`busy`, `arming`, `refused`); and the lock screens' shared `Views/FullWindowStyles.axaml`. Twenty-seven files in `Views/` hold 242 style blocks and 11 menu item themes of their own, and the views' 1,333 literal values are nearly all layout, which each screen moves into the theme as its area is rebuilt.
 
@@ -271,11 +276,12 @@ Both baselines only shrink: a test fails when a view holds less than its line al
 
 - A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme or view.
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
-- A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Controls.axaml`, its states as pseudo-classes the control sets.
+- A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
+- A list's rows: an item container theme in `Theme/Controls/Lists.axaml`, set by the list's class, its content's parts as classes in `Theme/Patterns/`.
 - In a view: use the part and bind it; set no colour, font, size or spacing.
-- Then draw it on the component sheet (`tests/…/Rendering/ComponentSheet.cs`) under the ID its drawing has.
+- Then draw it on the component sheet (`tests/…/Rendering/ComponentSheet.cs`) under the ID its drawing has, with its DX IDs.
 
-**The visual gate.** The design's drawings are compared with the app state by state and part by part, each under a stable ID. `Rendering/StateExport.cs` writes each drawn state the app can show to `<id>.png`, seeded with the drawing's own data (`DrawnStates.cs`), and each shared part from `ComponentSheet.cs`. Given the list of drawn states (`KEYPASTE_STATES`), it lists the states the app can't show yet as missing; it never substitutes another frame. `scripts/visual-diff.py` scores each ID against its drawing with a contrast diff and counts the regions that differ. A state passes at 3 regions and 0.5% of pixels off at most, and a part at 1 region and 1%. A drawing a later decision replaced is listed as superseded and isn't gated.
+**The visual gate.** The design's drawings are compared with the app state by state and part by part, each under a stable ID. `Rendering/StateExport.cs` writes each drawn state the app can show to `<id>.png`, and each shared part from `ComponentSheet.cs`. Given the list of drawn states (`KEYPASTE_STATES`), one seeder (`ScreenDrawing.DesignSample.cs`) fills a served vault from each state's own `sample` in that list (sidebar, list rows, item, fields, Details, agents' releases) and shows what the sample marks (the item chosen, a field hovered or edited, a search typed); it lists every state whose page it can't show yet as missing, with the reason, and never substitutes another frame. `scripts/visual-diff.py` scores each ID against its drawing with a contrast diff and counts the regions that differ, taking from the drawing what the system draws for `--platform` (the list's masks). A region where both hold the same glyphs in the same place, differing only in weight, is counted apart as text weight, since Skia draws text heavier than a browser, and doesn't count against the bar. A state passes at 3 regions and 0.5% of pixels off at most, and a part at 1 region and 1%. `Rendering/StateChecks.cs` draws the same states at twice the pixels, at 1100 and 860 px, at 200% zoom and right to left, and walks each from the keyboard, listing what is cut off, unlabelled, unnamed or draws no focus. A drawing a later decision replaced is listed as superseded and isn't gated.
 
 ## Tests and gates
 
