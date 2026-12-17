@@ -943,8 +943,16 @@ allowed_directory() {
 }
 
 # The run folder's .env.keypaste written by `keypaste project use`, which opens the vault itself, so the app is locked meanwhile.
+# A lock shows the unlock screen at once, but the app keeps the vault's claim while that lock saves the session's uses in the
+# background, so the CLI is refused as "already unlocked" until that save ends; the wait is bounded past the app's own 10 s limit.
 seal_run_folder() {
-  (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR"
+  local said end=$((SECONDS + 30))
+  while :; do
+    said="$(cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE" 2>&1 | tr -d "$CR")"
+    case "$said" in *'already unlocked in the keypaste desktop app'*) [ "$SECONDS" -lt "$end" ] && { sleep 1; continue; } ;; esac
+    break
+  done
+  printf '%s\n' "$said"
   [ -s "$RUN_DIR/.env.keypaste" ]
 }
 
