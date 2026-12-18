@@ -6,7 +6,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

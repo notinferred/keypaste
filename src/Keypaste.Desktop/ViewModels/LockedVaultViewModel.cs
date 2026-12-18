@@ -1,3 +1,4 @@
+using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>

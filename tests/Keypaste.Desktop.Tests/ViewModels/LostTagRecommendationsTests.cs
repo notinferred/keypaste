@@ -4,7 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels;

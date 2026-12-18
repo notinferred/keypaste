@@ -18,6 +18,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;

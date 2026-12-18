@@ -22,7 +22,7 @@ internal sealed record ItemMark(string? Service, string? Icon)
 /// </summary>
 internal static class ItemMarks
 {
-    // Each registrable domain names one service's mark in Theme/ServiceIcons.axaml; a subdomain is the same site, a lookalike is not.
+    // Each registrable domain names one service's mark in Theme/Icons/ServiceIcons.axaml; a subdomain is the same site, a lookalike is not.
     private static readonly FrozenDictionary<string, string> _services = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["airbnb.com"] = "airbnb",

@@ -13,6 +13,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -211,7 +212,7 @@ public sealed class EachFactOnceTests
         Assert.Equal(ShortcutText.CopyPassword, ToolTip.GetTip(copy));
     });
 
-    /// <summary>A row says its kind by its icon, named for a tooltip and a screen reader, and has no Kind column.</summary>
+    /// <summary>A row says its kind by its icon, named for a tooltip and a screen reader, and never again in words.</summary>
     [Fact]
     public Task A_row_says_its_kind_once() => HeadlessSession.On(() =>
     {
@@ -219,9 +220,9 @@ public sealed class EachFactOnceTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
 
-        Assert.DoesNotContain(TableStates.ItemColumns, column => column.Key == "kind");
         var rows = shell.Named<ListBox>("Rows");
         var row = rows.ContainerFromItem(entries.Rows[0])!;
+        Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == entries.Rows[0].KindLabel);
         var mark = row.GetVisualDescendants().OfType<Panel>().First(panel => panel.Name == "KindMark");
         Assert.Equal(entries.Rows[0].KindLabel, AutomationProperties.GetName(mark));
         Assert.Equal(entries.Rows[0].KindLabel, ToolTip.GetTip(mark));
@@ -283,7 +284,7 @@ public sealed class EachFactOnceTests
         Assert.True(shell.Shell.Recommendations.IsEmpty);
 
         Assert.False(shell.Shell.SecurityPlace.HasBadge);
-        Assert.DoesNotContain(shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        Assert.DoesNotContain(shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
     });
 
     /// <summary>The chosen revision's card shows only what changed, and the revision's row names it; a custom field's value is never read to say so.</summary>

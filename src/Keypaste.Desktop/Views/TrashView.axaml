@@ -1,5 +1,7 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
@@ -20,8 +22,8 @@
 
     <!-- The bin at 320 in the list pane, the chosen item in the item pane, read-only (final 207). -->
     <ctl:ListDetail x:Name="Split"
-                    ListWidth="{x:Static views:WindowChrome.ListWidth}"
-                    DetailLeast="{x:Static views:WindowChrome.ItemPaneLeastBesideRail}"
+                    ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                    DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
                     ShowsDetail="{Binding HasSelection}"
                     Background="{DynamicResource KpPaneItem}">
 
@@ -50,7 +52,7 @@
                 <Button.Flyout>
                   <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding SortChoices}">
                     <ctl:ButtonMenu.ItemContainerTheme>
-                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SortChoice">
+                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:SortChoice">
                         <Setter Property="Header" Value="{Binding Name}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
                         <Setter Property="Command" Value="{Binding $parent[views:TrashView].((vm:TrashViewModel)DataContext).SortByCommand}" />

@@ -9,6 +9,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -93,7 +94,7 @@ public sealed class UnlockFormTests
     [Fact]
     public void No_button_carries_both_ghost_and_primary()
     {
-        var views = Directory.GetFiles(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views"), "*.axaml");
+        var views = Directory.GetFiles(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views"), "*.axaml", SearchOption.AllDirectories);
         var both = views
             .SelectMany(view => XDocument.Load(view).Descendants().Select(element => (View: Path.GetFileName(view), Element: element)))
             .Where(found => Classes(found.Element) is var classes && classes.Contains("ghost") && classes.Contains("primary"))

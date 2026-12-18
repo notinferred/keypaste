@@ -17,9 +17,12 @@ using Keypaste.Desktop;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.AppDriver;
 

@@ -2,7 +2,7 @@
 """Writes the geometry BrandMark and BrandWordmark draw from the brand's own artwork.
 
 Reads assets/brand/iris.svg, the Iris mark in one inherited colour, and assets/brand/wordmark.svg, the outlined
-wordmark with its lettering and its square dot, and writes src/Keypaste.Desktop/Theme/BrandOutlines.axaml: each
+wordmark with its lettering and its square dot, and writes src/Keypaste.Desktop/Theme/Icons/BrandOutlines.axaml: each
 mark's paths as written, and its full view box, so the clear space around the mark stays part of its size.
 
     python3 scripts/brand-outlines.py
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
-TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "BrandOutlines.axaml"
+TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "BrandOutlines.axaml"
 SVG = "{http://www.w3.org/2000/svg}"
 
 

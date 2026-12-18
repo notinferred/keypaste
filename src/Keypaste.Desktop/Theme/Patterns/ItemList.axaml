@@ -1,0 +1,149 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Items' list pane (DESIGN DX-025, Views/Items/ItemListView): its header, the All kinds row and its rows. A row is the ItemRow container theme in
+    Lists.axaml; what it holds is styled here.
+    Classes:
+      Border.list-pane        the pane on the list's tint, a hairline at its right
+      StackPanel.list-head    the header and the kinds row, 18 in at the left and 16 at the right
+      Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
+      Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
+      Grid.item-row           a row's kind icon, name, second line and marks, 10 apart
+  -->
+
+  <Style Selector="Border.list-pane">
+    <Setter Property="Background" Value="{DynamicResource KpPaneList}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpListPaneBorderThickness}" />
+  </Style>
+  <Style Selector="StackPanel.list-head">
+    <Setter Property="Margin" Value="{DynamicResource KpListHeadMargin}" />
+  </Style>
+  <Style Selector="StackPanel.list-head :is(TextBlock).list-title">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeListTitle}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpListTitleMaxWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.list-count">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{DynamicResource KpListCountMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.list-menu">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.list-menu > StackPanel, Button.kinds-menu > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpKindsMenuSpacing}" />
+  </Style>
+  <Style Selector="Button.kinds-menu > StackPanel">
+    <Setter Property="Spacing" Value="{DynamicResource KpKindsMenuSpacing2}" />
+  </Style>
+  <Style Selector="Button.list-menu TextBlock, Button.kinds-menu TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.list-menu ctl|KpIcon, Button.kinds-menu ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.kinds-menu">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Height" Value="{DynamicResource KpKindsMenuHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpKindsMenuPadding}" />
+  </Style>
+
+  <!-- An empty list's links, 8 apart, centred under its line; a same-site row's tile, a row's height. -->
+  <Style Selector="WrapPanel.empty-actions">
+    <Setter Property="ItemSpacing" Value="{DynamicResource KpEmptyActionsSpacing}" />
+    <Setter Property="LineSpacing" Value="{DynamicResource KpEmptyActionsSpacing}" />
+    <Setter Property="ItemsAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.site-fold ctl|Monogram">
+    <Setter Property="Size" Value="{DynamicResource KpSiteMonogramSize}" />
+  </Style>
+
+  <!-- A row: its kind's icon muted until the row is chosen, then the accent; its name in the body weight. -->
+  <Style Selector="Grid.item-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
+  </Style>
+  <Style Selector="Grid.item-row ctl|KpIcon.row-kind">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Grid.item-row ctl|KpIcon.row-kind">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Grid.item-row :is(TextBlock).row-title, Button.site-fold :is(TextBlock).row-title">
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <!-- The agent mark, Security's dot and a result's badge at the row's end, 6 apart. -->
+  <Style Selector="StackPanel.row-marks">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpRowMarksSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A row's trail, an outlined badge in the muted text's colour, so it reads as where the item is rather than as its words. -->
+  <Style Selector="Border.trail">
+    <Setter Property="BorderThickness" Value="{DynamicResource KpTrailBorderThickness}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpTrailCornerRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTrailPadding}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpTrailMaxWidth}" />
+  </Style>
+
+  <!-- A section's heading and a same-site row are each one button the row's width, so a press folds them and chooses nothing. -->
+  <Style Selector="Button.section-fold, Button.site-fold">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.section-fold">
+    <Setter Property="MinHeight" Value="{DynamicResource KpSectionFoldMinHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSectionFoldPadding}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSectionFoldSpacing}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.site-fold">
+    <Setter Property="MinHeight" Value="{DynamicResource KpSiteFoldMinHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSiteFoldPadding}" />
+  </Style>
+  <Style Selector="Button.site-fold > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSiteFoldColumnSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.site-lines">
+    <Setter Property="Spacing" Value="{DynamicResource KpSiteLinesSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.site-head">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSiteHeadSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.site-head > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.site-dot">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{DynamicResource KpSiteDotMargin}" />
+  </Style>
+  <Style Selector="Button.section-fold /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.section-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+</Styles>

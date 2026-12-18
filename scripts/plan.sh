@@ -287,7 +287,7 @@ selftest() {
     branch tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs README.md
   # The backend's source rules read all of src/, and the extension's scripts build AppDriver, which references the App.
   check 'an App change plans the backend, the desktop and the extension' 'backend desktop extension' \
-    branch src/Keypaste.Desktop/Views/MainWindow.axaml
+    branch src/Keypaste.Desktop/Views/Shell/MainWindow.axaml
   check 'a Core change plans the backend, the desktop and the extension' 'backend desktop extension' \
     branch src/Keypaste.Core/Vault.cs
   check 'a CLI change plans the extension too' 'backend desktop extension' branch src/Keypaste.Cli/Program.cs

@@ -76,6 +76,62 @@ internal static class ComponentSheet
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
     ];
 
+    /// <summary>
+    /// The design taxonomy's values each part draws (DESIGN-TAXONOMY, DX-nnn), so a part's rules and values are found by its class:
+    /// the emphasis and state of a button, the value a text shows, the place or surface a row or box is.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string[]> Taxonomy { get; } = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["button-default"] = ["DX-046"],
+        ["button-default-focus"] = ["DX-046", "DX-056"],
+        ["button-quiet"] = ["DX-046"],
+        ["button-primary"] = ["DX-045"],
+        ["button-primary-focus"] = ["DX-045", "DX-056"],
+        ["button-danger"] = ["DX-048"],
+        ["button-disabled"] = ["DX-055"],
+        ["link"] = ["DX-046"],
+        ["text-mono"] = ["DX-022"],
+        ["text-title-mono"] = ["DX-022", "DX-026"],
+        ["text-title-sans"] = ["DX-026"],
+        ["text-sheet-title"] = ["DX-029"],
+        ["field-rest"] = ["DX-036"],
+        ["field-placeholder"] = ["DX-036"],
+        ["field-editing"] = ["DX-036", "DX-056"],
+        ["list-row"] = ["DX-025"],
+        ["list-row-selected"] = ["DX-025"],
+        ["list-row-hover"] = ["DX-025"],
+        ["nav-row"] = ["DX-024"],
+        ["nav-row-selected"] = ["DX-024"],
+        ["switch-off"] = ["DX-036"],
+        ["switch-on"] = ["DX-036"],
+        ["checkbox-off"] = ["DX-036"],
+        ["checkbox-on"] = ["DX-036"],
+        ["radio-off"] = ["DX-036"],
+        ["radio-on"] = ["DX-036"],
+        ["tag-ok"] = ["DX-050"],
+        ["tag-warn"] = ["DX-049"],
+        ["tag-danger"] = ["DX-048"],
+        ["agent-mark"] = ["DX-014"],
+        ["icon-tile"] = ["DX-026"],
+        ["icon-tile-agent"] = ["DX-014"],
+        ["note-warn"] = ["DX-049"],
+        ["toast"] = ["DX-032"],
+        ["sheet"] = ["DX-029", "DX-042"],
+    };
+
+    /// <summary>Each part the design taxonomy has no value for yet, and why: a value needs a decision and a screen (DESIGN-TAXONOMY, Governance).</summary>
+    internal static IReadOnlyDictionary<string, string> Unplaced { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["text-body"] = "the type scale is DESIGN's values, with no taxonomy value of its own",
+        ["text-secondary"] = "the type scale is DESIGN's values, with no taxonomy value of its own",
+        ["text-meta"] = "the type scale is DESIGN's values, with no taxonomy value of its own",
+        ["text-label"] = "the type scale is DESIGN's values, with no taxonomy value of its own",
+        ["section-header"] = "a section's label has no taxonomy value",
+        ["tag"] = "a neutral tag has no taxonomy value; the toned ones take their tone's",
+        ["keycap"] = "a key hint has no taxonomy value",
+        ["note-info"] = "an informing note has no tone value; Warning, Success and Danger have",
+    };
+
     /// <summary>Each drawn part the theme holds no single style for, and what the app draws instead.</summary>
     internal static IReadOnlyDictionary<string, string> Missing { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -141,7 +197,7 @@ internal static class ComponentSheet
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = text } } };
         if (count is not null)
         {
-            var counted = Text(count, "count");
+            var counted = Text(count, list == "nav" ? "place-count" : "count");
             Grid.SetColumn(counted, 1);
             content.Children.Add(counted);
         }

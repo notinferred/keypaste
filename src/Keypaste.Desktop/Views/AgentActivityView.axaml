@@ -1,5 +1,6 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
@@ -47,8 +48,8 @@
 
     <!-- The agents at 320 in the list pane, the chosen one in the item pane (DESIGN, app 09, final 215, 216, 426a). -->
     <ctl:ListDetail x:Name="Split"
-                    ListWidth="{x:Static views:WindowChrome.ListWidth}"
-                    DetailLeast="{x:Static views:WindowChrome.ItemPaneLeastBesideRail}"
+                    ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                    DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
                     ShowsDetail="{Binding ShowsDetail}"
                     Background="{DynamicResource KpPaneItem}">
 

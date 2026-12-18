@@ -49,7 +49,7 @@ public sealed class DrawnRecommendationsTests
         }
 
         // Security's count at the sidebar's foot, in the count's colour, not the accent.
-        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
         Assert.Equal("1", count.Text);
     });
 
@@ -86,7 +86,7 @@ public sealed class DrawnRecommendationsTests
         }
 
         // Security's count at the sidebar's foot, in the count's colour, not the accent.
-        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
         Assert.Equal("3", count.Text);
     });
 

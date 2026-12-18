@@ -619,14 +619,33 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Null(window.TableSorts);
     }
 
+    /// <summary>
+    /// Items' list sorted by Last used reads as Recent, its new name, in the same direction; one sorted by Username or URL, which the
+    /// list no longer offers, goes back to the list's own order; and the next save writes only what this version reads.
+    /// </summary>
+    [Theory]
+    [InlineData("items:last-used:asc,trash:title:asc", "items:recent:asc,trash:title:asc")]
+    [InlineData("items:username:desc,trash:title:asc", "trash:title:asc")]
+    [InlineData("items:url:asc", null)]
+    [InlineData("items:title:desc", "items:title:desc")]
+    public void An_earlier_apps_list_sort_is_upgraded_once_and_saved_as_this_version_reads_it(string written, string? read)
+    {
+        File.WriteAllText(SettingsFile, $"[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"{written}\"\n");
+
+        Assert.Equal(read, AppSettings.Load(SettingsFile).TableSorts);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
+        Assert.Equal(read, AppSettings.Load(SettingsFile).TableSorts);
+        Assert.Equal(read is not null, File.ReadAllText(SettingsFile).Contains("table_sorts", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void An_earlier_apps_table_widths_are_read_past_and_dropped_at_the_next_save()
     {
-        File.WriteAllText(SettingsFile, "[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"items:url:asc\"\ntable_widths = \"log:84,120,90,300,200,100\"\n");
+        File.WriteAllText(SettingsFile, "[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"items:title:asc\"\ntable_widths = \"log:84,120,90,300,200,100\"\n");
 
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
 
-        Assert.Equal("items:url:asc", AppSettings.Load(SettingsFile).TableSorts);
+        Assert.Equal("items:title:asc", AppSettings.Load(SettingsFile).TableSorts);
         Assert.DoesNotContain("table_widths", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 

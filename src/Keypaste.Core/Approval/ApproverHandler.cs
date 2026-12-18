@@ -1048,6 +1048,7 @@ public sealed partial class ApproverHandler
             WaitingSets = _gate.WaitingSet is { } set ? [set] : [],
             WaitingSaves = _gate.WaitingSave is { } save ? [save] : [],
             WaitingChanges = _gate.WaitingChange is { } change ? [change] : [],
+            InLine = _gate.InLine,
         };
 
     /// <summary>Hands back a release the peer can actually be sent, or a refusal saying why not.</summary>

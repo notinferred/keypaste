@@ -3,6 +3,8 @@ using Keypaste.Core;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -276,7 +278,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal partial string Placeholder { get; set; } = Strings.Search;
 
     /// <summary>The chord that reaches the field, shown dim at its right while it rests.</summary>
-    public static string ShortcutHint => Views.WindowChrome.System == Views.TitleBarSystem.MacOS ? "⌘K" : "Ctrl K";
+    public static string ShortcutHint => Views.Shell.WindowChrome.System == Views.Shell.TitleBarSystem.MacOS ? "⌘K" : "Ctrl K";
 
     /// <summary>Whether the search the list shows holds a term, which the filter button shows in the accent.</summary>
     internal bool IsFiltered => SearchQuery.Read(Query).Terms.Count > 0;

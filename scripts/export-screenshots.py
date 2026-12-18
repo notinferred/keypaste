@@ -35,7 +35,7 @@ PROMPT_FRAME = "91-approval"
 ITEMS_FRAME = "10-secrets-login"
 RECEIVE_FRAME = "12-items-share-receive"
 PROMPT_ZOOM = 2
-# The prompt window's corner radius at 100%, KpRadiusCard in Theme/Tokens.axaml.
+# The prompt window's corner radius at 100%, KpRadiusCard in Theme/Tokens/Tokens.axaml.
 DIALOG_RADIUS = 12
 # At 100%, the time-left bar along the prompt's bottom edge and the 1 px window border under it; a still image
 # drops the bar, which only means something while it drains.

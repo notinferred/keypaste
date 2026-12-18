@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views;
 

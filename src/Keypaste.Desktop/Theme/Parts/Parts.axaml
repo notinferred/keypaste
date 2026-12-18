@@ -1,0 +1,308 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
+       Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
+
+  <!-- A stored secret edited in place: drawn in the monospace with its caret, its digits and symbols tinted as a revealed value's are, and one dot per character while masked. -->
+  <ControlTheme x:Key="{x:Type ctl:SecretEditor}" TargetType="ctl:SecretEditor">
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
+    <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="Frame"
+                  Background="{DynamicResource TextControlBackground}"
+                  BorderBrush="{DynamicResource KpBorderControl}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource KpRadiusSmall}"
+                  Padding="{TemplateBinding Padding}">
+            <Grid ColumnDefinitions="*,Auto">
+              <Panel>
+                <!-- The one editor: one dot per character and the caret among them; the placeholder while empty. -->
+                <ctl:SecretEditor Name="PART_Editor"
+                                  Sink="{TemplateBinding Sink}"
+                                  MaskedLength="{TemplateBinding MaskedLength}"
+                                  PlaceholderText="{TemplateBinding PlaceholderText}"
+                                  FontFamily="{TemplateBinding FontFamily}"
+                                  FontSize="{TemplateBinding FontSize}"
+                                  AlwaysMasked="True"
+                                  Foreground="{DynamicResource KpInk}"
+                                  PlaceholderBrush="{DynamicResource KpMuted}" />
+                <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
+                <ctl:RevealedValue Name="PART_Revealed"
+                                   FontFamily="{TemplateBinding FontFamily}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{DynamicResource KpInk}"
+                                   VerticalAlignment="Center"
+                                   ClipToBounds="True"
+                                   KeepsMaskRoom="True"
+                                   IsHitTestVisible="False" />
+              </Panel>
+              <ctl:RevealButton Name="PART_Eye"
+                                Grid.Column="1"
+                                Classes="icon ghost sm"
+                                Width="24"
+                                Height="24"
+                                Margin="4,0,-8,0"
+                                VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
+    </Style>
+
+    <!-- A keyboard-first app whose focus is invisible is not keyboard-first. This is never
+         removed, and that is a review rule rather than a preference. -->
+    <Style Selector="^:focus-within /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+
+    <Style Selector="^:disabled /template/ Border#Frame">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- The value the eye shows stands where the dots stood; the editor keeps the keyboard and its caret, unseen until the eye hides the value. -->
+    <Style Selector="^:revealed /template/ ctl|SecretEditor#PART_Editor">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <!-- Bare inside an input cell, which draws its edge, ground and padding (Groups.axaml, FieldCell.input). -->
+    <Style Selector="^.bare">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="^.bare /template/ Border#Frame">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^.bare:focus-within /template/ Border#Frame">
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+  </ControlTheme>
+
+  <!-- An empty pane (DESIGN, Empty and error states): one muted line centred in the pane, and under it the one action as an accent link; no icon, no further explanation. -->
+  <ControlTheme x:Key="{x:Type ctl:EmptyState}" TargetType="ctl:EmptyState">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="380" />
+    <Setter Property="Margin" Value="24" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="4">
+          <TextBlock Name="PART_Text"
+                     Text="{TemplateBinding Text}"
+                     FontSize="{DynamicResource KpFontSizeBody}"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap"
+                     ctl:MachineRuns.InText="True"
+                     Foreground="{DynamicResource KpMuted}" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            HorizontalAlignment="Center"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A full-window vault screen (app additions A01 to A05): the item pane's tint over the whole window, a hairline under the title bar,
+       the wordmark 22 high and centred 64 from the top, the column centred in the room under the title bar, and the foot's links 22 from the bottom. -->
+  <ControlTheme x:Key="{x:Type ctl:VaultScreen}" TargetType="ctl:VaultScreen">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="{TemplateBinding Background}">
+          <Border Height="{DynamicResource KpBarHeight}" VerticalAlignment="Top" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,0,1" />
+          <ctl:BrandWordmark Height="{DynamicResource KpVaultMarkHeight}"
+                             Margin="{DynamicResource KpVaultMarkMargin}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Top"
+                             IsVisible="{TemplateBinding ShowsMark}" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Margin="{DynamicResource KpVaultBodyMargin}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+          <ContentPresenter Name="PART_Foot"
+                            Margin="{DynamicResource KpVaultFootMargin}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Content="{TemplateBinding Foot}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- The spinner (DESIGN, 1.16): a ring at 14 px in the spinner's line, its accent arc turning once a second. -->
+  <ControlTheme x:Key="{x:Type ctl:Spinner}" TargetType="ctl:Spinner">
+    <Setter Property="Width" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Stroke="{DynamicResource KpSpinnerRing}" StrokeThickness="{DynamicResource KpSpinnerStroke}" />
+          <Arc Name="PART_Arc" Stroke="{DynamicResource KpAccent}" StrokeThickness="{DynamicResource KpSpinnerStroke}" StartAngle="-90" SweepAngle="90" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Arc#PART_Arc">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="KpCard" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+  </ControlTheme>
+
+  <!-- An interface icon at the design's icon size; small for a hover button's or a strip's icon, chevron for a menu's ⌄. -->
+  <ControlTheme x:Key="{x:Type ctl:KpIcon}" TargetType="ctl:KpIcon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Style Selector="^.small">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    </Style>
+    <Style Selector="^.chevron">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A disclosure, such as an agent's Settings on Agents: a ghost header with a chevron, and its
+       content below while open. The header toggle carries the Expander's own name, so a reader hears
+       which disclosure it is and whether it is open. -->
+  <ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="12">
+          <ToggleButton Name="PART_ExpanderHeader"
+                        Classes="disclosure"
+                        HorizontalAlignment="Left"
+                        IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                        AutomationProperties.Name="{Binding $parent[Expander].(AutomationProperties.Name)}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctl:KpIcon Name="Chevron" Icon="chevron-right" Size="14" />
+              <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ContentPresenter Name="PART_ContentPresenter"
+                            IsVisible="{TemplateBinding IsExpanded}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:expanded /template/ ctl|KpIcon#Chevron">
+      <Setter Property="Icon" Value="chevron-down" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's sheet-box (ctl:SheetBox): the surface with its ring and shadow, the card radius, 22 / 24 / 18 in; sheet sets a
+       window-level sheet 520 wide and centred, inside the scrim's 24 px padding so its top sits at DESIGN's 84 px. -->
+  <ControlTheme x:Key="{x:Type ctl:SheetBox}" TargetType="ctl:SheetBox">
+    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{StaticResource KpShadow}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.sheet">
+      <Setter Property="Width" Value="{DynamicResource KpSheetWidth}" />
+      <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,60,0,0" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's toast (ctl:ToastBox): the surface with its ring and shadow, the card radius, at least toast-height, 14 by 6 in. -->
+  <ControlTheme x:Key="{x:Type ctl:ToastBox}" TargetType="ctl:ToastBox">
+    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpToastHeight}" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{StaticResource KpShadow}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- DESIGN's key-hint (ctl:KeyHint): at least 18 square, 4 in, the control fill with a hairline under it. -->
+  <ControlTheme x:Key="{x:Type ctl:KeyHint}" TargetType="ctl:KeyHint">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{DynamicResource KpKeycapLine}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+</ResourceDictionary>

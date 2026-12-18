@@ -13,6 +13,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views.Items;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views;
 

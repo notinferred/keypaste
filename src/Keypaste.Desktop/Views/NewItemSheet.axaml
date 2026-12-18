@@ -1,12 +1,13 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:core="using:Keypaste.Core"
              x:Class="Keypaste.Desktop.Views.NewItemSheet"
-             x:DataType="vm:EntriesViewModel"
+             x:DataType="itemsvm:EntriesViewModel"
              IsVisible="{Binding IsAdding, FallbackValue=False}">
 
   <UserControl.Resources>
@@ -73,7 +74,7 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/ItemSheet.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemSheet.axaml" />
 
     <!-- Every value is typed borderless in its row, as a field edited in place is: no box or fill, the edit line under it while it holds the keyboard. -->
     <Style Selector="Border.in-pane TextBox.in-row /template/ Border#PART_BorderElement, Border.in-pane TextBox.in-row:pointerover /template/ Border#PART_BorderElement, Border.in-pane AutoCompleteBox.in-row TextBox /template/ Border#PART_BorderElement">
@@ -206,8 +207,8 @@
                          IsVisible="{Binding HasCarriedOver}" ctl:Announcer.Says="{Binding CarriedOver}" Text="{Binding CarriedOver}" />
             </StackPanel>
             <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
-              <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
-              <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((itemsvm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((itemsvm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
             </StackPanel>
         </Grid>
 

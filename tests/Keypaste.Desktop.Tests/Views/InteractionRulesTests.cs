@@ -7,6 +7,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -46,7 +47,7 @@ public sealed partial class InteractionRulesTests
     [Fact]
     public void Every_secret_field_is_named_by_a_fixed_label()
     {
-        var views = Directory.GetFiles(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views"), "*.axaml");
+        var views = Directory.GetFiles(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views"), "*.axaml", SearchOption.AllDirectories);
         var fields = views.SelectMany(view => MaskedField().Matches(File.ReadAllText(view)).Select(field => (View: Path.GetFileName(view), field.Value))).ToList();
 
         Assert.NotEmpty(fields);

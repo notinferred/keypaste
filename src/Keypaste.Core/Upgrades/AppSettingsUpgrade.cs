@@ -8,4 +8,26 @@ internal static class AppSettingsUpgrade
 
     /// <summary>The section where a keypaste before memory-only recent searches kept them, item names in plain text.</summary>
     internal const string SearchSectionName = "search";
+
+    /// <summary>
+    /// The window's table sorts as this keypaste reads them: Items' list sorted by Last used, the Recent sort since 1.1, keeps its way
+    /// as Recent; one sorted by a column the list no longer offers (Username, URL) goes back to the list's own order, Recent.
+    /// </summary>
+    /// <param name="sorts">What an earlier keypaste wrote, <c>table:column:direction</c> joined by commas, or null.</param>
+    /// <returns>The sorts with Items' converted, or null when none are left.</returns>
+    internal static string? TableSorts(string? sorts)
+    {
+        if (sorts is null)
+        {
+            return null;
+        }
+
+        var kept = sorts.Split(',').Select(sort => sort.Split(':') switch
+        {
+            ["items", "last-used", var direction] => $"items:recent:{direction}",
+            ["items", "username" or "url", _] => null,
+            _ => sort,
+        }).OfType<string>().ToList();
+        return kept.Count == 0 ? null : string.Join(',', kept);
+    }
 }

@@ -9,6 +9,7 @@ using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels;
 

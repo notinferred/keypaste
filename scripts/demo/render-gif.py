@@ -32,7 +32,7 @@ FINAL_HOLD = 4.5
 ACT_SHOWN = 1.6
 # How far the prompt sits from the terminal's right edge and how soft its shadow is.
 PROMPT_INSET, SHADOW = 24, 12
-# The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens.axaml.
+# The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens/Tokens.axaml.
 DIALOG_RADIUS = 14
 MIN_FRAME = 0.03
 
