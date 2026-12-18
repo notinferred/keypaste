@@ -461,7 +461,7 @@
   </Grid>
 
   <!-- Connect, as a sheet over the screen: the tools found, the setup prompt and, closed, the entry for a tool set up by hand; or one tool's part, Add it for me first. -->
-  <Border Name="ConnectSheet" Classes="backdrop" IsVisible="{Binding HasSheet}">
+  <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
     <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -506,7 +506,7 @@
                 <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
               </Border>
               <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
+                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
             </StackPanel>
 
             <!-- The entry for any MCP tool, and the name its rules are kept under, for a tool keypaste does not find. -->
@@ -532,7 +532,7 @@
                 <WrapPanel Classes="button-row">
                   <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
                   <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
-                          Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
+                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
                 </WrapPanel>
               </StackPanel>
             </Expander>
@@ -567,7 +567,7 @@
             <!-- DESIGN's Confirmation form for Disconnect (426b): one boxed statement, exactly the lines removed and from which file, or the
                  tool's own command, then Cancel, the default, and the action named for it. -->
             <StackPanel Name="DisconnectForm" Classes="sheet-body" IsVisible="{Binding ConfirmsRemoval}"
-                        ctl:FormKeys.Cancel="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
+                        ctl:FormKeys.Cancel="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
               <Border Classes="statement">
                 <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                   <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
@@ -593,7 +593,7 @@
               <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="1">
                   <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
-                          Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
                   <Button Name="ConfirmDisconnect" Classes="danger" Classes.busy="{Binding IsRunning}" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
                 </StackPanel>
               </Grid>
@@ -623,7 +623,7 @@
 
             <StackPanel Classes="busy-line form-buttons end" IsVisible="{Binding ChangesReach}">
               <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
-                      Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
             </StackPanel>
             <Grid Classes="note-row" ColumnDefinitions="Auto,*" IsVisible="{Binding HasCheckMessage}">
@@ -672,20 +672,20 @@
         </StackPanel>
       </ScrollViewer>
     </ctl:SheetBox>
-  </Border>
+  </ctl:WindowSheet>
 
   <!-- A rule that gives agents more is confirmed in DESIGN's Confirmation form, as a sheet over the screen:
        Every agent's, and the open agent's own. -->
-  <Border Name="GrantConfirmation" Classes="backdrop" IsVisible="{Binding EveryAgent.IsConfirming, FallbackValue=False}">
+  <ctl:WindowSheet Name="GrantConfirmation" IsOpen="{Binding EveryAgent.IsConfirming, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
       <agents:LooseningFormView DataContext="{Binding EveryAgent.Form}" />
     </ctl:SheetBox>
-  </Border>
-  <Border Name="AgentAllowConfirmation" Classes="backdrop" IsVisible="{Binding Selected.Settings.IsConfirming, FallbackValue=False}">
+  </ctl:WindowSheet>
+  <ctl:WindowSheet Name="AgentAllowConfirmation" IsOpen="{Binding Selected.Settings.IsConfirming, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
       <agents:LooseningFormView DataContext="{Binding Selected.Settings.Form}" />
     </ctl:SheetBox>
-  </Border>
+  </ctl:WindowSheet>
   </Panel>
 
 </UserControl>

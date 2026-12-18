@@ -111,7 +111,8 @@
   </UserControl.DataTemplates>
 
 
-  <Panel>
+  <!-- The window's panel: a place's sheets (ctl:WindowSheet) are shown over all of it, as DESIGN draws a sheet. -->
+  <Panel ctl:WindowSheet.HostsSheets="True">
 
     <Grid RowDefinitions="Auto,*,Auto">
 
