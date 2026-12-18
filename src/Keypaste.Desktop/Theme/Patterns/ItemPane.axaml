@@ -416,7 +416,7 @@
   </Style>
   <!-- The tags being edited above the box that adds one. -->
   <Style Selector="StackPanel.tags-editor">
-    <Setter Property="Spacing" Value="{DynamicResource KpTagSpacing}" />
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
   </Style>
   <!-- A label over its table: the server's users, the history's versions. -->
   <Style Selector="StackPanel.server-card, StackPanel.history-list">

@@ -192,7 +192,8 @@
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
-  <x:Double x:Key="KpTagSpacing">6</x:Double>
+  <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
+  <x:Double x:Key="KpTagSpacing">4</x:Double>
 
   <!-- Spacing. -->
   <x:Double x:Key="KpRowPad">12</x:Double>
