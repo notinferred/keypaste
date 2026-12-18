@@ -85,7 +85,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Changed
 
-- **Recent:** Items' list now opens most recently used first: by when an agent was last released an item or you last copied from it in keypaste, then the items never used, by name. Its sections by day are gone.
+- **Recent:** Items' list now opens most recently used first: an item a waiting request names, then by the latest of when it was last released to an agent, filled by your browser or copied by you in keypaste, then the items never used, by name. Its sections by day are gone.
 - **Agents in the sidebar:** Agents counts the requests waiting for you, keeps its dot for whether agents are answered, and shows the agent mark while an agent holds access until the vault locks. A list row shows the agent mark after its name while an agent was released the item in the last two hours or is asking for it, and says so to a screen reader.
 - **`keypaste project set` refuses a value built from another item's field:** A value that mixes text with another item's field, such as `postgres://u:{S:API_KEY}@db` where `API_KEY` is another variable's item, is refused in one line that says what works instead: the whole value, or a whole reference with `--type reference`. Before, it was set and then refused wherever it was used. A placeholder naming a field of the variable's own item, set with `--entry`, still works.
 - **Where Settings' sections went:** Share links is now Security › Shared links, and the Activity log moved from Agents to Security. Diagnostics opens from Settings › About, which also holds updates. Lock after and Lock when minimized moved to Locking and privacy with Keep activity for; Vault access is This vault › Unlock methods.
