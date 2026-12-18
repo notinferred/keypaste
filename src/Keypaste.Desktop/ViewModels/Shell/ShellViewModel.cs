@@ -1731,7 +1731,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             var activity = Authority!.Activity;
             // Every request waiting for the person: the one asked now and those behind it in the line, the count its cards' "n of N" gives.
-            var waiting = Math.Max(activity.InLine, activity.Waiting.Count + activity.WaitingSets.Count + activity.WaitingSaves.Count + activity.WaitingChanges.Count + activity.WaitingRuns.Count + activity.WaitingEnvs.Count + activity.WaitingEdits.Count);
+            var waiting = activity.InLine;
             var clients = Core.Clients.McpClientCards.Count(Authority.Clients);
 
             AgentsRefusing = Authority.LastAuditFailure is not null;
