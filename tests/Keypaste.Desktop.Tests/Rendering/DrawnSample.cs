@@ -21,6 +21,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Filter">The search filter's rows by their labels, while it is open.</param>
 /// <param name="Sheet">The sheet open over the window.</param>
 /// <param name="Log">The activity log's rows, newest first.</param>
+/// <param name="LogFilters">The activity log's three menus as they read: whose, which item's and which events.</param>
+/// <param name="Verdict">Whether Check history's verdict shows over the log.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -35,7 +37,9 @@ internal sealed record DrawnSample(
     string? Scope = null,
     IReadOnlyList<string>? Filter = null,
     DrawnSheet? Sheet = null,
-    IReadOnlyList<DrawnLogRow>? Log = null)
+    IReadOnlyList<DrawnLogRow>? Log = null,
+    IReadOnlyList<string>? LogFilters = null,
+    bool Verdict = false)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -61,8 +65,8 @@ internal sealed record DrawnSample(
 /// <summary>A sheet over the window: its title, its Name field and whether it is being typed in, and a saved search's conditions, each its rule and value as drawn.</summary>
 internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions, bool Typing = false);
 
-/// <summary>An activity log row: when, who and whether an agent, and what happened, its result after a " · ".</summary>
-internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What);
+/// <summary>An activity log row: when, who and whether an agent, what happened with its result after a " · ", and whether it was edited outside keypaste.</summary>
+internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What, bool Edited = false);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);

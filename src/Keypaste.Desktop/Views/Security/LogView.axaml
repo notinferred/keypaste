@@ -155,10 +155,12 @@
 
                       <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
                       <StackPanel Grid.Column="3" Classes="cell-words">
-                        <StackPanel Classes="cell-words" Background="Transparent" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                          <ctl:KpIcon Classes="small danger" Icon="alert-triangle" />
-                          <TextBlock Classes="log-text danger" Text="{x:Static res:Strings.Edited}" />
-                        </StackPanel>
+                        <Border Classes="tag danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                          <StackPanel>
+                            <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                            <TextBlock Text="{x:Static res:Strings.Edited}" />
+                          </StackPanel>
+                        </Border>
                         <Border Name="UnreadReason"
                                 Background="Transparent"
                                 IsVisible="{Binding ReasonUnread}"
@@ -198,7 +200,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
 
-          <Border Classes="log-row" IsVisible="{Binding FilterEmpty}">
+          <Border Classes="log-row alone" IsVisible="{Binding FilterEmpty}">
             <StackPanel Classes="cell-words">
               <TextBlock Classes="log-text muted" Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}" />
               <Button Classes="sm"

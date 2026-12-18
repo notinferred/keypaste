@@ -101,7 +101,8 @@ internal sealed class ChainVerdict
             Sentence = at is { } when
                 ? $"The record at {when.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} doesn't match what keypaste wrote. The records before it are intact."
                 : Strings.ARecordDoesntMatch,
-            EditedAt = at?.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            // As the activity log's status says it: the day and the minute, "15 Dec 09:02".
+            EditedAt = at is { } edited ? $"{Globalization.PersonTime.MonthDay(edited)} {Globalization.PersonTime.Clock(edited)}" : null,
             Breaks = [.. breaks.Select(finding => Break(finding, zone))],
             Paragraphs =
             [

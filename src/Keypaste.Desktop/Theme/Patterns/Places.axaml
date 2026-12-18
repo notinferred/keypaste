@@ -60,11 +60,13 @@
       StackPanel.log-status       whether the history holds and how many records show, in its tone, its icon 8 before it
       Border.log-verdict          Check history's verdict, a boxed note over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
-      ListBox.log-rows            the rows, each a Border.log-row 34 high under a hairline; edited for a record the chain says was changed
+      ListBox.log-rows            the rows, each a Border.log-row 34 high under a hairline; edited for a record the chain says was changed,
+                                  its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
                                   TextBlock.log-text
       Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
       Border.log-detail           a chosen row's account under it
+      Border.tag                  a word on a row, danger for Edited
   -->
 
   <Style Selector="ListBox.line-rows > ListBoxItem.heading">
@@ -438,7 +440,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.log-verdict">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
@@ -462,8 +464,10 @@
   <Style Selector="Button.filter-menu > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <!-- The rows reach 12 past the page each side, so an edited row's tint can; every other row keeps to the page. -->
   <Style Selector="ListBox.log-rows">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogEditedMargin}" />
   </Style>
   <Style Selector="ListBox.log-rows > ListBoxItem">
     <Setter Property="Padding" Value="0" />
@@ -473,14 +477,42 @@
   </Style>
   <Style Selector="Border.log-row">
     <Setter Property="Height" Value="{DynamicResource KpLogRowHeight}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogEditedPad}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style Selector="Border.log-row.alone">
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <Style Selector="Border.log-row.edited">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogEditedMargin}" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Padding" Value="{DynamicResource KpLogEditedPad}" />
+  </Style>
+  <!-- A word on a row, Edited: the label size on its tone's tint, 20 high, its icon 4 before it. -->
+  <Style Selector="Border.tag">
+    <Setter Property="Height" Value="{DynamicResource KpTagHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTagPadding}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+  </Style>
+  <Style Selector="Border.tag.danger">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+  </Style>
+  <Style Selector="Border.tag > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpTagIconGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.tag > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+  </Style>
+  <Style Selector="Border.tag.danger > StackPanel > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.tag > StackPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
   </Style>
   <Style Selector="Grid.log-cells">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogCellGap}" />

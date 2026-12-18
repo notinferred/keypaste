@@ -468,15 +468,16 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
-  <!-- A place's tile and name in the item pane's header: the item header's 36 tile with its icon in the accent, and the name at the title size, 600, or the monospace, regular, for a machine name. -->
+  <!-- A place's tile and name in the item pane's header: the item header's 36 tile on the selection fill with its icon in the accent, as the kit's
+       .ico draws both, and the name at the title size, 600, or the monospace, regular, for a machine name. -->
   <Style Selector="Border.place-tile">
     <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
     <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="Border.place-tile ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <!-- Every place's header (Settings, Security, Agents): its name and the line under it 4 apart, that line 1.4 times its size as the design sets text,
        so the tables under the header start where the drawings put them. -->

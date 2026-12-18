@@ -2,13 +2,18 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -24,12 +29,6 @@ internal static partial class ScreenDrawing
     // What Security's drawings show beyond their samples, which the seeder can't give yet.
     private static readonly Dictionary<string, string> _beyondSecuritySample = new(StringComparer.Ordinal)
     {
-        ["A40-activity-log-checks--verified"] = "Check history's verdict comes from pressing it, which the sample doesn't record",
-        ["A40-activity-log-checks--edited"] = "a record changed outside keypaste isn't in the sample",
-        ["A40-activity-log-checks--edited-verdict"] = "a record changed outside keypaste isn't in the sample",
-        ["A40-activity-log-checks--filter-denied"] = "the filter chosen isn't in the sample, which draws its menus closed",
-        ["A40-activity-log-checks--filter-browser"] = "the filter chosen isn't in the sample, which draws its menus closed",
-        ["A40-activity-log-checks--filter-you"] = "the filter chosen isn't in the sample, which draws its menus closed",
     };
 
     // A drawn log row's sentence, and its result after the last " · ".
@@ -44,6 +43,11 @@ internal static partial class ScreenDrawing
         if (_beyondSecuritySample.TryGetValue(id, out var beyond))
         {
             return beyond;
+        }
+
+        if (sample.List?.Rows?.FirstOrDefault(row => row.Selected)?.Name == Keypaste.Desktop.Resources.Strings.SharedLinks)
+        {
+            return "its links come from the share server, which the sample doesn't give";
         }
 
         if (sample.List?.Kinds is { } scope)
@@ -106,6 +110,12 @@ internal static partial class ScreenDrawing
                 : DestinationKind.Recommendations);
             WindowInput.Drain();
             ShowStrip(shell, sample);
+
+            if (shell.Content is LogViewModel log)
+            {
+                ShowLog(log, sample);
+            }
+
             Settle(Task.Delay(200));
 
             Save(window, output, id);
@@ -119,6 +129,31 @@ internal static partial class ScreenDrawing
         }
     }
 
+    /// <summary>The log as the drawing has it: its menus' choices, by their words, and Check history's verdict once the log is read.</summary>
+    private static void ShowLog(LogViewModel log, DrawnSample sample)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+
+        while (log.IsReading && DateTime.UtcNow < until)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(10);
+        }
+
+        if (sample.LogFilters is [var who, _, var events])
+        {
+            log.Who = log.WhoChoices.Single(choice => choice.Label == who);
+            log.Event = log.EventChoices.Single(choice => choice.Label == events);
+        }
+
+        if (sample.Verdict)
+        {
+            log.VerifyCommand.Execute(null);
+        }
+
+        WindowInput.Drain();
+    }
+
     /// <summary>
     /// The records keypaste writes for each drawn row it records, oldest first: an agent's request for a value, used or refused, its browser's
     /// fill and listing, and a run. The person's own unlocking, locking, deleting and importing aren't records keypaste keeps, so those rows
@@ -126,24 +161,49 @@ internal static partial class ScreenDrawing
     /// </summary>
     private static void WriteLog(string home, string vault, IReadOnlyList<DrawnLogRow> rows)
     {
+        var path = KeypasteHome.AuditPath(home);
+        List<int> edited = [];
+        var written = 0;
+
         foreach (var row in rows.Reverse())
         {
-            if (LogRecord(row, vault) is not { } record)
+            if (LogRecord(row, vault, LoggedAt(row.When)) is not { } record)
             {
                 continue;
             }
 
-            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(LoggedAt(row.When)), out var log, out var error), error);
+            Assert.True(AuditLog.TryOpen(path, new ManualClock(LoggedAt(row.When)), out var log, out var error), error);
 
             using (log)
             {
                 Assert.True(log.TryAppend(record, out var failure), failure);
             }
+
+            if (row.Edited)
+            {
+                edited.Add(written);
+            }
+
+            written++;
+        }
+
+        // A row the drawing marks edited was changed in the file after keypaste wrote it, as another program would, so its chain breaks there.
+        if (edited.Count > 0)
+        {
+            var lines = File.ReadAllLines(path);
+            var records = lines.Select((line, at) => (line, at)).Where(pair => pair.line.Contains("\"reason\":\"drawn\"", StringComparison.Ordinal)).Select(pair => pair.at).ToList();
+
+            foreach (var at in edited.Select(index => records[index]))
+            {
+                lines[at] = lines[at].Replace("\"reason\":\"drawn\"", "\"reason\":\"drawn, then edited\"", StringComparison.Ordinal);
+            }
+
+            File.WriteAllLines(path, lines);
         }
     }
 
     // The record behind a drawn row, by its sentence's form, or null for a row keypaste keeps no record of.
-    private static AuditRecord? LogRecord(DrawnLogRow row, string vault)
+    private static AuditRecord? LogRecord(DrawnLogRow row, string vault, DateTimeOffset at)
     {
         var parts = _logRow.Match(row.What);
         var what = parts.Groups["what"].Value.Trim();
@@ -175,6 +235,34 @@ internal static partial class ScreenDrawing
         if (Regex.Match(what, @"^(?:Asked for|Was denied) (?<field>\S+)$") is { Success: true } asked)
         {
             return Asked(asked.Groups["field"].Value, "password", AuditDecision.Denied, result == "No answer" ? AuditMethod.TimedOut : AuditMethod.Prompt);
+        }
+
+        // The person's browser, named by its pairing: a login it filled, picked in the page, or the logins it listed by name.
+        if (Regex.Match(what, @"^Filled the login for (?<site>\S+)$") is { Success: true } filled)
+        {
+            var site = filled.Groups["site"].Value;
+            return RequestRecords.BrowserFill(BrowserIdentity.ChromeWebStore, row.Who, new EntryName(string.Empty, site), "https://" + site, AuditDecision.Granted, AuditMethod.Picked, "drawn", null, vault);
+        }
+
+        if (what == "Listed logins by name")
+        {
+            return RequestRecords.Browser(BrowserIdentity.ChromeWebStore, row.Who, BrowserAct.List, AuditDecision.Granted, AuditMethod.Automatic, "drawn", null, vault);
+        }
+
+        // A share the person made as a link, lasting as long as its result says.
+        if (Regex.Match(what, @"^Shared (?<item>\S+) as a link$") is { Success: true } shared && Regex.Match(result, @"^(?<hours>\d+) hours$") is { Success: true } lasting)
+        {
+            var info = new ShareInfo("drawn", shared.Groups["item"].Value, "password", null, at, at.AddHours(int.Parse(lasting.Groups["hours"].Value, CultureInfo.InvariantCulture)), 1, Passphrase: false, "https://api.keypaste.com");
+            return new AuditRecord
+            {
+                Tool = "share",
+                Client = new AuditClient("keypaste", null, "keypaste"),
+                Args = AuditArgs.ForCredentialRequest(info.What, "password", "drawn"),
+                Decision = AuditDecision.Granted,
+                Method = AuditMethod.ShareCreated,
+                Reason = ShareAuditReason.Created(info),
+                Vault = vault,
+            };
         }
 
         return null;
