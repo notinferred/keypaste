@@ -102,18 +102,22 @@ internal static class LabelledFields
             && (sameRow || sameLine);
     }
 
-    // Where a label stands: its own box, or for a field row's label, which hugs its words so its agent mark can follow them, its name column's
-    // width at its line, as the label filled the column before the mark came.
+    // Where a label stands: its own box, or for a field row's label, which hugs its words so its agent mark can follow them, the columns its
+    // line spans at its line, as the label filled them before the mark came: the name column, or with no value also the value's.
     private static Rect Extent(TextBlock label, Matrix placed, TopLevel window)
     {
         var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
 
         if (label is { Name: "Label", TemplatedParent: FieldRow row }
+            && label.GetVisualParent() is Control line
             && row.GetVisualDescendants().OfType<Grid>().FirstOrDefault(grid => grid.Name == "Columns") is { ColumnDefinitions.Count: > 0 } columns
             && columns.TransformToVisual(window) is { } grid)
         {
-            var column = new Rect(0, 0, columns.ColumnDefinitions[0].ActualWidth, columns.Bounds.Height).TransformToAABB(grid);
-            return new Rect(column.Left, bounds.Top, column.Width, bounds.Height);
+            var first = Grid.GetColumn(line);
+            var spanned = columns.ColumnDefinitions.Skip(first).Take(Grid.GetColumnSpan(line)).ToList();
+            var left = columns.ColumnDefinitions.Take(first).Sum(column => column.ActualWidth);
+            var cell = new Rect(left, 0, spanned.Sum(column => column.ActualWidth), columns.Bounds.Height).TransformToAABB(grid);
+            return new Rect(cell.Left, bounds.Top, cell.Width, bounds.Height);
         }
 
         return bounds;
