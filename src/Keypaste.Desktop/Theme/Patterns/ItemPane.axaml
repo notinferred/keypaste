@@ -198,15 +198,13 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
   </Style>
-  <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under; its dots spaced so the
-       twelve span what the design's dots at the row's own size do. -->
+  <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under, its dots spaced as
+       every mask's (KpLetterSpacingMask). -->
   <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingWords}" />
   </Style>
   <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingMono}" />
   </Style>
   <Style Selector=":is(TextBlock).value.placeholder">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -544,7 +542,6 @@
   <!-- A generated password's row: the masked value from the value column, its eye and Copy at the row's end, 2 apart. -->
   <Style Selector="ctl|RevealedValue.generated">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingWords}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.generated-actions">

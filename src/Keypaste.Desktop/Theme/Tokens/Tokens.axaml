@@ -143,11 +143,8 @@
   <x:Double x:Key="KpFontSizeLaterTag">10</x:Double>
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
-  <x:Double x:Key="KpLetterSpacingMask">1.5</x:Double>
-  <!-- A mask in an item's row stays at 14px, the floor for masked text, its dots set as far apart as the design's: a dot at 13px and 0.12em in
-       words, at 12.5px and 0.12em in the monospace. -->
-  <x:Double x:Key="KpMaskSpacingWords">1.0</x:Double>
-  <x:Double x:Key="KpMaskSpacingMono">0.6</x:Double>
+  <!-- A mask's dots at 14 px set 0.12em apart, as DESIGN's mask row draws every masked value. -->
+  <x:Double x:Key="KpLetterSpacingMask">1.68</x:Double>
   <!-- A plain value at the body size, -0.01em. -->
   <x:Double x:Key="KpLetterSpacingValue">-0.13</x:Double>
   <!-- A title at 20: words at -0.01em, a machine name in the monospace at -0.02em. -->
