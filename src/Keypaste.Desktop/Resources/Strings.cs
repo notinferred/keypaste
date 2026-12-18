@@ -880,6 +880,7 @@ public static class Strings
     public static string ReadTheLogAgain => Manager.GetString("ReadTheLogAgain", CultureInfo.CurrentUICulture)!;
     public static string ReadTheTerms => Manager.GetString("ReadTheTerms", CultureInfo.CurrentUICulture)!;
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
+    public static string RecentSearches => Manager.GetString("RecentSearches", CultureInfo.CurrentUICulture)!;
     public static string RecentUse => Manager.GetString("RecentUse", CultureInfo.CurrentUICulture)!;
     public static string RecentVaults => Manager.GetString("RecentVaults", CultureInfo.CurrentUICulture)!;
     public static string RecentlySeen => Manager.GetString("RecentlySeen", CultureInfo.CurrentUICulture)!;
@@ -989,6 +990,7 @@ public static class Strings
     public static string SaveWhatsOpenHere => Manager.GetString("SaveWhatsOpenHere", CultureInfo.CurrentUICulture)!;
     public static string Saved => Manager.GetString("Saved", CultureInfo.CurrentUICulture)!;
     public static string SavedIn => Manager.GetString("SavedIn", CultureInfo.CurrentUICulture)!;
+    public static string SavedInTheVaultFile => Manager.GetString("SavedInTheVaultFile", CultureInfo.CurrentUICulture)!;
     public static string SavedLoginsThatMatchThisSite => Manager.GetString("SavedLoginsThatMatchThisSite", CultureInfo.CurrentUICulture)!;
     public static string SavedOneVariableInValue => Manager.GetString("SavedOneVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedRulesValue => Manager.GetString("SavedRulesValue", CultureInfo.CurrentUICulture)!;
@@ -1000,6 +1002,7 @@ public static class Strings
     public static string SealedWhenYouUnlockValue => Manager.GetString("SealedWhenYouUnlockValue", CultureInfo.CurrentUICulture)!;
     public static string Search => Manager.GetString("Search", CultureInfo.CurrentUICulture)!;
     public static string SearchFinds => Manager.GetString("SearchFinds", CultureInfo.CurrentUICulture)!;
+    public static string SearchForValue => Manager.GetString("SearchForValue", CultureInfo.CurrentUICulture)!;
     public static string SearchFromAnyApp => Manager.GetString("SearchFromAnyApp", CultureInfo.CurrentUICulture)!;
     public static string SearchFromAnyAppHelp => Manager.GetString("SearchFromAnyAppHelp", CultureInfo.CurrentUICulture)!;
     public static string SearchIn => Manager.GetString("SearchIn", CultureInfo.CurrentUICulture)!;

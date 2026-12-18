@@ -39,14 +39,14 @@ internal sealed partial class EntriesViewModel
         _ => true,
     };
 
-    /// <summary>Search results' two sections: its best few, then the rest.</summary>
+    /// <summary>Search results' two sections, its best few then the rest, or while there are no more than the few, one list under no heading (app 7).</summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> ResultSections()
     {
         List<EntryRow> ranked = [.. SearchBarViewModel.Ranked(Rows)];
 
         if (ranked.Count <= TopResultCount)
         {
-            return [("search:all", Strings.AllResults, Rows)];
+            return [("search:all", string.Empty, Rows)];
         }
 
         List<EntryRow> top = [.. ranked.Take(TopResultCount)];

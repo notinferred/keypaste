@@ -502,4 +502,51 @@
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
   <x:Double x:Key="KpSiteMonogramSize">30</x:Double>
+  <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
+       The field is search-width, 28 high, 10 in at each side, drawn 4 inside its control for the focus ring's room; its scope pill is 20 high on the control fill. -->
+  <Thickness x:Key="KpSearchRingRoom">4</Thickness>
+  <x:Double x:Key="KpSearchBarHeight">36</x:Double>
+  <x:Double x:Key="KpSearchFieldHeight">28</x:Double>
+  <Thickness x:Key="KpSearchRestPadding">10,0</Thickness>
+  <!-- The end buttons' 24 px targets reach 5 past their 14 px icons, so the last icon ends the field's 10 from its edge. -->
+  <Thickness x:Key="KpSearchInsidePadding">10,0,5,0</Thickness>
+  <Thickness x:Key="KpSearchPartGap">0,0,8,0</Thickness>
+  <x:Double x:Key="KpSearchEndSize">24</x:Double>
+  <x:Double x:Key="KpSearchScopeHeight">20</x:Double>
+  <Thickness x:Key="KpSearchScopePadding">7,0</Thickness>
+  <x:Double x:Key="KpSearchScopeSpacing">4</x:Double>
+  <x:Double x:Key="KpSearchScopeChevronSize">11</x:Double>
+  <!-- The menu and the filter hang 4 under the field, with the shadow's room under them. -->
+  <Thickness x:Key="KpSearchMenuMargin">0,4,0,24</Thickness>
+  <x:Double x:Key="KpSearchMenuMaxHeight">560</x:Double>
+  <!-- A menu row: 10 in, its icon 9 from its words, its end 18 after them; two lines 5 in from top and bottom, the second 1 under the first.
+       A heading 6 over and 4 under its words; a line between groups 5 over and under, 4 in. -->
+  <Thickness x:Key="KpMenuRowPadding">10,0</Thickness>
+  <Thickness x:Key="KpMenuRowTwoPadding">10,5</Thickness>
+  <x:Double x:Key="KpMenuRowSpacing">9</x:Double>
+  <Thickness x:Key="KpMenuRowEndMargin">18,0,0,0</Thickness>
+  <Thickness x:Key="KpMenuRowSecondMargin">0,1,0,0</Thickness>
+  <Thickness x:Key="KpMenuHeadingPadding">10,6,10,4</Thickness>
+  <Thickness x:Key="KpMenuSeparatorMargin">4,5</Thickness>
+  <!-- The filter: 16 in, 10 over and 12 under; a 110 label column and 36 rows, each field 30 high; Add more options 34 high; its foot a
+       line 10 under the rows and its buttons 10 under that. -->
+  <Thickness x:Key="KpSearchFilterPadding">16,10,16,12</Thickness>
+  <x:Double x:Key="KpSearchFilterLabelWidth">110</x:Double>
+  <x:Double x:Key="KpSearchFilterRowHeight">36</x:Double>
+  <x:Double x:Key="KpSearchFilterFieldHeight">30</x:Double>
+  <x:Double x:Key="KpSearchFilterMoreHeight">34</x:Double>
+  <Thickness x:Key="KpSearchFilterFootMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpSearchFilterFootPadding">0,10,0,2</Thickness>
+  <x:Double x:Key="KpSearchFilterFootSpacing">8</x:Double>
+  <!-- The saved search editor: its help 8 under the name; Condition and Value 18 under that, a 180 rule column, the value's and a 24 one for
+       the ×, 14 apart; a condition 36 high, its controls 30; Add condition 32 high, the count 6 under it. -->
+  <Thickness x:Key="KpSavedSearchHelpMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpSavedSearchHeadsMargin">0,18,0,0</Thickness>
+  <x:Double x:Key="KpSavedSearchColumnSpacing">14</x:Double>
+  <x:Double x:Key="KpSavedSearchRuleWidth">180</x:Double>
+  <x:Double x:Key="KpSavedSearchRemoveWidth">24</x:Double>
+  <x:Double x:Key="KpSavedSearchRowHeight">36</x:Double>
+  <x:Double x:Key="KpSavedSearchAddHeight">32</x:Double>
+  <Thickness x:Key="KpSavedSearchCountMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpSavedSearchFootMargin">0,20,0,0</Thickness>
 </ResourceDictionary>

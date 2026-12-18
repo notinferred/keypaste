@@ -5,7 +5,7 @@ using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.ViewModels.Search;
 
-/// <summary>One suggestion under the search bar: its icon or tile, its words with what matched bold, its second line, and a trailing action.</summary>
+/// <summary>One row of the menu under the search bar: its icon, its words with what matched in the accent, its second line, what sits at its end and a trailing action.</summary>
 internal sealed partial class SearchSuggestion : ObservableObject
 {
     /// <summary>Whether the search shortcut began the search, so Return copies rather than opens.</summary>
@@ -28,19 +28,19 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>What it says; an item's title, a folder's or tag's name, a query.</summary>
     internal string Text { get; }
 
-    /// <summary>Where what was typed lies in <see cref="Text"/>, drawn bold.</summary>
+    /// <summary>Where what was typed lies in <see cref="Text"/>, drawn in the accent.</summary>
     internal IReadOnlyList<TextSpan> TextMarks { get; init; } = [];
 
     /// <summary>Its second line: why an item matched, or the term a folder, tag or website writes; empty for a query.</summary>
     internal string Detail { get; }
 
-    /// <summary>Where what was typed lies in <see cref="Detail"/>, drawn bold.</summary>
+    /// <summary>Where what was typed lies in <see cref="Detail"/>, drawn in the accent.</summary>
     internal IReadOnlyList<TextSpan> DetailMarks { get; init; } = [];
 
-    /// <summary>Whether it takes two lines, its second the detail, so its row is 48 tall rather than 32.</summary>
+    /// <summary>Whether it takes two lines, its second the detail.</summary>
     internal bool HasDetail => Detail.Length > 0;
 
-    /// <summary>What sits at its end: an item's folder or vault.</summary>
+    /// <summary>What sits at its end: an item's place, a saved search's count.</summary>
     internal string Trail { get; }
 
     internal EntryRow? Item { get; }
@@ -48,25 +48,30 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>The sidebar's row a folder or smart group suggestion opens.</summary>
     internal object? Place { get; }
 
-    internal bool HasTile => Item is not null;
+    /// <summary>Whether a line parts it from the rows above, as it begins a group of the menu.</summary>
+    internal bool StartsGroup { get; set; }
 
+    /// <summary>Whether its words are a machine name, such as a project's variables, drawn in the monospace as Items' list draws them.</summary>
+    internal bool IsMono => Item?.IsMachineName == true;
+
+    /// <summary>The icon at its start: an item's kind, or what the row is.</summary>
     internal string Icon => Kind switch
     {
+        SuggestionKind.Item => Item!.Icon,
         SuggestionKind.Recent => "clock",
         SuggestionKind.Folder => "folder",
         SuggestionKind.SmartGroup => "folder-search",
-        SuggestionKind.Tag => "tag",
+        SuggestionKind.Tag => "hash",
         SuggestionKind.Website => "globe",
         SuggestionKind.SaveSearch => "plus",
         _ => "search",
     };
 
-    /// <summary>A recent search can be forgotten and an item's password copied, by a button at the row's end.</summary>
-    internal bool HasAction => Kind is SuggestionKind.Recent or SuggestionKind.Item;
+    /// <summary>A recent search can be forgotten by a button at the row's end, shown while the row is pointed at or chosen.</summary>
+    internal bool HasAction => Kind is SuggestionKind.Recent;
 
-    internal string ActionIcon => Kind == SuggestionKind.Recent ? "x" : "key";
-
-    internal string ActionLabel => Kind == SuggestionKind.Recent ? Strings.RemoveFromRecentSearches
+    /// <summary>What the row's tooltip says: how an item is copied or opened from the keyboard; nothing for other rows.</summary>
+    internal string? KeysHint => Kind != SuggestionKind.Item ? null
         : _handsBack ? UseText.CopyWithKeys(ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
         : UseText.CopyOrOpenWithKeys(ShortcutText.Chord(ReturnKey), ReturnKey);
 

@@ -408,7 +408,7 @@ internal sealed partial class SearchBarView : UserControl
             case Key.Enter when e.KeyModifiers == KeyModifiers.None:
                 e.Handled = true;
 
-                if (!bar.IsDropdownOpen && bar.GoClears && Items() is { } shown)
+                if (!bar.IsDropdownOpen && bar.ShowsWhatIsTyped && Items() is { } shown)
                 {
                     shown.ChooseFromSearch(Key.Enter, KeyModifiers.None);
                     return;
