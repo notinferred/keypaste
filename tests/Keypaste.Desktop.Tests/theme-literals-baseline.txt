@@ -192,13 +192,6 @@ SaveValueWindow.axaml RowSpacing 1
 SaveValueWindow.axaml Size 4
 SaveValueWindow.axaml Spacing 9
 SaveValueWindow.axaml Width 1
-Security/RecommendationsView.axaml ColumnSpacing 9
-Security/RecommendationsView.axaml ItemSpacing 1
-Security/RecommendationsView.axaml Margin 1
-Security/RecommendationsView.axaml MaxWidth 1
-Security/RecommendationsView.axaml MinWidth 2
-Security/RecommendationsView.axaml Size 9
-Security/RecommendationsView.axaml Spacing 31
 SetApprovalWindow.axaml ColumnSpacing 2
 SetApprovalWindow.axaml Height 1
 SetApprovalWindow.axaml Margin 1

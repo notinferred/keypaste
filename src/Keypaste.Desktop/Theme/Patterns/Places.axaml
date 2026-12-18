@@ -35,6 +35,16 @@
       Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
       ComboBox.rule-choice        a new rule's menus, at least the name column's width
       Border.remembered           an answer kept for an agent, a hairline over each after the first
+    Findings (210):
+      StackPanel.findings-page    the findings' column, 36 from the pane's end; under when it sits under another vault's
+      StackPanel.finding-groups   a kind of finding's groups, 20 apart
+      StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
+      Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
+      ctl:Monogram.finding-mono   its item's monogram, 30 square
+      ItemsControl.finding-keys   the keys a finding names, under it, 32 in
+      ComboBox.finding-stage, finding-vault   the stage a key moves to, at least 200 wide; the vault the page shows, at least 140
+      ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
+      StackPanel.flyout-stack     a flyout's paragraphs, 8 apart and 320 wide at most
     Shared links (202):
       Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
       Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
@@ -258,6 +268,63 @@
   <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="StackPanel.findings-page">
+    <Setter Property="Margin" Value="{DynamicResource KpLogPagePad}" />
+  </Style>
+  <Style Selector="StackPanel.findings-page.under">
+    <Setter Property="Margin" Value="{DynamicResource KpFindingsUnderMargin}" />
+  </Style>
+  <Style Selector="StackPanel.finding-groups">
+    <Setter Property="Spacing" Value="{DynamicResource KpFindingGroupsGap}" />
+  </Style>
+  <Style Selector="StackPanel.finding-stack">
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.finding-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.finding-lines">
+    <Setter Property="Spacing" Value="{DynamicResource KpShareLinesGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.finding-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.finding-row.tight">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="ctl|Monogram.finding-mono">
+    <Setter Property="Size" Value="{DynamicResource KpFindingMonogramSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ItemsControl.finding-keys">
+    <Setter Property="Margin" Value="{DynamicResource KpFindingKeysIndent}" />
+  </Style>
+  <Style Selector="ComboBox.finding-stage">
+    <Setter Property="MinWidth" Value="{DynamicResource KpFindingStageWidth}" />
+  </Style>
+  <Style Selector="ComboBox.finding-vault">
+    <Setter Property="MinWidth" Value="{DynamicResource KpFindingVaultWidth}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide Button.on-point">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide:pointerover Button.on-point, ctl|FieldRow.wide:focus-within Button.on-point">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="StackPanel.flyout-stack">
+    <Setter Property="MaxWidth" Value="{DynamicResource KpFlyoutTextWidth}" />
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
   </Style>
   <Style Selector="Border.share-row">
     <Setter Property="Background" Value="Transparent" />

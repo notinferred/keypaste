@@ -594,6 +594,14 @@
   <Thickness x:Key="KpRuleRowMargin">14,0</Thickness>
   <x:Double x:Key="KpRuleRowHeight">40</x:Double>
   <Thickness x:Key="KpRememberedPad">16,8</Thickness>
+  <!-- Findings: kinds of finding 20 apart, the page 12 down under another vault's; an item's monogram 30 square; a finding's keys 32 in;
+       a stage's menu at least 200 wide, the vault's at least 140. -->
+  <Thickness x:Key="KpFindingsUnderMargin">0,12,0,0</Thickness>
+  <x:Double x:Key="KpFindingGroupsGap">20</x:Double>
+  <x:Double x:Key="KpFindingMonogramSize">30</x:Double>
+  <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
+  <x:Double x:Key="KpFindingStageWidth">200</x:Double>
+  <x:Double x:Key="KpFindingVaultWidth">140</x:Double>
   <!-- Shared links: a link's row 52 high at least, 14 in and 8 down, its lines 2 apart; a line beside a table 14 in. -->
   <Thickness x:Key="KpShareRowPad">14,8</Thickness>
   <x:Double x:Key="KpShareRowHeight">52</x:Double>
