@@ -587,7 +587,7 @@ field_hash() {
 listed() {
   local all
   all="$(printf '%s\n' "$PASSWORD" | "$KP" ls --flat --vault "${2:-$VAULT_NATIVE}" 2> /dev/null | tr -d "$CR")" || { echo unread; return; }
-  if printf '%s\n' "$all" | grep -vi 'recycle' | grep -qE "(^|/)$1\$"; then echo true; else echo false; fi
+  if printf '%s\n' "$all" | grep -vi 'recycle' | grep -E "(^|/)$1\$" > /dev/null; then echo true; else echo false; fi
 }
 
 opens_with() {
@@ -602,7 +602,7 @@ opens_with() {
 notes_hold_line() {
   local notes
   notes="$(kx show "$VAULT" "$ENTRY_NOTES" -a Notes 2>&1)" || { echo "unread: $notes"; return; }
-  if printf '%s' "$notes" | grep -qF "$NOTE_KEY="; then echo true; else echo false; fi
+  if printf '%s' "$notes" | grep -F "$NOTE_KEY=" > /dev/null; then echo true; else echo false; fi
 }
 
 # What the CLI reads in a vault file: the field, whether the scratch item is listed, and the moved note key.
@@ -660,7 +660,7 @@ keepassxc_create() {
   # Until Git Bash's fork has started KeePassXC, the process's Windows pid is the fork's.
   for _ in $(seq 1 120); do
     KPXC_PID="$(cat "/proc/$pid/winpid" 2> /dev/null || true)"
-    tasklist //FI "PID eq ${KPXC_PID:-0}" //FO CSV //NH 2> /dev/null | grep -qi '"KeePassXC.exe"' && break
+    tasklist //FI "PID eq ${KPXC_PID:-0}" //FO CSV //NH 2> /dev/null | grep -i '"KeePassXC.exe"' > /dev/null && break
     sleep 0.25
   done
   DRIVE_TREE_DIR="$(native "$OUT")"
@@ -900,7 +900,7 @@ mac_kpxc_choose() {
 mac_kpxc_listed() {
   local i
   for i in $(seq 1 10); do
-    if mac_kpxc "$1" windows 2> /dev/null | grep -q '^$'; then return 0; fi
+    if mac_kpxc "$1" windows 2> /dev/null | grep '^$' > /dev/null; then return 0; fi
     sleep 0.5
   done
   return 1
@@ -931,7 +931,7 @@ mac_keepassxc_kdf() {
   mac_kpxc "$pid" invoke OK || return 1
   # KeePassXC saves after every change unless told otherwise; Save Database is asked for once when it has not.
   for i in $(seq 1 60); do
-    if kx db-info "$VAULT" 2> /dev/null | grep -q 'KDF: Argon2d'; then
+    if kx db-info "$VAULT" 2> /dev/null | grep 'KDF: Argon2d' > /dev/null; then
       echo "KeePassXC's Database Security set $KPXC_ARGON2D and saved $VAULT_NAME: $(kx db-info "$VAULT" 2>&1 | grep 'KDF')"
       return 0
     fi
