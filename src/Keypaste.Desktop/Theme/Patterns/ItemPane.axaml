@@ -63,6 +63,11 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A link in a note keeps its 20 high target, reaching into the note's padding, so the note is its line's height as drawn. -->
+  <Style Selector="Border.note Grid.note-line Button.link">
+    <Setter Property="Margin" Value="{DynamicResource KpNoteLinkOutset}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Border.note Grid.note-line ctl|KpIcon">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>

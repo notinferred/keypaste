@@ -212,9 +212,10 @@ internal static partial class ScreenDrawing
                 using var read = session.Read();
                 var open = OpenRow(sample);
                 var folder = sample.Table("Location")?.Split(" › ", 2) is ["Folders", var named] ? named : string.Empty;
-                foreach (var uuid in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder).Select(entry => entry.Uuid).OfType<string>())
+                foreach (var entry in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder && entry.Uuid is not null))
                 {
-                    session.NotePersonChanged(uuid, _sampleNow - Ago(sample.Table("Changed")));
+                    // The person's change is the item's last, as the vault stamped it.
+                    session.NotePersonChanged(entry.Uuid!, read.Vault.ReadTimes(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid })?.Modified);
                 }
             }
 

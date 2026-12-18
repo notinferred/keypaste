@@ -59,9 +59,10 @@ CELL = 8
 CELL_PIXELS = 4
 # Ink is a pixel this far from its region's background in its largest channel; a region differs only in text weight when
 # each picture's ink lies within INK_REACH pixels of the other's, its outline within OUTLINE pixels, its colour within the
-# tolerance, and at most STRAY of either picture's ink is unmatched.
+# tolerance, and at most STRAY of either picture's ink is unmatched. Both reaches are the gate's 2 px, since glyph advances
+# rounded another way drift a line of text that far without it being drawn elsewhere.
 INK = 48
-INK_REACH = 1
+INK_REACH = 2
 OUTLINE = 2
 STRAY = 0.03
 # A region is an offset when some shift of at most SHIFT pixels, in steps of SHIFT_STEP, brings the pixels within OFFSET_REACH
