@@ -215,11 +215,11 @@ public sealed partial class AccessibleDriveTests
 
             if (parent.IsKeyboardFocusable())
             {
-                break;
+                throw new Xunit.Sdk.XunitException($"no field after '{label}' in its row");
             }
         }
 
-        throw new Xunit.Sdk.XunitException($"no field after '{label}'");
+        throw new Xunit.Sdk.XunitException($"'{label}' is in no row that takes the keyboard, so what follows it is no field of its own");
     }
 
     /// <summary>The row a field's label names: the nearest element around the label that takes the keyboard, as a screen reader's user tabs to it.</summary>

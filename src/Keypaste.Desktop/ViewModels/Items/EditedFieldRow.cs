@@ -331,8 +331,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>
     /// The <c>KEY=value</c> lines pasted into this new field while it has no name, each to become a field of its own with Add N fields, or the
-    /// whole paste kept as one value; empty while the field holds no such paste (founder, 2026-12-17: "add field should recognize when envs are
-    /// just pasted").
+    /// whole paste kept as one value; empty while the field holds no such paste.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersPastedLines), nameof(PastedSummary), nameof(AddPastedLabel), nameof(TakesPaste))]

@@ -628,7 +628,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>
     /// Copies the item's variables as <c>.env</c> text, each field a <c>KEY=value</c> line in the order shown, through the clipboard that clears
-    /// itself, as copying each value would; a field no <c>.env</c> holds, such as a passkey or a reference, is left out.
+    /// itself, as copying each value would, and counted as one use of the item; a field no <c>.env</c> holds, a one-time code, a passkey, a
+    /// private key, a certificate, a checkbox or a reference, is left out. An empty variable is written <c>KEY=</c>, as the item holds it and a
+    /// <c>.env</c> reads it; a value that can't be read stops the copy and says why, so nothing partial reaches the clipboard.
     /// </summary>
     [RelayCommand]
     private async Task CopyAsDotEnvAsync()
@@ -637,7 +639,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         foreach (var row in Shown.Where(row => row.Copies && row.Type != FieldType.OneTimeCode))
         {
-            if (ReadFilledField(row) is not { } value)
+            var stored = ReadField(row.Name);
+
+            if (stored is null)
+            {
+                Report($"{row.DisplayName} could not be read. The vault may have locked: unlock it, then try again.");
+                return;
+            }
+
+            if (stored.Length == 0)
+            {
+                variables.Add(new EnvVariable(row.Name, string.Empty));
+                continue;
+            }
+
+            if (Filled(vault => vault.FillPlaceholders(Name, stored), row.DisplayName, "copied") is not { } value)
             {
                 return;
             }
