@@ -63,6 +63,15 @@ public sealed partial class LanguageAndRegionTests
         Assert.DoesNotContain("2026", Under("ar-SA", () => PersonTime.Moment(_at)), StringComparison.Ordinal);
     }
 
+    /// <summary>Details' Created writes a day in the person's own order, its month abbreviated; with no culture, as the design writes it.</summary>
+    [Fact]
+    public void A_day_follows_the_culture_and_the_design_with_none()
+    {
+        Assert.Equal("5 Nov 2026", PersonTime.DayMonthYear(_at), StringComparer.Ordinal);
+        Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
+        Assert.Equal("Nov 5, 2026", Under("en-US", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
+    }
+
     [Theory]
     [InlineData("ar-SA", 1900, 4, 29)]
     [InlineData("ar-SA", 2077, 11, 17)]
