@@ -1004,11 +1004,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             if (query.Length == 0)
             {
-                rows.Add(IsSearching ? row with { IsResult = true } : row);
+                rows.Add(row);
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks, IsResult = true });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks });
             }
         }
 

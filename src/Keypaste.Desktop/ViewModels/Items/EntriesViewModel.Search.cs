@@ -8,9 +8,6 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>Items' list as the search bar fills it: Search results, Top results then All results, within the bar's scope.</summary>
 internal sealed partial class EntriesViewModel
 {
-    /// <summary>How many of a search's best matches Top results holds; All results holds the rest, so no item is listed twice.</summary>
-    internal const int TopResultCount = 3;
-
     private SearchScope _scope = SearchScope.ThisFolder;
 
     /// <summary>Where a search looks: the place in view, the vault in view or every vault listed.</summary>
@@ -39,17 +36,20 @@ internal sealed partial class EntriesViewModel
         _ => true,
     };
 
-    /// <summary>Search results' two sections, its best few then the rest, or while there are no more than the few, one list under no heading (app 7).</summary>
+    /// <summary>
+    /// Search results' sections: Top results, the items whose title is the whole of what was searched for, then All results, the rest; while
+    /// no title is, or every one is, one list under no heading (app 7; app additions A13).
+    /// </summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> ResultSections()
     {
-        List<EntryRow> ranked = [.. SearchBarViewModel.Ranked(Rows)];
+        var words = string.Join(' ', SearchQuery.Read(Search).Words);
+        List<EntryRow> top = [.. SearchBarViewModel.Ranked(Rows.Where(row => words.Length > 0 && string.Equals(row.DisplayTitle, words, StringComparison.OrdinalIgnoreCase)))];
 
-        if (ranked.Count <= TopResultCount)
+        if (top.Count == 0 || top.Count == Rows.Count)
         {
             return [("search:all", string.Empty, Rows)];
         }
 
-        List<EntryRow> top = [.. ranked.Take(TopResultCount)];
         return
         [
             ("search:top", Strings.TopResults, top),

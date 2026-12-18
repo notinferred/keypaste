@@ -30,12 +30,19 @@ internal static class ShownText
             return;
         }
 
+        // A line built of runs, as a search's marks split it, is each run as it paints it, as a drawing writes each span apart.
+        if (visual is TextBlock { Text: null, Inlines: { Count: > 0 } inlines })
+        {
+            runs.AddRange(inlines.OfType<Avalonia.Controls.Documents.Run>().Select(inline => inline.Text?.Trim()).OfType<string>().Where(text => text.Length > 0));
+        }
+
         var run = visual switch
         {
             MaskedInput input => new string('•', input.MaskedLength),
             RevealedValue { IsRevealed: false } value => value.Rendered,
             RevealedValue => null,
-            TextBlock block => block.Text ?? string.Concat(block.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Select(inline => inline.Text) ?? []),
+            TextBlock { Text: null } => null,
+            TextBlock block => block.Text,
             TextPresenter { PasswordChar: not '\0' } presenter => new string(presenter.PasswordChar, presenter.Text?.Length ?? 0),
             TextPresenter presenter => presenter.Text,
             _ => null,

@@ -14,8 +14,12 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Fields">The open item's fields, in order.</param>
 /// <param name="Tables">The open item's Details rows, each "name | value".</param>
 /// <param name="Menus">Each open menu's lines.</param>
-/// <param name="Search">What the search field holds as typed.</param>
+/// <param name="Search">What the search field holds.</param>
 /// <param name="Strip">The access strip's sentence.</param>
+/// <param name="SearchFocus">Whether the search field holds the keyboard.</param>
+/// <param name="Scope">The search's scope pill, where the drawing shows one.</param>
+/// <param name="Filter">The search filter's rows by their labels, while it is open.</param>
+/// <param name="Sheet">The sheet open over the window.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -25,7 +29,11 @@ internal sealed record DrawnSample(
     IReadOnlyList<string>? Tables,
     IReadOnlyList<IReadOnlyList<string>>? Menus,
     string? Search,
-    string? Strip)
+    string? Strip,
+    bool SearchFocus = false,
+    string? Scope = null,
+    IReadOnlyList<string>? Filter = null,
+    DrawnSheet? Sheet = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -47,6 +55,9 @@ internal sealed record DrawnSample(
     internal string? Table(string name) =>
         Tables?.Select(row => row.Split(" | ", 2)).FirstOrDefault(row => row.Length == 2 && row[0] == name)?[1];
 }
+
+/// <summary>A sheet over the window: its title, its Name field, and a saved search's conditions, each its rule and value as drawn.</summary>
+internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);

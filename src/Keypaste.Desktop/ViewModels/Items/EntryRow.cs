@@ -175,12 +175,8 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The vault's title, muted on the row where the list holds several vaults' items; otherwise empty.</summary>
     internal string VaultName { get; init; } = string.Empty;
 
-    /// <summary>Whether the row is one of a search's results, which names its folder.</summary>
-    internal bool IsResult { get; init; }
-
-    /// <summary>Where the item is, in its badge: a result's folder, and its vault where the list holds several vaults' items.</summary>
-    internal string Trail =>
-        string.Join(" · ", new[] { IsResult && VaultFolders.IsFolder(GroupPath) ? VaultFolders.NameOf(GroupPath) : string.Empty, VaultName }.Where(part => part.Length > 0));
+    /// <summary>Its vault, at the row's end where the list holds several vaults' items, a search's results included (A13); otherwise empty.</summary>
+    internal string Trail => VaultName;
 
     internal bool HasTrail => Trail.Length > 0;
 

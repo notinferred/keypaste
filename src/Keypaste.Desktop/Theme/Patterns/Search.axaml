@@ -12,7 +12,7 @@
                                brought it there, searching while it holds text or shows a search
       Border.search-ring       the focus ring, shown only for focus reached by Tab
       Panel.search-pill        the field, search-width less the ring's room
-      Border.search-line       edit-line under the whole field while focused or searching; no box or glow
+      Border.search-line       edit-line under the whole field while it holds the keyboard; no box or glow
       Grid.search-rest         at rest: the icon, "Search 341 items" and the shortcut, in dim
       Grid.search-inside       in use: the icon, the scope pill, the text and the end buttons
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
@@ -40,7 +40,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BoxShadow" Value="none" />
   </Style>
-  <Style Selector="Panel.search-bar.focused Border.search-line, Panel.search-bar.searching Border.search-line">
+  <Style Selector="Panel.search-bar.focused Border.search-line">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="Border.search-ring">

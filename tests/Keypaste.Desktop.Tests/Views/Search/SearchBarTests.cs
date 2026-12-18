@@ -98,7 +98,7 @@ public sealed class SearchBarTests
 
     /// <summary>
     /// The title bar's search: 360 wide at the window's centre, no fill and no box; at rest the icon, "Search 4 items" and the shortcut; holding the
-    /// keyboard or showing a search, the accent's edit line under it and nothing else.
+    /// keyboard, the accent's edit line under it and nothing else.
     /// </summary>
     [Fact]
     public Task At_rest_the_field_is_360_wide_at_the_windows_centre_with_the_count_and_the_shortcut_and_no_box() => HeadlessSession.On(() =>
@@ -134,18 +134,18 @@ public sealed class SearchBarTests
         Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
         Assert.Equal(0, shell.Named<Border>("Ring").Opacity);
 
-        // The edit line stays while a search shows, after the field lets go, with the ×; no line says what Esc does.
+        // Once the field lets go of a search it shows, the edit line goes and the × stays (A13's results); no line says what Esc does.
         shell.Shell.SearchBar.Run("wor");
         shell.Window.FocusManager!.Focus(null);
         RenderedShell.Drain();
-        Assert.True(EditLine(box), "no edit line under the field");
+        Assert.False(EditLine(box), "the edit line stayed once the field let go");
         Assert.DoesNotContain("focused", shell.Named<Panel>("Bar").Classes);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "Esc clears");
         Assert.True(shell.Named<Button>("Go").IsEffectivelyVisible);
 
         shell.Shell.SearchBar.Clear();
         RenderedShell.Drain();
-        Assert.False(EditLine(box), "the edit line stayed with nothing searched");
+        Assert.False(EditLine(box), "an edit line with nothing searched");
     });
 
     /// <summary>Clear search in an empty list's place leaves with that list, so the keyboard goes to the list it brings back rather than to nothing.</summary>
@@ -758,40 +758,44 @@ public sealed class SearchBarTests
     });
 
     [Fact]
-    public Task A_search_lists_Top_results_then_All_results_marked_in_accent_text_and_Save_search_makes_a_smart_group() => HeadlessSession.On(() =>
+    public Task A_search_lists_exact_titles_as_Top_results_then_All_results_marked_in_accent_text_and_Save_search_makes_a_smart_group() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-bar-results-", Seed);
+        using var shell = new RenderedShell("keypaste-bar-results-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "work", Username = "dan", Password = "k-secret" });
+        });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
 
-        bar.Run("w");
+        // Top results holds the items titled as the whole search, then All results the rest (A13's search across vaults).
+        bar.Run("work");
         RenderedShell.Drain();
 
         Assert.Equal("Results", shell.Named<TextBlock>("ListTitle").Text);
         var sections = entries.ListedRows.OfType<ListSection>().ToList();
         Assert.Equal(["Top results", "All results"], sections.Select(section => section.Title));
-        Assert.Equal(EntriesViewModel.TopResultCount, sections[0].Count);
+        Assert.Equal(["work"], entries.ListedRows.OfType<EntryRow>().Take(sections[0].Count).Select(row => row.Title));
         Assert.Equal(entries.Rows.Count, sections.Sum(section => section.Count));
         Assert.Equal(entries.Rows.Count, entries.ListedRows.OfType<EntryRow>().Distinct().Count());
 
-        // A search finding no more than Top results holds lists them under no heading, as app 7 draws three results.
-        bar.Run("gitlab");
-        RenderedShell.Drain();
-        Assert.Empty(entries.ListedRows.OfType<ListSection>());
+        // A search no title is the whole of lists its results under no heading, as app 7 and A13 draw them.
         bar.Run("w");
         RenderedShell.Drain();
+        Assert.True(entries.Rows.Count > 3);
+        Assert.Empty(entries.ListedRows.OfType<ListSection>());
 
         // The match is drawn in accent text with no ground, as the design marks it, and a screen reader hears the line unmarked.
         var marked = shell.Window.GetVisualDescendants().OfType<MatchText>().First(text => text.Whole == "workday");
         var run = Assert.IsType<Avalonia.Controls.Documents.Run>(marked.Inlines![1]);
-        Assert.Equal(MatchText.Pad + "w" + MatchText.Pad, run.Text);
+        Assert.Equal("w", run.Text);
         Assert.Equal(Avalonia.Media.Colors.Transparent, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Background).Color);
         Assert.Equal(Avalonia.Media.Color.Parse("#8fb8ff"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Foreground).Color);
         Assert.Equal("workday", marked.ToString());
 
-        // Each result names its folder in an outlined badge.
-        Assert.All(entries.Rows.Where(row => row.GroupPath == "Work"), row => Assert.Equal("Work", row.Trail));
-        Assert.Contains(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible && badge.BorderThickness == new Thickness(1));
+        // With one vault listed, a result's row ends in nothing: no folder badge, as A13 draws results (its vault shows only across vaults).
+        Assert.All(entries.Rows, row => Assert.Equal(string.Empty, row.Trail));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible);
 
         // The search field's menu offers Save this search while the search is in effect; it opens the saved search editor holding the
         // search, named for what it asks (A15), and Save keeps it.
@@ -991,7 +995,7 @@ public sealed class SearchBarTests
         var row = Assert.Single(entries.Rows);
         Assert.Equal([new TextSpan(0, 4), new TextSpan(5, 3)], row.TitleMarks);
         var marked = shell.Window.GetVisualDescendants().OfType<MatchText>().First(text => text.Whole == "work vpn");
-        Assert.Equal(2, marked.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Count(run => run.Text!.StartsWith(MatchText.Pad, StringComparison.Ordinal)));
+        Assert.Equal(["work", "vpn"], marked.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Where(run => run.IsSet(Avalonia.Controls.Documents.TextElement.ForegroundProperty)).Select(run => run.Text));
     });
 
     [Fact]
