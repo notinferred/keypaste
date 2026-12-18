@@ -488,15 +488,9 @@
   <Style Selector="Button.restore-revision, Border.setup-check > Grid">
     <Setter Property="Margin" Value="{DynamicResource KpBoxInset}" />
   </Style>
-  <!-- Details' own lines: who supplied a field, and each generated password with its eye, copy and Use. -->
-  <Style Selector="TextBlock.origin-line, Grid.generated-line">
+  <!-- Details' Supplied by an agent lines, one per field. -->
+  <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{DynamicResource KpDetailsValueLineMargin}" />
-  </Style>
-  <Style Selector="Grid.generated-line">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpGeneratedSpacing}" />
-  </Style>
-  <Style Selector="Grid.generated-line > StackPanel">
-    <Setter Property="Spacing" Value="{DynamicResource KpGeneratedSpacing}" />
   </Style>
   <!-- The one-time code's setup: its key and the code it gives now, at one width. -->
   <Style Selector="ctl|MaskedInput.setup-key, Border.setup-check">
@@ -532,5 +526,15 @@
   <Style Selector="StackPanel.mark-words">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpMarkWordsSpacing}" />
+  </Style>
+  <!-- A generated password's row: the masked value from the value column, its eye and Copy at the row's end, 2 apart. -->
+  <Style Selector="ctl|RevealedValue.generated">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingWords}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.generated-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpHoverButtonGap}" />
   </Style>
 </Styles>

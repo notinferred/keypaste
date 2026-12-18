@@ -466,6 +466,13 @@ internal static class UseText
         return [.. clients.Take(MaximumLines)];
     }
 
+    /// <summary>A generated password's row in an item: "Generated 2 days ago".</summary>
+    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoInWords(at, now));
+
+    /// <summary>A custom field's generated value's row: "PIN, generated 2 days ago".</summary>
+    internal static string FieldGeneratedAgo(string field, DateTimeOffset at, DateTimeOffset now) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoInWords(at, now));
+
     /// <summary>A paste into Add field: "3 lines pasted".</summary>
     internal static string LinesPasted(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueLinesPasted, count);
 

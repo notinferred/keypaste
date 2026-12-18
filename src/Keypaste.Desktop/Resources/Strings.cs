@@ -466,6 +466,7 @@ public static class Strings
     public static string GenerateValueLabel => Manager.GetString("GenerateValueLabel", CultureInfo.CurrentUICulture)!;
     public static string GeneratedPasswordIsGone => Manager.GetString("GeneratedPasswordIsGone", CultureInfo.CurrentUICulture)!;
     public static string GeneratedPasswords => Manager.GetString("GeneratedPasswords", CultureInfo.CurrentUICulture)!;
+    public static string GeneratedValue => Manager.GetString("GeneratedValue", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueName => Manager.GetString("GeneratedValueName", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueNotKept => Manager.GetString("GeneratedValueNotKept", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistory => Manager.GetString("GeneratorHistory", CultureInfo.CurrentUICulture)!;
@@ -1329,6 +1330,7 @@ public static class Strings
     public static string ValueDefault => Manager.GetString("ValueDefault", CultureInfo.CurrentUICulture)!;
     public static string ValueFieldOnValueStageValue => Manager.GetString("ValueFieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
     public static string ValueFromATerminal => Manager.GetString("ValueFromATerminal", CultureInfo.CurrentUICulture)!;
+    public static string ValueGeneratedValue => Manager.GetString("ValueGeneratedValue", CultureInfo.CurrentUICulture)!;
     public static string ValueHasNoVariablesToAddToValue => Manager.GetString("ValueHasNoVariablesToAddToValue", CultureInfo.CurrentUICulture)!;
     public static string ValueHours => Manager.GetString("ValueHours", CultureInfo.CurrentUICulture)!;
     public static string ValueInstalledThisCopy => Manager.GetString("ValueInstalledThisCopy", CultureInfo.CurrentUICulture)!;

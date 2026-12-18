@@ -1447,34 +1447,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         using var read = _session.Read();
         GeneratedPasswords = [.. GeneratorHistoryViewModel.For(read.Vault, uuid)
-            .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title, use: kept.Field is null ? UseAsPassword : null))];
-    }
-
-    /// <summary>Use, on a generated password in Details: Edit with that value as the new password, which Save writes and history keeps the old one of.</summary>
-    private void UseAsPassword(GeneratedPasswordRow row) => _ = UseAsPasswordAsync(row);
-
-    private async Task UseAsPasswordAsync(GeneratedPasswordRow row)
-    {
-        if (!await EditPartAsync(ItemParts.Password).ConfigureAwait(true))
-        {
-            return;
-        }
-
-        {
-            using var value = row.Read();
-
-            if (value is null)
-            {
-                Report(Strings.GeneratedPasswordIsGone);
-                return;
-            }
-
-            CloseGeneratorFor(NewPassword);
-            _generatedInto = null;
-            _passwordFromPopover = false;
-            NewPassword.TakeGenerated(value);
-            Report(null);
-        }
+            .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title, use: null) { Now = _session.Clock.GetUtcNow() })];
     }
 
     [ObservableProperty]

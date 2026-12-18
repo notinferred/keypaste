@@ -1454,4 +1454,6 @@
   <data name="ValueFromATerminal" xml:space="preserve"><value>{0}, from a terminal</value></data>
   <data name="ValueMergedFromAnotherProgram" xml:space="preserve"><value>{0}, merged from another program</value></data>
   <data name="AnAgentUsedItRecently" xml:space="preserve"><value>An agent used it: recently</value></data>
+  <data name="GeneratedValue" xml:space="preserve"><value>Generated {0}</value></data>
+  <data name="ValueGeneratedValue" xml:space="preserve"><value>{0}, generated {1}</value></data>
 </root>

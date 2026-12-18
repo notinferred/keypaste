@@ -1210,6 +1210,38 @@
 
 
 
+                  <!-- The values the generator history keeps for this item, masked, newest first, in a table of their own above Details as A10 draws
+                       them: each named by when it was made, its eye showing it and Copy copying it through the clipboard that clears itself (THREATS T-71). -->
+                  <StackPanel x:Name="GeneratedPasswordsCard" Classes="details" IsVisible="{Binding HasGeneratedPasswords}">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.GeneratedPasswords}" />
+                    <Border Classes="group boxed details">
+                      <ItemsControl x:Name="GeneratedPasswordLines" ItemsSource="{Binding GeneratedPasswords}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:GeneratedPasswordRow">
+                            <ctl:FieldRow Classes="item-field" Label="{Binding Generated}">
+                              <ctl:RevealedValue x:Name="GeneratedPasswordValue"
+                                                 Classes="generated"
+                                                 Source="{Binding}"
+                                                 MaskedLength="{Binding MaskedLength}"
+                                                 AutomationProperties.Name="{Binding Spoken}" />
+                              <ctl:FieldRow.Actions>
+                                <StackPanel Classes="generated-actions">
+                                  <ctl:RevealButton Classes="icon ghost sm" Target="{Binding #GeneratedPasswordValue}" Subject="{Binding Spoken}" />
+                                  <Button Classes="icon ghost sm" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
+                                    <ctl:KpIcon Classes="small" Icon="copy" />
+                                  </Button>
+                                </StackPanel>
+                              </ctl:FieldRow.Actions>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                  </StackPanel>
+
                   <!-- Details, under its label: where the item is, the agents released it and its projects, then when it was made and changed (DESIGN, Boxed table). -->
                   <StackPanel x:Name="ItemDetails" Classes="details">
                     <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
@@ -1274,33 +1306,6 @@
                                          TextWrapping="Wrap" />
                               <TextBlock Classes="value mono" Text="{Binding Stage}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ctl:FieldRow>
-
-                    <!-- The values the generator history keeps for this item, masked, newest first: the eye shows one, copy copies it, Use makes it the password Save writes (THREATS T-71). -->
-                    <ctl:FieldRow x:Name="GeneratedPasswordsCard" Classes="item-field top-label" Label="{x:Static res:Strings.GeneratedPasswords}" IsVisible="{Binding HasGeneratedPasswords}">
-                      <ItemsControl x:Name="GeneratedPasswordLines" ItemsSource="{Binding GeneratedPasswords}" HorizontalAlignment="Stretch">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:GeneratedPasswordRow">
-                            <Grid Classes="generated-line" ColumnDefinitions="*,Auto,Auto,Auto">
-                              <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <ctl:RevealedValue x:Name="GeneratedPasswordValue"
-                                                   Source="{Binding}"
-                                                   MaskedLength="{Binding MaskedLength}"
-                                                   KeepsToEnd="True"
-                                                   AutomationProperties.Name="{Binding Spoken}"
-                                                   FontFamily="{DynamicResource KpMono}"
-                                                   Foreground="{DynamicResource KpInk}" />
-                                <TextBlock Classes="caption" HorizontalAlignment="Right" Text="{Binding Caption}" />
-                              </StackPanel>
-                              <ctl:RevealButton Grid.Column="1" Classes="icon ghost sm" VerticalAlignment="Center" Target="{Binding #GeneratedPasswordValue}" Subject="{Binding Spoken}" />
-                              <Button Grid.Column="2" Classes="icon ghost sm" VerticalAlignment="Center" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
-                                <ctl:KpIcon Classes="small" Icon="copy" />
-                              </Button>
-                              <Button Grid.Column="3" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Use}" Command="{Binding UseCommand}" IsVisible="{Binding Uses}" ToolTip.Tip="{x:Static res:Strings.UseAsPassword}" AutomationProperties.Name="{Binding UseName}" />
-                            </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
