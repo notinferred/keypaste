@@ -29,6 +29,12 @@
   <Style Selector="Panel.title-cells">
     <Setter Property="Margin" Value="{DynamicResource KpCellOutdent}" />
   </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell">
+    <Setter Property="Height" Value="{DynamicResource KpTitleLineHeight}" />
+  </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
+    <Setter Property="MinHeight" Value="{DynamicResource KpTitleLineHeight}" />
+  </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
   <Style Selector="StackPanel.item-body">
     <Setter Property="Spacing" Value="{DynamicResource KpHealthGap}" />
@@ -53,6 +59,12 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- The title and the line under it, 4 apart. -->
+  <Style Selector="StackPanel.item-heading">
+    <Setter Property="Spacing" Value="{DynamicResource KpItemHeadingSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
   <Style Selector="Border.item-tile">
     <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
@@ -66,12 +78,22 @@
   <!-- The line under the title: the meta size in the muted text; a project's name in the monospace. -->
   <Style Selector="TextBlock.item-sub">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.item-sub.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
   </Style>
+  <!-- A header button's icon and words, 7 apart. -->
+  <Style Selector="Button > StackPanel.icon-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpButtonIconSpacing}" />
+  </Style>
+  <Style Selector="Button > StackPanel.icon-words > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
   <Style Selector="Button.favorite ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
@@ -81,6 +103,31 @@
        draws the edit line under its value, and the pointer over a row fills it. -->
   <Style Selector="Border.fields">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineUnder}" />
+  </Style>
+  <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
+  <Style Selector="Button.add-field">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Button.add-field > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpHealthSpacing}" />
+  </Style>
+  <Style Selector="Button.add-field > StackPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter, Button.add-field:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Button.add-field:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="0" />
@@ -104,6 +151,15 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+  </Style>
+  <!-- A hidden value as its row's values read: words at the body size, or a machine name's value in the monospace. -->
+  <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
   </Style>
   <Style Selector=":is(TextBlock).value.placeholder">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -137,10 +193,24 @@
   </Style>
   <Style Selector=":is(TextBlock).table-label">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Border.details">
     <Setter Property="ctl:FieldRow.LabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
+  </Style>
+  <!-- A boxed table's rows run its whole width, hairline and all, their words 14 in at the start and 12 at the end. -->
+  <Style Selector="Border.details ctl|FieldRow">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Border.details ctl|FieldRow /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{DynamicResource KpTableRowPad}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
   </Style>
   <Style Selector="Border.details ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

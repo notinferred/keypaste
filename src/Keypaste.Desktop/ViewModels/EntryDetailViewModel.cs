@@ -632,6 +632,37 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
+    /// <summary>Whether the header offers Copy as .env: a project's variables, which a .env holds as they are.</summary>
+    internal bool OffersCopyAsDotEnv => IsProjectItem;
+
+    /// <summary>
+    /// Copies the item's variables as <c>.env</c> text, each field a <c>KEY=value</c> line in the order shown, through the clipboard that clears
+    /// itself, as copying each value would; a field no <c>.env</c> holds, such as a passkey or a reference, is left out.
+    /// </summary>
+    [RelayCommand]
+    private async Task CopyAsDotEnvAsync()
+    {
+        List<EnvVariable> variables = [];
+
+        foreach (var row in Shown.Where(row => row.Copies && row.Type != FieldType.OneTimeCode))
+        {
+            if (ReadFilledField(row) is not { } value)
+            {
+                return;
+            }
+
+            variables.Add(new EnvVariable(row.Name, value));
+        }
+
+        if (!DotEnvWriter.TryFormat(variables, out var file, out var error))
+        {
+            Report(error);
+            return;
+        }
+
+        await CopyCountedAsync(() => _clipboard.CopyAsync(file.Text, Strings.CopyAsDotEnv)).ConfigureAwait(true);
+    }
+
     /// <summary>Reads one custom field out of the open vault as it leaves keypaste, for a copy: its placeholders filled in, or why it cannot leave reported.</summary>
     /// <returns>The value, or null once what went wrong was reported.</returns>
     internal string? ReadFilledField(EntryFieldRow row)
@@ -1056,7 +1087,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => EntryKinds.Label(Kind);

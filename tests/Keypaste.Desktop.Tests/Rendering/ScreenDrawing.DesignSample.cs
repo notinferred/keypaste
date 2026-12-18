@@ -369,7 +369,7 @@ internal static partial class ScreenDrawing
                     {
                         Tool = "request_credential",
                         Client = new AuditClient("claude-code", null, "Claude Code"),
-                        Args = AuditArgs.ForCredentialRequest(Title(row), field, "run the newsletter migration"),
+                        Args = AuditArgs.ForCredentialRequest(EntryPath(sample, row), field, "run the newsletter migration"),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Prompt,
                         Reason = "a person approved this request",

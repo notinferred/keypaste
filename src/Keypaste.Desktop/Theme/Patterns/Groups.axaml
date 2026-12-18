@@ -310,6 +310,7 @@
   </Style>
   <Style Selector="ctl|RevealedValue">
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
   </Style>

@@ -422,14 +422,14 @@
                   <Border x:Name="ItemTile" Classes="item-tile" VerticalAlignment="Center" ToolTip.Tip="{Binding KindLabel}">
                     <ctl:KpIcon Icon="{Binding KindIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
-                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
-                      <ctl:FieldCell x:Name="TitleCell" Classes="title-cell" Background="Transparent" Height="28" IsVisible="{Binding !IsEditingTitle}"
+                      <ctl:FieldCell x:Name="TitleCell" Classes="title-cell" Background="Transparent" IsVisible="{Binding !IsEditingTitle}"
                               ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="title">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
-                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" HasError="{Binding HasTitleProblem}" Height="28" IsVisible="{Binding IsEditingTitle}"
+                      <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditingTitle}"
                                      ctl:EditInPlace.IsEditor="{Binding IsEditingTitle}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
                         <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
@@ -455,6 +455,14 @@
                   <TextBlock x:Name="SaveWords" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center"
                              Text="{Binding SaveWords}" ctl:Announcer.Says="{Binding SaveWords}" />
                 </StackPanel>
+                <!-- A project's variables copy as one .env, from here (DESIGN, item header). -->
+                <Button x:Name="CopyAsDotEnv" Classes="capsule" IsVisible="{Binding OffersCopyAsDotEnv}" Command="{Binding CopyAsDotEnvCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.CopyAsDotEnv}">
+                  <StackPanel Classes="icon-words">
+                    <ctl:KpIcon Classes="small" Icon="copy" />
+                    <TextBlock Text="{x:Static res:Strings.CopyAsDotEnv}" />
+                  </StackPanel>
+                </Button>
                 <!-- A private key's public half is copied from here, once, since the key's own row offers nothing (final F2-2). -->
                 <Button x:Name="CopyPublicKey" Classes="capsule" IsVisible="{Binding HasPublicKey}" Command="{Binding CopyPublicKeyCommand}"
                         AutomationProperties.Name="{x:Static res:Strings.CopyPublicKey}">
@@ -520,7 +528,9 @@
                     </ctl:ButtonMenu>
                   </Button.Flyout>
                 </Button>
+                  </StackPanel>
                 <Popup x:Name="MovePopover"
+                       Grid.Column="2"
                        PlacementTarget="{Binding #EntryMenu}"
                        Placement="BottomEdgeAlignedRight"
                        IsLightDismissEnabled="True"
@@ -566,7 +576,6 @@
                     </StackPanel>
                   </Border>
                 </Popup>
-                  </StackPanel>
                 </Grid>
               </Border>
               <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->
@@ -924,13 +933,15 @@
                             </ctl:FieldCell>
                           </StackPanel>
                           <!-- Each tag as written, a project's in the monospace; what a project's tag protects Details' Projects says. -->
-                          <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}" IsVisible="{Binding !IsEditingTags}">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:EntryTagChip">
-                                <ctl:TagChip Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
+                          <ctl:FieldCell Classes="words" IsVisible="{Binding !IsEditingTags}">
+                            <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EntryTagChip">
+                                  <ctl:TagChip Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ctl:FieldCell>
                           </Panel>
                         </ctl:FieldRow>
                       </ctl:GroupedRows>
@@ -950,10 +961,10 @@
                               <Binding Path="!IsAddingField" />
                             </MultiBinding>
                           </ctl:FieldRow.IsVisible>
-                          <Button x:Name="AddEditedField" Classes="ghost sm add-field" HorizontalAlignment="Left" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <ctl:KpIcon Icon="plus" Size="14" />
-                              <TextBlock Text="{x:Static res:Strings.AddField}" VerticalAlignment="Center" />
+                          <Button x:Name="AddEditedField" Classes="add-field" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                            <StackPanel>
+                              <ctl:KpIcon Classes="small" Icon="plus" />
+                              <TextBlock Text="{x:Static res:Strings.AddField}" />
                             </StackPanel>
                           </Button>
                         </ctl:FieldRow>

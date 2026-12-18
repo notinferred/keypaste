@@ -106,6 +106,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<bool> KeepsMaskRoomProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsMaskRoom));
 
+    /// <summary>The room after each of the mask's dots, as the design's letter spacing sets them apart (DESIGN, mask).</summary>
+    internal static readonly StyledProperty<double> MaskSpacingProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(MaskSpacing));
+
     /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
     internal const int MaskDots = 12;
 
@@ -120,8 +124,8 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -219,6 +223,12 @@ internal sealed class RevealedValue : Control
     {
         get => GetValue(SymbolBrushProperty);
         set => SetValue(SymbolBrushProperty, value);
+    }
+
+    internal double MaskSpacing
+    {
+        get => GetValue(MaskSpacingProperty);
+        set => SetValue(MaskSpacingProperty, value);
     }
 
     internal IBrush? MaskBrush
@@ -330,10 +340,10 @@ internal sealed class RevealedValue : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (_shown is not null && KeepsMaskRoom && !WrapsShownValue)
+        if (_shown is null || (KeepsMaskRoom && !WrapsShownValue))
         {
-            var mask = Layout(MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
-            return new Size(mask.Width, mask.Height);
+            var (dot, step) = Dot();
+            return new Size(MaskWidth(MaskedLength > 0 ? MaskDots : 0, step), dot.Height);
         }
 
         var text = Layout();
@@ -374,13 +384,22 @@ internal sealed class RevealedValue : Control
         if (_shown is null)
         {
             // A cell narrower than the mask draws as many whole dots as it holds, never half of one.
-            if (MaskedLength > 0 && text.Width > bounds.Width && bounds.Width > 0)
+            var (dot, step) = Dot();
+            var dots = MaskedLength > 0 ? MaskDots : 0;
+
+            if (bounds.Width > 0 && MaskWidth(dots, step) > bounds.Width)
             {
-                text = Layout(new string('•', (int)(bounds.Width / (text.Width / MaskDots))));
+                dots = (int)((bounds.Width + MaskSpacing) / step);
             }
 
             // Inside a mirrored cell the mask keeps to the cell's start, as its note expects; only the letters stay left to right.
-            context.DrawText(text, HasMirrorTransform != KeepsToEnd ? new Point(EndOffset(bounds.Width, text.Width), 0) : default);
+            var first = HasMirrorTransform != KeepsToEnd ? EndOffset(bounds.Width, MaskWidth(dots, step)) : 0;
+
+            for (var i = 0; i < dots; i++)
+            {
+                context.DrawText(dot, new Point(first + (i * step), 0));
+            }
+
             return;
         }
 
@@ -566,6 +585,15 @@ internal sealed class RevealedValue : Control
     /// the name, and it names the variable rather than what the variable holds.
     /// </remarks>
     protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
+
+    // One of the mask's dots, and how far each starts from the one before.
+    private (FormattedText Dot, double Step) Dot()
+    {
+        var dot = Layout("•");
+        return (dot, dot.WidthIncludingTrailingWhitespace + MaskSpacing);
+    }
+
+    private double MaskWidth(int dots, double step) => dots == 0 ? 0 : (dots * step) - MaskSpacing;
 
     private FormattedText Layout(string? drawn = null)
     {
