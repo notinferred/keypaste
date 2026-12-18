@@ -142,6 +142,9 @@
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
   <x:Double x:Key="KpLetterSpacingMask">1.5</x:Double>
+  <!-- A title at 20: words at -0.01em, a machine name in the monospace at -0.02em. -->
+  <x:Double x:Key="KpLetterSpacingTitle">-0.2</x:Double>
+  <x:Double x:Key="KpLetterSpacingMonoTitle">-0.4</x:Double>
   <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
   <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
   <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
@@ -184,6 +187,8 @@
   <x:Double x:Key="KpCardWidth">380</x:Double>
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
+  <Thickness x:Key="KpTagPadding">7,0</Thickness>
+  <x:Double x:Key="KpTagSpacing">6</x:Double>
 
   <!-- Spacing. -->
   <x:Double x:Key="KpRowPad">12</x:Double>
@@ -195,6 +200,18 @@
   <x:Double x:Key="KpRowMargin">6</x:Double>
   <x:Double x:Key="KpSectionGap">22</x:Double>
   <Thickness x:Key="KpNotePad">12,10</Thickness>
+  <!-- The item pane's parts: a form inside it, the health line's gaps, Details 22 under the rows (the column's 16 and 6 more), its label 6 over
+       its table, and a Details line's mark or tag 8 from its words. -->
+  <Thickness x:Key="KpFormPad">16</Thickness>
+  <x:Double x:Key="KpHealthSpacing">8</x:Double>
+  <Thickness x:Key="KpDetailsMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpTableLabelGap">6</x:Double>
+  <x:Double x:Key="KpDetailsLineSpacing">8</x:Double>
+  <Thickness x:Key="KpHairline">1</Thickness>
+  <x:Double x:Key="KpHealthGap">14</x:Double>
+  <x:Double x:Key="KpHealthHeight">18</x:Double>
+  <!-- A value cell's inset, its 8 and its 1 edge, taken back where words in a cell line up with words outside one. -->
+  <Thickness x:Key="KpCellOutdent">-9,0,0,0</Thickness>
 
   <!-- Radius. -->
   <CornerRadius x:Key="KpRadiusSmall">6</CornerRadius>

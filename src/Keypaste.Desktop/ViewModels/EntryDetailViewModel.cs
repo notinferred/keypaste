@@ -362,8 +362,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags))]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
+
+    /// <summary>
+    /// The tags the Tags row draws, each as written, a project's after the rest: all but a card's or an identity's, which its kind says, and a
+    /// project's variables' own project, which Location says.
+    /// </summary>
+    internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsKindTag(chip.Tag) && !(IsProjectItem && chip.IsEnvTag)).OrderBy(chip => chip.IsEnvTag)];
+
+    internal bool HasRowTags => RowTags.Count > 0;
 
     internal bool HasTags => Tags.Count > 0;
 
@@ -477,7 +485,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
-    internal bool ShowsEnvironments => Environments.Count > 0;
+    internal bool ShowsEnvironments => Environments.Count > 0 && !IsProjectItem;
 
     /// <summary>
     /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
@@ -955,6 +963,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     internal partial string Created { get; private set; } = string.Empty;
 
+    /// <summary>Details' Created: the day the item was made, "12 Aug 2025".</summary>
+    [ObservableProperty]
+    internal partial string CreatedDay { get; private set; } = string.Empty;
+
+    /// <summary>Details' Changed: how long since the item last changed, "1 hour ago, by you".</summary>
+    [ObservableProperty]
+    internal partial string ChangedLine { get; private set; } = string.Empty;
+
     /// <summary>When the entry last changed, as the metadata row shows it.</summary>
     [ObservableProperty]
     internal partial string Modified { get; private set; } = string.Empty;
@@ -991,6 +1007,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// and always when nothing answers agents.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAgentsRow))]
     internal partial bool ShowsAgentAccess { get; private set; }
 
     /// <summary>What agents did with this entry, or null before the first reading.</summary>
@@ -1002,6 +1019,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string AgentAccessSummary { get; private set; } = "None active";
 
     internal bool ShowsAgentAccessSummary => AgentLines.Count == 0;
+
+    /// <summary>Whether Details' Agents row shows: an agent was released the item, or one that can name it is attached.</summary>
+    internal bool ShowsAgentsRow => ShowsAgentAccess || AgentLines.Count > 0;
 
     /// <summary>Takes the latest picture of what agents did, never a value.</summary>
     /// <param name="activity">The picture.</param>
@@ -1031,15 +1051,39 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The Agents card's detail: each client that received this entry.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAgentAccessSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowsAgentAccessSummary), nameof(ShowsAgentsRow))]
     internal partial IReadOnlyList<string> AgentLines { get; private set; } = [];
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => EntryKinds.Label(Kind);
+
+    /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
+    internal bool IsProjectItem => Kind == EntryKind.Project;
+
+    /// <summary>Whether the pane offers what an item of any other kind holds beyond its fields: Notes, Tags and Add field.</summary>
+    internal bool IsLoose => !IsProjectItem;
+
+    /// <summary>The projects the item's own tags put it in, by name.</summary>
+    private IEnumerable<string> ProjectNames => Tags.Select(chip => ProjectTag.Read(chip.Tag)).Where(read => read.Project is { Length: > 0 }).Select(read => read.Project!).Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The line under the title: a project's variables name their project, any other item its kind and the folder it is in,
+    /// "Login · Folders › Host".
+    /// </summary>
+    internal string Subtitle => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text
+        : Location.Length > 0 ? $"{KindLabel}{UseText.DetailSeparator}{Strings.Folders} › {Location}"
+        : KindLabel;
+
+    /// <summary>Details' Location: the project a project's variables are in, or the folder an item is in; empty at the vault's top.</summary>
+    internal string LocationLine => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? $"{Strings.Projects} › {EntryNameSanitizer.Sanitize(project).Text}"
+        : Location.Length > 0 ? $"{Strings.Folders} › {Location}"
+        : string.Empty;
+
+    internal bool HasLocationLine => LocationLine.Length > 0;
 
     /// <summary>Each group down to this entry.</summary>
     internal string Location => string.Join(" › ", _groupPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(group => EntryNameSanitizer.Sanitize(group).Text));
@@ -1169,6 +1213,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The title as the pane draws it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(_title).Text;
+
+    /// <summary>Whether the title is a machine name, which the header draws in the monospace as the list does.</summary>
+    internal bool IsMachineTitle => EntryRow.IsMachineTitle(DisplayTitle);
 
     /// <summary>The path as the pane draws it.</summary>
     internal string DisplayPath => EntryNameSanitizer.SanitizePath(_entryPath).Text;
@@ -1525,6 +1572,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OnPropertyChanged(nameof(GroupPath));
         OnPropertyChanged(nameof(Path));
         OnPropertyChanged(nameof(Location));
+        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(LocationLine));
+        OnPropertyChanged(nameof(HasLocationLine));
         OnPropertyChanged(nameof(HasReference));
     }
 
@@ -1661,6 +1711,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             var now = _session.Clock.GetUtcNow();
             var times = vault.ReadTimes(Name);
             Created = UseText.Dated(times?.Created, now);
+            CreatedDay = UseText.Day(times?.Created);
+            ChangedLine = UseText.ChangedAgo(times?.Modified, now);
             Modified = UseText.Dated(times?.Modified, now);
             ModifiedLine = times?.Modified is { } modified ? UseText.Modified(UseText.DaysAgo(modified, now)) : string.Empty;
             Expiry = UseText.LocalMinute(times?.Expires);
@@ -2359,6 +2411,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             _entryPath = renamed.GroupPath.Length == 0 ? renamed.Title : $"{renamed.GroupPath}/{renamed.Title}";
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(DisplayTitle));
+            OnPropertyChanged(nameof(IsMachineTitle));
             OnPropertyChanged(nameof(Path));
             OnPropertyChanged(nameof(DisplayPath));
         }

@@ -1,0 +1,181 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Items' item pane (DESIGN DX-026, Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
+    Classes:
+      Border.item-tile         the header's tile: 36 on the selection fill, its kind's icon in the accent
+      TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
+      Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
+      ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
+      Grid.health              the password's health line under the rows: its icon, words and the one way to change it
+      StackPanel.details       Details: its label (TextBlock.table-label) above the boxed table of where the item is, agents, projects and times
+      Border.note              a one-line note in the pane, one ink step up; note.problem on the danger tint
+      Border.form              a form inside the pane on the panel, form.danger for the destructive confirmation
+  -->
+
+  <!-- The warning tone: an expiring certificate, a reference whose source is gone, a type that waits for confirmation. -->
+  <Style Selector="ctl|FieldRow.item-field TextBlock.warn, StackPanel.item-forms TextBlock.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <!-- A plain value that takes lines, an Access or an Address, wraps level as notes do. -->
+  <Style Selector="SelectableTextBlock.value.lines">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+
+  <!-- The title's cells, read and edited, set back by a value cell's inset, so the title's words start where the line under them does. -->
+  <Style Selector="Panel.title-cells">
+    <Setter Property="Margin" Value="{DynamicResource KpCellOutdent}" />
+  </Style>
+  <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
+  <Style Selector="StackPanel.item-body">
+    <Setter Property="Spacing" Value="{DynamicResource KpHealthGap}" />
+  </Style>
+  <Style Selector="StackPanel.fields-block">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="StackPanel.fields-block > TextBlock.hint">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- A note's line: its icon, words and one link, 8 apart. -->
+  <Style Selector="Border.note Grid.note-line">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpHealthSpacing}" />
+  </Style>
+  <Style Selector="Border.note Grid.note-line TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.note Grid.note-line ctl|KpIcon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
+  <Style Selector="Border.item-tile">
+    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="Border.item-tile ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <!-- The line under the title: the meta size in the muted text; a project's name in the monospace. -->
+  <Style Selector="TextBlock.item-sub">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.item-sub.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+  </Style>
+  <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
+  <Style Selector="Button.favorite ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+
+  <!-- The item's rows are plain text on the pane, split by hairlines, with no card behind them; each row is field-height. A row being edited
+       draws the edit line under its value, and the pointer over a row fills it. -->
+  <Style Selector="Border.fields">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <!-- A row the keyboard reached draws the focus ring round it. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing:pointerover">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- A machine name's value, as a variable's, in the monospace at its size, as its name is (DX-022). -->
+  <Style Selector="ctl|FieldRow.mono-value :is(TextBlock).value">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+  </Style>
+  <Style Selector=":is(TextBlock).value.placeholder">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+
+  <!-- An item's tags in a row, 6 apart, wrapping. -->
+  <Style Selector="ItemsControl.tags">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource KpTagSpacing}" LineSpacing="{DynamicResource KpTagSpacing}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+
+  <!-- The password's health line: its icon, its words in the secondary text, and Change password… as a link at the line's end. -->
+  <Style Selector="Grid.health">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpHealthSpacing}" />
+    <Setter Property="Height" Value="{DynamicResource KpHealthHeight}" />
+  </Style>
+  <Style Selector="Grid.health TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Details: its label above, then the boxed table, whose names are muted and values ink, its name column the design's. -->
+  <Style Selector="StackPanel.details">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+    <Setter Property="Margin" Value="{DynamicResource KpDetailsMargin}" />
+  </Style>
+  <Style Selector=":is(TextBlock).table-label">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Border.details">
+    <Setter Property="ctl:FieldRow.LabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
+  </Style>
+  <Style Selector="Border.details ctl|FieldRow /template/ TextBlock#Label">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.details ctl|FieldRow.top-label /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.agent-line, StackPanel.stage-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpDetailsLineSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.agent-line > Border.agent-mark">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A note is one ink step up; amber stays for the action inside it. -->
+  <Style Selector="Border.note">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{DynamicResource KpNotePad}" />
+  </Style>
+  <Style Selector="Border.note.problem">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+  </Style>
+  <Style Selector="Border.form">
+    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{DynamicResource KpFormPad}" />
+  </Style>
+  <!-- The destructive confirmation, the one place KpDanger appears on this screen. -->
+  <Style Selector="Border.form.danger">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+  </Style>
+</Styles>

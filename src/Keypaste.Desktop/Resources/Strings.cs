@@ -865,6 +865,7 @@ public static class Strings
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
     public static string Projects => Manager.GetString("Projects", CultureInfo.CurrentUICulture)!;
     public static string ProjectsList => Manager.GetString("ProjectsList", CultureInfo.CurrentUICulture)!;
+    public static string ProtectedStage => Manager.GetString("ProtectedStage", CultureInfo.CurrentUICulture)!;
     public static string PublicKey => Manager.GetString("PublicKey", CultureInfo.CurrentUICulture)!;
     public static string PutBack => Manager.GetString("PutBack", CultureInfo.CurrentUICulture)!;
     public static string PutBackValue => Manager.GetString("PutBackValue", CultureInfo.CurrentUICulture)!;
@@ -886,6 +887,8 @@ public static class Strings
     public static string ReduceTransparencyHelp => Manager.GetString("ReduceTransparencyHelp", CultureInfo.CurrentUICulture)!;
     public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string Refresh => Manager.GetString("Refresh", CultureInfo.CurrentUICulture)!;
+    public static string ReleasedOnce => Manager.GetString("ReleasedOnce", CultureInfo.CurrentUICulture)!;
+    public static string ReleasedValueTimes => Manager.GetString("ReleasedValueTimes", CultureInfo.CurrentUICulture)!;
     public static string Reload => Manager.GetString("Reload", CultureInfo.CurrentUICulture)!;
     public static string RemindMeBeforeAnItemExpires => Manager.GetString("RemindMeBeforeAnItemExpires", CultureInfo.CurrentUICulture)!;
     public static string RemindMeBeforeAnItemExpiresHelp => Manager.GetString("RemindMeBeforeAnItemExpiresHelp", CultureInfo.CurrentUICulture)!;
@@ -1200,9 +1203,13 @@ public static class Strings
     public static string ThisVaultProtectsItsPasswordWithOlderSettings => Manager.GetString("ThisVaultProtectsItsPasswordWithOlderSettings", CultureInfo.CurrentUICulture)!;
     public static string ThroughAnAgentAProdStageIsAskedAboutLive => Manager.GetString("ThroughAnAgentAProdStageIsAskedAboutLive", CultureInfo.CurrentUICulture)!;
     public static string TimeDaysAgoShort => Manager.GetString("TimeDaysAgoShort", CultureInfo.CurrentUICulture)!;
+    public static string TimeHourAgo => Manager.GetString("TimeHourAgo", CultureInfo.CurrentUICulture)!;
+    public static string TimeHoursAgo => Manager.GetString("TimeHoursAgo", CultureInfo.CurrentUICulture)!;
     public static string TimeHoursAgoShort => Manager.GetString("TimeHoursAgoShort", CultureInfo.CurrentUICulture)!;
     public static string TimeInUse => Manager.GetString("TimeInUse", CultureInfo.CurrentUICulture)!;
     public static string TimeJustNow => Manager.GetString("TimeJustNow", CultureInfo.CurrentUICulture)!;
+    public static string TimeMinuteAgo => Manager.GetString("TimeMinuteAgo", CultureInfo.CurrentUICulture)!;
+    public static string TimeMinutesAgo => Manager.GetString("TimeMinutesAgo", CultureInfo.CurrentUICulture)!;
     public static string TimeMinutesAgoShort => Manager.GetString("TimeMinutesAgoShort", CultureInfo.CurrentUICulture)!;
     public static string TimeNever => Manager.GetString("TimeNever", CultureInfo.CurrentUICulture)!;
     public static string Title => Manager.GetString("Title", CultureInfo.CurrentUICulture)!;
@@ -1311,6 +1318,7 @@ public static class Strings
     public static string Value => Manager.GetString("Value", CultureInfo.CurrentUICulture)!;
     public static string ValueAddsValueToValue => Manager.GetString("ValueAddsValueToValue", CultureInfo.CurrentUICulture)!;
     public static string ValueAndValue => Manager.GetString("ValueAndValue", CultureInfo.CurrentUICulture)!;
+    public static string ValueByYou => Manager.GetString("ValueByYou", CultureInfo.CurrentUICulture)!;
     public static string ValueChangedElsewhere => Manager.GetString("ValueChangedElsewhere", CultureInfo.CurrentUICulture)!;
     public static string ValueCopied => Manager.GetString("ValueCopied", CultureInfo.CurrentUICulture)!;
     public static string ValueDays => Manager.GetString("ValueDays", CultureInfo.CurrentUICulture)!;
@@ -1347,6 +1355,7 @@ public static class Strings
     public static string WarnBeforeACertificateExpiresHelp => Manager.GetString("WarnBeforeACertificateExpiresHelp", CultureInfo.CurrentUICulture)!;
     public static string WarnsAtXDays => Manager.GetString("WarnsAtXDays", CultureInfo.CurrentUICulture)!;
     public static string WasIn => Manager.GetString("WasIn", CultureInfo.CurrentUICulture)!;
+    public static string WebAddressStart => Manager.GetString("WebAddressStart", CultureInfo.CurrentUICulture)!;
     public static string Website => Manager.GetString("Website", CultureInfo.CurrentUICulture)!;
     public static string WebsiteContains => Manager.GetString("WebsiteContains", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;

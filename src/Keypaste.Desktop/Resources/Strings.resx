@@ -1438,4 +1438,13 @@
   <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
   <data name="CouldntSaveTheUpgradeCheckTheFileCanBeWritten" xml:space="preserve"><value>Couldn’t save the upgrade. Check the file can be written.</value></data>
   <data name="ACopyIsKeptIn" xml:space="preserve"><value>A copy is kept in</value></data>
+  <data name="TimeMinuteAgo" xml:space="preserve"><value>1 minute ago</value></data>
+  <data name="TimeMinutesAgo" xml:space="preserve"><value>{0} minutes ago</value></data>
+  <data name="TimeHourAgo" xml:space="preserve"><value>1 hour ago</value></data>
+  <data name="TimeHoursAgo" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="ValueByYou" xml:space="preserve"><value>{0}, by you</value></data>
+  <data name="ReleasedOnce" xml:space="preserve"><value>once</value></data>
+  <data name="ReleasedValueTimes" xml:space="preserve"><value>{0} times</value></data>
+  <data name="ProtectedStage" xml:space="preserve"><value>protected</value></data>
+  <data name="WebAddressStart" xml:space="preserve"><value>https://</value></data>
 </root>

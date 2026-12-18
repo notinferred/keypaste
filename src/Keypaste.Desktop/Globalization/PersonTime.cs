@@ -19,6 +19,9 @@ internal static class PersonTime
     /// <summary>The date alone.</summary>
     internal static string Date(DateTimeOffset at) => Read(at.DateTime, "d", "yyyy-MM-dd");
 
+    /// <summary>The day, the month abbreviated and the year, "12 Aug 2025", in the culture's month names.</summary>
+    internal static string DayMonthYear(DateTimeOffset at) => Read(at.DateTime, "d MMM yyyy", "d MMM yyyy");
+
     /// <summary>The time to the minute.</summary>
     internal static string Clock(DateTimeOffset at) => Read(at.DateTime, "t", "HH:mm");
 

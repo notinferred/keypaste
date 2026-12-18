@@ -32,6 +32,12 @@ internal sealed class EntryTagChip
     /// <summary>The tag as the entry holds it. Addresses the tag on removal.</summary>
     internal string Tag { get; }
 
+    /// <summary>The tag as the item holds it, made safe to show, as the item pane's Tags row draws it.</summary>
+    internal string Written => EntryNameSanitizer.Sanitize(Tag).Text;
+
+    /// <summary>Whether the tag is a project's, <c>env:…</c>, which reads as a machine name in the monospace.</summary>
+    internal bool IsEnvTag => IsProject || IsMalformed;
+
     /// <summary>What the chip says.</summary>
     internal string Display { get; }
 

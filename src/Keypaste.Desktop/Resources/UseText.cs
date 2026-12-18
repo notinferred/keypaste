@@ -354,6 +354,31 @@ internal static class UseText
         return $"{PersonTime.Date(when.ToLocalTime())} · {DaysAgo(when, now)}";
     }
 
+    /// <summary>A day as Details' Created row shows it: "12 Aug 2025", local time; empty for none.</summary>
+    internal static string Day(DateTimeOffset? at) => at is { } when ? PersonTime.DayMonthYear(when.ToLocalTime()) : string.Empty;
+
+    /// <summary>A time as how long ago it was, in words, in its largest whole unit: "just now", "25 minutes ago", "1 hour ago" or "3 days ago".</summary>
+    internal static string AgoInWords(DateTimeOffset at, DateTimeOffset now)
+    {
+        var elapsed = now - at;
+
+        return elapsed switch
+        {
+            _ when elapsed < TimeSpan.FromMinutes(1) => Strings.TimeJustNow,
+            _ when elapsed < TimeSpan.FromMinutes(2) => Strings.TimeMinuteAgo,
+            _ when elapsed < TimeSpan.FromHours(1) => string.Format(CultureInfo.CurrentCulture, Strings.TimeMinutesAgo, (int)elapsed.TotalMinutes),
+            _ when elapsed < TimeSpan.FromHours(2) => Strings.TimeHourAgo,
+            _ when elapsed < TimeSpan.FromDays(1) => string.Format(CultureInfo.CurrentCulture, Strings.TimeHoursAgo, (int)elapsed.TotalHours),
+            _ => DaysAgo(at, now),
+        };
+    }
+
+    /// <summary>Details' Changed row: how long since the item changed, "1 hour ago, by you"; empty for none.</summary>
+    internal static string ChangedAgo(DateTimeOffset? at, DateTimeOffset now) =>
+        at is { } when ? string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, Capitalized(AgoInWords(when, now))) : string.Empty;
+
+    private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
+
     /// <summary>How many whole days ago a time was: "today", "1 day ago" or "22 days ago".</summary>
     internal static string DaysAgo(DateTimeOffset at, DateTimeOffset now) => (int)(now - at).TotalDays switch
     {
@@ -418,10 +443,13 @@ internal static class UseText
         }
 
         var clients = access.Clients.Select(client =>
-            string.Create(CultureInfo.InvariantCulture, $"{EntryNameSanitizer.Sanitize(client.Client).Text} · {Ago(client.LastAt, now)} · {client.Releases}×"));
+            string.Join(DetailSeparator, EntryNameSanitizer.Sanitize(client.Client).Text, AgoInWords(client.LastAt, now), Releases(client.Releases)));
 
         return [.. clients.Take(MaximumLines)];
     }
+
+    /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
+    internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
     /// <summary>A paste's save button, counting what it adds and replaces: "Add 2 · Replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
     internal static string SaveCounts(int added, int replaced) =>

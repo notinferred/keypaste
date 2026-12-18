@@ -305,4 +305,50 @@
     </Setter>
   </ControlTheme>
 
+  <!-- DESIGN's tag (ctl:TagChip): 20 high, 7 in, radius 5, the control fill, its words at the label size in the muted text; a tone recolours words
+       and fill together, so a tone is never colour on the words alone. -->
+  <ControlTheme x:Key="{x:Type ctl:TagChip}" TargetType="ctl:TagChip">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTagPadding}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpTagHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.mono">
+      <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+      <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+    <Style Selector="^.ok">
+      <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    </Style>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+    </Style>
+  </ControlTheme>
+
 </ResourceDictionary>

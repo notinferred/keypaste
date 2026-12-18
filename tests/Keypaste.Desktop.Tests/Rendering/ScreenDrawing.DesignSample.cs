@@ -222,7 +222,9 @@ internal static partial class ScreenDrawing
             shell.Current = Destinations.Of(DestinationKind.Entries);
             var entries = Assert.IsType<EntriesViewModel>(shell.Content);
             var chosen = OpenRow(sample);
-            entries.Selected = entries.Rows.First(row => row.Title == Title(chosen) && (chosen.Sub is null || row.Username == chosen.Sub));
+            // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
+            var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
+            entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (chosen.Sub is null || row.Username == chosen.Sub)).ElementAt(chosen.Sub is null ? sameTitled.IndexOf(chosen) : 0);
             entries.Detail!.IsDetailsOpen = sample.Tables is { Count: > 0 };
 
             if (sample.Strip is { } sentence)
@@ -420,7 +422,7 @@ internal static partial class ScreenDrawing
                 var title = Title(row);
                 var kind = KindOf(row.Icon);
                 var groupPath = open ? itemFolder : string.Empty;
-                order.Add(ItemKey(title, open ? Username(sample.Fields) : row.Sub));
+                order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : row.Sub));
 
                 if (kind == EntryKind.Project)
                 {
@@ -439,7 +441,9 @@ internal static partial class ScreenDrawing
                 }
                 else
                 {
-                    var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, row.Sub, kind, order.Count);
+                    // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
+                    var username = row.Sub ?? (title == item.Title ? Username(sample.Fields) : null);
+                    var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, username, kind, order.Count);
                     vault.CreateEntry(entry.Entry, entry.Fields, entry.Tags);
 
                     // An item a stage tag puts in a project counts in that project's place.
@@ -486,12 +490,23 @@ internal static partial class ScreenDrawing
         // Newest first in the sample's order, as the list's Recent sort reads it: the open item changed and was last used when its Details
         // say, each row after it a minute older.
         var changed = _sampleNow.UtcDateTime - Ago(sample.Table("Changed"));
+        // Each item's place in the order by its title and username, or its title alone; of items alike, each takes the next place, the vault's
+        // own order matching the sample's, the top level's items first.
+        HashSet<int> placed = [];
+        int Place(string key, string titleOnly)
+        {
+            var at = Enumerable.Range(0, order.Count).FirstOrDefault(i => !placed.Contains(i) && order[i] == key, -1);
+            at = at >= 0 ? at : Enumerable.Range(0, order.Count).FirstOrDefault(i => !placed.Contains(i) && order[i] == titleOnly, -1);
+            placed.Add(at);
+            return at;
+        }
+
         ForeignEdit.InFile(path, _master, database =>
         {
             foreach (var entry in database.RootGroup.GetEntries(true))
             {
                 var title = entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField);
-                var at = changed.AddMinutes(-Math.Max(order.IndexOf(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField))), order.IndexOf(ItemKey(title, null))));
+                var at = changed.AddMinutes(-Place(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField)), ItemKey(title, null)));
                 entry.CreationTime = created;
                 entry.LastModificationTime = at;
                 entry.LastAccessTime = at.AddSeconds(30);

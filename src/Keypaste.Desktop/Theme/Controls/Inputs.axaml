@@ -35,12 +35,18 @@
         <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
         <Setter Property="FontSize" Value="13" />
       </Style>
-      <!-- An item's title edited in place, as its header draws it: the monospace at the title size, regular. -->
+      <!-- An item's title edited in place, as its header draws it: words semibold, a machine name in the monospace, medium. -->
       <Style Selector="^.item-title">
+        <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
+        <Setter Property="FontWeight" Value="{DynamicResource KpWeightTitle}" />
+        <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingTitle}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.item-title.mono">
         <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
         <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-        <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+        <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
+        <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMonoTitle}" />
       </Style>
       <Style Selector="^.search">
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />

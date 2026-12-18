@@ -100,6 +100,9 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <remarks>A passkey's row is named for what it is, since KeePassXC's attribute names are its own.</remarks>
     internal string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
 
+    /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value (DX-022).</summary>
+    internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
+
     /// <summary>Whether lines sit under its value, which puts its label level with the value's first line.</summary>
     internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCertificateFacts;
 

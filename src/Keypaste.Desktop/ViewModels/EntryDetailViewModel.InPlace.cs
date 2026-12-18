@@ -43,7 +43,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Which part of the item is being edited in place, or null while the item only shows itself.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditingTitle), nameof(IsEditingUsername), nameof(IsEditingPassword), nameof(IsEditingUrl), nameof(IsEditingNotes), nameof(IsEditingExpires), nameof(IsEditingTags), nameof(ShowsAddTag), nameof(IsEditingPart), nameof(EditingName), nameof(ShowsNotesValue), nameof(ShowsAddNote), nameof(ShowsTagsRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl))]
+    [NotifyPropertyChangedFor(nameof(IsEditingTitle), nameof(IsEditingUsername), nameof(IsEditingPassword), nameof(IsEditingUrl), nameof(IsEditingNotes), nameof(IsEditingExpires), nameof(IsEditingTags), nameof(IsEditingPart), nameof(EditingName), nameof(ShowsNotesValue), nameof(ShowsAddNote), nameof(ShowsNotesRow), nameof(ShowsTagsRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl))]
     internal partial string? EditingPart { get; private set; }
 
     /// <summary>The editor of the field being edited, one of the item's own or one Add field adds, or null for any other part.</summary>
@@ -67,16 +67,16 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(EmptyTemplateRows)));
         }
 
-        if (e.PropertyName is nameof(Tags) or nameof(HasChipTags))
+        if (e.PropertyName is nameof(Tags) or nameof(HasChipTags) or nameof(HasRowTags))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsTagsRow)));
-            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddTag)));
         }
 
         if (e.PropertyName is nameof(Notes))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesValue)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesRow)));
         }
 
         if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
@@ -104,11 +104,8 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool IsReadOnlyVault => ReadOnlyReason is not null;
 
-    /// <summary>Whether the tags row shows: always while the vault can be written, so an item with no tags is one click from its first; otherwise only with tags.</summary>
-    internal bool ShowsTagsRow => HasChipTags || IsEditingTags || !IsReadOnlyVault;
-
-    /// <summary>Whether the empty tags row says it takes one, quietly.</summary>
-    internal bool ShowsAddTag => !HasChipTags && !IsEditingTags;
+    /// <summary>Whether the tags row shows: while the item has tags or they are being edited; the item menu's Add tag starts the first.</summary>
+    internal bool ShowsTagsRow => HasRowTags || IsEditingTags;
 
     /// <summary>Whether the username row shows its value and its buttons: it holds one and is not being edited; an empty one offers nothing to copy.</summary>
     internal bool ShowsUsernameValue => HasUsername && !IsEditingUsername;
@@ -133,6 +130,9 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Whether the empty notes row offers a note, quietly.</summary>
     internal bool ShowsAddNote => !ShowsNotes && !IsEditingNotes;
+
+    /// <summary>Whether the Notes row shows: on every item but a project's variables, which hold none unless written elsewhere.</summary>
+    internal bool ShowsNotesRow => IsLoose || ShowsNotes || IsEditingNotes;
 
     /// <summary>
     /// The item's kind's own fields it does not hold yet, each an empty row a click fills in place, such as a card's Number after its kind changed to

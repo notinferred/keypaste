@@ -154,13 +154,18 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <!-- An item's title in its header: the monospace at the title size, regular. -->
+  <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium (DX-022). -->
   <Style Selector=":is(TextBlock).item-title">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector=":is(TextBlock).item-title.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LetterSpacing" Value="-0.4" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMonoTitle}" />
   </Style>
   <!-- A key beside a hover button's word, such as ⌘R or ↵, dim and small. -->
   <Style Selector=":is(TextBlock).key-hint">

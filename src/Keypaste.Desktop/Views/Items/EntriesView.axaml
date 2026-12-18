@@ -13,119 +13,7 @@
              x:DataType="itemsvm:EntriesViewModel">
 
   <UserControl.Styles>
-    <!-- The warning tone: an expiring certificate, a reference whose source is gone, a type that waits for confirmation. -->
-    <Style Selector="TextBlock.warn">
-      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-    </Style>
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemSheet.axaml" />
-    <!-- A plain value that takes lines, an Access or an Address, wraps level as notes do. -->
-    <Style Selector="SelectableTextBlock.value.lines">
-      <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="TextTrimming" Value="None" />
-    </Style>
-
-    <!-- A row the keyboard reached draws the focus ring round it. -->
-    <Style Selector="Border.fields ctl|FieldRow.item-field">
-      <Setter Property="FocusAdorner">
-        <FocusAdornerTemplate>
-          <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocus}" />
-        </FocusAdornerTemplate>
-      </Setter>
-    </Style>
-
-    <Style Selector="ToggleButton.tree">
-      <Setter Property="Width" Value="26" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="ToggleButton.tree /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    </Style>
-    <Style Selector="ToggleButton.tree:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    </Style>
-    <Style Selector="ToggleButton.tree:checked /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    </Style>
-
-    <!-- The small button inside a value field: a revision's Reveal. -->
-    <Style Selector="Button.in-field">
-      <Setter Property="Height" Value="30" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="CornerRadius" Value="6" />
-    </Style>
-
-    <Style Selector="Border.form">
-      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-      <Setter Property="Padding" Value="16" />
-    </Style>
-
-    <!-- The destructive confirmation, the one place KpDanger appears on this screen. -->
-    <Style Selector="Border.form.danger">
-      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
-    </Style>
-
-    <Style Selector="ToggleButton.tree:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    </Style>
-
-    <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
-    <Style Selector="Button.favorite ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-    </Style>
-
-    <!-- A note is one ink step up; amber stays for the action inside it. -->
-    <Style Selector="Border.note">
-      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-      <Setter Property="Padding" Value="12,8" />
-    </Style>
-    <Style Selector="Border.note.problem">
-      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-    </Style>
-
-    <!-- The item's rows are plain text on the pane, split by hairlines, with no card behind them; each row is field-height and
-         its name column the design's. A row being edited draws the edit line under its value, and the pointer over a row fills it. -->
-    <Style Selector="Border.fields">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="Border.fields ctl|FieldRow.item-field, StackPanel#CustomFieldList ctl|FieldRow.item-field">
-      <Setter Property="Margin" Value="0" />
-      <Setter Property="Focusable" Value="True" />
-      <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
-    </Style>
-    <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover, StackPanel#CustomFieldList ctl|FieldRow.item-field:pointerover">
-      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-    </Style>
-    <Style Selector="ctl|FieldRow.item-field.editing:pointerover">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-
-    <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
-    <Style Selector="Border.item-tile">
-      <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
-      <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-      <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    </Style>
-    <Style Selector="Border.item-tile ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-    </Style>
-    <Style Selector="TextBlock.placeholder">
-      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
@@ -336,7 +224,7 @@
          a passkey's site and account with no Copy or Reveal; where a reference leads. Each Special type carries one line saying what agents get. -->
     <DataTemplate x:Key="ItemFieldRow" x:DataType="vm:EntryFieldRow">
       <Panel>
-      <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
+      <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
                     Focusable="True"
                     ctl:EditInPlace.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditFieldCommand, FallbackValue={x:Null}}" ctl:EditInPlace.Part="{Binding}"
                     ctl:EditInPlace.Delete="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.DeleteFieldCommand, FallbackValue={x:Null}}">
@@ -535,22 +423,18 @@
                     <ctl:KpIcon Icon="{Binding KindIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                    <Panel>
+                    <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
                       <ctl:FieldCell x:Name="TitleCell" Classes="title-cell" Background="Transparent" Height="28" IsVisible="{Binding !IsEditingTitle}"
                               ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="title">
-                        <TextBlock x:Name="EntryTitle" Classes="item-title" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
                       <ctl:FieldCell x:Name="TitleEditor" Classes="in-place title" HasError="{Binding HasTitleProblem}" Height="28" IsVisible="{Binding IsEditingTitle}"
                                      ctl:EditInPlace.IsEditor="{Binding IsEditingTitle}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
-                        <TextBox x:Name="DraftTitle" Classes="bare item-title" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                        <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
                     </Panel>
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock x:Name="ItemKind" Classes="muted size-12-5" Text="{Binding KindLabel}" />
-                      <TextBlock Classes="muted size-12-5" Text="·" />
-                      <TextBlock x:Name="ItemVault" Classes="muted size-12-5" Text="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ItemVaultTitle, FallbackValue={x:Null}}" />
-                    </StackPanel>
+                    <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="TitleProblem"
                                Classes="caption danger"
                                TextWrapping="Wrap"
@@ -621,6 +505,8 @@
                                 AutomationProperties.Name="{x:Static res:Strings.AddField}" />
                       <MenuItem x:Name="AddAttachment" Header="{x:Static res:Strings.AddAttachmentLabel}" Command="{Binding Attachments.AddCommand}"
                                 AutomationProperties.Name="{x:Static res:Strings.AddAttachment}" />
+                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditPartCommand}" CommandParameter="tags" />
+                      <MenuItem x:Name="HistoryToggle" Header="{Binding History.ToggleLabel}" Command="{Binding History.ToggleCommand}" />
                       <Separator />
                       <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}" />
                       <MenuItem x:Name="CopyKeePassId" Header="{x:Static res:Strings.CopyKeePassId}" IsVisible="{Binding HasKeePassId}" Command="{Binding CopyKeePassIdCommand}" />
@@ -697,8 +583,6 @@
               <!-- At most 640 wide, centred in the pane as Passwords centres its cards. -->
               <StackPanel x:Name="ItemColumn" Spacing="16" Margin="36,0,36,24" >
 
-                  <!-- How to edit, in one quiet line over the rows. -->
-                  <TextBlock x:Name="EditHint" Classes="caption hint" HorizontalAlignment="Right" Text="{x:Static res:Strings.ClickNameOrValueToEdit}" />
                   <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
                     <ItemsControl ItemsSource="{Binding SaveLines}">
                       <ItemsControl.ItemTemplate>
@@ -714,15 +598,17 @@
                     </CheckBox>
                   </Border>
 
+                  <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which edits the title in place. -->
                   <Border x:Name="NothingTellsItApart" Classes="note" IsVisible="{Binding NothingTellsItApart}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                      <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                      <Button Grid.Column="1"
-                              Classes="ghost sm"
-                              Content="{x:Static res:Strings.Edit}"
+                    <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
+                      <ctl:KpIcon Classes="muted small" Icon="info" />
+                      <TextBlock Grid.Column="1" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" />
+                      <Button x:Name="RenameShared"
+                              Grid.Column="2"
+                              Classes="link"
+                              Content="{x:Static res:Strings.Rename}"
                               Command="{Binding EditPartCommand}"
-                              CommandParameter="title"
-                              AutomationProperties.Name="{x:Static res:Strings.EditFields}" />
+                              CommandParameter="title" />
                     </Grid>
                   </Border>
 
@@ -757,8 +643,10 @@
 
 
 
-                  <!-- The fields, in place of which the history shows (DESIGN 208). -->
-                  <StackPanel Spacing="16" IsVisible="{Binding !History.IsOpen}">
+                  <!-- The fields, in place of which the history shows (DESIGN 208), under one quiet line on how to edit them. -->
+                  <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
+                    <StackPanel Classes="fields-block">
+                    <TextBlock x:Name="EditHint" Classes="hint" Text="{x:Static res:Strings.ClickNameOrValueToEdit}" />
                     <Border Classes="fields" x:Name="ItemFields">
                       <StackPanel>
                         <ctl:GroupedRows>
@@ -903,7 +791,7 @@
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="url">
                           <StackPanel Spacing="4">
                             <ctl:FieldCell IsVisible="{Binding ShowsAddUrl}">
-                              <TextBlock x:Name="NoUrl" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.ExampleWebAddress}" />
+                              <TextBlock x:Name="NoUrl" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.WebAddressStart}" />
                             </ctl:FieldCell>
                             <ctl:FieldCell x:Name="UrlEditor" Classes="in-place" HasError="{Binding HasEditProblem}" IsVisible="{Binding IsEditingUrl}"
                                            ctl:EditInPlace.IsEditor="{Binding IsEditingUrl}" ctl:FormKeys.Confirm="{Binding KeepCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
@@ -930,7 +818,7 @@
                         </ctl:FieldRow>
   
                         <!-- Notes start where every value starts, their wrapped lines level under the first once shown. -->
-                        <ctl:FieldRow x:Name="NotesRow" Classes="item-field" Classes.editing="{Binding IsEditingNotes}" Classes.top-label="{Binding IsEditingNotes}" Label="{x:Static res:Strings.Notes}"
+                        <ctl:FieldRow x:Name="NotesRow" Classes="item-field" Classes.editing="{Binding IsEditingNotes}" Classes.top-label="{Binding IsEditingNotes}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotesRow}"
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="notes">
                           <StackPanel>
                           <!-- Lines are typed in a box of a fixed height that scrolls, so the rows under it never move while the notes are edited. -->
@@ -960,12 +848,6 @@
                           </StackPanel>
                         </ctl:FieldRow>
   
-                        <!-- When it last changed, with when it was made and rotated as the tooltip. -->
-                        <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Modified}">
-                          <ctl:FieldCell>
-                            <ctl:SelectableValueText x:Name="ModifiedText" Classes="value" Text="{Binding Modified}" ToolTip.Tip="{Binding TimesTip}" Background="Transparent" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          </ctl:FieldCell>
-                        </ctl:FieldRow>
   
                         <!-- An expiry KeePassXC set; once the session's clock passes it, Security's card below says so. -->
                         <ctl:FieldRow x:Name="ExpiresRow" Classes="item-field" Classes.editing="{Binding IsEditingExpires}" Label="{Binding ExpiryLabel}" IsVisible="{Binding ShowsExpiryEdit}"
@@ -997,6 +879,60 @@
                             </ctl:FieldCell>
                           </Panel>
                         </ctl:FieldRow>
+
+                        <!-- The entry's own tags, edited in Edit. A project tag reads as its project and environment, with a shield when every agent request for the entry is asked about. -->
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditingTags}" Classes.editing="{Binding IsEditingTags}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                                      ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="tags">
+                          <Panel>
+                          <!-- Edited in place: the tags as chips with ×, and a box that adds one; a project tag change is named before it is kept. -->
+                          <StackPanel x:Name="TagsEditor" Spacing="6" IsVisible="{Binding IsEditingTags}" ctl:EditInPlace.IsEditor="{Binding IsEditingTags}">
+                            <ItemsControl x:Name="DraftTags" Classes="tags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EntryTagChip">
+                                  <ctl:TagChip Classes="removable" Classes.mono="{Binding IsEnvTag}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                                    <DockPanel>
+                                      <Button DockPanel.Dock="Right" Classes="chip-remove"
+                                              AutomationProperties.Name="{Binding RemoveLabel}"
+                                              ToolTip.Tip="{Binding RemoveLabel}"
+                                              Command="{Binding RemoveCommand}">
+                                        <ctl:KpIcon Classes="small" Icon="x" />
+                                      </Button>
+                                      <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                  </ctl:TagChip>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ctl:FieldCell Classes="in-place" ctl:FormKeys.Confirm="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
+                              <AutoCompleteBox x:Name="EditTag"
+                                               AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                               Classes="bare mono"
+                                               Text="{Binding DraftTag, Mode=TwoWay}"
+                                               ItemsSource="{Binding TagSuggestions}"
+                                               FilterMode="ContainsOrdinal"
+                                               PlaceholderText="env:billing:prod" />
+                              <ctl:FieldCell.Actions>
+                                <Button Name="EditAddTag"
+                                        Classes="icon ghost sm"
+                                        HorizontalAlignment="Right"
+                                        Command="{Binding AddTagCommand}"
+                                        ToolTip.Tip="{x:Static res:Strings.AddTag}"
+                                        AutomationProperties.Name="{x:Static res:Strings.AddTag}">
+                                  <ctl:KpIcon Icon="plus" Size="14" />
+                                </Button>
+                              </ctl:FieldCell.Actions>
+                            </ctl:FieldCell>
+                          </StackPanel>
+                          <!-- Each tag as written, a project's in the monospace; what a project's tag protects Details' Projects says. -->
+                          <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}" IsVisible="{Binding !IsEditingTags}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:EntryTagChip">
+                                <ctl:TagChip Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          </Panel>
+                        </ctl:FieldRow>
                       </ctl:GroupedRows>
                       <!-- The person's own custom fields, in a card of their own; the template's own are among the item's rows above. -->
                       <!-- The person's own fields follow the item's rows in the same list, then a quiet Add field row, which starts an empty row in place. -->
@@ -1007,7 +943,13 @@
                           </ItemsControl.ItemsPanel>
                         </ItemsControl>
                         <ContentControl x:Name="AddedField" Content="{Binding EditingRow}" IsVisible="{Binding IsAddingField}" ContentTemplate="{StaticResource NamedFieldRow}" />
-                        <ctl:FieldRow Classes="item-field add-row" IsVisible="{Binding !IsAddingField}">
+                        <ctl:FieldRow Classes="item-field add-row">
+                          <ctl:FieldRow.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                              <Binding Path="IsLoose" />
+                              <Binding Path="!IsAddingField" />
+                            </MultiBinding>
+                          </ctl:FieldRow.IsVisible>
                           <Button x:Name="AddEditedField" Classes="ghost sm add-field" HorizontalAlignment="Left" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                               <ctl:KpIcon Icon="plus" Size="14" />
@@ -1018,24 +960,18 @@
                       </StackPanel>
                       </StackPanel>
                     </Border>
+                    </StackPanel>
 
-                    <!-- What Security's last check says of the password, as Passwords' card does: weak, reused, expired or strong, why, and one way to change it. -->
-                    <Border x:Name="SecurityCard" Classes="group" IsVisible="{Binding HasSecurity}">
-                      <StackPanel>
-                        <StackPanel Spacing="8" Margin="14,12">
-                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <Panel VerticalAlignment="Center">
-                              <ctl:KpIcon Classes="ok" Icon="shield-check" Size="16" IsVisible="{Binding Security.IsStrong, FallbackValue={x:False}}" />
-                              <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" IsVisible="{Binding !Security.IsStrong, FallbackValue={x:False}}" />
-                            </Panel>
-                            <TextBlock x:Name="SecurityTitle" Grid.Column="1" Classes="row-title" Text="{Binding Security.Title, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                          </Grid>
-                          <TextBlock x:Name="SecurityExplanation" Classes="caption" TextWrapping="Wrap" Text="{Binding Security.Explanation, FallbackValue={x:Null}}" />
-                        </StackPanel>
-                        <Border Classes="divider" />
-                        <Button x:Name="ChangePassword" Classes="sm" Margin="14,8" HorizontalAlignment="Right" Content="{x:Static res:Strings.ChangePasswordLabel}" Command="{Binding GeneratePasswordCommand}" />
-                      </StackPanel>
-                    </Border>
+                    <!-- What Security's last check says of the password, in one line under the fields: strong, or weak, reused or expired and why in
+                         its tip, and the one way to change it (Q4, 2026-12-17). -->
+                    <Grid x:Name="SecurityCard" Classes="health" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasSecurity}" ToolTip.Tip="{Binding Security.Explanation, FallbackValue={x:Null}}">
+                      <Panel VerticalAlignment="Center">
+                        <ctl:KpIcon Classes="ok small" Icon="shield-check" IsVisible="{Binding Security.IsStrong, FallbackValue={x:False}}" />
+                        <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding !Security.IsStrong, FallbackValue={x:False}}" />
+                      </Panel>
+                      <TextBlock x:Name="SecurityTitle" Grid.Column="1" Text="{Binding Security.Title, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                      <Button x:Name="ChangePassword" Grid.Column="2" Classes="link" Content="{x:Static res:Strings.ChangePasswordLabel}" Command="{Binding GeneratePasswordCommand}" />
+                    </Grid>
 
                     <!-- A database user's server: every Database item of the same engine, host and port, each one user, with Add another user… to make the next. Names, never a value. -->
                     <StackPanel x:Name="ServerCard" Spacing="6" IsVisible="{Binding ShowsServer}">
@@ -1083,13 +1019,7 @@
 
                     <!-- The item's attachments and tags, calm rows with at most one quiet action each.
                          Attachments by name and size, never their content; nothing here opens or runs one. Names, never a value. -->
-                    <Border Classes="fields" x:Name="ItemExtras">
-                      <Border.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                          <Binding Path="Attachments.HasRows" />
-                          <Binding Path="ShowsTagsRow" />
-                        </MultiBinding>
-                      </Border.IsVisible>
+                    <Border Classes="fields" x:Name="ItemExtras" IsVisible="{Binding Attachments.HasRows}">
                       <ctl:GroupedRows>
 
                       <ItemsControl x:Name="AttachmentRows" ItemsSource="{Binding Attachments.Rows}" IsVisible="{Binding Attachments.HasRows}">
@@ -1112,78 +1042,6 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
 
-                      <!-- The entry's own tags, edited in Edit. A project tag reads as its project and environment, with a shield when every agent request for the entry is asked about. -->
-                      <ctl:FieldRow x:Name="TagsRow" Classes="item-field top-label" Classes.editing="{Binding IsEditingTags}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
-                                    ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="tags">
-                        <Panel>
-                        <!-- Edited in place: the tags as chips with ×, and a box that adds one; a project tag change is named before it is kept. -->
-                        <StackPanel x:Name="TagsEditor" Spacing="6" IsVisible="{Binding IsEditingTags}" ctl:EditInPlace.IsEditor="{Binding IsEditingTags}">
-                          <ItemsControl x:Name="DraftTags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}" HorizontalAlignment="Left" Margin="8,0,0,0">
-                            <ItemsControl.ItemsPanel>
-                              <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" ItemsAlignment="Start" />
-                              </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:EntryTagChip">
-                                <Border Classes="chip tag" Margin="0,2,8,2" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                                  <DockPanel>
-                                    <Button DockPanel.Dock="Right" Classes="chip-remove"
-                                            AutomationProperties.Name="{Binding RemoveLabel}"
-                                            ToolTip.Tip="{Binding RemoveLabel}"
-                                            Command="{Binding RemoveCommand}">
-                                      <ctl:KpIcon Icon="x" Size="14" />
-                                    </Button>
-                                    <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                                  </DockPanel>
-                                </Border>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                          <ctl:FieldCell Classes="in-place" ctl:FormKeys.Confirm="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding RestoreCommand}">
-                            <AutoCompleteBox x:Name="EditTag"
-                                             AutomationProperties.Name="{x:Static res:Strings.AddTag}"
-                                             Classes="bare mono"
-                                             Text="{Binding DraftTag, Mode=TwoWay}"
-                                             ItemsSource="{Binding TagSuggestions}"
-                                             FilterMode="ContainsOrdinal"
-                                             PlaceholderText="env:billing:prod" />
-                            <ctl:FieldCell.Actions>
-                              <Button Name="EditAddTag"
-                                      Classes="icon ghost sm"
-                                      HorizontalAlignment="Right"
-                                      Command="{Binding AddTagCommand}"
-                                      ToolTip.Tip="{x:Static res:Strings.AddTag}"
-                                      AutomationProperties.Name="{x:Static res:Strings.AddTag}">
-                                <ctl:KpIcon Icon="plus" Size="14" />
-                              </Button>
-                            </ctl:FieldCell.Actions>
-                          </ctl:FieldCell>
-                        </StackPanel>
-                        <!-- An item with no tags says the row takes one, and a click starts the first. -->
-                        <ctl:FieldCell IsVisible="{Binding ShowsAddTag}">
-                          <TextBlock x:Name="NoTags" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.AddTag}" />
-                        </ctl:FieldCell>
-                        <ItemsControl ItemsSource="{Binding ChipTags}" HorizontalAlignment="Left" Margin="8,0,0,0" IsVisible="{Binding !IsEditingTags}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <WrapPanel Orientation="Horizontal" ItemsAlignment="Start" />
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EntryTagChip">
-                              <Border Classes="chip tag" Margin="0,2,8,2" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                                <StackPanel Orientation="Horizontal">
-                                  <ctl:KpIcon Classes="secondary" Margin="0,0,4,0" Icon="shield-check" Size="14" IsVisible="{Binding IsProtected}" />
-                                  <ctl:KpIcon Classes="secondary" Margin="0,0,4,0" Icon="alert-triangle" Size="14" IsVisible="{Binding IsMalformed}" />
-                                  <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        </Panel>
-                      </ctl:FieldRow>
 
                     </ctl:GroupedRows>
                     </Border>
@@ -1329,28 +1187,22 @@
 
 
 
-                  <!-- Details, closed for each item opened: what is not a main field, agents, projects, browser fill and history (DESIGN, Information 4). -->
-                  <StackPanel x:Name="ItemDetails" Spacing="6">
-                    <ToggleButton x:Name="DetailsToggle"
-                                  Classes="ghost sm"
-                                  HorizontalAlignment="Left"
-                                  IsChecked="{Binding IsDetailsOpen}"
-                                  AutomationProperties.Name="{x:Static res:Strings.Details}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !IsDetailsOpen}" />
-                        <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding IsDetailsOpen}" />
-                        <TextBlock Text="{x:Static res:Strings.Details}" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </ToggleButton>
-                    <Border Classes="group" x:Name="DetailsRows" IsVisible="{Binding IsDetailsOpen}">
+                  <!-- Details, under its label: where the item is, the agents released it and its projects, then when it was made and changed (DESIGN, Boxed table). -->
+                  <StackPanel x:Name="ItemDetails" Classes="details">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
+                    <Border Classes="group boxed details" x:Name="DetailsRows">
                       <ctl:GroupedRows>
-                    <!-- Agents: who received this entry, when last and how often, never a value, shown only when agents can see the entry; Activity tells the rest. -->
+                    <ctl:FieldRow x:Name="LocationRow" Classes="item-field" Label="{x:Static res:Strings.Location}" IsVisible="{Binding HasLocationLine}">
+                      <TextBlock x:Name="LocationText" Classes="value" Text="{Binding LocationLine}" TextTrimming="CharacterEllipsis" />
+                    </ctl:FieldRow>
+
+                    <!-- Agents: who received this entry, when last and how often, never a value, after the agent mark. -->
                     <ctl:FieldRow x:Name="AgentAccessCard"
                                   Classes="item-field top-label"
                                   Label="{x:Static res:Strings.AgentAccess}"
-                                  IsVisible="{Binding ShowsAgentAccess}"
+                                  IsVisible="{Binding ShowsAgentsRow}"
                                   ToolTip.Tip="{Binding AgentAccessTip}">
-                      <StackPanel Spacing="4" HorizontalAlignment="Right">
+                      <StackPanel Classes="agent-lines">
                         <TextBlock x:Name="AgentAccessSummary"
                                    Classes="value"
                                    IsVisible="{Binding ShowsAgentAccessSummary}"
@@ -1359,19 +1211,14 @@
                         <ItemsControl ItemsSource="{Binding AgentLines}" IsVisible="{Binding AgentLines.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                              <TextBlock Classes="secondary size-13" HorizontalAlignment="Right" Text="{Binding}" TextTrimming="CharacterEllipsis" Margin="0,2" />
+                              <StackPanel Classes="agent-line">
+                                <Border Classes="agent-mark" />
+                                <TextBlock Classes="value" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </StackPanel>
-                      <ctl:FieldRow.Actions>
-                        <Button x:Name="OpenActivity"
-                                Classes="ghost sm"
-                                VerticalAlignment="Top"
-                                Content="{x:Static res:Strings.Activity}"
-                                Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).OpenActivityCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.Activity}" />
-                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
 
                     <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. -->
@@ -1385,37 +1232,23 @@
                       </ItemsControl>
                     </ctl:FieldRow>
 
-                    <!-- Each project environment the item's own tags put it in, and where an agent gets it only once a person answers. Names, never a value; Edit takes a tag off. -->
+                    <!-- Each project stage the item's own tags put it in, "keypaste-services › prod", and whether the stage is protected. Names, never a value. -->
                     <ctl:FieldRow x:Name="EnvironmentsCard" Classes="item-field top-label" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
-                      <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}" HorizontalAlignment="Right">
+                      <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EnvironmentRow">
-                            <!-- Its status keeps its room at the end and wraps, and the label gives way, so a long project's name stays inside the line. -->
-                            <DockPanel Margin="0,2" HorizontalAlignment="Right">
-                              <TextBlock DockPanel.Dock="Right"
-                                         Classes="size-13"
-                                         Margin="12,0,0,0"
-                                         Classes.muted="{Binding !RequiresApproval}"
-                                         Classes.secondary="{Binding RequiresApproval}"
+                            <StackPanel Classes="stage-line">
+                              <TextBlock Classes="value mono" Text="{Binding Stage}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                              <ctl:TagChip Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding IsProtected}" />
+                              <TextBlock Classes="muted"
                                          Classes.danger="{Binding IsUnusable}"
                                          Text="{Binding Status}"
-                                         TextWrapping="Wrap"
-                                         VerticalAlignment="Center" />
-                              <ctl:KpIcon Classes="secondary" DockPanel.Dock="Left" Icon="shield-check" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Tag.IsProtected, FallbackValue={x:False}}" />
-                              <TextBlock Classes="size-13"
-                                         Text="{Binding Label}"
-                                         ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}"
-                                         TextTrimming="CharacterEllipsis"
-                                         VerticalAlignment="Center" />
-                            </DockPanel>
+                                         IsVisible="{Binding !IsProtected}"
+                                         TextWrapping="Wrap" />
+                            </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                    </ctl:FieldRow>
-
-                    <!-- Where paired browsers fill it. -->
-                    <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Browser}" IsVisible="{Binding FillsOn, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                      <TextBlock x:Name="FillsOn" Classes="value" TextWrapping="Wrap" Text="{Binding FillsOn}" />
                     </ctl:FieldRow>
 
                     <!-- The values the generator history keeps for this item, masked, newest first: the eye shows one, copy copies it, Use makes it the password Save writes (THREATS T-71). -->
@@ -1445,11 +1278,11 @@
                       </ItemsControl>
                     </ctl:FieldRow>
 
-                    <!-- Its earlier versions, read only when asked for: one reading materialises every superseded password (EntryHistoryViewModel). -->
-                    <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.History}">
-                      <ctl:FieldRow.Actions>
-                        <Button x:Name="HistoryToggle" Classes="ghost sm" Content="{Binding History.ToggleLabel}" Command="{Binding History.ToggleCommand}" AutomationProperties.Name="{Binding History.ToggleLabel}" />
-                      </ctl:FieldRow.Actions>
+                    <ctl:FieldRow x:Name="CreatedRow" Classes="item-field" Label="{x:Static res:Strings.Created}" IsVisible="{Binding CreatedDay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <ctl:SelectableValueText x:Name="CreatedText" Classes="value" Text="{Binding CreatedDay}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
+                    </ctl:FieldRow>
+                    <ctl:FieldRow x:Name="ChangedRow" Classes="item-field" Label="{x:Static res:Strings.Changed}" IsVisible="{Binding ChangedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <ctl:SelectableValueText x:Name="ChangedText" Classes="value" Text="{Binding ChangedLine}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
                     </ctl:FieldRow>
                       </ctl:GroupedRows>
                     </Border>
