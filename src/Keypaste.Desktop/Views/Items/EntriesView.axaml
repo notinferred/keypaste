@@ -95,6 +95,7 @@
             <Panel>
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
+                       Classes.mono="{Binding IsMachineName}"
                        Classes.lines="{Binding TakesLines}"
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
