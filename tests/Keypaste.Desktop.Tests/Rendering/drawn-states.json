@@ -198,6 +198,7 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
+     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -597,6 +598,7 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
+     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -799,6 +801,7 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
+     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -925,6 +928,7 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
+     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -997,6 +1001,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1154,6 +1159,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1247,6 +1253,169 @@
    }
   },
   {
+   "id": "A10-login-item--supplied",
+   "file": "app-additions-2026-12-17/screens/A10-login-item.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "github.com",
+       "icon": "globe",
+       "agent": true,
+       "selected": true
+      },
+      {
+       "name": ".env.newsletter",
+       "icon": "braces"
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces"
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      }
+     ]
+    },
+    "item": {
+     "title": "github.com",
+     "sub": "Login · Folders › Host",
+     "icon": "globe",
+     "actions": []
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "sam@northwind.dev",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "https://github.com",
+      "plain": true
+     },
+     {
+      "name": "Notes",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Tags",
+      "value": "work env:keypaste-services:prod",
+      "plain": true
+     },
+     {
+      "name": "GITHUB_TOKEN",
+      "value": "••••••••••••"
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Agents | Claude Code · 25 minutes ago · 2 times",
+     "Supplied by an agent | GITHUB_TOKEN: Supplied by Claude Code on 14 Dec 2026; rotate it",
+     "Projects | keypaste-services › prod protected",
+     "Created | 12 Aug 2025",
+     "Changed | 1 hour ago, by you"
+    ]
+   }
+  },
+  {
    "id": "A10-login-item--generated-passwords",
    "file": "app-additions-2026-12-17/screens/A10-login-item.html",
    "sample": {
@@ -1311,6 +1480,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1468,6 +1638,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1618,6 +1789,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1769,6 +1941,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -1923,6 +2096,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -2085,6 +2259,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {
@@ -2173,8 +2348,7 @@
      },
      {
       "name": "GITHUB_APP_ID",
-      "value": "412907",
-      "plain": true
+      "value": "••••••••••••"
      },
      {
       "name": "GITHUB_WEBHOOK_SECRET",
@@ -2255,6 +2429,7 @@
       {
        "name": "github.com",
        "icon": "globe",
+       "agent": true,
        "selected": true
       },
       {

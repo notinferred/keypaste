@@ -121,7 +121,7 @@
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineUnder}" />
   </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
-  <Style Selector="Button.add-field">
+  <Style Selector="Button.field-add">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
@@ -129,18 +129,18 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="Button.add-field > StackPanel">
+  <Style Selector="Button.field-add > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpHealthSpacing}" />
   </Style>
-  <Style Selector="Button.add-field > StackPanel > TextBlock">
+  <Style Selector="Button.field-add > StackPanel > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter, Button.add-field:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.field-add /template/ ContentPresenter#PART_ContentPresenter, Button.field-add:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="Button.add-field:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.field-add:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
@@ -255,6 +255,10 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+  </Style>
+  <!-- A boxed table's values are set as drawn, without the field rows' -0.01em. -->
+  <Style Selector="Border.details ctl|FieldRow.item-field :is(TextBlock).value">
+    <Setter Property="LetterSpacing" Value="0" />
   </Style>
   <Style Selector="Border.details ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

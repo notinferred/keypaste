@@ -336,6 +336,7 @@
     </Setter>
     <Style Selector="^.mono">
       <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+      <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
       <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>
     <!-- A state that stands apart from its row, such as Dismissed: no fill, a ring in the surface's line, the ink. -->

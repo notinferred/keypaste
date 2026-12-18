@@ -992,7 +992,7 @@
                               <Binding Path="!IsAddingField" />
                             </MultiBinding>
                           </ctl:FieldRow.IsVisible>
-                          <Button x:Name="AddEditedField" Classes="add-field" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                          <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
                             <StackPanel>
                               <ctl:KpIcon Classes="small" Icon="plus" />
                               <TextBlock Text="{x:Static res:Strings.AddField}" />

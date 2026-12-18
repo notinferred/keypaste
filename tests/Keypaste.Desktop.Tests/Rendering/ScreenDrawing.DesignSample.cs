@@ -141,6 +141,11 @@ internal static partial class ScreenDrawing
             return "it draws an open menu, which the seeder doesn't open";
         }
 
+        if (sample.Tables?.Any(row => row.StartsWith("Generated ", StringComparison.Ordinal)) == true)
+        {
+            return "its Generated passwords come from the generator's history, which the sample doesn't record";
+        }
+
         if (sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name)) is { } table)
         {
             return $"its Details row \"{table}\" isn't one the seeder writes";
@@ -359,10 +364,12 @@ internal static partial class ScreenDrawing
         var open = OpenRow(sample);
 
         // When each marked row was last used in the sample's order, so the agent's use keeps the list where the drawing has it.
-        List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent).Select(row => (row, changed.AddMinutes(-rows.IndexOf(row)).AddSeconds(30)))];
+        // The open item's releases are the Agents row's own where Details draws one.
+        var counted = sample.Table("Agents") is not null;
+        List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent && !(counted && row == open)).Select(row => (row, changed.AddMinutes(-rows.IndexOf(row)).AddSeconds(30)))];
 
         // "Claude Code · 25 minutes ago · 2 times": that many releases, the last that long ago.
-        if (sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && Count(times.Split(' ')[0]) is { } count)
+        if (sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && (times == "once" ? 1 : Count(times.Split(' ')[0])) is { } count)
         {
             releases.AddRange(Enumerable.Range(0, count).Select(i => (open, clock.GetUtcNow() - Ago(ago) - TimeSpan.FromMinutes(i))));
         }
