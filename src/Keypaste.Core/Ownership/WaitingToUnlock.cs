@@ -237,6 +237,30 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Refused);
     }
 
+    /// <summary>Lets go, unrecorded, a request whose requester never learned it was held, as if it never had been.</summary>
+    /// <param name="token">The request's token.</param>
+    internal void Withdraw(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        lock (_gate)
+        {
+            if (_waiting.Find(request => !_ending.Contains(request.Token) && FixedEquals(request.Token, token)) is not { } held)
+            {
+                return;
+            }
+
+            _waiting.Remove(held);
+
+            if (_expiries.Remove(held.Token, out var expiry))
+            {
+                expiry.Dispose();
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
