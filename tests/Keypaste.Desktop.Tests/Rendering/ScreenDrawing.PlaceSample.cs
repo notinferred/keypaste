@@ -60,7 +60,8 @@ internal static partial class ScreenDrawing
     /// <summary>The section a sectioned place's state opens, or null when the state's list is items.</summary>
     private static PlaceSection? SectionOf(DrawnSample? sample)
     {
-        if (sample?.Sidebar?.FirstOrDefault(place => place.Selected) is not { } place || !_sectionedPlaces.TryGetValue(place.Place, out var sections))
+        // A narrow window's rail marks its selected row with no place's words, so only a named place can be a sectioned one.
+        if (sample?.Sidebar?.FirstOrDefault(place => place.Selected) is not { Place: { } name } || !_sectionedPlaces.TryGetValue(name, out var sections))
         {
             return null;
         }
