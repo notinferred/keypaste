@@ -64,12 +64,22 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task ARequesterThatGoesBeforeItsReply_LeavesNothingWaiting()
+    public async Task ARequesterThatGoesBeforeItsReply_LeavesNothingWaiting_IsRecordedOnce_AndBringsNothingForward_T81()
     {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
         var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        // The app is slow to reply, as a busy pool makes it, until the requester has given up and hung up.
-        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { holding.TrySetResult(); gone.Task.Wait(_wait); }, _ => { }, _clock);
+        var added = 0;
+        // The app is slow to reply once the request is held, as a busy pool makes it, until the requester has given up and hung up.
+        waiting.Changed += (_, _) =>
+        {
+            if (holding.TrySetResult())
+            {
+                gone.Task.Wait(_wait);
+            }
+        };
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => Interlocked.Increment(ref added), _ => { }, _clock);
         using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
         var asking = LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", giveUp.Token);
@@ -79,7 +89,11 @@ public sealed class LockedAppEndpointTests : IDisposable
         gone.SetResult();
 
         Assert.Equal((null, string.Empty), (token, refusal));
-        await Eventually.HoldsAsync(() => _waiting.Waiting.Count == 0, _wait, "a request whose requester was told no app answered still waits");
+        await Eventually.HoldsAsync(() => log.Lines().Count == 1, _wait, "a request whose requester was told no app answered left no line");
+        var line = Assert.Single(log.Lines());
+        Assert.Equal(("wait_for_unlock", "denied", "cancelled", "claude-code"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("client").GetProperty("label").GetString()));
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal(0, Volatile.Read(ref added));
     }
 
     [Fact]

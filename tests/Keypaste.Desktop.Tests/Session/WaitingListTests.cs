@@ -8,6 +8,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -88,6 +89,42 @@ public sealed class WaitingListTests
 
             await Until(() => screen.Waiting.Count == 0);
             Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(NameOf(home, vault), token!, Token));
+        });
+
+    [Fact]
+    public Task A_request_whose_requester_went_before_its_reply_brings_nothing_forward_and_leaves_no_row_T81() =>
+        WithList(async (list, waiting, screen, home, vault, _, forward, _) =>
+        {
+            var joined = new List<UnlockWait>();
+            list.Joined += (_, request) => joined.Add(request);
+            var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var changes = 0;
+            // The app is slow to reply once the request is held, as a busy pool makes it, until the requester has given up and hung up.
+            waiting.Changed += (_, _) =>
+            {
+                Interlocked.Increment(ref changes);
+
+                if (holding.TrySetResult())
+                {
+                    gone.Task.Wait(_wait);
+                }
+            };
+            using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+            var asking = LockedAppEndpoint.WaitAsync(NameOf(home, vault), UnlockWaitKind.Agent, "claude-code", "a value", giveUp.Token);
+            await holding.Task.WaitAsync(_wait, Token);
+            await giveUp.CancelAsync();
+            Assert.Equal((null, string.Empty), await asking.WaitAsync(_wait, Token));
+            gone.SetResult();
+            await Until(() => Volatile.Read(ref changes) == 2);
+            var drained = false;
+            UiThread.Post(() => drained = true);
+            await Until(() => drained);
+
+            Assert.Empty(forward);
+            Assert.Empty(joined);
+            Assert.Empty(screen.Waiting);
         });
 
     [Fact]

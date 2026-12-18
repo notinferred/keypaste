@@ -46,7 +46,8 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
             Assert.True(replies[i].Token is not null, $"requester {i}, asking while the app had no pool thread free, was not held: {replies[i].Refusal}");
         }
 
-        Assert.Equal(requesters, Volatile.Read(ref added));
+        // The app is told of each request once its reply is written, which can be just after its requester read it.
+        await Eventually.HoldsAsync(() => Volatile.Read(ref added) == requesters, _wait, "the app was not told of every request held");
         Assert.Equal(requesters, waiting.Waiting.Count);
         Assert.Null(unreachable);
     }
