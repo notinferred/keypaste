@@ -292,6 +292,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     partial void OnNameChanged(string value)
     {
         OnPropertyChanged(nameof(TakesPaste));
+        OnPropertyChanged(nameof(IsMachineName));
 
         if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
         {
@@ -466,6 +467,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>What an empty text box says, an example; a secret's box says nothing (DESIGN Interaction 5), and an empty one that keeps a value shows its mask.</summary>
     internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
+
+    /// <summary>Whether the name typed is a machine name, such as a variable's, which its box sets in the monospace as the row shows it (DX-022).</summary>
+    internal bool IsMachineName => Items.EntryRow.IsMachineTitle(Name.Trim());
 
     /// <summary>The name as a screen reader and a menu say it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name.Trim().Length > 0 ? Name.Trim() : OpenedName ?? "new field").Text;

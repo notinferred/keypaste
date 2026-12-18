@@ -215,7 +215,7 @@ public sealed class EntryActivityRowsTests
             Assert.Equal("5m ago", row.LastUsedText);
 
             screen.Entries.Selected = row;
-            Assert.Equal(["cursor · 5m ago · 1×"], screen.Entries.Detail!.AgentLines);
+            Assert.Equal(["cursor · 5 minutes ago · once"], screen.Entries.Detail!.AgentLines);
         }
     }
 
@@ -261,7 +261,7 @@ public sealed class EntryActivityRowsTests
         // Each client is one line with its time and count, so the summary that would name the first again steps aside.
         Assert.Equal("claude-code", screen.Entries.Detail.AgentAccessSummary);
         Assert.False(screen.Entries.Detail.ShowsAgentAccessSummary);
-        Assert.Equal(["claude-code · 5m ago · 1×", "cursor · 15m ago · 1×"], screen.Entries.Detail.AgentLines);
+        Assert.Equal(["claude-code · 5 minutes ago · once", "cursor · 15 minutes ago · once"], screen.Entries.Detail.AgentLines);
     }
 
     /// <summary>

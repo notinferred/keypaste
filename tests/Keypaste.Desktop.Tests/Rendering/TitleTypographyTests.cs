@@ -8,8 +8,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// An item's title in its header is drawn in the monospace at the title size, regular, as the design draws every item's header; in the list a title that
-/// reads as words stays in the interface face. A field's label takes the label face whatever it names, so the face never tells protected from plain.
+/// An item's title in its header reads as the list reads it: words in the interface face at the title size, semibold, a machine name in the
+/// monospace (DX-022). A field's label takes its face from its name's shape alone, a machine name such as <c>API_TOKEN</c> in the monospace and
+/// words in the interface face, so the face never tells protected from plain.
 /// </summary>
 /// <remarks>
 /// Read from the frame: each claim that a text is drawn in one face sits beside the claim that the
@@ -19,22 +20,24 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed class TitleTypographyTests
 {
     [Fact]
-    public Task A_login_is_titled_in_mono_in_its_header_in_sans_in_the_list_and_its_field_labels_share_one_face() => HeadlessSession.On(() =>
+    public Task A_login_is_titled_in_words_in_its_header_and_its_list_row_and_its_labels_take_their_names_shape() => HeadlessSession.On(() =>
     {
         using var shell = Open("github");
         var frame = shell.Frame();
         var title = frame.Of(shell.Named<TextBlock>("EntryTitle"), shell.Window);
 
-        Assert.True(frame.Shows("github", Heading(Mono), title), "the header's title is not drawn in mono");
-        Assert.False(frame.Shows("github", Heading(Sans), title), "the header's title is drawn in sans");
+        Assert.True(frame.Shows("github", Heading(Sans), title), "the header's title is not drawn in sans");
+        Assert.False(frame.Shows("github", Heading(Mono), title), "the header's title is drawn in mono");
 
         var row = frame.Of(RowTitle(shell, "github"), shell.Window);
         Assert.True(frame.Shows("github", Row(Sans), row), "the list row's title is not drawn in sans");
         Assert.False(frame.Shows("github", Row(Mono), row), "the list row's title is drawn in mono");
 
-        var label = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block is { Name: "Label", Text: "API_TOKEN" });
-        Assert.Equal(Sans, label.FontFamily);
-        Assert.False(frame.Shows("API_TOKEN", new TextStyle(new Typeface(Mono), 12), frame.Everywhere), "a field's label is drawn in mono");
+        // A protected field and a plain one: each label's face follows its name, never its protection.
+        var token = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block is { Name: "Label", Text: "API_TOKEN" });
+        var region = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block is { Name: "Label", Text: "Region" });
+        Assert.Equal(Mono, token.FontFamily);
+        Assert.Equal(Sans, region.FontFamily);
     });
 
     [Fact]
@@ -56,7 +59,9 @@ public sealed class TitleTypographyTests
 
     private static FontFamily Mono => (FontFamily)Avalonia.Application.Current!.FindResource("KpMono")!;
 
-    private static TextStyle Heading(FontFamily family) => new(new Typeface(family), 20, -0.4);
+    // The header's title as the design sets each face: words semibold at -0.01em, a machine name medium at -0.02em.
+    private static TextStyle Heading(FontFamily family) =>
+        family == Mono ? new(new Typeface(family, FontStyle.Normal, FontWeight.Medium), 20, -0.4) : new(new Typeface(family, FontStyle.Normal, FontWeight.SemiBold), 20, -0.2);
 
     private static TextStyle Row(FontFamily family) => new(new Typeface(family), 13);
 

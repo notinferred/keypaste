@@ -76,7 +76,8 @@
                     ctl:EditInPlace.IsEditor="True" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.KeepCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.RestoreCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
-                   Classes="name-input size-12"
+                   Classes="name-input"
+                   Classes.mono="{Binding IsMachineName}"
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
                    PlaceholderText="{x:Static res:Strings.FieldName}"

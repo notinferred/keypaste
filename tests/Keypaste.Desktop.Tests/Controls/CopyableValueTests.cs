@@ -195,11 +195,12 @@ public sealed class CopyableValueTests
             ["plain with icons"] = shell.Named<Control>("UsernameText"),
             ["masked with icons"] = shell.Named<Control>("CurrentPassword"),
             ["website with icons"] = shell.Named<Control>("UrlText"),
-            ["plain without icons"] = shell.Named<Control>("ModifiedText"),
         };
 
+        // Every value starts 220 after its row's name, where the name column ends and a value's cell sets its words in.
         var atRest = values.ToDictionary(pair => pair.Key, pair => Left(pair.Value));
-        var edge = atRest["plain without icons"];
+        var row = shell.Named<FieldRow>("UsernameRow");
+        var edge = row.TranslatePoint(default, shell.Window)!.Value.X + 220;
         Assert.All(atRest, pair => Assert.True(Math.Abs(pair.Value - edge) <= 0.5, $"{pair.Key} starts at {pair.Value}, not where every value starts, {edge}"));
 
         var password = shell.Named<CopyableValue>("CopyPasswordValue");

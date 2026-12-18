@@ -265,7 +265,7 @@
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="12" />
   </Style>

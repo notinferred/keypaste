@@ -19,10 +19,11 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Size">The size.</param>
 /// <param name="LetterSpacing">The tracking.</param>
 /// <param name="Shades">How strongly a shown value's letters, digits and symbols stand off their ground, where they take colours of their own; null for one ink.</param>
-internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null)
+/// <param name="MaskSpacing">The tracking of a mask's dots, which a value's letters don't take.</param>
+internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0)
 {
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
-    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell));
+    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing);
 
     internal static TextStyle Of(TextBlock block) =>
         new(new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, block.LetterSpacing);
@@ -320,8 +321,9 @@ internal sealed class DrawnFrame
 
         internal static Reference Of(string text, TextStyle style, double scaling)
         {
-            // FormattedText has no letter spacing, so a tracked heading is laid out as a TextBlock lays it out.
-            using var tracked = style.LetterSpacing == 0 ? null : new TextLayout(text, style.Typeface, style.Size, Brushes.Black, letterSpacing: style.LetterSpacing);
+            // FormattedText has no letter spacing, so a tracked heading, and a mask's tracked dots, are laid out as a TextBlock lays them out.
+            var spacing = text.Length > 0 && text.All(character => character == '•') ? style.MaskSpacing : style.LetterSpacing;
+            using var tracked = spacing == 0 ? null : new TextLayout(text, style.Typeface, style.Size, Brushes.Black, letterSpacing: spacing);
             var layout = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,

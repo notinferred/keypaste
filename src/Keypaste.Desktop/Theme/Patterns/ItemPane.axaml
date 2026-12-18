@@ -151,8 +151,36 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover /template/ Border#Surface">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpRowHoverReach}" />
+  </Style>
   <Style Selector="ctl|FieldRow.item-field.editing:pointerover">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- A row being edited draws the edit line across the whole row, its name's column too, with no box round the name or the value;
+       the danger line stays the value cell's while what was typed can't be kept. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.editing /template/ Border#Surface, Border.fields ctl|FieldRow.item-field.editing:pointerover /template/ Border#Surface">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place:error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <Style Selector="Border.fields TextBox.name-input">
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.fields TextBox.name-input /template/ Border#PART_BorderElement,
+                   Border.fields TextBox.name-input:pointerover /template/ Border#PART_BorderElement,
+                   Border.fields TextBox.name-input:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
   <!-- A machine name's value, as a variable's, in the monospace at its size, as its name is (DX-022). -->
   <Style Selector="ctl|FieldRow.mono-value :is(TextBlock).value">
