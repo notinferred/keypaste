@@ -1450,8 +1450,8 @@
   <data name="ValueLinesPasted" xml:space="preserve"><value>{0} lines pasted</value></data>
   <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
   <data name="KeepAsOneValue" xml:space="preserve"><value>Keep as one value</value></data>
-  <data name="Recently" xml:space="preserve"><value>recently</value></data>
   <data name="ValueByValue" xml:space="preserve"><value>{0}, by {1}</value></data>
   <data name="ValueFromATerminal" xml:space="preserve"><value>{0}, from a terminal</value></data>
   <data name="ValueMergedFromAnotherProgram" xml:space="preserve"><value>{0}, merged from another program</value></data>
+  <data name="AnAgentUsedItRecently" xml:space="preserve"><value>An agent used it: recently</value></data>
 </root>

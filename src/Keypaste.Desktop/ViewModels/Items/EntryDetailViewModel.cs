@@ -1094,6 +1094,22 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool ShowsAgentAccessSummary => AgentLines.Count == 0;
 
+    /// <summary>Whether an agent was released the username within the recent window, which its row marks (DESIGN, Agent mark).</summary>
+    [ObservableProperty]
+    internal partial bool UsernameHasAgentMark { get; private set; }
+
+    /// <summary>Whether an agent was released the password within the recent window.</summary>
+    [ObservableProperty]
+    internal partial bool PasswordHasAgentMark { get; private set; }
+
+    /// <summary>Whether an agent was released the website within the recent window.</summary>
+    [ObservableProperty]
+    internal partial bool UrlHasAgentMark { get; private set; }
+
+    /// <summary>Whether an agent was released the notes within the recent window.</summary>
+    [ObservableProperty]
+    internal partial bool NotesHasAgentMark { get; private set; }
+
     /// <summary>Whether Details' Agents row shows: an agent was released the item, or one that can name it is attached.</summary>
     internal bool ShowsAgentsRow => ShowsAgentAccess || AgentLines.Count > 0;
 
@@ -1127,6 +1143,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             row.HasAgentMark = recent.Contains(row.Name, StringComparer.Ordinal);
         }
+
+        // The item's own rows, by the names an agent asks for them by: KeePass's, or the lower-case ones requests use.
+        bool Asked(params string[] names) => recent.Any(field => names.Contains(field, StringComparer.OrdinalIgnoreCase));
+        UsernameHasAgentMark = Asked("UserName", "username");
+        PasswordHasAgentMark = Asked("Password");
+        UrlHasAgentMark = Asked("URL", "website");
+        NotesHasAgentMark = Asked("Notes");
     }
 
     /// <summary>The attached agents that see this item by its title, which a rename can hide it from.</summary>

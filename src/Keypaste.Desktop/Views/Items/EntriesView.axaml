@@ -683,7 +683,7 @@
                         </ItemsControl>
   
                         <!-- Each row is plain text at rest and a click edits it in place: the edit line under the whole cell, no box; Return or clicking away keeps, Esc restores. -->
-                        <ctl:FieldRow x:Name="UsernameRow" Classes="item-field" Classes.editing="{Binding IsEditingUsername}" Label="{Binding UsernameLabel}" IsVisible="{Binding ShowsUsernameRow}"
+                        <ctl:FieldRow x:Name="UsernameRow" HasAgentMark="{Binding UsernameHasAgentMark}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}" Classes="item-field" Classes.editing="{Binding IsEditingUsername}" Label="{Binding UsernameLabel}" IsVisible="{Binding ShowsUsernameRow}"
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="username">
                           <StackPanel>
                             <ctl:CopyableValue x:Name="CopyUsername" Words="True" Command="{Binding CopyUsernameCommand}" Subject="{Binding UsernameLabel}" CopyTip="{x:Static platform:ShortcutText.CopyUsername}" IsVisible="{Binding ShowsUsernameValue}">
@@ -716,7 +716,7 @@
                           </StackPanel>
                         </ctl:FieldRow>
   
-                        <ctl:FieldRow x:Name="PasswordRow" Classes="item-field" Classes.editing="{Binding IsEditingPassword}" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPasswordRow}"
+                        <ctl:FieldRow x:Name="PasswordRow" HasAgentMark="{Binding PasswordHasAgentMark}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}" Classes="item-field" Classes.editing="{Binding IsEditingPassword}" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPasswordRow}"
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="password">
                           <Panel>
                             <!-- Dots until its eye shows it; its copy icon or the Copy command copies it through the clipboard that clears itself. Never selectable text. -->
@@ -812,7 +812,7 @@
                         <TextBlock x:Name="DatabaseUrlBreaks" Classes="caption url-breaks" TextWrapping="Wrap" IsVisible="{Binding DatabaseUrlBreaks}" Text="{x:Static res:Strings.DatabaseUrlBreaks}" />
   
                         <!-- Its copy icon copies the website, a ⌘-click (Ctrl-click elsewhere) opens it in the browser, as its context menu and the Item menu do; anything else is text and says why. -->
-                        <ctl:FieldRow x:Name="UrlRow" Classes="item-field" Classes.editing="{Binding IsEditingUrl}" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrlRow}"
+                        <ctl:FieldRow x:Name="UrlRow" HasAgentMark="{Binding UrlHasAgentMark}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}" Classes="item-field" Classes.editing="{Binding IsEditingUrl}" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrlRow}"
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="url">
                           <StackPanel Classes="url-lines">
                             <ctl:FieldCell IsVisible="{Binding ShowsAddUrl}">
@@ -842,7 +842,7 @@
                         </ctl:FieldRow>
   
                         <!-- Notes start where every value starts, their wrapped lines level under the first once shown. -->
-                        <ctl:FieldRow x:Name="NotesRow" Classes="item-field" Classes.editing="{Binding IsEditingNotes}" Classes.top-label="{Binding IsEditingNotes}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotesRow}"
+                        <ctl:FieldRow x:Name="NotesRow" HasAgentMark="{Binding NotesHasAgentMark}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}" Classes="item-field" Classes.editing="{Binding IsEditingNotes}" Classes.top-label="{Binding IsEditingNotes}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotesRow}"
                                       ctl:EditInPlace.Edit="{Binding EditPartCommand}" ctl:EditInPlace.Part="notes">
                           <StackPanel>
                           <!-- Lines are typed in a box of a fixed height that scrolls, so the rows under it never move while the notes are edited. -->

@@ -106,7 +106,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal partial bool HasAgentMark { get; set; }
 
     /// <summary>What the mark says, "An agent used it: recently", or null with no mark.</summary>
-    internal string? AgentMarkWords => HasAgentMark ? UseText.AgentUsedIt(Strings.Recently) : null;
+    internal string? AgentMarkWords => HasAgentMark ? Strings.AnAgentUsedItRecently : null;
 
     /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value (DX-022).</summary>
     internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
