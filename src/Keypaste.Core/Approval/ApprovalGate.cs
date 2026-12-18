@@ -112,6 +112,9 @@ public sealed class ApprovalGate : IDisposable
     /// <returns>The key.</returns>
     internal static string FieldKey(string handle, string field) => $"{handle}|{field}";
 
+    /// <summary>How many requests wait for the person in the line this gate asks through, every vault's that shares it.</summary>
+    public int InLine => _turns.Requests;
+
     /// <summary>The request a person is being asked about now, or null when nobody is being asked.</summary>
     public WaitingRequest? Waiting =>
         _asking is { Listed.Prompt: { } prompt } asking ? new WaitingRequest(prompt, asking.Window.Remaining(_clock)) : null;

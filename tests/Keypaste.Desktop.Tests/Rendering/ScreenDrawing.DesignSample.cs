@@ -198,29 +198,26 @@ internal static partial class ScreenDrawing
                 },
                 stop.Token).AsTask()));
 
-            // The first is the one asked now, so the rest come only once it waits.
-            if (i == 0)
-            {
-                AskedNow(authority, asked);
-            }
+            // The first is the one asked now, so the rest come only once it waits, and each joins the line behind the one before.
+            InLine(authority, asked, i + 1);
         }
 
         return stop;
     }
 
-    // The session asks the person on the window's thread, so it runs while the request comes in. The gate asks one request at a time
-    // and the rest wait their turn in the line, which Agents' count doesn't include yet.
-    private static void AskedNow(AppAuthority authority, List<Task> asked)
+    // The session asks the person on the window's thread, so it runs while the request comes in; the gate asks one request at a time
+    // and the rest wait their turn in the line.
+    private static void InLine(AppAuthority authority, List<Task> asked, int count)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
-        while (authority.Activity.Waiting.Count == 0 && DateTime.UtcNow < until)
+        while (authority.Activity.InLine < count && DateTime.UtcNow < until)
         {
             WindowInput.Drain();
             Thread.Sleep(20);
         }
 
-        Assert.True(authority.Activity.Waiting.Count > 0, "no agent request waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered")));
+        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered")));
     }
 
     /// <summary>The person, who answers no request while a state is drawn.</summary>

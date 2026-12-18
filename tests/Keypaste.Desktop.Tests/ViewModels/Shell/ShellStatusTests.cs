@@ -270,6 +270,61 @@ public sealed class ShellStatusTests
         }
     }
 
+    /// <summary>Agents counts every request waiting for the person, the one asked now and those behind it in the line, as its cards' "n of N" does.</summary>
+    [Fact]
+    public async Task TheAgentsRow_CountsEveryRequestInTheWaitingLine()
+    {
+        using var fixture = new TempVault();
+        fixture.Sees("cc");
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = Opened(fixture, clock, new NeverAnswers());
+
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        List<ApproverClient> clients = [];
+        List<Task<CredentialReply?>> asked = [];
+
+        // One connection carries one exchange at a time, so each request comes over its own.
+        foreach (var label in new[] { "cc-1", "cc-2", "cc-3" })
+        {
+            var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
+            Assert.NotNull(client);
+            Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude", "1", label) }, Token))!.Attached);
+            clients.Add(client);
+            asked.Add(client.RequestAsync(
+                new CredentialRequest
+                {
+                    Entry = "example",
+                    Field = "password",
+                    Reason = "run the tests",
+                    Exposure = ["**"],
+                    ClientName = "claude",
+                    ClientLabel = label,
+                    Vault = fixture.Path_,
+                    Session = serving.Session,
+                },
+                stop.Token).AsTask());
+        }
+
+        await Eventually.HoldsAsync(() => authority.Activity.InLine == 3, TimeSpan.FromSeconds(10), "three requests never waited in the line");
+        Assert.Single(authority.Activity.Waiting);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var agents = shell.FootPlaces.Single(place => place.Destination.Kind == Navigation.DestinationKind.AgentActivity);
+        Assert.Equal("3", agents.Count);
+        Assert.Equal("Agents, Answering agents, 3 waiting", agents.RailName);
+
+        await stop.CancelAsync();
+        await Task.WhenAll(asked);
+
+        foreach (var client in clients)
+        {
+            await client.DisposeAsync();
+        }
+    }
+
     /// <summary>
     /// Lock returns to its caller, the window, at once, and completes only once the endpoint has stopped, which waits
     /// here for a prompt that comes down after its withdrawal, since the thread pool can make any delivery wait.
