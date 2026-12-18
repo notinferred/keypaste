@@ -4,8 +4,8 @@ namespace Keypaste.Desktop.Presentation;
 internal static class Mask
 {
     /// <summary>How many dots every stored value's mask draws, whatever its length.</summary>
-    internal const int StoredDots = 12;
+    public const int StoredDots = 12;
 
     /// <summary>A stored value's mask as text, for a line drawn as text.</summary>
-    internal static string Stored { get; } = new('•', StoredDots);
+    public static string Stored { get; } = new('•', StoredDots);
 }

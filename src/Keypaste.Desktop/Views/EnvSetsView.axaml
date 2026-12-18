@@ -4,6 +4,7 @@
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:pres="using:Keypaste.Desktop.Presentation"
              x:Class="Keypaste.Desktop.Views.EnvSetsView"
              x:DataType="vm:EnvSetsViewModel">
 
@@ -628,15 +629,16 @@
                                       </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                   </ContentControl>
-                                  <!-- A value two items hold has no one value to copy or reveal; the item pane edits each. -->
-                                  <TextBlock Classes="value" Text="{Binding Selected.Label}" VerticalAlignment="Center">
-                                    <TextBlock.IsVisible>
+                                  <!-- A value two items hold has no one value to copy or reveal; the item pane edits each. It draws a stored value's mask in the
+                                       mask's look, and like every mask it is no text a screen reader reads out. -->
+                                  <ctl:RevealedValue MaskedLength="{x:Static pres:Mask.StoredDots}" VerticalAlignment="Center">
+                                    <ctl:RevealedValue.IsVisible>
                                       <MultiBinding Converter="{x:Static BoolConverters.And}">
                                         <Binding Path="HasValue" />
                                         <Binding Path="!HasVariable" />
                                       </MultiBinding>
-                                    </TextBlock.IsVisible>
-                                  </TextBlock>
+                                    </ctl:RevealedValue.IsVisible>
+                                  </ctl:RevealedValue>
                                   <Button Classes="link accent table-action" Content="{x:Static res:Strings.SetValue}" Command="{Binding Selected.Act}"
                                           IsVisible="{Binding IsMissingHere}" VerticalAlignment="Center" HorizontalAlignment="Right"
                                           AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.SetAValueForValue}}" />

@@ -71,11 +71,11 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<string?> PlaceholderTextProperty =
         AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
 
-    /// <summary>Whether the value stays masked even while edited, as the vault's own password does.</summary>
     /// <summary>The room after each dot of what is typed, as the design's letter spacing sets a mask's dots apart (DESIGN, mask).</summary>
     internal static readonly StyledProperty<double> MaskSpacingProperty =
         AvaloniaProperty.Register<SecretEditor, double>(nameof(MaskSpacing));
 
+    /// <summary>Whether the value stays masked even while edited, as the vault's own password does.</summary>
     internal static readonly StyledProperty<bool> AlwaysMaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AlwaysMasked));
 

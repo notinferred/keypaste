@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -61,6 +62,30 @@ public sealed class DrawnMaskTests
     {
         using var shell = new RenderedShell();
         NeverDrawn(shell.Window, shell.OpenField(name));
+    });
+
+    /// <summary>
+    /// A value longer than its field scrolls, so its last dots and the caret after them stay in view, as a line of text keeps its caret: the
+    /// caret, the one mark the height of the line, stands within the field once 60 spaced dots overflow a project's new-variable value.
+    /// </summary>
+    [Fact]
+    public Task A_long_typed_value_scrolls_so_its_last_dots_and_the_caret_stay_in_view() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var field = shell.OpenField("NewVariableValue");
+        WindowInput.Click(shell.Window, field);
+        WindowInput.Type(shell.Window, Secret(60));
+        var editor = field.Editor!;
+        Assert.True(editor.HasCaret, "the field has no caret to keep in view");
+
+        var frame = shell.Frame();
+        var origin = editor.TranslatePoint(default, shell.Window)!.Value;
+        var within = PixelRect.FromRect(new Rect(origin, editor.Bounds.Size), frame.Scaling).Intersect(frame.Everywhere);
+        var shape = frame.Shape(within);
+        var tallest = Enumerable.Range(0, within.Width).Max(x => Enumerable.Range(0, within.Height).Count(y => shape[(y * within.Width) + x]));
+
+        // A dot is a few pixels high; only the caret runs most of the line's height.
+        Assert.True(tallest >= within.Height / 2, $"no caret stands within the field after 60 dots (tallest mark {tallest} of {within.Height} px): the value did not scroll to its end");
     });
 
     [Fact]

@@ -253,6 +253,7 @@
     <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
   </Style>
   <Style Selector="ctl|RevealedValue">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
