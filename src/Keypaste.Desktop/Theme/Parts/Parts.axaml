@@ -22,7 +22,7 @@
   <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
     <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
     <Setter Property="Template">
       <ControlTemplate>

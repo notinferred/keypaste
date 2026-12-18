@@ -86,7 +86,7 @@ public sealed class DrawnMaskTests
 
         var typed = shell.Frame();
         var style = Style(field);
-        Assert.True(typed.Shows(field.Editor!.Drawn, style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
+        Assert.True(typed.Shows(Shown(field), style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
 
         shell.PressLock();
         Assert.True(shell.IsLocked);
@@ -124,7 +124,7 @@ public sealed class DrawnMaskTests
         using var shell = new RenderedShell();
         shell.Window.Width = 1400;
         var editor = shell.OpenEditor(name);
-        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+        var style = TextStyle.Of(editor);
 
         foreach (var length in new[] { 5, 24 })
         {
@@ -151,7 +151,7 @@ public sealed class DrawnMaskTests
     {
         using var shell = new RenderedShell();
         var editor = shell.OpenEditor(name);
-        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+        var style = TextStyle.Of(editor);
         var value = Secret(24);
 
         editor.Sink!.Clear();
@@ -222,7 +222,7 @@ public sealed class DrawnMaskTests
             // The positive beside the negative: what the field does draw is found where it is.
             if (length <= 24)
             {
-                Assert.True(frame.Shows(field.Editor!.Drawn, style, within), $"{field.Name}'s {length}-dot mask is not found");
+                Assert.True(frame.Shows(Shown(field), style, within), $"{field.Name}'s {length}-dot mask is not found");
             }
 
             AutomationSurface.AssertNothingExposes(window, value);
@@ -321,7 +321,17 @@ public sealed class DrawnMaskTests
     }
 
     /// <summary>The face and size the field's editor draws its dots in.</summary>
-    private static TextStyle Style(MaskedInput field) => new(new Typeface(field.Editor!.FontFamily), field.Editor.FontSize);
+    private static TextStyle Style(MaskedInput field) => TextStyle.Of(field.Editor!);
+
+    // The dots a field shows of what is typed: all of them, or in a field too narrow for them the last whole ones it scrolls to, a dot short
+    // of its width for the caret, since its dots are the mask's spacing apart.
+    private static string Shown(MaskedInput field)
+    {
+        var editor = field.Editor!;
+        var dot = new FormattedText("•", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily), editor.FontSize, Brushes.Black);
+        var fits = (int)Math.Floor((editor.Bounds.Width + editor.MaskSpacing) / (dot.WidthIncludingTrailingWhitespace + editor.MaskSpacing)) - 1;
+        return new string('•', Math.Min(editor.Drawn.Length, Math.Max(fits, 1)));
+    }
 
     private static string Secret(int length) =>
         string.Concat(Enumerable.Range(0, length).Select(i => _pool[i % _pool.Length]));

@@ -1390,7 +1390,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// it is visible to anyone who can already see that an entry exists.
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(PasswordMask), nameof(HasPassword), nameof(HasStandardRows))]
+    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword), nameof(HasStandardRows))]
     [NotifyCanExecuteChangedFor(nameof(CopyPasswordCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand))]
     internal partial int PasswordLength { get; private set; }
 
@@ -1402,9 +1402,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether the pane draws any of the rows every item may have, so an item with none leaves no gap for them.</summary>
     internal bool HasStandardRows => HasUsername || HasPassword || HasUrl || ShowsNotes || _totp is not null || TotpProblem is not null;
-
-    /// <summary>The dots the detail pane shows where the password would be.</summary>
-    internal string PasswordMask => new('•', Math.Min(PasswordLength, 24));
 
     /// <inheritdoc/>
     public int MaskedLength => PasswordLength;

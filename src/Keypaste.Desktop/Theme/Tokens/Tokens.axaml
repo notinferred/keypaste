@@ -144,6 +144,7 @@
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
   <!-- A mask's dots at 14 px set 0.12em apart, as DESIGN's mask row draws every masked value. -->
+  <x:Double x:Key="KpFontSizeMask">14</x:Double>
   <x:Double x:Key="KpLetterSpacingMask">1.68</x:Double>
   <!-- A plain value at the body size, -0.01em. -->
   <x:Double x:Key="KpLetterSpacingValue">-0.13</x:Double>

@@ -72,6 +72,10 @@ internal sealed class SecretEditor : Control
         AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
 
     /// <summary>Whether the value stays masked even while edited, as the vault's own password does.</summary>
+    /// <summary>The room after each dot of what is typed, as the design's letter spacing sets a mask's dots apart (DESIGN, mask).</summary>
+    internal static readonly StyledProperty<double> MaskSpacingProperty =
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(MaskSpacing));
+
     internal static readonly StyledProperty<bool> AlwaysMaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AlwaysMasked));
 
@@ -85,7 +89,7 @@ internal sealed class SecretEditor : Control
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
-        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, AlwaysMaskedProperty);
+        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, AlwaysMaskedProperty, MaskSpacingProperty);
         AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty);
     }
 
@@ -137,6 +141,12 @@ internal sealed class SecretEditor : Control
     {
         get => GetValue(FontSizeProperty);
         set => SetValue(FontSizeProperty, value);
+    }
+
+    internal double MaskSpacing
+    {
+        get => GetValue(MaskSpacingProperty);
+        set => SetValue(MaskSpacingProperty, value);
     }
 
     internal IBrush? Foreground
@@ -436,17 +446,18 @@ internal sealed class SecretEditor : Control
             return Length;
         }
 
-        var drawn = ShowsValue ? Sink?.RevealEntered()?.Reveal() : new string('•', Length);
+        var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
+        var count = shown?.Length ?? Length;
 
-        if (string.IsNullOrEmpty(drawn))
+        if (count == 0)
         {
             return 0;
         }
 
-        for (var i = 1; i <= drawn.Length; i++)
+        for (var i = 1; i <= count; i++)
         {
-            var left = Layout(drawn[..(i - 1)]).WidthIncludingTrailingWhitespace;
-            var right = Layout(drawn[..i]).WidthIncludingTrailingWhitespace;
+            var left = Before(shown, i - 1);
+            var right = Before(shown, i);
 
             if (x < (left + right) / 2)
             {
@@ -454,8 +465,17 @@ internal sealed class SecretEditor : Control
             }
         }
 
-        return drawn.Length;
+        return count;
     }
+
+    /// <summary>How far the caret stands after <paramref name="count"/> characters: of the value shown, or of the dots, each a step apart.</summary>
+    private double Before(string? shown, int count) =>
+        shown is not null ? Layout(shown[..count]).WidthIncludingTrailingWhitespace
+        : count == 0 ? 0
+        : (count * DotStep()) - MaskSpacing;
+
+    // How far each dot starts from the one before: its width and the mask's spacing.
+    private double DotStep() => Layout("•").WidthIncludingTrailingWhitespace + MaskSpacing;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -480,25 +500,38 @@ internal sealed class SecretEditor : Control
 
         // The value is read for this frame alone and goes out of scope with it.
         var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
-        var drawn = shown ?? new string('•', length);
-        var text = Layout(drawn);
+        var text = shown is not null ? Layout(shown) : null;
 
-        if (shown is not null)
+        if (text is not null)
         {
-            RevealedValue.Colour(text, shown, DigitBrush, SymbolBrush);
+            RevealedValue.Colour(text, shown!, DigitBrush, SymbolBrush);
         }
 
-        var caretX = Layout(drawn[..Math.Min(Caret, drawn.Length)]).WidthIncludingTrailingWhitespace;
+        var caretX = Before(shown, Math.Min(Caret, shown?.Length ?? length));
 
         // A value longer than the cell scrolls so the caret stays in it.
         var offset = Math.Min(0, bounds.Width - _caretWidth - caretX);
         // An empty field lays out no line, so its caret takes a dot's line height, as the field measures itself by.
-        var lineHeight = drawn.Length == 0 ? Layout("•").Height : text.Height;
+        var dot = Layout("•");
+        var lineHeight = text is { } line && shown!.Length > 0 ? line.Height : dot.Height;
         var top = (bounds.Height - lineHeight) / 2;
 
         using (context.PushClip(bounds))
         {
-            context.DrawText(text, new Point(offset, top));
+            if (text is not null)
+            {
+                context.DrawText(text, new Point(offset, top));
+            }
+            else
+            {
+                // The dots of what is typed, each a step apart, as a stored value's mask spaces them.
+                var step = dot.WidthIncludingTrailingWhitespace + MaskSpacing;
+
+                for (var i = 0; i < length; i++)
+                {
+                    context.DrawText(dot, new Point(offset + (i * step), top));
+                }
+            }
 
             if (HasCaret)
             {

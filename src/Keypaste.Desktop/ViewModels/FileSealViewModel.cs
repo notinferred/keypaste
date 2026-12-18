@@ -96,8 +96,6 @@ internal sealed class FileSealViewModel : PromptViewModel
 /// <summary>One line of the comparison: its sign, its text, and a literal's value, masked until the person shows it.</summary>
 internal sealed partial class FileSealLineViewModel : ObservableObject
 {
-    private const string _mask = "••••••••••••";
-
     internal FileSealLineViewModel(FileSealLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -130,11 +128,14 @@ internal sealed partial class FileSealLineViewModel : ObservableObject
 
     /// <summary>Whether the literal's value is shown in place of its mask.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Shown), nameof(EyeIcon), nameof(EyeName))]
+    [NotifyPropertyChangedFor(nameof(ShownLiteral), nameof(IsMasked), nameof(EyeIcon), nameof(EyeName))]
     internal partial bool IsShown { get; private set; }
 
-    /// <summary>The line as drawn: its text, then a literal's value or its mask.</summary>
-    internal string Shown => Literal is null ? Text : Text + (IsShown ? Literal : _mask);
+    /// <summary>What follows the line's text: a literal's value or a stored value's mask, or nothing for a line with no literal.</summary>
+    internal string ShownLiteral => Literal is null ? string.Empty : IsShown ? Literal : Presentation.Mask.Stored;
+
+    /// <summary>Whether a literal is drawn as its mask, in the mask's look.</summary>
+    internal bool IsMasked => IsLiteral && !IsShown;
 
     internal string EyeIcon => IsShown ? "eye-off" : "eye";
 

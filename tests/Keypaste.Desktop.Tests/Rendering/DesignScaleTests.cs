@@ -119,7 +119,7 @@ public sealed partial class DesignScaleTests
     };
 
     /// <summary>The mono text above 13: the design system's masks draw at 14 or larger, and a pairing code the person compares with the browser's is drawn large.</summary>
-    private static readonly HashSet<string> _masks = ["{Binding PasswordMask}", "{Binding Code}"];
+    private static readonly HashSet<string> _masks = ["{Binding Code}"];
 
     [Fact]
     public void Spacing_is_on_the_scale() =>

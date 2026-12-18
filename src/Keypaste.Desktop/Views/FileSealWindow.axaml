@@ -84,7 +84,8 @@
                       <Grid ColumnDefinitions="16,*">
                         <TextBlock Classes="sign mono size-12" Text="{Binding Sign}" />
                         <WrapPanel Grid.Column="1">
-                          <TextBlock Classes="mono size-12" Text="{Binding Shown}" TextWrapping="Wrap" />
+                          <TextBlock Classes="mono size-12" Text="{Binding Text}" TextWrapping="Wrap" />
+                          <TextBlock Classes="mono" Classes.size-12="{Binding !IsMasked}" Classes.mask="{Binding IsMasked}" Text="{Binding ShownLiteral}" IsVisible="{Binding IsLiteral}" TextWrapping="Wrap" />
                           <Button Classes="diff-eye" Margin="6,0,0,0" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
                                   AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
                             <ctl:KpIcon Classes="claim-muted" Icon="{Binding EyeIcon}" Size="14" />

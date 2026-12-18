@@ -178,8 +178,8 @@ internal sealed record EnvProfileCell(
 
     internal bool IsMissing => State == EnvCellState.Missing;
 
-    /// <summary>The cell in words: the mask, or that the variable is missing.</summary>
-    internal string Label => IsMissing ? "missing" : "••••••";
+    /// <summary>The cell in words: a stored value's mask, or that the variable is missing.</summary>
+    internal string Label => IsMissing ? "missing" : Presentation.Mask.Stored;
 
     /// <summary>What run refuses in the value, or which stages it repeats.</summary>
     internal string Note => State switch
