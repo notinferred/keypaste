@@ -101,7 +101,11 @@ internal static partial class ScreenDrawing
             {
                 try
                 {
-                    if (SectionOf(sample) is { } section)
+                    if (IsAgents(sample))
+                    {
+                        DrawAgentsSeeded(id, sample!, output, width, scaling, check);
+                    }
+                    else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
                     }
@@ -123,6 +127,11 @@ internal static partial class ScreenDrawing
     /// <summary>Why the seeder can't show a state from its sample, or null when it can.</summary>
     private static string? Unseeded(string id, string file, DrawnSample? sample)
     {
+        if (IsAgents(sample))
+        {
+            return AgentsUnseeded(id, sample!);
+        }
+
         if (SectionOf(sample) is not null)
         {
             return PlaceUnseeded(id, sample!);
@@ -427,9 +436,9 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// As many agent requests for the person as Agents counts, each for a row the drawing marks; held until the state is drawn, then
-    /// withdrawn.
+    /// withdrawn. The requests come from <paramref name="asker"/>, the tool's label, or Claude Code by its name unless given.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first)
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null)
     {
         CancellationTokenSource stop = new();
 
@@ -452,7 +461,7 @@ internal static partial class ScreenDrawing
             {
                 var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
                 Assert.NotNull(connected);
-                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", "Claude Code") }, stop.Token).ConfigureAwait(false))!.Attached);
+                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", asker ?? "Claude Code") }, stop.Token).ConfigureAwait(false))!.Attached);
                 return connected;
             }).GetAwaiter().GetResult();
             stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
@@ -464,7 +473,7 @@ internal static partial class ScreenDrawing
                     Reason = "run the newsletter migration",
                     Exposure = ["**"],
                     ClientName = "claude-code",
-                    ClientLabel = "Claude Code",
+                    ClientLabel = asker ?? "Claude Code",
                     Vault = vault,
                     Session = serving.Session,
                 },
@@ -555,8 +564,8 @@ internal static partial class ScreenDrawing
     private static void FillFromSample(string path, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
-        // A sectioned place's list holds its sections, not items, and it opens no item.
-        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null ? sample.List!.Rows! : [];
+        // A sectioned place's list holds its sections and Agents' its AI tools, not items, and neither opens an item.
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) ? sample.List!.Rows! : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
