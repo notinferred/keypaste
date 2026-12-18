@@ -353,4 +353,94 @@
     </Style>
   </ControlTheme>
 
+  <!-- A field's row (ctl:FieldRow): its label in a fixed column, its value from one x after it, quiet actions and an optional detail under the label; the
+       row's variants and states are classes and pseudo-classes in Theme/Patterns/Groups.axaml, where every screen's rows are described. -->
+  <ControlTheme x:Key="{x:Type ctl:FieldRow}" TargetType="ctl:FieldRow">
+    <Setter Property="Margin" Value="{DynamicResource KpFieldRowMargin}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldRowMinHeight}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+        <Panel>
+        <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
+        <Ellipse Name="ChangedDot" Width="{DynamicResource KpChangedDotSize}" Height="{DynamicResource KpChangedDotSize}" Margin="{DynamicResource KpChangedDotMargin}" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
+        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">
+          <!-- The label, and the agent mark after it while an agent was lately released the field; the label's words give way first. -->
+          <DockPanel Name="LabelLine" HorizontalAlignment="Left">
+            <Border Name="AgentMark" Classes="agent-mark" DockPanel.Dock="Right" IsVisible="False" />
+            <TextBlock Name="Label"
+                       Text="{TemplateBinding Label}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+          <ContentPresenter Name="LabelContent"
+                            Content="{TemplateBinding LabelContent}"
+                            VerticalAlignment="Center"
+                            IsVisible="False" />
+          <Border Name="LabelGrip"
+                  Grid.RowSpan="2"
+                  Width="{DynamicResource KpLabelGripWidth}"
+                  HorizontalAlignment="Right"
+                  Background="Transparent"
+                  Cursor="SizeWestEast"
+                  IsVisible="False" />
+          <!-- The 8 between the columns is each column's own margin, so a row with no actions gives its value the whole width to the row's end. -->
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Grid.Column="1"
+                            Margin="{DynamicResource KpFieldRowColumnGap}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <ContentPresenter Name="Actions"
+                            Grid.Column="2"
+                            Margin="{DynamicResource KpFieldRowColumnGap}"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Actions}"
+                            IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ContentPresenter Name="Detail"
+                            Grid.Row="1"
+                            Content="{TemplateBinding Detail}"
+                            IsVisible="{TemplateBinding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+        </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A field's value (ctl:FieldCell): the value in a 28-high cell 8 in from a 1px edge, and the slot at the row's end for its icons. -->
+  <ControlTheme x:Key="{x:Type ctl:FieldCell}" TargetType="ctl:FieldCell">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource KpFieldSlotSpacing}">
+          <Border Name="Cell"
+                  MinHeight="{DynamicResource KpValueCellHeight}"
+                  Padding="{DynamicResource KpValueCellPadding}"
+                  BorderThickness="{DynamicResource KpHairline}"
+                  BorderBrush="Transparent"
+                  Background="Transparent"
+                  CornerRadius="{DynamicResource KpRadiusSmall}">
+            <ContentPresenter Name="Value"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <ContentPresenter Name="Slot"
+                            Grid.Column="1"
+                            Width="{DynamicResource KpFieldSlotWidth}"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            Content="{TemplateBinding Actions}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
 </ResourceDictionary>

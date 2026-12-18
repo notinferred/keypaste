@@ -223,6 +223,20 @@
   <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
+  <!-- A field's row and its value's cell: the row 14 in from its group's edges and 40 high at least, its columns 5 from its top and bottom
+       and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value; the dot before a
+       changed row's label, 6 across, 10 before it. -->
+  <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
+  <x:Double x:Key="KpFieldRowMinHeight">40</x:Double>
+  <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
+  <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
+  <x:Double x:Key="KpLabelGripWidth">8</x:Double>
+  <Thickness x:Key="KpValueCellPadding">8,0</Thickness>
+  <x:Double x:Key="KpFieldSlotWidth">52</x:Double>
+  <x:Double x:Key="KpFieldSlotSpacing">8</x:Double>
+  <x:Double x:Key="KpChangedDotSize">6</x:Double>
+  <Thickness x:Key="KpChangedDotMargin">-10,0,0,0</Thickness>
+  <x:Double x:Key="KpHairlineHeight">1</x:Double>
   <x:Double x:Key="KpButtonIconSpacing">7</x:Double>
   <Thickness x:Key="KpHairlineUnder">0,0,0,1</Thickness>
   <!-- A boxed table's row: 14 in at the start, 12 at the end, and the 5 above and below a row's columns. -->
