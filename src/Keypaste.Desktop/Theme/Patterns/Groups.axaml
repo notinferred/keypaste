@@ -242,7 +242,18 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="TextAlignment" Value="Left" />
   </Style>
+  <!-- A mask drawn as text, such as a literal in a file's comparison: the mask's size, spacing and colour. -->
+  <Style Selector="TextBlock.mask">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- What is typed in a secret's editor is masked as a stored value is: its dots the mask's spacing apart. -->
+  <Style Selector="ctl|SecretEditor">
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
+  </Style>
   <Style Selector="ctl|RevealedValue">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
@@ -251,7 +262,7 @@
   <Style Selector="ctl|FieldCell ctl|RevealedValue">
     <Setter Property="KeepsMaskRoom" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />

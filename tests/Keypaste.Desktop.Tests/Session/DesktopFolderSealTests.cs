@@ -392,10 +392,12 @@ public sealed class DesktopFolderSealTests
 
     private static List<string> Signs(Window window) => [.. Lines(window).Select(line => line.Sign)];
 
+    // Each line as drawn: its text and, after it, a literal's value or its mask.
     private static List<string> DiffTexts(Window window) =>
-        [.. window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.Classes.Contains("mono") && !block.Classes.Contains("sign"))
-            .Select(block => block.Text ?? string.Empty)];
+        [.. window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<Border>().Where(line => line.Classes.Contains("diff-line"))
+            .Select(line => string.Concat(line.GetVisualDescendants().OfType<TextBlock>()
+                .Where(block => block.Classes.Contains("mono") && !block.Classes.Contains("sign") && block.IsVisible)
+                .Select(block => block.Text ?? string.Empty)))];
 
     private static Button Eye(Window window) =>
         window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);

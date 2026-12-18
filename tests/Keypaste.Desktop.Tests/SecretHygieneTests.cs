@@ -416,9 +416,9 @@ public sealed class SecretHygieneTests
             Assert.DoesNotContain(SentinelUnselectedPassword, text, StringComparison.Ordinal);
         }
 
-        // The mask says how long it is and nothing about what it is.
+        // The mask is told how long it is and nothing about what it is.
         Assert.Equal(SentinelPassword.Length, detail.PasswordLength);
-        Assert.DoesNotContain(SentinelPassword, detail.PasswordMask, StringComparison.Ordinal);
+        Assert.Equal(SentinelPassword.Length, detail.MaskedLength);
     }
 
     /// <summary>

@@ -111,7 +111,7 @@ internal sealed class RevealedValue : Control
         AvaloniaProperty.Register<RevealedValue, double>(nameof(MaskSpacing));
 
     /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
-    internal const int MaskDots = 12;
+    internal const int MaskDots = Presentation.Mask.StoredDots;
 
     private const double _revealInset = 6;
     private const double _revealEdge = 16;

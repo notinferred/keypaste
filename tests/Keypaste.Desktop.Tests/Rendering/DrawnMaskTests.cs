@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -63,6 +64,30 @@ public sealed class DrawnMaskTests
         NeverDrawn(shell.Window, shell.OpenField(name));
     });
 
+    /// <summary>
+    /// A value longer than its field scrolls, so its last dots and the caret after them stay in view, as a line of text keeps its caret: the
+    /// caret, the one mark the height of the line, stands within the field once 60 spaced dots overflow a project's new-variable value.
+    /// </summary>
+    [Fact]
+    public Task A_long_typed_value_scrolls_so_its_last_dots_and_the_caret_stay_in_view() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var field = shell.OpenField("NewVariableValue");
+        WindowInput.Click(shell.Window, field);
+        WindowInput.Type(shell.Window, Secret(60));
+        var editor = field.Editor!;
+        Assert.True(editor.HasCaret, "the field has no caret to keep in view");
+
+        var frame = shell.Frame();
+        var origin = editor.TranslatePoint(default, shell.Window)!.Value;
+        var within = PixelRect.FromRect(new Rect(origin, editor.Bounds.Size), frame.Scaling).Intersect(frame.Everywhere);
+        var shape = frame.Shape(within);
+        var tallest = Enumerable.Range(0, within.Width).Max(x => Enumerable.Range(0, within.Height).Count(y => shape[(y * within.Width) + x]));
+
+        // A dot is a few pixels high; only the caret runs most of the line's height.
+        Assert.True(tallest >= within.Height / 2, $"no caret stands within the field after 60 dots (tallest mark {tallest} of {within.Height} px): the value did not scroll to its end");
+    });
+
     [Fact]
     public Task The_one_character_value_is_on_no_surface_before_typing() => HeadlessSession.On(() =>
     {
@@ -86,7 +111,7 @@ public sealed class DrawnMaskTests
 
         var typed = shell.Frame();
         var style = Style(field);
-        Assert.True(typed.Shows(field.Editor!.Drawn, style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
+        Assert.True(typed.Shows(Shown(field), style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
 
         shell.PressLock();
         Assert.True(shell.IsLocked);
@@ -124,7 +149,7 @@ public sealed class DrawnMaskTests
         using var shell = new RenderedShell();
         shell.Window.Width = 1400;
         var editor = shell.OpenEditor(name);
-        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+        var style = TextStyle.Of(editor);
 
         foreach (var length in new[] { 5, 24 })
         {
@@ -151,7 +176,7 @@ public sealed class DrawnMaskTests
     {
         using var shell = new RenderedShell();
         var editor = shell.OpenEditor(name);
-        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+        var style = TextStyle.Of(editor);
         var value = Secret(24);
 
         editor.Sink!.Clear();
@@ -222,7 +247,7 @@ public sealed class DrawnMaskTests
             // The positive beside the negative: what the field does draw is found where it is.
             if (length <= 24)
             {
-                Assert.True(frame.Shows(field.Editor!.Drawn, style, within), $"{field.Name}'s {length}-dot mask is not found");
+                Assert.True(frame.Shows(Shown(field), style, within), $"{field.Name}'s {length}-dot mask is not found");
             }
 
             AutomationSurface.AssertNothingExposes(window, value);
@@ -321,7 +346,17 @@ public sealed class DrawnMaskTests
     }
 
     /// <summary>The face and size the field's editor draws its dots in.</summary>
-    private static TextStyle Style(MaskedInput field) => new(new Typeface(field.Editor!.FontFamily), field.Editor.FontSize);
+    private static TextStyle Style(MaskedInput field) => TextStyle.Of(field.Editor!);
+
+    // The dots a field shows of what is typed: all of them, or in a field too narrow for them the last whole ones it scrolls to, a dot short
+    // of its width for the caret, since its dots are the mask's spacing apart.
+    private static string Shown(MaskedInput field)
+    {
+        var editor = field.Editor!;
+        var dot = new FormattedText("•", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily), editor.FontSize, Brushes.Black);
+        var fits = (int)Math.Floor((editor.Bounds.Width + editor.MaskSpacing) / (dot.WidthIncludingTrailingWhitespace + editor.MaskSpacing)) - 1;
+        return new string('•', Math.Min(editor.Drawn.Length, Math.Max(fits, 1)));
+    }
 
     private static string Secret(int length) =>
         string.Concat(Enumerable.Range(0, length).Select(i => _pool[i % _pool.Length]));

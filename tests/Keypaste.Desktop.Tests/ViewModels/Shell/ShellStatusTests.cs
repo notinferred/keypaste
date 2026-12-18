@@ -270,14 +270,22 @@ public sealed class ShellStatusTests
         }
     }
 
-    /// <summary>Agents counts every request waiting for the person, the one asked now and those behind it in the line, as its cards' "n of N" does.</summary>
+    /// <summary>
+    /// Agents counts every request waiting for the person, the one asked now and those behind it in the line, as its cards' "n of N" does.
+    /// A request joins the line at once but is shown only once its turn has begun on the thread pool, so the test holds that start, sees all
+    /// three in line with none shown yet, and counts only once one is shown.
+    /// </summary>
     [Fact]
     public async Task TheAgentsRow_CountsEveryRequestInTheWaitingLine()
     {
         using var fixture = new TempVault();
         fixture.Sees("cc");
         var clock = new ManualClock(AppClock.Start);
-        using var authority = Opened(fixture, clock, new NeverAnswers());
+        using var turnStart = new HoldsTheTurnsStart(clock);
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, turnStart, home: fixture.Home), null, () => new NeverAnswers());
+#pragma warning restore CA2000
+        Unlock(authority.Session, fixture);
 
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
@@ -307,8 +315,13 @@ public sealed class ShellStatusTests
                 stop.Token).AsTask());
         }
 
+        // All three are in line while the first's turn has not yet shown it: the gap an immediate count fell into.
         await Eventually.HoldsAsync(() => authority.Activity.InLine == 3, TimeSpan.FromSeconds(10), "three requests never waited in the line");
-        Assert.Single(authority.Activity.Waiting);
+        await Eventually.HoldsAsync(() => turnStart.IsHolding, TimeSpan.FromSeconds(10), "the first request's turn never began");
+        Assert.Empty(authority.Activity.Waiting);
+
+        turnStart.Release();
+        await Eventually.HoldsAsync(() => authority.Activity.Waiting.Count == 1, TimeSpan.FromSeconds(10), "the first request was never shown");
 
         clock.Advance(TimeSpan.FromSeconds(1));
 
@@ -1218,6 +1231,51 @@ public sealed class ShellStatusTests
         using var other = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         other.AddEntry(new VaultEntry { GroupPath = "env/app", Title = title, Password = "y" });
         other.Save();
+    }
+
+    /// <summary>
+    /// The session's clock, holding the moment a request's turn begins, when the gate starts its window and shows it, until released: the one
+    /// read of the clock from the gate's asking, so the line and the request shown can be seen apart.
+    /// </summary>
+    private sealed class HoldsTheTurnsStart(ManualClock clock) : TimeProvider, IDisposable
+    {
+        private readonly ManualResetEventSlim _released = new(false);
+        private volatile bool _holding;
+
+        /// <summary>Whether a turn's start is being held now.</summary>
+        internal bool IsHolding => _holding;
+
+        internal void Release() => _released.Set();
+
+        public void Dispose()
+        {
+            _released.Set();
+            _released.Dispose();
+        }
+
+        public override TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
+
+        public override long TimestampFrequency => clock.TimestampFrequency;
+
+        public override long GetTimestamp() => clock.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => clock.CreateTimer(callback, state, dueTime, period);
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (!_released.IsSet && FromTheGatesAsking())
+            {
+                _holding = true;
+                _released.Wait(TimeSpan.FromSeconds(30));
+                _holding = false;
+            }
+
+            return clock.GetUtcNow();
+        }
+
+        // Read from the gate's asking, after a request's turn has come: its async method's state machine is on the stack.
+        private static bool FromTheGatesAsking() =>
+            new System.Diagnostics.StackTrace().GetFrames().Any(frame => frame.GetMethod()?.DeclaringType?.Name.Contains("AskThroughAsync", StringComparison.Ordinal) == true);
     }
 
     private sealed class NeverAnswers : IApprovalChannel

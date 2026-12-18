@@ -146,9 +146,6 @@ internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
     /// <inheritdoc/>
     public int MaskedLength { get; }
 
-    /// <summary>The dots the comparison shows where this revision's password would be.</summary>
-    internal string PasswordMask => new('•', Math.Min(MaskedLength, 24));
-
     /// <summary>What a screen reader is told it reveals. Names the time, never the value.</summary>
     internal string Subject => $"the password from {When}";
 

@@ -25,6 +25,9 @@ internal readonly record struct TextStyle(Typeface Typeface, double Size, double
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
     internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing);
 
+    /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value, or its dots the mask's spacing apart.</summary>
+    internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, MaskSpacing: editor.MaskSpacing);
+
     internal static TextStyle Of(TextBlock block) =>
         new(new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, block.LetterSpacing);
 }
