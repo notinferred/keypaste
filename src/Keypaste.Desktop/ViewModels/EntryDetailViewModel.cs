@@ -168,14 +168,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
 
-        // History lives in Details, so asking for it from a menu opens Details, as a disclosure stays open while anything in it is set.
-        History.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(EntryHistoryViewModel.IsOpen) && History.IsOpen)
-            {
-                IsDetailsOpen = true;
-            }
-        };
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, History.Refresh);
         _picker = picker;
         ReadGeneratedPasswords();
@@ -1340,10 +1332,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// reads nothing out of the vault until somebody asks for it.
     /// </remarks>
     internal EntryHistoryViewModel History { get; }
-
-    /// <summary>Whether Details, at the pane's foot, shows what is not a main field: agent access, projects, browser fill and history. Closed for each item opened.</summary>
-    [ObservableProperty]
-    internal partial bool IsDetailsOpen { get; set; }
 
     /// <summary>The item's attachments by name and size, and the way to add, replace, remove and save them.</summary>
     internal EntryAttachmentsViewModel Attachments { get; }

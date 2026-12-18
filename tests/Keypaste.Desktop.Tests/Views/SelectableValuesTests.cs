@@ -84,13 +84,17 @@ public sealed class SelectableValuesTests
         Assert.Equal(string.Empty, username.SelectedText);
     });
 
+    /// <summary>When the item was made and last changed, Details' Created and Changed, are text a person selects.</summary>
     [Fact]
-    public Task Modified_is_selectable_text() => HeadlessSession.On(() =>
+    public Task Created_and_changed_are_selectable_text() => HeadlessSession.On(() =>
     {
         using var shell = OnGithub();
 
-        Assert.IsType<SelectableValueText>(shell.Named<Control>("ModifiedText"));
-        Assert.True(shell.Named<Control>("ModifiedText").Focusable);
+        foreach (var name in new[] { "CreatedText", "ChangedText" })
+        {
+            Assert.IsType<SelectableValueText>(shell.Named<Control>(name));
+            Assert.True(shell.Named<Control>(name).Focusable);
+        }
     });
 
     [Fact]

@@ -246,8 +246,11 @@ internal sealed class RevealedValue : Control
     /// <summary>Whether a value is on screen right now.</summary>
     internal bool IsRevealed => _shown is not null;
 
-    /// <summary>How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut.</summary>
-    internal const int SecretRoom = 32;
+    /// <summary>
+    /// How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut: as many as fit beside
+    /// the hover buttons' words in the item pane of a window at the design's 1280, past its 220 name column.
+    /// </summary>
+    internal const int SecretRoom = 28;
 
     /// <summary>The width <see cref="SecretRoom"/> characters take in this cell's face, the same whatever the value holds.</summary>
     internal double RoomForASecret => Layout(new string('0', SecretRoom)).WidthIncludingTrailingWhitespace;

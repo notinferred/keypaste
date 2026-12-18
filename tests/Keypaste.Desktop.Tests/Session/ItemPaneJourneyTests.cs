@@ -4,7 +4,6 @@ using System.Text;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -136,14 +135,12 @@ public sealed class ItemPaneJourneyTests
                 Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
             }
 
-            // Agents is in Details, at the pane's foot, which the person opens.
+            // Agents is in Details, always shown at the pane's foot.
             Select(main, items, "pane-login");
-            Press(main, Named<ToggleButton>(main, "DetailsToggle"));
             await Until(() => Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible, () => "pane-login's card never showed after its release");
 
             // A bridge announcing an exposure that covers bank shows bank's card, with nothing released.
             Select(main, items, "pane-bank");
-            Press(main, Named<ToggleButton>(main, "DetailsToggle"));
             Assert.False(Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible);
             await using (await ConnectAsync(app.Authority, vault, exposure: ["Personal/*"]))
             {

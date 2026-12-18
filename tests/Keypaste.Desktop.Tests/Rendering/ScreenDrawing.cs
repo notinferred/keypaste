@@ -1630,7 +1630,6 @@ internal static partial class ScreenDrawing
         entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == older.Key));
         entries.GroupByCommand.Execute(ListGrouping.None);
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.IsDetailsOpen = true;
         Save(window, output, "17k-items-details-open");
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         FocusTheList(window);
@@ -1742,9 +1741,7 @@ internal static partial class ScreenDrawing
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();
-        entries.Detail.IsDetailsOpen = true;
         Save(window, output, "20h-details-generated-passwords");
-        entries.Detail.IsDetailsOpen = false;
 
         shell.OpenGeneratorCommand.Press();
         LetThePopoverSettle();

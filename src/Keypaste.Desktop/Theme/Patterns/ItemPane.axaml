@@ -255,9 +255,16 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="StackPanel.agent-line, StackPanel.stage-line">
+  <Style Selector="StackPanel.agent-line">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpDetailsLineSpacing}" />
+  </Style>
+  <Style Selector="DockPanel.stage-line">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="DockPanel.stage-line > :is(Control).after">
+    <Setter Property="Margin" Value="{DynamicResource KpDetailsLineAfter}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.agent-line > Border.agent-mark">
     <Setter Property="VerticalAlignment" Value="Center" />

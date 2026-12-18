@@ -211,7 +211,7 @@
           <StackPanel x:Name="PastedLines" Classes="pasted" IsVisible="{Binding OffersPastedLines}">
             <ItemsControl ItemsSource="{Binding PastedLines}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:PastedLine">
+                <DataTemplate x:DataType="itemsvm:PastedLine">
                   <Grid Classes="pasted-line" ColumnDefinitions="Auto,*,Auto">
                     <TextBlock Classes="mono" Text="{Binding DisplayName}" />
                     <TextBlock Grid.Column="1" Classes="mono value" Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
@@ -1264,15 +1264,18 @@
                       <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EnvironmentRow">
-                            <StackPanel Classes="stage-line">
-                              <TextBlock Classes="value mono" Text="{Binding Stage}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
-                              <ctl:TagChip Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding IsProtected}" />
-                              <TextBlock Classes="muted"
+                            <!-- The stage, then its tag or status after it; the status keeps its room and wraps, and the stage's words give way, so a long
+                                 project's name stays inside the line. -->
+                            <DockPanel Classes="stage-line">
+                              <ctl:TagChip Classes="after" DockPanel.Dock="Right" Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding IsProtected}" />
+                              <TextBlock Classes="muted after"
+                                         DockPanel.Dock="Right"
                                          Classes.danger="{Binding IsUnusable}"
                                          Text="{Binding Status}"
                                          IsVisible="{Binding !IsProtected}"
                                          TextWrapping="Wrap" />
-                            </StackPanel>
+                              <TextBlock Classes="value mono" Text="{Binding Stage}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

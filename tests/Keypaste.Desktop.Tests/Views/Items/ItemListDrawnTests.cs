@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -89,27 +88,25 @@ public sealed class ItemListDrawnTests
         Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
     });
 
+    /// <summary>Details is always shown under its label, with no disclosure, as drawn; History from the item's menu shows the history in the fields' place.</summary>
     [Fact]
-    public Task Details_waits_closed_at_the_panes_foot_and_History_from_a_menu_opens_it() => HeadlessSession.On(() =>
+    public Task Details_shows_under_its_label_and_History_from_the_menu_replaces_the_fields() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-pane-details-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        Assert.True(shell.Named<ToggleButton>("DetailsToggle").IsEffectivelyVisible);
-        Assert.False(shell.Named<Border>("DetailsRows").IsEffectivelyVisible);
+        Assert.True(shell.Named<Border>("DetailsRows").IsEffectivelyVisible, "Details is not shown");
+        Assert.True(shell.Named<Control>("ChangedRow").IsEffectivelyVisible, "Details doesn't say when the item changed");
 
+        // What the item menu's Show history runs.
         entries.Detail!.History.ToggleCommand.Execute(null);
         RenderedShell.Drain();
 
-        Assert.True(entries.Detail.IsDetailsOpen);
-        Assert.True(shell.Named<Border>("DetailsRows").IsEffectivelyVisible);
-        Assert.True(shell.Named<Button>("HistoryToggle").IsEffectivelyVisible);
-
-        entries.Selected = entries.Rows.First(row => row.Title != "github");
-        RenderedShell.Drain();
-        Assert.False(entries.Detail!.IsDetailsOpen);
+        Assert.True(entries.Detail.History.IsOpen);
+        Assert.True(shell.Named<Control>("HistoryForm").IsEffectivelyVisible, "History did not show");
+        Assert.False(shell.Named<Border>("ItemFields").IsEffectivelyVisible, "the fields stayed beside the history");
     });
 
     /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading or a same-site row.</summary>

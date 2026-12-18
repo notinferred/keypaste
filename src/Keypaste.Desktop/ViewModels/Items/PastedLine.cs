@@ -1,6 +1,6 @@
 using Keypaste.Core;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>One <c>KEY=value</c> line pasted into Add field, as its review lists it before Add N fields makes it a field of its own.</summary>
 /// <param name="Name">The line's key, which names the field.</param>

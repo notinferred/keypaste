@@ -209,6 +209,7 @@
   <Thickness x:Key="KpDetailsMargin">0,6,0,0</Thickness>
   <x:Double x:Key="KpTableLabelGap">6</x:Double>
   <x:Double x:Key="KpDetailsLineSpacing">8</x:Double>
+  <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <Thickness x:Key="KpHairline">1</Thickness>
   <x:Double x:Key="KpHealthGap">14</x:Double>
   <x:Double x:Key="KpItemHeadingSpacing">4</x:Double>

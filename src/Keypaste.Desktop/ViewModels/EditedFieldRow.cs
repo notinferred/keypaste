@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -469,7 +470,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
 
     /// <summary>Whether the name typed is a machine name, such as a variable's, which its box sets in the monospace as the row shows it (DX-022).</summary>
-    internal bool IsMachineName => Items.EntryRow.IsMachineTitle(Name.Trim());
+    internal bool IsMachineName => EntryRow.IsMachineTitle(Name.Trim());
 
     /// <summary>The name as a screen reader and a menu say it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name.Trim().Length > 0 ? Name.Trim() : OpenedName ?? "new field").Text;

@@ -52,16 +52,19 @@ public sealed class EditInPlaceTests
         Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
     });
 
-    /// <summary>An item with no tags still shows its Tags row, saying it takes one, and a click there starts the first tag.</summary>
+    /// <summary>An item with no tags shows no Tags row, as drawn (A11); the item menu's Add tag opens the row to type the first.</summary>
     [Fact]
-    public Task An_item_with_no_tags_offers_its_Tags_row_and_a_click_adds_the_first() => HeadlessSession.On(() =>
+    public Task An_item_with_no_tags_shows_no_Tags_row_and_Add_tag_starts_the_first() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-first-tag-");
         var entries = OpenGithub(shell);
 
-        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "an item with no tags showed no Tags row");
-        shell.Tap(shell.Named<TextBlock>("NoTags"));
-        Assert.True(entries.Detail!.IsEditingTags, "a click on the empty Tags row did not edit the tags");
+        Assert.False(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "an item with no tags showed a Tags row");
+        // What the item menu's Add tag runs.
+        entries.Detail!.EditPartCommand.Press(ItemParts.Tags);
+        shell.Settle();
+        Assert.True(entries.Detail!.IsEditingTags, "Add tag did not edit the tags");
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row");
 
         shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
         RenderedShell.Drain();

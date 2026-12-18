@@ -225,7 +225,6 @@ internal static partial class ScreenDrawing
             // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
             var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
             entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (chosen.Sub is null || row.Username == chosen.Sub)).ElementAt(chosen.Sub is null ? sameTitled.IndexOf(chosen) : 0);
-            entries.Detail!.IsDetailsOpen = sample.Tables is { Count: > 0 };
 
             if (sample.Strip is { } sentence)
             {
@@ -236,7 +235,7 @@ internal static partial class ScreenDrawing
 
             if (sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
             {
-                entries.Detail.EditPartCommand.Press(Part(edited.Name));
+                entries.Detail!.EditPartCommand.Press(Part(edited.Name));
             }
 
             if (sample.Search is { } typed)
