@@ -42,6 +42,25 @@ public sealed partial class FolderLayoutTests
         Assert.True(allowed.All(flat.Contains), $"remove these lines of {_baseline}, which moved or went:\n" + string.Join('\n', allowed.Where(file => !flat.Contains(file))));
     }
 
+    // The features views and view models are grouped by (ARCHITECTURE, Desktop UI).
+    private static readonly string[] _features = ["Shell", "Vault", "Items", "Search", "Generator", "Settings", "Security", "Agents", "Cards", "Sheets", "Projects"];
+
+    /// <summary>Views/, ViewModels/ and their tests hold the same feature folders, each one of the agreed features.</summary>
+    [Fact]
+    public void Feature_folders_are_the_agreed_ones_and_mirror_each_other()
+    {
+        var root = Root();
+        string[] layers =
+        [
+            Path.Combine(Desktop(), "Views"), Path.Combine(Desktop(), "ViewModels"),
+            Path.Combine(root, "tests", "Keypaste.Desktop.Tests", "Views"), Path.Combine(root, "tests", "Keypaste.Desktop.Tests", "ViewModels"),
+        ];
+        var folders = layers.Select(layer => Directory.EnumerateDirectories(layer).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToList()).ToList();
+
+        Assert.All(folders.SelectMany(names => names), name => Assert.Contains(name, _features));
+        Assert.All(folders, names => Assert.Equal(folders[0], names));
+    }
+
     [Fact]
     public void Theme_holds_its_files_only_in_its_layer_folders()
     {

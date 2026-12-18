@@ -3,7 +3,7 @@
                     xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
-       Buttons.axaml, Inputs.axaml, Lists.axaml, Surfaces.axaml and Typography.axaml. -->
+       Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
 
   <!-- A stored secret edited in place: drawn in the monospace with its caret, its digits and symbols tinted as a revealed value's are, and one dot per character while masked. -->
   <ControlTheme x:Key="{x:Type ctl:SecretEditor}" TargetType="ctl:SecretEditor">

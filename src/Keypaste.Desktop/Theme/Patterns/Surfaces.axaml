@@ -5,7 +5,7 @@
 
   <!--
     Surfaces, as classes on Border. Depth is lightness; only overlays (sheet-box, toast) cast shadows. The sheet-box, toast and
-    key hint are parts of their own, ctl:SheetBox, ctl:ToastBox and ctl:KeyHint, themed in Controls.axaml; the styles here set
+    key hint are parts of their own, ctl:SheetBox, ctl:ToastBox and ctl:KeyHint, themed in Parts/Parts.axaml; the styles here set
     the words put in them.
       card              radius 10, hairline border, no fill, padding 16
       card.filled       the same on the panel: MCP client cards, forms

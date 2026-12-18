@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Converts the notinferred icons library's interface drawings into src/Keypaste.Desktop/Theme/Icons.axaml.
+"""Converts the notinferred icons library's interface drawings into src/Keypaste.Desktop/Theme/Icons/Icons.axaml.
 
 Each icon in ICONS or Theme/Icons/icon-meanings.json becomes a StreamGeometry keyed Icon.<id> on the library's 24-unit grid, and its small drawing, where the
 library has one for 18 px and below, Icon.<id>.small. The geometry is an outline to be stroked, never filled: draw it
