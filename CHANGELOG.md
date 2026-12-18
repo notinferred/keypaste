@@ -140,7 +140,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Waiting requests named with backslashes:** A waiting `keypaste run` row on Windows lost the backslashes of the command's path, on screen and to a screen reader.
 - **A screen reader's press on Allow:** A card's allows read as unavailable to a screen reader while the card was not the focused window, which on a Mac VoiceOver's focus never changes. A press there now brings the card in front without answering, and the next press answers.
 - **A card after Touch ID or Windows Hello:** A request's card that appeared as the system's unlock sheet closed could lose the focus to keypaste's own window; it takes it back, still disarmed.
-- **A request that stopped waiting:** When an agent or `keypaste run` gave up on a locked vault before keypaste's reply reached it, its row stayed on the unlock screen until it expired. It now leaves at once without bringing keypaste forward, and the audit log records it as cancelled.
+- **A request keypaste could not answer:** When keypaste could not write its reply to an agent or `keypaste run` waiting for a locked vault, as when it gave up first, the request's row stayed on the unlock screen until it expired. It now leaves at once without bringing keypaste forward, and the audit log records it as cancelled.
 - **Cards at 200% zoom:** A card's scale now settles once its layout is final, so a card with a list keeps its answers in view.
 
 

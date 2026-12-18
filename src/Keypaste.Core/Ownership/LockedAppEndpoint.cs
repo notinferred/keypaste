@@ -12,7 +12,7 @@ namespace Keypaste.Core.Ownership;
 /// A pipe restricted to the current user, as the approver's is, named from the vault's identity alone, so
 /// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. Each connection carries one line of JSON and gets one back:
 /// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
-/// a token while <see cref="WaitingToUnlock"/> holds it, and withdrawn, recorded, when the requester hung up before the token reached it; or <c>wait-state</c>, naming a token, answered with where it stands. A line
+/// a token while <see cref="WaitingToUnlock"/> holds it, and withdrawn, recorded, when the token could not be written to the requester; or <c>wait-state</c>, naming a token, answered with where it stands. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -171,7 +171,7 @@ public sealed class LockedAppEndpoint : IDisposable
         }
     }
 
-    // A requester that hung up before its token reached it was told no app answered, so its request must not wait on the unlock screen.
+    // A requester whose token could not be written to it was told no app answered, so its request must not wait on the unlock screen.
     private static void Undelivered(JsonObject reply, WaitingToUnlock waiting)
     {
         if (EndpointLines.Text(reply, "token") is { } token)

@@ -1128,7 +1128,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 - A row's words are sanitized as an item's title is, capped at 64 and 128 characters (T-1).
 - The requester is shown as it names itself, as a prompt shows it (T-3).
 - At most three rows wait per requester and twelve in all; the rest are refused as busy.
-- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request. Unreleased: a request whose requester went before the app's reply reached it is let go at once with its one line, and brings nothing forward.
+- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request. Unreleased: a request whose reply keypaste could not write is let go at once, recorded in that one line, and brings nothing forward.
 - The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
 - With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
 - The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).
@@ -1148,6 +1148,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 - Only the person can tell a row they expected from one they did not.
 - On Windows, a requester in a job that lets nothing leave and ends its members can't start keypaste. The request is refused, saying so.
 - On Windows, a request during `keypaste uninstall` still starts a copy, since Windows' claim can't be looked at without taking it. The copy exits at once, and the request waits until the uninstall finishes or 45 seconds pass.
+- Unreleased: a reply written before its requester gave up, which the requester never read, counts as delivered. The window comes forward for it, and its row waits out the 45 seconds and is recorded then, as one line.
+- Unreleased: a request whose vault is unlocked while its reply is being written, and whose reply could not be written, has no line. Nothing was released for it.
+- Unreleased: a request held as keypaste quits, after the endpoint's 2 seconds to finish, can go unrecorded, since the log may already be closed.
 - The trust boundary is the person's account (law 13).
 
 **Status.** 1.0.2, with its tests, starting the app included.

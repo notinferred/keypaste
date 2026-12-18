@@ -46,7 +46,7 @@ public enum UnlockWaitEnd
     /// <summary>keypaste locked, closed or quit while it waited.</summary>
     Locked = 3,
 
-    /// <summary>Its requester went before keypaste's reply holding it reached it, so the requester was told no app answered.</summary>
+    /// <summary>keypaste's reply holding it could not be written to its requester, which was then told no app answered: the requester hung up, the reply outran its bound, or the endpoint stopped.</summary>
     Withdrawn = 4,
 }
 
@@ -240,7 +240,7 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Refused);
     }
 
-    /// <summary>The requester of the request a token names went before keypaste's reply holding it reached it: it is recorded and let go at once.</summary>
+    /// <summary>keypaste's reply holding the request a token names could not be written to its requester: it is recorded and let go at once.</summary>
     /// <param name="token">The request's token.</param>
     internal void Withdraw(string token)
     {
@@ -318,7 +318,7 @@ public sealed class WaitingToUnlock
         {
             UnlockWaitEnd.Refused => (AuditMethod.Cancelled, "the person did not unlock keypaste for it"),
             UnlockWaitEnd.Locked => (AuditMethod.VaultLocked, "keypaste locked before it was unlocked for it"),
-            UnlockWaitEnd.Withdrawn => (AuditMethod.Cancelled, "its requester went before keypaste's reply reached it"),
+            UnlockWaitEnd.Withdrawn => (AuditMethod.Cancelled, "keypaste's reply holding it did not reach its requester"),
             _ => (AuditMethod.TimedOut, "nobody unlocked keypaste for it in time"),
         };
 
