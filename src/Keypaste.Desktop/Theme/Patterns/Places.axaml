@@ -9,6 +9,7 @@
       ListBoxItem.heading         a heading among the list's rows, Connected or Found on this Mac, which nothing chooses
       TextBlock.list-section      its words: the label size in the dim text
       Grid.list-looking           the look in progress at the list's end, its turning mark and words
+      ctl:EmptyState.list-empty   an empty list's line and link, 30 over its middle
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
       Grid.list-row              an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
@@ -54,6 +55,10 @@
   <Style Selector=":is(TextBlock).list-section">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- An empty list's line and link, a little over its middle. -->
+  <Style Selector="ctl|EmptyState.list-empty">
+    <Setter Property="Margin" Value="{DynamicResource KpListEmptyMargin}" />
   </Style>
   <Style Selector="Grid.list-looking">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />

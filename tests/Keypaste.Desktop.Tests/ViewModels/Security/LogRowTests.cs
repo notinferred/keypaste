@@ -253,16 +253,18 @@ public sealed class LogRowTests
         Assert.True(row.ByYou);
     }
 
-    /// <summary>A share names who it went to and for how long, read back through the core's own reason format.</summary>
+    /// <summary>A share reads as a link for its lifetime (A40), read back through the core's own reason format; who it went to stays in the chosen row's account.</summary>
     [Fact]
-    public void A_share_names_its_recipient_and_lifetime()
+    public void A_share_reads_as_a_link_for_its_lifetime_and_keeps_its_recipient()
     {
         var at = _now.AddMinutes(-8);
         var info = new ShareInfo("3a11", "env/acme-api/dev/STRIPE_SECRET_KEY", "password", "maya@acme.dev", at, at.AddHours(24), 1, Passphrase: true, "https://api.keypaste.com");
         var row = Row(Entry("share", "granted", "share-created") with { Entry = info.What, Field = "password", Reason = ShareAuditReason.Created(info) });
 
+        Assert.Equal("Shared STRIPE_SECRET_KEY as a link · 24 hours", row.Sentence);
+        Assert.Equal("24 hours", row.Result);
         Assert.Equal("maya@acme.dev", row.WhereInFull);
-        Assert.Equal("Shared · 24 hours", row.Result);
+        Assert.EndsWith("maya@acme.dev", row.Subject, StringComparison.Ordinal);
     }
 
     /// <summary>A change to an agent's settings reads as made only when it was; one refused or unanswered was only asked for, as a run reads.</summary>
@@ -362,14 +364,29 @@ public sealed class LogRowTests
         Assert.Contains("extension kabnajpeogcbndlfgibmhiichfkgpdla, pairing Chrome on studio", row.Detail, StringComparison.Ordinal);
     }
 
-    /// <summary>DESIGN 211's one sentence a row: the action, the values in mono, where they live, then what came of it, so nothing the old columns said is lost.</summary>
-    [Fact]
-    public void A_row_reads_as_one_sentence_with_its_place_and_result()
+    /// <summary>
+    /// A40's one sentence a row: what was done, the value in mono by its field and the item it is in, then what came of it, so a value
+    /// used and one only asked for read apart; an item whose value is its password reads by its name alone.
+    /// </summary>
+    [Theory]
+    [InlineData("granted", "prompt", "keypaste-services/.env.newsletter", "DATABASE_URL", "Used DATABASE_URL from .env.newsletter · Allowed once")]
+    [InlineData("denied", "prompt", "keypaste-services/.env.newsletter", "DATABASE_URL", "Asked for DATABASE_URL from .env.newsletter · Denied")]
+    [InlineData("denied", "timed-out", "keypaste-services/.env.newsletter", "RESEND_API_KEY", "Asked for RESEND_API_KEY from .env.newsletter · No answer")]
+    [InlineData("granted", "prompt", "env/acme-api/dev/DATABASE_URL", "password", "Used DATABASE_URL · Allowed once")]
+    public void A_row_reads_as_one_sentence_with_its_value_and_result(string decision, string method, string entry, string field, string sentence)
     {
-        var row = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/acme-api/dev/DATABASE_URL", Field = "password" });
+        var row = Row(Entry("request_credential", decision, method) with { Entry = entry, Field = field });
 
-        Assert.Equal("Requested DATABASE_URL in env/acme-api/dev · Allowed once", row.Sentence);
-        Assert.Equal((" DATABASE_URL", " in ", "env/acme-api/dev", " · Allowed once", string.Empty), (row.SubjectWords, row.PlaceJoin, row.PlaceWords, row.OkWords, row.DangerWords));
+        Assert.Equal(sentence, row.Sentence);
         Assert.True(row.ByAgent);
+    }
+
+    /// <summary>The space after the verb is the interface face's, so the value in mono starts where a word would, and the item follows it in mono.</summary>
+    [Fact]
+    public void A_rows_value_and_item_are_its_mono_words()
+    {
+        var row = Row(Entry("request_credential", "granted", "prompt") with { Entry = "keypaste-services/.env.newsletter", Field = "DATABASE_URL" });
+
+        Assert.Equal(("Used ", "DATABASE_URL", " from ", ".env.newsletter", " · Allowed once", string.Empty), (row.Verb, row.SubjectWords, row.PlaceJoin, row.PlaceWords, row.OkWords, row.DangerWords));
     }
 }

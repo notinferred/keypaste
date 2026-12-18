@@ -583,6 +583,7 @@
        apart; a status dot 7 before its words; a value's small note 6 after it; a table's label 12 from its link. -->
   <Thickness x:Key="KpListSectionPad">12,16,12,6</Thickness>
   <x:Double x:Key="KpHairlineWidth">1</x:Double>
+  <Thickness x:Key="KpListEmptyMargin">0,0,0,60</Thickness>
   <Thickness x:Key="KpListRuleMargin">0,14,0,8</Thickness>
   <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
   <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>

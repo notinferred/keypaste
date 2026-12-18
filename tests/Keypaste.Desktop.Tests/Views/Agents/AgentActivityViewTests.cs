@@ -66,6 +66,62 @@ public sealed class AgentActivityViewTests
         window.Close();
     });
 
+    /// <summary>
+    /// A tool whose row was chosen before the look found it connected can be repaired and disconnected: its buttons act as soon as its row
+    /// offers them, not only once another row is chosen.
+    /// </summary>
+    [Fact]
+    public Task A_row_found_connected_after_it_was_chosen_offers_Repair_and_Disconnect() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new NobodyToAsk());
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        // Claude Code asked a minute ago, so its row is listed and chosen before the look reads its configuration.
+        Assert.True(Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(fixture.Home), new ManualClock(AppClock.Start.AddMinutes(-1)), out var log, out var error), error);
+        using (log)
+        {
+            Assert.True(log.TryAppend(
+                new Core.Audit.AuditRecord
+                {
+                    Tool = "list_entry_names",
+                    Client = new Core.Audit.AuditClient("claude-code", null, "claude-code"),
+                    Decision = Core.Audit.AuditDecision.Granted,
+                    Method = Core.Audit.AuditMethod.Automatic,
+                    Reason = "names only",
+                    Exposure = ["**"],
+                    Vault = authority.Session.Identity!.Key,
+                },
+                out var failure),
+                failure);
+        }
+
+        var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: true, "mcp", "--client-label", "claude-code");
+        using var looking = new ManualResetEventSlim();
+        tools.Runner.Hold = looking;
+        using var model = new AgentActivityViewModel(authority, fixture.Home, clock, UiThread.Post, tools.Connector());
+        var window = new Window { Content = new AgentActivityView { DataContext = model } };
+        window.Show();
+        WindowInput.Drain();
+        var row = Assert.Single(model.Rows);
+        Assert.Same(row, model.Selected);
+        Assert.False(row.OffersDisconnect);
+
+        looking.Set();
+        await model.Looking;
+        WindowInput.Drain();
+
+        Assert.True(row.OffersDisconnect);
+        Assert.Same(row, model.Selected);
+        var disconnect = window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "DisconnectTool", IsEffectivelyVisible: true });
+        Assert.True(disconnect.IsEffectivelyEnabled);
+        window.Close();
+    });
+
     /// <summary>The message is drawn while the app is serving agents, not only in the card shown when it is not, and goes when the log opens.</summary>
     [Fact]
     public Task A_log_that_will_not_open_stays_on_Agents_until_it_opens() => HeadlessSession.On(async () =>

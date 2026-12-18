@@ -240,7 +240,7 @@ internal sealed record LogRow
         if (single && entry.Tool.EndsWith("_credential", StringComparison.Ordinal))
         {
             var verb = entry.Granted ? "Used" : "Asked for";
-            return entry.Field.Length == 0 || Is(entry.Field, "password") && !entry.Granted
+            return entry.Field.Length == 0 || Is(entry.Field, "password")
                 ? (verb, Title(entry.Entry), string.Empty, string.Empty)
                 : (verb, entry.Field, " from ", Title(entry.Entry));
         }

@@ -44,7 +44,9 @@
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
               <TextBlock Name="AgentsTitle" Classes="list-title" Text="{x:Static res:Strings.Agents}" />
               <TextBlock Grid.Column="1" Name="AgentsCount" Classes="list-count" Text="{Binding AgentCount}" />
+              <!-- An empty list offers Connect an AI tool in its middle instead (final 215). -->
               <Button Grid.Column="3" Name="AddAnAgent" Classes="icon ghost sm"
+                      IsVisible="{Binding !ShowsEmpty}"
                       Command="{Binding StartConnectCommand}"
                       ToolTip.Tip="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
                       AutomationProperties.Name="{x:Static res:Strings.ConnectAnAIToolEllipsis}">
@@ -74,7 +76,7 @@
 
           <Panel>
           <!-- No agent yet: one line and the one link that connects a tool (final 215). -->
-          <ctl:EmptyState Name="NoAgents" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding ShowsEmpty}">
+          <ctl:EmptyState Name="NoAgents" Classes="list-empty" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding ShowsEmpty}">
             <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />
           </ctl:EmptyState>
           <ListBox Name="AgentRows"

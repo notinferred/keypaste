@@ -275,7 +275,7 @@ public sealed class AgentActivityViewModelTests
     }
 
     /// <summary>
-    /// The agents connected come first under Connected, then the tools merely found under Found on this computer; each
+    /// The agents connected come first under Connected, then the tools merely found under Found on this Mac or this PC; each
     /// tool says whether it holds keypaste and offers what fits.
     /// </summary>
     [Fact]
@@ -294,8 +294,8 @@ public sealed class AgentActivityViewModelTests
         Assert.DoesNotContain(model.Rows, row => row.Key == AgentNames.Any);
         // Each section lists by name, so agents asking in turn never swap places.
         Assert.Equal(
-            ["Connected", "ci-probe", "claude-code", "Found on this computer", "cursor", "gemini-cli", "vscode"],
-            model.Listed.Select(listed => listed is AgentRow row ? row.Key : listed.ToString()!).Where(key => ours.Contains(key) || key is "Connected" or "Found on this computer"));
+            ["Connected", "ci-probe", "claude-code", Resources.UseText.FoundHere, "cursor", "gemini-cli", "vscode"],
+            model.Listed.Select(listed => listed is AgentRow row ? row.Key : listed.ToString()!).Where(key => ours.Contains(key) || key == "Connected" || key == Resources.UseText.FoundHere));
 
         var claude = Row(model, "claude-code");
         Assert.Equal(("Connected", false, true), (claude.Status, claude.OffersConnect, claude.OffersDisconnect));
