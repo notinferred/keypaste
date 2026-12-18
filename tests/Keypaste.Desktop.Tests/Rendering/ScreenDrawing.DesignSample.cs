@@ -176,6 +176,10 @@ internal static partial class ScreenDrawing
     private static string Title(DrawnRow row) =>
         row.Sub is { Length: > 0 } sub && row.Name.EndsWith(" " + sub, StringComparison.Ordinal) ? row.Name[..^(sub.Length + 1)] : row.Name;
 
+    // A listed item's folder where an open menu says it, "staging-environment in imports" as the search's menu words it; else the top level.
+    private static string DrawnFolder(DrawnSample sample, string title, IReadOnlyList<DrawnPlace> folders) =>
+        folders.FirstOrDefault(folder => sample.Menus?.Any(menu => menu.Contains(title + " " + Keypaste.Desktop.Resources.UseText.InFolder(folder.Place))) == true)?.Place ?? string.Empty;
+
     // The open item's folder, from its Details' Location: "Folders › Host", or "Personal › Host" in the vault's own name; empty at the top.
     private static string OpenFolder(DrawnSample sample) =>
         sample.Table("Location")?.Split(" › ", 2) is [var under, var folder] && (under == "Folders" || under == (sample.Vault ?? "Personal")) ? folder : string.Empty;
@@ -346,7 +350,7 @@ internal static partial class ScreenDrawing
             {
                 window.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "ConditionRule").IsDropDownOpen = true;
             }
-            else
+            else if (sheet.Typing)
             {
                 // The name being typed: the keyboard in it, the caret at its end.
                 var named = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "SmartGroupName");
@@ -574,7 +578,7 @@ internal static partial class ScreenDrawing
                 var title = Title(row);
                 var kind = KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
-                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : string.Empty;
+                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders);
                 order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : UsernameOf(row)));
 
                 if (kind == EntryKind.Project)

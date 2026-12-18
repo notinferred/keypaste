@@ -310,6 +310,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
     internal bool InProject { get; init; }
 
+    /// <summary>The project its stage tag puts it in, by name, or empty.</summary>
+    internal string Project { get; init; } = string.Empty;
+
     /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
     internal string Site => _site ??= WebOrigin.TryReadItem(Url.Trim(), out var origin)
         ? DisplayTextSanitizer.Sanitize(origin.Site ?? origin.Host, DisplayTextSanitizer.MaximumLength).Text

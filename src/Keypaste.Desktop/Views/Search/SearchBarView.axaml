@@ -72,7 +72,6 @@
                   Grid.Column="3"
                   Classes="search-end"
                   Classes.on="{Binding IsFiltered}"
-                  Classes.open="{Binding IsFilterOpen}"
                   ToolTip.Tip="{x:Static res:Strings.Filter}"
                   AutomationProperties.Name="{x:Static res:Strings.Filter}">
             <ctl:KpIcon Icon="filter" />
@@ -200,14 +199,15 @@
                           Classes.heading="{Binding IsHeading}"
                           AutomationProperties.Name="{Binding}"
                           ToolTip.Tip="{Binding KeysHint}">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
                       <ctl:KpIcon Icon="{Binding Icon}" />
                       <StackPanel Grid.Column="1">
                         <ctl:MatchText Classes="first" Classes.mono="{Binding IsMono}" Whole="{Binding Text}" Spans="{Binding TextMarks}" />
                         <ctl:MatchText Classes="second" Whole="{Binding Detail}" Spans="{Binding DetailMarks}" IsVisible="{Binding HasDetail}" />
                       </StackPanel>
+                      <!-- A row's end: its place or count, or a recent search's ×; one column, so an empty end takes no room. -->
                       <TextBlock Grid.Column="2" Classes="trail" Text="{Binding Trail}" IsVisible="{Binding Trail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <Button Grid.Column="3"
+                      <Button Grid.Column="2"
                               Name="SuggestionAction"
                               Classes="search-end"
                               IsVisible="{Binding HasAction}"

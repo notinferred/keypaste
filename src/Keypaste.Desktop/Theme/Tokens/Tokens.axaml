@@ -516,8 +516,6 @@
   <Thickness x:Key="KpSearchScopePadding">7,0</Thickness>
   <x:Double x:Key="KpSearchScopeSpacing">4</x:Double>
   <x:Double x:Key="KpSearchScopeChevronSize">11</x:Double>
-  <!-- The menu and the filter hang 4 under the field, with the shadow's room under them. -->
-  <Thickness x:Key="KpSearchMenuMargin">0,4,0,24</Thickness>
   <x:Double x:Key="KpSearchMenuMaxHeight">560</x:Double>
   <!-- A menu row: 10 in, its icon 9 from its words, its end 18 after them; two lines 5 in from top and bottom, the second 1 under the first.
        A heading 6 over and 4 under its words; a line between groups 5 over and under, 4 in. -->
@@ -535,18 +533,22 @@
   <x:Double x:Key="KpSearchFilterRowHeight">36</x:Double>
   <x:Double x:Key="KpSearchFilterFieldHeight">30</x:Double>
   <x:Double x:Key="KpSearchFilterMoreHeight">34</x:Double>
+  <Thickness x:Key="KpSearchPickChevronMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpSearchFilterFootMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpSearchFilterFootPadding">0,10,0,2</Thickness>
   <x:Double x:Key="KpSearchFilterFootSpacing">8</x:Double>
-  <!-- The saved search editor: its help 8 under the name; Condition and Value 18 under that, a 180 rule column, the value's and a 24 one for
+  <!-- The saved search editor, as the drawing's lines fall: its Name 16 under the title, its help 8 under the name; Condition and Value 21 under that
+       (the drawing's 18 under its taller help line), a 180 rule column, the value's and a 24 one for
        the ×, 14 apart; a condition 36 high, its controls 30; Add condition 32 high, the count 6 under it. -->
   <Thickness x:Key="KpSavedSearchHelpMargin">0,8,0,0</Thickness>
-  <Thickness x:Key="KpSavedSearchHeadsMargin">0,18,0,0</Thickness>
+  <Thickness x:Key="KpSavedSearchHeadsMargin">0,21,0,0</Thickness>
   <x:Double x:Key="KpSavedSearchColumnSpacing">14</x:Double>
   <x:Double x:Key="KpSavedSearchRuleWidth">180</x:Double>
   <x:Double x:Key="KpSavedSearchRemoveWidth">24</x:Double>
   <x:Double x:Key="KpSavedSearchRowHeight">36</x:Double>
   <x:Double x:Key="KpSavedSearchAddHeight">32</x:Double>
   <Thickness x:Key="KpSavedSearchCountMargin">0,6,0,0</Thickness>
-  <Thickness x:Key="KpSavedSearchFootMargin">0,20,0,0</Thickness>
+  <Thickness x:Key="KpSavedSearchFootMargin">0,22,0,0</Thickness>
+  <Thickness x:Key="KpSavedSearchLabelMargin">0,16,0,4</Thickness>
+  <Thickness x:Key="KpSavedSearchAddMargin">0,2,0,0</Thickness>
 </ResourceDictionary>

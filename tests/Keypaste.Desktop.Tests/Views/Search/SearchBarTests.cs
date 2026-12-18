@@ -591,15 +591,16 @@ public sealed class SearchBarTests
 
         var panel = OpenFilterPanel(shell);
         Assert.True(bar.IsFilterOpen);
-        Assert.Contains("open", shell.Named<Button>("FilterButton").Classes);
+        // The field draws no edit line while the form's own fields take the typing, and its filter no fill (A14).
+        Assert.DoesNotContain("focused", shell.Named<Panel>("Bar").Classes);
         Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the filter form");
         await Session.ClosingTheMainWindowTests.Until(() => !dropdown.IsOpen);
 
         shell.Frame();
         var box = Bounds(shell, shell.Named<Border>("Box"));
         var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
-        Assert.Equal(box.Left, drawn.Left, 1);
-        Assert.Equal(box.Right, drawn.Right, 1);
+        Assert.Equal(box.Left - Keypaste.Desktop.Views.Search.SearchBarView.MenuReach, drawn.Left, 1);
+        Assert.Equal(box.Right + Keypaste.Desktop.Views.Search.SearchBarView.MenuReach, drawn.Right, 1);
         Assert.True(drawn.Top >= box.Bottom && drawn.Top - box.Bottom <= 7, $"the form ({drawn}) does not hang 6 under the field's lower edge ({box})");
 
         // Its rows, each with its label at the left, and no Search in, since the scope pill chooses where it looks; Add more options holds the rest; Save search at the left and Search, filled, at the right; no Clear.

@@ -56,8 +56,8 @@ internal sealed record DrawnSample(
         Tables?.Select(row => row.Split(" | ", 2)).FirstOrDefault(row => row.Length == 2 && row[0] == name)?[1];
 }
 
-/// <summary>A sheet over the window: its title, its Name field, and a saved search's conditions, each its rule and value as drawn.</summary>
-internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions);
+/// <summary>A sheet over the window: its title, its Name field and whether it is being typed in, and a saved search's conditions, each its rule and value as drawn.</summary>
+internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions, bool Typing = false);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);

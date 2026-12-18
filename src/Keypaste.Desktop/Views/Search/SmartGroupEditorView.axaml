@@ -15,7 +15,7 @@
     <StackPanel>
       <TextBlock Name="SmartGroupHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
 
-      <TextBlock Classes="fw-label" Text="{x:Static res:Strings.Name}" />
+      <TextBlock Classes="fw-label saved-search-label" Text="{x:Static res:Strings.Name}" />
       <TextBox Name="SmartGroupName" Classes="fw-field" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="{x:Static res:Strings.Name}" />
       <TextBlock Classes="saved-search-help" Text="{x:Static res:Strings.SavedInTheVaultFile}" />
 

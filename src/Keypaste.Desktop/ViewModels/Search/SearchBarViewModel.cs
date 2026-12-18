@@ -550,10 +550,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Where an item is, at the end of its row under Recently seen: its project or its folder.</summary>
     private static string PlaceName(EntryRow item) => ProjectOf(item) ?? FolderOf(item);
 
-    private static string? ProjectOf(EntryRow item) =>
-        item.Tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member && tag.Project is { Length: > 0 }) is { Project: { } project }
-            ? EntryNameSanitizer.Sanitize(project).Text
-            : null;
+    private static string? ProjectOf(EntryRow item) => item.Project.Length > 0 ? EntryNameSanitizer.Sanitize(item.Project).Text : null;
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 

@@ -60,7 +60,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
         SuggestionKind.Item => Item!.Icon,
         SuggestionKind.Recent => "clock",
         SuggestionKind.Folder => "folder",
-        SuggestionKind.SmartGroup => "folder-search",
+        SuggestionKind.SmartGroup => "search",
         SuggestionKind.Tag => "hash",
         SuggestionKind.Website => "globe",
         SuggestionKind.SaveSearch => "plus",
