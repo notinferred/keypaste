@@ -114,10 +114,6 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineUnder}" />
   </Style>
-  <!-- The Add field row is no stop of its own: its button takes the keyboard. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field.add-row">
-    <Setter Property="Focusable" Value="False" />
-  </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
   <Style Selector="Button.add-field">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
@@ -160,6 +156,10 @@
         <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusSmall}" BoxShadow="{DynamicResource KpFocus}" />
       </FocusAdornerTemplate>
     </Setter>
+  </Style>
+  <!-- The Add field row is no stop of its own: its button takes the keyboard. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.add-row">
+    <Setter Property="Focusable" Value="False" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
