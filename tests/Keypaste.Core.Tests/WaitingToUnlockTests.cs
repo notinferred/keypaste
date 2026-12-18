@@ -166,6 +166,27 @@ public sealed class WaitingToUnlockTests : IDisposable
     }
 
     [Fact]
+    public void A_request_whose_requester_went_before_its_reply_is_recorded_once_and_reads_gone_law_3_T81()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        List<UnlockWaitEnded> ended = [];
+        waiting.Ended += (_, end) => ended.Add(end);
+        var withdrawn = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
+        var locked = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Withdraw(withdrawn.Token);
+        waiting.Withdraw(withdrawn.Token);
+        waiting.Lock();
+        waiting.Withdraw(locked.Token);
+
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(withdrawn.Token));
+        Assert.Equal([new UnlockWaitEnded(withdrawn, UnlockWaitEnd.Withdrawn), new UnlockWaitEnded(locked, UnlockWaitEnd.Locked)], ended);
+        Assert.Equal(["cancelled", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
+        Assert.Contains("a value", log.Lines()[0].GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Adding_and_ending_each_say_the_list_changed()
     {
         var waiting = new WaitingToUnlock(_clock);

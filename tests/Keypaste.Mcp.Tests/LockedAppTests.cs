@@ -214,7 +214,7 @@ public sealed class LockedAppTests
                 Interlocked.Increment(ref _answeredAfterTheDrop);
             }
 
-            return LockedAppEndpoint.Answer(line, vault, waiting, _ => { });
+            return LockedAppEndpoint.Answer(line, vault, waiting);
         }
     }
 

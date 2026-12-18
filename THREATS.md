@@ -1128,7 +1128,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 - A row's words are sanitized as an item's title is, capped at 64 and 128 characters (T-1).
 - The requester is shown as it names itself, as a prompt shows it (T-3).
 - At most three rows wait per requester and twelve in all; the rest are refused as busy.
-- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request.
+- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request. Unreleased: a request whose requester went before the app's reply reached it is let go at once with its one line, and brings nothing forward.
 - The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
 - With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
 - The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).
