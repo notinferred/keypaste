@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Metadata;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
@@ -89,10 +90,11 @@ internal sealed class WindowSheet : Control
     {
         base.OnDetachedFromVisualTree(e);
 
+        // The host may be detaching too, walking its children as it does, so the scrim leaves it once that walk is over.
         if (_host is { } host && _scrim is { } scrim)
         {
-            host.Children.Remove(scrim);
             _host = null;
+            Dispatcher.UIThread.Post(() => host.Children.Remove(scrim));
         }
     }
 

@@ -618,7 +618,6 @@
   <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about every value and no agent runs commands.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
-  <data name="FoundOnThisComputer" xml:space="preserve"><value>Found on this computer</value></data>
   <data name="FoundOnThisMac" xml:space="preserve"><value>Found on this Mac</value></data>
   <data name="FoundOnThisPc" xml:space="preserve"><value>Found on this PC</value></data>
   <data name="ConnectedThroughValue" xml:space="preserve"><value>Connected through {0}</value></data>

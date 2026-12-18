@@ -456,7 +456,6 @@ public static class Strings
     public static string ForgetsWhichVaultsOpenedHereNotTheVaults => Manager.GetString("ForgetsWhichVaultsOpenedHereNotTheVaults", CultureInfo.CurrentUICulture)!;
     public static string FoundDotEnvWithOneValue => Manager.GetString("FoundDotEnvWithOneValue", CultureInfo.CurrentUICulture)!;
     public static string FoundDotEnvWithValue => Manager.GetString("FoundDotEnvWithValue", CultureInfo.CurrentUICulture)!;
-    public static string FoundOnThisComputer => Manager.GetString("FoundOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string FoundOnThisMac => Manager.GetString("FoundOnThisMac", CultureInfo.CurrentUICulture)!;
     public static string FoundOnThisPc => Manager.GetString("FoundOnThisPc", CultureInfo.CurrentUICulture)!;
     public static string FragileKeyFileWarningValue => Manager.GetString("FragileKeyFileWarningValue", CultureInfo.CurrentUICulture)!;
