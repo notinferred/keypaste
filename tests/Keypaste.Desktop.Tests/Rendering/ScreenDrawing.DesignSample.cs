@@ -362,7 +362,8 @@ internal static partial class ScreenDrawing
 
             using (log)
             {
-                var field = row == open ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name ?? "password" : "password";
+                // The open item's release names the field the drawing marks, or none, so no row is marked the drawing leaves bare.
+                var field = row == open ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name : "password";
                 Assert.True(log.TryAppend(
                     new AuditRecord
                     {

@@ -28,6 +28,14 @@ internal sealed class FieldRow : ContentControl
     internal static readonly StyledProperty<string?> LabelProperty =
         AvaloniaProperty.Register<FieldRow, string?>(nameof(Label));
 
+    /// <summary>Whether an agent was lately released the row's value, which the agent mark after its label draws and <see cref="AgentMarkWords"/> says.</summary>
+    internal static readonly StyledProperty<bool> HasAgentMarkProperty =
+        AvaloniaProperty.Register<FieldRow, bool>(nameof(HasAgentMark));
+
+    /// <summary>What the agent mark says to assistive technology, after the row's name, since a mark alone is never the only telling.</summary>
+    internal static readonly StyledProperty<string?> AgentMarkWordsProperty =
+        AvaloniaProperty.Register<FieldRow, string?>(nameof(AgentMarkWords));
+
     /// <summary>The row's quiet actions, such as Reveal.</summary>
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldRow, object?>(nameof(Actions));
@@ -55,9 +63,23 @@ internal sealed class FieldRow : ContentControl
     private sealed class LabelledRowPeer(FieldRow row) : ControlAutomationPeer(row)
     {
         protected override string? GetNameCore() =>
-            AutomationProperties.GetName(row) is { Length: > 0 } named ? named : row.Label;
+            AutomationProperties.GetName(row) is { Length: > 0 } named ? named
+            : row.HasAgentMark && row.AgentMarkWords is { Length: > 0 } words ? $"{row.Label}, {words}"
+            : row.Label;
 
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+    }
+
+    internal bool HasAgentMark
+    {
+        get => GetValue(HasAgentMarkProperty);
+        set => SetValue(HasAgentMarkProperty, value);
+    }
+
+    internal string? AgentMarkWords
+    {
+        get => GetValue(AgentMarkWordsProperty);
+        set => SetValue(AgentMarkWordsProperty, value);
     }
 
     internal const double LeastLabelWidth = 80;
@@ -186,6 +208,10 @@ internal sealed class FieldRow : ContentControl
         if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty)
         {
             ShowLabelWidth();
+        }
+        else if (change.Property == HasAgentMarkProperty)
+        {
+            PseudoClasses.Set(":agent", change.GetNewValue<bool>());
         }
         else if (change.Property == LabelContentProperty)
         {

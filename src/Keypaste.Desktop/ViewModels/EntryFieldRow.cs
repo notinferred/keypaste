@@ -100,6 +100,14 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <remarks>A passkey's row is named for what it is, since KeePassXC's attribute names are its own.</remarks>
     internal string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
 
+    /// <summary>Whether an agent was released this field within the recent window, which its row marks (DESIGN, Agent mark).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AgentMarkWords))]
+    internal partial bool HasAgentMark { get; set; }
+
+    /// <summary>What the mark says, "An agent used it: recently", or null with no mark.</summary>
+    internal string? AgentMarkWords => HasAgentMark ? UseText.AgentUsedIt(Strings.Recently) : null;
+
     /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value (DX-022).</summary>
     internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
 

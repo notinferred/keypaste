@@ -881,6 +881,7 @@ public static class Strings
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
     public static string RecentUse => Manager.GetString("RecentUse", CultureInfo.CurrentUICulture)!;
     public static string RecentVaults => Manager.GetString("RecentVaults", CultureInfo.CurrentUICulture)!;
+    public static string Recently => Manager.GetString("Recently", CultureInfo.CurrentUICulture)!;
     public static string RecentlySeen => Manager.GetString("RecentlySeen", CultureInfo.CurrentUICulture)!;
     public static string Recipient => Manager.GetString("Recipient", CultureInfo.CurrentUICulture)!;
     public static string Redo => Manager.GetString("Redo", CultureInfo.CurrentUICulture)!;

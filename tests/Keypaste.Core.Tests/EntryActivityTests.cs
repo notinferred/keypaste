@@ -169,6 +169,18 @@ public sealed class EntryActivityTests
         Assert.Equal((1, _now.AddMinutes(-10), "run"), (without.Releases, without.LastAt, without.How));
     }
 
+    /// <summary>The fields an agent was released lately are named, by the field each request asked for, and an older release isn't.</summary>
+    [Fact]
+    public void RecentFields_NameEachFieldAnAgentWasReleasedWithinTheWindow()
+    {
+        var lately = Line("env/acme-api/STRIPE_KEY", 10) with { Field = "STRIPE_KEY" };
+        var before = Line("env/acme-api/STRIPE_KEY", (int)EntryActivity.RecentWindow.TotalMinutes + 5) with { Field = "STRIPE_WEBHOOK" };
+        var refused = Line("env/acme-api/STRIPE_KEY", 5, decision: "denied") with { Field = "STRIPE_PUBLISHABLE" };
+
+        Assert.Equal(["STRIPE_KEY"], Build([lately, before, refused]).RecentFields(_stripe));
+        Assert.Empty(Build([lately]).RecentFields(_github));
+    }
+
     [Fact]
     public void Access_ListsClientsNewestFirst()
     {

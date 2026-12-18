@@ -70,6 +70,9 @@ public sealed class AuditReleases
     internal Dictionary<string, DateTimeOffset> FilledByName { get; } = new(StringComparer.Ordinal);
 
     internal Dictionary<string, DateTimeOffset> FilledByItem { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When an agent was last released each field of an entry it asked for one field of, by the entry's name.</summary>
+    internal Dictionary<string, Dictionary<string, DateTimeOffset>> FieldsByName { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -177,6 +180,18 @@ public sealed class EntryActivity
             foreach (var each in named)
             {
                 Released(folded.ByName, Key(each), client, how, at, counted: true);
+            }
+
+            // A request for one field of one entry names the field the agent was released.
+            if (named.Count == 1 && entry.Field.Length > 0)
+            {
+                if (!folded.FieldsByName.TryGetValue(Key(named[0]), out var fields))
+                {
+                    fields = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+                    folded.FieldsByName[Key(named[0])] = fields;
+                }
+
+                fields[entry.Field] = fields.TryGetValue(entry.Field, out var known) && known > at ? known : at;
             }
 
             if (entry.Item.Length > 0)
@@ -386,6 +401,18 @@ public sealed class EntryActivity
             : [];
 
         return new EntryAgentAccess(UseOf(LastRelease(released), waiting), clients, waiting);
+    }
+
+    /// <summary>The fields of an entry an agent was released within <see cref="RecentWindow"/>, by name, as its pane marks them.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The fields' names, never a value; none for an entry no agent asked one field of lately.</returns>
+    public IReadOnlyList<string> RecentFields(EntryName entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return _folded.FieldsByName.TryGetValue(KeyOf(entry), out var fields)
+            ? [.. fields.Where(field => _now - field.Value <= RecentWindow).Select(field => field.Key).Order(StringComparer.Ordinal)]
+            : [];
     }
 
     private static DateTimeOffset? LastRelease(Dictionary<string, ClientAccess>? released) =>

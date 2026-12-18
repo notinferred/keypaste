@@ -29,11 +29,15 @@
   <Style Selector="Panel.title-cells">
     <Setter Property="Margin" Value="{DynamicResource KpCellOutdent}" />
   </Style>
+  <!-- Each as tall as its face's normal line, as the design sets a title's: Gantari's 24 at 20, JetBrains Mono's 26.4, so the line under it sits as drawn. -->
   <Style Selector="Panel.title-cells > ctl|FieldCell">
     <Setter Property="Height" Value="{DynamicResource KpTitleLineHeight}" />
   </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell.mono">
+    <Setter Property="Height" Value="{DynamicResource KpTitleLineHeightMono}" />
+  </Style>
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
-    <Setter Property="MinHeight" Value="{DynamicResource KpTitleLineHeight}" />
+    <Setter Property="MinHeight" Value="0" />
   </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
   <Style Selector="StackPanel.item-body">
@@ -232,7 +236,9 @@
     <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
+  <!-- Details' name column is the design's 220, fixed: the item's rows' resizable column stops at the table. -->
   <Style Selector="Border.details">
+    <Setter Property="ctl:FieldRow.LabelWidth" Value="NaN" />
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
   </Style>
   <!-- A boxed table's rows run its whole width, hairline and all, their words 14 in at the start and 12 at the end. -->

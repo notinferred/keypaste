@@ -55,11 +55,15 @@
         <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
         <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
         <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,5">
-          <TextBlock Name="Label"
-                     Classes="label"
-                     Text="{TemplateBinding Label}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
+          <!-- The label, and the agent mark after it while an agent was lately released the field; the label's words give way first. -->
+          <DockPanel Name="LabelLine" HorizontalAlignment="Left">
+            <Border Name="AgentMark" Classes="agent-mark" DockPanel.Dock="Right" IsVisible="False" />
+            <TextBlock Name="Label"
+                       Classes="label"
+                       Text="{TemplateBinding Label}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </DockPanel>
           <ContentPresenter Name="LabelContent"
                             Content="{TemplateBinding LabelContent}"
                             VerticalAlignment="Center"
@@ -128,12 +132,18 @@
   <Style Selector="ctl|FieldRow.continues /template/ Border#Rule">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="ctl|FieldRow:no-value /template/ TextBlock#Label">
+  <Style Selector="ctl|FieldRow:no-value /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ TextBlock#Label, ctl|FieldRow.adaptive:narrow /template/ TextBlock#Label">
+  <Style Selector="ctl|FieldRow.stacked /template/ DockPanel#LabelLine, ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- An agent was released the field within the recent window: the agent mark 8 after its label, as the list marks an item (DESIGN, Agent mark). -->
+  <Style Selector="ctl|FieldRow:agent /template/ Border#AgentMark">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Margin" Value="{DynamicResource KpAgentMarkAfter}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#PART_ContentPresenter, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.Row" Value="1" />

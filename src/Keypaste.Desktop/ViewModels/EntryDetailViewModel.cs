@@ -1067,6 +1067,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         AgentAccess = access;
         AgentAccessSummary = UseText.Summary(access, activity.Seeing(Name, tags));
         AgentLines = UseText.Lines(access, now);
+
+        // Of an item another shares its name with, no field is marked, as its name alone can't say which item's field an agent received.
+        var recent = SharesItsName ? [] : activity.RecentFields(Name);
+
+        foreach (var row in Fields)
+        {
+            row.HasAgentMark = recent.Contains(row.Name, StringComparer.Ordinal);
+        }
     }
 
     /// <summary>The attached agents that see this item by its title, which a rename can hide it from.</summary>
