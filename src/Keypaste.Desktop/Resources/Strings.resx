@@ -172,7 +172,6 @@
   <data name="HideKeypaste" xml:space="preserve"><value>Hide keypaste</value></data>
   <data name="HideOthers" xml:space="preserve"><value>Hide others</value></data>
   <data name="HideSidebar" xml:space="preserve"><value>Hide sidebar</value></data>
-  <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="Host" xml:space="preserve"><value>Host</value></data>
   <data name="ImportADotEnvFile" xml:space="preserve"><value>Import a .env file</value></data>
   <data name="ImportAKeePassDatabase" xml:space="preserve"><value>Import a KeePass database</value></data>
