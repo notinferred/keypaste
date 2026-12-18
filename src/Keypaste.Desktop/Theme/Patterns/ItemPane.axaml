@@ -295,4 +295,231 @@
   <Style Selector="Grid.pasted-line > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+
+  <!-- The item's header: the pane's 36 at each side, its tile 14 from its title, its buttons 6 apart. -->
+  <Style Selector="Border.item-header">
+    <Setter Property="Padding" Value="{DynamicResource KpItemHeaderPad}" />
+  </Style>
+  <Style Selector="Border.item-header > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemHeaderSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.item-toolbar">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpItemToolbarSpacing}" />
+  </Style>
+  <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words. -->
+  <Style Selector="StackPanel.item-save-state">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpItemSaveStateSpacing}" />
+    <Setter Property="Height" Value="{DynamicResource KpButtonHeight}" />
+  </Style>
+  <!-- A read-only vault's note across the pane, above the column: its lock 10 from its words. -->
+  <Style Selector="Border.read-only-note">
+    <Setter Property="Margin" Value="{DynamicResource KpReadOnlyNoteMargin}" />
+  </Style>
+  <Style Selector="Border.read-only-note > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpReadOnlyNoteSpacing}" />
+  </Style>
+  <!-- The pane's column of notes, fields, history, Details and forms, 16 apart; history keeps the same rhythm. -->
+  <Style Selector="StackPanel.item-column, StackPanel.history-form">
+    <Setter Property="Spacing" Value="{DynamicResource KpItemColumnSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.item-column">
+    <Setter Property="Margin" Value="{DynamicResource KpItemColumnMargin}" />
+  </Style>
+  <!-- Save's lines in its note, 4 apart. -->
+  <Style Selector="TextBlock.save-line">
+    <Setter Property="Margin" Value="{DynamicResource KpSaveLineMargin}" />
+  </Style>
+  <!-- A form's lines and its buttons, and the pane's forms, 8 apart. -->
+  <Style Selector="StackPanel.form-body, StackPanel.pane-forms">
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.form-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+
+  <!-- A field row's value above its lines; a field cell's actions; a field's note under its value. -->
+  <Style Selector="StackPanel.field-lines">
+    <Setter Property="Spacing" Value="{DynamicResource KpFieldLinesSpacing}" />
+  </Style>
+  <Style Selector="Grid.cell-actions">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpCellActionsSpacing}" />
+  </Style>
+  <Style Selector="TextBlock.field-note">
+    <Setter Property="Margin" Value="{DynamicResource KpFieldNoteMargin}" />
+  </Style>
+  <!-- A value's chip or icon beside its words. -->
+  <Style Selector="StackPanel.value-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpValueLineSpacing}" />
+  </Style>
+  <!-- A one-time code: its code, its bar and its seconds. -->
+  <Style Selector="StackPanel.code-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpCodeSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.code-line > ProgressBar.thin">
+    <Setter Property="Width" Value="{DynamicResource KpCodeBarWidth}" />
+  </Style>
+  <!-- A certificate's facts, boxed under its row, their words 12 in. -->
+  <Style Selector="Border.cert-facts">
+    <Setter Property="Margin" Value="{DynamicResource KpCertFactsMargin}" />
+  </Style>
+  <Style Selector="Border.cert-facts > Grid">
+    <Setter Property="Margin" Value="{DynamicResource KpCertFactsPad}" />
+  </Style>
+  <Style Selector="Grid.expiry-line, Grid.held-type">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMarkWordsSpacing}" />
+  </Style>
+  <!-- What agents get, and a type held for confirmation, under a field's value. -->
+  <Style Selector="StackPanel.agents-get">
+    <Setter Property="Margin" Value="{DynamicResource KpAgentsGetMargin}" />
+  </Style>
+  <Style Selector="Grid.held-type">
+    <Setter Property="Margin" Value="{DynamicResource KpHeldTypeMargin}" />
+  </Style>
+  <!-- The website row's lines, the note on what opens, and the line on what breaks DATABASE_URL. -->
+  <Style Selector="StackPanel.url-lines">
+    <Setter Property="Spacing" Value="{DynamicResource KpUrlLinesSpacing}" />
+  </Style>
+  <Style Selector="TextBlock.url-note">
+    <Setter Property="Margin" Value="{DynamicResource KpUrlNoteMargin}" />
+  </Style>
+  <Style Selector="TextBlock.url-breaks">
+    <Setter Property="Margin" Value="{DynamicResource KpUrlBreaksMargin}" />
+  </Style>
+  <!-- The notes' editor at a fixed height. -->
+  <Style Selector="TextBox.notes-editor">
+    <Setter Property="Height" Value="{DynamicResource KpNotesEditorHeight}" />
+  </Style>
+  <!-- The tags being edited above the box that adds one. -->
+  <Style Selector="StackPanel.tags-editor">
+    <Setter Property="Spacing" Value="{DynamicResource KpTagSpacing}" />
+  </Style>
+  <!-- A label over its table: the server's users, the history's versions. -->
+  <Style Selector="StackPanel.server-card, StackPanel.history-list">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+
+  <!-- An edited custom field: its value and type chip side by side, or a linked value's line. -->
+  <Style Selector="Grid.value-and-type">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpTypeChipSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.linked-value">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpHealthSpacing}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLinkedValueMargin}" />
+  </Style>
+  <!-- The type chip: 24 high, its eye or "guessed" before its words and its chevron after. -->
+  <Style Selector="Button.type-chip">
+    <Setter Property="Height" Value="{DynamicResource KpTypeChipHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTypeChipPad}" />
+  </Style>
+  <Style Selector="Button.type-chip :is(Control).chip-lead">
+    <Setter Property="Margin" Value="{DynamicResource KpTypeChipLeadMargin}" />
+  </Style>
+  <Style Selector="Button.type-chip :is(Control).chip-trail">
+    <Setter Property="Margin" Value="{DynamicResource KpTypeChipTrailMargin}" />
+  </Style>
+  <!-- The @ picker: a surface popover of fields to link to, each a row, and a note on what agents get under them. -->
+  <Style Selector="Border.field-picker">
+    <Setter Property="Width" Value="{DynamicResource KpFieldPickerWidth}" />
+    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.field-picker > StackPanel, Border.move-box > StackPanel">
+    <Setter Property="Spacing" Value="{DynamicResource KpPopoverRowSpacing}" />
+  </Style>
+  <Style Selector="Border.field-picker Button.pick-option">
+    <Setter Property="Height" Value="{DynamicResource KpRowHeight}" />
+  </Style>
+  <Style Selector="Border.field-picker Button.pick-option > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuIconSpacing}" />
+  </Style>
+  <Style Selector="Border.field-picker StackPanel.picker-note">
+    <Setter Property="Margin" Value="{DynamicResource KpPickerNoteMargin}" />
+  </Style>
+  <!-- Move to…: its query, the folders as menu rows, a divider and New folder…. -->
+  <Style Selector="Border.move-box">
+    <Setter Property="Width" Value="{DynamicResource KpMoveBoxWidth}" />
+  </Style>
+  <Style Selector="Border.move-box ctl|KpIcon.search-mark">
+    <Setter Property="Margin" Value="{DynamicResource KpSearchMarkMargin}" />
+  </Style>
+  <Style Selector="Border.move-box Button.menu-row > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpMenuIconSpacing}" />
+  </Style>
+  <Style Selector="Border.move-box Border.divider">
+    <Setter Property="Margin" Value="{DynamicResource KpPopoverDividerMargin}" />
+  </Style>
+
+  <!-- History's heading and rows: its columns 12 apart, its list capped so the pane scrolls past it, a revision's time in a column of its own. -->
+  <Style Selector="Grid.history-heading, Grid.revision-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpHistoryColumnSpacing}" />
+  </Style>
+  <Style Selector="ListBox.revisions">
+    <Setter Property="MaxHeight" Value="{DynamicResource KpRevisionsMaxHeight}" />
+  </Style>
+  <Style Selector="TextBlock.revision-when">
+    <Setter Property="MinWidth" Value="{DynamicResource KpRevisionWhenMinWidth}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.revision-notes">
+    <Setter Property="LineHeight" Value="{DynamicResource KpRevisionNotesLineHeight}" />
+  </Style>
+  <!-- Restore this revision under the chosen revision's rows, and the setup's current code in its box, 14 in and 8 down. -->
+  <Style Selector="Button.restore-revision, Border.setup-check > Grid">
+    <Setter Property="Margin" Value="{DynamicResource KpBoxInset}" />
+  </Style>
+  <!-- Details' own lines: who supplied a field, and each generated password with its eye, copy and Use. -->
+  <Style Selector="TextBlock.origin-line, Grid.generated-line">
+    <Setter Property="Margin" Value="{DynamicResource KpDetailsValueLineMargin}" />
+  </Style>
+  <Style Selector="Grid.generated-line">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpGeneratedSpacing}" />
+  </Style>
+  <Style Selector="Grid.generated-line > StackPanel">
+    <Setter Property="Spacing" Value="{DynamicResource KpGeneratedSpacing}" />
+  </Style>
+  <!-- The one-time code's setup: its key and the code it gives now, at one width. -->
+  <Style Selector="ctl|MaskedInput.setup-key, Border.setup-check">
+    <Setter Property="Width" Value="{DynamicResource KpTotpSetupWidth}" />
+  </Style>
+  <Style Selector="Border.setup-check > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpHistoryColumnSpacing}" />
+  </Style>
+  <!-- A Note opened to read: capped in height, its name and Close 12 over its lines. -->
+  <Style Selector="ctl|SheetBox.opened-note">
+    <Setter Property="MaxHeight" Value="{DynamicResource KpOpenedNoteMaxHeight}" />
+  </Style>
+  <Style Selector="ctl|SheetBox.opened-note Grid.opened-note-head">
+    <Setter Property="Margin" Value="{DynamicResource KpOpenedNoteHeadMargin}" />
+  </Style>
+  <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->
+  <Style Selector="Border.type-and-rules">
+    <Setter Property="Width" Value="{DynamicResource KpTypeAndRulesWidth}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTypeAndRulesPad}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.type-and-rules > StackPanel">
+    <Setter Property="Spacing" Value="{DynamicResource KpTypeAndRulesSpacing}" />
+  </Style>
+  <Style Selector="Border.type-and-rules TextBlock.rules-field">
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightTitle}" />
+  </Style>
+
+  <!-- An icon or chip and its words in one line: a chip's, a quiet button's, a caption line's. Last, so it sets the gap where a button's own style would. -->
+  <Style Selector="StackPanel.mark-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpMarkWordsSpacing}" />
+  </Style>
 </Styles>

@@ -3,7 +3,6 @@ AgentActivityView.axaml Style 4
 AgentActivityView.axaml ControlTheme 1
 AgentSettingsView.axaml Style 1
 ComputerRemovalForms.axaml Style 3
-Items/EntriesView.axaml Style 21
 EnvSetsView.axaml Style 9
 EnvSetsView.axaml ControlTheme 1
 ExportImportView.axaml Style 2
