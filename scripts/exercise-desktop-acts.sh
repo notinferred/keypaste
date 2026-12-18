@@ -1164,6 +1164,15 @@ act_project_run() {
   # click away that starts no other edit.
   attempt actions drive invoke id:EntryMenu || return 1
   attempt edit drive click id:AddTagFromPane || return 1
+  # Windows once showed no tag box after this click. Choosing the row without the pointer tells a click that missed the row, or
+  # the popup handing activation back, from an editor the app closed as the keyboard returned to the menu's button.
+  if ! attempt tag-box drive wait id:EditTag 10; then
+    fact add_tag_click "no tag box"
+    attempt actions-again drive invoke id:EntryMenu || return 1
+    attempt edit-again drive invoke id:AddTagFromPane || return 1
+    if attempt tag-box-again drive wait id:EditTag 10; then fact add_tag_invoke "tag box"; else fact add_tag_invoke "no tag box"; fi
+    return 1
+  fi
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
   attempt save-asks drive click id:EditHint || return 1
