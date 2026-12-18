@@ -229,7 +229,7 @@
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"
                             ToolTip.Tip="{Binding DotWords}"
-                            IsVisible="{Binding ShowsDot}" />
+                            IsVisible="{Binding HasDot}" />
                     <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" />
                   </Grid>
                 </DataTemplate>
@@ -296,7 +296,7 @@
                             Classes.danger="{Binding DotDanger}"
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"
-                            IsVisible="{Binding ShowsDot}" />
+                            IsVisible="{Binding HasDot}" />
                   </Panel>
                 </DataTemplate>
               </ListBox.ItemTemplate>

@@ -71,12 +71,16 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
                 _agentUse = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentUse)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasAgentMark)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentMarkWords)));
             }
         }
     }
 
     /// <summary>Whether the row carries the agent mark (DESIGN, Agent mark): an agent acted on the item within the recent window or is asking for it now.</summary>
     internal bool HasAgentMark => _agentUse != EntryUseState.Idle;
+
+    /// <summary>The mark's words, which a screen reader says and its tooltip shows (DESIGN, Agent mark: always paired with words).</summary>
+    internal string AgentMarkWords => UseText.AgentUsedIt(LastUsedText);
 
     internal bool IsRecent => _use == EntryUseState.Recent;
 
@@ -92,6 +96,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
             {
                 _lastUsedText = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastUsedText)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentMarkWords)));
             }
         }
     }
@@ -224,7 +229,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
     public override string ToString() =>
-        string.Join(", ", new[] { DisplayTitle, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
+        string.Join(", ", new[] { DisplayTitle, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, HasAgentMark ? UseText.AgentUsedIt(LastUsedText) : LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
 
     /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
     internal string Username { get; init; } = string.Empty;

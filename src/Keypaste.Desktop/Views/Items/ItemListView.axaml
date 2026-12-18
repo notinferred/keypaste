@@ -146,7 +146,7 @@
                                        TextTrimming="CharacterEllipsis" />
                         <!-- The agent mark after the name while an agent acted on it or asks for it, with when as its words. -->
                         <Border Grid.Column="2" Name="RowAgentMark" Classes="agent-mark" IsVisible="{Binding HasAgentMark}"
-                                ToolTip.Tip="{Binding LastUsedText}" AutomationProperties.Name="{Binding LastUsedText, StringFormat={x:Static res:Strings.AgentUsedItValue}}" />
+                                ToolTip.Tip="{Binding AgentMarkWords}" AutomationProperties.Name="{Binding AgentMarkWords}" />
                         <!-- The accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
                         <StackPanel Grid.Column="4" Classes="row-marks">
                           <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />

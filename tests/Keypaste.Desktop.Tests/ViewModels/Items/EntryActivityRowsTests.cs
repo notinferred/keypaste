@@ -44,6 +44,27 @@ public sealed class EntryActivityRowsTests
         Assert.Equal(text, row.LastUsedText);
     }
 
+    /// <summary>An agent's release marks the row and says so in its name; the person's browser filling it marks nothing.</summary>
+    [Fact]
+    public async Task An_agents_release_marks_the_row_with_words_and_a_browser_fill_does_not()
+    {
+        await using var app = await App.StartAsync();
+        var key = app.Authority.Session.Identity!.Key;
+        Assert.True(app.Authority.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "filled" }); return true; }, _ => true).Problem("add it") is null);
+        app.Audit("example", key, ago: TimeSpan.FromMinutes(30));
+        app.Fill("filled", key, ago: TimeSpan.FromMinutes(30));
+
+        using var screen = app.Screen();
+        var released = screen.Entries.Rows.Single(entry => entry.Path == "example");
+        var filled = screen.Entries.Rows.Single(entry => entry.Path == "filled");
+
+        Assert.True(released.HasAgentMark);
+        Assert.Equal("An agent used it: 30m ago", released.AgentMarkWords);
+        Assert.Contains("An agent used it: 30m ago", released.ToString(), StringComparison.Ordinal);
+        Assert.False(filled.HasAgentMark);
+        Assert.DoesNotContain("An agent", filled.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SortingByRecent_ReadsTimesNotWords_AndWhatWasNeverUsedStaysLast()
     {

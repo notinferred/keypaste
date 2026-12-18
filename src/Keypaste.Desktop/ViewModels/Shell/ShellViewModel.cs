@@ -1748,7 +1748,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 : waiting > 0
                     ? string.Create(CultureInfo.InvariantCulture, $"{waiting} waiting · {ClientCount(clients)}")
                     : ClientCount(clients);
-            SetCount(DestinationKind.AgentActivity, clients);
+            SetCount(DestinationKind.AgentActivity, waiting);
             AgentsRow.Waiting = AgentsRefusing ? 0 : waiting;
             return;
         }

@@ -30,26 +30,23 @@ internal sealed partial class NavItem : ObservableObject
 
     /// <summary>Whether the mark is a green dot: this app is answering agents for the vault.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped), nameof(ShowsDot))]
+    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped))]
     internal partial bool DotLive { get; set; }
 
     /// <summary>Whether the mark is a red diamond: this app holds the vault and refuses every agent request.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped), nameof(ShowsDot))]
+    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped))]
     internal partial bool DotDanger { get; set; }
 
     /// <summary>Whether the mark is a ring: this app is not answering agents for the vault.</summary>
     internal bool DotStopped => !DotLive && !DotDanger;
-
-    /// <summary>Whether the status dot shows: only while agents are not answered as they should be, refused or not reached; answering is the quiet state.</summary>
-    internal bool ShowsDot => HasDot && !DotLive;
 
     /// <summary>Whether Agents carries the agent mark (DESIGN, Sidebar row): an agent holds access to this vault.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RailName), nameof(RailTip))]
     internal partial bool HasAgentMark { get; set; }
 
-    /// <summary>Whether the badge shows: Security's count of what needs review, Agents' of the agents connected.</summary>
+    /// <summary>Whether the badge shows: Security's count of what needs review, Agents' of the requests waiting.</summary>
     internal bool HasBadge => Count.Length > 0;
 
     /// <summary>The dot's state in words, which the accessible name and the tooltip both say.</summary>
@@ -66,7 +63,7 @@ internal sealed partial class NavItem : ObservableObject
     internal partial int Waiting { get; set; }
 
     /// <summary>The row for a screen reader: the icon rail draws no word, so its name says what the dot's colour and the row's count do.</summary>
-    internal string RailName => string.Join(", ", new[] { Title, DotWords, HasAgentMark ? Resources.Strings.AnAgentHasAccess : string.Empty, Waiting > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Waiting} waiting") : string.Empty, HasDot && Count.Length > 0 ? $"{Count} connected" : Count }.Where(part => part.Length > 0));
+    internal string RailName => string.Join(", ", new[] { Title, DotWords, HasAgentMark ? Resources.Strings.AnAgentHasAccess : string.Empty, Waiting > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Waiting} waiting") : string.Empty, HasDot ? string.Empty : Count }.Where(part => part.Length > 0));
 
     /// <summary>The row's tooltip: the place, and what the row would say beside it if there were room.</summary>
     internal string RailTip => string.Join(" · ", new[] { Title, DotWords, HasAgentMark ? Resources.Strings.AnAgentHasAccess : string.Empty, Detail ?? string.Empty }.Where(part => part.Length > 0));

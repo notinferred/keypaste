@@ -3,6 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
@@ -11,7 +14,6 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -85,7 +87,7 @@ internal static partial class ScreenDrawing
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new NobodyToAsk());
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
 #pragma warning restore CA2000
             var session = authority.Session;
 
@@ -97,6 +99,10 @@ internal static partial class ScreenDrawing
             AgentsActed(directory, session, sample, clock);
 
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0);
+
+            // The shell reads the agents' state on its status tick.
+            clock.Advance(TimeSpan.FromSeconds(1));
             shell.EntryActivity?.Refresh();
             var window = new MainWindow { Width = width, Height = _height };
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
@@ -144,6 +150,72 @@ internal static partial class ScreenDrawing
         finally
         {
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// As many agent requests waiting for the person as Agents counts, each for an older item the list doesn't show, so they mark no
+    /// drawn row; held until the state is drawn, then withdrawn.
+    /// </summary>
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count)
+    {
+        CancellationTokenSource stop = new();
+
+        if (count == 0)
+        {
+            return stop;
+        }
+
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        List<Task> asked = [];
+
+        // One connection carries one exchange at a time, so each waiting request comes over its own.
+        for (var i = 1; i <= count; i++)
+        {
+            var entry = $"site{i}.example";
+            var client = Task.Run(async () =>
+            {
+                var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
+                Assert.NotNull(connected);
+                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", "Claude Code") }, stop.Token).ConfigureAwait(false))!.Attached);
+                return connected;
+            }).GetAwaiter().GetResult();
+            stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
+            asked.Add(Task.Run(() => client.RequestAsync(
+                new CredentialRequest
+                {
+                    Entry = entry,
+                    Field = "password",
+                    Reason = "run the newsletter migration",
+                    Exposure = ["**"],
+                    ClientName = "claude-code",
+                    ClientLabel = "Claude Code",
+                    Vault = vault,
+                    Session = serving.Session,
+                },
+                stop.Token).AsTask()));
+        }
+
+        // The session asks the person on the window's thread, so it runs while the requests come in.
+        var until = DateTime.UtcNow.AddSeconds(10);
+
+        while (authority.Activity.Waiting.Count < count && DateTime.UtcNow < until)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(20);
+        }
+
+        Assert.True(authority.Activity.Waiting.Count == count, $"{authority.Activity.Waiting.Count} of the agents' {count} requests waited; {string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? ((Task<CredentialReply?>)task).Result?.ToString() ?? "no reply"))}");
+        return stop;
+    }
+
+    /// <summary>The person, who answers no request while a state is drawn.</summary>
+    private sealed class HoldsEveryAsk : IApprovalChannel
+    {
+        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return ApprovalAnswer.Denied;
         }
     }
 

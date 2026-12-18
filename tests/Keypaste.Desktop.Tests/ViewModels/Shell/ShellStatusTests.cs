@@ -259,7 +259,7 @@ public sealed class ShellStatusTests
         clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Equal("1 waiting · 2 connected", shell.AgentsDetail);
-        Assert.Equal("Agents, Answering agents, 1 waiting, 2 connected", shell.FootPlaces.Single(place => place.Destination.Kind == Navigation.DestinationKind.AgentActivity).RailName);
+        Assert.Equal("Agents, Answering agents, 1 waiting", shell.FootPlaces.Single(place => place.Destination.Kind == Navigation.DestinationKind.AgentActivity).RailName);
 
         await stop.CancelAsync();
         await waiting;

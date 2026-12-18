@@ -125,6 +125,21 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Contains(entries.ListedRows, row => ReferenceEquals(row, entries.Selected));
     }
 
+    /// <summary>Recent, the list's own order, counts the person's own copy as a use: the item copied from comes first, before the items never used.</summary>
+    [Fact]
+    public void Recent_puts_the_item_the_person_copied_from_first()
+    {
+        using var screens = New();
+        var entries = screens.Entries;
+        Assert.NotEqual("wiki", entries.Rows[0].Title);
+
+        Assert.True(screens.Vault.CountUse(new EntryName(string.Empty, "wiki"), DateTimeOffset.UtcNow.AddMinutes(5)));
+        entries.Reload();
+
+        Assert.Equal(new TableOrder(TableStates.Recent, Descending: true), entries.Table.Order);
+        Assert.Equal("wiki", entries.Rows[0].Title);
+    }
+
     /// <summary>Grouping again keeps the chosen item in view: one that lands in a folded same-site row opens it.</summary>
     [Fact]
     public void Grouping_again_keeps_the_chosen_item_in_view()
