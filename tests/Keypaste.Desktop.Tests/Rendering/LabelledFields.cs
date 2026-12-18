@@ -15,7 +15,8 @@ internal static class LabelledFields
     internal static IEnumerable<string> Problems(TopLevel window)
     {
         var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
-        var labels = shown.OfType<TextBlock>().Where(text => text.Classes.Contains("label") && !string.IsNullOrEmpty(text.Text)).ToList();
+        // A form's label, or a field row's own, which takes the row's body size rather than the label class's.
+        var labels = shown.OfType<TextBlock>().Where(text => (text.Classes.Contains("label") || text is { Name: "Label", TemplatedParent: FieldRow }) && !string.IsNullOrEmpty(text.Text)).ToList();
 
         foreach (var field in shown.Where(AsksForAValue))
         {
@@ -62,7 +63,7 @@ internal static class LabelledFields
             return false;
         }
 
-        var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
+        var bounds = Extent(label, placed, window);
         var zoom = Math.Abs(placed.M11);
         var row = label.FindAncestorOfType<FieldRow>();
         var sameRow = row is not null && ReferenceEquals(row, control.FindAncestorOfType<FieldRow>());
@@ -82,7 +83,7 @@ internal static class LabelledFields
             return false;
         }
 
-        var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
+        var bounds = Extent(label, placed, window);
         var zoom = Math.Abs(placed.M11);
         var row = label.FindAncestorOfType<FieldRow>();
         var sameRow = row is not null && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>());
@@ -99,6 +100,23 @@ internal static class LabelledFields
 
         return (Reaches(bounds.Right, fieldBounds.Left, buttons, zoom, leftToRight: true) || Reaches(bounds.Left, fieldBounds.Right, buttons, zoom, leftToRight: false))
             && (sameRow || sameLine);
+    }
+
+    // Where a label stands: its own box, or for a field row's label, which hugs its words so its agent mark can follow them, its name column's
+    // width at its line, as the label filled the column before the mark came.
+    private static Rect Extent(TextBlock label, Matrix placed, TopLevel window)
+    {
+        var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
+
+        if (label is { Name: "Label", TemplatedParent: FieldRow row }
+            && row.GetVisualDescendants().OfType<Grid>().FirstOrDefault(grid => grid.Name == "Columns") is { ColumnDefinitions.Count: > 0 } columns
+            && columns.TransformToVisual(window) is { } grid)
+        {
+            var column = new Rect(0, 0, columns.ColumnDefinitions[0].ActualWidth, columns.Bounds.Height).TransformToAABB(grid);
+            return new Rect(column.Left, bounds.Top, column.Width, bounds.Height);
+        }
+
+        return bounds;
     }
 
     /// <summary>Whether the field starts within reach of <paramref name="edge"/>, stepping over any of <paramref name="buttons"/> that each start within reach of the last.</summary>

@@ -494,8 +494,12 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Contains(nameof(GeneratorPopoverViewModel.StrengthShare), raised);
     }
 
+    /// <summary>
+    /// An item lists the passwords the generator made for it, masked, newest first, each named by when it was made and offering its eye and Copy,
+    /// which goes through the clipboard that clears itself; no row offers Use, as A10 draws them.
+    /// </summary>
     [Fact]
-    public void Details_lists_the_items_generated_passwords_masked_and_Use_makes_one_the_password_Save_writes()
+    public async Task Details_lists_the_items_generated_passwords_masked_with_reveal_and_copy_only()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
@@ -509,21 +513,14 @@ public sealed class GeneratorPopoverTests : IDisposable
         var row = Assert.Single(detail.GeneratedPasswords);
         Assert.Equal(first, row.Reveal());
         Assert.DoesNotContain(first!, row.Spoken, StringComparison.Ordinal);
+        Assert.DoesNotContain(first!, row.Generated, StringComparison.Ordinal);
+        Assert.StartsWith("Generated ", row.Generated, StringComparison.Ordinal);
+        Assert.False(row.Uses, "a generated password in Details offers Use");
 
-        detail.GeneratePasswordCommand.Execute(null);
-        detail.NewPasswordGenerator!.UseCommand.Press();
-        detail.KeepCommand.Press();
-        Assert.Equal(2, detail.GeneratedPasswords.Count);
+        await row.CopyCommand.ExecuteAsync(null);
 
-        detail.GeneratedPasswords[^1].UseCommand.Press();
-
-        Assert.True(detail.IsEditing);
-        Assert.True(detail.NewPassword.IsGenerated);
-        Assert.Equal(first, detail.NewPassword.Compose());
-
-        detail.KeepCommand.Press();
-
-        Assert.Equal(first, context.Vault.Find(_checking)!.Password);
+        Assert.Equal(first, context.Clipboard.Content);
+        Assert.True(context.Countdown.IsCounting);
     }
 
     [Fact]

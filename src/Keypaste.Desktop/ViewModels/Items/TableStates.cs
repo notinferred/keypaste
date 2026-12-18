@@ -32,9 +32,6 @@ internal sealed class TableStates
 
     internal TableState Trash { get; } = NewTrash();
 
-    /// <summary>The item pane's label column, which no table holds but lasts as long as they do.</summary>
-    internal LabelColumn ItemLabels { get; } = new();
-
     internal string? SortsText => Joined(',', All.Select(table => table.SortText));
 
     private IEnumerable<TableState> All => [Items, Trash];

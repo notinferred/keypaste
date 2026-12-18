@@ -192,17 +192,34 @@ public sealed partial class AccessibleDriveTests
 
     private static IEnumerable<AutomationPeer> Subtree(AutomationPeer peer) => [peer, .. peer.GetChildren().SelectMany(Subtree)];
 
-    /// <summary>The first field after the label, among the label's siblings and what they hold.</summary>
+    /// <summary>
+    /// The first field after the label in reading order: among what follows the label, or the line holding it, such as a row's label beside
+    /// its agent mark, within the label's row.
+    /// </summary>
     private static IValueProvider After(RenderedShell shell, string label)
     {
         RenderedShell.Drain();
         var text = Find(shell, label, AutomationControlType.Text);
-        var siblings = text.GetParent()!.GetChildren();
-        var field = siblings.Skip(siblings.ToList().IndexOf(text) + 1)
-            .SelectMany(Subtree)
-            .FirstOrDefault(peer => peer.GetAutomationControlType() == AutomationControlType.Edit);
 
-        return field as IValueProvider ?? throw new Xunit.Sdk.XunitException($"no field after '{label}'");
+        for (var node = text; node.GetParent() is { } parent; node = parent)
+        {
+            var siblings = parent.GetChildren();
+            var field = siblings.Skip(siblings.ToList().IndexOf(node) + 1)
+                .SelectMany(Subtree)
+                .FirstOrDefault(peer => peer.GetAutomationControlType() == AutomationControlType.Edit);
+
+            if (field is IValueProvider value)
+            {
+                return value;
+            }
+
+            if (parent.IsKeyboardFocusable())
+            {
+                throw new Xunit.Sdk.XunitException($"no field after '{label}' in its row");
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException($"'{label}' is in no row that takes the keyboard, so what follows it is no field of its own");
     }
 
     /// <summary>The row a field's label names: the nearest element around the label that takes the keyboard, as a screen reader's user tabs to it.</summary>

@@ -1062,7 +1062,6 @@
   <data name="AddANumber" xml:space="preserve"><value>Add a number</value></data>
   <data name="CopyTheGeneratedValue" xml:space="preserve"><value>Copy the generated value</value></data>
   <data name="GeneratedPasswords" xml:space="preserve"><value>Generated passwords</value></data>
-  <data name="UseAsPassword" xml:space="preserve"><value>Use as password</value></data>
   <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
   <data name="GeneratorHistoryNote" xml:space="preserve"><value>Every password keypaste generated and you used or copied, newest first, kept in this vault and nowhere else.</value></data>
   <data name="GeneratorHistoryEmpty" xml:space="preserve"><value>Nothing generated yet.</value></data>
@@ -1074,7 +1073,6 @@
   <data name="Options" xml:space="preserve"><value>Options</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
   <data name="UseValueAsPassword" xml:space="preserve"><value>Use {0} as the password</value></data>
-  <data name="GeneratedPasswordIsGone" xml:space="preserve"><value>That generated password is no longer in this vault's history.</value></data>
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
@@ -1438,4 +1436,22 @@
   <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
   <data name="CouldntSaveTheUpgradeCheckTheFileCanBeWritten" xml:space="preserve"><value>Couldn’t save the upgrade. Check the file can be written.</value></data>
   <data name="ACopyIsKeptIn" xml:space="preserve"><value>A copy is kept in</value></data>
+  <data name="TimeMinuteAgo" xml:space="preserve"><value>1 minute ago</value></data>
+  <data name="TimeMinutesAgo" xml:space="preserve"><value>{0} minutes ago</value></data>
+  <data name="TimeHourAgo" xml:space="preserve"><value>1 hour ago</value></data>
+  <data name="TimeHoursAgo" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="ValueByYou" xml:space="preserve"><value>{0}, by you</value></data>
+  <data name="ReleasedOnce" xml:space="preserve"><value>once</value></data>
+  <data name="ReleasedValueTimes" xml:space="preserve"><value>{0} times</value></data>
+  <data name="ProtectedStage" xml:space="preserve"><value>protected</value></data>
+  <data name="WebAddressStart" xml:space="preserve"><value>https://</value></data>
+  <data name="ValueLinesPasted" xml:space="preserve"><value>{0} lines pasted</value></data>
+  <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
+  <data name="KeepAsOneValue" xml:space="preserve"><value>Keep as one value</value></data>
+  <data name="ValueByValue" xml:space="preserve"><value>{0}, by {1}</value></data>
+  <data name="ValueFromATerminal" xml:space="preserve"><value>{0}, from a terminal</value></data>
+  <data name="ValueMergedFromAnotherProgram" xml:space="preserve"><value>{0}, merged from another program</value></data>
+  <data name="AnAgentUsedItRecently" xml:space="preserve"><value>An agent used it: recently</value></data>
+  <data name="GeneratedValue" xml:space="preserve"><value>Generated {0}</value></data>
+  <data name="ValueGeneratedValue" xml:space="preserve"><value>{0}, generated {1}</value></data>
 </root>

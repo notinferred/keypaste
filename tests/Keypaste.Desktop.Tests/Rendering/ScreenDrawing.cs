@@ -1630,7 +1630,6 @@ internal static partial class ScreenDrawing
         entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == older.Key));
         entries.GroupByCommand.Execute(ListGrouping.None);
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.IsDetailsOpen = true;
         Save(window, output, "17k-items-details-open");
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         FocusTheList(window);
@@ -1742,9 +1741,7 @@ internal static partial class ScreenDrawing
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();
-        entries.Detail.IsDetailsOpen = true;
         Save(window, output, "20h-details-generated-passwords");
-        entries.Detail.IsDetailsOpen = false;
 
         shell.OpenGeneratorCommand.Press();
         LetThePopoverSettle();
@@ -3307,7 +3304,7 @@ internal static partial class ScreenDrawing
             Row(Button("Connect", ""), Button("Allow once", "primary"), Button("Deny", "ghost"), Button("End", "danger"), Button("New token", "link"), Button("Disabled", "primary", enabled: false), Button("Small", "sm"), Button("Large", "lg primary"), new Button { Classes = { "icon" }, Content = new KpIcon { Icon = "ellipsis", Size = 14 } }),
             Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260 }, focused, new TextBox { PlaceholderText = "Search secrets", Width = 300, Classes = { "search" } }),
             Row(new ComboBox { ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
-            Row(segments, Box("chip", Text("dev", "")), Box("chip outline", Text("inject-only", "")), Box("chip", Text("approval required", "")), new KeyHint { Content = Text("Ctrl K", "") }),
+            Row(segments, new TagChip { Content = "dev" }, new TagChip { Classes = { "outline" }, Content = "inject-only" }, new TagChip { Content = "approval required" }, new KeyHint { Content = Text("Ctrl K", "") }),
             Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot idle"), Text("Idle", "muted"), Box("dot waiting"), Text("0:28", "mono size-12 accent"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
             Row(
                 new Border { Classes = { "card" }, Width = 260, Child = Text("card: hairline, no fill", "") },

@@ -32,7 +32,7 @@ public static class BundledFonts
             });
         }
 
-        // A character neither face has, such as ↵, falls through to the system's fonts.
+        // A character neither face has falls through to the system's fonts.
         return builder.With(new FontManagerOptions { DefaultFamilyName = Sans, FontFallbacks = [new FontFallback { FontFamily = new FontFamily(Mono) }] });
     }
 }

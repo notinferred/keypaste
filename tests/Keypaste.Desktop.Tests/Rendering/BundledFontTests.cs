@@ -111,8 +111,8 @@ public sealed class BundledFontTests
         Assert.Empty(missing);
     });
 
-    // ↵, Copy's key in DESIGN, is in neither bundled face, so it still draws from the system's fonts.
-    private static readonly HashSet<int> _drawnBySystem = ['↵'];
+    // None: Return, Copy's key, which neither bundled face has, is drawn as the icon library's return.
+    private static readonly HashSet<int> _drawnBySystem = [];
 
     /// <summary>Each symbol, arrow and mark in the desktop app's views, themes and code: what is not a letter, digit or space of ASCII or any script.</summary>
     private static IEnumerable<int> SymbolsTheAppShows()

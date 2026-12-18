@@ -181,7 +181,7 @@ public sealed class EachFactOnceTests
         entries.Selected = entries.Rows.Single(row => row.Title == "bare");
         RenderedShell.Drain();
 
-        var labels = Shown<TextBlock>(shell).Where(block => block.Classes.Contains("label")).Select(block => block.Text).ToList();
+        var labels = Shown<TextBlock>(shell).Where(block => block is { Name: "Label", TemplatedParent: FieldRow }).Select(block => block.Text).ToList();
         Assert.Contains("Username", labels);
         Assert.Contains("Password", labels);
         Assert.Contains("Website", labels);

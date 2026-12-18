@@ -21,7 +21,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// It draws the states in <c>drawn-states.json</c> beside this file, the drawings with public sample names, or the list KEYPASTE_STATES
 /// names. A finding fails the run for a state whose drawing page the list names as <c>finished</c>; for the rest it is a warning, so an
 /// area's findings are listed until it is rebuilt. With KEYPASTE_STATES_OUT set it also writes every finding to <c>checks.md</c> there.
-/// The copy is refreshed from design/states.json's entries for states/main-window.html when that page changes.
+/// The copy is refreshed from design/states.json's entries for its pages, the main window's and the item pane's, when one of them changes.
 /// </remarks>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]

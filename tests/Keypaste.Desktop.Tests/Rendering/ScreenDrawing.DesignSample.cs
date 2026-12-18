@@ -14,7 +14,6 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -28,8 +27,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// edited, a search typed, the access strip), so a comparison differs only where the app differs.
 /// </summary>
 /// <remarks>
-/// A state is drawn only when its page is one whose states the seeder shows in full; every other listed state is missing, with the
-/// reason, and never stands in another frame.
+/// A state is drawn only when everything its drawing shows is in its sample and the seeder can give it: the main window on All items
+/// with one listed item open. Every other listed state is missing, with the reason, and never stands in another frame.
 /// </remarks>
 internal static partial class ScreenDrawing
 {
@@ -38,8 +37,38 @@ internal static partial class ScreenDrawing
 
     private static readonly DateTime _sampleCreated = new(2026, 11, 3, 10, 0, 0, DateTimeKind.Utc);
 
-    // The pages whose every state the seeder shows: the main window with one item open.
-    private static readonly HashSet<string> _seededPages = new(StringComparer.Ordinal) { "states/main-window.html" };
+    // The pages whose states the seeder shows from their samples: the main window, and the item pane's pages, its login item, same-named
+    // items and its field types.
+    private static readonly HashSet<string> _seededPages = new(StringComparer.Ordinal)
+    {
+        "states/main-window.html",
+        "app-additions-2026-12-17/screens/A10-login-item.html",
+        "app-additions-2026-12-17/screens/A11-same-name.html",
+    };
+
+    // The final pass's field pages, one state each, which the item pane shows.
+    private static readonly System.Text.RegularExpressions.Regex _fieldPages = new(@"^final-2026-12-13/screens/11(0[1-7]|1[0-7])[a-z]?-");
+
+    // What a drawing shows beyond its sample, which the seeder can't give yet: an ask, a review or a toast that only an action brings up.
+    private static readonly Dictionary<string, string> _beyondSample = new(StringComparer.Ordinal)
+    {
+        ["A10-login-item--rotate"] = "the rotate ask comes from Rotate, which the sample doesn't record",
+        ["A10-login-item--delete-field"] = "the delete-field ask comes from a field's menu, which the sample doesn't record",
+        ["A10-login-item--paste-env-one"] = "the paste into Add field isn't in the sample, which lists the pasted line as a stored field",
+        ["A10-login-item--paste-env-lines"] = "the paste review isn't in the sample, which lists the pasted lines as stored fields",
+        ["A10-login-item--paste-env-added"] = "the pasted fields' changed marks aren't in the sample",
+        ["A10-login-item--leaves-protected-stage"] = "the tag edit that removes the stage tag isn't in the sample",
+        ["1101b-add-field-row"] = "the field being added isn't in the sample, which lists it as a stored field",
+        ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
+        ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
+        ["A11-same-name--moved-to-trash"] = "the Trash toast comes from a delete, which the sample doesn't record",
+    };
+
+    // The Details rows the seeder writes: where the item is, the agents that used it, its projects and its times.
+    private static readonly HashSet<string> _seededTables = new(StringComparer.Ordinal) { "Location", "Agents", "Projects", "Created", "Changed" };
+
+    // The field types whose values the sample can't give, by the app's own name for each: a key, a certificate, a code's setup or a passkey.
+    private static readonly HashSet<string> _specialFields = new(StringComparer.Ordinal) { "Private key", "Certificate", "One-time code", "Passkey" };
 
     // The sidebar's places that are neither a project nor a folder, in the app's own words.
     private static readonly HashSet<string> _fixedPlaces = new(StringComparer.Ordinal) { "All items", "Favorites", "Trash", "Security", "Agents", "Settings" };
@@ -59,22 +88,101 @@ internal static partial class ScreenDrawing
 
         foreach (var (id, file, sample) in DrawnSample.Read(list))
         {
-            if (!_seededPages.Contains(file))
+            if (Unseeded(id, file, sample) is { } reason)
             {
-                missing[id] = $"the seeder doesn't show {file}'s states yet";
-            }
-            else if (sample?.List?.Rows is not { Count: > 0 } || sample.Item is null)
-            {
-                missing[id] = "its sample has no list or open item to seed";
+                missing[id] = reason;
             }
             else
             {
-                DrawSeeded(id, sample, output, width, scaling, check);
+                try
+                {
+                    DrawSeeded(id, sample!, output, width, scaling, check);
+                }
+                catch (Exception failure) when (failure is not OutOfMemoryException)
+                {
+                    throw new InvalidOperationException($"{id}: {failure.Message}", failure);
+                }
             }
         }
 
         return missing;
     }
+
+    /// <summary>Why the seeder can't show a state from its sample, or null when it can.</summary>
+    private static string? Unseeded(string id, string file, DrawnSample? sample)
+    {
+        if (!_seededPages.Contains(file) && !_fieldPages.IsMatch(file))
+        {
+            return $"the seeder doesn't show {file}'s states yet";
+        }
+
+        if (_beyondSample.TryGetValue(id, out var beyond))
+        {
+            return beyond;
+        }
+
+        if (sample?.List?.Rows is not { Count: > 0 } rows || sample.Item is not { } item)
+        {
+            return "its sample has no list or open item to seed";
+        }
+
+        if (sample.Sidebar?.FirstOrDefault(place => place.Selected) is { Place: not "All items" } place)
+        {
+            return $"the seeder opens All items, and this state's list is {place.Place}";
+        }
+
+        if (!rows.Any(row => row.Selected || Title(row) == item.Title))
+        {
+            return "its open item isn't in the list, as a new item's isn't";
+        }
+
+        if (sample.Menus is { Count: > 0 })
+        {
+            return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        if (sample.Tables?.Any(row => row.StartsWith("Generated ", StringComparison.Ordinal)) == true)
+        {
+            return "its Generated passwords come from the generator's history, which the sample doesn't record";
+        }
+
+        if (sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name)) is { } table)
+        {
+            return $"its Details row \"{table}\" isn't one the seeder writes";
+        }
+
+        return sample.Fields?.FirstOrDefault(field => _specialFields.Contains(field.Name)) is { } special
+            ? $"its {special.Name} field needs a value of that type, which the sample doesn't give"
+            : null;
+    }
+
+    // A row's item title: a row drawn with a second line holds it after the name, as the list tells same-named items apart.
+    private static string Title(DrawnRow row) =>
+        row.Sub is { Length: > 0 } sub && row.Name.EndsWith(" " + sub, StringComparison.Ordinal) ? row.Name[..^(sub.Length + 1)] : row.Name;
+
+    // The row of the open item: the one drawn selected, or the first with its title.
+    private static DrawnRow OpenRow(DrawnSample sample) =>
+        sample.List!.Rows!.FirstOrDefault(row => row.Selected) ?? sample.List.Rows!.First(row => Title(row) == sample.Item!.Title);
+
+    // The path an agent names a row's item by: the open item's folder from its Details, every other row at the top.
+    private static string EntryPath(DrawnSample sample, DrawnRow row) =>
+        row == OpenRow(sample) && sample.Table("Location")?.Split(" › ", 2) is ["Folders", var folder] ? folder + "/" + Title(row) : Title(row);
+
+    // An item by its title and, where two share it, its username.
+    private static string ItemKey(string title, string? username) => username is { Length: > 0 } ? title + "\n" + username : title;
+
+    private static string? Username(IReadOnlyList<DrawnField>? fields) => fields?.FirstOrDefault(field => field.Name == "Username") is { } field ? ValueOf(field) : null;
+
+    // The part a drawn field's edit opens: the item's own rows by the app's names for them, any other field by its name.
+    private static string Part(string field) => field switch
+    {
+        "Username" => ItemParts.Username,
+        "Password" => ItemParts.Password,
+        "Website" => ItemParts.Url,
+        "Notes" => ItemParts.Notes,
+        "Tags" => ItemParts.Tags,
+        _ => ItemParts.Field(field),
+    };
 
     private static void DrawSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
@@ -98,8 +206,23 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
+            // "1 hour ago, by you": the person made the item's last change in the pane, as this run would know.
+            if (sample.Table("Changed")?.EndsWith(", by you", StringComparison.Ordinal) == true)
+            {
+                using var read = session.Read();
+                var open = OpenRow(sample);
+                var folder = sample.Table("Location")?.Split(" › ", 2) is ["Folders", var named] ? named : string.Empty;
+                foreach (var entry in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder && entry.Uuid is not null))
+                {
+                    // The person's change is the item's last, as the vault stamped it.
+                    session.NotePersonChanged(entry.Uuid!, read.Vault.ReadTimes(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid })?.Modified);
+                }
+            }
+
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
-            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => row.Name)], sample.List.Rows![0].Name);
+            // A waiting request marks the row it asks for, so requests wait only where the drawing marks a row.
+            var asking = sample.List!.Rows!.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
+            using var waiting = RequestsWaiting(authority, path, asking, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => EntryPath(sample, row))], EntryPath(sample, sample.List.Rows!.First(row => sample.List.Rows!.Count(other => Title(other) == Title(row)) == 1)));
 
             // The shell reads the agents' state on its status tick.
             clock.Advance(TimeSpan.FromSeconds(1));
@@ -115,9 +238,10 @@ internal static partial class ScreenDrawing
 
             shell.Current = Destinations.Of(DestinationKind.Entries);
             var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-            var chosen = sample.List!.Rows!.FirstOrDefault(row => row.Selected)?.Name ?? sample.Item!.Title;
-            entries.Selected = entries.Rows.First(row => row.Title == chosen);
-            entries.Detail!.IsDetailsOpen = sample.Tables is { Count: > 0 };
+            var chosen = OpenRow(sample);
+            // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
+            var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
+            entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (chosen.Sub is null || row.Username == chosen.Sub)).ElementAt(chosen.Sub is null ? sameTitled.IndexOf(chosen) : 0);
 
             if (sample.Strip is { } sentence)
             {
@@ -128,7 +252,7 @@ internal static partial class ScreenDrawing
 
             if (sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
             {
-                entries.Detail.EditPartCommand.Press(ItemParts.Field(edited.Name));
+                entries.Detail!.EditPartCommand.Press(Part(edited.Name));
             }
 
             if (sample.Search is { } typed)
@@ -167,10 +291,10 @@ internal static partial class ScreenDrawing
         }
 
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
-        List<Task> asked = [];
+        List<Task<CredentialReply?>> asked = [];
 
         // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
-        // agent acted on, first to last, or the first row, since the one asked now marks its row as in use and puts it first under Recent.
+        // agent acted on, first to last, or the first row whose title no other row shares, since the one asked now marks its row as in use and puts it first under Recent.
         var named = marked.Count > 0 ? marked : [first];
 
         for (var i = 0; i < count; i++)
@@ -207,7 +331,7 @@ internal static partial class ScreenDrawing
 
     // The session asks the person on the window's thread, so it runs while the request comes in; the gate asks one request at a time
     // and the rest wait their turn in the line.
-    private static void InLine(AppAuthority authority, List<Task> asked, int count)
+    private static void InLine(AppAuthority authority, List<Task<CredentialReply?>> asked, int count)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
@@ -217,7 +341,7 @@ internal static partial class ScreenDrawing
             Thread.Sleep(20);
         }
 
-        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered")));
+        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered " + System.Text.Json.JsonSerializer.Serialize(((Task<CredentialReply?>)task).Result))));
     }
 
     /// <summary>The person, who answers no request while a state is drawn.</summary>
@@ -230,33 +354,41 @@ internal static partial class ScreenDrawing
         }
     }
 
-    /// <summary>An agent's release of each row the sample marks, in the vault's audit log, as the list's agent mark reads it.</summary>
+    /// <summary>
+    /// An agent's release of each row the sample marks, in the vault's audit log, as the list's agent mark reads it, and of the open item as
+    /// often and as lately as its Details' Agents row says.
+    /// </summary>
     private static void AgentsActed(string home, AppVaultSession session, DrawnSample sample, ManualClock clock)
     {
-        var marked = sample.List!.Rows!.Where(row => row.Agent).ToList();
+        var rows = sample.List!.Rows!.ToList();
+        var changed = clock.GetUtcNow() - Ago(sample.Table("Changed"));
+        var open = OpenRow(sample);
 
-        if (marked.Count == 0)
+        // When each marked row was last used in the sample's order, so the agent's use keeps the list where the drawing has it.
+        // The open item's releases are the Agents row's own where Details draws one.
+        var counted = sample.Table("Agents") is not null;
+        List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent && !(counted && row == open)).Select(row => (row, changed.AddMinutes(-rows.IndexOf(row)).AddSeconds(30)))];
+
+        // "Claude Code · 25 minutes ago · 2 times": that many releases, the last that long ago.
+        if (sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && (times == "once" ? 1 : Count(times.Split(' ')[0])) is { } count)
         {
-            return;
+            releases.AddRange(Enumerable.Range(0, count).Select(i => (open, clock.GetUtcNow() - Ago(ago) - TimeSpan.FromMinutes(i))));
         }
 
-        var rows = sample.List.Rows!.Select(row => row.Name).ToList();
-        var changed = clock.GetUtcNow() - Ago(sample.Table("Changed"));
-
-        foreach (var row in marked)
+        foreach (var (row, at) in releases)
         {
-            // When the row was last used in the sample's order, so the agent's use keeps the list where the drawing has it.
-            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(changed.AddMinutes(-rows.IndexOf(row.Name)).AddSeconds(30)), out var log, out var error), error);
+            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(at), out var log, out var error), error);
 
             using (log)
             {
-                var field = sample.Item?.Title == row.Name ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name ?? "password" : "password";
+                // The open item's release names the field the drawing marks, or none, so no row is marked the drawing leaves bare.
+                var field = row == open ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name : "password";
                 Assert.True(log.TryAppend(
                     new AuditRecord
                     {
                         Tool = "request_credential",
                         Client = new AuditClient("claude-code", null, "Claude Code"),
-                        Args = AuditArgs.ForCredentialRequest(row.Name, field, "run the newsletter migration"),
+                        Args = AuditArgs.ForCredentialRequest(EntryPath(sample, row), field, "run the newsletter migration"),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Prompt,
                         Reason = "a person approved this request",
@@ -291,6 +423,7 @@ internal static partial class ScreenDrawing
             : _sampleCreated;
 
         List<string> order = [];
+        List<(string Title, string Folder)> intoFolder = [];
         Dictionary<string, int> inProject = new(StringComparer.Ordinal);
         Dictionary<string, int> inFolder = new(StringComparer.Ordinal);
 
@@ -301,12 +434,16 @@ internal static partial class ScreenDrawing
                 Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, folder.Place, out _));
             }
 
+            var openRow = OpenRow(sample);
+
             foreach (var row in rows)
             {
-                var open = row.Name == item.Title;
+                var open = row == openRow;
+                var title = Title(row);
                 var kind = KindOf(row.Icon);
-                var groupPath = open ? itemFolder : string.Empty;
-                order.Add(row.Name);
+                // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
+                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : string.Empty;
+                order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : row.Sub));
 
                 if (kind == EntryKind.Project)
                 {
@@ -314,19 +451,34 @@ internal static partial class ScreenDrawing
 
                     if (project is null)
                     {
-                        throw new InvalidOperationException($"{row.Name} is a project item, but the sample's sidebar has no project");
+                        throw new InvalidOperationException($"{title} is a project item, but the sample's sidebar has no project");
                     }
 
                     var fields = open
                         ? (sample.Fields ?? []).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden, Type: field.Hidden ? FieldType.Secret : FieldType.Text)).ToList()
-                        : [new FieldWrite(VariableName(row.Name), "demo-" + order.Count.ToString(CultureInfo.InvariantCulture), Type: FieldType.Secret)];
-                    vault.CreateEntry(new VaultEntry { Title = row.Name, GroupPath = groupPath }, fields, [Tag(project)]);
+                        : [new FieldWrite(VariableName(title), "demo-" + order.Count.ToString(CultureInfo.InvariantCulture), Type: FieldType.Secret)];
+                    vault.CreateEntry(new VaultEntry { Title = title, GroupPath = groupPath }, fields, [Tag(project)]);
                     inProject[project] = inProject.GetValueOrDefault(project) + 1;
                 }
                 else
                 {
-                    var entry = open ? OpenEntry(row.Name, kind, groupPath, sample.Fields ?? []) : ListedEntry(row.Name, kind, order.Count);
-                    vault.CreateEntry(entry.Entry, entry.Fields, entry.Tags);
+                    // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
+                    var username = row.Sub ?? (title == item.Title ? Username(sample.Fields) : null);
+                    var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, username, kind, order.Count);
+                    // The app makes no second item of one name in a folder, so one is made at the top and moved there as another program would.
+                    var alike = !open && groupPath.Length > 0;
+                    vault.CreateEntry(entry.Entry with { GroupPath = alike ? string.Empty : groupPath }, entry.Fields, entry.Tags);
+
+                    if (alike)
+                    {
+                        intoFolder.Add((title, groupPath));
+                    }
+
+                    // An item a stage tag puts in a project counts in that project's place.
+                    foreach (var tagged in entry.Tags.Select(tag => projects.FirstOrDefault(project => tag.StartsWith($"env:{project.Place}:", StringComparison.Ordinal))).OfType<DrawnPlace>())
+                    {
+                        inProject[tagged.Place] = inProject.GetValueOrDefault(tagged.Place) + 1;
+                    }
                 }
 
                 inFolder[groupPath] = inFolder.GetValueOrDefault(groupPath) + 1;
@@ -338,7 +490,7 @@ internal static partial class ScreenDrawing
                 {
                     var title = $".env.{project.Place}-{i + 1}";
                     vault.CreateEntry(new VaultEntry { Title = title }, [new FieldWrite("PORT", "8080", Protect: false, Type: FieldType.Text)], [Tag(project.Place)]);
-                    order.Add(title);
+                    order.Add(ItemKey(title, null));
                 }
             }
 
@@ -348,7 +500,7 @@ internal static partial class ScreenDrawing
                 {
                     var title = $"{folder.Place} note {i + 1}";
                     vault.AddEntry(new VaultEntry { Title = title, GroupPath = folder.Place, Notes = "Kept for reference.", Kind = ItemKind.SecureNote });
-                    order.Add(title);
+                    order.Add(ItemKey(title, null));
                 }
             }
 
@@ -357,7 +509,7 @@ internal static partial class ScreenDrawing
                 var weak = i <= findings ? _weakPasswords[(i - 1) % _weakPasswords.Length] : null;
                 var title = $"site{i}.example";
                 vault.AddEntry(new VaultEntry { Title = title, Username = "sam", Password = weak ?? $"Kq{i}-v9!Qe7#Lw2@Rz5$Tn8%Xc{i}", Url = $"https://{title}", Kind = ItemKind.Login });
-                order.Add(title);
+                order.Add(ItemKey(title, null));
             }
 
             vault.Save();
@@ -366,11 +518,30 @@ internal static partial class ScreenDrawing
         // Newest first in the sample's order, as the list's Recent sort reads it: the open item changed and was last used when its Details
         // say, each row after it a minute older.
         var changed = _sampleNow.UtcDateTime - Ago(sample.Table("Changed"));
+        // Each item's place in the order by its title and username, or its title alone; of items alike, each takes the next place, the vault's
+        // own order matching the sample's, the top level's items first.
+        HashSet<int> placed = [];
+        int Place(string key, string titleOnly)
+        {
+            var at = Enumerable.Range(0, order.Count).FirstOrDefault(i => !placed.Contains(i) && order[i] == key, -1);
+            at = at >= 0 ? at : Enumerable.Range(0, order.Count).FirstOrDefault(i => !placed.Contains(i) && order[i] == titleOnly, -1);
+            placed.Add(at);
+            return at;
+        }
+
         ForeignEdit.InFile(path, _master, database =>
         {
+            foreach (var (title, folder) in intoFolder)
+            {
+                var moved = database.RootGroup.Entries.First(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title);
+                database.RootGroup.Entries.Remove(moved);
+                database.RootGroup.GetGroups(true).First(group => group.Name == folder).AddEntry(moved, true);
+            }
+
             foreach (var entry in database.RootGroup.GetEntries(true))
             {
-                var at = changed.AddMinutes(-order.IndexOf(entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField)));
+                var title = entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField);
+                var at = changed.AddMinutes(-Place(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField)), ItemKey(title, null)));
                 entry.CreationTime = created;
                 entry.LastModificationTime = at;
                 entry.LastAccessTime = at.AddSeconds(30);
@@ -401,12 +572,12 @@ internal static partial class ScreenDrawing
     }
 
     // A listed item that isn't open: what its kind holds, with values of its own.
-    private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) ListedEntry(string title, EntryKind kind, int index)
+    private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) ListedEntry(string title, string? username, EntryKind kind, int index)
     {
         var password = $"Kp{index}-v9!Qe7#Lw2@Rz5$Tn8%Xc{index * 7}";
         var entry = kind switch
         {
-            EntryKind.Login => new VaultEntry { Title = title, Kind = ItemKind.Login, Username = "sam", Password = password, Url = title.Contains('.', StringComparison.Ordinal) ? "https://" + title : string.Empty },
+            EntryKind.Login => new VaultEntry { Title = title, Kind = ItemKind.Login, Username = username ?? "sam", Password = password, Url = title.Contains('.', StringComparison.Ordinal) ? "https://" + title : string.Empty },
             EntryKind.Note => new VaultEntry { Title = title, Kind = ItemKind.SecureNote, Notes = "Kept for reference." },
             EntryKind.Database => new VaultEntry { Title = title, Kind = ItemKind.Database, Username = "postgres", Password = password },
             _ => new VaultEntry { Title = title, Kind = ItemKindOf(kind), Password = password },
@@ -425,8 +596,19 @@ internal static partial class ScreenDrawing
         _ => Enum.Parse<ItemKind>(kind.ToString()),
     };
 
-    // A hidden value is drawn as the fixed dots, so the seeder gives it a value of its own; a plain one is seeded as drawn.
-    private static string ValueOf(DrawnField field) => field.Hidden ? $"demo-{field.Name.ToLowerInvariant()}-4c8b2f" : field.Value ?? string.Empty;
+    // A hidden value is drawn as the fixed dots, so the seeder gives it a value of its own; a plain one is seeded as drawn, and the words an
+    // empty row shows in its place are no value.
+    private static string ValueOf(DrawnField field) =>
+        field.Hidden ? $"demo-{field.Name.ToLowerInvariant()}-4c8b2f"
+        : field.Value is { } value && _emptyRows.Contains(value) ? string.Empty
+        : field.Value ?? string.Empty;
+
+    // What the item's own rows say while they hold nothing.
+    private static readonly HashSet<string> _emptyRows = new(StringComparer.Ordinal)
+    {
+        Keypaste.Desktop.Resources.Strings.UsernameOrEmail, Keypaste.Desktop.Resources.Strings.TypeOrGenerateOne,
+        Keypaste.Desktop.Resources.Strings.WebAddressStart, Keypaste.Desktop.Resources.Strings.AddANote,
+    };
 
     private static string VariableName(string title) => title.Trim('.').Replace('.', '_').Replace('-', '_').ToUpperInvariant() + "_TOKEN";
 

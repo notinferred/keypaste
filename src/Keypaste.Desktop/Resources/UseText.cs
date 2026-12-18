@@ -354,6 +354,49 @@ internal static class UseText
         return $"{PersonTime.Date(when.ToLocalTime())} · {DaysAgo(when, now)}";
     }
 
+    /// <summary>A day as Details' Created row shows it: "12 Aug 2025", local time; empty for none.</summary>
+    internal static string Day(DateTimeOffset? at) => at is { } when ? PersonTime.DayMonthYear(when.ToLocalTime()) : string.Empty;
+
+    /// <summary>A time as how long ago it was, in words, in its largest whole unit: "just now", "25 minutes ago", "1 hour ago" or "3 days ago".</summary>
+    internal static string AgoInWords(DateTimeOffset at, DateTimeOffset now)
+    {
+        var elapsed = now - at;
+
+        return elapsed switch
+        {
+            _ when elapsed < TimeSpan.FromMinutes(1) => Strings.TimeJustNow,
+            _ when elapsed < TimeSpan.FromMinutes(2) => Strings.TimeMinuteAgo,
+            _ when elapsed < TimeSpan.FromHours(1) => string.Format(CultureInfo.CurrentCulture, Strings.TimeMinutesAgo, (int)elapsed.TotalMinutes),
+            _ when elapsed < TimeSpan.FromHours(2) => Strings.TimeHourAgo,
+            _ when elapsed < TimeSpan.FromDays(1) => string.Format(CultureInfo.CurrentCulture, Strings.TimeHoursAgo, (int)elapsed.TotalHours),
+            _ => DaysAgo(at, now),
+        };
+    }
+
+    /// <summary>
+    /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
+    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone.
+    /// </summary>
+    /// <param name="at">When it changed.</param>
+    /// <param name="now">The time to measure from.</param>
+    /// <param name="logged">The change the audit log records at that moment, or null.</param>
+    /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
+    internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
+    {
+        var ago = Capitalized(AgoInWords(at, now));
+
+        return logged switch
+        {
+            { Way: EntryChangeWay.Agent, By: { Length: > 0 } agent } => string.Format(CultureInfo.CurrentCulture, Strings.ValueByValue, ago, EntryNameSanitizer.Sanitize(agent).Text),
+            { Way: EntryChangeWay.Terminal } => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromATerminal, ago),
+            { Way: EntryChangeWay.Merge } => string.Format(CultureInfo.CurrentCulture, Strings.ValueMergedFromAnotherProgram, ago),
+            _ when byYou => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, ago),
+            _ => ago,
+        };
+    }
+
+    private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
+
     /// <summary>How many whole days ago a time was: "today", "1 day ago" or "22 days ago".</summary>
     internal static string DaysAgo(DateTimeOffset at, DateTimeOffset now) => (int)(now - at).TotalDays switch
     {
@@ -418,10 +461,26 @@ internal static class UseText
         }
 
         var clients = access.Clients.Select(client =>
-            string.Create(CultureInfo.InvariantCulture, $"{EntryNameSanitizer.Sanitize(client.Client).Text} · {Ago(client.LastAt, now)} · {client.Releases}×"));
+            string.Join(DetailSeparator, EntryNameSanitizer.Sanitize(client.Client).Text, AgoInWords(client.LastAt, now), Releases(client.Releases)));
 
         return [.. clients.Take(MaximumLines)];
     }
+
+    /// <summary>A generated password's row in an item: "Generated 2 days ago".</summary>
+    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoInWords(at, now));
+
+    /// <summary>A custom field's generated value's row: "PIN, generated 2 days ago".</summary>
+    internal static string FieldGeneratedAgo(string field, DateTimeOffset at, DateTimeOffset now) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoInWords(at, now));
+
+    /// <summary>A paste into Add field: "3 lines pasted".</summary>
+    internal static string LinesPasted(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueLinesPasted, count);
+
+    /// <summary>The paste's button that makes each line a field: "Add 3 fields".</summary>
+    internal static string AddFields(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AddValueFields, count);
+
+    /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
+    internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
     /// <summary>A paste's save button, counting what it adds and replaces: "Add 2 · Replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
     internal static string SaveCounts(int added, int replaced) =>

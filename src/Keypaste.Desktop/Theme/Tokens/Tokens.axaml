@@ -67,6 +67,8 @@
       <!-- line as a field's underline: Avalonia draws no BoxShadow on a Border whose sides differ in thickness, so an underlined field draws its hairline as edit-line's rest. -->
       <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #12FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
+      <!-- A pointed field row's fill carried 12 past each side, as the design extends fill-hover (white at 3.5%) beyond the row. -->
+      <BoxShadows x:Key="KpRowHoverReach">-12 0 0 0 #09FFFFFF, 12 0 0 0 #09FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
@@ -142,6 +144,15 @@
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
   <x:Double x:Key="KpLetterSpacingMask">1.5</x:Double>
+  <!-- A mask in an item's row stays at 14px, the floor for masked text, its dots set as far apart as the design's: a dot at 13px and 0.12em in
+       words, at 12.5px and 0.12em in the monospace. -->
+  <x:Double x:Key="KpMaskSpacingWords">1.0</x:Double>
+  <x:Double x:Key="KpMaskSpacingMono">0.6</x:Double>
+  <!-- A plain value at the body size, -0.01em. -->
+  <x:Double x:Key="KpLetterSpacingValue">-0.13</x:Double>
+  <!-- A title at 20: words at -0.01em, a machine name in the monospace at -0.02em. -->
+  <x:Double x:Key="KpLetterSpacingTitle">-0.2</x:Double>
+  <x:Double x:Key="KpLetterSpacingMonoTitle">-0.4</x:Double>
   <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
   <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
   <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
@@ -179,11 +190,16 @@
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
+  <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
   <x:Double x:Key="KpSearchWidth">360</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
+  <Thickness x:Key="KpTagPadding">7,0</Thickness>
+  <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
+  <x:Double x:Key="KpTagSpacing">4</x:Double>
 
   <!-- Spacing. -->
   <x:Double x:Key="KpRowPad">12</x:Double>
@@ -195,6 +211,121 @@
   <x:Double x:Key="KpRowMargin">6</x:Double>
   <x:Double x:Key="KpSectionGap">22</x:Double>
   <Thickness x:Key="KpNotePad">12,10</Thickness>
+  <!-- The item pane's parts: a form inside it, the health line's gaps, Details 22 under the rows (the column's 16 and 6 more), its label 6 over
+       its table, and a Details line's mark or tag 8 from its words. -->
+  <Thickness x:Key="KpFormPad">16</Thickness>
+  <x:Double x:Key="KpHealthSpacing">8</x:Double>
+  <Thickness x:Key="KpDetailsMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpTableLabelGap">6</x:Double>
+  <x:Double x:Key="KpDetailsLineSpacing">8</x:Double>
+  <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
+  <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
+  <Thickness x:Key="KpNoteUnder">0,0,0,6</Thickness>
+  <Thickness x:Key="KpNoteLinkOutset">0,-2</Thickness>
+  <Thickness x:Key="KpAgentMarkAfter">8,0,0,0</Thickness>
+  <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
+  <!-- Hover buttons side by side, 2 apart. -->
+  <x:Double x:Key="KpHoverButtonGap">2</x:Double>
+  <Thickness x:Key="KpHairline">1</Thickness>
+  <x:Double x:Key="KpHealthGap">14</x:Double>
+  <x:Double x:Key="KpItemHeadingSpacing">4</x:Double>
+  <x:Double x:Key="KpTitleLineHeight">24</x:Double>
+  <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
+  <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
+  <x:Double x:Key="KpValueCellHeight">28</x:Double>
+  <!-- A field's row and its value's cell: the row 14 in from its group's edges and 40 high at least, its columns 5 from its top and bottom
+       and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value; the dot before a
+       changed row's label, 6 across, 10 before it. -->
+  <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
+  <x:Double x:Key="KpFieldRowMinHeight">40</x:Double>
+  <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
+  <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
+  <x:Double x:Key="KpLabelGripWidth">8</x:Double>
+  <Thickness x:Key="KpValueCellPadding">8,0</Thickness>
+  <x:Double x:Key="KpFieldSlotWidth">52</x:Double>
+  <x:Double x:Key="KpFieldSlotSpacing">8</x:Double>
+  <x:Double x:Key="KpChangedDotSize">6</x:Double>
+  <Thickness x:Key="KpChangedDotMargin">-10,0,0,0</Thickness>
+  <x:Double x:Key="KpHairlineHeight">1</x:Double>
+  <x:Double x:Key="KpButtonIconSpacing">7</x:Double>
+  <Thickness x:Key="KpHairlineUnder">0,0,0,1</Thickness>
+  <!-- A boxed table's row: 14 in at the start, 12 at the end, and the 5 above and below a row's columns. -->
+  <Thickness x:Key="KpTableRowPad">14,5,12,5</Thickness>
+  <x:Double x:Key="KpHealthHeight">18</x:Double>
+  <!-- A value cell's inset, its 8 and its 1 edge, taken back where words in a cell line up with words outside one. -->
+  <Thickness x:Key="KpCellOutdent">-9,0,0,0</Thickness>
+  <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
+  <Thickness x:Key="KpItemHeaderPad">36,30,36,18</Thickness>
+  <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
+  <x:Double x:Key="KpItemToolbarSpacing">6</x:Double>
+  <x:Double x:Key="KpItemSaveStateSpacing">8</x:Double>
+  <Thickness x:Key="KpReadOnlyNoteMargin">36,0,36,10</Thickness>
+  <x:Double x:Key="KpReadOnlyNoteSpacing">10</x:Double>
+  <Thickness x:Key="KpItemColumnMargin">36,0,36,24</Thickness>
+  <x:Double x:Key="KpItemColumnSpacing">16</x:Double>
+  <!-- An icon or chip and its words, 6 apart: a chip's, a quiet button's, a caption line's. -->
+  <x:Double x:Key="KpMarkWordsSpacing">6</x:Double>
+  <!-- A value's chip or icon 8 from its words. -->
+  <x:Double x:Key="KpValueLineSpacing">8</x:Double>
+  <!-- A field row's value and the lines under it, 2 apart. -->
+  <x:Double x:Key="KpFieldLinesSpacing">2</x:Double>
+  <x:Double x:Key="KpCellActionsSpacing">4</x:Double>
+  <!-- A field's note, at the value's 8 inset and 4 under it. -->
+  <Thickness x:Key="KpFieldNoteMargin">8,4,0,0</Thickness>
+  <!-- What agents get, and a type held for confirmation, under a field's value at its 8 inset. -->
+  <Thickness x:Key="KpAgentsGetMargin">8,0,0,4</Thickness>
+  <Thickness x:Key="KpHeldTypeMargin">8,2,0,6</Thickness>
+  <Thickness x:Key="KpLinkedValueMargin">8,0</Thickness>
+  <!-- An edited value keeps two thirds of a narrow cell; its type chip takes the rest, up to 160. -->
+  <GridLength x:Key="KpEditedValueColumn">2*</GridLength>
+  <GridLength x:Key="KpTypeChipColumn">*</GridLength>
+  <!-- An edited field's slot: its eye and its menu, 24 each. -->
+  <GridLength x:Key="KpCellActionColumn">24</GridLength>
+  <!-- A certificate's facts under its row: names in a 110 column, a fact to a 32 line. -->
+  <GridLength x:Key="KpCertFactsNameColumn">110</GridLength>
+  <GridLength x:Key="KpCertFactsRow">32</GridLength>
+  <x:Double x:Key="KpTypeChipMaxWidth">160</x:Double>
+  <x:Double x:Key="KpTypeChipSpacing">6</x:Double>
+  <x:Double x:Key="KpTypeChipHeight">24</x:Double>
+  <Thickness x:Key="KpTypeChipPad">6,0</Thickness>
+  <Thickness x:Key="KpTypeChipLeadMargin">0,0,6,0</Thickness>
+  <Thickness x:Key="KpTypeChipTrailMargin">6,0,0,0</Thickness>
+  <!-- The @ picker under an edited value: 420 wide, its options 2 apart, each icon 10 from its words, its note under them. -->
+  <x:Double x:Key="KpFieldPickerWidth">420</x:Double>
+  <x:Double x:Key="KpPopoverRowSpacing">2</x:Double>
+  <x:Double x:Key="KpMenuIconSpacing">10</x:Double>
+  <Thickness x:Key="KpPickerNoteMargin">10,6,10,4</Thickness>
+  <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
+  <Thickness x:Key="KpPopoverDividerMargin">0,4</Thickness>
+  <Thickness x:Key="KpSearchMarkMargin">2,0,6,0</Thickness>
+  <!-- A one-time code: its code, its 70 wide bar and its seconds, 10 apart. -->
+  <x:Double x:Key="KpCodeSpacing">10</x:Double>
+  <x:Double x:Key="KpCodeBarWidth">70</x:Double>
+  <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
+  <Thickness x:Key="KpCertFactsPad">12,0</Thickness>
+  <Thickness x:Key="KpUrlBreaksMargin">14,0,14,8</Thickness>
+  <x:Double x:Key="KpUrlLinesSpacing">4</x:Double>
+  <Thickness x:Key="KpUrlNoteMargin">8,0,0,0</Thickness>
+  <!-- The notes' editor: a fixed height that scrolls, so the rows under it never move. -->
+  <x:Double x:Key="KpNotesEditorHeight">96</x:Double>
+  <!-- A form's lines, its buttons and the pane's forms, 8 apart. -->
+  <x:Double x:Key="KpFormSpacing">8</x:Double>
+  <Thickness x:Key="KpSaveLineMargin">0,0,0,4</Thickness>
+  <!-- History: its columns 12 apart, its list at most 420 high, a revision's time at least 150 wide, its notes at 1.5 times their 13. -->
+  <x:Double x:Key="KpHistoryColumnSpacing">12</x:Double>
+  <x:Double x:Key="KpRevisionsMaxHeight">420</x:Double>
+  <x:Double x:Key="KpRevisionWhenMinWidth">150</x:Double>
+  <x:Double x:Key="KpRevisionNotesLineHeight">19.5</x:Double>
+  <!-- Words or an action inside a box, 14 from its sides and 8 from its top and bottom. -->
+  <Thickness x:Key="KpBoxInset">14,8</Thickness>
+  <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
+  <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
+  <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
+  <x:Double x:Key="KpOpenedNoteMaxHeight">520</x:Double>
+  <Thickness x:Key="KpOpenedNoteHeadMargin">0,0,0,12</Thickness>
+  <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
+  <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
+  <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>
 
   <!-- Radius. -->
   <CornerRadius x:Key="KpRadiusSmall">6</CornerRadius>
@@ -263,6 +394,8 @@
 
   <!-- Today's parts. -->
   <Thickness x:Key="KpFieldPadding">12,0</Thickness>
+  <!-- A masked field's eye: 4 after the value, its 24 target reaching (24 - 14) / 2 = 5 into the field's 12 of padding, so its icon ends where the value's room does. -->
+  <Thickness x:Key="KpEyeOutset">4,0,-5,0</Thickness>
 
   <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
   <SolidColorBrush x:Key="KpMonogram1" Color="{StaticResource KpBlue53}" />

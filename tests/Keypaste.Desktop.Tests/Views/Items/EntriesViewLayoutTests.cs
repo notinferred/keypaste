@@ -160,7 +160,6 @@ public sealed class EntriesViewLayoutTests
                 vault.AddTag(new EntryName(string.Empty, "github"), "env:a-project-whose-name-runs-on-and-on:production"));
             var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
             entries.Selected = entries.Rows.Single(row => row.Title == "github");
-            entries.Detail!.IsDetailsOpen = true;
             RenderedShell.Drain();
             var lines = shell.Named<ItemsControl>("EnvironmentLines");
             lines.Width = width;

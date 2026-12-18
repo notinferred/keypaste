@@ -186,6 +186,25 @@ public sealed class EntryActivityRowsTests
         Assert.Empty(screen.Entries.Detail!.AgentAccess!.Clients);
     }
 
+    /// <summary>A field an agent was released lately carries the agent mark, the item's own password row too, and says so; other rows don't.</summary>
+    [Fact]
+    public async Task A_field_an_agent_was_released_lately_is_marked_the_password_row_too()
+    {
+        await using var app = await App.StartAsync();
+        var key = app.Authority.Session.Identity!.Key;
+        app.Audit("example", key, label: "cursor", ago: TimeSpan.FromMinutes(5));
+
+        using var screen = app.Screen();
+        screen.Entries.Selected = screen.Entries.Rows.Single(entry => entry.Path == "example");
+        var detail = screen.Entries.Detail!;
+
+        Assert.True(detail.PasswordHasAgentMark, "the password an agent was given carries no mark");
+        Assert.False(detail.UsernameHasAgentMark);
+        Assert.False(detail.UrlHasAgentMark);
+        Assert.False(detail.NotesHasAgentMark);
+        Assert.Equal("An agent used it: recently", Resources.Strings.AnAgentUsedItRecently);
+    }
+
     /// <summary>
     /// The person's browser filling a login is a use of the item, so its row's last use moves, but no agent received it,
     /// so the Agents card stays away; an agent's release afterwards moves both.
@@ -215,7 +234,7 @@ public sealed class EntryActivityRowsTests
             Assert.Equal("5m ago", row.LastUsedText);
 
             screen.Entries.Selected = row;
-            Assert.Equal(["cursor · 5m ago · 1×"], screen.Entries.Detail!.AgentLines);
+            Assert.Equal(["cursor · 5 minutes ago · once"], screen.Entries.Detail!.AgentLines);
         }
     }
 
@@ -261,7 +280,7 @@ public sealed class EntryActivityRowsTests
         // Each client is one line with its time and count, so the summary that would name the first again steps aside.
         Assert.Equal("claude-code", screen.Entries.Detail.AgentAccessSummary);
         Assert.False(screen.Entries.Detail.ShowsAgentAccessSummary);
-        Assert.Equal(["claude-code · 5m ago · 1×", "cursor · 15m ago · 1×"], screen.Entries.Detail.AgentLines);
+        Assert.Equal(["claude-code · 5 minutes ago · once", "cursor · 15 minutes ago · once"], screen.Entries.Detail.AgentLines);
     }
 
     /// <summary>

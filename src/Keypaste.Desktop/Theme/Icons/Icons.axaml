@@ -91,6 +91,7 @@
   <StreamGeometry x:Key="Icon.reference">M 4.5 11 h 6 q 2 0 2 2 V 19 q 0 2 -2 2 h -6 q -2 0 -2 -2 V 13 q 0 -2 2 -2 Z M 16 3 l -3.5 3.5 3.5 3.5 M 12.5 6.5 H 17.5 q 4 0 4 4 v 3.75 q 0 4 -4 4 H 16</StreamGeometry>
   <StreamGeometry x:Key="Icon.refresh-cw">M 21 4 v 5 h -5 M 3 20 v -5 h 5 M 21 9 l -1.8 -2.4 A 9 9 0 0 0 3.938 8 M 3 15 l 1.8 2.4 A 9 9 0 0 0 20.062 16</StreamGeometry>
   <StreamGeometry x:Key="Icon.restore">M 3 4 v 5.5 h 5.5 M 3 9.5 l 2.491 -2.966 A 8.5 8.5 0 1 1 4.047 15 M 8.5 13 l 2.5 2.5 4.5 -5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.return">M 21 5 v 9 H 3 m 5 -5 l -5 5 5 5</StreamGeometry>
   <StreamGeometry x:Key="Icon.rotate-cw">M 21 4 v 5.5 h -5.5 M 21 9.5 l -2.491 -2.966 A 8.5 8.5 0 1 0 19.953 15</StreamGeometry>
   <StreamGeometry x:Key="Icon.scan">M 3 8 v -3 q 0 -2 2 -2 h 3 m 8 0 h 3 q 2 0 2 2 v 3 m 0 8 v 3 q 0 2 -2 2 h -3 m -8 0 h -3 q -2 0 -2 -2 v -3 m 4 -4 h 10</StreamGeometry>
   <StreamGeometry x:Key="Icon.search">M 3 10.5 a 7.5 7.5 0 1 0 15 0 a 7.5 7.5 0 1 0 -15 0 Z M 15.803 15.803 L 21 21</StreamGeometry>

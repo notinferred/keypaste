@@ -19,6 +19,17 @@ internal static class PersonTime
     /// <summary>The date alone.</summary>
     internal static string Date(DateTimeOffset at) => Read(at.DateTime, "d", "yyyy-MM-dd");
 
+    /// <summary>
+    /// The day, the month abbreviated and the year in the culture's own order, "12 Aug 2025" or "Aug 12, 2025"; with no culture to follow,
+    /// "12 Aug 2025", as the design writes a day.
+    /// </summary>
+    internal static string DayMonthYear(DateTimeOffset at)
+    {
+        var monthDay = Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
+        var pattern = monthDay.StartsWith('M', StringComparison.Ordinal) ? $"{monthDay}, yyyy" : $"{monthDay} yyyy";
+        return Read(at.DateTime, pattern, "d MMM yyyy");
+    }
+
     /// <summary>The time to the minute.</summary>
     internal static string Clock(DateTimeOffset at) => Read(at.DateTime, "t", "HH:mm");
 

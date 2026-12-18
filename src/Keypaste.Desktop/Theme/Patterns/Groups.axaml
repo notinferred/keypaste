@@ -12,11 +12,11 @@
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
-      ctl:FieldRow           a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
+      ctl:FieldRow           (its ControlTheme in Theme/Parts) a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
                              the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row
                              that goes on from the one above; LabelContent puts a control, such as a field's name being typed, in the label's place;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
-      ctl:FieldCell          a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
+      ctl:FieldCell          (its ControlTheme in Theme/Parts) a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
                              the keyboard; input draws the control edge round the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
       ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
       ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
@@ -43,58 +43,6 @@
     <Setter Property="Padding" Value="14,12" />
   </Style>
 
-  <Style Selector="ctl|FieldRow">
-    <Setter Property="Margin" Value="14,0" />
-    <Setter Property="MinHeight" Value="40" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-        <Panel>
-        <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
-        <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
-        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,5">
-          <TextBlock Name="Label"
-                     Classes="label"
-                     Text="{TemplateBinding Label}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
-          <ContentPresenter Name="LabelContent"
-                            Content="{TemplateBinding LabelContent}"
-                            VerticalAlignment="Center"
-                            IsVisible="False" />
-          <Border Name="LabelGrip"
-                  Grid.RowSpan="2"
-                  Width="8"
-                  HorizontalAlignment="Right"
-                  Background="Transparent"
-                  Cursor="SizeWestEast"
-                  IsVisible="False" />
-          <!-- The 8 between the columns is each column's own margin, so a row with no actions gives its value the whole width to the row's end. -->
-          <ContentPresenter Name="PART_ContentPresenter"
-                            Grid.Column="1"
-                            Margin="8,0,0,0"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-          <ContentPresenter Name="Actions"
-                            Grid.Column="2"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center"
-                            Content="{TemplateBinding Actions}"
-                            IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <ContentPresenter Name="Detail"
-                            Grid.Row="1"
-                            Content="{TemplateBinding Detail}"
-                            IsVisible="{TemplateBinding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </Grid>
-        </Panel>
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
   <!-- A field changed since its item's edit began: a dot before the row and its label in semibold, so the mark is never colour alone. -->
   <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
     <Setter Property="IsVisible" Value="True" />
@@ -128,12 +76,18 @@
   <Style Selector="ctl|FieldRow.continues /template/ Border#Rule">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="ctl|FieldRow:no-value /template/ TextBlock#Label">
+  <Style Selector="ctl|FieldRow:no-value /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ TextBlock#Label, ctl|FieldRow.adaptive:narrow /template/ TextBlock#Label">
+  <Style Selector="ctl|FieldRow.stacked /template/ DockPanel#LabelLine, ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- An agent was released the field within the recent window: the agent mark 8 after its label, as the list marks an item (DESIGN, Agent mark). -->
+  <Style Selector="ctl|FieldRow:agent /template/ Border#AgentMark">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Margin" Value="{DynamicResource KpAgentMarkAfter}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#PART_ContentPresenter, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.Row" Value="1" />
@@ -178,36 +132,6 @@
   <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
        so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when
        they light, when a value is revealed or copied, or when the item is edited (DESIGN Information 4, Interaction 9, 18 and 19). -->
-  <Style Selector="ctl|FieldCell">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <Border Name="Cell"
-                  MinHeight="28"
-                  Padding="8,0"
-                  BorderThickness="1"
-                  BorderBrush="Transparent"
-                  Background="Transparent"
-                  CornerRadius="{DynamicResource KpRadiusSmall}">
-            <ContentPresenter Name="Value"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-          </Border>
-          <ContentPresenter Name="Slot"
-                            Grid.Column="1"
-                            Width="52"
-                            VerticalAlignment="Center"
-                            HorizontalContentAlignment="Right"
-                            Content="{TemplateBinding Actions}" />
-        </Grid>
-      </ControlTemplate>
-    </Setter>
-  </Style>
   <!-- A value being typed: the control edge and the card's ground round the same cell, its bare input inside it. -->
   <Style Selector="ctl|FieldCell.input /template/ Border#Cell">
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
@@ -265,9 +189,18 @@
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="12" />
+  </Style>
+  <!-- The button's ground is the control fill whatever its ghost look says, a step up while pointed at. -->
+  <Style Selector="Button.hover-button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.hover-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
@@ -303,6 +236,7 @@
        symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingValue}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -310,6 +244,7 @@
   </Style>
   <Style Selector="ctl|RevealedValue">
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
   </Style>

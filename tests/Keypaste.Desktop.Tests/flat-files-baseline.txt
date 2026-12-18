@@ -20,18 +20,7 @@ ViewModels/ConnectClientViewModel.cs
 ViewModels/ConnectSheetViewModel.cs
 ViewModels/CopiedRunCommand.cs
 ViewModels/DiagnosticsViewModel.cs
-ViewModels/EditedFieldRow.cs
-ViewModels/EntryAttachmentRow.cs
-ViewModels/EntryAttachmentsViewModel.cs
-ViewModels/EntryDetailViewModel.InPlace.cs
-ViewModels/EntryDetailViewModel.Kind.cs
-ViewModels/EntryDetailViewModel.Types.cs
-ViewModels/EntryDetailViewModel.cs
-ViewModels/EntryFieldRow.cs
-ViewModels/EntryHistoryViewModel.cs
-ViewModels/EntryRevisionRow.cs
 ViewModels/EntryTagChip.cs
-ViewModels/EntryTotpRow.cs
 ViewModels/EnvApprovalViewModel.cs
 ViewModels/EnvCopyMenu.cs
 ViewModels/EnvPasteViewModel.cs
@@ -39,7 +28,6 @@ ViewModels/EnvProfileMatrix.cs
 ViewModels/EnvProjectViewModel.cs
 ViewModels/EnvSetsViewModel.cs
 ViewModels/EnvVariableRow.cs
-ViewModels/EnvironmentRow.cs
 ViewModels/ExportImportViewModel.cs
 ViewModels/ExportSheetViewModel.cs
 ViewModels/FieldTypeMenu.cs
@@ -60,9 +48,7 @@ ViewModels/IRecommendationRow.cs
 ViewModels/ImportSheetViewModel.cs
 ViewModels/ItemChangeViewModel.cs
 ViewModels/ItemPickViewModel.cs
-ViewModels/ItemSecurity.cs
 ViewModels/KdbxImportViewModel.cs
-ViewModels/LabelColumn.cs
 ViewModels/LeftOutRow.cs
 ViewModels/LockedVaultViewModel.cs
 ViewModels/LogRow.cs
@@ -105,7 +91,6 @@ ViewModels/TerminalEditViewModel.cs
 ViewModels/TermsAgreementViewModel.cs
 ViewModels/TrashRow.cs
 ViewModels/TrashViewModel.cs
-ViewModels/TypeAndRulesViewModel.cs
 ViewModels/TypedReveal.cs
 ViewModels/UnlockViewModel.Column.cs
 ViewModels/UnlockViewModel.cs

@@ -65,6 +65,7 @@ internal static class ComponentSheet
         ("tag-ok", 120, 36, () => Chip("Reaches", "ok")),
         ("tag-warn", 120, 36, () => Chip("Weak", "warn")),
         ("tag-danger", 120, 36, () => Chip("Leaked", "danger")),
+        ("tag-agent", 120, 36, () => Chip("Agent", "agent")),
         ("keycap", 80, 34, () => new KeyHint { Content = new TextBlock { Text = "⌘K" } }),
         ("agent-mark", 40, 32, () => Surface("agent-mark", null, new Thickness(4))),
         ("icon-tile", 60, 52, () => Surface("tile", null)),
@@ -111,6 +112,7 @@ internal static class ComponentSheet
         ["tag-ok"] = ["DX-050"],
         ["tag-warn"] = ["DX-049"],
         ["tag-danger"] = ["DX-048"],
+        ["tag-agent"] = ["DX-014"],
         ["agent-mark"] = ["DX-014"],
         ["icon-tile"] = ["DX-026"],
         ["icon-tile-agent"] = ["DX-014"],
@@ -136,7 +138,6 @@ internal static class ComponentSheet
     internal static IReadOnlyDictionary<string, string> Missing { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["field-error"] = "an in-place field's error is FieldCell.in-place.error inside a field row; no text field draws an error underline alone",
-        ["tag-agent"] = "no chip in the agent's colours",
         ["icon-tile-quiet"] = "no tile in the control fill",
         ["icon-tile-warn"] = "no tile in the warning colours",
         ["menu"] = "menus are Avalonia's MenuFlyout, styled in Fluent.axaml, with no row drawable alone",
@@ -213,15 +214,17 @@ internal static class ComponentSheet
         return box;
     }
 
-    private static Border Chip(string text, string? tone = null)
+    // DESIGN's tag, the TagChip part, in its tone.
+    private static TagChip Chip(string text, string? tone = null)
     {
-        var label = Text(text);
+        var chip = new TagChip { Content = text };
+
         if (tone is not null)
         {
-            label.Classes.Add(tone);
+            chip.Classes.Add(tone);
         }
 
-        return Surface("chip", label);
+        return chip;
     }
 
     private static Border Surface(string classes, Control? child, Thickness margin = default, bool stretch = false)

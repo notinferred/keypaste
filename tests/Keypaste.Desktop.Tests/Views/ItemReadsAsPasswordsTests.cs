@@ -8,7 +8,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -235,15 +234,15 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Equal("mine", shell.Named<TextBox>("DraftNotes").Text);
     });
 
-    /// <summary>Security's verdict on the password is a card under the fields, weak or strong, never by value, and Change password… edits the password with the generator open.</summary>
+    /// <summary>Security's verdict on the password is one line under the fields, weak or strong, never by value, and Change password… edits the password with the generator open.</summary>
     [Fact]
-    public Task Security_says_a_password_is_weak_or_strong_in_a_card_with_one_action() => HeadlessSession.On(async () =>
+    public Task Security_says_a_password_is_weak_or_strong_in_one_line_with_one_action() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-passwords-security-", vault => vault.AddEntry(new VaultEntry { Title = "forum", Username = "me", Password = _weak }));
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
         var entries = Open(shell, "forum");
 
-        Assert.True(shell.Named<Border>("SecurityCard").IsEffectivelyVisible, "a weak password has no card");
+        Assert.True(shell.Named<Grid>("SecurityCard").IsEffectivelyVisible, "a weak password has no health line");
         Assert.Equal("Weak password", shell.Named<TextBlock>("SecurityTitle").Text);
         AutomationSurface.AssertNothingExposes(shell.Window, _weak);
 

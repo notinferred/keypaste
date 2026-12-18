@@ -57,6 +57,14 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     /// <summary>The item's custom field it was generated for, or null for the item's password.</summary>
     internal string? Field { get; }
 
+    /// <summary>The time a row's age is told from, the pane's now; the generator history, which tells times, leaves it unset.</summary>
+    internal DateTimeOffset? Now { get; init; }
+
+    /// <summary>The row's name in an item's Generated passwords: "Generated 2 days ago", or "PIN, generated 2 days ago" for a custom field.</summary>
+    internal string Generated => Now is { } now
+        ? Field is null ? UseText.GeneratedAgo(Created, now) : UseText.FieldGeneratedAgo(Field, Created, now)
+        : Caption;
+
     /// <summary>The line under the masked value: its field, when it was not the password, and its time.</summary>
     internal string Caption => Field is null ? When : string.Create(CultureInfo.CurrentCulture, $"{Field} · {When}");
 

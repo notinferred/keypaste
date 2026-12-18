@@ -69,7 +69,6 @@
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
   </Style>
-
   <!-- A card's last row that adds one, such as Add field: its button where the label starts, across the label's column and the value's. -->
   <Style Selector="ctl|FieldRow.add-row /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />

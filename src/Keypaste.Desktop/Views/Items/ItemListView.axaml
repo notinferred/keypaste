@@ -114,9 +114,9 @@
                             <StackPanel Classes="site-head">
                               <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" VerticalAlignment="Center" />
                               <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              <Border Classes="chip" VerticalAlignment="Center">
+                              <ctl:TagChip VerticalAlignment="Center">
                                 <TextBlock Classes="size-11" Text="{Binding CountText}" />
-                              </Border>
+                              </ctl:TagChip>
                             </StackPanel>
                             <TextBlock Classes="caption" Text="{Binding Accounts}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                           </StackPanel>

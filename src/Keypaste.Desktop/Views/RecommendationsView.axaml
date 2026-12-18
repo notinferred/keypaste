@@ -178,9 +178,9 @@
                           <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
                                      Text="{Binding Keys[0].TokenKind}" IsVisible="{Binding HasOneKey}" />
                           <TextBlock Name="RecommendationKey" Classes="size-13" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                          <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                          <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                             <TextBlock Text="{x:Static res:Strings.Dismissed}" />
-                          </Border>
+                          </ctl:TagChip>
                         </StackPanel>
                         <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
@@ -245,9 +245,9 @@
                                      Text="{Binding Tag}"
                                      Foreground="{DynamicResource KpInk}"
                                      VerticalAlignment="Center" />
-                          <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                          <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                             <TextBlock Text="{x:Static res:Strings.Dismissed}" />
-                          </Border>
+                          </ctl:TagChip>
                         </StackPanel>
                         <TextBlock Classes="caption" Text="{Binding Where}" TextWrapping="Wrap" />
                       </StackPanel>
@@ -305,9 +305,9 @@
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                               <TextBlock Name="PasswordItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
-                              <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                              <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                                 <TextBlock Text="{x:Static res:Strings.Dismissed}" />
-                              </Border>
+                              </ctl:TagChip>
                             </StackPanel>
                             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
@@ -411,9 +411,9 @@
                           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                               <TextBlock Name="ReminderItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
-                              <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                              <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                                 <TextBlock Text="{x:Static res:Strings.Dismissed}" />
-                              </Border>
+                              </ctl:TagChip>
                             </StackPanel>
                             <TextBlock Classes="caption" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
