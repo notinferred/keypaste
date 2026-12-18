@@ -7,6 +7,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 

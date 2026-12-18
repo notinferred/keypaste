@@ -80,6 +80,30 @@
         <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
         <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
       </Style>
+      <!-- quiet: a boxed table's choice, its value in ink and a small chevron after it, with no box until pointed at (DESIGN, Boxed table). -->
+      <Style Selector="^.quiet">
+        <Setter Property="MinHeight" Value="{DynamicResource KpQuietSelectHeight}" />
+        <Setter Property="Padding" Value="{DynamicResource KpQuietSelectPad}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <!-- A quiet choice that is the row's value: its words where the values start, its chevron at the row's end. -->
+      <Style Selector="^.quiet.wide">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="{DynamicResource KpQuietSelectWidePad}" />
+      </Style>
+      <Style Selector="^.quiet /template/ Border#Background">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+      </Style>
+      <Style Selector="^.quiet:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      </Style>
+      <Style Selector="^.quiet /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Width" Value="{DynamicResource KpQuietSelectGlyph}" />
+        <Setter Property="Height" Value="{DynamicResource KpQuietSelectGlyph}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type CalendarDatePicker}" TargetType="CalendarDatePicker" BasedOn="{StaticResource {x:Type CalendarDatePicker}}">

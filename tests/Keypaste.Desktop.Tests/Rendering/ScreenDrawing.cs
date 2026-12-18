@@ -41,9 +41,11 @@ using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Search;
+using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

@@ -1,6 +1,4 @@
 # Files still directly in Views/ and ViewModels/ when the folder rule began (FolderLayoutTests); remove a line as its file moves into a feature folder.
-ViewModels/AccountSignInViewModel.cs
-ViewModels/AccountViewModel.cs
 ViewModels/ActivityRow.cs
 ViewModels/AgentActivityViewModel.cs
 ViewModels/AgentRow.cs
@@ -9,8 +7,6 @@ ViewModels/AgentSettingsViewModel.cs
 ViewModels/AppUpdates.cs
 ViewModels/ApprovalViewModel.cs
 ViewModels/AuditHistory.cs
-ViewModels/BrowserFillViewModel.cs
-ViewModels/BrowserHostsViewModel.cs
 ViewModels/ChainVerdict.cs
 ViewModels/ClashPickerViewModel.cs
 ViewModels/ClientConnector.cs
@@ -19,7 +15,6 @@ ViewModels/ConflictedCopyRow.cs
 ViewModels/ConnectClientViewModel.cs
 ViewModels/ConnectSheetViewModel.cs
 ViewModels/CopiedRunCommand.cs
-ViewModels/DiagnosticsViewModel.cs
 ViewModels/EntryTagChip.cs
 ViewModels/EnvApprovalViewModel.cs
 ViewModels/EnvCopyMenu.cs
@@ -78,7 +73,6 @@ ViewModels/SameNameTells.cs
 ViewModels/SaveValueViewModel.cs
 ViewModels/SecretField.cs
 ViewModels/SetApprovalViewModel.cs
-ViewModels/SettingsViewModel.cs
 ViewModels/SharingViewModel.cs
 ViewModels/ShellApprovalViewModel.cs
 ViewModels/ShellHookLine.cs
@@ -93,7 +87,6 @@ ViewModels/TypedReveal.cs
 ViewModels/UnlockViewModel.Column.cs
 ViewModels/UnlockViewModel.cs
 ViewModels/ValuePromptViewModel.cs
-ViewModels/VaultAccessViewModel.cs
 ViewModels/VaultChoice.cs
 ViewModels/VaultHue.cs
 ViewModels/VaultPlace.cs
@@ -101,8 +94,6 @@ ViewModels/WaitingRow.cs
 ViewModels/WindowThread.cs
 Views/AboutWindow.axaml
 Views/AboutWindow.axaml.cs
-Views/AccountSignInView.axaml
-Views/AccountSignInView.axaml.cs
 Views/AgentActivityView.axaml
 Views/AgentActivityView.axaml.cs
 Views/AgentSettingsView.axaml
@@ -115,8 +106,6 @@ Views/ComputerRemovalDialog.axaml
 Views/ComputerRemovalDialog.axaml.cs
 Views/ComputerRemovalForms.axaml
 Views/ComputerRemovalForms.axaml.cs
-Views/DiagnosticsView.axaml
-Views/DiagnosticsView.axaml.cs
 Views/EnvApprovalWindow.axaml
 Views/EnvApprovalWindow.axaml.cs
 Views/EnvSetsView.axaml
@@ -189,8 +178,6 @@ Views/SaveValueWindow.axaml
 Views/SaveValueWindow.axaml.cs
 Views/SetApprovalWindow.axaml
 Views/SetApprovalWindow.axaml.cs
-Views/SettingsView.axaml
-Views/SettingsView.axaml.cs
 Views/ShareDialogView.axaml
 Views/ShareDialogView.axaml.cs
 Views/SharingView.axaml

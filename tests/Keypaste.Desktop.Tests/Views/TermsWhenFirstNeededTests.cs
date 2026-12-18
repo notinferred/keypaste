@@ -14,8 +14,10 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

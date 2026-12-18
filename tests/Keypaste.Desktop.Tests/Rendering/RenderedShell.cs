@@ -18,6 +18,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
@@ -100,9 +101,11 @@ internal sealed class RenderedShell : IDisposable
 #pragma warning disable CA2000 // The search shortcut owns the system's chord.
         var system = new FakeGlobalShortcut();
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
-        _search = new SearchShortcut(system, new DesktopPreferences(_directory), () => { });
+        // One preferences for the shell and the shortcut, as the app composes them, so a choice in Settings reaches the shortcut.
+        var preferences = new DesktopPreferences(_directory);
+        _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start)) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start), preferences: preferences) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;

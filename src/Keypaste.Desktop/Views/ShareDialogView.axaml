@@ -1,5 +1,6 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
@@ -144,7 +145,7 @@
           <StackPanel Name="ShareSignIn" Spacing="12" IsVisible="{Binding NeedsAccount}">
             <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
             <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
-            <views:AccountSignInView DataContext="{Binding SignIn}" />
+            <settings:AccountSignInView DataContext="{Binding SignIn}" />
           </StackPanel>
 
           <!-- The link made, as a boxed table of the link and its passphrase, its terms, and why it is not shown again. -->

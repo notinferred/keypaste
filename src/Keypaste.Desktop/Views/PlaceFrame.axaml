@@ -77,13 +77,13 @@
         </Button>
       </Border>
 
-      <!-- The open section's header: its tile, its name and one muted line, its buttons at the right; then its tables. -->
+      <!-- The open section's header: its tile, its name and one muted line, its buttons at the right, all centred on one line as the design draws them; then its tables. -->
       <Border x:Name="PlaceHeader" DockPanel.Dock="Top" Padding="36,30,36,18">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-          <Border x:Name="PlaceTile" Classes="place-tile" VerticalAlignment="Top">
+          <Border x:Name="PlaceTile" Classes="place-tile" VerticalAlignment="Center">
             <ctl:KpIcon Icon="{Binding $parent[views:PlaceFrame].SectionIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <StackPanel Grid.Column="1" Classes="place-heading">
             <TextBlock x:Name="PlaceHeading"
                        Classes="place-title"
                        Classes.mono="{Binding $parent[views:PlaceFrame].HeadingIsMachineName}"
@@ -91,13 +91,13 @@
                        TextTrimming="CharacterEllipsis"
                        Text="{Binding $parent[views:PlaceFrame].SectionHeading}" />
             <TextBlock x:Name="PlaceSubheading"
-                       Classes="caption size-12-5"
+                       Classes="caption size-12-5 place-sub"
                        ctl:MachineRuns.InText="True"
                        TextWrapping="Wrap"
                        Text="{Binding $parent[views:PlaceFrame].Subheading}"
                        IsVisible="{Binding $parent[views:PlaceFrame].Subheading, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-          <ContentPresenter Grid.Column="2" VerticalAlignment="Top" Content="{Binding $parent[views:PlaceFrame].HeaderActions}" />
+          <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{Binding $parent[views:PlaceFrame].HeaderActions}" />
         </Grid>
       </Border>
 

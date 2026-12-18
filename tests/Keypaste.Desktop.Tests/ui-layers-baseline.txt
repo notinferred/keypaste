@@ -20,7 +20,6 @@ NewItemSheet.axaml ControlTheme 3
 PlaceFrame.axaml Style 1
 RecommendationsView.axaml Style 6
 Search/SearchBarView.axaml ControlTheme 1
-SettingsView.axaml Style 1
 ShareDialogView.axaml Style 2
 SharingView.axaml Style 5
 TermsWindow.axaml Style 2
