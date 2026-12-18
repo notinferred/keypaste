@@ -189,7 +189,7 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "AccountDelete"));
         Assert.True(Shows(window, "DeleteAccountForm"));
         Assert.Contains(
-            "Delete your keypaste account? Your share links stop opening. Your vaults aren't affected.",
+            "Delete your account? Your share links stop opening.",
             window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
         Press(window, Named<Button>(window, "CancelDeleteAccount"));
         Assert.False(Shows(window, "DeleteAccountForm"));

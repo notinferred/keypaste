@@ -146,7 +146,7 @@ public sealed class TerminalLinkJourneyTests
             Chord(main, PhysicalKey.Digit4);
             var settings = Assert.IsType<SettingsViewModel>(shell.Content);
             WindowInput.Drain();
-            Assert.True(Named<Button>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no Link");
+            Assert.True(Named<ToggleSwitch>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no terminal switch");
             // Elsewhere the line's row is hidden before it is ever laid out, so it holds no line at all.
             Assert.Equal(OperatingSystem.IsMacOS(), main.GetVisualDescendants().OfType<TextBlock>().Any(line => line.Name == "CliPathLine" && line.IsEffectivelyVisible));
             Assert.StartsWith("export PATH=\"$PATH\":", settings.CliPathLine, StringComparison.Ordinal);
@@ -209,16 +209,22 @@ public sealed class TerminalLinkJourneyTests
 
             Chord(main, PhysicalKey.Digit4);
             Assert.IsType<SettingsViewModel>(shell.Content);
-            Assert.StartsWith("Link this app's keypaste at", Named<TextBlock>(main, "CliLinkLine").Text, StringComparison.Ordinal);
-            Assert.Contains("Link the keypaste command", AutomationNames(main));
+            // A30: the row names the path the switch links, and the switch is off until it is linked.
+            Assert.Equal(link.LinkPath, Named<TextBlock>(main, "CliLinkPath").Text);
+            var terminal = Named<ToggleSwitch>(main, "LinkCli");
+            Assert.False(terminal.IsChecked);
+            Assert.Contains("Use keypaste from the terminal", AutomationNames(main));
 
-            Press(main, Named<Button>(main, "LinkCli"));
-            await Until(
-                () => Named<TextBlock>(main, "CliLinkLine").Text?.StartsWith("A terminal runs this app's keypaste", StringComparison.Ordinal) == true,
-                () => Named<TextBlock>(main, "CliLinkLine").Text ?? string.Empty);
+            Press(main, terminal);
+            await Until(() => terminal.IsChecked == true, () => link.Links.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             Assert.Equal(1, link.Links);
-            Assert.DoesNotContain("Link the keypaste command", AutomationNames(main));
+            Assert.Equal(link.LinkPath, Named<TextBlock>(main, "CliLinkPath").Text);
+
+            // Turned off, the switch takes the link away again.
+            Press(main, terminal);
+            await Until(() => terminal.IsChecked == false, () => link.Unlinks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(1, link.Unlinks);
 
             Chord(main, PhysicalKey.L);
             await Until(() => root.Content is UnlockView);

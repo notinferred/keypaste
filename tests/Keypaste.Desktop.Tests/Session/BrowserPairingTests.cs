@@ -8,6 +8,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -223,8 +224,10 @@ public sealed partial class BrowserPairingTests
         Assert.True(card.IsEffectivelyVisible);
 
         var said = card.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text ?? string.Empty).ToList();
+        // A33: each row names its browser; the pairing's own name is in the row's tip and its buttons' names.
         Assert.Contains("Paired browsers", said);
-        Assert.Contains("work laptop", said);
+        Assert.Contains("Chrome", said);
+        Assert.Contains(card.GetVisualDescendants().OfType<FieldRow>(), row => ToolTip.GetTip(row) is string tip && tip.StartsWith("work laptop", StringComparison.Ordinal));
         Assert.DoesNotContain("Fills without asking", said);
         Assert.DoesNotContain(Keypaste.Desktop.Resources.Strings.PairInTheExtension, said);
         Assert.DoesNotContain(said, text => Retired().IsMatch(text));

@@ -17,9 +17,9 @@ namespace Keypaste.Desktop.Tests.Views.Settings;
 
 /// <summary>
 /// Settings › About keeps every row's label whole with an update ready, both with Install updates automatically free and
-/// held off by Check for updates automatically being off; the reason it is held off gets a row of its own.
+/// held off by Check for updates automatically being off; the reason it is held off is that row's value, as A31 draws it.
 /// </summary>
-/// <remarks>The mutation it must fail: a value in a switch's row, which narrows its label to the label column and cuts it.</remarks>
+/// <remarks>The mutation it must fail: a label column narrower than the design's 220, which cuts Install updates automatically.</remarks>
 [Trait("Level", "UI")]
 public sealed class UpdateSettingsLayoutTests
 {
@@ -57,7 +57,7 @@ public sealed class UpdateSettingsLayoutTests
     });
 
     private static bool HeldOffShows(Window window) =>
-        window.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "InstallUpdatesNeedsChecks").FindLogicalAncestorOfType<FieldRow>()!.IsVisible;
+        window.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "InstallUpdatesNeedsChecks").IsEffectivelyVisible;
 
     private static List<string> CutLabels(Window window) =>
         [.. window.GetVisualDescendants().OfType<FieldRow>()

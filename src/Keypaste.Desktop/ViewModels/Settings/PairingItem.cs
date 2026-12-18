@@ -18,8 +18,8 @@ internal sealed partial class PairingItem(string name, BrowserIdentity browser, 
     /// <summary>The build that paired, with its extension ID.</summary>
     internal string Identity { get; } = browser.Described;
 
-    /// <summary>The build, and what the summary leaves out of its version so the last use stays whole: shown on pointing at the row.</summary>
-    internal string Tip { get; } = note.Length == 0 ? browser.Described : $"{browser.Described}\n{note}";
+    /// <summary>The pairing's name, the build, and what the row leaves out of its version so the last use stays whole: shown on pointing at the row.</summary>
+    internal string Tip { get; } = note.Length == 0 ? $"{name}\n{browser.Described}" : $"{name}\n{browser.Described}\n{note}";
 
     /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · last used 2026-11-17 14:02.</summary>
     internal string Summary { get; } = extension.Length == 0 ? $"{browser.Browser} · {used}" : $"{browser.Browser} · {extension} · {used}";

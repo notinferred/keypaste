@@ -186,12 +186,17 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The one line under the open section's name: whose it is, or what it holds.</summary>
     internal string SectionSubheading =>
         Section == SettingsSectionChoice.General ? Strings.KeypasteOnThisComputer
-        : Section == SettingsSectionChoice.ThisVault ? Strings.KeePassFile
+        : Section == SettingsSectionChoice.ThisVault ? ThisVaultLine
         : Section == SettingsSectionChoice.LockingAndPrivacy ? Strings.ForEveryVaultOnThisComputer
         : Section == SettingsSectionChoice.Browser ? Strings.BrowsersThatCanFillLoginsFromThisVault
         : Section == SettingsSectionChoice.Account ? Account?.Email is { Length: > 0 } email && Account.IsSignedIn ? email : Strings.YourAccountMakesShareLinks
         : Section == SettingsSectionChoice.About ? UseText.Version(CoreInfo.Version)
         : string.Empty;
+
+    /// <summary>This vault's line: how many items the vault holds, and that it is a KeePass file, "341 items · KeePass file".</summary>
+    private string ThisVaultLine => _session.Unlocked is { } vault
+        ? string.Format(CultureInfo.CurrentCulture, Strings.ItemCount, vault.ReadEntries().Count) + " · " + Strings.KeePassFile
+        : Strings.KeePassFile;
 
     /// <summary>The vault This vault shows, by its file's name.</summary>
     internal string VaultName => _session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : Strings.ThisVault;

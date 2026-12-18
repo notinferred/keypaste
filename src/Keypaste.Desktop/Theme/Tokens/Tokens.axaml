@@ -261,6 +261,7 @@
   <x:Double x:Key="KpRowButtonHeight">26</x:Double>
   <x:Double x:Key="KpSheetScrollHeight">420</x:Double>
   <Thickness x:Key="KpTableFormPad">14,14,14,12</Thickness>
+  <x:Double x:Key="KpFormFieldsGap">14</x:Double>
   <!-- A quiet choice in a boxed table: 28 high, its words 8 in, its chevron 12. -->
   <x:Double x:Key="KpQuietSelectHeight">28</x:Double>
   <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>

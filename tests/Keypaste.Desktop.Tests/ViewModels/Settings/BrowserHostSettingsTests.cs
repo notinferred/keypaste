@@ -229,11 +229,11 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
 
         var names = hosts.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)
             .Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()).ToList();
-        Assert.Equal(["Browsers", "Turn on for Chrome"], names);
+        Assert.Equal(["Browsers on this computer", "Turn on for Chrome"], names);
 
         var said = hosts.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible)
             .Select(block => (block.Text ?? string.Empty).Replace(_browsers.Root, string.Empty, StringComparison.Ordinal)).ToList();
-        Assert.Contains("Browsers", said);
+        Assert.Contains("Browsers on this computer", said);
         Assert.DoesNotContain(said, text => Retired().IsMatch(text));
 
         window.Close();

@@ -179,7 +179,11 @@ public sealed class CrashReportScreensTests : IDisposable
 
         var row = Assert.Single(Diagnostics().Reports);
 
-        Assert.Equal($"Crash on {_clock.GetUtcNow():yyyy-MM-dd} · InvalidOperationException", row.Title);
+        // A35: the row is named by its day as the person's culture writes it, its value the exception's type.
+        var day = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime).ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        Assert.Equal($"Crash on {day}", row.Named);
+        Assert.Equal("InvalidOperationException", row.Kind);
+        Assert.Equal($"Crash on {day} · InvalidOperationException", row.Title);
         Assert.False(row.IsViewing);
         row.ViewCommand.Press();
         Assert.True(row.IsViewing);
@@ -187,6 +191,7 @@ public sealed class CrashReportScreensTests : IDisposable
         Assert.False(row.IsViewing);
         row.AskDeleteCommand.Press();
         Assert.Equal("Delete this report? It won't be sent.", row.Shown);
+        Assert.Equal(row.Shown, row.Named);
     }
 
     [Fact]

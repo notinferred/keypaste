@@ -370,6 +370,17 @@
     <Setter Property="ItemSpacing" Value="{DynamicResource KpFormSpacing}" />
     <Setter Property="LineSpacing" Value="{DynamicResource KpFormSpacing}" />
   </Style>
+  <!-- A form's fields 14 apart, each its label over its input 6 apart, and the line that says a change is under way. -->
+  <Style Selector="StackPanel.form-fields">
+    <Setter Property="Spacing" Value="{DynamicResource KpFormFieldsGap}" />
+  </Style>
+  <Style Selector="StackPanel.field-stack">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="StackPanel.busy-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
   <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
   <Style Selector="ScrollViewer.sheet-scroll">
     <Setter Property="MaxHeight" Value="{DynamicResource KpSheetScrollHeight}" />
