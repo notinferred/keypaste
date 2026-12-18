@@ -285,6 +285,10 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A row's value at the meta size, as its label. -->
+  <Style Selector="Grid.filter-row > TextBox, Grid.filter-row > ComboBox">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+  </Style>
   <Style Selector="Grid.filter-row > ToggleSwitch">
     <Setter Property="OnContent" Value="{x:Null}" />
     <Setter Property="OffContent" Value="{x:Null}" />

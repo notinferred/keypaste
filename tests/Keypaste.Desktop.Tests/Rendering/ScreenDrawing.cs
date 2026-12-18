@@ -3537,7 +3537,7 @@ internal static partial class ScreenDrawing
             // Its words beside it, which the visual diff compares with the drawing's where a stroke can't tell them apart.
             if (!sheet)
             {
-                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Runs(window));
+                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Lines(window));
             }
         }
 

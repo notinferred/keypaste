@@ -1,4 +1,7 @@
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -23,7 +26,71 @@ public sealed class ShownTextTests
         var runs = ShownText.Runs(shell.Window);
 
         Assert.Contains("API_TOKEN", runs);
+
+        // The file gives each run its font size in pixels, after a tab, for the gate to compare with the drawing's.
+        Assert.Matches(@"^API_TOKEN\t\d+(\.\d+)?$", ShownText.Lines(shell.Window).First(line => line.StartsWith("API_TOKEN\t", StringComparison.Ordinal)));
         Assert.Contains(runs, run => run.Length > 0 && run.All(character => character == '•'));
         Assert.DoesNotContain(runs, run => RenderedShell.Secrets.Where(secret => secret != RenderedShell.PlainFieldValue).Any(secret => run.Contains(secret, StringComparison.Ordinal)));
+    });
+
+    /// <summary>A value revealed on screen is drawn in the clear, yet the frame's text keeps no character of it.</summary>
+    [Fact]
+    public Task A_revealed_values_frame_keeps_none_of_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-text-revealed-");
+        var (cell, value) = shell.Open("field");
+        cell.BeginReveal();
+        RenderedShell.Drain();
+        Assert.True(cell.IsRevealed);
+
+        var runs = ShownText.Runs(shell.Window);
+
+        Assert.DoesNotContain(runs, run => run.Contains(value, StringComparison.Ordinal));
+        Assert.DoesNotContain(runs, run => RenderedShell.Secrets.Where(secret => secret != RenderedShell.PlainFieldValue).Any(secret => run.Contains(secret, StringComparison.Ordinal)));
+        cell.EndReveal();
+    });
+
+    /// <summary>A secret being edited shows what is typed while it holds the caret; the frame's text holds neither the stored value nor the typed one.</summary>
+    [Fact]
+    public Task An_edited_secrets_frame_keeps_neither_the_stored_nor_the_typed_value() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-text-editing-");
+        var editor = shell.OpenEditor("ReplacementPassword");
+        editor.Sink!.Clear();
+        WindowInput.Type(shell.Window, "typed-9f3c");
+        RenderedShell.Drain();
+        Assert.True(editor.ShowsValue, "the editor hides what is typed, so the case reads nothing");
+
+        var runs = ShownText.Runs(shell.Window);
+
+        Assert.DoesNotContain(runs, run => run.Contains("typed-9f3c", StringComparison.Ordinal));
+        Assert.DoesNotContain(runs, run => run.Contains(RenderedShell.Current, StringComparison.Ordinal));
+    });
+
+    /// <summary>Details' generated passwords, one of them revealed: the frame's text names the table and keeps none of them.</summary>
+    [Fact]
+    public Task A_frame_of_generated_passwords_keeps_none_of_them() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-text-generated-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        var detail = entries.Detail!;
+        detail.GeneratePasswordCommand.Execute(null);
+        var generated = detail.NewPasswordGenerator!.Reveal()!;
+        detail.NewPasswordGenerator!.UseCommand.Press();
+        detail.KeepCommand.Press();
+        RenderedShell.Drain();
+        Assert.Single(detail.GeneratedPasswords);
+        var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is GeneratedPasswordRow);
+        cell.BeginReveal();
+        RenderedShell.Drain();
+        Assert.True(cell.IsRevealed);
+
+        var runs = ShownText.Runs(shell.Window);
+
+        Assert.Contains(runs, run => run.StartsWith("Generated ", StringComparison.Ordinal));
+        Assert.DoesNotContain(runs, run => run.Contains(generated, StringComparison.Ordinal));
+        cell.EndReveal();
     });
 }

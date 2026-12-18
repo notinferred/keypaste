@@ -7,23 +7,30 @@ using Keypaste.Desktop.Controls;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// The text a drawn frame shows, one run a line, in the order of the visual tree, for <c>scripts/visual-diff.py</c> to compare word by
-/// word with the runs its drawing writes: what pixels can't tell from a heavier stroke, such as a changed digit, the words can.
-/// A hidden value is its dots, never its characters.
+/// The text a drawn frame shows, one run a line with its font size, in the order of the visual tree, for <c>scripts/visual-diff.py</c>
+/// to compare word by word and size by size with the runs its drawing writes: what pixels can't tell from a heavier stroke, such as a
+/// changed digit or a label one size off, the words and sizes can. A hidden value is its dots, never its characters.
 /// </summary>
 internal static class ShownText
 {
     /// <summary>Every run of text the window paints inside its frame, its masked values as the dots it draws.</summary>
     /// <param name="window">The drawn window.</param>
     /// <returns>The runs, each trimmed and none empty.</returns>
-    internal static IReadOnlyList<string> Runs(TopLevel window)
+    internal static IReadOnlyList<string> Runs(TopLevel window) => [.. Sized(window).Select(run => run.Text)];
+
+    /// <summary>The frame's text file: each run, a tab and its font size in pixels.</summary>
+    /// <param name="window">The drawn window.</param>
+    internal static IEnumerable<string> Lines(TopLevel window) =>
+        Sized(window).Select(run => run.Text + "\t" + run.Size.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+
+    private static List<(string Text, double Size)> Sized(TopLevel window)
     {
-        var runs = new List<string>();
+        var runs = new List<(string Text, double Size)>();
         Collect(window, window, runs);
         return runs;
     }
 
-    private static void Collect(Visual visual, TopLevel window, List<string> runs)
+    private static void Collect(Visual visual, TopLevel window, List<(string Text, double Size)> runs)
     {
         if (!visual.IsVisible || visual.Opacity <= 0 || visual is Control { Bounds: { Width: <= 0 } or { Height: <= 0 } } || Clipped(visual, window))
         {
@@ -33,7 +40,7 @@ internal static class ShownText
         // A line built of runs, as a search's marks split it, is each run as it paints it, as a drawing writes each span apart.
         if (visual is TextBlock { Text: null, Inlines: { Count: > 0 } inlines })
         {
-            runs.AddRange(inlines.OfType<Avalonia.Controls.Documents.Run>().Select(inline => inline.Text?.Trim()).OfType<string>().Where(text => text.Length > 0));
+            runs.AddRange(inlines.OfType<Avalonia.Controls.Documents.Run>().Where(inline => inline.Text?.Trim() is { Length: > 0 }).Select(inline => (inline.Text!.Trim(), inline.FontSize)));
         }
 
         var run = visual switch
@@ -50,7 +57,8 @@ internal static class ShownText
 
         if (run?.Trim() is { Length: > 0 } shown)
         {
-            runs.Add(shown);
+            // The font size every text control takes, a value's own included, as the one inherited property they share.
+            runs.Add((shown, visual.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty)));
         }
 
         // A masked field draws its dots itself; nothing inside it is read.
