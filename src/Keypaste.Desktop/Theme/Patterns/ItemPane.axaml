@@ -112,6 +112,7 @@
   </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
   <Style Selector="Button.add-field">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
     <Setter Property="Background" Value="Transparent" />
@@ -208,6 +209,7 @@
   <!-- An item's tags in a row, 6 apart, wrapping. -->
   <Style Selector="ItemsControl.tags">
     <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
         <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource KpTagSpacing}" LineSpacing="{DynamicResource KpTagSpacing}" />

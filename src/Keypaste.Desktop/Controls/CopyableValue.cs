@@ -99,6 +99,10 @@ internal sealed class CopyableValue : FieldCell
     // The value cell's padding and edge on both sides (Groups.axaml, FieldCell).
     private const double _valueInset = 18;
 
+    // The spacing between the slot's columns: 4 between icons, and 1 between buttons with words, which the hidden one of Reveal and Open doubles to the design's 2.
+    private const double _iconsSpacing = 4;
+    private const double _wordsSpacing = 1;
+
     // The space before a key hint, as its stack and the slot's columns lay it.
     private const double _hintGap = 6;
 
@@ -115,7 +119,7 @@ internal sealed class CopyableValue : FieldCell
         Actions = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("24,24"),
-            ColumnSpacing = 4,
+            ColumnSpacing = _iconsSpacing,
             Children = { _reveal, _open, _copy, _editHint },
         };
         Grid.SetColumn(_editHint, 3);
@@ -401,8 +405,10 @@ internal sealed class CopyableValue : FieldCell
             button.Classes.Set("hover-button", words);
         }
 
-        // Words lay Reveal, Open and Copy side by side; icons share the slot's first place, as only one of the eye and open shows.
+        // Words lay Reveal, Open and Copy side by side, the design's 2 apart, which is the hidden one of Reveal and Open's column and two
+        // spacings of 1; icons share the slot's first place, as only one of the eye and open shows.
         ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto,Auto" : "24,24,0");
+        ((Grid)Actions!).ColumnSpacing = words ? _wordsSpacing : _iconsSpacing;
         Grid.SetColumn(_open, words ? 1 : 0);
         Grid.SetColumn(_copy, words ? 2 : 1);
     }

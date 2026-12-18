@@ -1220,7 +1220,9 @@
                     <Border Classes="group boxed details" x:Name="DetailsRows">
                       <ctl:GroupedRows>
                     <ctl:FieldRow x:Name="LocationRow" Classes="item-field" Label="{x:Static res:Strings.Location}" IsVisible="{Binding HasLocationLine}">
-                      <TextBlock x:Name="LocationText" Classes="value" Text="{Binding LocationLine}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock x:Name="LocationText" Classes="value" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding LocationLead}" /><Run Classes.mono="{Binding IsProjectItem}" Text="{Binding LocationName}" />
+                      </TextBlock>
                     </ctl:FieldRow>
 
                     <!-- Agents: who received this entry, when last and how often, never a value, after the agent mark. -->

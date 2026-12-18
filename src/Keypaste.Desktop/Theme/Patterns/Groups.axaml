@@ -59,7 +59,6 @@
           <DockPanel Name="LabelLine" HorizontalAlignment="Left">
             <Border Name="AgentMark" Classes="agent-mark" DockPanel.Dock="Right" IsVisible="False" />
             <TextBlock Name="Label"
-                       Classes="label"
                        Text="{TemplateBinding Label}"
                        TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
@@ -279,6 +278,15 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
+  <!-- The button's ground is the control fill whatever its ghost look says, a step up while pointed at. -->
+  <Style Selector="Button.hover-button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.hover-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
@@ -313,6 +321,7 @@
        symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingValue}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />

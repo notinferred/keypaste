@@ -15,7 +15,8 @@ internal static class LabelledFields
     internal static IEnumerable<string> Problems(TopLevel window)
     {
         var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
-        var labels = shown.OfType<TextBlock>().Where(text => text.Classes.Contains("label") && !string.IsNullOrEmpty(text.Text)).ToList();
+        // A form's label, or a field row's own, which takes the row's body size rather than the label class's.
+        var labels = shown.OfType<TextBlock>().Where(text => (text.Classes.Contains("label") || text is { Name: "Label", TemplatedParent: FieldRow }) && !string.IsNullOrEmpty(text.Text)).ToList();
 
         foreach (var field in shown.Where(AsksForAValue))
         {

@@ -421,7 +421,8 @@ internal static partial class ScreenDrawing
                 var open = row == openRow;
                 var title = Title(row);
                 var kind = KindOf(row.Icon);
-                var groupPath = open ? itemFolder : string.Empty;
+                // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
+                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : string.Empty;
                 order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : row.Sub));
 
                 if (kind == EntryKind.Project)
@@ -572,7 +573,7 @@ internal static partial class ScreenDrawing
     private static readonly HashSet<string> _emptyRows = new(StringComparer.Ordinal)
     {
         Keypaste.Desktop.Resources.Strings.UsernameOrEmail, Keypaste.Desktop.Resources.Strings.TypeOrGenerateOne,
-        Keypaste.Desktop.Resources.Strings.ExampleWebAddress, Keypaste.Desktop.Resources.Strings.AddANote,
+        Keypaste.Desktop.Resources.Strings.WebAddressStart, Keypaste.Desktop.Resources.Strings.AddANote,
     };
 
     private static string VariableName(string title) => title.Trim('.').Replace('.', '_').Replace('-', '_').ToUpperInvariant() + "_TOKEN";

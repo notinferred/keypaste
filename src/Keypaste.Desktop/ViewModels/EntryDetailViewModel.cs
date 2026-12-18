@@ -354,7 +354,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine))]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     /// <summary>
@@ -1087,7 +1087,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => EntryKinds.Label(Kind);
@@ -1110,9 +1110,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         : KindLabel;
 
     /// <summary>Details' Location: the project a project's variables are in, or the folder an item is in; empty at the vault's top.</summary>
-    internal string LocationLine => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? $"{Strings.Projects} › {EntryNameSanitizer.Sanitize(project).Text}"
-        : Location.Length > 0 ? $"{Strings.Folders} › {Location}"
-        : string.Empty;
+    internal string LocationLine => LocationName.Length > 0 ? LocationLead + LocationName : string.Empty;
+
+    /// <summary>Location's start, "Projects › " or "Folders › ".</summary>
+    internal string LocationLead => $"{(IsProjectItem ? Strings.Projects : Strings.Folders)} › ";
+
+    /// <summary>Location's place: the project's name, a machine name in the monospace, or the folder's path.</summary>
+    internal string LocationName => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text : Location;
 
     internal bool HasLocationLine => LocationLine.Length > 0;
 
@@ -1601,6 +1605,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OnPropertyChanged(nameof(Location));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(LocationLine));
+        OnPropertyChanged(nameof(LocationName));
         OnPropertyChanged(nameof(HasLocationLine));
         OnPropertyChanged(nameof(HasReference));
     }
