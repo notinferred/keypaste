@@ -191,7 +191,6 @@
   <data name="KeyFile" xml:space="preserve"><value>Key file</value></data>
   <data name="KeypasteHelp" xml:space="preserve"><value>keypaste help</value></data>
   <data name="KeypasteHome" xml:space="preserve"><value>keypaste home</value></data>
-  <data name="KeypasteInATerminal" xml:space="preserve"><value>keypaste in a terminal</value></data>
   <data name="KeypasteOpensOnlyWebAddressesStartingHttpX58cb44" xml:space="preserve"><value>keypaste opens only URLs starting http or https, so this one is text. Copy it to use it.</value></data>
   <data name="KeypasteWasAskedToOpenThisFileX50ed11" xml:space="preserve"><value>keypaste was asked to open this file. Nothing changes unless you say so.</value></data>
   <data name="KeysLeftInNotes" xml:space="preserve"><value>Keys left in notes</value></data>
@@ -519,7 +518,6 @@
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
   <data name="LearnMoreAboutRecommendations" xml:space="preserve"><value>Learn more about findings</value></data>
-  <data name="Browsers" xml:space="preserve"><value>Browsers</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
   <data name="SetValue" xml:space="preserve"><value>Set value</value></data>
@@ -558,7 +556,6 @@
   <data name="ExampleItemTitle" xml:space="preserve"><value>github</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
   <data name="DefaultVault" xml:space="preserve"><value>Default vault</value></data>
-  <data name="AgentsAndTheCliUseItWhenNoVaultIsNamed" xml:space="preserve"><value>Agents and the CLI use it when no vault is named.</value></data>
   <data name="Show" xml:space="preserve"><value>Show</value></data>
   <data name="AToolAlreadyRunningKeepsItsVault" xml:space="preserve"><value>An AI tool that is already running keeps its vault until it restarts</value></data>
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
@@ -572,7 +569,6 @@
   <data name="ForgetsWhichVaultsOpenedHereNotTheVaults" xml:space="preserve"><value>Forgets which vaults opened here, not the vaults</value></data>
   <data name="NoCopiesYet" xml:space="preserve"><value>No copies yet</value></data>
   <data name="KeepACopyOnAnotherDisk" xml:space="preserve"><value>Keep a copy on another disk</value></data>
-  <data name="LearnMoreAboutBackups" xml:space="preserve"><value>Learn more about backups</value></data>
   <data name="BrowserFillIsNotAvailableHere" xml:space="preserve"><value>Browser fill isn&apos;t available, because nothing answers browsers for this vault.</value></data>
   <data name="UnpairValue" xml:space="preserve"><value>Unpair {0}?</value></data>
   <data name="UnpairEllipsis" xml:space="preserve"><value>Unpair…</value></data>
@@ -894,7 +890,6 @@
   <data name="ANewerKeypasteValueIsReadyInstead" xml:space="preserve"><value>A newer keypaste, {0}, came out and is ready instead.</value></data>
   <data name="InstallUpdatesNeedsChecks" xml:space="preserve"><value>Needs Check for updates automatically.</value></data>
   <data name="ItInstallsWhenYouChooseUpdateNow" xml:space="preserve"><value>It installs when you choose Update now.</value></data>
-  <data name="CheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="CheckForUpdatesNow" xml:space="preserve"><value>Check for updates now</value></data>
   <data name="UpdateToValue" xml:space="preserve"><value>Update to {0}</value></data>
   <data name="KeypasteVersionValue" xml:space="preserve"><value>keypaste {0}</value></data>
@@ -1393,9 +1388,6 @@
   <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>
   <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
   <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>
-  <data name="ReduceMotion" xml:space="preserve"><value>Reduce motion</value></data>
-  <data name="FollowsYourSystem" xml:space="preserve"><value>Follows your system</value></data>
-  <data name="AccessibilityFollowsSystem" xml:space="preserve"><value>Motion follows your computer's accessibility settings.</value></data>
   <data name="MoveToEllipsis" xml:space="preserve"><value>Move to…</value></data>
   <data name="BackToFields" xml:space="preserve"><value>Back to fields</value></data>
   <data name="RestoringKeepsThisVersionToo" xml:space="preserve"><value>Restoring keeps this version too</value></data>
