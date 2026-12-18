@@ -15,12 +15,14 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// Checks each drawn state the seeder shows where no drawing exists: at twice the pixels, at the 1100 and 860 breakpoints, at 200%
 /// interface zoom and right to left, nothing is cut off, overprinted or unlabelled (<see cref="ReachableControls"/>,
 /// <see cref="LabelledFields"/>); and from the keyboard alone, Tab reaches each control in turn, each one it reaches is on show,
-/// draws its focus and has a name a screen reader says. It runs only when KEYPASTE_STATES names the list of drawn states, and
-/// writes <c>checks.md</c>, one line per finding, into KEYPASTE_STATES_OUT:
-/// <code>
-/// KEYPASTE_STATES_OUT=/tmp/states KEYPASTE_STATES=&lt;states.json&gt; bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.StateChecks
-/// </code>
+/// draws its focus and has a name a screen reader says.
 /// </summary>
+/// <remarks>
+/// It draws the states in <c>drawn-states.json</c> beside this file, the drawings with public sample names, or the list KEYPASTE_STATES
+/// names. A finding fails the run for a state whose drawing page the list names as <c>finished</c>; for the rest it is a warning, so an
+/// area's findings are listed until it is rebuilt. With KEYPASTE_STATES_OUT set it also writes every finding to <c>checks.md</c> there.
+/// The copy is refreshed from design/states.json's entries for states/main-window.html when that page changes.
+/// </remarks>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
 public sealed class StateChecks
@@ -34,13 +36,12 @@ public sealed class StateChecks
     [Fact]
     public Task The_drawn_states_hold_at_every_size_and_from_the_keyboard() => HeadlessSession.On(() =>
     {
-        var list = Environment.GetEnvironmentVariable("KEYPASTE_STATES");
+        var list = Environment.GetEnvironmentVariable("KEYPASTE_STATES") is { Length: > 0 } named ? named : Committed();
         var root = Environment.GetEnvironmentVariable("KEYPASTE_STATES_OUT");
-        Assert.SkipWhen(string.IsNullOrEmpty(list) || string.IsNullOrEmpty(root), "KEYPASTE_STATES or KEYPASTE_STATES_OUT is not set");
-        var output = Directory.CreateDirectory(root!).FullName;
         var scratch = Directory.CreateTempSubdirectory("keypaste-state-checks-").FullName;
         PlatformTheme.Set(PlatformThemeVariant.Dark);
         StringBuilder report = new("# Drawn states: sizes, zoom, direction and keyboard\n\n");
+        List<string> findings = [];
 
         try
         {
@@ -56,8 +57,9 @@ public sealed class StateChecks
 
                 try
                 {
-                    ScreenDrawing.DrawSeededStates(list!, scratch, width, scaling);
+                    ScreenDrawing.DrawSeededStates(list, scratch, width, scaling);
                     Section(report, name, ScreenDrawing.CutOff);
+                    findings.AddRange(ScreenDrawing.CutOff.Select(line => $"{name}: {line}"));
                 }
                 finally
                 {
@@ -67,8 +69,9 @@ public sealed class StateChecks
 
             InterfaceZoom.Set(100);
             List<string> keyboard = [];
-            ScreenDrawing.DrawSeededStates(list!, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}")));
+            ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}")));
             Section(report, "keyboard", keyboard);
+            findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
         }
         finally
         {
@@ -76,8 +79,41 @@ public sealed class StateChecks
             Directory.Delete(scratch, recursive: true);
         }
 
-        File.WriteAllText(Path.Combine(output, "checks.md"), report.ToString());
+        if (root is { Length: > 0 })
+        {
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(root).FullName, "checks.md"), report.ToString());
+        }
+
+        var finished = Finished(list);
+        var failing = findings.Where(line => finished.Any(id => line.Contains($" {id}: ", StringComparison.Ordinal) || line.StartsWith(id + ": ", StringComparison.Ordinal) || line.Contains($": {id}: ", StringComparison.Ordinal))).ToList();
+
+        foreach (var line in findings.Except(failing).Distinct())
+        {
+            TestContext.Current.AddWarning(line);
+        }
+
+        Assert.True(failing.Count == 0, "findings in finished areas:\n" + string.Join('\n', failing.Distinct()));
     });
+
+    // The states of the pages the list names as finished.
+    private static List<string> Finished(string list)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(list));
+        var pages = document.RootElement.TryGetProperty("finished", out var named) ? named.EnumerateArray().Select(page => page.GetString()!).ToHashSet(StringComparer.Ordinal) : [];
+        return [.. DrawnSample.Read(list).Where(state => pages.Contains(state.File)).Select(state => state.Id)];
+    }
+
+    private static string Committed()
+    {
+        var directory = AppContext.BaseDirectory;
+
+        while (!File.Exists(Path.Combine(directory, "keypaste.app.slnx")))
+        {
+            directory = Path.GetDirectoryName(directory.TrimEnd(Path.DirectorySeparatorChar)) ?? throw new InvalidOperationException("keypaste.app.slnx not found above the tests");
+        }
+
+        return Path.Combine(directory, "tests", "Keypaste.Desktop.Tests", "Rendering", "drawn-states.json");
+    }
 
     private static void Section(StringBuilder report, string name, List<string> lines)
     {
