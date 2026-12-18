@@ -67,7 +67,7 @@
               ToolTip.Tip="{x:Static res:Strings.ShowTheMenu}"
               AutomationProperties.Name="{x:Static res:Strings.Menu}"
               WindowDecorationProperties.ElementRole="User">
-        <ctl:KpIcon Icon="menu" Size="16" />
+        <ctl:KpIcon Icon="menu" />
       </Button>
     </Panel>
   </Panel>

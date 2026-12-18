@@ -16,8 +16,8 @@ public sealed partial class ThemeLiteralsTests
 {
     private const string _baseline = "theme-literals-baseline.txt";
 
-    /// <summary>A view's attribute that sets a colour, a font, a size or spacing to a literal rather than a theme resource or binding.</summary>
-    [GeneratedRegex(@"\s(Foreground|Background|BorderBrush|Fill|Stroke|FontSize|FontWeight|FontFamily|LetterSpacing|LineHeight|Padding|Margin|CornerRadius|Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Spacing|RowSpacing|ColumnSpacing|BoxShadow)=""(?!\{)(?!Transparent"")(?!0"")(?!0,0,0,0"")([^""]*)""")]
+    /// <summary>A view's attribute that sets a colour, a font, a size (an icon's too), spacing, a line or opacity to a literal rather than a theme resource or binding.</summary>
+    [GeneratedRegex(@"\s(Foreground|Background|BorderBrush|Fill|Stroke|FontSize|FontWeight|FontFamily|LetterSpacing|LineHeight|Padding|Margin|CornerRadius|Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Spacing|RowSpacing|ColumnSpacing|ItemSpacing|LineSpacing|BoxShadow|BorderThickness|Opacity|StrokeThickness|Size)=""(?!\{)(?!Transparent"")(?!0"")(?!0,0,0,0"")([^""]*)""")]
     private static partial Regex Literal();
 
     [Fact]

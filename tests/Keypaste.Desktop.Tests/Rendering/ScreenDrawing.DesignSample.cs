@@ -197,10 +197,21 @@ internal static partial class ScreenDrawing
                     Session = serving.Session,
                 },
                 stop.Token).AsTask()));
+
+            // The first is the one asked now, so the rest come only once it waits.
+            if (i == 0)
+            {
+                AskedNow(authority, asked);
+            }
         }
 
-        // The session asks the person on the window's thread, so it runs while the requests come in. The gate asks one request at a
-        // time and the rest wait their turn in the line, which Agents' count doesn't include yet.
+        return stop;
+    }
+
+    // The session asks the person on the window's thread, so it runs while the request comes in. The gate asks one request at a time
+    // and the rest wait their turn in the line, which Agents' count doesn't include yet.
+    private static void AskedNow(AppAuthority authority, List<Task> asked)
+    {
         var until = DateTime.UtcNow.AddSeconds(10);
 
         while (authority.Activity.Waiting.Count == 0 && DateTime.UtcNow < until)
@@ -210,7 +221,6 @@ internal static partial class ScreenDrawing
         }
 
         Assert.True(authority.Activity.Waiting.Count > 0, "no agent request waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered")));
-        return stop;
     }
 
     /// <summary>The person, who answers no request while a state is drawn.</summary>

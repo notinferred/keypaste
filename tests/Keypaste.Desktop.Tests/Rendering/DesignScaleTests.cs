@@ -241,7 +241,14 @@ public sealed partial class DesignScaleTests
 
         Assert.All(
             shell.Descendants().Where(element => element.Name.LocalName == "KpIcon" && ((string?)element.Attribute("Icon"))?.Contains("{Binding Icon}", StringComparison.Ordinal) == true && !element.Ancestors().Any(ancestor => (string?)ancestor.Attribute("Name") == "Rail")),
-            icon => Assert.Equal("16", (string?)icon.Attribute("Size")));
+            icon =>
+            {
+                // The icon takes the theme's size, set by no attribute or size class of its own.
+                Assert.Null(icon.Attribute("Size"));
+                Assert.DoesNotContain(((string?)icon.Attribute("Classes") ?? string.Empty).Split(' '), name => name is "small" or "chevron");
+            });
+        var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml"));
+        Assert.Equal("16", tokens.Descendants().Single(element => (string?)element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml")) == "KpIconSize").Value);
     }
 
     [Fact]

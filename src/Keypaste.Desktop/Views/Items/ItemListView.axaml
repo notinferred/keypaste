@@ -34,7 +34,7 @@
                           AutomationProperties.Name="{x:Static res:Strings.GroupAndSortThisList}">
                     <StackPanel>
                       <TextBlock Text="{Binding OrderTitle}" />
-                      <ctl:KpIcon Icon="chevron-down" Size="12" />
+                      <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                     </StackPanel>
                     <Button.Flyout>
                       <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OrderChoices}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
@@ -49,7 +49,7 @@
                         AutomationProperties.HelpText="{Binding KindTitle}">
                   <StackPanel>
                     <TextBlock Text="{Binding KindTitle}" />
-                    <ctl:KpIcon Icon="chevron-down" Size="12" />
+                    <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                   </StackPanel>
                   <Button.Flyout>
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding KindChoices}" ItemContainerTheme="{StaticResource RadioChoiceItem}" />
@@ -62,7 +62,7 @@
               <ctl:EmptyState x:Name="ListEmpty"
                               Text="{Binding ListEmptyNote}"
                               IsVisible="{Binding ShowsListEmpty}">
-                <WrapPanel ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center">
+                <WrapPanel Classes="empty-actions">
                   <Button Classes="link"
                           Name="ClearSearch"
                           Content="{x:Static res:Strings.ClearSearch}"
@@ -95,7 +95,7 @@
                               ToolTip.Tip="{Binding FoldLabel}"
                               AutomationProperties.Name="{Binding FoldLabel}">
                         <StackPanel>
-                          <ctl:KpIcon Icon="{Binding Chevron}" Size="14" />
+                          <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" />
                           <TextBlock Classes="row-section" Text="{Binding Title}" />
                           <TextBlock Classes="size-11 muted" Text="{Binding CountText}" />
                         </StackPanel>
@@ -109,10 +109,10 @@
                               ToolTip.Tip="{Binding FoldLabel}"
                               AutomationProperties.Name="{Binding}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                          <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" Size="30" VerticalAlignment="Center" />
+                          <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="1" Classes="site-lines">
                             <StackPanel Classes="site-head">
-                              <ctl:KpIcon Icon="{Binding Chevron}" Size="14" VerticalAlignment="Center" />
+                              <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" VerticalAlignment="Center" />
                               <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                               <Border Classes="chip" VerticalAlignment="Center">
                                 <TextBlock Classes="size-11" Text="{Binding CountText}" />
@@ -130,7 +130,7 @@
                       <Grid Classes="item-row" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Background="Transparent"
                             ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Background="Transparent" VerticalAlignment="Center" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
-                          <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" Size="16" />
+                          <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                         </Panel>
                         <!-- A search's match is marked in the title and the detail. -->
                         <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

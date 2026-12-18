@@ -184,8 +184,16 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
   </ControlTheme>
 
+  <!-- An interface icon at the design's icon size; small for a hover button's or a strip's icon, chevron for a menu's ⌄. -->
   <ControlTheme x:Key="{x:Type ctl:KpIcon}" TargetType="ctl:KpIcon">
     <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Style Selector="^.small">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    </Style>
+    <Style Selector="^.chevron">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
+    </Style>
   </ControlTheme>
 
   <!-- A disclosure, such as an agent's Settings on Agents: a ghost header with a chevron, and its
