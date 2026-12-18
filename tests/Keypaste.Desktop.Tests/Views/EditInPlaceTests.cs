@@ -52,6 +52,27 @@ public sealed class EditInPlaceTests
     });
 
     /// <summary>An item with no tags shows no Tags row, as drawn (A11); the item menu's Add tag opens the row to type the first.</summary>
+    /// <summary>Add tag clicked in the item's menu leaves the tags open to type once the menu has faded and closed.</summary>
+    [Fact]
+    public Task Add_tag_clicked_in_the_item_menu_stays_open_to_type() => HeadlessSession.On(() =>
+    {
+        using var motion = new DrivenMenuMotion(reduced: false);
+        using var shell = new RenderedShell("keypaste-edit-menu-tag-");
+        var entries = OpenGithub(shell);
+
+        var (menu, drawn) = shell.OpenMenu("EntryMenu");
+        motion.Advance(MenuMotion.Entering);
+        WindowInput.Tap(drawn, Menus.Rows(menu).Single(row => row.Name == "AddTagFromPane"));
+        RenderedShell.Drain();
+        motion.Advance(MenuMotion.Leaving);
+        shell.Settle();
+
+        Assert.False(menu.IsOpen);
+        Assert.True(entries.Detail!.IsEditingTags, "the tags closed again once the menu had closed");
+        var focused = shell.Window.FocusManager?.GetFocusedElement() as Control;
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin, $"the keyboard went to {focused?.Name ?? focused?.ToString()}, not the tag box");
+    });
+
     [Fact]
     public Task An_item_with_no_tags_shows_no_Tags_row_and_Add_tag_starts_the_first() => HeadlessSession.On(() =>
     {
