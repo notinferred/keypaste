@@ -101,7 +101,14 @@ internal static partial class ScreenDrawing
             {
                 try
                 {
-                    DrawSeeded(id, sample!, output, width, scaling, check);
+                    if (SectionOf(sample) is { } section)
+                    {
+                        DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
+                    }
+                    else
+                    {
+                        DrawSeeded(id, sample!, output, width, scaling, check);
+                    }
                 }
                 catch (Exception failure) when (failure is not OutOfMemoryException)
                 {
@@ -116,6 +123,11 @@ internal static partial class ScreenDrawing
     /// <summary>Why the seeder can't show a state from its sample, or null when it can.</summary>
     private static string? Unseeded(string id, string file, DrawnSample? sample)
     {
+        if (SectionOf(sample) is not null)
+        {
+            return PlaceUnseeded(id, sample!);
+        }
+
         if (!_seededPages.Contains(file) && !_fieldPages.IsMatch(file))
         {
             return $"the seeder doesn't show {file}'s states yet";
@@ -543,11 +555,12 @@ internal static partial class ScreenDrawing
     private static void FillFromSample(string path, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
-        var rows = sample.List!.Rows!;
+        // A sectioned place's list holds its sections, not items, and it opens no item.
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null ? sample.List!.Rows! : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
-        var total = Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) ?? Count(sample.List.Count) ?? rows.Count;
+        var total = Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) ?? Count(sample.List!.Count) ?? rows.Count;
         var findings = Count(places.FirstOrDefault(place => place.Place == "Security")?.Count) ?? 0;
 
         // The open item's place, from its Details: "Projects › name" or "Folders › name".
@@ -570,7 +583,7 @@ internal static partial class ScreenDrawing
                 Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, folder.Place, out _));
             }
 
-            var openRow = OpenRow(sample);
+            var openRow = rows.Count > 0 ? OpenRow(sample) : null;
 
             foreach (var row in rows)
             {
