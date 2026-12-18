@@ -64,6 +64,25 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ARequesterThatGoesBeforeItsReply_LeavesNothingWaiting()
+    {
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The app is slow to reply, as a busy pool makes it, until the requester has given up and hung up.
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { holding.TrySetResult(); gone.Task.Wait(_wait); }, _ => { }, _clock);
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var asking = LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", giveUp.Token);
+        await holding.Task.WaitAsync(_wait, Token);
+        await giveUp.CancelAsync();
+        var (token, refusal) = await asking.WaitAsync(_wait, Token);
+        gone.SetResult();
+
+        Assert.Equal((null, string.Empty), (token, refusal));
+        await Eventually.HoldsAsync(() => _waiting.Waiting.Count == 0, _wait, "a request whose requester was told no app answered still waits");
+    }
+
+    [Fact]
     public async Task ARequestPastWhatTheAppHolds_IsRefusedWithWhy_AndAnExpiredOneReadsGone()
     {
         using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
