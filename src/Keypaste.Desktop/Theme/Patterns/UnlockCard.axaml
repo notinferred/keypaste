@@ -76,8 +76,8 @@
   <Style Selector="ProgressBar.card-time.agent">
     <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
   </Style>
-  <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; a 1.5 px corner keeps it a sharp diamond at that size. -->
-  <Style Selector="Border.agent-mark">
+  <!-- The card's agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; a 1.5 px corner keeps it a sharp diamond at that size. -->
+  <Style Selector="Border.unlock-card Border.agent-mark">
     <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
     <Setter Property="Height" Value="{DynamicResource KpAgentMarkSize}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusAgentMark}" />

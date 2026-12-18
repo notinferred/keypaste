@@ -99,7 +99,7 @@ internal static partial class ScreenDrawing
             AgentsActed(directory, session, sample, clock);
 
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
-            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0);
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => row.Name)], sample.List.Rows![0].Name);
 
             // The shell reads the agents' state on its status tick.
             clock.Advance(TimeSpan.FromSeconds(1));
@@ -154,10 +154,10 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// As many agent requests waiting for the person as Agents counts, each for an older item the list doesn't show, so they mark no
-    /// drawn row; held until the state is drawn, then withdrawn.
+    /// As many agent requests for the person as Agents counts, each for a row the drawing marks; held until the state is drawn, then
+    /// withdrawn.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count)
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first)
     {
         CancellationTokenSource stop = new();
 
@@ -169,10 +169,13 @@ internal static partial class ScreenDrawing
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
         List<Task> asked = [];
 
-        // One connection carries one exchange at a time, so each waiting request comes over its own.
-        for (var i = 1; i <= count; i++)
+        // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
+        // agent acted on, first to last, or the first row, since the one asked now marks its row as in use and puts it first under Recent.
+        var named = marked.Count > 0 ? marked : [first];
+
+        for (var i = 0; i < count; i++)
         {
-            var entry = $"site{i}.example";
+            var entry = named[i % named.Count];
             var client = Task.Run(async () =>
             {
                 var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
@@ -196,16 +199,17 @@ internal static partial class ScreenDrawing
                 stop.Token).AsTask()));
         }
 
-        // The session asks the person on the window's thread, so it runs while the requests come in.
+        // The session asks the person on the window's thread, so it runs while the requests come in. The gate asks one request at a
+        // time and the rest wait their turn in the line, which Agents' count doesn't include yet.
         var until = DateTime.UtcNow.AddSeconds(10);
 
-        while (authority.Activity.Waiting.Count < count && DateTime.UtcNow < until)
+        while (authority.Activity.Waiting.Count == 0 && DateTime.UtcNow < until)
         {
             WindowInput.Drain();
             Thread.Sleep(20);
         }
 
-        Assert.True(authority.Activity.Waiting.Count == count, $"{authority.Activity.Waiting.Count} of the agents' {count} requests waited; {string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? ((Task<CredentialReply?>)task).Result?.ToString() ?? "no reply"))}");
+        Assert.True(authority.Activity.Waiting.Count > 0, "no agent request waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered")));
         return stop;
     }
 
