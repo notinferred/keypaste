@@ -181,6 +181,31 @@ public sealed class EntryActivityTests
         Assert.Empty(Build([lately]).RecentFields(_github));
     }
 
+    /// <summary>An until-locked grant's end names the field it had given, but releases nothing, so it marks no field.</summary>
+    [Fact]
+    public void RecentFields_LeaveOutAnUntilLockedGrantsEnd()
+    {
+        var ended = Line("env/acme-api/STRIPE_KEY", 5) with { Field = "STRIPE_KEY", Method = "until-locked-ended" };
+
+        Assert.Empty(Build([ended]).RecentFields(_stripe));
+    }
+
+    /// <summary>The last change the log records names who made it: an agent by its label, a terminal, or a merge; a refused change is none.</summary>
+    [Fact]
+    public void LastChange_NamesAnAgentATerminalOrAMergeAndTheNewestWins()
+    {
+        var agent = Line("env/acme-api/STRIPE_KEY", 30, tool: AuditTools.ItemChange, label: "Claude Code");
+        var terminal = Line("env/acme-api/STRIPE_KEY", 20, tool: AuditTools.Edit);
+        var merge = Line("env/acme-api/STRIPE_KEY", 10, tool: AuditTools.Merge);
+        var refused = Line("env/acme-api/STRIPE_KEY", 5, decision: "denied", tool: AuditTools.ItemChange);
+
+        Assert.Equal(new EntryChange(_now.AddMinutes(-30), "Claude Code", EntryChangeWay.Agent), Build([agent]).LastChange(_stripe));
+        Assert.Equal(EntryChangeWay.Terminal, Build([agent, terminal]).LastChange(_stripe)!.Way);
+        Assert.Equal(new EntryChange(_now.AddMinutes(-10), null, EntryChangeWay.Merge), Build([merge, agent, terminal, refused]).LastChange(_stripe));
+        Assert.Null(Build([refused]).LastChange(_stripe));
+        Assert.Null(Build([agent]).LastChange(_github));
+    }
+
     [Fact]
     public void Access_ListsClientsNewestFirst()
     {

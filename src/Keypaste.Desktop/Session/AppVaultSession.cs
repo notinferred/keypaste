@@ -639,6 +639,20 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    // When the person last changed each item in this app's pane this run, by the item's UUID; the vault keeps no actor, so this is what says "by you".
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _personChanged = new(StringComparer.Ordinal);
+
+    /// <summary>Notes that the person just changed an item in the pane, so its Changed row can say "by you" while this run lasts.</summary>
+    /// <param name="uuid">The item's UUID as hex.</param>
+    /// <param name="at">When, or null for now.</param>
+    internal void NotePersonChanged(string uuid, DateTimeOffset? at = null) => _personChanged[uuid] = at ?? _clock.GetUtcNow();
+
+    /// <summary>Whether the person's own change in this run is the item's last, made within two seconds of <paramref name="modified"/>.</summary>
+    /// <param name="uuid">The item's UUID as hex.</param>
+    /// <param name="modified">When the item last changed.</param>
+    internal bool PersonChanged(string uuid, DateTimeOffset modified) =>
+        _personChanged.TryGetValue(uuid, out var at) && (modified - at).Duration() <= TimeSpan.FromSeconds(2);
+
     /// <summary>Borrows the open vault for one read, which keeps that copy open until it is disposed.</summary>
     /// <returns>The read, whose <see cref="VaultRead.Vault"/> is null when locked.</returns>
     /// <remarks>

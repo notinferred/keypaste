@@ -1,8 +1,10 @@
 using Keypaste.Core;
+using Keypaste.Core.Activity;
 using Keypaste.Core.Import;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -599,6 +601,30 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(FieldType.Note, added.Type);
         Assert.Equal(pasted, added.Value.HasValue ? added.Value.Compose() : added.Text);
         Assert.Equal(string.Empty, added.Name);
+    }
+
+    /// <summary>
+    /// Details' Changed names who changed the item only where that is known: no one for a change another program made, the person once they
+    /// change it in the pane, and an agent, a terminal or a merge the audit log records at that moment.
+    /// </summary>
+    [Fact]
+    public void Changed_names_who_changed_the_item_only_where_it_is_known()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+
+        Assert.DoesNotContain(",", detail.ChangedLine, StringComparison.Ordinal);
+
+        Add(detail, "API_KEY", "abc", protect: false);
+
+        Assert.EndsWith(", by you", detail.ChangedLine, StringComparison.Ordinal);
+
+        var at = context.Clock.GetUtcNow();
+        var ago = context.Clock.GetUtcNow().AddMinutes(25);
+        Assert.Equal("25 minutes ago, by Claude Code", UseText.ChangedAgo(at, ago, new EntryChange(at, "Claude Code", EntryChangeWay.Agent), byYou: true));
+        Assert.Equal("25 minutes ago, from a terminal", UseText.ChangedAgo(at, ago, new EntryChange(at, null, EntryChangeWay.Terminal), byYou: false));
+        Assert.Equal("25 minutes ago, merged from another program", UseText.ChangedAgo(at, ago, new EntryChange(at, null, EntryChangeWay.Merge), byYou: false));
+        Assert.Equal("25 minutes ago", UseText.ChangedAgo(at, ago, null, byYou: false));
     }
 
     /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>

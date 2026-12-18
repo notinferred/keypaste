@@ -201,6 +201,18 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
+            // "1 hour ago, by you": the person made the item's last change in the pane, as this run would know.
+            if (sample.Table("Changed")?.EndsWith(", by you", StringComparison.Ordinal) == true)
+            {
+                using var read = session.Read();
+                var open = OpenRow(sample);
+                var folder = sample.Table("Location")?.Split(" › ", 2) is ["Folders", var named] ? named : string.Empty;
+                foreach (var uuid in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder).Select(entry => entry.Uuid).OfType<string>())
+                {
+                    session.NotePersonChanged(uuid, _sampleNow - Ago(sample.Table("Changed")));
+                }
+            }
+
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
             // A waiting request marks the row it asks for, so requests wait only where the drawing marks a row.
             var asking = sample.List!.Rows!.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;

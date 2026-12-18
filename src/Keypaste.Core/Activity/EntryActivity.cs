@@ -59,6 +59,25 @@ public sealed record SightChange(IReadOnlyList<AgentSightChange> Agents)
     public bool IsNone => Agents.Count == 0;
 }
 
+/// <summary>Who last changed an entry outside this app's own pane, as the audit log records it: an agent, by its name, a terminal, or another program whose save was merged.</summary>
+/// <param name="At">When.</param>
+/// <param name="By">Who: an agent's name, or null for a terminal or another program.</param>
+/// <param name="Way">How the change came.</param>
+public sealed record EntryChange(DateTimeOffset At, string? By, EntryChangeWay Way);
+
+/// <summary>How an entry was changed outside this app's own pane.</summary>
+public enum EntryChangeWay
+{
+    /// <summary>An agent's request to change it, or to save a value into it, that the person allowed.</summary>
+    Agent,
+
+    /// <summary><c>keypaste</c> in a terminal.</summary>
+    Terminal,
+
+    /// <summary>Another program's save, merged with this copy's changes.</summary>
+    Merge,
+}
+
 /// <summary>Who received each entry by name and by UUID, and when the person's browser last filled it, folded from granted audit lines alone.</summary>
 /// <remarks>Never changed once <see cref="EntryActivity.Fold"/> returns it, so one fold serves every refresh until new lines are read.</remarks>
 public sealed class AuditReleases
@@ -73,6 +92,9 @@ public sealed class AuditReleases
 
     /// <summary>When an agent was last released each field of an entry it asked for one field of, by the entry's name.</summary>
     internal Dictionary<string, Dictionary<string, DateTimeOffset>> FieldsByName { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The last change to each entry the log records, by the entry's name.</summary>
+    internal Dictionary<string, EntryChange> ChangesByName { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -141,6 +163,8 @@ public sealed class EntryActivity
 
         foreach (var entry in audit)
         {
+            FoldChange(folded, entry, vaultKey);
+
             // A terminal's edit or lookup, an agent's item change, a merge and a kind change name items but release nothing, so none is a use.
             if (!entry.Granted
                 || entry.At is not { } at
@@ -182,8 +206,8 @@ public sealed class EntryActivity
                 Released(folded.ByName, Key(each), client, how, at, counted: true);
             }
 
-            // A request for one field of one entry names the field the agent was released.
-            if (named.Count == 1 && entry.Field.Length > 0)
+            // A request for one field of one entry names the field the agent was released; a grant's end releases nothing more.
+            if (named.Count == 1 && entry.Field.Length > 0 && !string.Equals(entry.Method, _untilLockedEnded, StringComparison.Ordinal))
             {
                 if (!folded.FieldsByName.TryGetValue(Key(named[0]), out var fields))
                 {
@@ -401,6 +425,49 @@ public sealed class EntryActivity
             : [];
 
         return new EntryAgentAccess(UseOf(LastRelease(released), waiting), clients, waiting);
+    }
+
+    /// <summary>The last change the log records to an entry: an agent's, a terminal's or a merge's, or null when it records none.</summary>
+    /// <param name="entry">The entry, by its name.</param>
+    /// <returns>When and by whom.</returns>
+    public EntryChange? LastChange(EntryName entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return _folded.ChangesByName.GetValueOrDefault(KeyOf(entry));
+    }
+
+    // How the log writes an until-locked grant's end, a line that names the field it had given.
+    private const string _untilLockedEnded = "until-locked-ended";
+
+    // A granted line that changed items: an agent's change or save, a terminal's edit, or a merge.
+    private static void FoldChange(AuditReleases folded, AuditEntry entry, string vaultKey)
+    {
+        if (!entry.Granted || entry.At is not { } at || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        EntryChange? change = entry.Tool switch
+        {
+            AuditTools.ItemChange or AuditTools.Save or AuditTools.Set => new EntryChange(at, entry.Label.Length > 0 ? entry.Label : entry.Client, EntryChangeWay.Agent),
+            AuditTools.Edit => new EntryChange(at, null, EntryChangeWay.Terminal),
+            AuditTools.Merge => new EntryChange(at, null, EntryChangeWay.Merge),
+            _ => null,
+        };
+
+        if (change is null)
+        {
+            return;
+        }
+
+        foreach (var each in entry.Entries.Count > 0 ? entry.Entries : entry.Entry.Length > 0 ? [entry.Entry] : [])
+        {
+            if (!folded.ChangesByName.TryGetValue(Key(each), out var known) || known.At <= at)
+            {
+                folded.ChangesByName[Key(each)] = change;
+            }
+        }
     }
 
     /// <summary>The fields of an entry an agent was released within <see cref="RecentWindow"/>, by name, as its pane marks them.</summary>

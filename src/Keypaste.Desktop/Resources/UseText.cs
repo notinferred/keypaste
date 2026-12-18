@@ -373,9 +373,27 @@ internal static class UseText
         };
     }
 
-    /// <summary>Details' Changed row: how long since the item changed, "1 hour ago, by you"; empty for none.</summary>
-    internal static string ChangedAgo(DateTimeOffset? at, DateTimeOffset now) =>
-        at is { } when ? string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, Capitalized(AgoInWords(when, now))) : string.Empty;
+    /// <summary>
+    /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
+    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone.
+    /// </summary>
+    /// <param name="at">When it changed.</param>
+    /// <param name="now">The time to measure from.</param>
+    /// <param name="logged">The change the audit log records at that moment, or null.</param>
+    /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
+    internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
+    {
+        var ago = Capitalized(AgoInWords(at, now));
+
+        return logged switch
+        {
+            { Way: EntryChangeWay.Agent, By: { Length: > 0 } agent } => string.Format(CultureInfo.CurrentCulture, Strings.ValueByValue, ago, EntryNameSanitizer.Sanitize(agent).Text),
+            { Way: EntryChangeWay.Terminal } => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromATerminal, ago),
+            { Way: EntryChangeWay.Merge } => string.Format(CultureInfo.CurrentCulture, Strings.ValueMergedFromAnotherProgram, ago),
+            _ when byYou => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, ago),
+            _ => ago,
+        };
+    }
 
     private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 

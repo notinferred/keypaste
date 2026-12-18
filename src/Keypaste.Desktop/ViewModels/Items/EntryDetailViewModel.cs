@@ -1005,7 +1005,43 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     internal partial string CreatedDay { get; private set; } = string.Empty;
 
-    /// <summary>Details' Changed: how long since the item last changed, "1 hour ago, by you".</summary>
+    // When the item changed last as the vault now says, the time its save stamped on it; null when it can't be read.
+    private DateTimeOffset? ModifiedNow()
+    {
+        using var read = _session.Read();
+
+        try
+        {
+            return read.Vault?.ReadTimes(Name)?.Modified;
+        }
+        catch (VaultException)
+        {
+            return null;
+        }
+    }
+
+    // When the item last changed, as Details' Changed row reads it.
+    private DateTimeOffset? _modified;
+
+    /// <summary>
+    /// Details' Changed: how long since the item last changed, and by whom where that is known: an agent, a terminal or a merge the audit log
+    /// records at that moment, or the person, who changed it in this pane this run; with neither, no one is named.
+    /// </summary>
+    private void ShowChanged()
+    {
+        if (_modified is not { } modified)
+        {
+            ChangedLine = string.Empty;
+            return;
+        }
+
+        var now = _session.Clock.GetUtcNow();
+        var logged = _activity?.LastChange(Name) is { } change && (change.At - modified).Duration() <= TimeSpan.FromSeconds(2) ? change : null;
+        var byYou = logged is null && _uuid is { } uuid && _session.PersonChanged(uuid, modified);
+        ChangedLine = UseText.ChangedAgo(modified, now, logged, byYou);
+    }
+
+    /// <summary>Details' Changed: how long since the item last changed, and by whom where known, "1 hour ago, by you".</summary>
     [ObservableProperty]
     internal partial string ChangedLine { get; private set; } = string.Empty;
 
@@ -1082,6 +1118,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         AgentAccess = access;
         AgentAccessSummary = UseText.Summary(access, activity.Seeing(Name, tags));
         AgentLines = UseText.Lines(access, now);
+        ShowChanged();
 
         // Of an item another shares its name with, no field is marked, as its name alone can't say which item's field an agent received.
         var recent = SharesItsName ? [] : activity.RecentFields(Name);
@@ -1759,7 +1796,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             var times = vault.ReadTimes(Name);
             Created = UseText.Dated(times?.Created, now);
             CreatedDay = UseText.Day(times?.Created);
-            ChangedLine = UseText.ChangedAgo(times?.Modified, now);
+            _modified = times?.Modified;
+            ShowChanged();
             Modified = UseText.Dated(times?.Modified, now);
             ModifiedLine = times?.Modified is { } modified ? UseText.Modified(UseText.DaysAgo(modified, now)) : string.Empty;
             Expiry = UseText.LocalMinute(times?.Expires);
@@ -1893,6 +1931,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             var result = await write.ConfigureAwait(true);
             saved = result.Outcome == WriteOutcome.Saved;
+
+            // Who changed it is known only here, as the vault records no actor: the item's Changed row says "by you" from now on.
+            if (saved && _uuid is { } uuid)
+            {
+                _session.NotePersonChanged(uuid, ModifiedNow());
+            }
+
             return result;
         }
         finally
