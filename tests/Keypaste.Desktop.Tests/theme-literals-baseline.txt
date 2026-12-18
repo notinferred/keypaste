@@ -202,7 +202,7 @@ PlaceFrame.axaml Height 1
 PlaceFrame.axaml Margin 7
 PlaceFrame.axaml Padding 1
 PlaceFrame.axaml Size 2
-PlaceFrame.axaml Spacing 2
+PlaceFrame.axaml Spacing 1
 PromptFoot.axaml Size 1
 PromptFoot.axaml Spacing 2
 PromptHead.axaml ColumnSpacing 1
@@ -253,11 +253,6 @@ Settings/AccountSignInView.axaml Size 1
 Settings/AccountSignInView.axaml Spacing 4
 Settings/DiagnosticsView.axaml Margin 2
 Settings/DiagnosticsView.axaml Padding 1
-Settings/SettingsView.axaml BorderThickness 1
-Settings/SettingsView.axaml Margin 1
-Settings/SettingsView.axaml Padding 2
-Settings/SettingsView.axaml Size 6
-Settings/SettingsView.axaml Spacing 1
 ShareDialogView.axaml ColumnSpacing 7
 ShareDialogView.axaml Margin 6
 ShareDialogView.axaml Size 8

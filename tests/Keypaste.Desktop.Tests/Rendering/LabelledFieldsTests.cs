@@ -34,7 +34,7 @@ public sealed class LabelledFieldsTests
     });
 
     [Fact]
-    public Task A_label_in_its_row_that_labels_another_field_does_not_label_it() => HeadlessSession.On(() =>
+    public Task A_label_in_its_row_that_is_not_linked_to_the_field_does_not_label_it() => HeadlessSession.On(() =>
     {
         var other = new TextBlock { Text = "Days before", Classes = { "label" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         Assert.Equal(["the field Days has no label above it or beside it"], Problems(Row(choice => AutomationProperties.SetName(choice, "Days"), other)));

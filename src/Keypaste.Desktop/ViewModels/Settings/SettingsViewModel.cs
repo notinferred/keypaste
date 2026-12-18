@@ -506,6 +506,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
                 Persist(_settings with { SearchShortcut = value.Text });
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SearchShortcutShown));
+                OnPropertyChanged(nameof(SearchShortcutName));
                 OnPropertyChanged(nameof(SearchShortcutNote));
                 OnPropertyChanged(nameof(HasSearchShortcutNote));
             }
@@ -786,9 +787,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal string RestoreHint =>
         "To put one back, lock keypaste and choose Restore a backup on the unlock screen.";
 
-    internal string ElsewhereAdvice => Strings.KeepACopyOnAnotherDisk;
-
-    /// <summary>Backups' tip: how many copies there are, the rule that keeps them, how one is put back and where they are.</summary>
+    /// <summary>Backups' Learn more: how many copies there are, the rule that keeps them, how one is put back and where they are.</summary>
     internal string BackupsTip => string.Join("\n", BackupsSummary, BackupsRule, RestoreHint, BackupsPath);
 #pragma warning restore CA1822
 
@@ -943,6 +942,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>The keys Search from any app answers to, as Change's menu lists them.</summary>
     internal string SearchShortcutShown => SearchShortcutChoice?.Label ?? string.Empty;
+
+    /// <summary>Change's name for a screen reader: the setting and the keys it answers to now, "Search from any app, ⇧⌘K".</summary>
+    internal string SearchShortcutName => $"{Strings.SearchFromAnyApp}, {SearchShortcutShown}";
 
     /// <summary>Change's menu: one of the offered keys, or Off.</summary>
     [RelayCommand]

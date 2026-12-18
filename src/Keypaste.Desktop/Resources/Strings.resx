@@ -567,7 +567,6 @@
   <data name="ForgetEllipsis" xml:space="preserve"><value>Forget…</value></data>
   <data name="ForgetsWhichVaultsOpenedHereNotTheVaults" xml:space="preserve"><value>Forgets which vaults opened here, not the vaults</value></data>
   <data name="NoCopiesYet" xml:space="preserve"><value>No copies yet</value></data>
-  <data name="KeepACopyOnAnotherDisk" xml:space="preserve"><value>Keep a copy on another disk</value></data>
   <data name="BrowserFillIsNotAvailableHere" xml:space="preserve"><value>Browser fill isn&apos;t available, because nothing answers browsers for this vault.</value></data>
   <data name="UnpairValue" xml:space="preserve"><value>Unpair {0}?</value></data>
   <data name="UnpairEllipsis" xml:space="preserve"><value>Unpair…</value></data>
@@ -866,7 +865,7 @@
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
+  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
@@ -1453,8 +1452,9 @@
   <data name="YourVaultFileStays" xml:space="preserve"><value>Your vault file stays</value></data>
   <data name="AddEllipsis" xml:space="preserve"><value>Add…</value></data>
   <data name="ACopyBesideTheFileAtEachSave" xml:space="preserve"><value>A copy beside the file at each save</value></data>
-  <data name="AnEncryptedOrPlainCopy" xml:space="preserve"><value>An encrypted or plain copy</value></data>
   <data name="WhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>What failed in keypaste’s code, never anything from your vault, a path or who you are</value></data>
   <data name="BrowsersOnThisComputer" xml:space="preserve"><value>Browsers on this computer</value></data>
   <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
+  <data name="AnEncryptedCopy" xml:space="preserve"><value>An encrypted copy</value></data>
+  <data name="LearnMoreAboutBackups" xml:space="preserve"><value>Learn more about backups</value></data>
 </root>

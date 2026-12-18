@@ -106,7 +106,7 @@ public static class Strings
     public static string AlwaysAnswers => Manager.GetString("AlwaysAnswers", CultureInfo.CurrentUICulture)!;
     public static string AnAgentHasAccess => Manager.GetString("AnAgentHasAccess", CultureInfo.CurrentUICulture)!;
     public static string AnAgentUsedItRecently => Manager.GetString("AnAgentUsedItRecently", CultureInfo.CurrentUICulture)!;
-    public static string AnEncryptedOrPlainCopy => Manager.GetString("AnEncryptedOrPlainCopy", CultureInfo.CurrentUICulture)!;
+    public static string AnEncryptedCopy => Manager.GetString("AnEncryptedCopy", CultureInfo.CurrentUICulture)!;
     public static string AnotherAppsExport => Manager.GetString("AnotherAppsExport", CultureInfo.CurrentUICulture)!;
     public static string AnotherDevicesChangesWerentMerged => Manager.GetString("AnotherDevicesChangesWerentMerged", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramAnswersItsExtension => Manager.GetString("AnotherProgramAnswersItsExtension", CultureInfo.CurrentUICulture)!;
@@ -557,7 +557,6 @@ public static class Strings
     public static string KeePassItemID => Manager.GetString("KeePassItemID", CultureInfo.CurrentUICulture)!;
     public static string KeePassXCsDatabases => Manager.GetString("KeePassXCsDatabases", CultureInfo.CurrentUICulture)!;
     public static string KeePassXcLastOpened => Manager.GetString("KeePassXcLastOpened", CultureInfo.CurrentUICulture)!;
-    public static string KeepACopyOnAnotherDisk => Manager.GetString("KeepACopyOnAnotherDisk", CultureInfo.CurrentUICulture)!;
     public static string KeepActivityFor => Manager.GetString("KeepActivityFor", CultureInfo.CurrentUICulture)!;
     public static string KeepActivityForHelp => Manager.GetString("KeepActivityForHelp", CultureInfo.CurrentUICulture)!;
     public static string KeepAsItIs => Manager.GetString("KeepAsItIs", CultureInfo.CurrentUICulture)!;
@@ -617,6 +616,7 @@ public static class Strings
     public static string LastAskedValue => Manager.GetString("LastAskedValue", CultureInfo.CurrentUICulture)!;
     public static string LastUsed => Manager.GetString("LastUsed", CultureInfo.CurrentUICulture)!;
     public static string LearnMore => Manager.GetString("LearnMore", CultureInfo.CurrentUICulture)!;
+    public static string LearnMoreAboutBackups => Manager.GetString("LearnMoreAboutBackups", CultureInfo.CurrentUICulture)!;
     public static string LearnMoreAboutProjects => Manager.GetString("LearnMoreAboutProjects", CultureInfo.CurrentUICulture)!;
     public static string LearnMoreAboutRecommendations => Manager.GetString("LearnMoreAboutRecommendations", CultureInfo.CurrentUICulture)!;
     public static string LeaveOut => Manager.GetString("LeaveOut", CultureInfo.CurrentUICulture)!;

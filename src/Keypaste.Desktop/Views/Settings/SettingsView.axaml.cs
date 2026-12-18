@@ -55,7 +55,7 @@ internal sealed partial class SettingsView : UserControl
 
     private void ShowZoom() => _textSize.SelectedItem = _textSizes.FirstOrDefault(choice => choice.Percent == InterfaceZoom.Percent);
 
-    // Change's menu: the keys offered, and Off, each choosing itself; read as it opens, so it lists what the shortcut offers now.
+    // Change's menu: the keys offered, and Off, each choosing itself, the keys in force marked; read as it opens, so it lists what the shortcut offers now.
     private void OnSearchShortcutMenuOpening(object? sender, EventArgs e)
     {
         if (sender is MenuFlyout menu && DataContext is SettingsViewModel settings)
@@ -63,6 +63,8 @@ internal sealed partial class SettingsView : UserControl
             menu.ItemsSource = settings.SearchShortcutChoices.Select(choice => new MenuItem
             {
                 Header = choice.Label,
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = Equals(choice, settings.SearchShortcutChoice),
                 Command = settings.ChooseSearchShortcutCommand,
                 CommandParameter = choice,
             }).ToList();

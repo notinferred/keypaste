@@ -125,7 +125,8 @@ public sealed class VaultExportTests
         Assert.Contains("fifteen minutes", model.BackupsRule, StringComparison.Ordinal);
         Assert.Contains("password it was made under", model.BackupsRule, StringComparison.Ordinal);
         Assert.Contains("unlock screen", model.RestoreHint, StringComparison.Ordinal);
-        Assert.Contains("another disk", model.ElsewhereAdvice, StringComparison.Ordinal);
+        // Learn more's details hold all four: the count, the rule, how one is put back and the folder.
+        Assert.Equal(string.Join("\n", model.BackupsSummary, model.BackupsRule, model.RestoreHint, model.BackupsPath), model.BackupsTip);
     }
 
     [Fact]

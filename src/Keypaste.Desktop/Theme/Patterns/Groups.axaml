@@ -323,6 +323,7 @@
   <!-- A table's label above it, Unlock methods or Limits for an agent: the label size in the dim text. -->
   <Style Selector="views|PlaceFrame TextBlock.section-heading, StackPanel#AgentDetail TextBlock.section-heading">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="Margin" Value="0" />
@@ -380,6 +381,30 @@
   <Style Selector="StackPanel.busy-line">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+  <!-- What the last action did, on the panel under a hairline at the section's foot, its words 32 in and 12 down. -->
+  <Style Selector="Border.message-bar">
+    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
+    <Setter Property="Padding" Value="{DynamicResource KpMessageBarPad}" />
+  </Style>
+  <Style Selector=":is(TextBlock).message-text">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A flyout's words, wrapped at 320. -->
+  <Style Selector=":is(TextBlock).flyout-text">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpFlyoutTextWidth}" />
+  </Style>
+  <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
+  <Style Selector="StackPanel.choice-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpChoiceGap}" />
   </Style>
   <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
   <Style Selector="ScrollViewer.sheet-scroll">
