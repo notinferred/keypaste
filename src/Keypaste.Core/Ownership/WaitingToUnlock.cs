@@ -27,7 +27,7 @@ public enum UnlockWaitState
     /// <summary>The vault was unlocked while it waited, so the requester goes on under the rules of an unlocked vault.</summary>
     Unlocked = 1,
 
-    /// <summary>Expired, refused, ended by a lock, or never held: the requester is refused.</summary>
+    /// <summary>Expired, refused, ended by a lock, withdrawn, or never held: the requester is refused.</summary>
     Gone = 2,
 }
 
@@ -45,6 +45,9 @@ public enum UnlockWaitEnd
 
     /// <summary>keypaste locked, closed or quit while it waited.</summary>
     Locked = 3,
+
+    /// <summary>keypaste's reply holding it could not be written to its requester, which was then told no app answered: the requester hung up, the reply outran its bound, or the endpoint stopped.</summary>
+    Withdrawn = 4,
 }
 
 /// <summary>A request to a locked vault waiting for its unlock, every word of it sanitized for display.</summary>
@@ -118,7 +121,7 @@ public sealed class WaitingToUnlock
 
     /// <summary>Holds nothing until a requester asks.</summary>
     /// <param name="clock">What time it is, which each request's expiry runs on.</param>
-    /// <param name="audit">Opens the log a request that is refused, expires or is ended by a lock is recorded in, or null to record nothing.</param>
+    /// <param name="audit">Opens the log a request that is refused, expires, is ended by a lock or is withdrawn is recorded in, or null to record nothing.</param>
     public WaitingToUnlock(TimeProvider clock, Func<AuditLog?>? audit = null)
     {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -237,6 +240,15 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Refused);
     }
 
+    /// <summary>keypaste's reply holding the request a token names could not be written to its requester: it is recorded and let go at once.</summary>
+    /// <param name="token">The request's token.</param>
+    internal void Withdraw(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Withdrawn);
+    }
+
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
@@ -306,6 +318,7 @@ public sealed class WaitingToUnlock
         {
             UnlockWaitEnd.Refused => (AuditMethod.Cancelled, "the person did not unlock keypaste for it"),
             UnlockWaitEnd.Locked => (AuditMethod.VaultLocked, "keypaste locked before it was unlocked for it"),
+            UnlockWaitEnd.Withdrawn => (AuditMethod.Cancelled, "keypaste's reply holding it did not reach its requester"),
             _ => (AuditMethod.TimedOut, "nobody unlocked keypaste for it in time"),
         };
 

@@ -12,7 +12,7 @@ namespace Keypaste.Core.Ownership;
 /// A pipe restricted to the current user, as the approver's is, named from the vault's identity alone, so
 /// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. Each connection carries one line of JSON and gets one back:
 /// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
-/// a token while <see cref="WaitingToUnlock"/> holds it; or <c>wait-state</c>, naming a token, answered with where it stands. A line
+/// a token while <see cref="WaitingToUnlock"/> holds it, and withdrawn, recorded, when the token could not be written to the requester; or <c>wait-state</c>, naming a token, answered with where it stands. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -39,7 +39,7 @@ public sealed class LockedAppEndpoint : IDisposable
     private LockedAppEndpoint(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider clock)
     {
         Name = name;
-        _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, added), _lineBound, clock, stop), unreachable);
+        _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting), _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting)), unreachable);
     }
 
     /// <summary>The pipe this listens on.</summary>
@@ -61,7 +61,7 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="vault">The vault, which each request held here names.</param>
     /// <param name="waiting">The list each request waits in.</param>
-    /// <param name="added">Told of each request held, on a pool thread.</param>
+    /// <param name="added">Told of each request held once its token reached its requester, on a pool thread.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound and no requester can reach this app.</param>
     /// <param name="clock">The clock a peer's line is bounded on; null for the system's.</param>
     /// <returns>The endpoint, bound before this returns; disposing it stops listening.</returns>
@@ -138,7 +138,7 @@ public sealed class LockedAppEndpoint : IDisposable
     public void Dispose() => _listener.Dispose();
 
     /// <summary>The reply to one requester's line.</summary>
-    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added)
+    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting)
     {
         string? Text(string name) => EndpointLines.Text(line, name);
 
@@ -152,17 +152,31 @@ public sealed class LockedAppEndpoint : IDisposable
         switch (Text("kind"))
         {
             case "wait" when From(Text("from")) is { } kind && Text("requester") is { } requester && Text("asked") is { } asked:
-                if (waiting.TryAdd(kind, requester, vault, asked, out var refusal) is { } held)
-                {
-                    added(held);
-                    return new JsonObject { ["token"] = held.Token };
-                }
-
-                return new JsonObject { ["refusal"] = refusal };
+                return waiting.TryAdd(kind, requester, vault, asked, out var refusal) is { } held
+                    ? new JsonObject { ["token"] = held.Token }
+                    : new JsonObject { ["refusal"] = refusal };
             case "wait-state" when Text("token") is { } token:
                 return new JsonObject { ["state"] = waiting.StateOf(token).ToString() };
             default:
                 return new JsonObject { ["refusal"] = "keypaste did not understand the request" };
+        }
+    }
+
+    // Only a request whose requester holds its token is put in front of the person, so nothing comes forward for one withdrawn.
+    private static void Delivered(JsonObject reply, WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        if (EndpointLines.Text(reply, "token") is { } token && waiting.Waiting.FirstOrDefault(request => request.Token == token) is { } held)
+        {
+            added(held);
+        }
+    }
+
+    // A requester whose token could not be written to it was told no app answered, so its request must not wait on the unlock screen.
+    private static void Undelivered(JsonObject reply, WaitingToUnlock waiting)
+    {
+        if (EndpointLines.Text(reply, "token") is { } token)
+        {
+            waiting.Withdraw(token);
         }
     }
 

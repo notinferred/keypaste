@@ -20,8 +20,10 @@ internal static class EndpointLines
     /// <param name="lineBound">How long the requester has to send its line and read the reply.</param>
     /// <param name="clock">The clock the bound runs on.</param>
     /// <param name="stop">Stops listening.</param>
+    /// <param name="delivered">Told of a reply once it is written; null for none.</param>
+    /// <param name="undelivered">Told of a reply that could not be written, as when the requester gave up waiting for it and hung up; null for none.</param>
     /// <returns>Once the connection is done with; never an exception for a peer that went or was too slow.</returns>
-    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop)
+    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop, Action<JsonObject>? delivered = null, Action<JsonObject>? undelivered = null)
     {
         try
         {
@@ -33,7 +35,19 @@ internal static class EndpointLines
                 return;
             }
 
-            await WriteLineAsync(pipe, answer(line), either.Token).ConfigureAwait(false);
+            var reply = answer(line);
+
+            try
+            {
+                await WriteLineAsync(pipe, reply, either.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
+            {
+                undelivered?.Invoke(reply);
+                return;
+            }
+
+            delivered?.Invoke(reply);
 
             // Hanging up before the peer has read the reply discards it on Windows, so the peer hangs up first.
             while (await pipe.ReadAsync(new byte[1], either.Token).ConfigureAwait(false) > 0)

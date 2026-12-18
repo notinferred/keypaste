@@ -52,11 +52,9 @@ prepush        What a development machine runs before each push: only what the c
                when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
                changed project; a project none of whose selected tests runs on this machine counts as built. It prints
                each check it skipped and why, never runs a whole suite, stops the build servers,
-               and on a clean tree records the commit it passed at for dev.sh. Each earlier commit since the merge-base
-               is only built on its own: the solutions plan says its change affects, in the worktree
-               artifacts/prepush/worktree, made again when missing or stale, with no format, tests or script checks.
-               A tree that passed once, by its tree hash, is not checked again, nor an earlier commit's tree that
-               built once. Never run without being named.
+               and on a clean tree records the commit it passed at for dev.sh. It checks the branch's final state
+               only, since a task branch's pull request is squash-merged and its earlier commits never land.
+               A tree that passed once, by its tree hash, is not checked again. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -751,58 +749,8 @@ test_projects_using() {
 prepush_record=artifacts/prepush/passed-at
 # The trees that passed, by hash, so a rebase onto the same code or a reworded message checks nothing again.
 prepush_trees=artifacts/prepush/passed-trees
-# The earlier commits' trees that built, kept apart so a tree only built never counts as passed.
-prepush_built_trees=artifacts/prepush/built-trees
-# Where each earlier commit is checked on its own; ignored with artifacts/ and safe to delete.
-prepush_worktree=artifacts/prepush/worktree
 tree_passed() { grep -qx "$1" "$prepush_trees" 2>/dev/null; }
 record_tree() { mkdir -p "${prepush_trees%/*}"; tree_passed "$1" || echo "$1" >> "$prepush_trees"; }
-tree_built() { tree_passed "$1" || grep -qx "$1" "$prepush_built_trees" 2>/dev/null; }
-record_built_tree() { mkdir -p "${prepush_built_trees%/*}"; tree_built "$1" || echo "$1" >> "$prepush_built_trees"; }
-
-# Puts the worktree at the commit, making it again when it is missing or no longer a worktree of this repository.
-prepush_worktree_at() {
-  local commit="$1" top
-  git worktree prune
-  top="$(git -C "$prepush_worktree" rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -z "$top" ] || [ "$top" != "$(cd "$prepush_worktree" 2>/dev/null && pwd -P)" ]; then
-    rm -rf "$prepush_worktree"
-    git worktree prune
-    mkdir -p "${prepush_worktree%/*}"
-    git worktree add --quiet --detach "$prepush_worktree" "$commit"
-  fi
-  git -C "$prepush_worktree" checkout --quiet --force --detach "$commit"
-  git -C "$prepush_worktree" clean -fdq
-  # Git clones the submodules from this repository's own copies, a local path its default refuses.
-  git -c protocol.file.allow=always -C "$prepush_worktree" submodule update --init --quiet
-}
-
-# Builds each commit before the tip on its own, since main merges by rebase and keeps every commit as it was pushed, so
-# each stays buildable for a revert or a bisect; the full checks run once, on the tip.
-prepush_commits() {
-  local base="$1" commit tree subject short paths areas
-  [ "${KEYPASTE_PREPUSH_BUILD_ONLY:-}" = 1 ] && return 0
-  for commit in $(git rev-list --reverse "$base..HEAD" | sed '$d'); do
-    tree="$(git rev-parse "$commit^{tree}")"
-    short="$(git rev-parse --short "$commit")"
-    subject="$(git log -1 --format=%s "$commit")"
-    if tree_built "$tree"; then prepush_skip "$short $subject: its tree built before"; continue; fi
-    paths="$(mktemp)"
-    git diff --name-only --no-renames "$base" "$commit" > "$paths"
-    areas="$(bash scripts/plan.sh --paths "$paths" 2>/dev/null)" || { rm -f "$paths"; return 1; }
-    rm -f "$paths"
-    if grep -qx 'docs_only=true' <<<"$areas"; then prepush_skip "$short $subject: its change is documents alone"; continue; fi
-    if ! grep -qxE '(backend|desktop)=true' <<<"$areas"; then prepush_skip "$short $subject: its change plans no build"; continue; fi
-    if [ "$list" = true ]; then echo "prepush: would build $short $subject on its own"; continue; fi
-    echo "prepush: $short $subject, built on its own in $prepush_worktree"
-    prepush_worktree_at "$commit" || return 1
-    if ! (cd "$prepush_worktree" && KEYPASTE_PREPUSH_BUILD_ONLY=1 bash scripts/verify.sh prepush); then
-      echo "prepush: $short fails to build on its own; fix that commit, then run prepush again" >&2
-      return 1
-    fi
-    record_built_tree "$tree"
-  done
-}
 prepush_areas=''
 planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
 
@@ -825,7 +773,6 @@ profile_prepush() {
   stop_build_servers_on_exit
   base="$(bash scripts/plan.sh --branch-base)" || return 1
   from="${base#*$'\t'}" base="${base%%$'\t'*}"
-  prepush_commits "$base" || return 1
   if [ "$list" != true ] && [ -z "$(git status --porcelain)" ] && tree_passed "$(git rev-parse 'HEAD^{tree}')"; then
     prepush_skip "$(git rev-parse --short HEAD): its tree passed before"
     mkdir -p "${prepush_record%/*}"
@@ -838,10 +785,6 @@ profile_prepush() {
   echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with $from"
   prepush_areas="$(bash scripts/plan.sh --paths "$paths")" || { rm -f "$paths"; return 1; }
   rm -f "$paths"
-  if [ "${KEYPASTE_PREPUSH_BUILD_ONLY:-}" = 1 ]; then
-    prepush_build
-    return
-  fi
 
   for path in ${changed[@]+"${changed[@]}"}; do
     [ -f "$path" ] || continue

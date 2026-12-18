@@ -39,6 +39,8 @@ internal sealed class PipeFile : IServedFile
     private readonly Thread[] _serving = new Thread[_listening];
     private readonly CancellationTokenSource _stop = new();
     private readonly NamedPipeServerStream?[] _waiting = new NamedPipeServerStream?[_listening];
+    // The instances handed to readers, which disposing closes itself rather than leave to a pool thread that may not come.
+    private readonly HashSet<NamedPipeServerStream> _given = [];
     private volatile bool _stopping;
     private volatile string? _failure;
 
@@ -118,6 +120,19 @@ internal sealed class PipeFile : IServedFile
             Interlocked.Exchange(ref _waiting[slot], null)?.Dispose();
         }
 
+        NamedPipeServerStream[] given;
+
+        lock (_given)
+        {
+            given = [.. _given];
+            _given.Clear();
+        }
+
+        foreach (var connected in given)
+        {
+            connected.Dispose();
+        }
+
         Array.Clear(_content);
     }
 
@@ -145,6 +160,11 @@ internal sealed class PipeFile : IServedFile
             {
                 connecting.Dispose();
                 return;
+            }
+
+            lock (_given)
+            {
+                _given.Add(connecting);
             }
 
             _ = Task.Run(() => GiveAsync(connecting));
@@ -186,6 +206,13 @@ internal sealed class PipeFile : IServedFile
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
             {
                 // A reader that closed early ends its own copy.
+            }
+            finally
+            {
+                lock (_given)
+                {
+                    _given.Remove(connected);
+                }
             }
         }
     }

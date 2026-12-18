@@ -37,11 +37,7 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
 
         // Windows queues no connection, so an instance made on a pool thread would leave the third requester timing out while the pool is starved.
         const int requesters = 5;
-        var asked = await Task.Factory.StartNew(
-            () => WhileNoPoolThreadIsFree(() => Enumerable.Range(0, requesters).Select(i => Ask($"agent {i}")).ToArray()),
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
-            TaskScheduler.Default);
+        var asked = await StarvedPool.RunAsync(() => Enumerable.Range(0, requesters).Select(i => Ask($"agent {i}")).ToArray());
 
         var replies = await Task.WhenAll(asked).WaitAsync(_wait, Token);
 
@@ -50,7 +46,8 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
             Assert.True(replies[i].Token is not null, $"requester {i}, asking while the app had no pool thread free, was not held: {replies[i].Refusal}");
         }
 
-        Assert.Equal(requesters, Volatile.Read(ref added));
+        // The app is told of each request once its reply is written, which can be just after its requester read it.
+        await Eventually.HoldsAsync(() => Volatile.Read(ref added) == requesters, _wait, "the app was not told of every request held");
         Assert.Equal(requesters, waiting.Waiting.Count);
         Assert.Null(unreachable);
     }
@@ -74,39 +71,6 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
             CancellationToken.None,
             TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
             TaskScheduler.Default).Unwrap();
-
-    // Caps the pool at its floor and holds every one of its threads until act has run.
-    private static T WhileNoPoolThreadIsFree<T>(Func<T> act)
-    {
-        ThreadPool.GetMinThreads(out var floor, out _);
-        ThreadPool.GetMaxThreads(out var workers, out var completions);
-        Assert.True(ThreadPool.SetMaxThreads(floor, completions), "the pool could not be capped");
-        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        try
-        {
-            for (var i = 0; i < floor; i++)
-            {
-                ThreadPool.UnsafeQueueUserWorkItem(_ => released.Task.Wait(), null);
-            }
-
-            var free = -1;
-            Eventually.Holds(
-                () =>
-                {
-                    ThreadPool.GetAvailableThreads(out free, out _);
-                    return free == 0;
-                },
-                _wait,
-                () => $"{free} of the pool's {floor} threads stayed free");
-            return act();
-        }
-        finally
-        {
-            released.SetResult();
-            ThreadPool.SetMaxThreads(workers, completions);
-        }
-    }
 }
 
 [CollectionDefinition(nameof(PoolStarvedAlone), DisableParallelization = true)]
