@@ -10,7 +10,8 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.Views.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

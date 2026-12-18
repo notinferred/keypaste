@@ -14,6 +14,7 @@ using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;

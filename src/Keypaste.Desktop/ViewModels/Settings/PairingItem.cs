@@ -1,0 +1,32 @@
+using Keypaste.Core.Browser;
+
+namespace Keypaste.Desktop.ViewModels.Settings;
+
+/// <summary>A browser's pairing as Settings lists it.</summary>
+/// <param name="name">The pairing's name, as the extension lists it.</param>
+/// <param name="browser">The build that paired.</param>
+/// <param name="used">When it was last proven here.</param>
+/// <param name="extension">What its last check here said of the extension's version, or empty when it has not been checked since keypaste started.</param>
+/// <param name="note">What the row's tooltip adds of the extension's version, or empty.</param>
+/// <param name="canUpdate">Whether its extension is older than keypaste expects.</param>
+internal sealed partial class PairingItem(string name, BrowserIdentity browser, string used, string extension, string note, bool canUpdate) : ObservableObject
+{
+    internal string Name { get; } = name;
+
+    internal BrowserIdentity Browser { get; } = browser;
+
+    /// <summary>The build that paired, with its extension ID.</summary>
+    internal string Identity { get; } = browser.Described;
+
+    /// <summary>The build, and what the summary leaves out of its version so the last use stays whole: shown on pointing at the row.</summary>
+    internal string Tip { get; } = note.Length == 0 ? browser.Described : $"{browser.Described}\n{note}";
+
+    /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · last used 2026-11-17 14:02.</summary>
+    internal string Summary { get; } = extension.Length == 0 ? $"{browser.Browser} · {used}" : $"{browser.Browser} · {extension} · {used}";
+
+    /// <summary>Whether Update… shows: its extension is older than keypaste expects.</summary>
+    internal bool CanUpdate { get; } = canUpdate;
+
+    [ObservableProperty]
+    internal partial bool IsConfirmingRemove { get; set; }
+}

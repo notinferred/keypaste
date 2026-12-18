@@ -9,7 +9,9 @@ using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

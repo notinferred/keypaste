@@ -1,5 +1,6 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
@@ -109,7 +110,7 @@
               </StackPanel>
             </Border>
             <Panel IsVisible="{Binding NeedsSignIn}">
-              <views:AccountSignInView DataContext="{Binding SignIn}" />
+              <settings:AccountSignInView DataContext="{Binding SignIn}" />
             </Panel>
             <StackPanel Spacing="6" IsVisible="{Binding AsksLink}">
               <TextBlock Classes="label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
