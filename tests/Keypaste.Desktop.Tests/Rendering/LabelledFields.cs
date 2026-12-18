@@ -49,6 +49,7 @@ internal static class LabelledFields
     private static bool AsksForAValue(Control control) =>
         control is TextBox or MaskedInput or AutoCompleteBox or ComboBox or NumericUpDown or CalendarDatePicker
         && !control.Classes.Contains("search")
+        && !control.Classes.Contains("search-field")
         && !control.Classes.Contains("title")
         && !control.Classes.Contains("item-title")
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)

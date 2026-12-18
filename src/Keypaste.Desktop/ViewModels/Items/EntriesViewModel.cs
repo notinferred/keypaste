@@ -762,6 +762,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 IsFavorite = favorites.Contains((entry.GroupPath, entry.Title)),
                 IsShared = shared.Contains((entry.GroupPath, entry.Title)),
                 InProject = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member),
+                Project = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member)?.Project ?? string.Empty,
                 ChangedText = modified.TryGetValue(entry.Uuid!, out var at) ? UseText.Changed(at) : string.Empty,
                 CopiedTicks = used.TryGetValue(entry.Uuid!, out var use) ? use.LastUsed.UtcTicks : null,
                 CopyCount = use?.Count ?? 0,
@@ -1004,11 +1005,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             if (query.Length == 0)
             {
-                rows.Add(IsSearching ? row with { IsResult = true } : row);
+                rows.Add(row);
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks, IsResult = true });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks });
             }
         }
 

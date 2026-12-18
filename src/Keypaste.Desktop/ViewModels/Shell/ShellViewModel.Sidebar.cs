@@ -6,6 +6,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 

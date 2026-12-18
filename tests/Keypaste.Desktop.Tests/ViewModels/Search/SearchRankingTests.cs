@@ -3,9 +3,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Search;
 
-/// <summary>Items' search finds words separately and puts its best matches by Core's score in Top results, the rest in the list's own order.</summary>
+/// <summary>Items' search finds words separately and puts the items titled as the whole search in Top results, the rest in the list's own order (A13).</summary>
 [Trait("Level", "Integration")]
 public sealed class SearchRankingTests : IDisposable
 {
@@ -25,7 +25,7 @@ public sealed class SearchRankingTests : IDisposable
     }
 
     [Fact]
-    public void Words_are_found_separately_and_Top_results_follow_the_score()
+    public void Words_are_found_separately_and_Top_results_hold_the_items_titled_as_the_search()
     {
         var path = Path.Combine(_directory, "vault.kdbx");
 
@@ -47,6 +47,8 @@ public sealed class SearchRankingTests : IDisposable
 
         entries.Search = "github";
         var top = entries.ListedRows.SkipWhile(row => row is not ListSection { Title: "Top results" }).Skip(1).TakeWhile(row => row is not ListSection).OfType<EntryRow>();
-        Assert.Equal(["GitHub", "GitHub Actions", "Mygithub mirror"], top.Select(row => row.Title));
+        Assert.Equal(["GitHub"], top.Select(row => row.Title));
+        var rest = entries.ListedRows.SkipWhile(row => row is not ListSection { Title: "All results" }).Skip(1).OfType<EntryRow>();
+        Assert.Equal(entries.Rows.Where(row => row.Title != "GitHub").Select(row => row.Title), rest.Select(row => row.Title));
     }
 }

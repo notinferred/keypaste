@@ -667,17 +667,14 @@ internal static class UseText
     internal static string SortWay(string way, bool chosen) =>
         string.Format(CultureInfo.CurrentCulture, chosen ? Strings.SortWaySpokenChosen : Strings.SortWaySpoken, way);
 
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string SaveSearchNote(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveSearchNoteValue, query);
-
     /// <summary>The search field's menu row that keeps the search in effect: Save this search “env”.</summary>
     internal static string SaveThisSearch(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveThisSearchValue, query);
 
+    /// <summary>The search field's menu row that runs what is typed: Search “env”.</summary>
+    internal static string SearchFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SearchForValue, query);
+
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
     internal static string SearchItems(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SearchValueItems, count);
-
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string SmartGroupAdded(string name) => string.Format(CultureInfo.CurrentCulture, Strings.SmartGroupValueAdded, name);
 
     /// <summary>An item suggestion's copy button while the search hands back: the keys that copy its password, username and one-time code.</summary>
     internal static string CopyWithKeys(string password, string username, string oneTimeCode) =>

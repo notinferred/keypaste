@@ -1,196 +1,11 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 
-namespace Keypaste.Desktop.ViewModels;
-
-/// <summary>Where the search bar looks, from its scope pill.</summary>
-internal enum SearchScope
-{
-    /// <summary>The folder or smart group Items shows, offered only while one is in view.</summary>
-    ThisFolder = 0,
-
-    /// <summary>Every item of the vault in view.</summary>
-    ThisVault = 1,
-
-    /// <summary>Every unlocked vault, offered only while more than one is unlocked.</summary>
-    AllVaults = 2,
-}
-
-/// <summary>What a copy from the search bar copies, by the item pane's own commands.</summary>
-internal enum SearchCopy
-{
-    Password,
-    Username,
-    OneTimeCode,
-}
-
-/// <summary>What kind of thing a suggestion under the search bar is.</summary>
-internal enum SuggestionKind
-{
-    Recent,
-    Item,
-    Folder,
-    SmartGroup,
-    Tag,
-    Website,
-    Search,
-
-    /// <summary>Save this search, offered while a search is in effect.</summary>
-    SaveSearch,
-
-    /// <summary>A heading over a group, such as Saved searches, which takes no choice.</summary>
-    Heading,
-}
-
-/// <summary>What the search bar asks of the window it sits in: what to suggest, and what choosing does.</summary>
-internal interface ISearchBarHost
-{
-    /// <summary>The items a query finds in a scope, matched by Core, in the list's order.</summary>
-    IReadOnlyList<EntryRow> Find(string query, SearchScope scope);
-
-    /// <summary>The folders and smart groups a scope holds, as the sidebar lists them.</summary>
-    IReadOnlyList<object> Places(SearchScope scope);
-
-    /// <summary>The tags the items of a scope carry, each once in any case, with how many items carry it.</summary>
-    IReadOnlyList<(string Tag, int Count)> Tags(SearchScope scope);
-
-    /// <summary>The names of the fields the items of a scope hold, never their values.</summary>
-    IReadOnlyList<string> FieldNames(SearchScope scope);
-
-    /// <summary>The names the scopes give the place in view and the vault in view.</summary>
-    (string Place, string Vault) ScopeNames { get; }
-
-    /// <summary>Whether a folder or smart group is in view, rather than a place of the whole vault, so This folder differs from This vault.</summary>
-    bool FolderInView { get; }
-
-    /// <summary>Whether more than one vault is unlocked, so All vaults differs from This vault.</summary>
-    bool SeveralVaultsUnlocked { get; }
-
-    /// <summary>Runs a search in the list, and says how many items it found.</summary>
-    int Run(string query, SearchScope scope);
-
-    /// <summary>Opens an item, a folder or a smart group.</summary>
-    void Open(object chosen);
-
-    /// <summary>Copies an item's value through the window's clearing clipboard; whether it landed.</summary>
-    Task<bool> CopyAsync(EntryRow item, SearchCopy what);
-
-    /// <summary>Hides keypaste so the app the search shortcut was pressed in is in front again.</summary>
-    void HandBackAfterSearch();
-
-    /// <summary>The searches run in the vault in view, newest first, kept in memory only and forgotten on any lock.</summary>
-    IReadOnlyList<string> RecentSearches { get; }
-
-    /// <summary>Remembers a search that found something, for the vault in view.</summary>
-    void RememberSearch(string query);
-
-    /// <summary>Keeps the search the list shows as a smart group of the vault in view, named for what it asks, and says how it went.</summary>
-    void SaveSearch();
-
-    /// <summary>Forgets a recent search.</summary>
-    void ForgetSearch(string query);
-
-    /// <summary>The saved searches of the vault in view, which the dropdown lists while nothing is typed.</summary>
-    IReadOnlyList<SmartGroupRow> SavedSearches => [];
-}
-
-/// <summary>One suggestion under the search bar: its icon or tile, its words with what matched bold, its second line, and a trailing action.</summary>
-internal sealed partial class SearchSuggestion : ObservableObject
-{
-    /// <summary>Whether the search shortcut began the search, so Return copies rather than opens.</summary>
-    private readonly bool _handsBack;
-
-    internal SearchSuggestion(SuggestionKind kind, string text, string detail = "", string trail = "", EntryRow? item = null, object? place = null, string? writes = null, bool handsBack = false)
-    {
-        Kind = kind;
-        Text = text;
-        Detail = detail;
-        Trail = trail;
-        Item = item;
-        Place = place;
-        Writes = writes;
-        _handsBack = handsBack;
-    }
-
-    internal SuggestionKind Kind { get; }
-
-    /// <summary>What it says; an item's title, a folder's or tag's name, a query.</summary>
-    internal string Text { get; }
-
-    /// <summary>Where what was typed lies in <see cref="Text"/>, drawn bold.</summary>
-    internal IReadOnlyList<TextSpan> TextMarks { get; init; } = [];
-
-    /// <summary>Its second line: why an item matched, or the term a folder, tag or website writes; empty for a query.</summary>
-    internal string Detail { get; }
-
-    /// <summary>Where what was typed lies in <see cref="Detail"/>, drawn bold.</summary>
-    internal IReadOnlyList<TextSpan> DetailMarks { get; init; } = [];
-
-    /// <summary>Whether it takes two lines, its second the detail, so its row is 48 tall rather than 32.</summary>
-    internal bool HasDetail => Detail.Length > 0;
-
-    /// <summary>What sits at its end: an item's folder or vault.</summary>
-    internal string Trail { get; }
-
-    internal EntryRow? Item { get; }
-
-    /// <summary>The sidebar's row a folder or smart group suggestion opens.</summary>
-    internal object? Place { get; }
-
-    internal bool HasTile => Item is not null;
-
-    internal string Icon => Kind switch
-    {
-        SuggestionKind.Recent => "clock",
-        SuggestionKind.Folder => "folder",
-        SuggestionKind.SmartGroup => "folder-search",
-        SuggestionKind.Tag => "tag",
-        SuggestionKind.Website => "globe",
-        SuggestionKind.SaveSearch => "plus",
-        _ => "search",
-    };
-
-    /// <summary>A recent search can be forgotten and an item's password copied, by a button at the row's end.</summary>
-    internal bool HasAction => Kind is SuggestionKind.Recent or SuggestionKind.Item;
-
-    internal string ActionIcon => Kind == SuggestionKind.Recent ? "x" : "key";
-
-    internal string ActionLabel => Kind == SuggestionKind.Recent ? Strings.RemoveFromRecentSearches
-        : _handsBack ? UseText.CopyWithKeys(ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
-        : UseText.CopyOrOpenWithKeys(ShortcutText.Chord(ReturnKey), ReturnKey);
-
-    private static string ReturnKey => OperatingSystem.IsMacOS() ? "↩" : "Enter";
-
-    /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
-    internal string? Writes { get; }
-
-    /// <summary>Whether it is a heading, which the arrows pass over and a press does not choose.</summary>
-    internal bool IsHeading => Kind == SuggestionKind.Heading;
-
-    /// <summary>The one the arrows rest on, which Return chooses.</summary>
-    [ObservableProperty]
-    internal partial bool IsActive { get; set; }
-
-    /// <summary>What a screen reader says of it: its words and second line, which hold no value.</summary>
-    public override string ToString() => string.Join(", ", new[] { Text, Detail, Trail }.Where(part => part.Length > 0));
-}
-
-/// <summary>One choice of a menu in the filter form: what it says and the value it writes, empty for Any.</summary>
-internal sealed record FilterChoice(string Label, string Value)
-{
-    public override string ToString() => Label;
-}
-
-/// <summary>One choice of the scope pill's menu.</summary>
-internal sealed record SearchScopeChoice(SearchScope Scope, string Label, string Detail, bool IsChosen, IRelayCommand Command)
-{
-    internal string? Mark => IsChosen ? "check" : null;
-}
+namespace Keypaste.Desktop.ViewModels.Search;
 
 /// <summary>
 /// The title bar's search, the app's one: a scope pill, the field, a filter and a go button; a dropdown of recent
@@ -223,13 +38,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>What is typed, which suggests as it changes and searches on Return.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(HasSearch))]
+    [NotifyPropertyChangedFor(nameof(GoClears), nameof(HasSearch))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Text { get; set; } = string.Empty;
 
     /// <summary>The search the list shows, empty while it shows a place.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsFiltered), nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(HasSearch))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsFiltered), nameof(GoClears), nameof(HasSearch))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Query { get; private set; } = string.Empty;
 
@@ -283,12 +98,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Whether the search the list shows holds a term, which the filter button shows in the accent.</summary>
     internal bool IsFiltered => SearchQuery.Read(Query).Terms.Count > 0;
 
-    /// <summary>The go button is × while the list shows the search typed, or a search with the field emptied, and → otherwise.</summary>
-    internal bool GoClears => IsSearching && (Text.Trim().Length == 0 || string.Equals(Text.Trim(), Query, StringComparison.Ordinal));
+    /// <summary>The field's × shows while there is something to clear: a search the list shows, or text typed; Return runs what is typed.</summary>
+    internal bool GoClears => HasSearch;
 
-    internal string GoIcon => GoClears ? "x" : "arrow-right";
+    /// <summary>Whether the list shows the search the field holds, so Return goes to its results rather than searching again.</summary>
+    internal bool ShowsWhatIsTyped => IsSearching && string.Equals(Text.Trim(), Query, StringComparison.Ordinal);
 
-    internal string GoLabel => GoClears ? Strings.ClearSearch : Strings.Search;
+    internal static string GoLabel => Strings.ClearSearch;
 
     internal string ScopeLabel => Label(Scope);
 
@@ -313,9 +129,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [
         .. OfferedScopes.Select(scope => new SearchScopeChoice(scope, Label(scope), ScopeDetail(scope), scope == Scope, ChooseScopeCommand)),
     ];
-
-    /// <summary>The form's Search in: the scope pill's choices.</summary>
-    internal IReadOnlyList<FilterChoice> FormScopes => [.. OfferedScopes.Select(FormScopeOf)];
 
     /// <summary>The form's Changed: Any, or within a day, a week, a month or a year.</summary>
     public static IReadOnlyList<FilterChoice> ChangedChoices =>
@@ -349,9 +162,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     [ObservableProperty]
     internal partial IReadOnlyList<FilterChoice> FieldChoices { get; private set; } = [new(Strings.Any, string.Empty)];
-
-    [ObservableProperty]
-    internal partial FilterChoice FormScope { get; set; } = FormScopeOf(SearchScope.ThisVault);
 
     [ObservableProperty]
     internal partial string FormTitle { get; set; } = string.Empty;
@@ -395,8 +205,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal partial FilterChoice FormExpires { get; set; } = ExpiresChoices[0];
 
     // A menu's list replaced under it clears its choice for a moment; the form reads that as Any rather than nothing.
-    partial void OnFormScopeChanged(FilterChoice value) => FormScope = value ?? FormScopeOf(SearchScope.ThisVault);
-
     partial void OnFormChangedChanged(FilterChoice value) => FormChanged = value ?? ChangedChoices[0];
 
     partial void OnFormKindChanged(FilterChoice value) => FormKind = value ?? KindChoices[0];
@@ -431,7 +239,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         var any = new FilterChoice(Strings.Any, string.Empty);
-        FormScope = FormScopeOf(Scope);
         FormTitle = Take(SearchQuery.Title) ?? string.Empty;
         FormUsername = Take(SearchQuery.User) ?? string.Empty;
         FormWebsite = Take(SearchQuery.Site) ?? string.Empty;
@@ -497,13 +304,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return written.Length > 0 && keywords.Length > 0 ? written + " " + keywords : written + keywords;
     }
 
-    /// <summary>The form's Search, or Return in it: its rows written into the bar as text and run, in the scope it chose, and the form closes.</summary>
+    /// <summary>The form's Search, or Return in it: its rows written into the bar as text and run in the bar's scope, and the form closes.</summary>
     [RelayCommand]
     private void ApplyFilter()
     {
         var text = FormText();
-        var chosen = Enum.Parse<SearchScope>(FormScope.Value);
-        Scope = OfferedScopes.Contains(chosen) ? chosen : SearchScope.ThisVault;
         IsFilterOpen = false;
 
         if (text.Length > 0)
@@ -528,8 +333,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private void ShowMoreOptions() => ShowsMoreOptions = true;
 
     private SearchSuggestion? Active => Suggestions.FirstOrDefault(row => row.IsActive);
-
-    private static FilterChoice FormScopeOf(SearchScope scope) => new(Label(scope), scope.ToString());
 
     private string ScopeDetail(SearchScope scope) => scope switch
     {
@@ -567,7 +370,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal void ScopesChanged()
     {
         OnPropertyChanged(nameof(ScopeChoices));
-        OnPropertyChanged(nameof(FormScopes));
         OnPropertyChanged(nameof(HasScopeChoice));
 
         if (!OfferedScopes.Contains(Scope))
@@ -609,35 +411,57 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         _settingText = false;
     }
 
-    /// <summary>Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard.</summary>
+    /// <summary>
+    /// Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard: with nothing typed, Recent searches,
+    /// Last used and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
+    /// items found, then Search and Save this search; a line parts each group from the one above.
+    /// </summary>
     private void Refresh()
     {
         var typed = Text.Trim();
         List<SearchSuggestion> rows = [];
 
-        if (typed.Length == 0)
+        void Group(IReadOnlyList<SearchSuggestion> group, string? heading = null)
         {
-            if (_host.SavedSearches is { Count: > 0 } saved)
+            if (group.Count == 0)
             {
-                rows.Add(new SearchSuggestion(SuggestionKind.Heading, Strings.SavedSearches));
-                rows.AddRange(saved.Select(row => new SearchSuggestion(SuggestionKind.SmartGroup, row.Title, trail: row.Count, place: row)));
+                return;
             }
 
-            rows.AddRange(_host.RecentSearches.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, writes: query)));
-            rows.AddRange(TopItems().Select(ItemSuggestion));
+            var first = heading is null ? group[0] : new SearchSuggestion(SuggestionKind.Heading, heading);
+            first.StartsGroup = rows.Count > 0;
+            rows.Add(first);
+            rows.AddRange(heading is null ? group.Skip(1) : group);
+        }
+
+        if (typed.Length == 0)
+        {
+            Group([.. _host.RecentSearches.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, writes: query))], Strings.RecentSearches);
+            // A last used item names its account under its title and its place at its end, so same-named accounts are told apart.
+            Group([.. TopItems().Select(item => new SearchSuggestion(SuggestionKind.Item, item.DisplayName, item.DisplayUsername, PlaceName(item), item, handsBack: HandsBack))], Strings.LastUsed);
+            Group([.. _host.SavedSearches.Select(row => new SearchSuggestion(SuggestionKind.SmartGroup, row.Title, trail: row.Count, place: row))], Strings.SavedSearches);
         }
         else
         {
-            rows.AddRange(Suggested(typed).Take(_suggestionsTyping - 1));
-            rows.Add(new SearchSuggestion(SuggestionKind.Search, typed, writes: typed) { TextMarks = [new TextSpan(0, typed.Length)] });
+            var suggested = Suggested(typed).Take(_suggestionsTyping - 1).ToList();
+            Group([.. suggested.Where(row => row.Kind != SuggestionKind.Item)]);
+            Group([.. suggested.Where(row => row.Kind == SuggestionKind.Item)]);
+        }
+
+        List<SearchSuggestion> actions = [];
+
+        if (typed.Length > 0)
+        {
+            actions.Add(new SearchSuggestion(SuggestionKind.Search, UseText.SearchFor(typed), writes: typed));
         }
 
         // The search in effect can be kept as a saved search, from the field's own menu.
-        if (IsSearching && string.Equals(typed, Query, StringComparison.Ordinal))
+        if (ShowsWhatIsTyped)
         {
-            rows.Add(new SearchSuggestion(SuggestionKind.SaveSearch, UseText.SaveThisSearch(Query)));
+            actions.Add(new SearchSuggestion(SuggestionKind.SaveSearch, UseText.SaveThisSearch(Query)));
         }
 
+        Group(actions);
         Suggestions = rows;
 
         // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
@@ -713,19 +537,19 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return ranked.OrderByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
     }
 
-    /// <summary>An item as a suggestion: its title with what matched bold, why it matched, and its folder or vault.</summary>
+    /// <summary>An item as a suggestion while typing: its title with what matched, and on its second line its username, why else it matched and where it is.</summary>
     private SearchSuggestion ItemSuggestion(EntryRow item)
     {
-        var (detail, marks) = WhyMatched(item);
-        return new(SuggestionKind.Item, item.DisplayName, detail, Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName : FolderOf(item), item, handsBack: HandsBack)
-        {
-            TextMarks = item.TitleMarks,
-            DetailMarks = marks,
-        };
+        var (detail, marks) = Detail(item);
+        return new(SuggestionKind.Item, item.DisplayName, detail, item: item, handsBack: HandsBack) { TextMarks = item.TitleMarks, DetailMarks = marks };
     }
 
-    /// <summary>An item's second line: its username, then the tags, website or folder a search found it by, such as "maya@acme.dev · tag work", with what matched in them.</summary>
-    private static (string Detail, IReadOnlyList<TextSpan> Marks) WhyMatched(EntryRow item)
+    /// <summary>
+    /// An item's second line, such as "maya@acme.dev · tag work · in Work": its username, which tells same-named accounts apart and which
+    /// the search shortcut's promise names items by; the tags or website a search found it by; and where it is, the folder a search found
+    /// it in or its place (A13); with what matched marked.
+    /// </summary>
+    private (string Detail, IReadOnlyList<TextSpan> Marks) Detail(EntryRow item)
     {
         List<string> parts = [];
         List<TextSpan> marks = [];
@@ -746,9 +570,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         Add(item.DisplayUsername, item.UsernameMarks);
 
-        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Count > 0)
+        // A project's stage tag is no reason to name: its project already says where the item is.
+        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None).ToList() is { Count: > 0 } named)
         {
-            var tags = UseText.MatchedTags(item.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+            var tags = UseText.MatchedTags(named.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
             Add(tags, item.TagMarksIn(tags));
         }
 
@@ -757,9 +582,29 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Add(item.Site, []);
         }
 
-        Add(item.FolderReason, item.FolderReasonMarks);
+        if (item.FolderReason.Length > 0)
+        {
+            Add(item.FolderReason, item.FolderReasonMarks);
+        }
+        else
+        {
+            Add(Whereabouts(item), []);
+        }
+
         return (string.Join(UseText.DetailSeparator, parts), marks);
     }
+
+    /// <summary>Where an item is, under its title while typing: its vault across vaults, its project, "in" its folder, or nothing at the vault's top.</summary>
+    private string Whereabouts(EntryRow item) =>
+        Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName
+        : ProjectOf(item) is { } project ? project
+        : FolderOf(item) is { Length: > 0 } folder ? UseText.InFolder(folder)
+        : string.Empty;
+
+    /// <summary>Where an item is, at the end of its row under Last used: its project or its folder.</summary>
+    private static string PlaceName(EntryRow item) => ProjectOf(item) ?? FolderOf(item);
+
+    private static string? ProjectOf(EntryRow item) => item.Project.Length > 0 ? EntryNameSanitizer.Sanitize(item.Project).Text : null;
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 
@@ -903,7 +748,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>A row's end button: forgets a recent search, or copies an item's password.</summary>
+    /// <summary>A recent search's end button: forgets it.</summary>
     [RelayCommand]
     private void Act(SearchSuggestion suggestion)
     {
@@ -912,28 +757,14 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             _host.ForgetSearch(suggestion.Text);
             Refresh();
         }
-        else if (suggestion.Item is { } item)
-        {
-            _ = CopyAsync(item, SearchCopy.Password);
-        }
     }
 
-    /// <summary>The go button is off while there is nothing to search and nothing to clear.</summary>
-    private bool CanGo() => GoClears || Text.Trim().Length > 0;
+    /// <summary>The × is off while there is nothing to clear.</summary>
+    private bool CanGo() => GoClears;
 
-    /// <summary>The go button: searches what is typed, or once it has run, clears it.</summary>
+    /// <summary>The ×: clears what is typed and the search the list shows.</summary>
     [RelayCommand(CanExecute = nameof(CanGo))]
-    private void Go()
-    {
-        if (GoClears)
-        {
-            Clear();
-        }
-        else if (Text.Trim().Length > 0)
-        {
-            Run(Text);
-        }
-    }
+    private void Go() => Clear();
 
     [RelayCommand]
     private void ChooseScope(SearchScope scope)

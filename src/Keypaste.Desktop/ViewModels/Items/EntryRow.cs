@@ -175,12 +175,8 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The vault's title, muted on the row where the list holds several vaults' items; otherwise empty.</summary>
     internal string VaultName { get; init; } = string.Empty;
 
-    /// <summary>Whether the row is one of a search's results, which names its folder.</summary>
-    internal bool IsResult { get; init; }
-
-    /// <summary>Where the item is, in its badge: a result's folder, and its vault where the list holds several vaults' items.</summary>
-    internal string Trail =>
-        string.Join(" · ", new[] { IsResult && VaultFolders.IsFolder(GroupPath) ? VaultFolders.NameOf(GroupPath) : string.Empty, VaultName }.Where(part => part.Length > 0));
+    /// <summary>Its vault, at the row's end where the list holds several vaults' items, a search's results included (A13); otherwise empty.</summary>
+    internal string Trail => VaultName;
 
     internal bool HasTrail => Trail.Length > 0;
 
@@ -313,6 +309,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
     internal bool InProject { get; init; }
+
+    /// <summary>The project its stage tag puts it in, by name, or empty.</summary>
+    internal string Project { get; init; } = string.Empty;
 
     /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
     internal string Site => _site ??= WebOrigin.TryReadItem(Url.Trim(), out var origin)

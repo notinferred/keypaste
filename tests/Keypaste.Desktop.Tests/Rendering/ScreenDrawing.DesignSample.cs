@@ -15,6 +15,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -44,6 +45,10 @@ internal static partial class ScreenDrawing
         "states/main-window.html",
         "app-additions-2026-12-17/screens/A10-login-item.html",
         "app-additions-2026-12-17/screens/A11-same-name.html",
+        "app-additions-2026-12-17/screens/A13-search.html",
+        "app-additions-2026-12-17/screens/A14-search-filter.html",
+        "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
+        "final-2026-12-13/screens/403-search-no-results.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -136,9 +141,20 @@ internal static partial class ScreenDrawing
             return "its open item isn't in the list, as a new item's isn't";
         }
 
-        if (sample.Menus is { Count: > 0 })
+        if (sample.Scope is { } scope)
+        {
+            return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
+        }
+
+        // The menus the seeder opens: the search field's, while it holds the keyboard, and a saved search's rule.
+        if (sample.Menus is { Count: > 0 } && !sample.SearchFocus && sample.Sheet?.Conditions is null)
         {
             return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        if (sample.Sheet is { Conditions: null } sheet)
+        {
+            return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
         }
 
         if (sample.Tables?.Any(row => row.StartsWith("Generated ", StringComparison.Ordinal)) == true)
@@ -160,13 +176,31 @@ internal static partial class ScreenDrawing
     private static string Title(DrawnRow row) =>
         row.Sub is { Length: > 0 } sub && row.Name.EndsWith(" " + sub, StringComparison.Ordinal) ? row.Name[..^(sub.Length + 1)] : row.Name;
 
+    // A listed item's folder where an open menu says it, "staging-environment in imports" as the search's menu words it; else the top level.
+    private static string DrawnFolder(DrawnSample sample, string title, IReadOnlyList<DrawnPlace> folders) =>
+        folders.FirstOrDefault(folder => sample.Menus?.Any(menu => menu.Contains(title + " " + Keypaste.Desktop.Resources.UseText.InFolder(folder.Place))) == true)?.Place ?? string.Empty;
+
+    // The open item's folder, from its Details' Location: "Folders › Host", or "Personal › Host" in the vault's own name; empty at the top.
+    private static string OpenFolder(DrawnSample sample) =>
+        sample.Table("Location")?.Split(" › ", 2) is [var under, var folder] && (under == "Folders" || under == (sample.Vault ?? "Personal")) ? folder : string.Empty;
+
+    // A row's second line naming the tag a search found it by, as the list words it ("tag env"), or null.
+    private static string? FoundByTag(DrawnRow row) =>
+        Keypaste.Desktop.Resources.Strings.MatchedTagValue.Split("{0}") is [var before, var after] && row.Sub is { } sub && sub.Length > before.Length + after.Length
+            && sub.StartsWith(before, StringComparison.Ordinal) && sub.EndsWith(after, StringComparison.Ordinal)
+            ? sub[before.Length..^after.Length]
+            : null;
+
+    // A row's second line as the username that tells it from another of its name, unless it gives why a search found it.
+    private static string? UsernameOf(DrawnRow row) => FoundByTag(row) is null ? row.Sub : null;
+
     // The row of the open item: the one drawn selected, or the first with its title.
     private static DrawnRow OpenRow(DrawnSample sample) =>
         sample.List!.Rows!.FirstOrDefault(row => row.Selected) ?? sample.List.Rows!.First(row => Title(row) == sample.Item!.Title);
 
     // The path an agent names a row's item by: the open item's folder from its Details, every other row at the top.
     private static string EntryPath(DrawnSample sample, DrawnRow row) =>
-        row == OpenRow(sample) && sample.Table("Location")?.Split(" › ", 2) is ["Folders", var folder] ? folder + "/" + Title(row) : Title(row);
+        row == OpenRow(sample) && OpenFolder(sample) is { Length: > 0 } folder ? folder + "/" + Title(row) : Title(row);
 
     // An item by its title and, where two share it, its username.
     private static string ItemKey(string title, string? username) => username is { Length: > 0 } ? title + "\n" + username : title;
@@ -211,7 +245,7 @@ internal static partial class ScreenDrawing
             {
                 using var read = session.Read();
                 var open = OpenRow(sample);
-                var folder = sample.Table("Location")?.Split(" › ", 2) is ["Folders", var named] ? named : string.Empty;
+                var folder = OpenFolder(sample);
                 foreach (var entry in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder && entry.Uuid is not null))
                 {
                     // The person's change is the item's last, as the vault stamped it.
@@ -241,7 +275,7 @@ internal static partial class ScreenDrawing
             var chosen = OpenRow(sample);
             // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
             var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
-            entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (chosen.Sub is null || row.Username == chosen.Sub)).ElementAt(chosen.Sub is null ? sameTitled.IndexOf(chosen) : 0);
+            entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (UsernameOf(chosen) is not { } named || row.Username == named)).ElementAt(UsernameOf(chosen) is null ? sameTitled.IndexOf(chosen) : 0);
 
             if (sample.Strip is { } sentence)
             {
@@ -255,11 +289,7 @@ internal static partial class ScreenDrawing
                 entries.Detail!.EditPartCommand.Press(Part(edited.Name));
             }
 
-            if (sample.Search is { } typed)
-            {
-                shell.SearchBar.Run(typed);
-            }
-
+            ShowSearch(window, shell, sample);
             WindowInput.Drain();
 
             if (sample.Fields?.FirstOrDefault(field => field.Hover) is { } hovered)
@@ -275,6 +305,112 @@ internal static partial class ScreenDrawing
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// What the sample shows of search: its recent searches, the search in effect, and the field holding the keyboard with its menu, the
+    /// filter open with as many rows as it draws, or the saved search editor as Save this search or Edit opens it, its rule's menu open.
+    /// </summary>
+    private static void ShowSearch(Window window, ShellViewModel shell, DrawnSample sample)
+    {
+        var bar = shell.SearchBar;
+        var host = (ISearchBarHost)shell;
+
+        // Recent searches, oldest first, so the newest leads the menu as it does once searched.
+        foreach (var query in MenuGroup(sample, Keypaste.Desktop.Resources.Strings.RecentSearches).Reverse())
+        {
+            host.RememberSearch(query);
+        }
+
+        if (sample.Search is { } typed)
+        {
+            bar.Run(typed);
+        }
+
+        WindowInput.Drain();
+        var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
+
+        if (sample.Sheet is { Conditions: { } conditions } sheet)
+        {
+            if (sheet.Title?.StartsWith("New ", StringComparison.Ordinal) == true)
+            {
+                host.SaveSearch();
+            }
+            else
+            {
+                shell.BeginSmartGroup(shell.VaultInView, shell.SavedSearches.Single(row => row.Title == sheet.Name).Group);
+            }
+
+            var editor = Assert.IsType<SmartGroupEditor>(shell.SmartGroupEditor);
+            editor.Name = sheet.Name ?? string.Empty;
+            Assert.Equal(conditions.Select(condition => condition[0]), editor.Conditions.Select(row => row.Rule.Label));
+            WindowInput.Drain();
+
+            if (sample.Menus is { Count: > 0 })
+            {
+                window.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "ConditionRule").IsDropDownOpen = true;
+            }
+            else if (sheet.Typing)
+            {
+                // The name being typed: the keyboard in it, the caret at its end.
+                var named = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "SmartGroupName");
+                named.Focus(Avalonia.Input.NavigationMethod.Pointer);
+                named.CaretIndex = named.Text?.Length ?? 0;
+            }
+        }
+        else if (sample.Filter is { Count: > 0 } rows)
+        {
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            WindowInput.Drain();
+            bar.ShowsMoreOptions = rows.Contains(Keypaste.Desktop.Resources.Strings.Kind);
+        }
+        else if (sample.SearchFocus)
+        {
+            field.Focus(Avalonia.Input.NavigationMethod.Pointer);
+            WaitOutTheDropdown(window);
+
+            // The field keeps the keyboard with its menu closed once Return has run what it holds.
+            if (sample.Menus is not { Count: > 0 } && sample.Search is { } run)
+            {
+                bar.Run(run);
+            }
+        }
+
+        WaitOutTheDropdown(window);
+    }
+
+    /// <summary>The lines under one of the search menu's headings, up to the next heading.</summary>
+    private static IEnumerable<string> MenuGroup(DrawnSample sample, string heading)
+    {
+        string[] headings = [Keypaste.Desktop.Resources.Strings.RecentSearches, Keypaste.Desktop.Resources.Strings.LastUsed, Keypaste.Desktop.Resources.Strings.SavedSearches];
+        return sample.Menus?.FirstOrDefault(menu => menu.Contains(heading)) is { } lines
+            ? lines.SkipWhile(line => line != heading).Skip(1).TakeWhile(line => !headings.Contains(line))
+            : [];
+    }
+
+    /// <summary>
+    /// The vault's saved searches: each the search menu lists, its name without the shortcut drawn after it and finding its own name, since
+    /// the menu draws no conditions; and the one the editor edits, with the conditions it draws, by the app's own words for each rule.
+    /// </summary>
+    private static List<SmartGroup> SavedSearches(DrawnSample sample)
+    {
+        List<SmartGroup> groups = [.. MenuGroup(sample, Keypaste.Desktop.Resources.Strings.SavedSearches)
+            .Select(line => System.Text.RegularExpressions.Regex.Replace(line, @" \S*\d$", string.Empty))
+            .Select(name => SmartGroups.New(name, [new SmartCondition(SmartRule.SearchFinds, name)]))];
+
+        if (sample.Sheet is { Name: { } name, Conditions: { } conditions, Title: { } title } && !title.StartsWith("New ", StringComparison.Ordinal))
+        {
+            groups.Add(SmartGroups.New(name, [.. conditions.Select(condition => SavedCondition(condition[0], condition[1]))]));
+        }
+
+        return groups;
+    }
+
+    // A drawn condition as the editor would save it: its rule by the menu's words, a kind by its label, a folder by its path.
+    private static SmartCondition SavedCondition(string rule, string value)
+    {
+        var chosen = SmartRuleChoice.All.Single(choice => choice.Label == rule).Rule;
+        return new SmartCondition(chosen, chosen == SmartRule.KindIs ? SmartKindChoice.All.Single(kind => kind.Label == value).Kind : value);
     }
 
     /// <summary>
@@ -417,7 +553,7 @@ internal static partial class ScreenDrawing
         // The open item's place, from its Details: "Projects › name" or "Folders › name".
         var location = sample.Table("Location")?.Split(" › ", 2);
         var itemProject = location is ["Projects", var named] ? named : projects.FirstOrDefault()?.Place;
-        var itemFolder = location is ["Folders", var folderName] ? folderName : string.Empty;
+        var itemFolder = OpenFolder(sample);
         var created = DateTime.TryParse(sample.Table("Created"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var day)
             ? day.AddHours(10)
             : _sampleCreated;
@@ -442,8 +578,8 @@ internal static partial class ScreenDrawing
                 var title = Title(row);
                 var kind = KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
-                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : string.Empty;
-                order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : row.Sub));
+                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders);
+                order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : UsernameOf(row)));
 
                 if (kind == EntryKind.Project)
                 {
@@ -463,8 +599,15 @@ internal static partial class ScreenDrawing
                 else
                 {
                     // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
-                    var username = row.Sub ?? (title == item.Title ? Username(sample.Fields) : null);
+                    var username = row.Sub is null ? (title == item.Title ? Username(sample.Fields) : null) : UsernameOf(row);
                     var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, username, kind, order.Count);
+
+                    // A row a search found by its tag carries that tag.
+                    if (FoundByTag(row) is { } found && !entry.Tags.Contains(found))
+                    {
+                        entry.Tags.Add(found);
+                    }
+
                     // The app makes no second item of one name in a folder, so one is made at the top and moved there as another program would.
                     var alike = !open && groupPath.Length > 0;
                     vault.CreateEntry(entry.Entry with { GroupPath = alike ? string.Empty : groupPath }, entry.Fields, entry.Tags);
@@ -512,6 +655,7 @@ internal static partial class ScreenDrawing
                 order.Add(ItemKey(title, null));
             }
 
+            vault.WriteSmartGroups(SavedSearches(sample));
             vault.Save();
         }
 

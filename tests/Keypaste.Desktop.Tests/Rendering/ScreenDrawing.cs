@@ -40,8 +40,10 @@ using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -3535,7 +3537,7 @@ internal static partial class ScreenDrawing
             // Its words beside it, which the visual diff compares with the drawing's where a stroke can't tell them apart.
             if (!sheet)
             {
-                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Runs(window));
+                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Lines(window));
             }
         }
 

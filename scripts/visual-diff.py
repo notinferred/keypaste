@@ -22,7 +22,9 @@ default 24 of 255, which anti-aliasing alone stays under, joined when they touch
 Pixels can't tell every changed character from a heavier one, so with --states the words are compared too: when the
 built frame has <id>.text beside it, the text the app shows, one run a line, each of its runs must be written in the runs
 the list gives the state ("text", each once) and each of those in its runs, word for word, a run split in two or held
-within a longer one still matching. An ID passes
+within a longer one still matching. Each line may carry, after tabs, its font size and where it starts, and each run the list
+gives with its size and place ("runs") that the frame writes word for word in the same place, within 16 px across and 12 down,
+must be drawn at that size, within a quarter pixel. An ID passes
 when it has no real region, no changed word and is the reference's size; text and offset regions never fail it. That every
 value comes from the design's tokens and parts is checked by the layer and literal tests, not here. It writes
 <out>/<id>.png, the contrast diff: the drawing dimmed to a quarter, every off pixel drawn bright, and each region boxed and
@@ -311,7 +313,8 @@ def classify(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: 
 
 
 def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int,
-          masked: list[tuple[int, int, int, int]] = (), drawn_text: list[str] | None = None) -> Score:
+          masked: list[tuple[int, int, int, int]] = (), drawn_text: list[str] | None = None,
+          drawn_runs: list | None = None) -> Score:
     reference, built = load(reference_path), load(built_path)
     size = "" if reference.shape == built.shape else f"{built.shape[1]}x{built.shape[0]}"
     reference, built = common(reference, built)
@@ -325,8 +328,13 @@ def score(shot: str, reference_path: Path, built_path: Path, out: Path, toleranc
     real = tuple((number, box) for number, (box, kind) in enumerate(zip(boxes, classes), 1) if kind == "real")
     # The frame's text as the app holds it, beside its picture, against the runs the drawing writes.
     shown = built_path.with_suffix(".text")
-    changes = (word_changes(drawn_text, shown.read_text(encoding="utf-8").splitlines())
-               if drawn_text is not None and shown.exists() else None)
+    changes = None
+    if drawn_text is not None and shown.exists():
+        lines = [line.split("\t") for line in shown.read_text(encoding="utf-8").splitlines()]
+        shown_text = [line[0] for line in lines]
+        shown_sizes = [float(line[1]) if len(line) > 1 and line[1] else None for line in lines]
+        shown_places = [(float(line[2]), float(line[3])) if len(line) > 3 else None for line in lines]
+        changes = word_changes(drawn_text, shown_text) + size_changes(drawn_runs, shown_text, shown_sizes, shown_places)
     return Score(shot, ssim(reference, built), float(mask.mean() * 100), len(real), classes.count("offset"),
                  classes.count("text"), size, not real and not size and not changes, real,
                  None if changes is None else len(changes), changes or ())
@@ -354,6 +362,32 @@ def word_changes(drawn: list[str], shown: list[str]) -> tuple[str, ...]:
     within_found, within_expected = pieces(found), pieces(expected)
     return tuple([f'-"{" ".join(run)}"' for run in sorted(expected) if not written(run, within_found)]
                  + [f'+"{" ".join(run)}"' for run in sorted(found) if not written(run, within_expected)])
+
+
+# How far a run's font size may differ from the drawing's before it is another size: Skia and the browser both lay out at
+# the size asked for, so a whole pixel, the smallest step the design's scale takes, is always one.
+SIZE_TOLERANCE = 0.25
+# How far apart the drawing's run and the frame's may start and still be the same run: a browser places a run's text and Avalonia
+# its text block, a few pixels apart, and nothing the design draws repeats a word closer than this.
+PLACE_REACH = (16, 12)
+
+
+def size_changes(drawn_runs: list | None, shown: list[str], shown_sizes: list[float | None],
+                 shown_places: list[tuple[float, float] | None]) -> tuple[str, ...]:
+    """Each run the drawing writes, at its computed font size and place, that the frame writes word for word in the same place at
+    another size: "~run drawn→shown". Pixels pass a short label one size off as text weight, but its size is in both lists. A run
+    is matched by its words and its place, so a label at the wrong size fails though the same word stands elsewhere at the right
+    one; a run the frame splits, joins or moves is left to the word check and the pixels."""
+    if not drawn_runs:
+        return ()
+    changes = []
+    for text, size, left, top in drawn_runs:
+        near = [(abs(place[0] - left) + abs(place[1] - top), at) for run, at, place in zip(shown, shown_sizes, shown_places)
+                if run.strip() == text and at is not None and place is not None
+                and abs(place[0] - left) <= PLACE_REACH[0] and abs(place[1] - top) <= PLACE_REACH[1]]
+        if near and abs(min(near)[1] - size) > SIZE_TOLERANCE:
+            changes.append(f'~"{text}" {size:g}→{min(near)[1]:g}')
+    return tuple(changes)
 
 
 def read_scores(path: Path) -> dict[str, Score]:
@@ -415,6 +449,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     masked = read_masks(states, platform) if states else []
     windows = {state["id"] for state in listed}
     drawn_text = {state["id"]: state["text"] for state in listed if isinstance(state.get("text"), list)}
+    drawn_runs = {state["id"]: state["runs"] for state in listed if isinstance(state.get("runs"), list)}
     names = sorted(path.stem for path in reference.glob("*.png") if (built / path.name).exists())
     if shots:
         names = [name for name in names if name in shots]
@@ -422,7 +457,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
         print("no ID has both a reference and a built frame", file=sys.stderr)
         return 2
     scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, masked if name in windows else [],
-                    drawn_text.get(name)) for name in names]
+                    drawn_text.get(name), drawn_runs.get(name)) for name in names]
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
@@ -603,6 +638,23 @@ def selftest() -> int:
         check(worded_scores["blurred"].words is None, "a frame with no text beside it leaves its words unchecked")
         check('(-"12 Aug 2026" -"Changed" +"13 Aug 2026" +"Charged")' in (later / "states.md").read_text(encoding="utf-8"),
               "states.md names the runs that changed")
+        (built / "same.text").unlink()
+        (built / "speckled.text").unlink()
+
+        # Each run's font size and place beside it, against the size the drawing computes for the run in that place: a label one
+        # size off fails, though the same word stands elsewhere at the drawn size.
+        sized = root / "sized.json"
+        drawn_runs = [["Changed", 12.5, 100, 40], ["Changed", 12.5, 600, 300], ["3", 11.5, 200, 90]]
+        sized.write_text(json.dumps({"states": [{"id": "same", "text": ["Changed", "3"], "runs": drawn_runs},
+                                                {"id": "speckled", "text": ["Changed", "3"], "runs": drawn_runs}]}))
+        (built / "same.text").write_text("Changed\t12.5\t102\t44\nChanged\t12.5\t601\t303\n3\t11.5\t200\t90\n3\t13\t900\t90\n",
+                                         encoding="utf-8")
+        (built / "speckled.text").write_text("Changed\t13.5\t102\t44\nChanged\t12.5\t601\t303\n3\t11.5\t200\t90\n", encoding="utf-8")
+        run(reference, built, later, DEFAULT_TOLERANCE, None, ["same", "speckled"], sized)
+        sized_scores = read_scores(later / "scores.csv")
+        check(sized_scores["same"].words == 0, "runs at the drawing's sizes in its places, a word elsewhere at another size too, are no change")
+        check(sized_scores["speckled"].words == 1 and '~"Changed" 12.5→13.5' in (later / "states.md").read_text(encoding="utf-8"),
+              "a label one size off is a change though the same word stands elsewhere at the drawn size")
         (built / "same.text").unlink()
         (built / "speckled.text").unlink()
 

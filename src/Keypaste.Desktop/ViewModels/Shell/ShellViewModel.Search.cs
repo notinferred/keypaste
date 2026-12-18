@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -69,15 +70,6 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one.</summary>
     internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults || _allAccounts ? Strings.CannotSaveEveryVaultsSearch : null;
-
-    private bool CanSaveSearch() => SaveSearchProblem is null;
-
-    /// <summary>Save search's name, which starts as the query.</summary>
-    [ObservableProperty]
-    internal partial string SaveSearchName { get; set; } = string.Empty;
-
-    /// <summary>What Save search keeps and where, said in its popover.</summary>
-    internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query);
 
     (string Place, string Vault) ISearchBarHost.ScopeNames => (_allAccounts ? Strings.AllAccounts : PlaceName(), _itemsVault.IsLocked ? string.Empty : _itemsVault.Title);
 
@@ -264,16 +256,11 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     IReadOnlyList<SmartGroupRow> ISearchBarHost.SavedSearches => SavedSearches;
 
-    /// <summary>Names the search to save after the bar's search, cut to the longest name a saved search takes.</summary>
-    internal void BeginSaveSearch()
-    {
-        var name = SearchBar.Query;
-        SaveSearchName = name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name;
-        OnPropertyChanged(nameof(SaveSearchNote));
-        SaveSearchCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>The filter form's Save search: the search it just ran kept under the name Save search's popover would start with.</summary>
+    /// <summary>
+    /// Save this search, or the filter's Save search: the saved search editor, holding the bar's whole search, each term a condition of
+    /// its own and its words one "Search finds", with the folder or saved search in view when it searches This folder, named for what it
+    /// asks (A15).
+    /// </summary>
     void ISearchBarHost.SaveSearch()
     {
         if (!SearchBar.IsSearching)
@@ -282,14 +269,6 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             return;
         }
 
-        BeginSaveSearch();
-        Forget(SaveSearchAsync());
-    }
-
-    /// <summary>Save: the bar's whole search, each term a condition of its own and its words one saved search, and its scope's place kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>
-    [RelayCommand(CanExecute = nameof(CanSaveSearch))]
-    private async Task SaveSearchAsync()
-    {
         if (SaveSearchProblem is { } refused)
         {
             ShowToast(refused, ToastTone.Warning);
@@ -310,26 +289,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             }
         }
 
-        var saved = SmartGroups.New(SaveSearchName.Trim().Length > 0 ? SaveSearchName : SearchBar.Query, conditions);
-
-        if (!SmartGroups.IsValid(saved, out var problem))
-        {
-            ShowToast(problem, ToastTone.Warning);
-            return;
-        }
-
-        // The same search saved twice before the first save lands is kept once.
-        if (await WriteSmartGroupsAsync(_itemsVault, groups => groups.Any(kept => SameSearch(kept, saved)) ? null : [.. groups, saved]).ConfigureAwait(true) is { } failed)
-        {
-            ShowToast(failed, ToastTone.Warning);
-            return;
-        }
-
-        ShowToast(UseText.SmartGroupAdded(saved.Name), ToastTone.Information);
+        var name = SearchBar.Query;
+        BeginSmartGroup(_itemsVault, null, SmartGroups.New(name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name, conditions));
     }
-
-    private static bool SameSearch(SmartGroup kept, SmartGroup saved) =>
-        string.Equals(kept.Name, saved.Name, StringComparison.Ordinal) && kept.Conditions.SequenceEqual(saved.Conditions);
 
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>
     private void DisposeFinder()

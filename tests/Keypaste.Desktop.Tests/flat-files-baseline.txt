@@ -76,7 +76,6 @@ ViewModels/RestoreBackupViewModel.cs
 ViewModels/RunApprovalViewModel.cs
 ViewModels/SameNameTells.cs
 ViewModels/SaveValueViewModel.cs
-ViewModels/SearchBarViewModel.cs
 ViewModels/SecretField.cs
 ViewModels/SetApprovalViewModel.cs
 ViewModels/SettingsViewModel.cs
@@ -84,7 +83,6 @@ ViewModels/SharingViewModel.cs
 ViewModels/ShellApprovalViewModel.cs
 ViewModels/ShellHookLine.cs
 ViewModels/SightNotes.cs
-ViewModels/SmartGroupEditor.cs
 ViewModels/StageReuseViewModel.cs
 ViewModels/SuppliedValueViewModel.cs
 ViewModels/TerminalEditViewModel.cs
@@ -189,8 +187,6 @@ Views/RunApprovalWindow.axaml
 Views/RunApprovalWindow.axaml.cs
 Views/SaveValueWindow.axaml
 Views/SaveValueWindow.axaml.cs
-Views/SearchBarView.axaml
-Views/SearchBarView.axaml.cs
 Views/SetApprovalWindow.axaml
 Views/SetApprovalWindow.axaml.cs
 Views/SettingsView.axaml
@@ -201,8 +197,6 @@ Views/SharingView.axaml
 Views/SharingView.axaml.cs
 Views/ShellApprovalWindow.axaml
 Views/ShellApprovalWindow.axaml.cs
-Views/SmartGroupEditorView.axaml
-Views/SmartGroupEditorView.axaml.cs
 Views/StageReuseWindow.axaml
 Views/StageReuseWindow.axaml.cs
 Views/StorageProviderPicker.cs

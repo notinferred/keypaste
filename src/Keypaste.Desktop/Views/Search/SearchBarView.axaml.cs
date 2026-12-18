@@ -12,11 +12,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Search;
 
 /// <summary>
 /// The title bar's search: narrower at rest and growing to its full width in use, the keys its field answers, its dropdown coming and
@@ -37,6 +37,12 @@ internal sealed partial class SearchBarView : UserControl
 
     /// <summary>The least width the bar is centred at; narrower, it fills the room it has rather than shrink further.</summary>
     internal const double LeastCentredWidth = 360;
+
+    /// <summary>How far under the field the menu and the filter hang, as the drawings hang them (A13, A14).</summary>
+    internal const double MenuGap = 3;
+
+    /// <summary>How far the menu and the filter reach past the field at each side, as the drawings hang them (A13, A14).</summary>
+    internal const double MenuReach = 2;
 
     /// <summary>How far the bar is drawn inside this control on every side, the room its focus ring takes.</summary>
     private const double _ringRoom = 4;
@@ -133,11 +139,11 @@ internal sealed partial class SearchBarView : UserControl
 
         foreach (var popup in new[] { _popup, _filterPopup })
         {
-            popup.HorizontalOffset = -_ringRoom;
-            popup.VerticalOffset = -_ringRoom;
+            popup.HorizontalOffset = MenuReach - _ringRoom;
+            popup.VerticalOffset = MenuGap - _ringRoom;
         }
 
-        _popup.Width = Math.Max(0, FullWidth);
+        _popup.Width = Math.Max(0, FullWidth + (2 * MenuReach));
         _filterPopup.Width = _popup.Width;
 
         if (_full is { } full)
@@ -246,6 +252,12 @@ internal sealed partial class SearchBarView : UserControl
             ShowDropdown(_bar?.IsDropdownOpen == true);
         }
 
+        // A search run or put back writes the whole field, so the caret goes to its end, where typing goes on.
+        if (e.PropertyName == nameof(SearchBarViewModel.Query))
+        {
+            Dispatcher.UIThread.Post(() => _field.CaretIndex = _field.Text?.Length ?? 0);
+        }
+
         if (e.PropertyName is nameof(SearchBarViewModel.IsDropdownOpen) or nameof(SearchBarViewModel.IsFilterOpen) or nameof(SearchBarViewModel.IsSearching) or nameof(SearchBarViewModel.Text) or nameof(SearchBarViewModel.HasSearch))
         {
             ShowState();
@@ -264,7 +276,9 @@ internal sealed partial class SearchBarView : UserControl
         }
 
         var inUse = IsKeyboardFocusWithin || bar.IsScopeMenuOpen || bar.IsFilterOpen;
-        _barPanel.Classes.Set("focused", inUse);
+
+        // The edit line marks where typing goes: the field, or the scope menu it opened; the filter's own fields draw theirs (A14).
+        _barPanel.Classes.Set("focused", _field.IsKeyboardFocusWithin || bar.IsScopeMenuOpen);
         _barPanel.Classes.Set("keyboard", inUse && _byKeyboard);
         _barPanel.Classes.Set("dropped", bar.IsDropdownOpen || bar.IsFilterOpen);
         _barPanel.Classes.Set("searching", bar.HasSearch);
@@ -408,7 +422,7 @@ internal sealed partial class SearchBarView : UserControl
             case Key.Enter when e.KeyModifiers == KeyModifiers.None:
                 e.Handled = true;
 
-                if (!bar.IsDropdownOpen && bar.GoClears && Items() is { } shown)
+                if (!bar.IsDropdownOpen && bar.ShowsWhatIsTyped && Items() is { } shown)
                 {
                     shown.ChooseFromSearch(Key.Enter, KeyModifiers.None);
                     return;

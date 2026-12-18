@@ -112,7 +112,7 @@ public sealed class FourPlacesJourneyTests
             var sidebar = Names(Named<ListBox>(main, "Nav"));
             Assert.Equal(["All items", "Favorites", "Projects", "billing", "Folders", "Work", "Trash"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
-            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search")).Select(box => box.Name));
+            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search-field") || box.Classes.Contains("search")).Select(box => box.Name));
 
             // An item found by the one search, in the vault's one flat list.
             Chord(main, PhysicalKey.Digit1);

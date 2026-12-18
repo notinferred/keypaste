@@ -16,6 +16,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
@@ -63,9 +64,9 @@ public sealed class SearchShortcutHandBackTests
                 var active = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), row => row.IsActive);
                 Assert.Equal((SuggestionKind.Item, "github", _username), (active.Kind, active.Text, active.Detail));
 
-                // Handing back, the key names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
+                // Handing back, the row's tooltip names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
                 var keys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl+Shift+C", "Ctrl+T");
-                Assert.Equal($"Copy password ({keys.Item1}), username ({keys.Item2}) or one-time code ({keys.Item3})", active.ActionLabel);
+                Assert.Equal($"Copy password ({keys.Item1}), username ({keys.Item2}) or one-time code ({keys.Item3})", active.KeysHint);
 
                 Key(running.Main, PhysicalKey.Escape);
                 Assert.False(bar.HandsBack);

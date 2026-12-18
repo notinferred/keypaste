@@ -14,6 +14,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Items;
+using Keypaste.Desktop.Views.Search;
 
 namespace Keypaste.Desktop.Views.Shell;
 
