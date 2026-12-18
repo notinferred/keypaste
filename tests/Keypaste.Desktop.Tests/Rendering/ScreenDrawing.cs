@@ -3531,6 +3531,12 @@ internal static partial class ScreenDrawing
         if (!walkingForReach)
         {
             frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+
+            // Its words beside it, which the visual diff compares with the drawing's where a stroke can't tell them apart.
+            if (!sheet)
+            {
+                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Runs(window));
+            }
         }
 
         if (!sheet)

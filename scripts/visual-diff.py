@@ -12,13 +12,18 @@ found in both, it finds each region of differences (8 x 8 cells holding at least
 default 24 of 255, which anti-aliasing alone stays under, joined when they touch) and puts it in one class:
 
   text      text weight only: the same glyph ink at the same place, drawn heavier or lighter (Skia's text contrast draws
-            text heavier than a browser)
+            text heavier than a browser); along the text, each few pixels line up within 2 px so that almost no pixel is
+            full ink in one picture and background in the other, which a changed digit or letter leaves
   offset    the same shape moved by at most 2 px across and down: with both pictures softened by a 3 x 3 blur, so sub-pixel
             rounding and anti-aliasing match, some shift from -2 to 2 px in quarter pixels brings the region within the
             tolerance and leaves its colour, the summed difference, within it too
   real      anything else: an element on one side only, another colour, another size or a move of more than 2 px
 
-An ID passes when it has no real region and is the reference's size; text and offset regions never fail it. That every
+Pixels can't tell every changed character from a heavier one, so with --states the words are compared too: when the
+built frame has <id>.text beside it, the text the app shows, one run a line, each of its runs must be written in the runs
+the list gives the state ("text", each once) and each of those in its runs, word for word, a run split in two or held
+within a longer one still matching. An ID passes
+when it has no real region, no changed word and is the reference's size; text and offset regions never fail it. That every
 value comes from the design's tokens and parts is checked by the layer and literal tests, not here. It writes
 <out>/<id>.png, the contrast diff: the drawing dimmed to a quarter, every off pixel drawn bright, and each region boxed and
 numbered, red when real, amber when offset and blue when text. Then <out>/scores.csv has one line per ID:
@@ -27,13 +32,14 @@ numbered, red when real, amber when offset and blue when text. Then <out>/scores
   off       the percentage of pixels off by more than the tolerance, reported only
   real, offset, text
             how many regions of each class
+  words     how many runs of words the drawing writes that the frame doesn't, and the reverse; empty when unchecked
   size      the built frame's size when it is not the reference's; the two are then compared on their common area
   pass      whether the ID has no real region and the reference's size
 
 With --states, the list of drawn states, it also writes <out>/states.md: every listed state, scored, failed or missing
 (no built frame), not the app or superseded by a later decision (neither gated), and the count of each. The run exits 1
 when a scored ID fails. With --baseline, a scores.csv written before a change, each line also gives the earlier scores,
-and the run exits 1 when any ID has more real regions than before. With --states, each box the list's "masks" give for
+and the run exits 1 when any ID has more real regions or changed words than before. With --states, each box the list's "masks" give for
 --platform (default mac), a region of every listed window that the operating system draws rather than the app, such as
 macOS's title-bar buttons, is taken from the drawing before scoring. Needs Pillow and numpy.
 """
@@ -49,9 +55,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DEFAULT_TOLERANCE = 24
+FONTS = Path(__file__).resolve().parent.parent / "src" / "Keypaste.Desktop" / "Assets" / "Fonts"
 SSIM_WINDOW = 8
 # A region is built from cells this many pixels square, each holding at least CELL_PIXELS off pixels, so a stray
 # anti-aliased pixel is no region but a word that moved is one.
@@ -65,6 +72,15 @@ INK = 48
 INK_REACH = 2
 OUTLINE = 2
 STRAY = 0.03
+# Text weight also needs the same glyphs: along the text, in windows GLYPH_WINDOW pixels wide every GLYPH_STEP, some shift of
+# at most INK_REACH across and 1 down, in half pixels, leaves fewer than GLYPH_MISSES pixels that are full ink (STRONG of the
+# region's strongest) in one picture and background (FAINT) in the other. A heavier stroke only adds faint edge pixels, but a
+# digit or letter drawn otherwise puts full ink where the other picture has none.
+GLYPH_WINDOW = 8
+GLYPH_STEP = 4
+GLYPH_MISSES = 3
+STRONG = 0.6
+FAINT = 0.2
 # A region is an offset when some shift of at most SHIFT pixels, in steps of SHIFT_STEP, brings the pixels within OFFSET_REACH
 # of its differences within the tolerance, but for STRAY of them, both pictures softened first by a 3 x 3 blur whose centre
 # weighs SOFTEN along each axis.
@@ -85,6 +101,8 @@ class Score:
     size: str
     passed: bool = True
     real_boxes: tuple = ()
+    words: int | None = None
+    word_changes: tuple = ()
 
 
 def grey(picture: np.ndarray) -> np.ndarray:
@@ -190,10 +208,35 @@ def text_weight_only(reference: np.ndarray, built: np.ndarray, box: tuple[int, i
     core = ink_a & ink_b
     if core.sum() < 4:
         return False
+    if not same_glyphs(a, b):
+        return False
     strongest = lambda patch, background: patch[core][np.argsort(np.abs(patch[core] - background).max(axis=1))[-max(core.sum() // 4, 1):]].mean(axis=0)
     background_a, background_b = np.median(a.reshape(-1, 3), axis=0), np.median(b.reshape(-1, 3), axis=0)
     return bool(np.abs(strongest(a, background_a) - strongest(b, background_b)).max() <= tolerance
                 and np.abs(background_a - background_b).max() <= tolerance)
+
+
+def same_glyphs(a: np.ndarray, b: np.ndarray) -> bool:
+    """Whether two patches of text hold the same glyphs, whatever their weight: each window along the text lines up, within
+    INK_REACH pixels, so that fewer than GLYPH_MISSES pixels are full ink in one and background in the other."""
+    def strength(patch: np.ndarray) -> np.ndarray:
+        level = np.abs(patch - np.median(patch.reshape(-1, 3), axis=0)).max(axis=2)
+        return level / max(level.max(), 1)
+
+    strength_a, strength_b = strength(a), strength(b)
+    columns = np.nonzero((strength_a > FAINT).any(axis=0) | (strength_b > FAINT).any(axis=0))[0]
+    if not len(columns):
+        return True
+    rows = np.arange(a.shape[0], dtype=np.float64)
+    shifts = sorted(((down, across) for down in np.arange(-1, 1.25, 0.5) for across in np.arange(-INK_REACH, INK_REACH + 0.25, 0.5)),
+                    key=lambda shift: abs(shift[0]) + abs(shift[1]))
+    for start in range(columns.min(), columns.max() + 1, GLYPH_STEP):
+        window = np.arange(start, min(start + GLYPH_WINDOW, a.shape[1]))
+        drawn = strength_a[:, window]
+        if not any((((drawn >= STRONG) & (moved <= FAINT)) | ((moved >= STRONG) & (drawn <= FAINT))).sum() < GLYPH_MISSES
+                   for moved in (sample(strength_b[..., None], rows + down, window + across)[..., 0] for down, across in shifts)):
+            return False
+    return True
 
 
 def soften(picture: np.ndarray) -> np.ndarray:
@@ -268,7 +311,7 @@ def classify(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: 
 
 
 def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int,
-          masked: list[tuple[int, int, int, int]] = ()) -> Score:
+          masked: list[tuple[int, int, int, int]] = (), drawn_text: list[str] | None = None) -> Score:
     reference, built = load(reference_path), load(built_path)
     size = "" if reference.shape == built.shape else f"{built.shape[1]}x{built.shape[0]}"
     reference, built = common(reference, built)
@@ -280,19 +323,50 @@ def score(shot: str, reference_path: Path, built_path: Path, out: Path, toleranc
     classes = classify(reference, built, mask, boxes, tolerance)
     contrast_diff(reference, built, mask, boxes, classes).save(out / f"{shot}.png")
     real = tuple((number, box) for number, (box, kind) in enumerate(zip(boxes, classes), 1) if kind == "real")
+    # The frame's text as the app holds it, beside its picture, against the runs the drawing writes.
+    shown = built_path.with_suffix(".text")
+    changes = (word_changes(drawn_text, shown.read_text(encoding="utf-8").splitlines())
+               if drawn_text is not None and shown.exists() else None)
     return Score(shot, ssim(reference, built), float(mask.mean() * 100), len(real), classes.count("offset"),
-                 classes.count("text"), size, not real and not size, real)
+                 classes.count("text"), size, not real and not size and not changes, real,
+                 None if changes is None else len(changes), changes or ())
+
+
+def pieces(runs: set[tuple[str, ...]]) -> set[tuple[str, ...]]:
+    """Every run of consecutive words within some runs."""
+    return {run[start:end] for run in runs for start in range(len(run)) for end in range(start + 1, len(run) + 1)}
+
+
+def written(run: tuple[str, ...], found: set[tuple[str, ...]]) -> bool:
+    """Whether a run's words are written among other runs: in pieces of them, one after another, so a run the other side
+    splits in two, or holds within a longer one, is still written."""
+    reach = [True] + [False] * len(run)
+    for end in range(1, len(run) + 1):
+        reach[end] = any(reach[start] and run[start:end] in found for start in range(end))
+    return reach[-1]
+
+
+def word_changes(drawn: list[str], shown: list[str]) -> tuple[str, ...]:
+    """Each run the drawing writes whose words the frame doesn't, "-run", and each the frame shows whose words the drawing
+    doesn't, "+run". Runs compare by their words, so a run split, joined or repeated otherwise still matches, and a changed
+    digit or letter is a run missing and one extra."""
+    expected, found = ({tuple(run.split()) for run in runs if run.split()} for runs in (drawn, shown))
+    within_found, within_expected = pieces(found), pieces(expected)
+    return tuple([f'-"{" ".join(run)}"' for run in sorted(expected) if not written(run, within_found)]
+                 + [f'+"{" ".join(run)}"' for run in sorted(found) if not written(run, within_expected)])
 
 
 def read_scores(path: Path) -> dict[str, Score]:
     with path.open(newline="", encoding="utf-8") as file:
         return {row["shot"]: Score(row["shot"], float(row["ssim"]), float(row["off"]), int(row["real"]), int(row["offset"]),
-                                   int(row["text"]), row["size"]) for row in csv.DictReader(file)}
+                                   int(row["text"]), row["size"],
+                                   words=int(row["words"]) if row.get("words") else None) for row in csv.DictReader(file)}
 
 
 def worse(now: Score, before: Score) -> bool:
-    """Whether an ID has more real regions than its baseline; text and offset regions are rendering noise either way."""
-    return now.real > before.real
+    """Whether an ID has more real regions or more changed words than its baseline; text and offset regions are rendering
+    noise either way."""
+    return now.real > before.real or (now.words or 0) > (before.words or 0)
 
 
 def read_states(path: Path) -> list[dict]:
@@ -320,8 +394,11 @@ def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> Non
             result, detail = "missing", "the app renders no frame of this state yet"
         else:
             result = "pass" if found.passed else "fail"
-            detail = (f"{found.real} real, {found.offset} offset, {found.text} text, {found.off:.2f}% off, ssim {found.ssim:.4f}"
-                      + (f", {found.size}" if found.size else ""))
+            detail = (f"{found.real} real, {found.offset} offset, {found.text} text, "
+                      + ("words unchecked" if found.words is None else f"{found.words} words changed") + ", "
+                      + f"{found.off:.2f}% off, ssim {found.ssim:.4f}"
+                      + (f", {found.size}" if found.size else "")
+                      + (f" ({' '.join(found.word_changes)})" if found.word_changes else ""))
         counts[result] += 1
         lines.append(f"| `{state['id']}` | {result} | {detail} |")
     summary = (f"{len(states)} drawn states: {counts['pass'] + counts['fail']} rendered ({counts['pass']} pass, {counts['fail']} fail), "
@@ -337,35 +414,40 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     listed = read_states(states) if states else []
     masked = read_masks(states, platform) if states else []
     windows = {state["id"] for state in listed}
+    drawn_text = {state["id"]: state["text"] for state in listed if isinstance(state.get("text"), list)}
     names = sorted(path.stem for path in reference.glob("*.png") if (built / path.name).exists())
     if shots:
         names = [name for name in names if name in shots]
     if not names:
         print("no ID has both a reference and a built frame", file=sys.stderr)
         return 2
-    scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, masked if name in windows else [])
-              for name in names]
+    scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, masked if name in windows else [],
+                    drawn_text.get(name)) for name in names]
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
-        columns = (["shot", "ssim", "off", "real", "offset", "text", "size", "pass"]
-                   + (["ssim_before", "off_before", "real_before", "offset_before", "text_before"] if before else []))
+        columns = (["shot", "ssim", "off", "real", "offset", "text", "words", "size", "pass"]
+                   + (["ssim_before", "off_before", "real_before", "offset_before", "text_before", "words_before"] if before else []))
         writer = csv.writer(file)
         writer.writerow(columns)
         for item in scores:
-            row = [item.shot, f"{item.ssim:.4f}", f"{item.off:.2f}", item.real, item.offset, item.text, item.size,
-                   "yes" if item.passed else "no"]
+            row = [item.shot, f"{item.ssim:.4f}", f"{item.off:.2f}", item.real, item.offset, item.text,
+                   "" if item.words is None else item.words, item.size, "yes" if item.passed else "no"]
             earlier = before.get(item.shot)
             if earlier:
-                row += [f"{earlier.ssim:.4f}", f"{earlier.off:.2f}", earlier.real, earlier.offset, earlier.text]
+                row += [f"{earlier.ssim:.4f}", f"{earlier.off:.2f}", earlier.real, earlier.offset, earlier.text,
+                        "" if earlier.words is None else earlier.words]
                 if worse(item, earlier):
                     regressions.append(item.shot)
             writer.writerow(row)
             change = f"  (was {earlier.real} real)" if earlier else ""
             print(f"{item.shot:40} {'PASS' if item.passed else 'FAIL'}  real {item.real:3}  offset {item.offset:3}  text {item.text:3}  "
+                  f"words {'-' if item.words is None else item.words:>3}  "
                   f"off {item.off:6.2f}%  ssim {item.ssim:.4f}{'  ' + item.size if item.size else ''}{change}")
             for number, (left, top, right, bottom) in item.real_boxes:
                 print(f"    real #{number}: x {left}-{right}, y {top}-{bottom}")
+            if item.word_changes:
+                print("    words: " + " ".join(item.word_changes))
     if listed:
         states_table(listed, {item.shot: item for item in scores}, out)
     failed = [item.shot for item in scores if not item.passed]
@@ -435,11 +517,25 @@ def selftest() -> int:
                               ("shifted-word", np.roll(heavier, 5, axis=1))):
             pair(name, word, picture)
 
+        # Real glyphs in the app's own face: the drawing's regular weight against the build's medium.
+        def written(text: str, size: int = 13, weight: str = "Regular") -> np.ndarray:
+            picture = Image.new("RGB", (4 * 120, 4 * 80), (20, 40, 90))
+            face = ImageFont.truetype(str(FONTS / f"Gantari-{weight}.ttf"), 4 * size)
+            ImageDraw.Draw(picture).text((4 * 20, 4 * 30), text, font=face, fill=(225, 230, 240))
+            return np.asarray(picture.resize((120, 80), Image.BOX))
+
+        for name, drawn, shown in (("medium", written("Changed"), written("Changed", weight="Medium")),
+                                   ("other-digit", written("2 times"), written("3 times", weight="Medium")),
+                                   ("other-letter", written("Changed"), written("Charged", weight="Medium")),
+                                   ("size-off", written("Agents"), written("Agents", size=14))):
+            pair(name, drawn, shown)
+
         check(run(reference, built, out, DEFAULT_TOLERANCE, None, None) == 1, "a run with a real region fails")
         scores = read_scores(out / "scores.csv")
         check(set(scores) == {"same", "smaller", "speckled", "shift-1", "shift-2", "shift-3", "half-pixel", "blurred",
                               "recoloured-block", "recoloured-line", "missing", "extra", "apart", "heavier", "other-word",
-                              "recoloured-word", "shifted-word"}, "only IDs with both pictures are scored")
+                              "recoloured-word", "shifted-word", "medium", "other-digit", "other-letter", "size-off"},
+              "only IDs with both pictures are scored")
         passed = lambda name: scores[name].real == 0 and not scores[name].size
         check(abs(scores["same"].ssim - 1) < 1e-9 and scores["same"].off == 0
               and scores["same"].real + scores["same"].offset + scores["same"].text == 0, "identical pictures score 1, 0% and no region")
@@ -460,6 +556,10 @@ def selftest() -> int:
         check(scores["other-word"].real >= 1 and scores["other-word"].text == 0, "other text in the same place is real")
         check(scores["recoloured-word"].real >= 1, "text in another colour is real")
         check(scores["shifted-word"].real >= 1, "text moved 5 px along its line is real")
+        check(passed("medium") and scores["medium"].text >= 1, "a word set in medium where the drawing has regular passes as text")
+        check(scores["other-digit"].real >= 1, "a changed digit is real, though its ink lies within reach")
+        check(scores["other-letter"].real >= 1, "a changed letter is real, though its ink lies within reach")
+        check(scores["size-off"].real >= 1, "a short word one size off is real")
         check(scores["shift-3"].ssim < 0.95 and scores["shift-3"].off > 1, "a moved block scores lower and is off")
         diff = np.asarray(Image.open(out / "shift-3.png"))
         check(diff[20, 31, 0] > 150 and diff[20, 31, 2] < 100, "the contrast diff draws off pixels bright")
@@ -487,6 +587,24 @@ def selftest() -> int:
         check(read_scores(later / "scores.csv")["apart"].real == 3, "a masked box counts as no difference on its platform")
         run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], masked, platform="windows")
         check(read_scores(later / "scores.csv")["apart"].real == 4, "a mask applies only on its own platform")
+
+        # The frame's text against the drawing's runs, word by word, whatever the pictures.
+        worded = root / "worded.json"
+        worded.write_text(json.dumps({"states": [{"id": "same", "text": ["Changed", "12 Aug 2026", "Claude Code · 2 times"]},
+                                                 {"id": "speckled", "text": ["Changed", "12 Aug 2026", "Claude Code · 2 times"]},
+                                                 {"id": "blurred", "text": ["Agents"]}]}))
+        (built / "same.text").write_text("Changed\n12 Aug\n2026\nClaude Code · 2 times\nChanged\n", encoding="utf-8")
+        (built / "speckled.text").write_text("Charged\n13 Aug 2026\nClaude Code · 2 times\n", encoding="utf-8")
+        check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["same", "speckled", "blurred"], worded) == 1,
+              "a frame whose words differ from the drawing's fails the run")
+        worded_scores = read_scores(later / "scores.csv")
+        check(worded_scores["same"].words == 0, "the same words split into other runs, or repeated, are no change")
+        check(worded_scores["speckled"].words == 4, "a changed letter and a changed digit are a run missing and one extra each")
+        check(worded_scores["blurred"].words is None, "a frame with no text beside it leaves its words unchecked")
+        check('(-"12 Aug 2026" -"Changed" +"13 Aug 2026" +"Charged")' in (later / "states.md").read_text(encoding="utf-8"),
+              "states.md names the runs that changed")
+        (built / "same.text").unlink()
+        (built / "speckled.text").unlink()
 
         run(reference, built, out, DEFAULT_TOLERANCE, None, ["missing", "same"])
         pair("same", canvas, np.roll(canvas, 1, axis=1))
