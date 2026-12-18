@@ -423,6 +423,20 @@ internal sealed partial class EntriesView : UserControl
         {
             _rows.SelectedItem = _entries?.Selected;
         }
+
+        // A list drawn again, by a fold or another grouping, clears the selection too while Selected itself stays; once the rows are in, it is chosen again.
+        if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_entries?.Selected is { } chosen && !ReferenceEquals(_rows.SelectedItem, chosen) && _rows.Items.Contains(chosen))
+                    {
+                        _rows.SelectedItem = chosen;
+                    }
+                },
+                DispatcherPriority.Loaded);
+        }
     }
 
     /// <summary>A search's results come in over 120 ms, as DESIGN's motion has them; a fade, which reduced motion keeps.</summary>

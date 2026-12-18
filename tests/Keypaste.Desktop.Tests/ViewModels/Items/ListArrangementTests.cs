@@ -125,6 +125,20 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Contains(entries.ListedRows, row => ReferenceEquals(row, entries.Selected));
     }
 
+    /// <summary>Grouping again keeps the chosen item in view: one that lands in a folded same-site row opens it.</summary>
+    [Fact]
+    public void Grouping_again_keeps_the_chosen_item_in_view()
+    {
+        using var screens = New();
+        var entries = screens.Entries;
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        entries.Selected = entries.Rows.Single(row => row.Title == "gmail");
+
+        entries.GroupByCommand.Execute(ListGrouping.None);
+
+        Assert.Contains(entries.ListedRows, row => ReferenceEquals(row, entries.Selected));
+    }
+
     [Fact]
     public void Group_by_folder_shows_each_group_path_as_one_folder_and_the_root_last()
     {

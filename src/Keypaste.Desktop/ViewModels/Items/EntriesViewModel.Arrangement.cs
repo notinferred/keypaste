@@ -49,6 +49,9 @@ internal sealed partial class EntriesViewModel
             }
 
             Arrangement.Grouping = value;
+
+            // The chosen item stays in view under the new sections, its section or same-site row opened if it lands in a folded one.
+            RevealSelected();
             OnPropertyChanged();
             OnPropertyChanged(nameof(ListedRows));
             OnPropertyChanged(nameof(OrderChoices));

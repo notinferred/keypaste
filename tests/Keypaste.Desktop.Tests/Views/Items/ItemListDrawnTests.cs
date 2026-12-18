@@ -137,6 +137,38 @@ public sealed class ItemListDrawnTests
         Assert.IsType<EntryRow>(entries.Selected);
     });
 
+    /// <summary>The list drawn again under another grouping keeps its chosen row chosen, as the pane keeps the item.</summary>
+    [Fact]
+    public Task Grouping_again_keeps_the_row_chosen_in_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-regroup-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var rows = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.First(row => row.Title == "forum");
+        RenderedShell.Drain();
+
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        RenderedShell.Drain();
+        Assert.Same(entries.Selected, rows.SelectedItem);
+
+        entries.GroupByCommand.Execute(ListGrouping.None);
+        RenderedShell.Drain();
+        Assert.Same(entries.Selected, rows.SelectedItem);
+
+        // Unfolding and folding the chosen row's same-site row draws the list again around it.
+        var site = entries.ListedRows.OfType<SiteRow>().Single();
+        entries.ToggleSiteCommand.Execute(site);
+        RenderedShell.Drain();
+        entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single());
+        RenderedShell.Drain();
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        entries.GroupByCommand.Execute(ListGrouping.None);
+        RenderedShell.Drain();
+        Assert.Contains(entries.ListedRows, row => ReferenceEquals(row, entries.Selected));
+        Assert.Same(entries.Selected, rows.SelectedItem);
+    });
+
     /// <summary>A heading's row is announced with its fold, as its words say it.</summary>
     [Fact]
     public Task A_headings_row_is_announced_with_its_fold() => HeadlessSession.On(() =>

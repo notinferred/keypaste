@@ -1388,10 +1388,18 @@ internal static partial class ScreenDrawing
     private static void FocusTheList(Window window)
     {
         var rows = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows");
+
+        // A list draws only the rows in view, so the selected one is brought into view before its row is asked for.
+        if (rows.IsEffectivelyVisible && rows.SelectedItem is { } chosen)
+        {
+            rows.ScrollIntoView(chosen);
+            WindowInput.Drain();
+        }
+
         Control? target = rows.IsEffectivelyVisible
             ? rows.SelectedItem is { } item ? rows.ContainerFromItem(item) : null
             : window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible);
-        Assert.True(target is not null, "neither the item list's selected row nor its Back is drawn");
+        Assert.True(target is not null, $"neither the item list's selected row nor its Back is drawn (list on show: {rows.IsEffectivelyVisible}, chosen: {rows.SelectedItem}, rows realized: {rows.GetRealizedContainers().Count()})");
         target.Focus();
         WindowInput.Drain();
     }
@@ -1615,10 +1623,12 @@ internal static partial class ScreenDrawing
             entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single(row => row.Key == site.Key));
         }
 
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
         var older = entries.ListedRows.OfType<ListSection>().Last();
         entries.ToggleSectionCommand.Execute(older);
         Save(window, output, "17j-items-section-folded");
         entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == older.Key));
+        entries.GroupByCommand.Execute(ListGrouping.None);
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.Detail!.IsDetailsOpen = true;
         Save(window, output, "17k-items-details-open");
