@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -11,7 +12,8 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
 /// The item pane from the keyboard: each field row a screen reader reaches says its name, and the agent mark's words with it; a plain value
-/// the keyboard reaches to select draws the focus ring; and the Add field row is no stop of its own, its button is.
+/// the keyboard reaches to select draws the focus ring; the Add field row is no stop of its own, its button is; and a field being edited
+/// names its type chip and its menu by the field.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemPaneKeyboardTests
@@ -44,6 +46,21 @@ public sealed class ItemPaneKeyboardTests
         Assert.True(add.Focusable);
     });
 
+    [Fact]
+    public Task A_field_being_edited_names_its_type_chip_and_its_menu_by_the_field() => HeadlessSession.On(() =>
+    {
+        using var shell = Open();
+        Detail(shell).EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+        RenderedShell.Drain();
+
+        var edited = shell.Window.GetVisualDescendants().OfType<Control>()
+            .First(row => row.Name == "EditedField" && row.IsEffectivelyVisible && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
+        Control In(string name) => edited.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
+
+        Assert.Equal(Resources.Strings.FieldTypeOfValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldType")));
+        Assert.Equal(Resources.Strings.MoreForValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldMenu")));
+    });
+
     private static RenderedShell Open()
     {
         var shell = new RenderedShell("keypaste-pane-keyboard-");
@@ -59,5 +76,6 @@ public sealed class ItemPaneKeyboardTests
     private static FieldRow Row(RenderedShell shell, string label) =>
         shell.Window.GetVisualDescendants().OfType<FieldRow>().First(row => row.Label == label && row.IsEffectivelyVisible);
 
-    private static string? Spoken(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();
+    private static string? Spoken(Control control) =>
+        AutomationProperties.GetName(control) is { Length: > 0 } name ? name : ControlAutomationPeer.CreatePeerForElement(control).GetName();
 }
