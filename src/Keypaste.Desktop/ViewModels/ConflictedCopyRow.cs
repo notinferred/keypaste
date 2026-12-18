@@ -1,3 +1,5 @@
+using Keypaste.Desktop.ViewModels.Security;
+
 namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>A sync tool's conflicted copy beside the vault, as Recommendations lists it.</summary>

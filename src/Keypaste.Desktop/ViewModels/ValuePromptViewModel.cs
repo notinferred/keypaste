@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels;
 

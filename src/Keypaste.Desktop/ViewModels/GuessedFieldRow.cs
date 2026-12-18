@@ -1,6 +1,8 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels;
 

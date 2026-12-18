@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 

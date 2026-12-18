@@ -5,6 +5,7 @@
              xmlns:items="using:Keypaste.Desktop.Views.Items"
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
              xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
@@ -1452,7 +1453,7 @@
                          IsOpen="{Binding ShowsLoosening}"
                          ShouldUseOverlayLayer="True">
                     <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
-                      <views:LooseningFormView DataContext="{Binding Loosening}" />
+                      <agents:LooseningFormView DataContext="{Binding Loosening}" />
                     </ctl:SheetBox>
                   </Popup>
                   <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->

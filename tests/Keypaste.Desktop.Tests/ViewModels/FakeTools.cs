@@ -1,7 +1,7 @@
 using System.Text;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Processes;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.Tests.ViewModels;
 

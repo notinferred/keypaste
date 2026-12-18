@@ -1,0 +1,27 @@
+using Keypaste.Core.Agents;
+
+namespace Keypaste.Desktop.ViewModels.Agents;
+
+/// <summary>One entry of a When it asks menu, the one that holds checked; kept for the menu's life, since a menu shows the entries it first opened with.</summary>
+internal sealed partial class RuleChoice : ObservableObject
+{
+    /// <param name="kind">The type it sets, or null for every type at once.</param>
+    /// <param name="rule">The agent's own rule, or null for the default Every agent sets.</param>
+    internal RuleChoice(RuledType? kind, AccessRule? rule)
+    {
+        Kind = kind;
+        Rule = rule;
+    }
+
+    internal RuledType? Kind { get; }
+
+    internal AccessRule? Rule { get; }
+
+    /// <summary>What the menu says.</summary>
+    [ObservableProperty]
+    internal partial string Words { get; set; } = string.Empty;
+
+    /// <summary>Whether it holds now.</summary>
+    [ObservableProperty]
+    internal partial bool IsChosen { get; set; }
+}

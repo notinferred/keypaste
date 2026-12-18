@@ -5,6 +5,7 @@ using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels;

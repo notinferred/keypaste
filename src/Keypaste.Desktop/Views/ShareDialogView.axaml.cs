@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Settings;
 
 namespace Keypaste.Desktop.Views;

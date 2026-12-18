@@ -3,6 +3,7 @@ using Keypaste.Core.Online;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Terms;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
