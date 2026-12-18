@@ -31,7 +31,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>Where what was typed lies in <see cref="Text"/>, drawn in the accent.</summary>
     internal IReadOnlyList<TextSpan> TextMarks { get; init; } = [];
 
-    /// <summary>Its second line: why an item matched, or the term a folder, tag or website writes; empty for a query.</summary>
+    /// <summary>Its second line: an item's username, why it matched and where it is, or the term a folder, tag or website writes; empty for a query.</summary>
     internal string Detail { get; }
 
     /// <summary>Where what was typed lies in <see cref="Detail"/>, drawn in the accent.</summary>

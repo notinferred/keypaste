@@ -27,8 +27,8 @@ public sealed class ShownTextTests
 
         Assert.Contains("API_TOKEN", runs);
 
-        // The file gives each run its font size in pixels, after a tab, for the gate to compare with the drawing's.
-        Assert.Matches(@"^API_TOKEN\t\d+(\.\d+)?$", ShownText.Lines(shell.Window).First(line => line.StartsWith("API_TOKEN\t", StringComparison.Ordinal)));
+        // The file gives each run its font size and where it starts, in pixels, after tabs, for the gate to compare with the drawing's.
+        Assert.Matches(@"^API_TOKEN\t\d+(\.\d+)?\t\d+\t\d+$", ShownText.Lines(shell.Window).First(line => line.StartsWith("API_TOKEN\t", StringComparison.Ordinal)));
         Assert.Contains(runs, run => run.Length > 0 && run.All(character => character == '•'));
         Assert.DoesNotContain(runs, run => RenderedShell.Secrets.Where(secret => secret != RenderedShell.PlainFieldValue).Any(secret => run.Contains(secret, StringComparison.Ordinal)));
     });
@@ -50,7 +50,7 @@ public sealed class ShownTextTests
         cell.EndReveal();
     });
 
-    /// <summary>A secret being edited shows what is typed while it holds the caret; the frame's text holds neither the stored value nor the typed one.</summary>
+    /// <summary>A secret being edited shows what is typed while it holds the caret; the frame's text writes it as its dots, never the stored value or the typed one.</summary>
     [Fact]
     public Task An_edited_secrets_frame_keeps_neither_the_stored_nor_the_typed_value() => HeadlessSession.On(() =>
     {
@@ -63,6 +63,8 @@ public sealed class ShownTextTests
 
         var runs = ShownText.Runs(shell.Window);
 
+        // The editor is read, as its dots: one per character it holds, the typed value nowhere.
+        Assert.Contains(new string('•', "typed-9f3c".Length), runs);
         Assert.DoesNotContain(runs, run => run.Contains("typed-9f3c", StringComparison.Ordinal));
         Assert.DoesNotContain(runs, run => run.Contains(RenderedShell.Current, StringComparison.Ordinal));
     });

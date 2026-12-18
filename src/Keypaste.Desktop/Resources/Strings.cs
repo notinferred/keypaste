@@ -618,6 +618,7 @@ public static class Strings
     public static string Kind => Manager.GetString("Kind", CultureInfo.CurrentUICulture)!;
     public static string KindIs => Manager.GetString("KindIs", CultureInfo.CurrentUICulture)!;
     public static string LastAskedValue => Manager.GetString("LastAskedValue", CultureInfo.CurrentUICulture)!;
+    public static string LastUsed => Manager.GetString("LastUsed", CultureInfo.CurrentUICulture)!;
     public static string LearnMore => Manager.GetString("LearnMore", CultureInfo.CurrentUICulture)!;
     public static string LearnMoreAboutBackups => Manager.GetString("LearnMoreAboutBackups", CultureInfo.CurrentUICulture)!;
     public static string LearnMoreAboutProjects => Manager.GetString("LearnMoreAboutProjects", CultureInfo.CurrentUICulture)!;

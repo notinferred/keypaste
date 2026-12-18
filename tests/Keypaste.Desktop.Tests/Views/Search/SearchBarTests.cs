@@ -384,7 +384,7 @@ public sealed class SearchBarTests
         Assert.Equal(["netflix", "gitlab"], rows.Where(row => row.Kind == SuggestionKind.Recent).Select(row => row.Text));
         Assert.Contains(rows, row => row.Kind == SuggestionKind.Item);
         // Each group under its heading, a line parting it from the one above: Recent searches, then Recently seen (A13).
-        Assert.Equal([Keypaste.Desktop.Resources.Strings.RecentSearches, Keypaste.Desktop.Resources.Strings.RecentlySeen], rows.Where(row => row.IsHeading).Select(row => row.Text));
+        Assert.Equal([Keypaste.Desktop.Resources.Strings.RecentSearches, Keypaste.Desktop.Resources.Strings.LastUsed], rows.Where(row => row.IsHeading).Select(row => row.Text));
         Assert.Equal([SuggestionKind.Heading, SuggestionKind.Recent, SuggestionKind.Recent, SuggestionKind.Heading], rows.Take(4).Select(row => row.Kind));
         Assert.Equal([false, false, false, true], rows.Take(4).Select(row => row.StartsGroup));
         Assert.All(rows.Skip(4), row => Assert.Equal(SuggestionKind.Item, row.Kind));
@@ -969,9 +969,10 @@ public sealed class SearchBarTests
         Assert.True(kinds.IndexOf(SuggestionKind.Folder) < kinds.IndexOf(SuggestionKind.Tag), string.Join(", ", kinds));
         bar.Text = "lab work";
         RenderedShell.Drain();
-        // An item's second line says where it is (A13); the list's row gives why it matched.
+        // An item's second line gives its username, why else it matched, then where it is.
         var gitlab = bar.Suggestions.Single(row => row.Text == "gitlab");
-        Assert.Equal("in Work", gitlab.Detail);
+        Assert.Equal("dan · tag work · in Work", gitlab.Detail);
+        Assert.Equal([new TextSpan(10, 4)], gitlab.DetailMarks);
         Assert.True(gitlab.StartsGroup || bar.Suggestions[0] == gitlab, "the items begin no group of their own");
 
         bar.Text = "gitlab wor";
@@ -984,6 +985,31 @@ public sealed class SearchBarTests
     });
 
     /// <summary>A results row marks each word's match, so a search of two words marks both.</summary>
+    /// <summary>
+    /// Two accounts of one name tell themselves apart in the search's menu by their usernames, which a screen reader hears with the title,
+    /// as the search shortcut's promise names items by title, username and folder or vault.
+    /// </summary>
+    [Fact]
+    public Task Same_named_accounts_are_told_apart_in_the_menu_by_their_usernames() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-same-name-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "stripe", Username = "maya@acme.dev", Password = "m-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "stripe", Username = "deploy@acme.dev", Password = "d-secret" });
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        Find(shell);
+        WindowInput.Type(shell.Window, "stripe");
+        RenderedShell.Drain();
+
+        var items = bar.Suggestions.Where(row => row.Kind == SuggestionKind.Item && row.Text == "stripe").ToList();
+        Assert.Contains(items, row => row.Detail == "maya@acme.dev" && row.ToString() == "stripe, maya@acme.dev");
+        Assert.Contains(items, row => row.Detail == "deploy@acme.dev · in Work" && row.ToString() == "stripe, deploy@acme.dev · in Work");
+        Assert.Equal(items.Count, items.Select(row => row.Detail).Distinct().Count());
+    });
+
     [Fact]
     public Task A_result_marks_each_word_found() => HeadlessSession.On(() =>
     {
@@ -1013,7 +1039,8 @@ public sealed class SearchBarTests
         WindowInput.Type(shell.Window, "aws");
         RenderedShell.Drain();
         var suggestion = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), row => row.Kind == SuggestionKind.Item);
-        Assert.Equal("in Work / AWS", suggestion.Detail);
+        Assert.Equal(line, suggestion.Detail);
+        Assert.Equal(awsMarked, suggestion.DetailMarks);
 
         bar.Run("aws");
         RenderedShell.Drain();

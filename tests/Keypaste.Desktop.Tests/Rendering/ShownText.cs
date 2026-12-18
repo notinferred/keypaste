@@ -9,7 +9,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <summary>
 /// The text a drawn frame shows, one run a line with its font size, in the order of the visual tree, for <c>scripts/visual-diff.py</c>
 /// to compare word by word and size by size with the runs its drawing writes: what pixels can't tell from a heavier stroke, such as a
-/// changed digit or a label one size off, the words and sizes can. A hidden value is its dots, never its characters.
+/// changed digit or a label one size off, the words and sizes can. A hidden value is its dots, never its characters, and a secret being
+/// edited is as many dots as it holds, whatever it shows while it has the caret.
 /// </summary>
 internal static class ShownText
 {
@@ -18,29 +19,34 @@ internal static class ShownText
     /// <returns>The runs, each trimmed and none empty.</returns>
     internal static IReadOnlyList<string> Runs(TopLevel window) => [.. Sized(window).Select(run => run.Text)];
 
-    /// <summary>The frame's text file: each run, a tab and its font size in pixels.</summary>
+    /// <summary>The frame's text file: each run, then after tabs its font size and where it starts in the window, in pixels.</summary>
     /// <param name="window">The drawn window.</param>
     internal static IEnumerable<string> Lines(TopLevel window) =>
-        Sized(window).Select(run => run.Text + "\t" + run.Size.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+        Sized(window).Select(run => string.Join('\t', run.Text, Number(run.Size), Number(Math.Round(run.At.X)), Number(Math.Round(run.At.Y))));
 
-    private static List<(string Text, double Size)> Sized(TopLevel window)
+    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static List<(string Text, double Size, Point At)> Sized(TopLevel window)
     {
-        var runs = new List<(string Text, double Size)>();
+        var runs = new List<(string Text, double Size, Point At)>();
         Collect(window, window, runs);
         return runs;
     }
 
-    private static void Collect(Visual visual, TopLevel window, List<(string Text, double Size)> runs)
+    private static void Collect(Visual visual, TopLevel window, List<(string Text, double Size, Point At)> runs)
     {
         if (!visual.IsVisible || visual.Opacity <= 0 || visual is Control { Bounds: { Width: <= 0 } or { Height: <= 0 } } || Clipped(visual, window))
         {
             return;
         }
 
-        // A line built of runs, as a search's marks split it, is each run as it paints it, as a drawing writes each span apart.
+        var at = visual.TranslatePoint(default, window) ?? default;
+
+        // A line built of runs, as a search's marks split it, is each run as it paints it, as a drawing writes each span apart; each is
+        // placed where its line starts.
         if (visual is TextBlock { Text: null, Inlines: { Count: > 0 } inlines })
         {
-            runs.AddRange(inlines.OfType<Avalonia.Controls.Documents.Run>().Where(inline => inline.Text?.Trim() is { Length: > 0 }).Select(inline => (inline.Text!.Trim(), inline.FontSize)));
+            runs.AddRange(inlines.OfType<Avalonia.Controls.Documents.Run>().Where(inline => inline.Text?.Trim() is { Length: > 0 }).Select(inline => (inline.Text!.Trim(), inline.FontSize, at)));
         }
 
         var run = visual switch
@@ -48,6 +54,7 @@ internal static class ShownText
             MaskedInput input => new string('•', input.MaskedLength),
             RevealedValue { IsRevealed: false } value => value.Rendered,
             RevealedValue => null,
+            SecretEditor editor => new string('•', editor.Sink?.Length ?? 0),
             TextBlock { Text: null } => null,
             TextBlock block => block.Text,
             TextPresenter { PasswordChar: not '\0' } presenter => new string(presenter.PasswordChar, presenter.Text?.Length ?? 0),
@@ -57,12 +64,18 @@ internal static class ShownText
 
         if (run?.Trim() is { Length: > 0 } shown)
         {
-            // The font size every text control takes, a value's own included, as the one inherited property they share.
-            runs.Add((shown, visual.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty)));
+            // A value and a secret being edited draw at their own size; every other text control takes the one inherited property.
+            var size = visual switch
+            {
+                RevealedValue value => value.FontSize,
+                SecretEditor editor => editor.FontSize,
+                _ => visual.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty),
+            };
+            runs.Add((shown, size, at));
         }
 
-        // A masked field draws its dots itself; nothing inside it is read.
-        if (visual is MaskedInput or RevealedValue)
+        // A masked field, a value and a secret being edited draw their text themselves; nothing inside them is read.
+        if (visual is MaskedInput or RevealedValue or SecretEditor)
         {
             return;
         }

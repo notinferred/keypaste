@@ -62,8 +62,7 @@ public sealed class SearchShortcutHandBackTests
                 Assert.True(bar.HandsBack);
                 Assert.IsType<EntriesViewModel>(running.Shell.Content);
                 var active = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), row => row.IsActive);
-                // Its second line says where it is, and the vault's top level is nowhere to name (A13).
-                Assert.Equal((SuggestionKind.Item, "github", string.Empty), (active.Kind, active.Text, active.Detail));
+                Assert.Equal((SuggestionKind.Item, "github", _username), (active.Kind, active.Text, active.Detail));
 
                 // Handing back, the row's tooltip names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
                 var keys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl+Shift+C", "Ctrl+T");
@@ -88,8 +87,8 @@ public sealed class SearchShortcutHandBackTests
 
             WindowInput.Type(running.Main, "git");
             var row = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), suggestion => suggestion.Kind == SuggestionKind.Item);
-            Assert.Equal(("github", new TextSpan(0, 3), string.Empty), (row.Text, Assert.Single(row.TextMarks), row.Detail));
-            Assert.Equal("github", row.ToString());
+            Assert.Equal(("github", new TextSpan(0, 3), _username), (row.Text, Assert.Single(row.TextMarks), row.Detail));
+            Assert.Equal($"github, {_username}", row.ToString());
 
             foreach (var secret in new[] { _password, _notes, _custom, _seed })
             {

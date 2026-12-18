@@ -382,7 +382,7 @@ internal static partial class ScreenDrawing
     /// <summary>The lines under one of the search menu's headings, up to the next heading.</summary>
     private static IEnumerable<string> MenuGroup(DrawnSample sample, string heading)
     {
-        string[] headings = [Keypaste.Desktop.Resources.Strings.RecentSearches, Keypaste.Desktop.Resources.Strings.RecentlySeen, Keypaste.Desktop.Resources.Strings.SavedSearches];
+        string[] headings = [Keypaste.Desktop.Resources.Strings.RecentSearches, Keypaste.Desktop.Resources.Strings.LastUsed, Keypaste.Desktop.Resources.Strings.SavedSearches];
         return sample.Menus?.FirstOrDefault(menu => menu.Contains(heading)) is { } lines
             ? lines.SkipWhile(line => line != heading).Skip(1).TakeWhile(line => !headings.Contains(line))
             : [];

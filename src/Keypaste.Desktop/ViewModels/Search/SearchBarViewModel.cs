@@ -413,7 +413,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>
     /// Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard: with nothing typed, Recent searches,
-    /// Recently seen and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
+    /// Last used and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
     /// items found, then Search and Save this search; a line parts each group from the one above.
     /// </summary>
     private void Refresh()
@@ -437,7 +437,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (typed.Length == 0)
         {
             Group([.. _host.RecentSearches.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, writes: query))], Strings.RecentSearches);
-            Group([.. TopItems().Select(item => new SearchSuggestion(SuggestionKind.Item, item.DisplayName, trail: PlaceName(item), item: item, handsBack: HandsBack))], Strings.RecentlySeen);
+            // A last used item names its account under its title and its place at its end, so same-named accounts are told apart.
+            Group([.. TopItems().Select(item => new SearchSuggestion(SuggestionKind.Item, item.DisplayName, item.DisplayUsername, PlaceName(item), item, handsBack: HandsBack))], Strings.LastUsed);
             Group([.. _host.SavedSearches.Select(row => new SearchSuggestion(SuggestionKind.SmartGroup, row.Title, trail: row.Count, place: row))], Strings.SavedSearches);
         }
         else
@@ -536,9 +537,61 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return ranked.OrderByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
     }
 
-    /// <summary>An item as a suggestion while typing: its title with what matched, and on its second line where it is.</summary>
-    private SearchSuggestion ItemSuggestion(EntryRow item) =>
-        new(SuggestionKind.Item, item.DisplayName, Whereabouts(item), item: item, handsBack: HandsBack) { TextMarks = item.TitleMarks };
+    /// <summary>An item as a suggestion while typing: its title with what matched, and on its second line its username, why else it matched and where it is.</summary>
+    private SearchSuggestion ItemSuggestion(EntryRow item)
+    {
+        var (detail, marks) = Detail(item);
+        return new(SuggestionKind.Item, item.DisplayName, detail, item: item, handsBack: HandsBack) { TextMarks = item.TitleMarks, DetailMarks = marks };
+    }
+
+    /// <summary>
+    /// An item's second line, such as "maya@acme.dev · tag work · in Work": its username, which tells same-named accounts apart and which
+    /// the search shortcut's promise names items by; the tags or website a search found it by; and where it is, the folder a search found
+    /// it in or its place (A13); with what matched marked.
+    /// </summary>
+    private (string Detail, IReadOnlyList<TextSpan> Marks) Detail(EntryRow item)
+    {
+        List<string> parts = [];
+        List<TextSpan> marks = [];
+        var at = 0;
+
+        void Add(string part, IEnumerable<TextSpan> spans)
+        {
+            if (part.Length == 0)
+            {
+                return;
+            }
+
+            at += parts.Count > 0 ? UseText.DetailSeparator.Length : 0;
+            marks.AddRange(spans.Select(span => span with { Start = span.Start + at }));
+            parts.Add(part);
+            at += part.Length;
+        }
+
+        Add(item.DisplayUsername, item.UsernameMarks);
+
+        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Count > 0)
+        {
+            var tags = UseText.MatchedTags(item.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+            Add(tags, item.TagMarksIn(tags));
+        }
+
+        if (item.Fields.HasFlag(MatchedFields.Url) && !item.Fields.HasFlag(MatchedFields.Title) && !item.Fields.HasFlag(MatchedFields.Username))
+        {
+            Add(item.Site, []);
+        }
+
+        if (item.FolderReason.Length > 0)
+        {
+            Add(item.FolderReason, item.FolderReasonMarks);
+        }
+        else
+        {
+            Add(Whereabouts(item), []);
+        }
+
+        return (string.Join(UseText.DetailSeparator, parts), marks);
+    }
 
     /// <summary>Where an item is, under its title while typing: its vault across vaults, its project, "in" its folder, or nothing at the vault's top.</summary>
     private string Whereabouts(EntryRow item) =>
@@ -547,7 +600,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         : FolderOf(item) is { Length: > 0 } folder ? UseText.InFolder(folder)
         : string.Empty;
 
-    /// <summary>Where an item is, at the end of its row under Recently seen: its project or its folder.</summary>
+    /// <summary>Where an item is, at the end of its row under Last used: its project or its folder.</summary>
     private static string PlaceName(EntryRow item) => ProjectOf(item) ?? FolderOf(item);
 
     private static string? ProjectOf(EntryRow item) => item.Project.Length > 0 ? EntryNameSanitizer.Sanitize(item.Project).Text : null;

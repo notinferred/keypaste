@@ -1298,6 +1298,7 @@
   <data name="SaveThisSearchValue" xml:space="preserve"><value>Save this search “{0}”</value></data>
   <data name="SearchForValue" xml:space="preserve"><value>Search “{0}”</value></data>
   <data name="RecentSearches" xml:space="preserve"><value>Recent searches</value></data>
+  <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
   <data name="SavedInTheVaultFile" xml:space="preserve"><value>Saved in the vault file.</value></data>
   <data name="SearchValueItems" xml:space="preserve"><value>Search {0} items</value></data>
   <data name="CreateVaultLabel" xml:space="preserve"><value>Create vault…</value></data>
