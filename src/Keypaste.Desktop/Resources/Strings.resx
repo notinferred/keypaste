@@ -1017,7 +1017,6 @@
   <data name="WebsiteContains" xml:space="preserve"><value>Website contains</value></data>
   <data name="HasField" xml:space="preserve"><value>Has field</value></data>
   <data name="ExpiresWithinDays" xml:space="preserve"><value>Expires within (days)</value></data>
-  <data name="ItemsMeetEveryCondition" xml:space="preserve"><value>Lists the items that meet every condition. Kept in the vault file, so it goes wherever the vault goes; KeePassXC keeps it and ignores it.</value></data>
   <data name="ProjectSection" xml:space="preserve"><value>{0} (project)</value></data>
   <data name="Selection" xml:space="preserve"><value>Selection</value></data>
   <data name="FieldTypeText" xml:space="preserve"><value>Text</value></data>
@@ -1088,8 +1087,6 @@
   <data name="TopResults" xml:space="preserve"><value>Top results</value></data>
   <data name="AllResults" xml:space="preserve"><value>All results</value></data>
   <data name="SaveSearch" xml:space="preserve"><value>Save search</value></data>
-  <data name="SaveSearchNoteValue" xml:space="preserve"><value>It appears under Saved searches in the search field and keeps “{0}” up to date as items change.</value></data>
-  <data name="SmartGroupValueAdded" xml:space="preserve"><value>Saved search “{0}” added</value></data>
   <data name="ThatCouldntBeCopiedTryAgain" xml:space="preserve"><value>That couldn't be copied. Try again.</value></data>
   <data name="ThatCouldntBeSavedTryAgain" xml:space="preserve"><value>That couldn't be saved. Try again.</value></data>
   <data name="ThisItemHasNoUsernameToCopy" xml:space="preserve"><value>This item has no username to copy.</value></data>
@@ -1137,7 +1134,6 @@
   <data name="PutBackValue" xml:space="preserve"><value>Put {0} back in Security's checks</value></data>
   <data name="MovedWeakDismissalsValue" xml:space="preserve"><value>Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: {0}. Put any of them back under Left out of checks.</value></data>
   <data name="HiddenFromBrowserFillByItsFolder" xml:space="preserve"><value>Hidden from browser fill by its folder</value></data>
-  <data name="SearchIn" xml:space="preserve"><value>Search in</value></data>
   <data name="Keywords" xml:space="preserve"><value>Keywords</value></data>
   <data name="Changed" xml:space="preserve"><value>Changed</value></data>
   <data name="AddMoreOptions" xml:space="preserve"><value>Add more options</value></data>
