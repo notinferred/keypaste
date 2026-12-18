@@ -655,8 +655,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>New's More templates… and ⇧⌘N: the grid of templates.</summary>
     internal RelayCommand ChooseTemplateCommand { get; }
 
-    /// <summary>The pane's label column, shared by every item while the app runs.</summary>
-    internal LabelColumn PaneLabels { get; init; } = new();
 
     /// <summary>Goes to Activity, where each agent's use of the item is told in full; the shell's.</summary>
     internal Action? ShowActivity { get; init; }

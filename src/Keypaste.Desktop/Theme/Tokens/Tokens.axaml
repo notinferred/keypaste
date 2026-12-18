@@ -190,6 +190,8 @@
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
+  <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
   <x:Double x:Key="KpSearchWidth">360</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>

@@ -607,8 +607,7 @@
                 </StackPanel>
               </Border>
 
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                          ctl:FieldRow.LabelWidth="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).PaneLabels.Width, Mode=TwoWay, FallbackValue=130}">
+            <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
               <Panel>
               <StackPanel x:Name="ItemColumn" Classes="item-column">
 
@@ -1278,7 +1277,8 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. -->
+                    <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. SECURITY's guarantees and THREATS T-79
+                         promise this line in Details. -->
                     <ctl:FieldRow x:Name="OriginsCard" Classes="item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
                       <ItemsControl x:Name="OriginLines" ItemsSource="{Binding Origins}" HorizontalAlignment="Right">
                         <ItemsControl.ItemTemplate>

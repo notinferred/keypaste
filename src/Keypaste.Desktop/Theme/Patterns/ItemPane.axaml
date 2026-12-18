@@ -73,6 +73,12 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- The item's rows share one name column, fixed at the design's 220 (DESIGN, name-column): its label column is 220 less the 17 a value's cell
+       sets its words in by, so a value starts 220 after its name. -->
+  <Style Selector="ScrollViewer.item-rows">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpItemLabelColumnWidth}" />
+  </Style>
+
   <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
   <Style Selector="Border.item-tile">
     <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
@@ -233,9 +239,8 @@
     <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- Details' name column is the design's 220, fixed: the item's rows' resizable column stops at the table. -->
+  <!-- Details' name column is the design's 220, its labels not in a value's cell. -->
   <Style Selector="Border.details">
-    <Setter Property="ctl:FieldRow.LabelWidth" Value="NaN" />
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
   </Style>
   <!-- A boxed table's rows run its whole width, hairline and all, their words 14 in at the start and 12 at the end. -->
