@@ -24,7 +24,8 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     /// <param name="save">Saves the group the editor holds.</param>
     /// <param name="delete">Deletes the group edited.</param>
     /// <param name="cancel">Closes the editor.</param>
-    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, TimeZoneInfo zone, Func<SmartGroupEditor, Task> save, Func<SmartGroupEditor, Task> delete, Action cancel)
+    /// <param name="draft">What a new group starts as, such as the search Save this search keeps; ignored while editing.</param>
+    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, TimeZoneInfo zone, Func<SmartGroupEditor, Task> save, Func<SmartGroupEditor, Task> delete, Action cancel, SmartGroup? draft = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(items);
@@ -37,9 +38,10 @@ internal sealed partial class SmartGroupEditor : ObservableObject
         _save = save;
         _delete = delete;
         _cancel = cancel;
-        _name = editing?.Name ?? string.Empty;
+        var start = editing ?? draft;
+        _name = start?.Name ?? string.Empty;
 
-        foreach (var condition in editing?.Conditions ?? [new SmartCondition(SmartRule.TagIs, string.Empty)])
+        foreach (var condition in start?.Conditions is { Count: > 0 } conditions ? conditions : [new SmartCondition(SmartRule.TagIs, string.Empty)])
         {
             Conditions.Add(new SmartConditionRow(condition, Recount, RemoveCondition));
         }

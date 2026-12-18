@@ -933,6 +933,7 @@
      "Changed | 1 hour ago, by you"
     ],
     "search": "env",
+    "searchFocus": true,
     "strip": "Claude Code has access until lock"
    }
   },
@@ -3185,7 +3186,10 @@
     "tables": [
      "github.com sam@northwind.dev | 2 days ago",
      "github.com deploy@acme.dev | 2 days ago"
-    ]
+    ],
+    "sheet": {
+     "title": "Delete 2 items forever?"
+    }
    }
   }
  ]

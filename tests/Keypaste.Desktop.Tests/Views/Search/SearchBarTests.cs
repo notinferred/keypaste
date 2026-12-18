@@ -61,6 +61,21 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
     }
 
+    // The saved search editor's Save, once its write has landed.
+    private static void SaveInEditor(RenderedShell shell)
+    {
+        var editor = Assert.IsType<SmartGroupEditor>(shell.Shell.SmartGroupEditor);
+        editor.SaveCommand.Execute(null);
+        Eventually.Holds(
+            () =>
+            {
+                RenderedShell.Drain();
+                return shell.Shell.SmartGroupEditor is null;
+            },
+            TimeSpan.FromSeconds(20),
+            "the saved search editor never closed on Save");
+    }
+
     // The field's edit-line, an inset shadow under the whole field rather than a border.
     private static bool EditLine(Border box) => box.BoxShadow.Count > 0 && box.BoxShadow[0].IsInset;
 
@@ -460,15 +475,15 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisFolder).Command.Execute(SearchScope.ThisFolder);
         bar.Run("w");
-        shell.Shell.BeginSaveSearch();
         Assert.Null(shell.Shell.SaveSearchProblem);
-        shell.Shell.SaveSearchCommand.Press();
+        ((ISearchBarHost)shell.Shell).SaveSearch();
+        SaveInEditor(shell);
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "w"), new SmartCondition(SmartRule.FolderIs, "Work")], saved.Conditions);
     });
 
-    /// <summary>The filter form's Save search pressed twice before the first save lands keeps the search once (D.6).</summary>
+    /// <summary>The saved search editor's Save pressed twice before the first save lands keeps the search once (D.6).</summary>
     [Fact]
     public Task The_same_search_saved_twice_at_once_is_kept_once() => HeadlessSession.On(() =>
     {
@@ -478,7 +493,9 @@ public sealed class SearchBarTests
         ISearchBarHost host = shell.Shell;
 
         host.SaveSearch();
-        host.SaveSearch();
+        var editor = shell.Shell.SmartGroupEditor!;
+        editor.SaveCommand.Execute(null);
+        editor.SaveCommand.Execute(null);
         Eventually.Holds(
             () =>
             {
@@ -656,7 +673,7 @@ public sealed class SearchBarTests
         OpenFilterPanel(shell);
         bar.FormTag = "work";
         bar.SaveFilterCommand.Execute(null);
-        RenderedShell.Drain();
+        SaveInEditor(shell);
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.TagIs, "work")], saved.Conditions);
@@ -668,7 +685,7 @@ public sealed class SearchBarTests
         OpenFilterPanel(shell);
         bar.FormKind = SearchBarViewModel.KindChoices.Single(choice => choice.Value == "login");
         bar.SaveFilterCommand.Execute(null);
-        RenderedShell.Drain();
+        SaveInEditor(shell);
 
         var typed = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Id != saved.Id);
         Assert.Equal([new SmartCondition(SmartRule.KindIs, "Login"), new SmartCondition(SmartRule.SearchFinds, "git")], typed.Conditions);
@@ -776,7 +793,8 @@ public sealed class SearchBarTests
         Assert.All(entries.Rows.Where(row => row.GroupPath == "Work"), row => Assert.Equal("Work", row.Trail));
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible && badge.BorderThickness == new Thickness(1));
 
-        // The search field's menu offers Save this search while the search is in effect, and keeps it named for what it asks.
+        // The search field's menu offers Save this search while the search is in effect; it opens the saved search editor holding the
+        // search, named for what it asks (A15), and Save keeps it.
         Assert.True(shell.Shell.ShowsSaveSearch);
         shell.Named<TextBox>("TitleSearch").Focus();
         RenderedShell.Drain();
@@ -784,6 +802,11 @@ public sealed class SearchBarTests
         Assert.Equal("Save this search “w”", save.Text);
         bar.ChooseCommand.Execute(save);
         RenderedShell.Drain();
+        var editor = Assert.IsType<SmartGroupEditor>(shell.Shell.SmartGroupEditor);
+        Assert.Equal("New saved search in " + shell.Shell.VaultInView.Title, editor.Heading);
+        Assert.Equal(("w", SmartRule.SearchFinds, "w"), (editor.Name, Assert.Single(editor.Conditions).Rule.Rule, editor.Conditions[0].Value));
+        Assert.Empty(shell.Session.Unlocked!.ReadSmartGroups());
+        SaveInEditor(shell);
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Name == "w");
         Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "w")], saved.Conditions);

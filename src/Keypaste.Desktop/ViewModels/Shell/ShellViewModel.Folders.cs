@@ -226,8 +226,11 @@ internal sealed partial class ShellViewModel
         _ => "That folder is not in this vault any more.",
     };
 
-    /// <summary>New smart group…, or a smart group's Edit…: the editor, counting the vault's items as the conditions change.</summary>
-    internal void BeginSmartGroup(VaultSection vault, SmartGroup? editing)
+    /// <summary>New smart group…, a smart group's Edit… or Save this search: the editor, counting the vault's items as the conditions change.</summary>
+    /// <param name="vault">The vault keeping the group.</param>
+    /// <param name="editing">The group changed, or null for a new one.</param>
+    /// <param name="draft">What a new group starts as, or null for one empty condition.</param>
+    internal void BeginSmartGroup(VaultSection vault, SmartGroup? editing, SmartGroup? draft = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
@@ -238,7 +241,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor);
+        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor, draft);
     }
 
     /// <summary>The + beside Smart groups: a new smart group in the vault in view.</summary>
