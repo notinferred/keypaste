@@ -250,6 +250,40 @@
                 <Border Classes="place-page">
                   <StackPanel Classes="sections">
 
+                    <!-- What it may use until the vault locks: each item, the value it last used from it and when, and End, which ends them
+                         as the access strip's End does and leaves its saved rules. -->
+                    <StackPanel Name="AccessNow" Classes="section" IsVisible="{Binding HasAccessNow}">
+                      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AccessRightNow}" />
+                      <Border Classes="access-now">
+                        <StackPanel>
+                          <Grid Classes="access-who" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                            <Border Classes="agent-mark" />
+                            <TextBlock Grid.Column="1" Classes="access-name" Text="{Binding Title}" />
+                            <TextBlock Grid.Column="2" Classes="cell muted" Text="{x:Static res:Strings.UntilLock}" />
+                            <Button Grid.Column="4" Name="EndAccess" Classes="sm danger" Content="{x:Static res:Strings.End}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat={x:Static res:Strings.EndValuesAccess}}"
+                                    Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).EndAccessCommand}"
+                                    CommandParameter="{Binding}" />
+                          </Grid>
+                          <ItemsControl Name="AccessNowItems" ItemsSource="{Binding AccessNow}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="agentsvm:AccessNowRow">
+                                <Grid Classes="access-row" ColumnDefinitions="Auto,Auto,*,Auto">
+                                  <ctl:KpIcon Classes="small muted" Icon="braces" />
+                                  <TextBlock Grid.Column="1" Classes="cell mono" Text="{Binding Item}" />
+                                  <TextBlock Grid.Column="2" Classes="access-words" IsVisible="{Binding IsUsed}">
+                                    <Run Text="{x:Static res:Strings.UsedLower}" /><Run Text=" " /><Run Classes="mono" Text="{Binding Used}" />
+                                  </TextBlock>
+                                  <TextBlock Grid.Column="2" Classes="access-words" Text="{x:Static res:Strings.AllowedNotUsedYet}" IsVisible="{Binding !IsUsed}" />
+                                  <TextBlock Grid.Column="3" Classes="cell-small" Text="{Binding When}" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+
                     <Border Classes="boxed-table">
                       <ctl:GroupedRows>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Connection}">
@@ -274,7 +308,7 @@
                                 <DataTemplate x:DataType="agentsvm:AgentSession">
                                   <!-- The folder it says it runs in, said to be the agent's word; when it last asked is the tip. -->
                                   <StackPanel Classes="cell-words" ToolTip.Tip="{Binding Status}">
-                                    <TextBlock Classes="cell mono" Text="{Binding Folder}" ctl:MachineRuns.InText="True" />
+                                    <TextBlock Classes="cell mono" Text="{Binding Folder}" />
                                     <TextBlock Classes="cell-small" Text="{x:Static res:Strings.SaidByTheAgentNotVerified}" />
                                   </StackPanel>
                                 </DataTemplate>
@@ -398,7 +432,20 @@
                                 Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).OpenActivityCommand}"
                                 AutomationProperties.Name="{x:Static res:Strings.ActivityLog}" />
                       </Grid>
-                      <TextBlock Name="LastAsked" Classes="form-text" Text="{Binding LastAsked}" />
+                      <TextBlock Name="LastAsked" Classes="form-text" Text="{Binding LastAsked}" IsVisible="{Binding !HasRecent}" />
+                      <ItemsControl Name="RecentRows" Classes="recent-rows" ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="agentsvm:RecentUseRow">
+                            <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Row.Sentence}">
+                              <Border Classes="agent-mark" />
+                              <TextBlock Grid.Column="1" Classes="form-text">
+                                <Run Text="{Binding Row.Verb}" /><Run Classes="mono" Text="{Binding Row.SubjectWords}" /><Run Text="{Binding Row.PlaceJoin}" /><Run Classes="mono" Text="{Binding Row.PlaceWords}" />
+                              </TextBlock>
+                              <TextBlock Grid.Column="2" Classes="cell-small" Text="{Binding When}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
                     </StackPanel>
 
                   </StackPanel>

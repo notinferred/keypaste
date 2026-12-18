@@ -89,6 +89,20 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial string LastAsked { get; private set; } = string.Empty;
 
+    /// <summary>The items it may use until the vault locks, for its page's Access right now.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccessNow))]
+    internal partial IReadOnlyList<AccessNowRow> AccessNow { get; set; } = [];
+
+    internal bool HasAccessNow => AccessNow.Count > 0;
+
+    /// <summary>What it did lately, newest first, for its page's Recent use.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecent))]
+    internal partial IReadOnlyList<RecentUseRow> Recent { get; set; } = [];
+
+    internal bool HasRecent => Recent.Count > 0;
+
     /// <summary>The line under its name on its page: the file keypaste's entry is in, that its tool was found here, or its state.</summary>
     [ObservableProperty]
     internal partial string Source { get; private set; } = string.Empty;

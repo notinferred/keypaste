@@ -1,8 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -88,7 +90,8 @@ internal static partial class ScreenDrawing
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+            var person = new AllowsOneUntilLock();
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => person);
 #pragma warning restore CA2000
             var session = authority.Session;
 
@@ -101,7 +104,10 @@ internal static partial class ScreenDrawing
 
             using (var read = session.Read())
             {
-                first = read.Vault!.ReadEntries()[0].Title;
+                var entries = read.Vault!.ReadEntries();
+                first = entries[0].Title;
+                // An item with a password other than the one waiting requests ask for, which the person allows until the vault locks.
+                person.Allowed = entries.First(entry => entry.Title != first && !string.IsNullOrEmpty(entry.Password)).Title;
             }
 
             var rows = sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).ToList() ?? [];
@@ -127,6 +133,15 @@ internal static partial class ScreenDrawing
             {
                 Attach(serving, path, Tool(row.Name)!, folder, held.Token);
             }
+
+            // "Claude Code has access until lock": the person allowed it an item until the vault locks, and it used it.
+            if (sample.Strip?.Split(" has access until lock") is [var holder, ""] && Tool(holder) is { } holding)
+            {
+                AllowUntilLock(serving, path, holding, person.Allowed);
+            }
+
+            // The vault a registration naming none reaches: the one keypaste chose, the vault in view.
+            Keypaste.Core.Settings.ChosenVault.Choose(directory, path, onlyIfNone: false);
 
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post)
             {
@@ -163,6 +178,56 @@ internal static partial class ScreenDrawing
         {
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // A tool's request for an item, which the person allows until the vault locks.
+    private static void AllowUntilLock(AuthorityStatus.Serving serving, string vault, McpClient tool, string entry)
+    {
+        var reply = Task.Run(async () =>
+        {
+            await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
+            Assert.NotNull(client);
+            Assert.True((await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(tool.Id, "1", tool.Id) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
+            return await client.RequestAsync(
+                new CredentialRequest
+                {
+                    Entry = entry,
+                    Field = "password",
+                    Reason = "run the newsletter migration",
+                    Exposure = ["**"],
+                    ClientName = tool.Id,
+                    ClientLabel = tool.Id,
+                    Vault = vault,
+                    Session = serving.Session,
+                },
+                CancellationToken.None).ConfigureAwait(false);
+        });
+
+        while (!reply.IsCompleted)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(10);
+        }
+
+        Assert.True(reply.Result?.Value is not null, $"{tool.DisplayName} was not allowed {entry}: {reply.Result?.Reason}");
+    }
+
+    /// <summary>The person, who allows one item until the vault locks and answers nothing else while a state is drawn.</summary>
+    private sealed class AllowsOneUntilLock : IApprovalChannel
+    {
+        /// <summary>The item allowed.</summary>
+        internal string Allowed { get; set; } = string.Empty;
+
+        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        {
+            if (prompt.Entry == Allowed && prompt.OffersAlways)
+            {
+                return ApprovalAnswer.AlwaysAllowed;
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return ApprovalAnswer.Denied;
         }
     }
 

@@ -26,6 +26,7 @@ public static class Strings
     public static string AboutBitsOnThisValue => Manager.GetString("AboutBitsOnThisValue", CultureInfo.CurrentUICulture)!;
     public static string AboutKeypaste => Manager.GetString("AboutKeypaste", CultureInfo.CurrentUICulture)!;
     public static string AboutWindowTitle => Manager.GetString("AboutWindowTitle", CultureInfo.CurrentUICulture)!;
+    public static string AccessRightNow => Manager.GetString("AccessRightNow", CultureInfo.CurrentUICulture)!;
     public static string Accessibility => Manager.GetString("Accessibility", CultureInfo.CurrentUICulture)!;
     public static string Account => Manager.GetString("Account", CultureInfo.CurrentUICulture)!;
     public static string Activity => Manager.GetString("Activity", CultureInfo.CurrentUICulture)!;
@@ -97,6 +98,7 @@ public static class Strings
     public static string Allowed => Manager.GetString("Allowed", CultureInfo.CurrentUICulture)!;
     public static string AllowedByRule => Manager.GetString("AllowedByRule", CultureInfo.CurrentUICulture)!;
     public static string AllowedLogged => Manager.GetString("AllowedLogged", CultureInfo.CurrentUICulture)!;
+    public static string AllowedNotUsedYet => Manager.GetString("AllowedNotUsedYet", CultureInfo.CurrentUICulture)!;
     public static string AllowedOnce => Manager.GetString("AllowedOnce", CultureInfo.CurrentUICulture)!;
     public static string AlsoChangesValue => Manager.GetString("AlsoChangesValue", CultureInfo.CurrentUICulture)!;
     public static string AlsoOnValue => Manager.GetString("AlsoOnValue", CultureInfo.CurrentUICulture)!;
@@ -362,6 +364,7 @@ public static class Strings
     public static string EncryptedWithThisVaultsMasterPassword => Manager.GetString("EncryptedWithThisVaultsMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string End => Manager.GetString("End", CultureInfo.CurrentUICulture)!;
     public static string EndToEndEncryptedTheKeyLivesX3e20ff => Manager.GetString("EndToEndEncryptedTheKeyLivesX3e20ff", CultureInfo.CurrentUICulture)!;
+    public static string EndValuesAccess => Manager.GetString("EndValuesAccess", CultureInfo.CurrentUICulture)!;
     public static string Engine => Manager.GetString("Engine", CultureInfo.CurrentUICulture)!;
     public static string EnterFullScreen => Manager.GetString("EnterFullScreen", CultureInfo.CurrentUICulture)!;
     public static string EnterTheCurrentCodeOnTheSiteToFinish => Manager.GetString("EnterTheCurrentCodeOnTheSiteToFinish", CultureInfo.CurrentUICulture)!;
@@ -1274,6 +1277,7 @@ public static class Strings
     public static string Unpair => Manager.GetString("Unpair", CultureInfo.CurrentUICulture)!;
     public static string UnpairEllipsis => Manager.GetString("UnpairEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UnpairValue => Manager.GetString("UnpairValue", CultureInfo.CurrentUICulture)!;
+    public static string UntilLock => Manager.GetString("UntilLock", CultureInfo.CurrentUICulture)!;
     public static string UpdateCheckFailed => Manager.GetString("UpdateCheckFailed", CultureInfo.CurrentUICulture)!;
     public static string UpdateEllipsis => Manager.GetString("UpdateEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UpdateExtensionAtValue => Manager.GetString("UpdateExtensionAtValue", CultureInfo.CurrentUICulture)!;
@@ -1313,6 +1317,7 @@ public static class Strings
     public static string UseTouchId => Manager.GetString("UseTouchId", CultureInfo.CurrentUICulture)!;
     public static string UseValueAsPassword => Manager.GetString("UseValueAsPassword", CultureInfo.CurrentUICulture)!;
     public static string UseWindowsHello => Manager.GetString("UseWindowsHello", CultureInfo.CurrentUICulture)!;
+    public static string UsedLower => Manager.GetString("UsedLower", CultureInfo.CurrentUICulture)!;
     public static string User => Manager.GetString("User", CultureInfo.CurrentUICulture)!;
     public static string Username => Manager.GetString("Username", CultureInfo.CurrentUICulture)!;
     public static string UsernameContains => Manager.GetString("UsernameContains", CultureInfo.CurrentUICulture)!;

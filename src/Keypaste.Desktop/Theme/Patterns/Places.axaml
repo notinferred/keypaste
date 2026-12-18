@@ -27,6 +27,9 @@
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
       Grid.section-head           a table's label with a link at its end
+      Border.access-now           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
+                                  name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
+      ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
       TextBlock.terminal-text     an entry to paste, in a Border.terminal, 16 in and 12 down
       Button.terminal-copy        its Copy, in the box's top corner
       Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
@@ -225,6 +228,49 @@
   <Style Selector=":is(TextBlock).cell-small">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.access-now">
+    <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{DynamicResource KpAccessNowPad}" />
+  </Style>
+  <Style Selector="Grid.access-who">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpNoteRowGap}" />
+  </Style>
+  <Style Selector="Grid.access-who > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).access-name">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.access-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpRecentRowGap}" />
+    <Setter Property="Margin" Value="{DynamicResource KpAccessRowMargin}" />
+  </Style>
+  <Style Selector="Grid.access-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).access-words">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ItemsControl.recent-rows">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="{DynamicResource KpRecentRowsGap}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.recent-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpRecentRowGap}" />
+  </Style>
+  <Style Selector="Grid.recent-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.section-head">

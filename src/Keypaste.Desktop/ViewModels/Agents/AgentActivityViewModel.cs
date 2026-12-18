@@ -9,6 +9,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
@@ -102,6 +103,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         RepairCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false), row => row is { OffersRepair: true } && CanConnect);
         DisconnectCommand = new RelayCommand<AgentRow>(row => Open(row, removes: true), row => row is { OffersDisconnect: true } && CanConnect);
         ChangeReachCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false, changesReach: true), row => row is { ShowsReach: true } && CanConnect);
+        EndAccessCommand = new RelayCommand<AgentRow>(EndAccess, row => row is { HasAccessNow: true } && _authority is not null);
         _chosenVault = ChosenVault.Read(home);
         CloseSheetCommand = new RelayCommand(CloseSheet, () => Connection is not { IsBusy: true });
         EveryAgent = authority is null ? null : new AgentRulesViewModel(authority, _post);
@@ -317,6 +319,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Opens the sheet that changes which vaults a connected tool reaches.</summary>
     internal RelayCommand<AgentRow> ChangeReachCommand { get; }
 
+    /// <summary>Ends what an agent may use until the vault locks, as the access strip's End does; its saved rules stay.</summary>
+    internal RelayCommand<AgentRow> EndAccessCommand { get; }
+
     /// <summary>Closes the sheet, unless its plan or check is running.</summary>
     internal RelayCommand CloseSheetCommand { get; }
 
@@ -387,6 +392,15 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     internal string AuditPath => _auditPath;
 
     private bool CanConnect => _connector is not null && _authority is not null && Connection is not { IsBusy: true };
+
+    private void EndAccess(AgentRow? row)
+    {
+        if (row is not null && _authority is { } authority)
+        {
+            authority.EndUntilLocked(row.Key);
+            Read(force: true);
+        }
+    }
 
     /// <summary>Reads the authority and the log again.</summary>
     [RelayCommand]
@@ -579,6 +593,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
             row.OffersRepair = row.Presence?.State == McpToolState.Connected && row.Tool is { } tool && _server is { } server && Differs(row.Launch, server, tool.Id);
             row.ReadReach(_chosenVault);
+            ReadUse(row, now);
             listed.Add(row);
         }
 
@@ -613,6 +628,30 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
 
         return read;
+    }
+
+    /// <summary>How many things an agent did lately its page lists.</summary>
+    private const int _recentShown = 2;
+
+    /// <summary>
+    /// An agent's use as its page shows it: each item it may use until the vault locks, with the value it last used from it, and what it
+    /// did lately, from the audit lines inside <see cref="McpClientCards.SeenWindow"/>.
+    /// </summary>
+    private void ReadUse(AgentRow row, DateTimeOffset now)
+    {
+        bool Its(AuditEntry entry) =>
+            string.Equals(entry.Label, row.Key, StringComparison.Ordinal) || string.Equals(entry.Client, row.Key, StringComparison.Ordinal);
+
+        var released = _auditEntries.Where(entry => entry.Granted && entry.Tool.EndsWith("_credential", StringComparison.Ordinal) && Its(entry)).ToList();
+
+        row.AccessNow = _authority is { } authority
+            ? [.. authority.UntilLockedOf(row.Key).Select(held =>
+                released.LastOrDefault(entry => string.Equals(entry.Item, held.Item, StringComparison.OrdinalIgnoreCase) && string.Equals(entry.Field, held.Field, StringComparison.Ordinal)) is { At: { } at }
+                    ? new AccessNowRow(authority.ItemShown(held.Item) ?? held.Item, held.Field, Resources.UseText.Ago(at, now))
+                    : new AccessNowRow(authority.ItemShown(held.Item) ?? held.Item, string.Empty, string.Empty))]
+            : [];
+        row.Recent = [.. released.AsEnumerable().Reverse().Where(entry => entry.At is not null).Take(_recentShown)
+            .Select(entry => new RecentUseRow(LogRow.From(entry, verified: true, _clock), Resources.UseText.Ago(entry.At!.Value, now)))];
     }
 
     /// <summary>
@@ -666,6 +705,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
 
         // What a row offers decides whether its buttons act, so a row found connected after its page opened enables Repair and Disconnect.
+        if (e.PropertyName is nameof(AgentRow.HasAccessNow))
+        {
+            EndAccessCommand.NotifyCanExecuteChanged();
+        }
+
         if (e.PropertyName is nameof(AgentRow.OffersConnect) or nameof(AgentRow.OffersRepair) or nameof(AgentRow.OffersDisconnect) or nameof(AgentRow.ShowsReach))
         {
             ConnectCommand.NotifyCanExecuteChanged();

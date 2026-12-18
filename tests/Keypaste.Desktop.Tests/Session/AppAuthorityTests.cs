@@ -58,6 +58,31 @@ public sealed class AppAuthorityTests
         }
     }
 
+    /// <summary>
+    /// An item an agent holds until the vault locks is named on Agents whatever case its ID is spelled in: the held answer keeps it in
+    /// lower case, the vault only in upper case.
+    /// </summary>
+    [Fact]
+    public void An_item_is_named_by_its_id_in_either_case()
+    {
+        using var fixture = new TempVault();
+        using var authority = Launch(fixture);
+        Unlock(authority.Session, fixture.Path_);
+        Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        string id;
+        string title;
+
+        using (var read = authority.Session.Read())
+        {
+            var entry = read.Vault!.ReadEntries()[0];
+            id = entry.Uuid!;
+            title = entry.Title;
+        }
+
+        Assert.EndsWith(title, authority.ItemShown(id.ToLowerInvariant()), StringComparison.Ordinal);
+        Assert.Equal(authority.ItemShown(id), authority.ItemShown(id.ToLowerInvariant()));
+    }
+
     [Fact]
     public void Past_the_idle_deadline_the_status_is_not_serving_although_the_listener_is_up()
     {

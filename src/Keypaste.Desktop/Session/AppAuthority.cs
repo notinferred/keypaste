@@ -194,7 +194,8 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>An item a remembered answer names, as every prompt shows it, or null when no live item has that UUID.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>The item's name now.</returns>
-    internal string? ItemShown(string item) => _host.ItemShown(item);
+    /// <remarks>An answer held until the vault locks keeps its item's ID in lower case, and the vault names an item only by its upper-case ID.</remarks>
+    internal string? ItemShown(string item) => _host.ItemShown(item.ToUpperInvariant());
 
     /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
     /// <param name="agent">The agent's name.</param>

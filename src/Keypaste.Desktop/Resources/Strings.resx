@@ -1402,6 +1402,11 @@
   <data name="OneSavedRule" xml:space="preserve"><value>+ 1 saved rule ·</value></data>
   <data name="Review" xml:space="preserve"><value>Review</value></data>
   <data name="End" xml:space="preserve"><value>End</value></data>
+  <data name="AccessRightNow" xml:space="preserve"><value>Access right now</value></data>
+  <data name="UntilLock" xml:space="preserve"><value>until lock</value></data>
+  <data name="UsedLower" xml:space="preserve"><value>used</value></data>
+  <data name="AllowedNotUsedYet" xml:space="preserve"><value>allowed, not used yet</value></data>
+  <data name="EndValuesAccess" xml:space="preserve"><value>End {0}'s access until lock</value></data>
   <data name="AgentAccessStrip" xml:space="preserve"><value>Who has access</value></data>
   <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
