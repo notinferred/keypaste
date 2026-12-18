@@ -69,32 +69,6 @@
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
   </Style>
-  <!-- In the item pane a custom field's name is typed with no box, its words where the name reads, the row's edit line under it (DESIGN, field
-       row: editing); here, after the boxed rule, since this file is included closer to the pane than the app's patterns. -->
-  <Style Selector="Border.fields TextBox.name-input">
-    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <!-- The name keeps its label's look while it is typed: the secondary text, a machine name in the monospace at its size. -->
-  <Style Selector="Border.fields TextBox.name-input">
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <!-- A machine name's value typed in the monospace at the row's size, as it reads (DX-022). -->
-  <Style Selector="Border.fields TextBox.mono">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
-  </Style>
-  <Style Selector="Border.fields TextBox.name-input /template/ Border#PART_BorderElement,
-                   Border.fields TextBox.name-input:pointerover /template/ Border#PART_BorderElement,
-                   Border.fields TextBox.name-input:focus /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
-  </Style>
-
   <!-- A card's last row that adds one, such as Add field: its button where the label starts, across the label's column and the value's. -->
   <Style Selector="ctl|FieldRow.add-row /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />

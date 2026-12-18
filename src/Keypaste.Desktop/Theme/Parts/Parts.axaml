@@ -307,8 +307,8 @@
     </Setter>
   </ControlTheme>
 
-  <!-- DESIGN's tag (ctl:TagChip): 20 high, 7 in, radius 5, the control fill, its words at the label size in the muted text; a tone recolours words
-       and fill together, so a tone is never colour on the words alone. -->
+  <!-- DESIGN's tag (ctl:TagChip), the one chip on every screen: 20 high, 7 in, radius 5, the control fill, its words at the label size in the
+       muted text; a tone recolours words and fill together, so a tone is never colour on the words alone. -->
   <ControlTheme x:Key="{x:Type ctl:TagChip}" TargetType="ctl:TagChip">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
@@ -322,6 +322,8 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Name="PART_ContentPresenter"
@@ -335,6 +337,13 @@
     <Style Selector="^.mono">
       <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
       <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+    <!-- A state that stands apart from its row, such as Dismissed: no fill, a ring in the surface's line, the ink. -->
+    <Style Selector="^.outline">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="^.ok">
       <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />

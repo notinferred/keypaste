@@ -567,7 +567,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EntryTagChip">
-                            <Border Classes="chip tag" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                            <ctl:TagChip Classes="removable" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
                               <DockPanel>
                                 <Button DockPanel.Dock="Right" Classes="chip-remove"
                                         AutomationProperties.Name="{Binding RemoveLabel}"
@@ -579,7 +579,7 @@
                                 <ctl:KpIcon Classes="secondary" DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" IsVisible="{Binding IsMalformed}" />
                                 <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
-                            </Border>
+                            </ctl:TagChip>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

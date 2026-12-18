@@ -43,7 +43,11 @@
                                 AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
             <ctl:FieldCell.Actions>
-              <Grid Classes="cell-actions" ColumnDefinitions="24,24">
+              <Grid Classes="cell-actions">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                </Grid.ColumnDefinitions>
                 <Button x:Name="TemplateFieldMenu"
                         Grid.Column="1"
                         Classes="icon ghost sm"
@@ -76,7 +80,7 @@
                     ctl:EditInPlace.IsEditor="True" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.KeepCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.RestoreCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
-                   Classes="name-input"
+                   Classes="field-name"
                    Classes.mono="{Binding IsMachineName}"
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
@@ -177,7 +181,11 @@
                 </Button>
             </Grid>
             <ctl:FieldCell.Actions>
-              <Grid Classes="cell-actions" ColumnDefinitions="24,24">
+              <Grid Classes="cell-actions">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                </Grid.ColumnDefinitions>
                 <Button x:Name="EditedFieldMenu"
                         Grid.Column="1"
                         Classes="icon ghost sm"
@@ -293,12 +301,12 @@
             <!-- A private key: its kind and fingerprint, never the key; Copy public key sits in the item's header. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsPrivateKey}">
               <StackPanel Classes="value-line" VerticalAlignment="Center">
-                <Border Classes="chip" IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ctl:TagChip IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="lock" VerticalAlignment="Center" />
                     <TextBlock Classes="mono" Text="{Binding Key.KeyType, FallbackValue=''}" />
                   </StackPanel>
-                </Border>
+                </ctl:TagChip>
                 <TextBlock x:Name="KeyFingerprint" Classes="mono value" Text="{Binding KeyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </ctl:FieldCell>
@@ -306,12 +314,12 @@
             <!-- A certificate: the name it is for and until when, its facts in the table under it. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsCertificate}">
               <StackPanel Classes="value-line" VerticalAlignment="Center">
-                <Border Classes="chip" IsVisible="{Binding HasCertificateFacts}">
+                <ctl:TagChip IsVisible="{Binding HasCertificateFacts}">
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="shield-check" VerticalAlignment="Center" />
                     <TextBlock Text="{x:Static res:Strings.X509}" />
                   </StackPanel>
-                </Border>
+                </ctl:TagChip>
                 <TextBlock Classes="value" Text="{Binding CertificateName}" VerticalAlignment="Center" />
               </StackPanel>
               <ctl:FieldCell.Actions>
@@ -328,12 +336,12 @@
             <!-- A passkey: its site and account; no Copy or Reveal, since it is never released. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsPasskey}">
               <StackPanel Classes="value-line" VerticalAlignment="Center">
-                <Border Classes="chip">
+                <ctl:TagChip >
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="user" VerticalAlignment="Center" />
                     <TextBlock Text="{x:Static res:Strings.FieldTypePasskey}" />
                   </StackPanel>
-                </Border>
+                </ctl:TagChip>
                 <TextBlock Classes="value" Text="{Binding PasskeyAccount}" VerticalAlignment="Center" />
                 <TextBlock Classes="muted" Text="{Binding PasskeySite}" VerticalAlignment="Center" />
               </StackPanel>
@@ -359,7 +367,17 @@
 
           <!-- A certificate's facts in a boxed table; its expiry turns the warning colour inside the warning window. -->
           <Border Classes="group cert-facts" IsVisible="{Binding HasCertificateFacts}">
-            <Grid ColumnDefinitions="110,*" RowDefinitions="32,32,32,32">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{DynamicResource KpCertFactsNameColumn}" />
+                <ColumnDefinition />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
+                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
+                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
+                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
+              </Grid.RowDefinitions>
               <TextBlock Classes="muted" Text="{x:Static res:Strings.Subject}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CertificateSubject}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Row="1" Classes="muted" Text="{x:Static res:Strings.Issuer}" VerticalAlignment="Center" />

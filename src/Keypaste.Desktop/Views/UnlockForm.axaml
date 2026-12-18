@@ -360,9 +360,9 @@
               <DataTemplate x:DataType="vm:BackupRow">
                 <Grid Classes="fw-pair" ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
-                  <Border Grid.Column="1" Classes="chip" IsVisible="{Binding IsDamaged}">
+                  <ctl:TagChip Grid.Column="1" IsVisible="{Binding IsDamaged}">
                     <TextBlock Text="{x:Static res:Strings.Damaged}" />
-                  </Border>
+                  </ctl:TagChip>
                 </Grid>
               </DataTemplate>
             </ComboBox.ItemTemplate>

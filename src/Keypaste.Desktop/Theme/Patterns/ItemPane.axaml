@@ -542,4 +542,27 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpHoverButtonGap}" />
   </Style>
+  <!-- A custom field's name typed in the item pane: no box, its words where the name reads and in its look, the secondary text, the row's edit
+       line under it (DESIGN, field row: editing). -->
+  <Style Selector="TextBox.field-name">
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.field-name /template/ Border#PART_BorderElement,
+                   TextBox.field-name:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.field-name:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <!-- A machine name, and a machine name's value, typed in the monospace at the row's size, as they read (DX-022). -->
+  <Style Selector="Border.fields TextBox.mono">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+  </Style>
 </Styles>

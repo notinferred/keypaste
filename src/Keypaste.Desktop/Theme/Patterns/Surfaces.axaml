@@ -14,8 +14,6 @@
       field             a read-only value in a field-shaped box (a kp:// reference)
       terminal          a command or file preview; stays dark in the light theme
       table             a bordered, clipped table; rows inside use table-head / table-row
-      chip              a pill on the hover ground; chip.outline for a bordered one; put a
-                        TextBlock inside, which is drawn as a label; chip.tag holds a tag, in mono
       dot               6px status dot: add ok, warn, danger, info or idle; waiting adds the halo
       tile              the 32px icon square; ctl:Monogram is an item's lettered tile
   -->
@@ -316,32 +314,12 @@
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
   </Style>
 
-  <!-- The kit's tag: 20 high, 7 in, the control fill, its words at the label size in the muted colour. -->
-  <Style Selector="Border.chip">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
-    <Setter Property="Padding" Value="7,0" />
-    <Setter Property="MinHeight" Value="20" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
+  <!-- A tag that can be taken off (ctl:TagChip.removable): its remove button shows while the tag is pointed at or the button holds the keyboard. -->
+  <Style Selector="ctl|TagChip.removable Button.chip-remove">
+    <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="Border.chip.outline">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="8,0" />
-    <Setter Property="MinHeight" Value="22" />
-  </Style>
-  <Style Selector="Border.chip > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <!-- A tag: a name in words beside its icons, and its remove button while the chip is pointed at or holds the keyboard. -->
-  <Style Selector="Border.chip.tag TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector="ctl|TagChip.removable:pointerover Button.chip-remove, ctl|TagChip.removable Button.chip-remove:focus-visible">
+    <Setter Property="Opacity" Value="1" />
   </Style>
   <!-- A 20px target whose negative margins keep it 16px tall in the chip's row. -->
   <Style Selector="Button.chip-remove">
@@ -366,12 +344,6 @@
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
-  <Style Selector="Border.chip.tag Button.chip-remove">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="Border.chip.tag:pointerover Button.chip-remove, Border.chip.tag Button.chip-remove:focus-visible">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
   <!-- The + after an item's tags that opens the box to add one. -->
   <Style Selector="ToggleButton.chip-add">
     <Setter Property="Width" Value="22" />
@@ -396,15 +368,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <Style Selector="Border.chip > TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.chip.outline > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
 
   <Style Selector="ctl|KeyHint > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
