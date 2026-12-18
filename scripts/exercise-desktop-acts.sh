@@ -1159,9 +1159,20 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on the Tags row edits the tags in place. Clicking away keeps them: the first keep only says which project the tag
-  # puts the item in, and the second writes it. The edit hint above the rows is a click away that starts no other edit.
-  attempt edit drive click id:TagsRow || return 1
+  # An item with no tags shows no Tags row, so the item's menu's Add tag opens it in place. Clicking away keeps the tags: the
+  # first keep only says which project the tag puts the item in, and the second writes it. The edit hint above the rows is a
+  # click away that starts no other edit.
+  attempt actions drive invoke id:EntryMenu || return 1
+  attempt edit drive click id:AddTagFromPane || return 1
+  # Windows once showed no tag box after this click. Choosing the row without the pointer tells a click that missed the row, or
+  # the popup handing activation back, from an editor the app closed as the keyboard returned to the menu's button.
+  if ! attempt tag-box drive wait id:EditTag 10; then
+    fact add_tag_click "no tag box"
+    attempt actions-again drive invoke id:EntryMenu || return 1
+    attempt edit-again drive invoke id:AddTagFromPane || return 1
+    if attempt tag-box-again drive wait id:EditTag 10; then fact add_tag_invoke "tag box"; else fact add_tag_invoke "no tag box"; fi
+    return 1
+  fi
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
   attempt save-asks drive click id:EditHint || return 1
@@ -1274,14 +1285,14 @@ act_restore() {
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # History sits in Details, closed at the foot of the item's pane.
-  attempt details drive check id:DetailsToggle on || return 1
-  attempt history drive invoke id:HistoryToggle || return 1
+  # History opens from the item's menu in place of the fields, and Back to fields returns.
+  attempt actions drive invoke id:EntryMenu || return 1
+  attempt history drive click id:HistoryToggle || return 1
   attempt revision drive select-nth id:Revisions 1 || return 1
   # That revision holds the item's project tags as they are, so Restore this writes it without asking first.
   saved revision_ms restore-revision drive invoke id:RestoreRevision || return 1
   fact revision_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
-  attempt hide-history drive invoke id:HistoryToggle || return 1
+  attempt hide-history drive invoke id:BackToFields || return 1
   # A deletion: the scratch item deleted, then restored from Trash.
   attempt choose-scratch drive select "$ENTRY_SCRATCH" || return 1
   attempt scratch-actions drive invoke id:EntryMenu || return 1
