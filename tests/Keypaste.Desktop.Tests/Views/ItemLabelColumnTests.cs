@@ -46,8 +46,9 @@ public sealed class ItemLabelColumnTests
     private static List<Border> Grips(RenderedShell shell) =>
         [.. shell.Named<ContentControl>("EntryPane").GetVisualDescendants().OfType<Border>().Where(border => border.Name == "LabelGrip" && border.IsEffectivelyVisible)];
 
+    // The item's own rows; Details' boxed table keeps the design's fixed name column, which no drag changes.
     private static List<Grid> Columns(RenderedShell shell) =>
         [.. shell.Named<ContentControl>("EntryPane").GetVisualDescendants().OfType<FieldRow>()
-            .Where(row => row.IsEffectivelyVisible)
+            .Where(row => row.IsEffectivelyVisible && !row.GetVisualAncestors().OfType<Border>().Any(border => border.Name == "DetailsRows"))
             .Select(row => row.GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "Columns"))];
 }
