@@ -24,6 +24,12 @@ internal sealed partial class PairingItem(string name, BrowserIdentity browser, 
     /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · last used 2026-11-17 14:02.</summary>
     internal string Summary { get; } = extension.Length == 0 ? $"{browser.Browser} · {used}" : $"{browser.Browser} · {extension} · {used}";
 
+    /// <summary>The browser that paired, the row's name: Chrome.</summary>
+    internal string BrowserName { get; } = browser.Browser;
+
+    /// <summary>Its extension's version and its last use, the row's value: extension 1.0.3 · used just now.</summary>
+    internal string Usage { get; } = extension.Length == 0 ? used : $"{extension} · {used}";
+
     /// <summary>Whether Update… shows: its extension is older than keypaste expects.</summary>
     internal bool CanUpdate { get; } = canUpdate;
 

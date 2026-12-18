@@ -213,7 +213,7 @@
   <data name="LogKeptOneYear" xml:space="preserve"><value>1 year</value></data>
   <data name="LogKeptTwoYears" xml:space="preserve"><value>2 years</value></data>
   <data name="LogKeptForever" xml:space="preserve"><value>Forever</value></data>
-  <data name="KeepInMenuBar" xml:space="preserve"><value>Keep in menu bar</value></data>
+  <data name="KeepInMenuBar" xml:space="preserve"><value>Keep in the menu bar when closed</value></data>
   <data name="KeepInTray" xml:space="preserve"><value>Keep in tray</value></data>
   <data name="MinimizeToTray" xml:space="preserve"><value>Minimize to tray</value></data>
   <data name="Locked" xml:space="preserve"><value>Locked</value></data>
@@ -292,7 +292,7 @@
   <data name="RemoveValue" xml:space="preserve"><value>Remove {0}</value></data>
   <data name="Replace" xml:space="preserve"><value>Replace</value></data>
   <data name="RemindMeBeforeAnItemExpires" xml:space="preserve"><value>Remind me before an item expires</value></data>
-  <data name="RemindMeBeforeAnItemExpiresHelp" xml:space="preserve"><value>Lists an item in Security this close to its expiry date</value></data>
+  <data name="RemindMeBeforeAnItemExpiresHelp" xml:space="preserve"><value>Lists the item in Security</value></data>
   <data name="ReplaceAnItemBeforeItExpires" xml:space="preserve"><value>Make a new key or password at the provider, then replace it on its item in Items. keypaste changes nothing at the provider and opens its page only when you ask.</value></data>
   <data name="ReplaceAWeakOrReusedPasswordOnX22ee0c" xml:space="preserve"><value>Replace a weak or reused password on its item in Items; a generated one is strong and used nowhere else. An expiry date is changed in KeePassXC or the app that set it.</value></data>
   <data name="ReplaceTheOtherKeypaste" xml:space="preserve"><value>Replace the other keypaste</value></data>
@@ -696,7 +696,7 @@
   <data name="SignOutEveryComputerSignedInAsValue" xml:space="preserve"><value>Sign out every computer signed in as {0}? Each one needs a new sign-in link to make share links.</value></data>
   <data name="DeleteAccountEllipsis" xml:space="preserve"><value>Delete account…</value></data>
   <data name="DeleteAccount" xml:space="preserve"><value>Delete account</value></data>
-  <data name="DeleteYourKeypasteAccount" xml:space="preserve"><value>Delete your keypaste account? Your share links stop opening. Your vaults aren't affected.</value></data>
+  <data name="DeleteYourKeypasteAccount" xml:space="preserve"><value>Delete your account? Your share links stop opening.</value></data>
   <data name="SignedOut" xml:space="preserve"><value>Signed out.</value></data>
   <data name="SignedOutOfEveryComputer" xml:space="preserve"><value>Signed out of every computer.</value></data>
   <data name="YourKeypasteAccountWasDeleted" xml:space="preserve"><value>Your keypaste account was deleted.</value></data>
@@ -871,7 +871,7 @@
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0}. Then entering a project's folder loads its stage into that terminal while keypaste is unlocked, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
+  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
@@ -892,7 +892,7 @@
   <data name="ItInstallsWhenYouQuitKeypasteOnDayFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {1} on {0}.</value></data>
   <data name="ItInstallsWhenYouQuitKeypasteAfterTheNextCheck" xml:space="preserve"><value>It installs when you quit keypaste, once a check confirms dl.keypaste.com still offers it.</value></data>
   <data name="ANewerKeypasteValueIsReadyInstead" xml:space="preserve"><value>A newer keypaste, {0}, came out and is ready instead.</value></data>
-  <data name="InstallUpdatesNeedsChecks" xml:space="preserve"><value>Turn on Check for updates automatically to install updates automatically.</value></data>
+  <data name="InstallUpdatesNeedsChecks" xml:space="preserve"><value>Needs Check for updates automatically.</value></data>
   <data name="ItInstallsWhenYouChooseUpdateNow" xml:space="preserve"><value>It installs when you choose Update now.</value></data>
   <data name="CheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="CheckForUpdatesNow" xml:space="preserve"><value>Check for updates now</value></data>
@@ -1268,7 +1268,7 @@
   <data name="SixtyDays" xml:space="preserve"><value>60 days</value></data>
   <data name="NinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="WarnBeforeACertificateExpires" xml:space="preserve"><value>Warn before a certificate expires</value></data>
-  <data name="WarnBeforeACertificateExpiresHelp" xml:space="preserve"><value>How many days before a certificate field expires its row shows the expiry in the warning colour.</value></data>
+  <data name="WarnBeforeACertificateExpiresHelp" xml:space="preserve"><value>Shows the expiry in the warning colour</value></data>
   <data name="Copied" xml:space="preserve"><value>Copied</value></data>
   <data name="SaveACopy" xml:space="preserve"><value>Save a copy</value></data>
   <data name="SaveACopyOfValue" xml:space="preserve"><value>Save a copy of {0}</value></data>
@@ -1454,4 +1454,16 @@
   <data name="AnAgentUsedItRecently" xml:space="preserve"><value>An agent used it: recently</value></data>
   <data name="GeneratedValue" xml:space="preserve"><value>Generated {0}</value></data>
   <data name="ValueGeneratedValue" xml:space="preserve"><value>{0}, generated {1}</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Reminders" xml:space="preserve"><value>Reminders</value></data>
+  <data name="UseKeypasteFromTheTerminal" xml:space="preserve"><value>Use keypaste from the terminal</value></data>
+  <data name="WhenAnAgentOrTheCliNamesNoVault" xml:space="preserve"><value>When an agent or the CLI names no vault</value></data>
+  <data name="RemoveKeypaste" xml:space="preserve"><value>Remove keypaste</value></data>
+  <data name="YourVaultFileStays" xml:space="preserve"><value>Your vault file stays</value></data>
+  <data name="AddEllipsis" xml:space="preserve"><value>Add…</value></data>
+  <data name="ACopyBesideTheFileAtEachSave" xml:space="preserve"><value>A copy beside the file at each save</value></data>
+  <data name="AnEncryptedOrPlainCopy" xml:space="preserve"><value>An encrypted or plain copy</value></data>
+  <data name="WhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>What failed in keypaste’s code, never anything from your vault, a path or who you are</value></data>
+  <data name="BrowsersOnThisComputer" xml:space="preserve"><value>Browsers on this computer</value></data>
+  <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
 </root>

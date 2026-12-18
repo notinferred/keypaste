@@ -189,7 +189,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         : Section == SettingsSectionChoice.ThisVault ? Strings.KeePassFile
         : Section == SettingsSectionChoice.LockingAndPrivacy ? Strings.ForEveryVaultOnThisComputer
         : Section == SettingsSectionChoice.Browser ? Strings.BrowsersThatCanFillLoginsFromThisVault
-        : Section == SettingsSectionChoice.Account ? Strings.YourAccountMakesShareLinks
+        : Section == SettingsSectionChoice.Account ? Account?.Email is { Length: > 0 } email && Account.IsSignedIn ? email : Strings.YourAccountMakesShareLinks
         : Section == SettingsSectionChoice.About ? UseText.Version(CoreInfo.Version)
         : string.Empty;
 
@@ -500,6 +500,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             {
                 Persist(_settings with { SearchShortcut = value.Text });
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SearchShortcutShown));
                 OnPropertyChanged(nameof(SearchShortcutNote));
                 OnPropertyChanged(nameof(HasSearchShortcutNote));
             }
@@ -781,6 +782,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         "To put one back, lock keypaste and choose Restore a backup on the unlock screen.";
 
     internal string ElsewhereAdvice => Strings.KeepACopyOnAnotherDisk;
+
+    /// <summary>Backups' tip: how many copies there are, the rule that keeps them, how one is put back and where they are.</summary>
+    internal string BackupsTip => string.Join("\n", BackupsSummary, BackupsRule, RestoreHint, BackupsPath);
 #pragma warning restore CA1822
 
     /// <summary>Confirmation of the last thing that happened, or nothing.</summary>
@@ -899,6 +903,46 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>Whether a terminal runs this app's <c>keypaste</c> from the link keypaste wrote: General's switch, which links when turned on and removes the link when turned off.</summary>
+    internal bool IsCliLinked
+    {
+        get => CliStatus is { State: CliLinkState.ThisCopy };
+        set
+        {
+            if (value != IsCliLinked && !IsCliLinking && CliLink is { } link)
+            {
+                _ = value ? LinkCliCommand.ExecuteAsync(null) : UnlinkCliAsync(link);
+            }
+        }
+    }
+
+    /// <summary>Whether General's switch is offered: a link can be written or removed, and nothing keypaste didn't write is in its way.</summary>
+    internal bool OffersCliSwitch => CliLinkSupported && (IsCliLinked || OffersCliLink);
+
+    /// <summary>The path a terminal finds keypaste through, which the switch links.</summary>
+    internal string CliLinkPath => CliStatus?.LinkPath ?? string.Empty;
+
+    private async Task UnlinkCliAsync(ICliLink link)
+    {
+        var result = await ChangeCliLinkAsync(link.Unlink).ConfigureAwait(true);
+        Message = result.Outcome is CliLinkOutcome.Removed ? $"{link.LinkPath} no longer runs this app's keypaste." : CliLinkMessage(link, result);
+    }
+
+    /// <summary>Opens Remove keypaste's confirmation over the window; null where this app can't remove itself.</summary>
+    internal Action? AskRemoval { get; init; }
+
+    internal bool OffersRemoval => AskRemoval is not null;
+
+    [RelayCommand]
+    private void Remove() => AskRemoval?.Invoke();
+
+    /// <summary>The keys Search from any app answers to, as Change's menu lists them.</summary>
+    internal string SearchShortcutShown => SearchShortcutChoice?.Label ?? string.Empty;
+
+    /// <summary>Change's menu: one of the offered keys, or Off.</summary>
+    [RelayCommand]
+    private void ChooseSearchShortcut(SearchShortcutChoice choice) => SearchShortcutChoice = choice;
+
     private async Task ReplaceCliAsync()
     {
         if (CliLink is { } link)
@@ -926,6 +970,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             OnPropertyChanged(nameof(CliLinkNote));
             OnPropertyChanged(nameof(CliReplacePrompt));
             OnPropertyChanged(nameof(OffersCliLink));
+            OnPropertyChanged(nameof(IsCliLinked));
+            OnPropertyChanged(nameof(OffersCliSwitch));
+            OnPropertyChanged(nameof(CliLinkPath));
             OnPropertyChanged(nameof(OffersCliPathLine));
             OnPropertyChanged(nameof(OffersCliReplace));
             OnPropertyChanged(nameof(HasCliLinkNote));

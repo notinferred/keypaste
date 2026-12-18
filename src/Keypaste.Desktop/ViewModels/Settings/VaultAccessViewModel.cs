@@ -185,6 +185,12 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     internal bool KeyfileIsOn => Now?.Keyfile is not null;
 
+    /// <summary>The key file row's button: Add… while the vault has none, Change… once it has one.</summary>
+    internal string KeyfileAction => KeyfileIsOn ? Strings.ChangeEllipsis : Strings.AddEllipsis;
+
+    /// <summary>The hardware key row's button: Add… while the vault needs none, Change… once it needs one.</summary>
+    internal string HardwareKeyAction => HasHardwareKey ? Strings.ChangeEllipsis : Strings.AddEllipsis;
+
     /// <summary>The YubiKey's state in its row: off, or the slot it answers from.</summary>
     internal string HardwareKeyState => Now?.Slot is { } slot ? UseText.YubiKeySlot(slot) : Strings.Off;
 
@@ -199,6 +205,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     /// <summary>The quick unlock's state in its row: on when it opens this vault after a lock, otherwise off.</summary>
     internal string QuickUnlockState => _session.KeepsQuickUnlock ? Strings.On : Strings.Off;
+
+    /// <summary>Whether this computer unlocks the vault with Touch ID or Windows Hello: the row's switch.</summary>
+    internal bool QuickUnlockOn => _session.KeepsQuickUnlock;
 
     /// <summary>What its Change… button is called to assistive technology.</summary>
     internal string ChangeQuickUnlockName => $"Change {QuickUnlockName}";
@@ -231,6 +240,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         }
 
         OnPropertyChanged(nameof(QuickUnlockState));
+        OnPropertyChanged(nameof(QuickUnlockOn));
     }
 
     /// <summary>Opens one method's form in place, the change it starts already chosen: a new password, or a key file or YubiKey added where none is.</summary>
@@ -827,6 +837,8 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(PasswordState));
         OnPropertyChanged(nameof(KeyfileState));
         OnPropertyChanged(nameof(KeyfileIsOn));
+        OnPropertyChanged(nameof(KeyfileAction));
+        OnPropertyChanged(nameof(HardwareKeyAction));
         OnPropertyChanged(nameof(HardwareKeyState));
         OnPropertyChanged(nameof(KeyfileChanges));
         OnPropertyChanged(nameof(HardwareKeyChanges));

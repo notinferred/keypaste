@@ -83,7 +83,7 @@
           <Border x:Name="PlaceTile" Classes="place-tile" VerticalAlignment="Top">
             <ctl:KpIcon Icon="{Binding $parent[views:PlaceFrame].SectionIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
             <TextBlock x:Name="PlaceHeading"
                        Classes="place-title"
                        Classes.mono="{Binding $parent[views:PlaceFrame].HeadingIsMachineName}"

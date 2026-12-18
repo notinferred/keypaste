@@ -1035,6 +1035,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Section = section,
             OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),
+            AskRemoval = AskRemoval,
             Login = LoginItem,
             CliLink = CliLink,
             CliProgram = CliProgram,

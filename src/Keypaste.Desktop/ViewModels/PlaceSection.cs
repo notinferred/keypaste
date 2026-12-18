@@ -27,7 +27,7 @@ internal sealed class PlaceSection(Func<string> name, string icon, DestinationKi
 /// <summary>Settings' six sections, in the list's order (DESIGN, Settings place).</summary>
 internal static class SettingsSectionChoice
 {
-    public static PlaceSection General { get; } = new(() => Strings.General, "settings", DestinationKind.Settings, "SectionGeneral");
+    public static PlaceSection General { get; } = new(() => Strings.General, "sliders", DestinationKind.Settings, "SectionGeneral");
 
     public static PlaceSection ThisVault { get; } = new(() => Strings.ThisVault, "lock", DestinationKind.Settings, "SectionThisVault");
 
