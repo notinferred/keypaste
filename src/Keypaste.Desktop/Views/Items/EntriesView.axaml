@@ -612,69 +612,66 @@
               <!-- At most 640 wide, centred in the pane as Passwords centres its cards. -->
               <StackPanel x:Name="ItemColumn" Classes="item-column">
 
-                  <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
-                    <ItemsControl ItemsSource="{Binding SaveLines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="primary size-13 save-line" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Border>
-                  <Border x:Name="ServerUpdate" Classes="note" IsVisible="{Binding OffersServerUpdate}">
-                    <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
-                      <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
-                    </CheckBox>
-                  </Border>
-
-                  <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which edits the title in place. -->
-                  <Border x:Name="NothingTellsItApart" Classes="note" IsVisible="{Binding NothingTellsItApart}">
-                    <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
-                      <ctl:KpIcon Classes="muted small" Icon="info" />
-                      <TextBlock Grid.Column="1" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" />
-                      <Button x:Name="RenameShared"
-                              Grid.Column="2"
-                              Classes="link"
-                              Content="{x:Static res:Strings.Rename}"
-                              Command="{Binding EditPartCommand}"
-                              CommandParameter="title" />
-                    </Grid>
-                  </Border>
-
-                  <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
-                  <Border Classes="note" IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
-                    <StackPanel Classes="form-body">
-                      <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
-                      <StackPanel Classes="form-buttons">
-                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRotateCommand}" />
-                        <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Border>
-
-                  <!-- The screen's form about this entry: deleting it. -->
-                  <StackPanel x:DataType="itemsvm:EntriesViewModel"
-                              DataContext="{Binding $parent[items:EntriesView].DataContext}"
-                              IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
-                    <!-- Asked only where the vault has its Trash turned off; with one, Delete moves the item there at once. -->
-                    <Border Classes="form danger">
-                      <StackPanel Classes="form-body">
-                        <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
-                          <Button Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmDeleteCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </StackPanel>
-
-
-
-
                   <!-- The fields, in place of which the history shows (DESIGN 208), under one quiet line on how to edit them. -->
                   <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
                     <StackPanel Classes="fields-block">
                     <TextBlock x:Name="EditHint" Classes="hint" Text="{x:Static res:Strings.ClickNameOrValueToEdit}" />
+                    <!-- What asks or tells before the rows: Save's lines, the server update, a shared title, Rotate's ask and the delete form. -->
+                      <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
+                        <ItemsControl ItemsSource="{Binding SaveLines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="primary size-13 save-line" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Border>
+                      <Border x:Name="ServerUpdate" Classes="note" IsVisible="{Binding OffersServerUpdate}">
+                        <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
+                          <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
+                        </CheckBox>
+                      </Border>
+
+                      <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which edits the title in place. -->
+                      <Border x:Name="NothingTellsItApart" Classes="note" IsVisible="{Binding NothingTellsItApart}">
+                        <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
+                          <ctl:KpIcon Classes="muted small" Icon="info" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" />
+                          <Button x:Name="RenameShared"
+                                  Grid.Column="2"
+                                  Classes="link"
+                                  Content="{x:Static res:Strings.Rename}"
+                                  Command="{Binding EditPartCommand}"
+                                  CommandParameter="title" />
+                        </Grid>
+                      </Border>
+
+                      <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
+                      <Border Classes="note" IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
+                        <StackPanel Classes="form-body">
+                          <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
+                          <StackPanel Classes="form-buttons">
+                            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRotateCommand}" />
+                            <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+
+                      <!-- The screen's form about this entry: deleting it. -->
+                      <StackPanel x:DataType="itemsvm:EntriesViewModel"
+                                  DataContext="{Binding $parent[items:EntriesView].DataContext}"
+                                  IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
+                        <!-- Asked only where the vault has its Trash turned off; with one, Delete moves the item there at once. -->
+                        <Border Classes="form danger">
+                          <StackPanel Classes="form-body">
+                            <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
+                            <StackPanel Classes="form-buttons">
+                              <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
+                              <Button Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmDeleteCommand}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+                      </StackPanel>
                     <Border Classes="fields" x:Name="ItemFields">
                       <StackPanel>
                         <ctl:GroupedRows>

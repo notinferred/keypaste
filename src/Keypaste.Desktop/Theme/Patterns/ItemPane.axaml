@@ -46,6 +46,10 @@
   <Style Selector="StackPanel.fields-block">
     <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
   </Style>
+  <!-- A note or ask between the hint and the rows stands 12 over them, as drawn. -->
+  <Style Selector="StackPanel.fields-block > :is(Control).note, StackPanel.fields-block > StackPanel.item-forms-top">
+    <Setter Property="Margin" Value="{DynamicResource KpNoteUnder}" />
+  </Style>
   <Style Selector="StackPanel.fields-block > TextBlock.hint">
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />

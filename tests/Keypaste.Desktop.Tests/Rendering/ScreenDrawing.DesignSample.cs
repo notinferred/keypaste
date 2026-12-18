@@ -404,6 +404,7 @@ internal static partial class ScreenDrawing
             : _sampleCreated;
 
         List<string> order = [];
+        List<(string Title, string Folder)> intoFolder = [];
         Dictionary<string, int> inProject = new(StringComparer.Ordinal);
         Dictionary<string, int> inFolder = new(StringComparer.Ordinal);
 
@@ -445,7 +446,14 @@ internal static partial class ScreenDrawing
                     // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
                     var username = row.Sub ?? (title == item.Title ? Username(sample.Fields) : null);
                     var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, username, kind, order.Count);
-                    vault.CreateEntry(entry.Entry, entry.Fields, entry.Tags);
+                    // The app makes no second item of one name in a folder, so one is made at the top and moved there as another program would.
+                    var alike = !open && groupPath.Length > 0;
+                    vault.CreateEntry(entry.Entry with { GroupPath = alike ? string.Empty : groupPath }, entry.Fields, entry.Tags);
+
+                    if (alike)
+                    {
+                        intoFolder.Add((title, groupPath));
+                    }
 
                     // An item a stage tag puts in a project counts in that project's place.
                     foreach (var tagged in entry.Tags.Select(tag => projects.FirstOrDefault(project => tag.StartsWith($"env:{project.Place}:", StringComparison.Ordinal))).OfType<DrawnPlace>())
@@ -504,6 +512,13 @@ internal static partial class ScreenDrawing
 
         ForeignEdit.InFile(path, _master, database =>
         {
+            foreach (var (title, folder) in intoFolder)
+            {
+                var moved = database.RootGroup.Entries.First(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title);
+                database.RootGroup.Entries.Remove(moved);
+                database.RootGroup.GetGroups(true).First(group => group.Name == folder).AddEntry(moved, true);
+            }
+
             foreach (var entry in database.RootGroup.GetEntries(true))
             {
                 var title = entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField);
