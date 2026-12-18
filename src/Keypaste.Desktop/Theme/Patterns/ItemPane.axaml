@@ -114,6 +114,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineUnder}" />
   </Style>
+  <!-- The Add field row is no stop of its own: its button takes the keyboard. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.add-row">
+    <Setter Property="Focusable" Value="False" />
+  </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
   <Style Selector="Button.add-field">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
@@ -267,18 +271,19 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="StackPanel.agent-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpDetailsLineSpacing}" />
+  <Style Selector="DockPanel.agent-line">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <!-- An agent line: the mark, 8, then who, when and how often, its words giving way at the line's end. -->
+  <Style Selector="DockPanel.agent-line > Border.agent-mark">
+    <Setter Property="Margin" Value="{DynamicResource KpAgentLineMark}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="DockPanel.stage-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="DockPanel.stage-line > :is(Control).after">
     <Setter Property="Margin" Value="{DynamicResource KpDetailsLineAfter}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.agent-line > Border.agent-mark">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 

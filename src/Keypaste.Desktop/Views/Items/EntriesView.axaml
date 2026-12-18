@@ -1235,10 +1235,10 @@
                         <ItemsControl ItemsSource="{Binding AgentLines}" IsVisible="{Binding AgentLines.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                              <StackPanel Classes="agent-line">
-                                <Border Classes="agent-mark" />
+                              <DockPanel Classes="agent-line">
+                                <Border Classes="agent-mark" DockPanel.Dock="Left" />
                                 <TextBlock Classes="value" Text="{Binding}" TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
+                              </DockPanel>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

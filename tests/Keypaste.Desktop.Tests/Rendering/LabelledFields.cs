@@ -98,6 +98,13 @@ internal static class LabelledFields
                 .Select(step => step.Bounds).ToList()
             : [];
 
+        // A field row's own label names the value its row edits wherever the name column ends, as the design's 220 column sets a short name far
+        // from its value.
+        if (sameRow && sameLine && label is { Name: "Label", TemplatedParent: FieldRow })
+        {
+            return true;
+        }
+
         return (Reaches(bounds.Right, fieldBounds.Left, buttons, zoom, leftToRight: true) || Reaches(bounds.Left, fieldBounds.Right, buttons, zoom, leftToRight: false))
             && (sameRow || sameLine);
     }
