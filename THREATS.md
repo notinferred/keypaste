@@ -631,7 +631,7 @@ Unreleased: the field's type decides in place of its category. A type guessed fo
 
 **Threat.** Passwords the generator made, and draft logins kept from sign-up pages, are secrets the person may forget exist: shown in lists or search, released to agents or browsers, or left in copies of the vault.
 
-**Mitigation.** Every generated value is kept in the vault as a protected string, in a place of the generator history's own that the item list, search, agents and browsers never show; it appears only in the generator history and an item's Details. A draft login is kept only when a generated password is filled on a sign-up page, and Cancel removes it. The person deletes a value or clears the whole history, and each change is a save with its backup (security law 12).
+**Mitigation.** Every generated value is kept in the vault as a protected string, in a place of the generator history's own that the item list, search, agents and browsers never show; it appears only in the generator history and the item's own Generated passwords table above Details, masked until revealed. A draft login is kept only when a generated password is filled on a sign-up page, and Cancel removes it. The person deletes a value or clears the whole history, and each change is a save with its backup (security law 12).
 
 **Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary item, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
 
