@@ -12,9 +12,9 @@
        otherwise. A change that gives agents more waits on DESIGN's Confirmation form, a sheet over the Agents screen. -->
   <StackPanel Name="AgentRulesCard" Classes="sections">
     <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-        <ctl:KpIcon Classes="danger" Icon="triangle-alert" Size="16" VerticalAlignment="Top" />
-        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="form-text"
                    ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
       </Grid>
     </Border>
@@ -117,9 +117,9 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="agentsvm:ScopedRuleRow">
-              <Grid Margin="14,0" MinHeight="40" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                  <TextBlock Classes="size-13" Text="{Binding Scope}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Scope}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Words}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
+              <Grid Classes="rule-row" ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Classes="cell" Text="{Binding Scope}" ToolTip.Tip="{Binding Scope}" />
+                  <TextBlock Grid.Column="1" Classes="cell muted" Text="{Binding Words}" />
                   <Button Grid.Column="2" Name="RemoveScopedRule" Classes="sm ghost" Content="{x:Static res:Strings.Remove}"
                           AutomationProperties.Name="{Binding Scope, StringFormat='Remove the rule for {0}'}"
                           Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />
@@ -131,26 +131,26 @@
       <Border Classes="group">
         <ctl:GroupedRows>
           <ctl:FieldRow Label="{x:Static res:Strings.FieldType}">
-            <ComboBox Name="NewRuleType" MinWidth="220" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
+            <ComboBox Name="NewRuleType" Classes="rule-choice" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
           </ctl:FieldRow>
           <!-- With one answer, the agent and the project are said rather than offered: the rule's reach stays in view. -->
           <ctl:FieldRow Label="{x:Static res:Strings.Agent}">
             <Panel>
-              <ComboBox Name="NewRuleAgent" MinWidth="220" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
+              <ComboBox Name="NewRuleAgent" Classes="rule-choice" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
               <TextBlock Name="NewRuleOnlyAgent" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewAgent.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesAgent}" />
             </Panel>
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Vault}">
-            <ComboBox Name="NewRuleVault" MinWidth="220" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
+            <ComboBox Name="NewRuleVault" Classes="rule-choice" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Project}">
             <Panel>
-              <ComboBox Name="NewRuleProject" MinWidth="220" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
+              <ComboBox Name="NewRuleProject" Classes="rule-choice" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
               <TextBlock Name="NewRuleOnlyProject" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewProject.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesProject}" />
             </Panel>
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid Classes="section-head" ColumnDefinitions="Auto,*,Auto">
               <Border Classes="segmented" HorizontalAlignment="Left">
                 <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
                   <ItemsControl.ItemsPanel>

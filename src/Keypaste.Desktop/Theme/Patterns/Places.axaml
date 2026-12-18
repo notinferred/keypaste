@@ -32,6 +32,15 @@
       Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
       ItemsControl.choice-indent  choices under the one they belong to, 24 in
       Border.table-expander       a table row that opens more rows under it, Per type
+      Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
+      ComboBox.rule-choice        a new rule's menus, at least the name column's width
+      Border.remembered           an answer kept for an agent, a hairline over each after the first
+    Shared links (202):
+      Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
+      Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
+      StackPanel.share-lines      what was shared, to whom and its receipt, 2 apart
+      TextBlock.status            a link's state, muted, in the success or info tone
+      TextBlock.table-inset       a line beside or under a table, 14 in as its rows' words
       Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's
     The activity log (A40, 211):
       Grid.log-page               the log's page, 36 from the pane's end
@@ -231,6 +240,62 @@
   <Style Selector="Border.table-expander">
     <Setter Property="Padding" Value="{DynamicResource KpTableRowPad}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+  </Style>
+  <Style Selector="Grid.rule-row">
+    <Setter Property="Margin" Value="{DynamicResource KpRuleRowMargin}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpRuleRowHeight}" />
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.rule-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox.rule-choice">
+    <Setter Property="MinWidth" Value="{DynamicResource KpNameColumnWidth}" />
+  </Style>
+  <Style Selector="Border.remembered">
+    <Setter Property="Padding" Value="{DynamicResource KpRememberedPad}" />
+  </Style>
+  <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.share-row">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="{DynamicResource KpShareRowPad}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpShareRowHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
+  </Style>
+  <Style Selector="Border.share-row Button.row-action.ghost">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Border.share-row:pointerover Button.row-action.ghost, Border.share-row:focus-within Button.row-action.ghost">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Grid.share-cells">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.share-cells.confirming">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="Grid.share-cells > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.share-lines">
+    <Setter Property="Spacing" Value="{DynamicResource KpShareLinesGap}" />
+  </Style>
+  <Style Selector="TextBlock.status">
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.status.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="TextBlock.status.info">
+    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
+  </Style>
+  <Style Selector=":is(TextBlock).table-inset">
+    <Setter Property="Margin" Value="{DynamicResource KpTableInset}" />
   </Style>
   <Style Selector="Border.place-tile.plain">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />

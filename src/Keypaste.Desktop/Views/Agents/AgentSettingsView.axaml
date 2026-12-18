@@ -11,13 +11,6 @@
   <!-- One agent's rules, as the Change… its summary row opened: whether it may ask to run commands, and the answers
        remembered for it. No primary action, so the screen keeps its one filled accent. -->
 
-  <UserControl.Styles>
-    <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-      <Setter Property="BorderThickness" Value="0,1,0,0" />
-    </Style>
-  </UserControl.Styles>
-
   <UserControl.Resources>
     <!-- One of several; the raised segment says which holds. -->
     <DataTemplate x:Key="Segment" x:DataType="agentsvm:SettingChoice">
@@ -34,7 +27,7 @@
     </ItemsPanelTemplate>
   </UserControl.Resources>
 
-  <StackPanel Spacing="12">
+  <StackPanel Classes="sheet-body">
 
     <TextBlock Name="SettingsProblem" Classes="body danger" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
 
@@ -54,7 +47,7 @@
     </StackPanel>
 
     <StackPanel Classes="section" IsVisible="{Binding ChangesAnswers}" ctl:ShowInView.OnShow="True">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
         <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AlwaysAnswers}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Name="AnswersDone" Classes="sm" Content="{x:Static res:Strings.Done}" Command="{Binding DoneCommand}" />
       </Grid>
@@ -62,8 +55,8 @@
         <ItemsControl Name="RememberedAnswers" ItemsSource="{Binding Remembered}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="agentsvm:RememberedRow">
-              <Border Classes="remembered" Padding="16,8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <Border Classes="remembered">
+                <Grid Classes="section-head" ColumnDefinitions="*,Auto">
                   <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Name="RemoveAnswer" Classes="ghost sm" Content="{x:Static res:Strings.Remove}"
                           Command="{Binding $parent[UserControl].((agentsvm:AgentSettingsViewModel)DataContext).RemoveCommand}"

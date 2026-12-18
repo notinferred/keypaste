@@ -1,18 +1,6 @@
 # Literal values each view held when the rule began: <view> <property> <count>. ThemeLiteralsTests holds views to it; lower a line as its view moves values into Theme, and remove it at 0.
 AboutWindow.axaml Spacing 3
 AboutWindow.axaml Width 2
-Agents/AgentSettingsView.axaml ColumnSpacing 2
-Agents/AgentSettingsView.axaml Padding 1
-Agents/AgentSettingsView.axaml Spacing 1
-Agents/EveryAgentView.axaml ColumnSpacing 3
-Agents/EveryAgentView.axaml Margin 1
-Agents/EveryAgentView.axaml MinHeight 1
-Agents/EveryAgentView.axaml MinWidth 4
-Agents/EveryAgentView.axaml Size 1
-Agents/LooseningFormView.axaml ColumnSpacing 1
-Agents/LooseningFormView.axaml Margin 1
-Agents/LooseningFormView.axaml Size 1
-Agents/LooseningFormView.axaml Spacing 1
 ApprovalWindow.axaml ColumnSpacing 1
 ApprovalWindow.axaml Height 1
 ApprovalWindow.axaml Margin 1
@@ -211,13 +199,6 @@ Security/RecommendationsView.axaml MaxWidth 1
 Security/RecommendationsView.axaml MinWidth 2
 Security/RecommendationsView.axaml Size 9
 Security/RecommendationsView.axaml Spacing 31
-Security/SharingView.axaml BorderThickness 1
-Security/SharingView.axaml ColumnSpacing 3
-Security/SharingView.axaml Margin 2
-Security/SharingView.axaml MinHeight 1
-Security/SharingView.axaml Padding 1
-Security/SharingView.axaml Size 1
-Security/SharingView.axaml Spacing 3
 SetApprovalWindow.axaml ColumnSpacing 2
 SetApprovalWindow.axaml Height 1
 SetApprovalWindow.axaml Margin 1
