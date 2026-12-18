@@ -98,9 +98,9 @@ internal static class LabelledFields
                 .Select(step => step.Bounds).ToList()
             : [];
 
-        // A field row's own label names the value its row edits wherever the name column ends, as the design's 220 column sets a short name far
-        // from its value.
-        if (sameRow && sameLine && label is { Name: "Label", TemplatedParent: FieldRow })
+        // A field row's own label names what its row edits, on its line or under it, wherever the name column ends, as the design's 220 column
+        // sets a short name far from its value.
+        if (sameRow && label is { Name: "Label", TemplatedParent: FieldRow })
         {
             return true;
         }

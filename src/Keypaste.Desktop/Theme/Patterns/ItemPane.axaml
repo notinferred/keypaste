@@ -201,14 +201,15 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
   </Style>
-  <!-- A hidden value as its row's values read: words at the body size, or a machine name's value in the monospace. -->
+  <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under; its dots spaced so the
+       twelve span what the design's dots at the row's own size do. -->
   <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingWords}" />
   </Style>
   <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="MaskSpacing" Value="{DynamicResource KpMaskSpacingMono}" />
   </Style>
   <Style Selector=":is(TextBlock).value.placeholder">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
