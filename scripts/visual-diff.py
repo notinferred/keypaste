@@ -29,8 +29,8 @@ a few at most, and allows only a small share of pixels off, about two words of b
 With --states, the list of drawn states, it also writes <out>/states.md: every listed state, scored, failed or missing
 (no built frame), not the app or superseded by a later decision (neither gated), and the count of each; a state's own "max_regions" or "max_off" in the list overrides the bar. The run
 exits 1 when a scored ID misses its bar. With --baseline, a scores.csv written before a change, each line also gives the
-earlier scores, and the run exits 1 when any ID got worse by more than noise (ssim down 0.002, off up 0.2 points or more
-regions). With --states, each box the list's "masks" give for --platform (default mac), a region of every listed window that the
+earlier scores, and the run exits 1 when any ID got worse by more than noise (ssim down 0.002, off up 0.2 points, more
+regions or more text-weight regions). With --states, each box the list's "masks" give for --platform (default mac), a region of every listed window that the
 operating system draws rather than the app, such as macOS's title-bar buttons, is taken from the drawing before scoring. Needs
 Pillow and numpy.
 """
@@ -232,7 +232,8 @@ def read_scores(path: Path) -> dict[str, Score]:
 
 
 def worse(now: Score, before: Score) -> bool:
-    return now.ssim < before.ssim - WORSE_SSIM or now.off > before.off + WORSE_OFF or now.regions > before.regions
+    return (now.ssim < before.ssim - WORSE_SSIM or now.off > before.off + WORSE_OFF or now.regions > before.regions
+            or now.text > before.text)
 
 
 def read_states(path: Path) -> list[dict]:
@@ -289,14 +290,14 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
-        columns = ["shot", "ssim", "off", "regions", "text", "size", "pass"] + (["ssim_before", "off_before", "regions_before"] if before else [])
+        columns = ["shot", "ssim", "off", "regions", "text", "size", "pass"] + (["ssim_before", "off_before", "regions_before", "text_before"] if before else [])
         writer = csv.writer(file)
         writer.writerow(columns)
         for item in scores:
             row = [item.shot, f"{item.ssim:.4f}", f"{item.off:.2f}", item.regions, item.text, item.size, "yes" if item.passed else "no"]
             earlier = before.get(item.shot)
             if earlier:
-                row += [f"{earlier.ssim:.4f}", f"{earlier.off:.2f}", earlier.regions]
+                row += [f"{earlier.ssim:.4f}", f"{earlier.off:.2f}", earlier.regions, earlier.text]
                 if worse(item, earlier):
                     regressions.append(item.shot)
             writer.writerow(row)
@@ -404,6 +405,13 @@ def selftest() -> int:
         Image.fromarray(np.roll(canvas, 12, axis=1)).save(built / "moved.png")
         check(run(reference, built, later, DEFAULT_TOLERANCE, out / "scores.csv", ["moved"], bar=(100, 100)) == 1,
               "an ID worse than its baseline fails the run")
+
+        Image.fromarray(word).save(reference / "weight.png")
+        Image.fromarray(word).save(built / "weight.png")
+        run(reference, built, out, DEFAULT_TOLERANCE, None, ["weight"])
+        Image.fromarray(heavier).save(built / "weight.png")
+        check(run(reference, built, later, DEFAULT_TOLERANCE, out / "scores.csv", ["weight"], bar=(100, 100)) == 1,
+              "more text-weight regions than the baseline fail the run")
 
     for failure in failures:
         print(f"selftest failed: {failure}", file=sys.stderr)

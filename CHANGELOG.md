@@ -85,6 +85,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Changed
 
+- **Recent:** Items' list now opens most recently used first: by when an agent was last released an item or you last copied from it in keypaste, then the items never used, by name. Its sections by day are gone.
+- **Agents in the sidebar:** Agents counts the requests waiting for you, keeps its dot for whether agents are answered, and shows the agent mark while an agent holds access until the vault locks. A list row shows the agent mark after its name while an agent was released the item in the last two hours or is asking for it, and says so to a screen reader.
 - **`keypaste project set` refuses a value built from another item's field:** A value that mixes text with another item's field, such as `postgres://u:{S:API_KEY}@db` where `API_KEY` is another variable's item, is refused in one line that says what works instead: the whole value, or a whole reference with `--type reference`. Before, it was set and then refused wherever it was used. A placeholder naming a field of the variable's own item, set with `--entry`, still works.
 - **Where Settings' sections went:** Share links is now Security › Shared links, and the Activity log moved from Agents to Security. Diagnostics opens from Settings › About, which also holds updates. Lock after and Lock when minimized moved to Locking and privacy with Keep activity for; Vault access is This vault › Unlock methods.
 - **`keypaste unlock-methods`:** `keypaste access` is now `keypaste unlock-methods`, the dictionary's word for what unlocks a vault. `access` keeps working through 1.x with the same output and `--json`, and prints a one-line notice naming the new command first; change scripts to the new name before 2.0.
@@ -119,6 +121,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Removed
 
+- **List grouping and sorts:** Items' list groups by folder or not at all, and sorts by Recent, Name, Kind or Changed, ascending or descending, as its header's Recent menu offers them. Grouping by date, kind or website and sorting by username or URL are gone. A list you left sorted by username or URL opens in its own order, Recent; one sorted by Last used keeps its way as Recent.
 - **The Terminal offer after each unlock:** A Mac's app no longer shows "Terminal can't find the keypaste command yet" at the window's foot after every unlock; Settings › General links the command, and on a Mac shows the line for your own shell file.
 - **The tour and first run's steps:** The four-idea tour, Help › Take the tour, the terms step, How you unlock after creating a vault, and the terminal step after the first vault opens are gone. What they set is in Settings: This vault › Unlock methods for a key file and a YubiKey, and General for the terminal.
 - **The toolbar and All Accounts:** The toolbar over the list is gone: New, Lock and Generate password are in the title bar and its New menu, and Delete, Move to folder, Favorite and Share in the open item's own buttons and ⋯ menu. All Accounts, which listed every open vault's items together, is gone; the search's All vaults scope finds across vaults, and the vault menu switches between them.
