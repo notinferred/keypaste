@@ -396,6 +396,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <!-- A value that can be selected and copied with the pointer is read, not a stop of Tab's, which reaches only what acts. -->
+  <Style Selector="SelectableTextBlock.cell">
+    <Setter Property="IsTabStop" Value="False" />
+  </Style>
   <Style Selector=":is(TextBlock).cell.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
