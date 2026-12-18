@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!-- The type scale as classes on TextBlock (and SelectableTextBlock). Letter spacing is in pixels:
        the design's em values multiplied by each size. Avalonia has no text-transform, so an
@@ -167,10 +168,15 @@
     <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
     <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMonoTitle}" />
   </Style>
-  <!-- A key beside a hover button's word, such as ⌘R or ↵, dim and small. -->
+  <!-- A key beside a hover button's word, such as ⌘R, dim and small. -->
   <Style Selector=":is(TextBlock).key-hint">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+  </Style>
+  <!-- Return as a key beside a hover button's word: the library's return icon, dim, at the key's size. -->
+  <Style Selector="ctl|KpIcon.key-hint">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Size" Value="{DynamicResource KpFontSizeSmall}" />
   </Style>
   <!-- A quiet helper line with something to know, such as how to edit; muted, since dim does not read at 4.5:1. -->
   <Style Selector=":is(TextBlock).hint">

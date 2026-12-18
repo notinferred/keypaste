@@ -448,6 +448,12 @@ internal static class UseText
         return [.. clients.Take(MaximumLines)];
     }
 
+    /// <summary>A paste into Add field: "3 lines pasted".</summary>
+    internal static string LinesPasted(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueLinesPasted, count);
+
+    /// <summary>The paste's button that makes each line a field: "Add 3 fields".</summary>
+    internal static string AddFields(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AddValueFields, count);
+
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 

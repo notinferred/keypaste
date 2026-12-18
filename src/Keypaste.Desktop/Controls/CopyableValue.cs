@@ -324,11 +324,12 @@ internal sealed class CopyableValue : FieldCell
 
     private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
 
-    private readonly TextBlock _copyHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, Text = "↵" };
+    // Return, drawn as the icon library's return, since neither bundled face has the return arrow and a system font's would differ on each system.
+    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = "return" };
 
     private readonly TextBlock _editHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, IsVisible = false };
 
-    /// <summary>Whether the row holds the keyboard, so its buttons show with their keys: Reveal ⌘R, Copy ↵, and Edit ⌘E or Return twice.</summary>
+    /// <summary>Whether the row holds the keyboard, so its buttons show with their keys: Reveal ⌘R, Copy Return, and Edit ⌘E or Return twice.</summary>
     internal static readonly StyledProperty<bool> KeyHintsProperty =
         AvaloniaProperty.Register<CopyableValue, bool>(nameof(KeyHints));
 

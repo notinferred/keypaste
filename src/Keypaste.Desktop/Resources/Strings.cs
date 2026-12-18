@@ -58,6 +58,7 @@ public static class Strings
     public static string AddToItem => Manager.GetString("AddToItem", CultureInfo.CurrentUICulture)!;
     public static string AddToVault => Manager.GetString("AddToVault", CultureInfo.CurrentUICulture)!;
     public static string AddValue => Manager.GetString("AddValue", CultureInfo.CurrentUICulture)!;
+    public static string AddValueFields => Manager.GetString("AddValueFields", CultureInfo.CurrentUICulture)!;
     public static string AddValueReplaceValue => Manager.GetString("AddValueReplaceValue", CultureInfo.CurrentUICulture)!;
     public static string AddVariable => Manager.GetString("AddVariable", CultureInfo.CurrentUICulture)!;
     public static string AddVaultLabel => Manager.GetString("AddVaultLabel", CultureInfo.CurrentUICulture)!;
@@ -562,6 +563,7 @@ public static class Strings
     public static string KeepActivityFor => Manager.GetString("KeepActivityFor", CultureInfo.CurrentUICulture)!;
     public static string KeepActivityForHelp => Manager.GetString("KeepActivityForHelp", CultureInfo.CurrentUICulture)!;
     public static string KeepAsItIs => Manager.GetString("KeepAsItIs", CultureInfo.CurrentUICulture)!;
+    public static string KeepAsOneValue => Manager.GetString("KeepAsOneValue", CultureInfo.CurrentUICulture)!;
     public static string KeepBoth => Manager.GetString("KeepBoth", CultureInfo.CurrentUICulture)!;
     public static string KeepBothLandsEachBesideYoursUnderX77358f => Manager.GetString("KeepBothLandsEachBesideYoursUnderX77358f", CultureInfo.CurrentUICulture)!;
     public static string KeepInMenuBar => Manager.GetString("KeepInMenuBar", CultureInfo.CurrentUICulture)!;
@@ -1328,6 +1330,7 @@ public static class Strings
     public static string ValueHours => Manager.GetString("ValueHours", CultureInfo.CurrentUICulture)!;
     public static string ValueInstalledThisCopy => Manager.GetString("ValueInstalledThisCopy", CultureInfo.CurrentUICulture)!;
     public static string ValueJoinsValueWithValue => Manager.GetString("ValueJoinsValueWithValue", CultureInfo.CurrentUICulture)!;
+    public static string ValueLinesPasted => Manager.GetString("ValueLinesPasted", CultureInfo.CurrentUICulture)!;
     public static string ValueMinutes => Manager.GetString("ValueMinutes", CultureInfo.CurrentUICulture)!;
     public static string ValueResults => Manager.GetString("ValueResults", CultureInfo.CurrentUICulture)!;
     public static string ValueUsersOnThisServer => Manager.GetString("ValueUsersOnThisServer", CultureInfo.CurrentUICulture)!;

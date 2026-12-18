@@ -140,6 +140,14 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
+  <!-- A plain value the keyboard reaches to select its words draws the focus ring round it, as its row does. -->
+  <Style Selector="ctl|FieldRow.item-field SelectableTextBlock.value">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusSmall}" BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
@@ -197,7 +205,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Border.details">
-    <Setter Property="ctl:FieldRow.LabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
   </Style>
   <!-- A boxed table's rows run its whole width, hairline and all, their words 14 in at the start and 12 at the end. -->
   <Style Selector="Border.details ctl|FieldRow">
@@ -247,5 +255,16 @@
   <Style Selector="Border.form.danger">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <!-- A paste's review under the field it went into: each line's name, value and guessed type at the row's columns, then its note. -->
+  <Style Selector="StackPanel.pasted">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="Grid.pasted-line">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpHealthSpacing}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+  </Style>
+  <Style Selector="Grid.pasted-line > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 </Styles>

@@ -55,12 +55,14 @@
                                    KeepsMaskRoom="True"
                                    IsHitTestVisible="False" />
               </Panel>
+              <!-- The eye is drawn bare at the field's end: its icon ends where the value's room does, its 24 target reaching into the padding,
+                   never past the field's edge. -->
               <ctl:RevealButton Name="PART_Eye"
                                 Grid.Column="1"
                                 Classes="icon ghost sm"
                                 Width="24"
                                 Height="24"
-                                Margin="4,0,-8,0"
+                                Margin="{DynamicResource KpEyeOutset}"
                                 VerticalAlignment="Center" />
             </Grid>
           </Border>

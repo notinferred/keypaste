@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -45,6 +47,18 @@ internal sealed class FieldRow : ContentControl
     /// <summary>A fixed label column the rows under an ancestor share, such as a boxed table's name column, or NaN for the row's own; no drag changes it.</summary>
     public static readonly AttachedProperty<double> FixedLabelWidthProperty =
         AvaloniaProperty.RegisterAttached<FieldRow, Control, double>("FixedLabelWidth", double.NaN, inherits: true);
+
+    /// <summary>A row the keyboard reaches is named by its label, as a screen reader says it, unless a name is given.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new LabelledRowPeer(this);
+
+    /// <summary>The row's name for assistive technology: its own, or else its label's words, never its value.</summary>
+    private sealed class LabelledRowPeer(FieldRow row) : ControlAutomationPeer(row)
+    {
+        protected override string? GetNameCore() =>
+            AutomationProperties.GetName(row) is { Length: > 0 } named ? named : row.Label;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+    }
 
     internal const double LeastLabelWidth = 80;
     internal const double MostLabelWidth = 260;

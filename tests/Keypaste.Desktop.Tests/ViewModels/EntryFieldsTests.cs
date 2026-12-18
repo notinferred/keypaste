@@ -536,6 +536,70 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(0, added.MaskedLength);
     }
 
+    /// <summary>One KEY=value line pasted into Add field names the field and fills its value, its type guessed from both (A10, paste-env-one).</summary>
+    [Fact]
+    public void One_pasted_env_line_names_the_new_field_and_fills_its_value()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.EditedFields[^1];
+
+        added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z";
+
+        Assert.Equal("GITHUB_TOKEN", added.Name);
+        Assert.False(added.OffersPastedLines);
+        Assert.Equal(FieldType.Secret, added.Type);
+        Assert.Equal("ghp_8sK2xQ7vTn4LmP0wRb9Z", added.Value.Compose());
+        Assert.Empty(added.Text);
+    }
+
+    /// <summary>Several KEY=value lines offer Add N fields, which saves each as a field of its own with its guessed type (A10, paste-env-lines).</summary>
+    [Fact]
+    public async Task Several_pasted_env_lines_become_one_field_each()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.EditedFields[^1];
+
+        added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nGITHUB_APP_ID=412907\nGITHUB_WEBHOOK_SECRET=whsec_Tq7v9fK2Lm4x\n";
+
+        Assert.True(added.OffersPastedLines);
+        Assert.Equal("3 lines pasted", added.PastedSummary);
+        Assert.Equal("Add 3 fields", added.AddPastedLabel);
+        Assert.Equal(string.Empty, added.Name);
+
+        await added.AddPastedLinesCommand.PressAsync();
+
+        var fields = Fields();
+        Assert.Equal(FieldType.Secret, fields.Single(field => field.Name == "GITHUB_TOKEN").Type);
+        Assert.All(fields.Where(field => field.Name.StartsWith("GITHUB_", StringComparison.Ordinal)), field => Assert.Equal(FieldTypeGuesser.Guess(field.Name, Read(field.Name)!, isProtected: false), field.Type));
+        Assert.Equal("ghp_8sK2xQ7vTn4LmP0wRb9Z", Read("GITHUB_TOKEN"));
+        Assert.Equal("412907", Read("GITHUB_APP_ID"));
+        Assert.Equal("whsec_Tq7v9fK2Lm4x", Read("GITHUB_WEBHOOK_SECRET"));
+        Assert.False(detail.IsEditingPart);
+    }
+
+    /// <summary>Keep as one value leaves the paste whole, as one Note's lines, for the person to name.</summary>
+    [Fact]
+    public void Pasted_env_lines_kept_as_one_value_stay_whole()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.EditedFields[^1];
+        const string pasted = "A=1\nB=2";
+        added.Text = pasted;
+
+        added.KeepPasteWholeCommand.Press();
+
+        Assert.False(added.OffersPastedLines);
+        Assert.Equal(FieldType.Note, added.Type);
+        Assert.Equal(pasted, added.Value.HasValue ? added.Value.Compose() : added.Text);
+        Assert.Equal(string.Empty, added.Name);
+    }
+
     /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>
     private static void Add(EntryDetailViewModel detail, string name, string value, bool protect)
     {

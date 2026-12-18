@@ -98,7 +98,7 @@
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       AcceptsReturn="{Binding TakesLines}"
+                       AcceptsReturn="{Binding TakesPaste}"
                        TextWrapping="Wrap"
                        ctl:EditInPlace.TakesFocus="{Binding !IsNew}"
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
@@ -206,6 +206,29 @@
                      TextWrapping="Wrap"
                      IsVisible="{Binding HasNameProblem}"
                      ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
+          <!-- KEY=value lines pasted into a field with no name yet: each line as the field it would become, then Keep as one value or Add N fields
+               (A10, paste-env-lines). -->
+          <StackPanel x:Name="PastedLines" Classes="pasted" IsVisible="{Binding OffersPastedLines}">
+            <ItemsControl ItemsSource="{Binding PastedLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PastedLine">
+                  <Grid Classes="pasted-line" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="mono" Text="{Binding DisplayName}" />
+                    <TextBlock Grid.Column="1" Classes="mono value" Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
+                    <ctl:TagChip Grid.Column="2" Content="{Binding TypeName}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="note">
+              <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto,Auto">
+                <ctl:KpIcon Classes="muted small" Icon="braces" />
+                <TextBlock Grid.Column="1" Text="{Binding PastedSummary}" ctl:Announcer.Says="{Binding PastedSummary}" />
+                <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepPasteWholeCommand}" />
+                <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddPastedLabel}" Command="{Binding AddPastedLinesCommand}" />
+              </Grid>
+            </Border>
+          </StackPanel>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
                      Classes="caption"

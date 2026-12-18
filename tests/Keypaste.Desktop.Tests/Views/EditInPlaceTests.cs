@@ -311,7 +311,7 @@ public sealed class EditInPlaceTests
     });
 
     /// <summary>
-    /// A row the keyboard reaches shows its buttons with their keys: Reveal ⌘R, Copy ↵ and Edit ⌘E (Ctrl elsewhere); the first Return copies the
+    /// A row the keyboard reaches shows its buttons with their keys: Reveal ⌘R, Copy Return and Edit ⌘E (Ctrl elsewhere); the first Return copies the
     /// value through the clipboard that clears itself, and ⌘R reveals it, neither starting an edit.
     /// </summary>
     [Fact]
@@ -329,7 +329,7 @@ public sealed class EditInPlaceTests
         shell.Settle();
 
         Assert.True(value.KeyHints, "the row the keyboard reached does not show its keys");
-        Assert.Contains(value.CopyButton.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "↵" && text.IsEffectivelyVisible);
+        Assert.Contains(value.CopyButton.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "return" && icon.IsEffectivelyVisible);
         Assert.Equal(ShortcutText.Chord("R"), value.RevealToggle.KeyHint);
         Assert.Contains(value.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == ShortcutText.EditHint && text.IsEffectivelyVisible);
 

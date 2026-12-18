@@ -1447,4 +1447,7 @@
   <data name="ReleasedValueTimes" xml:space="preserve"><value>{0} times</value></data>
   <data name="ProtectedStage" xml:space="preserve"><value>protected</value></data>
   <data name="WebAddressStart" xml:space="preserve"><value>https://</value></data>
+  <data name="ValueLinesPasted" xml:space="preserve"><value>{0} lines pasted</value></data>
+  <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
+  <data name="KeepAsOneValue" xml:space="preserve"><value>Keep as one value</value></data>
 </root>

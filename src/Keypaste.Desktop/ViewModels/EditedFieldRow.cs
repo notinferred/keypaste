@@ -117,7 +117,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(TakesPaste))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -291,7 +291,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     partial void OnNameChanged(string value)
     {
-        if (!_opening && IsNew && IsNamed && !_typeChosen)
+        OnPropertyChanged(nameof(TakesPaste));
+
+        if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
         {
             Type = FieldTypeGuesser.Guess(value.Trim(), Text, isProtected: false);
         }
@@ -300,15 +302,119 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does (DX-039).
     partial void OnTextChanged(string value)
     {
-        if (_opening || !IsNew || !IsNamed)
+        if (_opening || _takingPaste || !IsNew || !IsNamed)
         {
             return;
         }
+
+        if (ReadPastedLines(value) is { } lines)
+        {
+            if (lines.Count == 1)
+            {
+                TakeLine(lines[0]);
+            }
+            else
+            {
+                PastedLines = lines;
+            }
+
+            return;
+        }
+
+        PastedLines = [];
 
         if (!_typeChosen && !value.StartsWith('@', StringComparison.Ordinal))
         {
             Type = FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
         }
+    }
+
+    /// <summary>
+    /// The <c>KEY=value</c> lines pasted into this new field while it has no name, each to become a field of its own with Add N fields, or the
+    /// whole paste kept as one value; empty while the field holds no such paste (founder, 2026-12-17: "add field should recognize when envs are
+    /// just pasted").
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersPastedLines), nameof(PastedSummary), nameof(AddPastedLabel), nameof(TakesPaste))]
+    internal partial IReadOnlyList<PastedLine> PastedLines { get; private set; } = [];
+
+    /// <summary>Whether the paste's review shows: more than one line, which Add N fields splits.</summary>
+    internal bool OffersPastedLines => PastedLines.Count > 1;
+
+    /// <summary>"3 lines pasted".</summary>
+    internal string PastedSummary => Resources.UseText.LinesPasted(PastedLines.Count);
+
+    /// <summary>"Add 3 fields".</summary>
+    internal string AddPastedLabel => Resources.UseText.AddFields(PastedLines.Count);
+
+    /// <summary>Whether the value's box takes the lines of a paste: a Note's, and a new field's until it is named, so a pasted .env arrives whole.</summary>
+    internal bool TakesPaste => TakesLines || (IsNew && IsNamed && Name.Trim().Length == 0) || OffersPastedLines;
+
+    // Whether the person kept a paste as one value, after which it is never read as lines again.
+    private bool _keptWhole;
+
+    /// <summary>What Add N fields does: gives each pasted line after the first a field of its own and this field the first, then keeps the edit.</summary>
+    internal Func<EditedFieldRow, Task>? AddsPastedLines { get; init; }
+
+    /// <summary>Add N fields, from the paste's review.</summary>
+    internal AsyncRelayCommand AddPastedLinesCommand => _addPasted ??= new AsyncRelayCommand(() => AddsPastedLines?.Invoke(this) ?? Task.CompletedTask);
+
+    private AsyncRelayCommand? _addPasted;
+
+    /// <summary>Keep as one value, from the paste's review.</summary>
+    internal RelayCommand KeepPasteWholeCommand => _keepWhole ??= new RelayCommand(KeepPasteWhole);
+
+    private RelayCommand? _keepWhole;
+
+    /// <summary>Keep as one value: the paste stays this field's value, as a Note, for the person to name.</summary>
+    internal void KeepPasteWhole()
+    {
+        _keptWhole = true;
+        PastedLines = [];
+        TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+    }
+
+    /// <summary>Takes the first pasted line as this field's name and value, after Add N fields gave the rest fields of their own.</summary>
+    internal void TakeFirstPastedLine()
+    {
+        var first = PastedLines[0];
+        PastedLines = [];
+        TakeLine(first);
+    }
+
+    // Whether a pasted line is being taken, so its name and value don't guess the type again or read the paste once more.
+    private bool _takingPaste;
+
+    /// <summary>Takes one pasted line as this field: its key the name, its guessed type, and its value where the type keeps it, a hidden one in the drawn editor.</summary>
+    internal void TakeLine(PastedLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        _takingPaste = true;
+        Text = string.Empty;
+        Name = line.Name;
+        Type = line.Type;
+        _takingPaste = false;
+
+        if (FieldTypeChoice.Masks(Type))
+        {
+            Value.Load(line.Value);
+        }
+        else
+        {
+            Text = line.Value;
+        }
+    }
+
+    // The KEY=value lines a paste holds, when the whole text is such lines and the field has no name yet; null otherwise.
+    private IReadOnlyList<PastedLine>? ReadPastedLines(string text)
+    {
+        if (_keptWhole || Name.Trim().Length > 0 || !text.Contains('=', StringComparison.Ordinal) || !DotEnv.TryParse(text, out var document) || document.Variables.Count == 0)
+        {
+            return null;
+        }
+
+        return [.. document.Variables.Select(variable => new PastedLine(variable.Key, variable.Value))];
     }
 
     /// <summary>Whether the field is protected once saved.</summary>

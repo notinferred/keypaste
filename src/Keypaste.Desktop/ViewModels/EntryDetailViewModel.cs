@@ -2234,7 +2234,24 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null, IRevealSource? kept = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind, kept) { Picks = PickFields };
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind, kept) { Picks = PickFields, AddsPastedLines = AddPastedLinesAsync };
+
+    /// <summary>
+    /// Add N fields: each <c>KEY=value</c> line pasted into a new field becomes a field of its own, named by its key, its type guessed from its
+    /// name and value, the first in the field it was pasted into; then the edit is kept, one save for them all.
+    /// </summary>
+    private async Task AddPastedLinesAsync(EditedFieldRow pasted)
+    {
+        foreach (var line in pasted.PastedLines.Skip(1))
+        {
+            var row = NewEditedField(null);
+            EditedFields.Add(row);
+            row.TakeLine(line);
+        }
+
+        pasted.TakeFirstPastedLine();
+        await KeepAsync().ConfigureAwait(true);
+    }
 
     /// <summary>Moves one of the person's own fields up or down among them, which Save writes as the item's field order.</summary>
     private void MoveEditedField(EditedFieldRow row, int step)
