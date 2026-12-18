@@ -64,7 +64,7 @@ internal sealed partial class ActivityRow : ObservableObject
     /// <summary>Who wants what, as Agents' waiting row says it: the tool's name, else the agent's, and what was asked for.</summary>
     internal string Wants => UseText.Wants(
         Core.Clients.McpClientCatalog.Find(Label)?.DisplayName ?? Core.Clients.McpClientCatalog.Find(Client)?.DisplayName ?? Client,
-        Asked);
+        Detail.Length > 0 ? Detail : UseText.FieldFrom(Field, Entry[(Entry.LastIndexOf('/', StringComparison.Ordinal) + 1)..]));
 
     /// <summary>The entry and field on one line.</summary>
     internal string What => $"{Entry} · {Field}";

@@ -13,7 +13,7 @@ internal sealed class AgentListHeading
 
     internal static AgentListHeading Connected { get; } = new(() => Resources.Strings.Connected, spins: false);
 
-    internal static AgentListHeading Found { get; } = new(() => Resources.Strings.FoundOnThisComputer, spins: false);
+    internal static AgentListHeading Found { get; } = new(() => Resources.UseText.FoundHere, spins: false);
 
     internal static AgentListHeading Looking { get; } = new(() => Resources.Strings.LookingForAIToolsOnThisComputer, spins: true);
 

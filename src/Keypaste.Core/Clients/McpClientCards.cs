@@ -43,6 +43,9 @@ public sealed record McpClientCard(
     /// <summary>What a found tool's own configuration starts for keypaste, or null when it holds none or it cannot be read.</summary>
     public McpEntryLaunch? Launch { get; init; }
 
+    /// <summary>The file a found tool's configuration was read from, or null for a tool set up by its own command that names none.</summary>
+    public string? Configuration { get; init; }
+
     /// <summary>Each live session: the folder it says it runs in, display only (T-3), and when it last asked.</summary>
     public IReadOnlyList<McpClientSession> Sessions { get; init; } = [];
 }
@@ -171,6 +174,7 @@ public static class McpClientCards
             {
                 Sessions = draft.Sessions,
                 Launch = draft.Finding?.Reading?.Launch,
+                Configuration = draft.Finding?.Reading?.Path,
                 Tool = draft.Finding?.Tool ?? McpClientCatalog.All.FirstOrDefault(known => string.Equals(known.Id, draft.Label, StringComparison.Ordinal)),
                 Presence = draft.Finding?.Presence,
             };

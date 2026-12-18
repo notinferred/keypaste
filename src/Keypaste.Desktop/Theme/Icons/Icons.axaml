@@ -27,6 +27,7 @@
   <StreamGeometry x:Key="Icon.clipboard-check">M 9 5 H 6.5 Q 4 5 4 7.5 V 19 q 0 2.5 2.5 2.5 h 11 Q 20 21.5 20 19 V 7.5 Q 20 5 17.5 5 H 15 M 10.5 2.5 h 3 q 1.5 0 1.5 1.5 v 1 q 0 1.5 -1.5 1.5 h -3 q -1.5 0 -1.5 -1.5 v -1 q 0 -1.5 1.5 -1.5 Z M 8.5 14 l 2.5 2.5 4.5 -5</StreamGeometry>
   <StreamGeometry x:Key="Icon.clock">M 2.5 12 a 9.5 9.5 0 1 0 19 0 a 9.5 9.5 0 1 0 -19 0 Z M 12 6.5 V 12 l 4 2.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.copy">M 11 8.5 h 7.5 q 2.5 0 2.5 2.5 v 7.5 q 0 2.5 -2.5 2.5 h -7.5 q -2.5 0 -2.5 -2.5 v -7.5 q 0 -2.5 2.5 -2.5 Z M 4.5 15.5 Q 3 15 3 13 V 5.5 Q 3 3 5.5 3 H 13 q 2 0 2.5 1.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.cpu">M 7.5 5.5 h 9 q 2 0 2 2 v 9 q 0 2 -2 2 h -9 q -2 0 -2 -2 v -9 q 0 -2 2 -2 Z M 10.5 9.5 h 3 q 1 0 1 1 v 3 q 0 1 -1 1 h -3 q -1 0 -1 -1 v -3 q 0 -1 1 -1 Z M 9 2.5 v 3 m 6 -3 v 3 M 21.5 9 l -3 0 m 3 6 l -3 0 M 15 21.5 l 0 -3 m -6 3 l 0 -3 M 2.5 15 l 3 0 m -3 -6 l 3 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.credit-card">M 5 5 h 14 q 2.5 0 2.5 2.5 v 9 q 0 2.5 -2.5 2.5 h -14 q -2.5 0 -2.5 -2.5 v -9 q 0 -2.5 2.5 -2.5 Z M 2.5 10 h 19 M 6.5 15 H 10</StreamGeometry>
   <StreamGeometry x:Key="Icon.database">M 3.5 6 a 8.5 3.5 0 1 0 17 0 8.5 3.5 0 1 0 -17 0 Z M 3.5 6 v 12 a 8.5 3.5 0 0 0 17 0 V 6 M 3.5 12 a 8.5 3.5 0 0 0 17 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.download">M 12 2.5 v 12 m -5 -5 l 5 5 5 -5 M 4 15.5 V 18 q 0 2.5 2.5 2.5 h 11 Q 20 20.5 20 18 v -2.5</StreamGeometry>

@@ -1,18 +1,6 @@
 # Literal values each view held when the rule began: <view> <property> <count>. ThemeLiteralsTests holds views to it; lower a line as its view moves values into Theme, and remove it at 0.
 AboutWindow.axaml Spacing 3
 AboutWindow.axaml Width 2
-Agents/AgentActivityView.axaml BorderThickness 1
-Agents/AgentActivityView.axaml ColumnSpacing 14
-Agents/AgentActivityView.axaml FontWeight 1
-Agents/AgentActivityView.axaml ItemSpacing 4
-Agents/AgentActivityView.axaml LineSpacing 3
-Agents/AgentActivityView.axaml Margin 20
-Agents/AgentActivityView.axaml MaxWidth 4
-Agents/AgentActivityView.axaml MinWidth 3
-Agents/AgentActivityView.axaml Padding 6
-Agents/AgentActivityView.axaml Size 17
-Agents/AgentActivityView.axaml Spacing 21
-Agents/AgentActivityView.axaml Width 3
 Agents/AgentSettingsView.axaml ColumnSpacing 2
 Agents/AgentSettingsView.axaml Padding 1
 Agents/AgentSettingsView.axaml Spacing 1

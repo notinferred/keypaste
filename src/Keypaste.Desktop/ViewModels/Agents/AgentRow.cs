@@ -89,8 +89,12 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial string LastAsked { get; private set; } = string.Empty;
 
-    /// <summary>Its row's icon: the agent's for an agent that asked, the plug for a tool found here.</summary>
-    internal string Icon => Tool is null ? "activity" : "plug";
+    /// <summary>The line under its name on its page: the file keypaste's entry is in, that its tool was found here, or its state.</summary>
+    [ObservableProperty]
+    internal partial string Source { get; private set; } = string.Empty;
+
+    /// <summary>Its row's icon: the agent's for an agent that asked, the chip for a connected tool, the plug for a tool found here.</summary>
+    internal string Icon => Tool is null ? "activity" : IsConnected ? "cpu" : "plug";
 
     /// <summary>What its row says to a screen reader: its name, its state and, while in session, that it is.</summary>
     internal string Spoken => string.Join(", ", new[] { Title, Named.Length > 0 ? Named : null, State }.OfType<string>());
@@ -180,6 +184,7 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         {
             OnPropertyChanged(nameof(Presence));
             OnPropertyChanged(nameof(IsConnected));
+            OnPropertyChanged(nameof(Icon));
             OnPropertyChanged(nameof(OffersConnect));
             OnPropertyChanged(nameof(OffersDisconnect));
             OnPropertyChanged(nameof(OffersToolActions));
@@ -208,6 +213,12 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         };
         Status = string.Join(" · ", StatusParts(card));
         StatusDetail = card.Presence?.State is McpToolState.CannotTell or McpToolState.Problem ? card.Presence.Reason : null;
+        Source = card switch
+        {
+            { Presence.State: McpToolState.Connected, Configuration: { } path } => UseText.ConnectedThrough(UnlockViewModel.HomeShort(path)),
+            { Presence.State: McpToolState.NotConnected } => UseText.FoundHere,
+            _ => State,
+        };
     }
 
     partial void OnOffersRepairChanged(bool value) => OnPropertyChanged(nameof(OffersToolActions));

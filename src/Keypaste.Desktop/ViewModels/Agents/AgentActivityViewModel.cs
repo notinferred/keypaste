@@ -664,6 +664,15 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         {
             Section();
         }
+
+        // What a row offers decides whether its buttons act, so a row found connected after its page opened enables Repair and Disconnect.
+        if (e.PropertyName is nameof(AgentRow.OffersConnect) or nameof(AgentRow.OffersRepair) or nameof(AgentRow.OffersDisconnect) or nameof(AgentRow.ShowsReach))
+        {
+            ConnectCommand.NotifyCanExecuteChanged();
+            RepairCommand.NotifyCanExecuteChanged();
+            DisconnectCommand.NotifyCanExecuteChanged();
+            ChangeReachCommand.NotifyCanExecuteChanged();
+        }
     }
 
     partial void OnIsLookingChanged(bool value) => Section();

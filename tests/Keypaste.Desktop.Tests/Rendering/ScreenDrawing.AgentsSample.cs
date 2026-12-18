@@ -120,9 +120,12 @@ internal static partial class ScreenDrawing
             using var held = new CancellationTokenSource();
             var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
 
+            // The folder an agent in session says it runs in, as its Running in row draws it before the words that say it's the agent's.
+            var folder = sample.Table(Keypaste.Desktop.Resources.Strings.RunningIn)?.Replace(Keypaste.Desktop.Resources.Strings.SaidByTheAgentNotVerified, string.Empty, StringComparison.Ordinal);
+
             foreach (var row in rows.Where(row => row.Sub == _inSession))
             {
-                Attach(serving, path, Tool(row.Name)!, held.Token);
+                Attach(serving, path, Tool(row.Name)!, folder, held.Token);
             }
 
             using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post)
@@ -210,14 +213,14 @@ internal static partial class ScreenDrawing
         }
     }
 
-    // A tool's bridge attached to the vault's session, held until the state is drawn.
-    private static void Attach(AuthorityStatus.Serving serving, string vault, McpClient tool, CancellationToken held)
+    // A tool's bridge attached to the vault's session, in the folder it names, held until the state is drawn.
+    private static void Attach(AuthorityStatus.Serving serving, string vault, McpClient tool, string? folder, CancellationToken held)
     {
         var client = Task.Run(async () =>
         {
             var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), held).ConfigureAwait(false);
             Assert.NotNull(connected);
-            Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(tool.Id, "1", tool.Id) }, held).ConfigureAwait(false))!.Attached);
+            Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(tool.Id, "1", tool.Id) { Folder = folder } }, held).ConfigureAwait(false))!.Attached);
             return connected;
         }).GetAwaiter().GetResult();
         held.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
