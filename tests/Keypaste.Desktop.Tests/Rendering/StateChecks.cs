@@ -127,6 +127,7 @@ public sealed class StateChecks
     {
         List<string> findings = [];
         List<Control> stops = [];
+        List<string> spoken = [];
         window.Focus();
         WindowInput.Drain();
         using var start = window.CaptureRenderedFrame()!;
@@ -156,6 +157,7 @@ public sealed class StateChecks
             var after = Pixels(frame);
             var box = focused.TranslatePoint(default, window) is { } at ? new Rect(at, focused.Bounds.Size).Inflate(4) : default;
             var said = Spoken(focused);
+            spoken.Add(said);
 
             if (!focused.IsEffectivelyVisible || box.Width <= 8 || !new Rect(window.ClientSize).Intersects(box))
             {
@@ -180,7 +182,8 @@ public sealed class StateChecks
             findings.Add($"Tab never came back round after {_mostStops} stops");
         }
 
-        findings.Add("order: " + string.Join(" → ", stops.Select(stop => $"\"{Spoken(stop)}\"")));
+        // Each stop as it was named when reached: leaving a row being edited ends its editing, which renames or removes its stops.
+        findings.Add("order: " + string.Join(" → ", spoken.Select(said => $"\"{said}\"")));
         return findings;
     }
 
