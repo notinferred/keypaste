@@ -9,6 +9,7 @@
              xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
              xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:searchviews="using:Keypaste.Desktop.Views.Search"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:plat="using:Keypaste.Desktop.Platform"
              x:Class="Keypaste.Desktop.Views.Shell.ShellView"
@@ -168,7 +169,7 @@
           </Grid>
 
           <!-- The app's one search, centred on the window at its width, or in the room the bar's ends leave in a narrow window. -->
-          <views:SearchBarView Name="SearchBar"
+          <searchviews:SearchBarView Name="SearchBar"
                                IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsVaultActions, FallbackValue=True}"
                                DataContext="{Binding SearchBar}"
                                HorizontalAlignment="Center"
@@ -688,7 +689,7 @@
 
     <!-- The smart group editor: a name, conditions every listed item meets, and the count of what meets them now. -->
     <Border Classes="backdrop" IsVisible="{Binding HasSmartGroupEditor}">
-      <views:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
+      <searchviews:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
     </Border>
 
     <!-- A file or an item being dragged: what it would land on, and what it would do. -->

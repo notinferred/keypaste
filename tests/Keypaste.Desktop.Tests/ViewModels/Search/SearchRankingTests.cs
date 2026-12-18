@@ -3,7 +3,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Search;
 
 /// <summary>Items' search finds words separately and puts its best matches by Core's score in Top results, the rest in the list's own order.</summary>
 [Trait("Level", "Integration")]

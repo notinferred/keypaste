@@ -17,6 +17,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 

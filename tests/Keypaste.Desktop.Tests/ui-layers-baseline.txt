@@ -19,8 +19,8 @@ NewItemSheet.axaml Style 16
 NewItemSheet.axaml ControlTheme 3
 PlaceFrame.axaml Style 1
 RecommendationsView.axaml Style 6
-SearchBarView.axaml Style 35
-SearchBarView.axaml ControlTheme 1
+Search/SearchBarView.axaml Style 35
+Search/SearchBarView.axaml ControlTheme 1
 SettingsView.axaml Style 1
 ShareDialogView.axaml Style 2
 SharingView.axaml Style 5

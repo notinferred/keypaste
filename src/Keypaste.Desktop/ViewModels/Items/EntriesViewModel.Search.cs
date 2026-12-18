@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Items;

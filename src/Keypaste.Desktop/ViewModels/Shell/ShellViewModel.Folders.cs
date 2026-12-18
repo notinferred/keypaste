@@ -2,6 +2,7 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Search;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 

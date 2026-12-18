@@ -12,11 +12,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Search;
 
 /// <summary>
 /// The title bar's search: narrower at rest and growing to its full width in use, the keys its field answers, its dropdown coming and

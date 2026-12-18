@@ -1,9 +1,9 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Search"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             x:Class="Keypaste.Desktop.Views.SmartGroupEditorView"
+             x:Class="Keypaste.Desktop.Views.Search.SmartGroupEditorView"
              x:DataType="vm:SmartGroupEditor">
 
   <!-- The smart group editor, drawn over the shell on the modal backdrop: a name, the conditions every listed item meets, each a rule and a value,

@@ -10,12 +10,12 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Search;
 
 /// <summary>
 /// The title bar's search: one surface centred on the window, narrower at rest and full width in use, its scope pill its left end, ringed
@@ -197,7 +197,7 @@ public sealed class SearchBarTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Window.Width = 1440;
         RenderedShell.Drain();
-        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.SearchBarView>().Single();
+        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.Search.SearchBarView>().Single();
         var box = shell.Named<Border>("Box");
         var ring = shell.Named<Border>("Ring");
         var field = shell.Named<TextBox>("TitleSearch");
@@ -297,7 +297,7 @@ public sealed class SearchBarTests
     {
         using var shell = new RenderedShell("keypaste-bar-narrow-", Seed, secondVault: "acme");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.SearchBarView>().Single();
+        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.Search.SearchBarView>().Single();
         shell.Named<TextBlock>("ScopeLabel").Text = "Thíííís váúúúúúlt ñññññññññ";
         shell.Shell.SearchBar.Run("w");
         view.Width = 220;
@@ -534,7 +534,7 @@ public sealed class SearchBarTests
 
         Assert.Equal(SmartGroups.Kinds.Select(kind => kind.ToLowerInvariant()), SearchBarViewModel.KindChoices.Where(choice => choice.Value.Length > 0).Select(choice => choice.Value));
 
-        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.SearchBarView>().Single();
+        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.Search.SearchBarView>().Single();
         Assert.DoesNotContain(view.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("kc"));
         Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == ShellViewModel.SearchShortcut);
         Assert.Contains(ShellViewModel.SearchShortcut, Assert.IsType<string>(ToolTip.GetTip(shell.Named<TextBox>("TitleSearch"))), StringComparison.Ordinal);

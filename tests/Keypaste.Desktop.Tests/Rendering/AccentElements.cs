@@ -274,7 +274,7 @@ internal static class AccentElements
         }
 
         // DESIGN's Search draws the search's scope pill in the accent: a part of the search that says where it looks, not an action.
-        foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.Desktop.Views.SearchBarView>() is not null))
+        foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.Desktop.Views.Search.SearchBarView>() is not null))
         {
             yield return Bounds(scope, window, scaling, inflate: 1);
         }

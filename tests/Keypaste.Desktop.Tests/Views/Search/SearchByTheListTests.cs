@@ -9,11 +9,11 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Search;
 
 /// <summary>The app's one search, centred in the title bar over Items, what the list's header names, and a pane that shows only what the list does.</summary>
 [Trait("Level", "UI")]

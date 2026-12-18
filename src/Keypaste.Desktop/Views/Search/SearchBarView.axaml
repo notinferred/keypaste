@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Keypaste.Desktop.Resources"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Search"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             x:Class="Keypaste.Desktop.Views.SearchBarView"
+             x:Class="Keypaste.Desktop.Views.Search.SearchBarView"
              x:DataType="vm:SearchBarViewModel"
              Height="36">
 
