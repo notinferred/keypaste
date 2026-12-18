@@ -511,6 +511,7 @@
   <!-- The end buttons' 24 px targets reach 5 past their 14 px icons, so the last icon ends the field's 10 from its edge. -->
   <Thickness x:Key="KpSearchInsidePadding">10,0,5,0</Thickness>
   <Thickness x:Key="KpSearchPartGap">0,0,8,0</Thickness>
+  <Thickness x:Key="KpSearchPlaceholderMargin">5,0,0,0</Thickness>
   <x:Double x:Key="KpSearchEndSize">24</x:Double>
   <x:Double x:Key="KpSearchScopeHeight">20</x:Double>
   <Thickness x:Key="KpSearchScopePadding">7,0</Thickness>
@@ -551,4 +552,6 @@
   <Thickness x:Key="KpSavedSearchFootMargin">0,22,0,0</Thickness>
   <Thickness x:Key="KpSavedSearchLabelMargin">0,16,0,4</Thickness>
   <Thickness x:Key="KpSavedSearchAddMargin">0,2,0,0</Thickness>
+  <!-- A rule's chevron 4 in from its cell's end. -->
+  <Thickness x:Key="KpSavedSearchChevronMargin">0,0,4,0</Thickness>
 </ResourceDictionary>

@@ -108,8 +108,10 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BoxShadow" Value="none" />
   </Style>
+  <!-- The placeholder starts a step after the caret, which stands before it, as the drawing sets them (A13 focused). -->
   <Style Selector="TextBox.search-field /template/ TextBlock#PART_Watermark, TextBox.search-field:focus /template/ TextBlock#PART_Watermark">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSearchPlaceholderMargin}" />
   </Style>
 
   <!-- The scope pill, at the field's start only where there is a choice: This folder, This vault or All vaults. -->
@@ -315,6 +317,7 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="ComboBox.filter-pick">
+    <Setter Property="MinWidth" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
@@ -405,6 +408,7 @@
     <Setter Property="Height" Value="{DynamicResource KpIconSizeChevron}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchChevronMargin}" />
   </Style>
   <Style Selector="Grid.saved-search-row > Button">
     <Setter Property="Width" Value="{DynamicResource KpSavedSearchRemoveWidth}" />

@@ -3364,7 +3364,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -3374,12 +3373,12 @@
       "stripe",
       "tag:prod",
       "host",
-      "Recently seen",
+      "Last used",
       ".env.newsletter keypaste-services",
       "Home router Host",
       "Saved searches",
-      ".env items ⌘1",
-      "Logins in Host ⌘2"
+      ".env items 3",
+      "Logins in Host 8"
      ]
     ],
     "searchFocus": true,
@@ -3515,7 +3514,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -3663,7 +3661,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -4065,26 +4062,46 @@
      ]
     },
     "item": {
-     "title": "keypaste",
-     "sub": "Personal › Host",
-     "icon": "file-text",
-     "actions": []
+     "title": ".env.newsletter",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env"
+     ]
     },
     "fields": [
      {
-      "name": "Notes",
+      "name": "DATABASE_URL",
+      "value": "••••••••••••",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
       "value": "••••••••••••"
      },
      {
-      "name": "Tags",
-      "value": "env",
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "production",
       "plain": true
      }
     ],
     "tables": [
-     "Location | Personal › Host",
-     "Created | 2 Oct 2026",
-     "Changed | 5 days ago, by you"
+     "Location | Projects › keypaste-services",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago, by you"
     ],
     "search": "tag:env",
     "filter": [
@@ -4172,26 +4189,46 @@
      ]
     },
     "item": {
-     "title": "keypaste",
-     "sub": "Personal › Host",
-     "icon": "file-text",
-     "actions": []
+     "title": ".env.newsletter",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env"
+     ]
     },
     "fields": [
      {
-      "name": "Notes",
+      "name": "DATABASE_URL",
+      "value": "••••••••••••",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
       "value": "••••••••••••"
      },
      {
-      "name": "Tags",
-      "value": "env",
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "production",
       "plain": true
      }
     ],
     "tables": [
-     "Location | Personal › Host",
-     "Created | 2 Oct 2026",
-     "Changed | 5 days ago, by you"
+     "Location | Projects › keypaste-services",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago, by you"
     ],
     "search": "tag:env",
     "filter": [
@@ -4335,7 +4372,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -4522,7 +4558,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],
@@ -4667,7 +4702,6 @@
     ],
     "tables": [
      "Location | Projects › keypaste-services",
-     "Agents | Claude Code · 25 minutes ago · once",
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you"
     ],

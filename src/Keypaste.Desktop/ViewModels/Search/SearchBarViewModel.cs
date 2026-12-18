@@ -570,9 +570,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         Add(item.DisplayUsername, item.UsernameMarks);
 
-        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Count > 0)
+        // A project's stage tag is no reason to name: its project already says where the item is.
+        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None).ToList() is { Count: > 0 } named)
         {
-            var tags = UseText.MatchedTags(item.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+            var tags = UseText.MatchedTags(named.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
             Add(tags, item.TagMarksIn(tags));
         }
 
