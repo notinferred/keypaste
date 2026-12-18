@@ -116,31 +116,31 @@
           <ScrollViewer Name="FormRows" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Title}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Title}" />
                 <TextBox Grid.Column="1" Name="FormTitle" Classes="filter-field" Text="{Binding FormTitle}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Username}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Username}" />
                 <TextBox Grid.Column="1" Name="FormUsername" Classes="filter-field" Text="{Binding FormUsername}" AutomationProperties.Name="{x:Static res:Strings.Username}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Website}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Website}" />
                 <TextBox Grid.Column="1" Name="FormWebsite" Classes="filter-field" Text="{Binding FormWebsite}" AutomationProperties.Name="{x:Static res:Strings.Website}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Tag}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Tag}" />
                 <TextBox Grid.Column="1" Name="FormTag" Classes="filter-field" Text="{Binding FormTag}" AutomationProperties.Name="{x:Static res:Strings.Tag}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Keywords}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Keywords}" />
                 <TextBox Grid.Column="1" Name="FormKeywords" Classes="filter-field" Text="{Binding FormKeywords}" AutomationProperties.Name="{x:Static res:Strings.Keywords}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.Changed}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Changed}" />
                 <ComboBox Grid.Column="1" Name="FormChanged" Classes="filter-pick" ItemsSource="{x:Static vm:SearchBarViewModel.ChangedChoices}" SelectedItem="{Binding FormChanged}" AutomationProperties.Name="{x:Static res:Strings.Changed}" />
               </Grid>
               <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                <TextBlock Text="{x:Static res:Strings.OneTimeCode}" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.OneTimeCode}" />
                 <ToggleSwitch Grid.Column="1" Name="FormOneTimeCode" IsChecked="{Binding FormOneTimeCode}" AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
               </Grid>
               <Button Name="AddMoreOptions" Classes="link accent filter-more" Command="{Binding ShowMoreOptionsCommand}" IsVisible="{Binding !ShowsMoreOptions}" AutomationProperties.Name="{x:Static res:Strings.AddMoreOptions}">
@@ -151,23 +151,23 @@
               </Button>
               <StackPanel Name="MoreOptions" IsVisible="{Binding ShowsMoreOptions}">
                 <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.Kind}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Kind}" />
                   <ComboBox Grid.Column="1" Name="FormKind" Classes="filter-pick" ItemsSource="{x:Static vm:SearchBarViewModel.KindChoices}" SelectedItem="{Binding FormKind}" AutomationProperties.Name="{x:Static res:Strings.Kind}" />
                 </Grid>
                 <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.Folder}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Folder}" />
                   <ComboBox Grid.Column="1" Name="FormFolder" Classes="filter-pick" ItemsSource="{Binding FolderChoices}" SelectedItem="{Binding FormFolder}" AutomationProperties.Name="{x:Static res:Strings.Folder}" />
                 </Grid>
                 <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.HasField}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.HasField}" />
                   <ComboBox Grid.Column="1" Name="FormField" Classes="filter-pick" ItemsSource="{Binding FieldChoices}" SelectedItem="{Binding FormField}" AutomationProperties.Name="{x:Static res:Strings.HasField}" />
                 </Grid>
                 <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.HasAttachment}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.HasAttachment}" />
                   <ToggleSwitch Grid.Column="1" Name="FormAttachment" IsChecked="{Binding FormAttachment}" AutomationProperties.Name="{x:Static res:Strings.HasAttachment}" />
                 </Grid>
                 <Grid Classes="filter-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.ExpiresWithin}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.ExpiresWithin}" />
                   <ComboBox Grid.Column="1" Name="FormExpires" Classes="filter-pick" ItemsSource="{x:Static vm:SearchBarViewModel.ExpiresChoices}" SelectedItem="{Binding FormExpires}" AutomationProperties.Name="{x:Static res:Strings.ExpiresWithin}" />
                 </Grid>
               </StackPanel>

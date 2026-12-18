@@ -15,14 +15,14 @@
     <StackPanel>
       <TextBlock Name="SmartGroupHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
 
-      <TextBlock Classes="fw-label saved-search-label" Text="{x:Static res:Strings.Name}" />
+      <TextBlock Classes="label fw-label saved-search-label" Text="{x:Static res:Strings.Name}" />
       <TextBox Name="SmartGroupName" Classes="fw-field" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="{x:Static res:Strings.Name}" />
       <TextBlock Classes="saved-search-help" Text="{x:Static res:Strings.SavedInTheVaultFile}" />
 
       <!-- The columns' labels over the conditions, as a field's label sits over it. -->
       <Grid Classes="saved-search-heads" ColumnDefinitions="Auto,*,Auto">
-        <TextBlock Classes="rule" Text="{x:Static res:Strings.ConditionRule}" />
-        <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ConditionValue}" />
+        <TextBlock Classes="label rule" Text="{x:Static res:Strings.ConditionRule}" />
+        <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.ConditionValue}" />
         <Border Grid.Column="2" Classes="remove" />
       </Grid>
       <ItemsControl Name="SmartConditions" ItemsSource="{Binding Conditions}">
