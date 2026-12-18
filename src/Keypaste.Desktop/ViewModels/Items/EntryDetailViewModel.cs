@@ -1181,14 +1181,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// "Login · Folders › Host".
     /// </summary>
     internal string Subtitle => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text
+        : VaultName is { } vault ? (Location.Length > 0 ? $"{vault} › {Location}" : $"{KindLabel}{UseText.DetailSeparator}{vault}")
         : Location.Length > 0 ? $"{KindLabel}{UseText.DetailSeparator}{Strings.Folders} › {Location}"
         : KindLabel;
 
-    /// <summary>Details' Location: the project a project's variables are in, or the folder an item is in; empty at the vault's top.</summary>
-    internal string LocationLine => LocationName.Length > 0 ? LocationLead + LocationName : string.Empty;
+    /// <summary>
+    /// The item's vault, while the list shows several vaults' items: the line under the title and Location then name it, "Personal › Host" or
+    /// "Login · Personal", as an all-vaults search draws them (A05, A13); null with one vault in view.
+    /// </summary>
+    internal string? VaultName { get; init; }
 
-    /// <summary>Location's start, "Projects › " or "Folders › ".</summary>
-    internal string LocationLead => $"{(IsProjectItem ? Strings.Projects : Strings.Folders)} › ";
+    /// <summary>Details' Location: the project a project's variables are in, or the folder an item is in; empty at the vault's top.</summary>
+    internal string LocationLine => LocationName.Length > 0 ? LocationLead + LocationName : VaultName ?? string.Empty;
+
+    /// <summary>Location's start, "Projects › ", "Folders › ", or the vault's name while several vaults are in view.</summary>
+    internal string LocationLead => IsProjectItem ? $"{Strings.Projects} › " : VaultName is { } vault ? $"{vault} › " : $"{Strings.Folders} › ";
 
     /// <summary>Location's place: the project's name, a machine name in the monospace, or the folder's path.</summary>
     internal string LocationName => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text : Location;

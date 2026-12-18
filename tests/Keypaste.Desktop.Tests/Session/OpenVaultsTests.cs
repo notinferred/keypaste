@@ -594,6 +594,10 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal("acme", items.ItemVaultTitle);
         Assert.NotNull(items.Detail);
 
+        // The item's header and Location name its vault while several vaults' items are listed (A05, A13).
+        Assert.Equal($"{items.Detail!.KindLabel} · acme", items.Detail.Subtitle);
+        Assert.Equal("acme", items.Detail.LocationLine);
+
         items.DeleteCommand.Press();
 
         if (items.IsConfirmingDelete)
