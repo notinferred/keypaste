@@ -10,13 +10,13 @@
       TextBlock.list-section      its words: the label size in the dim text
       Grid.list-looking           the look in progress at the list's end, its turning mark and words
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
-      Grid.agent-row              an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
+      Grid.list-row              an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
       TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
       Grid.place-head             the header's columns, the tile 14 from the name
       StackPanel.place-actions    the header's buttons, 8 apart
-      Border.place-page           the page under its header, 36 in
+      Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
       Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
       Border.note-box.agent       a note about an agent, on the agent's tint in its line
       Border.note-box.danger      a note about a refusal, on the danger tint
@@ -32,6 +32,16 @@
       ItemsControl.choice-indent  choices under the one they belong to, 24 in
       Border.table-expander       a table row that opens more rows under it, Per type
       Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's
+    The activity log (A40, 211):
+      Grid.log-page               the log's page, 36 from the pane's end
+      StackPanel.log-status       whether the history holds and how many records show, in its tone, its icon 8 before it
+      Border.log-verdict          Check history's verdict, a boxed note over the menus
+      WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
+      ListBox.log-rows            the rows, each a Border.log-row 34 high under a hairline; edited for a record the chain says was changed
+      Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
+                                  TextBlock.log-text
+      Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
+      Border.log-detail           a chosen row's account under it
   -->
 
   <Style Selector="ListBox.line-rows > ListBoxItem.heading">
@@ -75,11 +85,20 @@
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
-  <Style Selector="Grid.agent-row">
+  <Style Selector="ListBox.place-sections > ListBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
+    <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+  </Style>
+  <Style Selector="Border.list-rule">
+    <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
+    <Setter Property="Margin" Value="{DynamicResource KpListRuleMargin}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="Grid.list-row">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
   </Style>
-  <Style Selector="Grid.agent-row > DockPanel > Border.agent-mark">
+  <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
     <Setter Property="Margin" Value="{DynamicResource KpRowMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -114,6 +133,16 @@
   </Style>
   <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section">
     <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+  <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->
+  <Style Selector="Panel.place-pages">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpPlaceLabelWidth}" />
+  </Style>
+  <Style Selector="ContentPresenter.place-page">
+    <Setter Property="Margin" Value="{DynamicResource KpPlacePagePad}" />
+  </Style>
+  <Style Selector="ContentPresenter.place-fixed-page">
+    <Setter Property="Margin" Value="{DynamicResource KpPlaceFixedPagePad}" />
   </Style>
   <Style Selector="Border.place-notices">
     <Setter Property="Padding" Value="{DynamicResource KpPlaceNoticesPad}" />
@@ -206,5 +235,131 @@
   </Style>
   <Style Selector=":is(TextBlock).note-text.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="Grid.log-page">
+    <Setter Property="Margin" Value="{DynamicResource KpLogPagePad}" />
+  </Style>
+  <Style Selector="StackPanel.log-status">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpLogStatusGap}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogStatusMargin}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- Refresh sits on the status's line without making it taller. -->
+  <Style Selector="StackPanel.log-status > Button">
+    <Setter Property="Margin" Value="{DynamicResource KpLogRefreshMargin}" />
+  </Style>
+  <Style Selector="StackPanel.log-status > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.log-verdict">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{DynamicResource KpNotePad}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogVerdictMargin}" />
+  </Style>
+  <Style Selector="WrapPanel.log-filters">
+    <Setter Property="ItemSpacing" Value="{DynamicResource KpLogFiltersGap}" />
+    <Setter Property="LineSpacing" Value="{DynamicResource KpLogFiltersGap}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogFiltersMargin}" />
+  </Style>
+  <Style Selector="Button.filter-menu > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpLogFiltersGap}" />
+  </Style>
+  <Style Selector="Button.filter-menu > StackPanel > TextBlock">
+    <Setter Property="MaxWidth" Value="{DynamicResource KpLogFilterWordsWidth}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.filter-menu > StackPanel > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ListBox.log-rows">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.log-rows > ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Border.log-row">
+    <Setter Property="Height" Value="{DynamicResource KpLogRowHeight}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.log-row.edited">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    <Setter Property="Margin" Value="{DynamicResource KpLogEditedMargin}" />
+    <Setter Property="Padding" Value="{DynamicResource KpLogEditedPad}" />
+  </Style>
+  <Style Selector="Grid.log-cells">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogCellGap}" />
+  </Style>
+  <Style Selector="Grid.log-cells > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-time">
+    <Setter Property="Width" Value="{DynamicResource KpLogTimeWidth}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="StackPanel.log-actor">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpLogCellGap}" />
+    <Setter Property="Width" Value="{DynamicResource KpLogActorWidth}" />
+  </Style>
+  <Style Selector="StackPanel.log-actor > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpLogActorWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Panel.mark-slot">
+    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Run.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Run.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Run.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Run.info">
+    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
+  </Style>
+  <Style Selector="Border.log-detail">
+    <Setter Property="Padding" Value="{DynamicResource KpLogDetailPad}" />
+  </Style>
+  <Style Selector="Border.log-detail > StackPanel">
+    <Setter Property="Spacing" Value="{DynamicResource KpLogDetailGap}" />
+  </Style>
+  <Style Selector="ctl|EmptyState.log-empty">
+    <Setter Property="Margin" Value="{DynamicResource KpLogEmptyMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
 </Styles>

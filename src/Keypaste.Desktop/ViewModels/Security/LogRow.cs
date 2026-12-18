@@ -65,20 +65,20 @@ internal sealed record LogRow
     /// <summary>Whether an agent acted, which the actor's agent mark says; never the person, their browser, keypaste's own programs or a token.</summary>
     internal bool ByAgent { get; private init; }
 
-    /// <summary>The sentence's verb, as the record's action says it.</summary>
-    internal string Verb => Action == _none ? string.Empty : Action;
+    /// <summary>The sentence's verb, as the record's action says it, or as the log words a value used or asked for: <c>Used</c>, <c>Asked for</c>.</summary>
+    internal string Verb { get; private init; } = string.Empty;
 
-    /// <summary>The values the sentence names, after its verb, or empty.</summary>
-    internal string SubjectWords => UnlessNone(Secrets) is { } secrets && !NamesOnly ? " " + secrets : string.Empty;
+    /// <summary>The values the sentence names, after its verb, in mono, or empty.</summary>
+    internal string SubjectWords { get; private init; } = string.Empty;
 
     /// <summary>The note in place of value names, such as names only, after its verb in the interface face, or empty.</summary>
     internal string NoteWords => NamesOnly ? " " + Secrets : string.Empty;
 
-    /// <summary>The word before the place, in the interface face: <c> in </c>, <c> to </c> for whom a share went to, or empty with no place.</summary>
-    internal string PlaceJoin => UnlessNone(WhereInFull) is null ? string.Empty : Is(Source.Method, "share-created") ? " to " : " in ";
+    /// <summary>The words before the place, in the interface face: <c> from </c> the item a value is in, <c> in </c> a group or set, <c> as a link</c> for a share, or empty.</summary>
+    internal string PlaceJoin { get; private init; } = string.Empty;
 
-    /// <summary>Where the sentence says the values live, or whom a share went to, in mono: <c>env/prod</c>, <c>maya@acme.dev</c>, or empty.</summary>
-    internal string PlaceWords => UnlessNone(WhereInFull) ?? string.Empty;
+    /// <summary>Where the sentence says the values live, in mono: the item a value is in, <c>env/prod</c>, or empty.</summary>
+    internal string PlaceWords { get; private init; } = string.Empty;
 
     /// <summary>What came of it, after the sentence, in its tone: one is set, the others empty.</summary>
     internal string OkWords => Tone == LogTone.Ok ? " · " + Result : string.Empty;
@@ -183,10 +183,14 @@ internal sealed record LogRow
         var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).Date;
         var token = Is(entry.Method, "token");
 
+        var action = ActionOf(entry);
+        var (verb, subject, join, place) = Words(entry, action, secrets, where);
+
+        // A share's line says it went as a link and for how long; whom it went to is in the record's detail.
         if (Is(entry.Method, "share-created") && ShareAuditReason.TryRead(entry.Reason, out var recipient, out var expires))
         {
             where = recipient;
-            result = entry.At is { } created && Lifetime(expires - created) is { } lifetime ? $"{Strings.Shared} · {lifetime}" : Strings.Shared;
+            result = entry.At is { } created && Lifetime(expires - created) is { } lifetime ? lifetime : Strings.Shared;
         }
 
         return new LogRow(entry)
@@ -197,7 +201,11 @@ internal sealed record LogRow
             ByAgent = !byYou && !token && !Is(entry.Tool, AuditTools.Removed) && entry.Client.Length > 0 && !entry.Client.StartsWith("keypaste", StringComparison.Ordinal),
             When = local?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? entry.Timestamp,
             Actor = entry.ByBrowser ? InBrowser(entry) : byYou ? You : ActorOf(entry),
-            Action = ActionOf(entry),
+            Action = action,
+            Verb = verb,
+            SubjectWords = subject,
+            PlaceJoin = join,
+            PlaceWords = place,
             Secrets = secrets,
             WhereInFull = where,
             Result = result,
@@ -209,6 +217,49 @@ internal sealed record LogRow
             AfterUncleanStop = afterUncleanStop,
             ByYou = byYou,
         };
+    }
+
+    /// <summary>
+    /// The sentence's words, as the activity log draws them (A40): a value an agent used or asked for by its field and the item it is in,
+    /// <c>Used DATABASE_URL from .env.newsletter</c> or <c>Asked for SENTRY_DSN</c>; a login the browser filled by its item,
+    /// <c>Filled the login for fabrikam.com</c>; a share by the item it shared, <c>Shared .env.newsletter as a link</c>; any other record
+    /// by its action, the values it names and where they live.
+    /// </summary>
+    private static (string Verb, string Subject, string Join, string Place) Words(AuditEntry entry, string action, string secrets, string where)
+    {
+        var (verb, subject, join, place) = Parts(entry, action, secrets, where);
+
+        // The space after the verb is the interface face's, so a value in mono starts where a word would.
+        return (subject.Length > 0 ? verb + " " : verb, subject, join, place);
+    }
+
+    private static (string Verb, string Subject, string Join, string Place) Parts(AuditEntry entry, string action, string secrets, string where)
+    {
+        var single = entry.Entry.Length > 0 && entry.Entries.Count == 0 && AuditText.Folded(entry) is not { Length: > 0 };
+
+        if (single && entry.Tool.EndsWith("_credential", StringComparison.Ordinal))
+        {
+            var verb = entry.Granted ? "Used" : "Asked for";
+            return entry.Field.Length == 0 || Is(entry.Field, "password") && !entry.Granted
+                ? (verb, Title(entry.Entry), string.Empty, string.Empty)
+                : (verb, entry.Field, " from ", Title(entry.Entry));
+        }
+
+        if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted)
+        {
+            return ($"Filled the login for {Title(entry.Entry)}", string.Empty, string.Empty, string.Empty);
+        }
+
+        if (Is(entry.Method, "share-created"))
+        {
+            return (action, UnlessNone(secrets) ?? string.Empty, " as a link", string.Empty);
+        }
+
+        return (
+            action == _none ? string.Empty : action,
+            UnlessNone(secrets) is { } named && named != _namesOnly ? named : string.Empty,
+            UnlessNone(where) is null ? string.Empty : " in ",
+            UnlessNone(where) ?? string.Empty);
     }
 
     /// <summary>The person's browser, named by the pairing a browser's line carries as its label: <c>Chrome on studio</c>.</summary>

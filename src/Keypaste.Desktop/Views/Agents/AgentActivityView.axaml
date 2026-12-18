@@ -96,7 +96,7 @@
               </DataTemplate>
               <DataTemplate DataType="agentsvm:AgentRow">
                 <!-- One line: the tool's icon, its name, the agent mark while it is in session, and its state at the end in the dim text: In session, Recently seen or Set up. -->
-                <Grid Classes="agent-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Status}"
+                <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Status}"
                       AutomationProperties.Name="{Binding Spoken}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                   <!-- Docked one after another, each takes only the room left, so a long name trims and the state keeps its place at the end. -->

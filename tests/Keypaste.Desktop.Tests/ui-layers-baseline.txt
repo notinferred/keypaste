@@ -14,10 +14,8 @@ KdbxImportView.axaml Style 5
 MigrationSummaryWindow.axaml Style 3
 NewItemSheet.axaml ControlTheme 3
 NewItemSheet.axaml Style 16
-PlaceFrame.axaml Style 1
 Search/SearchBarView.axaml ControlTheme 1
 Security/LogView.axaml ControlTheme 1
-Security/LogView.axaml Style 2
 Security/RecommendationsView.axaml Style 6
 Security/SharingView.axaml Style 5
 ShareDialogView.axaml Style 2

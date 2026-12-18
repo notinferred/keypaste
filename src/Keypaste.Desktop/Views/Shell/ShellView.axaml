@@ -48,7 +48,7 @@
                         Sections="{x:Static vm:SecuritySectionChoice.All}"
                         Section="{x:Static vm:SecuritySectionChoice.ActivityLog}"
                         Screen="Log"
-                        Subheading="{x:Static securityvm:LogViewModel.Subtitle}"
+                        Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
                         PageScrolls="False">
         <!-- DESIGN 211's Check history: the chain's verdict, under the status line. -->
         <views:PlaceFrame.HeaderActions>

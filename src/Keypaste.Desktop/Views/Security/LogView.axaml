@@ -1,13 +1,10 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
-  xmlns="https://github.com/avaloniaui"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.Security.LogView"
-             x:DataType="securityvm:LogViewModel"
-             Background="{DynamicResource KpWindow}">
+             x:DataType="securityvm:LogViewModel">
 
   <UserControl.Resources>
     <!-- Each menu's choices, the one in force checked. -->
@@ -19,120 +16,58 @@
     </ControlTheme>
   </UserControl.Resources>
 
-  <UserControl.Styles>
-    <!-- DESIGN 211: one sentence a row on the pane under hairlines, with no box round them and no column heads. -->
-    <Style Selector="ListBox#Rows > ListBoxItem">
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
-    <Style Selector="Border.log-row">
-      <Setter Property="Padding" Value="0,12" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-  </UserControl.Styles>
-
+  <!-- DESIGN 211 and A40: whether the history holds, Check history's verdict, three menus, then one sentence a row under hairlines,
+       with no box round them and no column heads. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <Grid Name="LogPage" Margin="0,0,36,24">
-      <StackPanel Spacing="16">
+    <Grid Name="LogPage" Classes="log-page">
+      <StackPanel>
 
-        <!-- Whether the log holds and how many records show, the file's path on its tooltip; the log is plaintext machine state, hash-chained, not stored inside the vault or signed. -->
-
-          <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <StackPanel Name="LogStatus" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Background="Transparent"
-                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                        ToolTip.Tip="{Binding LogPath}" AutomationProperties.Name="{Binding Status}">
-              <ctl:KpIcon Classes="ok" Icon="shield-check" Size="14" IsVisible="{Binding !StatusIsEdited}" />
-              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" IsVisible="{Binding StatusIsEdited}" />
-              <TextBlock Name="StatusText" Classes="size-13" Text="{Binding Status}" VerticalAlignment="Center"
-                         Classes.danger="{Binding StatusIsEdited}" Classes.ok="{Binding !StatusIsEdited}" />
-            </StackPanel>
-            <Button Classes="icon ghost sm"
-                    Name="RefreshLog"
-                    ToolTip.Tip="{x:Static res:Strings.ReadTheLogAgain}"
-                    AutomationProperties.Name="{x:Static res:Strings.Refresh}"
-                    Command="{Binding RefreshCommand}">
-              <ctl:KpIcon Icon="refresh-cw" Size="14" />
-            </Button>
+        <!-- Whether the log holds and how many records show, the file's path on its tooltip; the log is plaintext machine state,
+             hash-chained, not stored inside the vault or signed. Refresh reads it again, since the page reads it when it opens. -->
+        <StackPanel Classes="log-status" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Name="LogStatus" Classes="cell-words" Background="Transparent"
+                      ToolTip.Tip="{Binding LogPath}" AutomationProperties.Name="{Binding Status}">
+            <ctl:KpIcon Classes="small ok" Icon="shield-check" IsVisible="{Binding !StatusIsEdited}" />
+            <ctl:KpIcon Classes="small danger" Icon="alert-triangle" IsVisible="{Binding StatusIsEdited}" />
+            <TextBlock Name="StatusText" Classes="log-text" Text="{Binding Status}"
+                       Classes.danger="{Binding StatusIsEdited}" Classes.ok="{Binding !StatusIsEdited}" />
           </StackPanel>
+          <Button Classes="icon ghost sm"
+                  Name="RefreshLog"
+                  ToolTip.Tip="{x:Static res:Strings.ReadTheLogAgain}"
+                  AutomationProperties.Name="{x:Static res:Strings.Refresh}"
+                  Command="{Binding RefreshCommand}">
+            <ctl:KpIcon Classes="small" Icon="refresh-cw" />
+          </Button>
+        </StackPanel>
 
-        <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
-        <WrapPanel Name="Filter" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasTable}">
-          <Button Name="LogWho" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.Everyone}" AutomationProperties.HelpText="{Binding Who.Label}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding Who.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
-            </Button.Flyout>
-          </Button>
-          <Button Name="LogItem" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllItems}" AutomationProperties.HelpText="{Binding Item.Label}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding Item.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
-            </Button.Flyout>
-          </Button>
-          <Button Name="LogEvents" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllEvents}" AutomationProperties.HelpText="{Binding Event.Label}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding Event.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
-            </Button.Flyout>
-          </Button>
-        </WrapPanel>
-
-        <!-- Check log integrity's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->
-        <!-- DESIGN 211 draws the verdict as one line under the header; its explanation opens under it. -->
-        <Border Name="Verdict"
-                Padding="0,2"
-                IsVisible="{Binding VerdictShown}"
-                ToolTip.Tip="{Binding Verdict.Path}">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-            <Panel VerticalAlignment="Top" Margin="0,2,0,0">
-              <ctl:KpIcon Classes="ok" Icon="check" Size="14" IsVisible="{Binding Verdict.IsOk}" />
-              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" IsVisible="{Binding Verdict.IsDanger}" />
+        <!-- Check history's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->
+        <Border Name="Verdict" Classes="log-verdict" IsVisible="{Binding VerdictShown}" ToolTip.Tip="{Binding Verdict.Path}">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*,Auto">
+            <Panel VerticalAlignment="Top">
+              <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Verdict.IsOk}" />
+              <ctl:KpIcon Classes="small danger" Icon="alert-triangle" IsVisible="{Binding Verdict.IsDanger}" />
             </Panel>
-            <StackPanel Grid.Column="1" Spacing="6">
-              <TextBlock Name="VerdictHeadline" Text="{Binding Verdict.Headline}" Classes="size-12-5" TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpText2}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
-              <TextBlock Text="{Binding Verdict.Sentence}" IsVisible="{Binding Verdict.HasSentence}" Classes="size-13" TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpText2}" />
-              <StackPanel Orientation="Horizontal" Spacing="12">
+            <StackPanel Grid.Column="1" Classes="field-stack">
+              <TextBlock Name="VerdictHeadline" Classes="form-text" Text="{Binding Verdict.Headline}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
+              <TextBlock Classes="note-text" Text="{Binding Verdict.Sentence}" IsVisible="{Binding Verdict.HasSentence}" />
+              <WrapPanel Classes="button-row">
                 <Button Name="LearnMore" Classes="link" Content="{x:Static res:Strings.LearnMore}" Command="{Binding LearnMoreCommand}" />
                 <Button Name="CopyHash" Classes="link" Content="{x:Static res:Strings.CopyLatestHash}"
                         IsVisible="{Binding Verdict.HasHash}" Command="{Binding CopyHashCommand}" />
-              </StackPanel>
-              <StackPanel Name="VerdictLimits" Spacing="8" IsVisible="{Binding LimitsShown}">
+              </WrapPanel>
+              <StackPanel Name="VerdictLimits" Classes="field-stack" IsVisible="{Binding LimitsShown}">
                 <ItemsControl ItemsSource="{Binding Verdict.Breaks}" IsVisible="{Binding Verdict.HasBreaks}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Spacing="4" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
-                      <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpInk}" />
+                      <TextBlock Classes="form-text" Text="{Binding}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <ItemsControl ItemsSource="{Binding Verdict.Paragraphs}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Spacing="8" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
-                      <TextBlock ctl:MachineRuns.InText="True" Text="{Binding}" TextWrapping="Wrap" Classes="size-13" LineHeight="19"
-                                 MaxWidth="640" HorizontalAlignment="Left" Foreground="{DynamicResource KpText2}" />
+                      <TextBlock Classes="note-text" ctl:MachineRuns.InText="True" Text="{Binding}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -142,16 +77,46 @@
           </Grid>
         </Border>
 
+        <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
+        <WrapPanel Name="Filter" Classes="log-filters" IsVisible="{Binding HasTable}">
+          <Button Name="LogWho" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.Everyone}" AutomationProperties.HelpText="{Binding Who.Label}">
+            <StackPanel>
+              <TextBlock Text="{Binding Who.Label}" />
+              <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+          <Button Name="LogItem" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.AllItems}" AutomationProperties.HelpText="{Binding Item.Label}">
+            <StackPanel>
+              <TextBlock Text="{Binding Item.Label}" />
+              <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+          <Button Name="LogEvents" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.AllEvents}" AutomationProperties.HelpText="{Binding Event.Label}">
+            <StackPanel>
+              <TextBlock Text="{Binding Event.Label}" />
+              <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+        </WrapPanel>
+
         <!-- The first read, off the screen's thread, shows loading rows until it comes back. -->
-        <ctl:SkeletonRows Name="LogLoading" Margin="0" IsVisible="{Binding IsReading}" />
+        <ctl:SkeletonRows Name="LogLoading" IsVisible="{Binding IsReading}" />
 
         <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
         <ctl:EmptyState Name="Empty"
+                        Classes="log-empty"
                         Text="{x:Static res:Strings.NoActivityYet}"
                         ToolTip.Tip="{Binding Message}"
-                        IsVisible="{Binding IsEmpty}"
-                        VerticalAlignment="Top"
-                        Margin="0,56,0,0">
+                        IsVisible="{Binding IsEmpty}">
           <Button Name="ConnectFromLog"
                   Classes="link"
                   Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
@@ -159,106 +124,98 @@
                   Command="{Binding ConnectCommand}" />
         </ctl:EmptyState>
 
-        <StackPanel Spacing="12">
         <StackPanel Name="LogTable" IsVisible="{Binding HasTable}">
-              <ListBox Name="Rows"
-                       AutomationProperties.Name="{x:Static res:Strings.Activity}"
-                       Background="Transparent"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                       ItemsSource="{Binding Rows}"
-                       SelectedItem="{Binding Chosen}">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="securityvm:LogRow">
-                    <StackPanel>
-                      <!-- When, who, and one sentence: what they did, to which values, where, and what came of it in its tone. -->
-                      <Border Classes="log-row" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding RowName}">
-                        <Grid ColumnDefinitions="136,164,*,Auto">
-                          <TextBlock Grid.Column="0" Name="RowTime" Text="{Binding Time}" ToolTip.Tip="{Binding When}" Classes="size-13"
-                                     VerticalAlignment="Center" Foreground="{DynamicResource KpDim}" />
+          <ListBox Name="Rows"
+                   Classes="log-rows"
+                   AutomationProperties.Name="{x:Static res:Strings.Activity}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                   ItemsSource="{Binding Rows}"
+                   SelectedItem="{Binding Chosen}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="securityvm:LogRow">
+                <StackPanel>
+                  <!-- When, who, and one sentence: what they did, to which values, where, and what came of it in its tone. -->
+                  <Border Classes="log-row" Classes.edited="{Binding Edited}" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding RowName}">
+                    <Grid Classes="log-cells" ColumnDefinitions="Auto,Auto,*,Auto">
+                      <TextBlock Name="RowTime" Classes="log-time" Text="{Binding Time}" ToolTip.Tip="{Binding When}" />
 
-                          <!-- An agent's name carries the agent mark; the person, their browser and keypaste never do. -->
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <Border Classes="agent-mark" IsVisible="{Binding ByAgent}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" Classes="size-13" MaxWidth="140"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" />
-                          </StackPanel>
+                      <!-- An agent's name carries the agent mark; the person, their browser and keypaste never do, and their names line up with an agent's. -->
+                      <StackPanel Grid.Column="1" Classes="log-actor">
+                        <Panel Classes="mark-slot">
+                          <Border Classes="agent-mark" IsVisible="{Binding ByAgent}" />
+                        </Panel>
+                        <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" />
+                      </StackPanel>
 
-                          <!-- Value names and places are machine words, in mono; the rest reads in the interface face. It wraps rather than cuts, so what came of it always reads. -->
-                          <TextBlock Grid.Column="2" Name="RowSentence" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center"
-                                     Foreground="{DynamicResource KpInk}" ToolTip.Tip="{Binding Sentence}">
-                            <Run Text="{Binding Verb}" /><Run Text="{Binding NoteWords}" Foreground="{DynamicResource KpMuted}" /><Run Text="{Binding SubjectWords}" FontFamily="{DynamicResource KpMono}" /><Run Text="{Binding PlaceJoin}" /><Run Text="{Binding PlaceWords}" FontFamily="{DynamicResource KpMono}" /><Run Text="{Binding OkWords}" Foreground="{DynamicResource KpSuccess}" /><Run Text="{Binding DangerWords}" Foreground="{DynamicResource KpDanger}" /><Run Text="{Binding InfoWords}" Foreground="{DynamicResource KpInfo}" /><Run Text="{Binding MutedWords}" Foreground="{DynamicResource KpMuted}" />
-                          </TextBlock>
+                      <!-- Value names and places are machine words, in mono; the rest reads in the interface face; what came of it ends the line in its tone. -->
+                      <TextBlock Grid.Column="2" Name="RowSentence" Classes="log-text" ToolTip.Tip="{Binding Sentence}">
+                        <Run Text="{Binding Verb}" /><Run Classes="muted" Text="{Binding NoteWords}" /><Run Classes="mono" Text="{Binding SubjectWords}" /><Run Text="{Binding PlaceJoin}" /><Run Classes="mono" Text="{Binding PlaceWords}" /><Run Classes="ok" Text="{Binding OkWords}" /><Run Classes="danger" Text="{Binding DangerWords}" /><Run Classes="info" Text="{Binding InfoWords}" /><Run Classes="muted" Text="{Binding MutedWords}" />
+                      </TextBlock>
 
-                          <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
-                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" />
-                              <TextBlock Text="{x:Static res:Strings.Edited}" Classes="size-13 danger" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <Border Name="UnreadReason"
-                                    Background="Transparent"
-                                    IsVisible="{Binding ReasonUnread}"
-                                    ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
-                                    AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
-                              <ctl:KpIcon Classes="secondary" Icon="alert-triangle" Size="14" />
-                            </Border>
-                            <Border Name="UncheckedRecord"
-                                    Background="Transparent"
-                                    IsVisible="{Binding Unchecked}"
-                                    ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
-                                    AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
-                              <ctl:KpIcon Classes="muted" Icon="info" Size="14" />
-                            </Border>
-                          </StackPanel>
-                        </Grid>
-                      </Border>
-
-                      <!-- A chosen line opens to keypaste's account of it and the full time. -->
-                      <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}" Padding="0,8,0,12">
-                        <StackPanel Spacing="4">
-                          <TextBlock ctl:MachineRuns.InText="True" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                     Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" />
-                          <TextBlock Name="SubjectInFull" Text="{Binding Subject}" IsVisible="{Binding HasSubject}" TextWrapping="Wrap"
-                                     FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}" />
-                          <TextBlock Text="{Binding When}" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpMuted}" />
-                          <!-- A name the person denied is refused unasked until the lock; this lets its requester ask once more. -->
-                          <Button Name="LetAskAgain" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.LetItAskAgain}"
-                                  IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).OffersAskAgain, FallbackValue=False}"
-                                  Command="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).LetAskAgainCommand, FallbackValue={x:Null}}" />
-                          <TextBlock Name="AskAgainSaid" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}"
-                                     Text="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, FallbackValue={x:Null}}"
-                                     IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                      <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
+                      <StackPanel Grid.Column="3" Classes="cell-words">
+                        <StackPanel Classes="cell-words" Background="Transparent" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                          <ctl:KpIcon Classes="small danger" Icon="alert-triangle" />
+                          <TextBlock Classes="log-text danger" Text="{x:Static res:Strings.Edited}" />
                         </StackPanel>
-                      </Border>
+                        <Border Name="UnreadReason"
+                                Background="Transparent"
+                                IsVisible="{Binding ReasonUnread}"
+                                ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
+                                AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
+                          <ctl:KpIcon Classes="small secondary" Icon="alert-triangle" />
+                        </Border>
+                        <Border Name="UncheckedRecord"
+                                Background="Transparent"
+                                IsVisible="{Binding Unchecked}"
+                                ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
+                                AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
+                          <ctl:KpIcon Classes="small muted" Icon="info" />
+                        </Border>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
 
+                  <!-- A chosen line opens to keypaste's account of it and the full time. -->
+                  <Border Classes="log-detail" IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
+                    <StackPanel>
+                      <TextBlock Classes="note-text" ctl:MachineRuns.InText="True" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Name="SubjectInFull" Classes="note-text mono" Text="{Binding Subject}" IsVisible="{Binding HasSubject}" />
+                      <TextBlock Classes="note-text mono muted" Text="{Binding When}" />
+                      <!-- A name the person denied is refused unasked until the lock; this lets its requester ask once more. -->
+                      <Button Name="LetAskAgain" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.LetItAskAgain}"
+                              IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).OffersAskAgain, FallbackValue=False}"
+                              Command="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).LetAskAgainCommand, FallbackValue={x:Null}}" />
+                      <TextBlock Name="AskAgainSaid" Classes="note-text"
+                                 Text="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, FallbackValue={x:Null}}"
+                                 IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                     </StackPanel>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
+                  </Border>
 
-              <Border Classes="log-row" IsVisible="{Binding FilterEmpty}">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <TextBlock Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}"
-                             Classes="size-13"
-                             VerticalAlignment="Center"
-                             Foreground="{DynamicResource KpMuted}" />
-                  <Button Classes="sm"
-                          Name="ShowWholeLog"
-                          Content="{Binding ShowWholeLogLabel}"
-                          IsVisible="{Binding OffersShowAll}"
-                          Command="{Binding ShowWholeLogCommand}"
-                          AutomationProperties.Name="{Binding ShowWholeLogLabel}" />
                 </StackPanel>
-              </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Border Classes="log-row" IsVisible="{Binding FilterEmpty}">
+            <StackPanel Classes="cell-words">
+              <TextBlock Classes="log-text muted" Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}" />
+              <Button Classes="sm"
+                      Name="ShowWholeLog"
+                      Content="{Binding ShowWholeLogLabel}"
+                      IsVisible="{Binding OffersShowAll}"
+                      Command="{Binding ShowWholeLogCommand}"
+                      AutomationProperties.Name="{Binding ShowWholeLogLabel}" />
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- Lines of the file that are not records, said once under the table. -->
-        <Grid Name="Notes" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasUnreadableNote}">
-          <ctl:KpIcon Classes="muted" Icon="info" Size="14" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1" Classes="size-13 secondary" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UnreadableNote}" />
+        <Grid Name="Notes" Classes="note-row" ColumnDefinitions="Auto,*" IsVisible="{Binding HasUnreadableNote}">
+          <ctl:KpIcon Classes="small muted" Icon="info" />
+          <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding UnreadableNote}" />
         </Grid>
-        </StackPanel>
 
       </StackPanel>
     </Grid>

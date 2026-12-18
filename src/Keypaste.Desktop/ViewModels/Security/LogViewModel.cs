@@ -128,8 +128,6 @@ internal sealed partial class LogViewModel : ObservableObject
         Refresh();
     }
 
-    public static string Subtitle => "Every agent request, run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
-
     private readonly LogChoice _allItems;
 
     /// <summary>Everyone's menu: whose records the log shows.</summary>
