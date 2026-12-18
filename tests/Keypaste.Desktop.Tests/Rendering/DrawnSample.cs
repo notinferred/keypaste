@@ -20,6 +20,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Scope">The search's scope pill, where the drawing shows one.</param>
 /// <param name="Filter">The search filter's rows by their labels, while it is open.</param>
 /// <param name="Sheet">The sheet open over the window.</param>
+/// <param name="Log">The activity log's rows, newest first.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -33,7 +34,8 @@ internal sealed record DrawnSample(
     bool SearchFocus = false,
     string? Scope = null,
     IReadOnlyList<string>? Filter = null,
-    DrawnSheet? Sheet = null)
+    DrawnSheet? Sheet = null,
+    IReadOnlyList<DrawnLogRow>? Log = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -58,6 +60,9 @@ internal sealed record DrawnSample(
 
 /// <summary>A sheet over the window: its title, its Name field and whether it is being typed in, and a saved search's conditions, each its rule and value as drawn.</summary>
 internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions, bool Typing = false);
+
+/// <summary>An activity log row: when, who and whether an agent, and what happened, its result after a " · ".</summary>
+internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);

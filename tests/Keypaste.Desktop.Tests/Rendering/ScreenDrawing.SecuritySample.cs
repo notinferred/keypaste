@@ -1,0 +1,196 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>
+/// The drawn states of Security: the seeder fills the vault the sidebar counts, writes the activity log's rows the sample lists as
+/// the records keypaste would have written for them, and opens the section the list marks: a finding, Shared links or the activity log.
+/// </summary>
+internal static partial class ScreenDrawing
+{
+    // What Security's drawings show beyond their samples, which the seeder can't give yet.
+    private static readonly Dictionary<string, string> _beyondSecuritySample = new(StringComparer.Ordinal)
+    {
+        ["A40-activity-log-checks--verified"] = "Check history's verdict comes from pressing it, which the sample doesn't record",
+        ["A40-activity-log-checks--edited"] = "a record changed outside keypaste isn't in the sample",
+        ["A40-activity-log-checks--edited-verdict"] = "a record changed outside keypaste isn't in the sample",
+        ["A40-activity-log-checks--filter-denied"] = "the filter chosen isn't in the sample, which draws its menus closed",
+        ["A40-activity-log-checks--filter-browser"] = "the filter chosen isn't in the sample, which draws its menus closed",
+        ["A40-activity-log-checks--filter-you"] = "the filter chosen isn't in the sample, which draws its menus closed",
+    };
+
+    // A drawn log row's sentence, and its result after the last " · ".
+    private static readonly Regex _logRow = new(@"^(?<what>.*?)(?: · (?<result>[^·]+))?$", RegexOptions.CultureInvariant);
+
+    /// <summary>Whether a state's list is Security's.</summary>
+    private static bool IsSecurity(DrawnSample? sample) => SelectedPlace(sample) == Keypaste.Desktop.Resources.Strings.Security;
+
+    /// <summary>Why the seeder can't show a Security state from its sample, or null when it can.</summary>
+    private static string? SecurityUnseeded(string id, DrawnSample sample)
+    {
+        if (_beyondSecuritySample.TryGetValue(id, out var beyond))
+        {
+            return beyond;
+        }
+
+        if (sample.List?.Kinds is { } scope)
+        {
+            return $"its findings span {scope}, a second vault the seeder doesn't open";
+        }
+
+        return sample.Menus is { Count: > 0 } ? "it draws an open menu, which the seeder doesn't open" : null;
+    }
+
+    private static void DrawSecuritySeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
+        Environment.SetEnvironmentVariable("HOME", directory);
+
+        try
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(directory, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
+            FillFromSample(path, sample);
+
+            // The drawing's times are its own clock's, so the log reads them in the same zone.
+            var clock = new ManualClock(_sampleNow) { Zone = TimeZoneInfo.Utc };
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+#pragma warning restore CA2000
+            var session = authority.Session;
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            WriteLog(directory, session.Identity!.Key, sample.Log ?? []);
+
+            string first;
+
+            using (var read = session.Read())
+            {
+                first = read.Vault!.ReadEntries()[0].Title;
+            }
+
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post);
+            // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents)?.Count) ?? 0, [], first);
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var window = new MainWindow { Width = width, Height = _height };
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            window.Show();
+
+            if (scaling != 1)
+            {
+                window.SetRenderScaling(scaling);
+            }
+
+            var chosen = sample.List?.Rows?.FirstOrDefault(row => row.Selected)?.Name;
+            shell.Current = Destinations.Of(
+                chosen == Keypaste.Desktop.Resources.Strings.ActivityLog ? DestinationKind.Log
+                : chosen == Keypaste.Desktop.Resources.Strings.SharedLinks ? DestinationKind.Sharing
+                : DestinationKind.Recommendations);
+            WindowInput.Drain();
+            ShowStrip(shell, sample);
+            Settle(Task.Delay(200));
+
+            Save(window, output, id);
+            check?.Invoke(window, id);
+            window.Close();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The records keypaste writes for each drawn row it records, oldest first: an agent's request for a value, used or refused, its browser's
+    /// fill and listing, and a run. The person's own unlocking, locking, deleting and importing aren't records keypaste keeps, so those rows
+    /// aren't written.
+    /// </summary>
+    private static void WriteLog(string home, string vault, IReadOnlyList<DrawnLogRow> rows)
+    {
+        foreach (var row in rows.Reverse())
+        {
+            if (LogRecord(row, vault) is not { } record)
+            {
+                continue;
+            }
+
+            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(LoggedAt(row.When)), out var log, out var error), error);
+
+            using (log)
+            {
+                Assert.True(log.TryAppend(record, out var failure), failure);
+            }
+        }
+    }
+
+    // The record behind a drawn row, by its sentence's form, or null for a row keypaste keeps no record of.
+    private static AuditRecord? LogRecord(DrawnLogRow row, string vault)
+    {
+        var parts = _logRow.Match(row.What);
+        var what = parts.Groups["what"].Value.Trim();
+        var result = parts.Groups["result"].Success ? parts.Groups["result"].Value.Trim() : string.Empty;
+        var client = Tool(row.Who) is { } tool ? new AuditClient(tool.Id, null, tool.Id) : new AuditClient(row.Who, null, row.Who);
+
+        AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method) => new()
+        {
+            Tool = "request_credential",
+            Client = client,
+            Args = AuditArgs.ForCredentialRequest(entry, field, "run the newsletter migration"),
+            Decision = decision,
+            Method = method,
+            Reason = "drawn",
+            Exposure = ["**"],
+            Vault = vault,
+        };
+
+        if (Regex.Match(what, @"^Used (?<field>\S+) from (?<item>\S+)$") is { Success: true } used)
+        {
+            return Asked(used.Groups["item"].Value, used.Groups["field"].Value, AuditDecision.Granted, result switch
+            {
+                "Always allowed" => AuditMethod.AlwaysAllowed,
+                "Allowed by rule" => AuditMethod.Automatic,
+                _ => AuditMethod.Prompt,
+            });
+        }
+
+        if (Regex.Match(what, @"^(?:Asked for|Was denied) (?<field>\S+)$") is { Success: true } asked)
+        {
+            return Asked(asked.Groups["field"].Value, "password", AuditDecision.Denied, result == "No answer" ? AuditMethod.TimedOut : AuditMethod.Prompt);
+        }
+
+        return null;
+    }
+
+    // When a drawn row's "Today 09:38", "Yesterday 16:20" or "10 Dec 18:30" was, on the design's clock.
+    private static DateTimeOffset LoggedAt(string when)
+    {
+        var words = when.Split(' ');
+        var clock = TimeSpan.ParseExact(words[^1], @"hh\:mm", CultureInfo.InvariantCulture);
+        var day = words[0] switch
+        {
+            "Today" => _sampleNow.Date,
+            "Yesterday" => _sampleNow.Date.AddDays(-1),
+            _ => DateTime.ParseExact($"{words[0]} {words[1]} {_sampleNow.Year}", "d MMM yyyy", CultureInfo.InvariantCulture),
+        };
+        return new DateTimeOffset(day + clock, TimeSpan.Zero);
+    }
+}

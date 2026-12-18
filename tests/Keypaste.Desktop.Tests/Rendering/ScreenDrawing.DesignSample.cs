@@ -105,6 +105,10 @@ internal static partial class ScreenDrawing
                     {
                         DrawAgentsSeeded(id, sample!, output, width, scaling, check);
                     }
+                    else if (IsSecurity(sample))
+                    {
+                        DrawSecuritySeeded(id, sample!, output, width, scaling, check);
+                    }
                     else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
@@ -130,6 +134,11 @@ internal static partial class ScreenDrawing
         if (IsAgents(sample))
         {
             return AgentsUnseeded(id, sample!);
+        }
+
+        if (IsSecurity(sample))
+        {
+            return SecurityUnseeded(id, sample!);
         }
 
         if (SectionOf(sample) is not null)
@@ -564,8 +573,8 @@ internal static partial class ScreenDrawing
     private static void FillFromSample(string path, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
-        // A sectioned place's list holds its sections and Agents' its AI tools, not items, and neither opens an item.
-        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) ? sample.List!.Rows! : [];
+        // A sectioned place's list holds its sections, Agents' its AI tools and Security's its findings, not items.
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) ? sample.List!.Rows! : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
