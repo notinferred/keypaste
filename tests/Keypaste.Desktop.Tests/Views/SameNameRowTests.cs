@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -13,14 +14,14 @@ namespace Keypaste.Desktop.Tests.Views;
 public sealed class SameNameRowTests
 {
     [Fact]
-    public Task Items_sharing_a_title_are_told_apart_by_their_second_line_alone() => HeadlessSession.On(() =>
+    public Task Items_sharing_a_title_are_told_apart_by_the_line_under_their_name_alone() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
 
         var mail = shell.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.Name == "RowSecondLine" && block.IsEffectivelyVisible && block.DataContext is EntryRow { Title: "Mail" })
+            .Where(block => block.Name == "RowTell" && block.IsEffectivelyVisible && block.DataContext is EntryRow { Title: "Mail" })
             .Select(line => line.Text);
 
         Assert.Equal(["alice@example.test", "bob@example.test"], mail.Order());
@@ -55,10 +56,19 @@ public sealed class SameNameRowTests
         RenderedShell.Drain();
 
         var github = shell.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.Name == "RowSecondLine" && block.IsEffectivelyVisible && block.DataContext is EntryRow { Title: "github.com" })
-            .Select(line => line.Text);
+            .Where(block => block.Name == "RowTell" && block.IsEffectivelyVisible && block.DataContext is EntryRow { Title: "github.com" })
+            .ToList();
 
-        Assert.Equal(["deploy@acme.test", "sam@northwind.test"], github.Order(StringComparer.Ordinal));
+        Assert.Equal(["deploy@acme.test", "sam@northwind.test"], github.Select(line => line.Text).Order(StringComparer.Ordinal));
+
+        // Each on a line of its own under its name, where the name starts (A11).
+        foreach (var tell in github)
+        {
+            var title = ((Visual)tell.Parent!).GetVisualChildren().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title"));
+            var under = tell.TranslatePoint(default, title)!.Value;
+            Assert.True(under.Y >= title.Bounds.Height - 0.5, $"{tell.Text} is {under.Y:F1} under its name's top, inside its {title.Bounds.Height:F1}");
+            Assert.Equal(0, under.X, 0.5);
+        }
         Assert.All(shell.Shell.EntriesInView!.Rows.Where(row => row.Title == "github.com"), row => Assert.False(row.SharesItsName));
     });
 

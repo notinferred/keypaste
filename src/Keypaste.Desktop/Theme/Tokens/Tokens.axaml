@@ -697,6 +697,10 @@
   <x:Double x:Key="KpKindsMenuHeight">36</x:Double>
   <Thickness x:Key="KpKindsMenuPadding">0,0,8,0</Thickness>
   <x:Double x:Key="KpItemRowColumnSpacing">10</x:Double>
+  <!-- A row on two lines (A11's same-named items): 6 over and under its words, its icon 1 down, its second line 1 under its name. -->
+  <Thickness x:Key="KpItemRowTwoMargin">0,6</Thickness>
+  <Thickness x:Key="KpItemRowTwoIconMargin">0,1,0,0</Thickness>
+  <Thickness x:Key="KpItemRowTellMargin">0,1,0,0</Thickness>
   <x:Double x:Key="KpRowMarksSpacing">6</x:Double>
   <Thickness x:Key="KpTrailBorderThickness">1</Thickness>
   <CornerRadius x:Key="KpTrailCornerRadius">4</CornerRadius>

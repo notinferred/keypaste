@@ -10,7 +10,8 @@
       StackPanel.list-head    the header and the kinds row, 18 in at the left and 16 at the right
       Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
       Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
-      Grid.item-row           a row's kind icon, name, second line and marks, 10 apart
+      Grid.item-row           a row's kind icon, name, a search's reason and marks, 10 apart; two, on two lines, what tells it from
+                              another item of its title under its name (A11)
   -->
 
   <Style Selector="Border.list-pane">
@@ -70,6 +71,21 @@
   <Style Selector="Grid.item-row">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
+  </Style>
+  <Style Selector="Grid.item-row > Panel, Grid.item-row > ctl|MatchText.row-title">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.item-row.two">
+    <Setter Property="Margin" Value="{DynamicResource KpItemRowTwoMargin}" />
+  </Style>
+  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two > ctl|MatchText.row-title">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Grid.item-row.two > Panel">
+    <Setter Property="Margin" Value="{DynamicResource KpItemRowTwoIconMargin}" />
+  </Style>
+  <Style Selector="Grid.item-row > ctl|MatchText.row-tell">
+    <Setter Property="Margin" Value="{DynamicResource KpItemRowTellMargin}" />
   </Style>
   <Style Selector="Grid.item-row ctl|KpIcon.row-kind">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

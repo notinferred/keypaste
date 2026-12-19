@@ -253,6 +253,15 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || SharedTitleTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
 
     /// <summary>
+    /// Whether the detail is what tells the row from another of its title, drawn on a line under its name (A11), rather than why a search found
+    /// it, drawn at the row's end (A13).
+    /// </summary>
+    internal bool TellsBelow => ShowsDetail && Why.Length == 0 && FolderReason.Length == 0 && (Fields & MatchedFields.Username) == 0;
+
+    /// <summary>Whether the detail is why a search found the row, at its end.</summary>
+    internal bool ShowsDetailAtEnd => ShowsDetail && !TellsBelow;
+
+    /// <summary>
     /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
     /// <c>.env.newsletter</c>, <c>github-deploy</c> or <c>STRIPE_KEY</c> do; a web address such as <c>dashboard.example.com</c> reads as words.
     /// </summary>
