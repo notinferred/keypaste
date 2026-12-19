@@ -14,8 +14,123 @@
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
           KeyboardNavigation.TabNavigation="Cycle">
-    <DockPanel>
-      <StackPanel DockPanel.Dock="Bottom">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SharedWithYou}" />
+
+          <!-- Before it opens: who sent it, what is happening, or why it did not open and whether a view was used, a pasted
+               link, how often and until when it opens, what opening tells the sender, and a passphrase. -->
+          <StackPanel IsVisible="{Binding ShowsStatus}">
+            <TextBlock x:Name="ReceiveSender" Classes="sheets-sub" Text="{Binding SenderText}"
+                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="ReceiveStatus" Classes="sheets-line" Classes.danger="{Binding IsError}"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
+            <!-- How often it opens, until when, and what opening tells the sender, said before a view is spent. -->
+            <Border x:Name="ReceiveOpensNote" Classes="statement warn sheets-warning" IsVisible="{Binding IsReady}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Icon="alert-triangle" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock x:Name="ReceiveOpensOnce" ctl:Announcer.Says="{Binding OpensWarning}" Text="{Binding OpensWarning}" />
+                  <TextBlock x:Name="ReceiveExpires" Classes="muted" Text="{Binding ExpiresText}"
+                             IsVisible="{Binding ExpiresText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock x:Name="ReceivePrivacy" Classes="muted" Text="{Binding PrivacyText}"
+                             IsVisible="{Binding PrivacyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Panel IsVisible="{Binding NeedsSignIn}">
+              <settings:AccountSignInView DataContext="{Binding SignIn}" />
+            </Panel>
+            <StackPanel IsVisible="{Binding AsksLink}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
+              <TextBox x:Name="ReceiveLink" Classes="fw-field mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding NeedsPassphrase}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Passphrase}" />
+              <ctl:MaskedInput x:Name="ReceivePassphrase"
+                               Classes="fw-field"
+                               Sink="{Binding Passphrase}"
+                               MaskedLength="{Binding Passphrase.MaskedLength}"
+                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
+          <StackPanel IsVisible="{Binding IsOpened}">
+            <TextBlock x:Name="ReceivedSender" Classes="sheets-sub" Text="{Binding SenderText}"
+                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="ReceivedViewsLeft" Classes="sheets-sub" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
+            <TextBlock x:Name="ReceivedTitle" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
+
+            <Border Classes="boxed sheets-spaced">
+              <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
+                    <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
+                    <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
+                      <ctl:CopyableValue x:Name="CopyReceived"
+                                         Masked="{Binding IsMasked}"
+                                         Command="{Binding CopyCommand}"
+                                         Subject="{Binding Label}"
+                                         CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                        <Panel>
+                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
+                          <ctl:RevealedValue x:Name="ReceivedSecret"
+                                             IsVisible="{Binding IsMasked}"
+                                             Source="{Binding}"
+                                             MaskedLength="{Binding MaskedLength}"
+                                             AutomationProperties.Name="{Binding Label}"
+                                             VerticalAlignment="Center" />
+                        </Panel>
+                      </ctl:CopyableValue>
+                    </ctl:FieldRow>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+
+            <!-- Where it goes: the vault where several are unlocked, then the new item's title or the item and field. -->
+            <StackPanel IsVisible="{Binding ChoosesPlace}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Vault}" />
+              <ComboBox x:Name="ReceiveVault" AutomationProperties.Name="{x:Static res:Strings.Vault}" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding !IsAddingToItem}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Title}" />
+              <TextBox x:Name="ReceivedItemTitle" Classes="fw-field" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding Title}" />
+              <Button x:Name="BeginAddToItem" Classes="ghost sm sheets-disclosure sheets-spaced"
+                      Content="{x:Static res:Strings.AddToAnItemsField}" Command="{Binding BeginAddToItemCommand}" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding IsAddingToItem}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.FieldToAdd}" />
+              <ComboBox x:Name="ReceiveField" AutomationProperties.Name="{x:Static res:Strings.FieldToAdd}" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Fields}" SelectedItem="{Binding TargetField}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.Item}" />
+              <AutoCompleteBox x:Name="ReceiveItem" AutomationProperties.Name="{x:Static res:Strings.Item}"
+                               FilterMode="ContainsOrdinal" ItemsSource="{Binding Items}" SelectedItem="{Binding TargetItem}" />
+              <TextBlock x:Name="ReceiveReplaces" Classes="fw-help" Text="{Binding ReplaceNote}"
+                         IsVisible="{Binding ReplaceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="ghost sm sheets-disclosure sheets-spaced" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddToItemCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Grid.Row="2">
         <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
@@ -77,120 +192,6 @@
           </StackPanel>
         </Grid>
       </StackPanel>
-
-      <ScrollViewer Classes="sheets-scroll">
-        <StackPanel>
-          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SharedWithYou}" />
-
-          <!-- Before it opens: who sent it, what is happening, or why it did not open and whether a view was used, a pasted
-               link, how often and until when it opens, what opening tells the sender, and a passphrase. -->
-          <StackPanel IsVisible="{Binding ShowsStatus}">
-            <TextBlock x:Name="ReceiveSender" Classes="sheets-sub" Text="{Binding SenderText}"
-                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock x:Name="ReceiveStatus" Classes="sheets-line" Classes.danger="{Binding IsError}"
-                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
-            <!-- How often it opens, until when, and what opening tells the sender, said before a view is spent. -->
-            <Border x:Name="ReceiveOpensNote" Classes="statement warn sheets-warning" IsVisible="{Binding IsReady}">
-              <Grid ColumnDefinitions="Auto,*">
-                <ctl:KpIcon Icon="alert-triangle" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock x:Name="ReceiveOpensOnce" ctl:Announcer.Says="{Binding OpensWarning}" Text="{Binding OpensWarning}" />
-                  <TextBlock x:Name="ReceiveExpires" Classes="muted" Text="{Binding ExpiresText}"
-                             IsVisible="{Binding ExpiresText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBlock x:Name="ReceivePrivacy" Classes="muted" Text="{Binding PrivacyText}"
-                             IsVisible="{Binding PrivacyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
-              </Grid>
-            </Border>
-            <Panel IsVisible="{Binding NeedsSignIn}">
-              <settings:AccountSignInView DataContext="{Binding SignIn}" />
-            </Panel>
-            <StackPanel IsVisible="{Binding AsksLink}">
-              <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.ShareLinkToOpen}" />
-              <TextBox x:Name="ReceiveLink" Classes="fw-field mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
-            </StackPanel>
-            <StackPanel IsVisible="{Binding NeedsPassphrase}">
-              <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.Passphrase}" />
-              <ctl:MaskedInput x:Name="ReceivePassphrase"
-                               Classes="fw-field"
-                               Sink="{Binding Passphrase}"
-                               MaskedLength="{Binding Passphrase.MaskedLength}"
-                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
-            </StackPanel>
-          </StackPanel>
-
-          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
-          <StackPanel IsVisible="{Binding IsOpened}">
-            <TextBlock x:Name="ReceivedSender" Classes="sheets-sub" Text="{Binding SenderText}"
-                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock x:Name="ReceivedViewsLeft" Classes="sheets-sub" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
-            <TextBlock x:Name="ReceivedTitle" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
-
-            <Border Classes="boxed sheets-spaced">
-              <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
-                    <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
-                    <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
-                      <ctl:CopyableValue x:Name="CopyReceived"
-                                         Masked="{Binding IsMasked}"
-                                         Command="{Binding CopyCommand}"
-                                         Subject="{Binding Label}"
-                                         CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
-                        <Panel>
-                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
-                          <ctl:RevealedValue x:Name="ReceivedSecret"
-                                             IsVisible="{Binding IsMasked}"
-                                             Source="{Binding}"
-                                             MaskedLength="{Binding MaskedLength}"
-                                             AutomationProperties.Name="{Binding Label}"
-                                             VerticalAlignment="Center" />
-                        </Panel>
-                      </ctl:CopyableValue>
-                    </ctl:FieldRow>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Border>
-
-            <!-- Where it goes: the vault where several are unlocked, then the new item's title or the item and field. -->
-            <StackPanel IsVisible="{Binding ChoosesPlace}">
-              <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.Vault}" />
-              <ComboBox x:Name="ReceiveVault" AutomationProperties.Name="{x:Static res:Strings.Vault}" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" />
-            </StackPanel>
-
-            <StackPanel IsVisible="{Binding !IsAddingToItem}">
-              <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.Title}" />
-              <TextBox x:Name="ReceivedItemTitle" Classes="fw-field" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding Title}" />
-              <Button x:Name="BeginAddToItem" Classes="ghost sm sheets-disclosure sheets-spaced"
-                      Content="{x:Static res:Strings.AddToAnItemsField}" Command="{Binding BeginAddToItemCommand}" />
-            </StackPanel>
-
-            <StackPanel IsVisible="{Binding IsAddingToItem}">
-              <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.FieldToAdd}" />
-              <ComboBox x:Name="ReceiveField" AutomationProperties.Name="{x:Static res:Strings.FieldToAdd}" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Fields}" SelectedItem="{Binding TargetField}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
-                    <TextBlock Text="{Binding Label}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.Item}" />
-              <AutoCompleteBox x:Name="ReceiveItem" AutomationProperties.Name="{x:Static res:Strings.Item}"
-                               FilterMode="ContainsOrdinal" ItemsSource="{Binding Items}" SelectedItem="{Binding TargetItem}" />
-              <TextBlock x:Name="ReceiveReplaces" Classes="fw-help" Text="{Binding ReplaceNote}"
-                         IsVisible="{Binding ReplaceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Button Classes="ghost sm sheets-disclosure sheets-spaced" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddToItemCommand}" />
-            </StackPanel>
-          </StackPanel>
-        </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
+    </Grid>
   </ctl:SheetBox>
 </UserControl>

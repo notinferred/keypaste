@@ -274,7 +274,7 @@ public sealed class SameNameItemsTests : IDisposable
         context.Entries.DeleteCommand.Press();
 
         Assert.Null(context.Entries.Error);
-        Assert.Equal($"Moved Mail ({username}) to Trash", context.Entries.Notice);
+        Assert.Equal($"Mail ({username}) moved to Trash", context.Entries.Notice);
         Assert.Equal(other, context.Entries.Rows.Single(row => row.GroupPath == "services" && row.Title == "Mail").Username);
         Assert.Equal(other + "-password", Saved(other).Password);
 

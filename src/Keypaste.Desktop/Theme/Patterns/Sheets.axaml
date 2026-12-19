@@ -36,6 +36,9 @@
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
+      StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.sheets-option-row a radio row
+                                        on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
+                                        monospace in muted at the end; Border.sheets-format Export's one format, on the selection fill
       Grid.sheets-foot                  the footer, 20 under the sheet's body
   -->
 
@@ -156,6 +159,9 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.sheets-file-name.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.sheets-file-sub">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
@@ -391,6 +397,46 @@
   </Style>
   <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out">
     <Setter Property="Margin" Value="{DynamicResource KpSheetsLeftOutMargin}" />
+  </Style>
+
+  <Style Selector="StackPanel.sheets-options">
+    <Setter Property="Spacing" Value="{DynamicResource KpSheetsOptionsGap}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSheetsSpacedMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-options > RadioButton">
+    <Setter Property="MinHeight" Value="{DynamicResource KpRadioRowHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetsOptionPad}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-options > RadioButton:checked">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="Grid.sheets-option">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSheetsFileGap}" />
+  </Style>
+  <Style Selector="Grid.sheets-option > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-option > TextBlock.extensions">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.sheets-format">
+    <Setter Property="Padding" Value="{DynamicResource KpSheetsFormatPad}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSheetsSpacedMargin}" />
+  </Style>
+  <Style Selector="Border.sheets-format > StackPanel > TextBlock.sheets-line">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Grid.sheets-code > TextBlock.sheets-file-name">
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Grid.sheet-foot.sheets-foot">

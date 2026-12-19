@@ -2,70 +2,53 @@
              xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Sheets.ImportSheetView"
              x:DataType="sheetsvm:ImportSheetViewModel">
 
-  <UserControl.Styles>
-    <!-- DESIGN 204's option rows: a radio, the kind in words, its files' extensions in mono at the right; the chosen row on sel. -->
-    <Style Selector="RadioButton.option-row">
-      <Setter Property="MinHeight" Value="{DynamicResource KpRadioRowHeight}" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    </Style>
-    <Style Selector="RadioButton.option-row:checked">
-      <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    </Style>
-  </UserControl.Styles>
-
   <!-- DESIGN 204: what kind of file, which file, the plaintext warning for an export, then Cancel and Continue into its dialog. -->
   <ctl:SheetBox Name="ImportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-    <StackPanel Spacing="14">
-      <StackPanel Spacing="4">
-        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" />
-        <TextBlock Classes="sheet-sub" Text="{Binding Sub}" TextWrapping="Wrap" />
-      </StackPanel>
+    <StackPanel>
+      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" />
+      <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
 
-      <StackPanel Spacing="2">
-        <RadioButton Name="ImportKeePass" Classes="option-row" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
+      <StackPanel Classes="sheets-options">
+        <RadioButton Name="ImportKeePass" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
                      AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Classes="size-13" Text="{x:Static res:Strings.KeePassFile}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Classes="size-12" FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.KdbxExtension}" VerticalAlignment="Center" />
+          <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
+            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
           </Grid>
         </RadioButton>
-        <RadioButton Name="ImportExport" Classes="option-row" GroupName="ImportKind" IsChecked="{Binding IsExport}"
+        <RadioButton Name="ImportExport" GroupName="ImportKind" IsChecked="{Binding IsExport}"
                      AutomationProperties.Name="{x:Static res:Strings.AnotherAppsExport}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Classes="size-13" Text="{x:Static res:Strings.AnotherAppsExport}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Classes="size-12" FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.ExportExtensions}" VerticalAlignment="Center" />
+          <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{x:Static res:Strings.AnotherAppsExport}" />
+            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.ExportExtensions}" />
           </Grid>
         </RadioButton>
       </StackPanel>
 
-      <StackPanel Spacing="6">
-        <TextBlock Classes="label" Text="{x:Static res:Strings.File}" />
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-          <TextBlock Name="ImportFile" FontFamily="{DynamicResource KpMono}" Classes="size-12" Text="{Binding FileShown}" ToolTip.Tip="{Binding FileShown}"
-                     Classes.muted="{Binding !HasFile}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ctl:MachineRuns.InText="True" />
-          <Button Grid.Column="1" Name="ChooseImportFile" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseCommand}" />
-        </Grid>
-      </StackPanel>
+      <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.File}" />
+      <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
+        <TextBlock Name="ImportFile" Classes="sheets-file-name" Text="{Binding FileShown}" ToolTip.Tip="{Binding FileShown}"
+                   Classes.muted="{Binding !HasFile}" ctl:MachineRuns.InText="True" />
+        <Button Grid.Column="1" Name="ChooseImportFile" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseCommand}" />
+      </Grid>
 
-      <Border Name="ImportPlaintextWarning" Classes="statement warn" IsVisible="{Binding WarnsPlaintext}">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-          <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
-          <TextBlock Grid.Column="1" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
+      <Border Name="ImportPlaintextWarning" Classes="statement warn sheets-warning" IsVisible="{Binding WarnsPlaintext}">
+        <Grid ColumnDefinitions="Auto,*">
+          <ctl:KpIcon Icon="alert-triangle" />
+          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
         </Grid>
       </Border>
 
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Name="CancelImportSheet" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-        <Button Name="ContinueImport" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" />
-      </StackPanel>
+      <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button Name="CancelImportSheet" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+          <Button Name="ContinueImport" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" />
+        </StackPanel>
+      </Grid>
     </StackPanel>
   </ctl:SheetBox>
 </UserControl>

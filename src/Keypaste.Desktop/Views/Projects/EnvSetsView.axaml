@@ -851,7 +851,6 @@
           </Grid>
         </Border>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
           <StackPanel Grid.Column="1">
             <Button Name="CancelDelete" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand, FallbackValue={x:Null}}" />
             <Button Name="ConfirmDelete" Classes="danger" Content="{Binding DeleteAction, FallbackValue={x:Null}}" Command="{Binding ConfirmDeleteCommand, FallbackValue={x:Null}}" />

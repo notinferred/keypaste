@@ -9,39 +9,16 @@
   <!-- Another app's export, over the shell on the modal backdrop as the KeePass database's import is: the file, where each item lands and what does
        not, the choice for names the vault already has, and after the import (A62) what it did and that the file is to be deleted. -->
   <ctl:SheetBox Classes="sheet" KeyboardNavigation.TabNavigation="Cycle">
-    <DockPanel>
-      <StackPanel DockPanel.Dock="Top">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel>
         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" IsVisible="{Binding !IsImported}" />
         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" IsVisible="{Binding IsImported}" />
         <TextBlock Classes="sheets-sub" Text="{Binding CameInto}" IsVisible="{Binding IsImported}" />
       </StackPanel>
 
-      <Grid DockPanel.Dock="Bottom" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
-        <StackPanel Grid.Column="1">
-          <Button x:Name="ExportCancel"
-                  Content="{x:Static res:Strings.Cancel}"
-                  IsVisible="{Binding !IsImported}"
-                  Command="{Binding CancelCommand}" />
-          <Button x:Name="ExportChooseAnother"
-                  Classes="primary"
-                  IsVisible="{Binding CanChooseAnother}"
-                  Content="{x:Static res:Strings.ChooseAnotherFile}"
-                  Command="{Binding ChooseAnotherCommand}" />
-          <Button x:Name="ExportConfirm"
-                  Classes="primary"
-                  IsVisible="{Binding IsPreviewing}"
-                  Content="{Binding ConfirmText}"
-                  Command="{Binding ConfirmCommand}" />
-          <Button x:Name="ExportDone"
-                  Classes="primary"
-                  IsVisible="{Binding IsImported}"
-                  Content="{x:Static res:Strings.Done}"
-                  Command="{Binding CancelCommand}" />
-        </StackPanel>
-      </Grid>
 
       <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
-      <ScrollViewer Classes="sheets-scroll">
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
         <StackPanel>
 
           <!-- The file, its card on a dashed hairline once imported, since it is to be deleted. -->
@@ -97,7 +74,7 @@
             </ToggleButton>
 
             <StackPanel IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
-              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.CopyIntoThisGroup}" />
+              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.CopyIntoThisGroup}" />
               <TextBox x:Name="ExportInto"
                        Classes="fw-field mono"
                        Text="{Binding Into}"
@@ -187,7 +164,31 @@
                      IsVisible="{Binding HasTrailingMessage}" />
         </StackPanel>
       </ScrollViewer>
-    </DockPanel>
+
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button x:Name="ExportCancel"
+                  Content="{x:Static res:Strings.Cancel}"
+                  IsVisible="{Binding !IsImported}"
+                  Command="{Binding CancelCommand}" />
+          <Button x:Name="ExportChooseAnother"
+                  Classes="primary"
+                  IsVisible="{Binding CanChooseAnother}"
+                  Content="{x:Static res:Strings.ChooseAnotherFile}"
+                  Command="{Binding ChooseAnotherCommand}" />
+          <Button x:Name="ExportConfirm"
+                  Classes="primary"
+                  IsVisible="{Binding IsPreviewing}"
+                  Content="{Binding ConfirmText}"
+                  Command="{Binding ConfirmCommand}" />
+          <Button x:Name="ExportDone"
+                  Classes="primary"
+                  IsVisible="{Binding IsImported}"
+                  Content="{x:Static res:Strings.Done}"
+                  Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
   </ctl:SheetBox>
 
 </UserControl>

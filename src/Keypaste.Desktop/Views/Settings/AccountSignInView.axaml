@@ -10,7 +10,7 @@
        the vault screens' fields. Its host draws the buttons. -->
   <StackPanel>
     <StackPanel IsVisible="{Binding IsAsking}">
-      <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.Email}" />
+      <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Email}" />
       <!-- Return sends the link wherever the sheet is, Settings › Account included. -->
       <TextBox x:Name="SignInEmail"
                Classes="fw-field"
@@ -32,7 +32,7 @@
       </StackPanel>
 
       <!-- Where the link opened on a computer without keypaste, its page shows a code to type here. -->
-      <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.SignInCode}" />
+      <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.SignInCode}" />
       <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
         <TextBox x:Name="SignInCode"
                  Classes="fw-field mono"

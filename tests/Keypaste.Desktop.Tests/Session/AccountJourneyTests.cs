@@ -89,7 +89,7 @@ public sealed class AccountJourneyTests : IDisposable
 
         Assert.True(Shows(window, "ShareSignIn"));
         Assert.False(Shows(window, "CreateLink"));
-        Assert.Contains("Share links need a free keypaste account", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
+        Assert.Contains("Share links need a free keypaste account.", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
 
         TypeInto(window, "SignInEmail", "new@acme.dev");
         Press(window, Named<Button>(window, "SendSignInLink"));

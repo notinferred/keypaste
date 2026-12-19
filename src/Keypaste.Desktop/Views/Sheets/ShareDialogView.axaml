@@ -16,8 +16,178 @@
           ctl:FormKeys.Draft="{Binding Draft}"
           KeyboardNavigation.TabNavigation="Cycle">
     <!-- The form scrolls under zoom; its footer and what it reports stay in reach. -->
-    <DockPanel>
-      <StackPanel DockPanel.Dock="Bottom">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+
+          <!-- Share and the item's name, in the monospace when it is a machine name, over the sheet's sub line. -->
+          <Grid Classes="sheets-title" ColumnDefinitions="Auto,*">
+            <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ShareSheetTitle}" />
+            <TextBlock Grid.Column="1"
+                       Name="ShareWhat"
+                       Classes="dialog-title sheets-title-name"
+                       ctl:MachineRuns.InText="True"
+                       Text="{Binding ItemTitle}"
+                       ToolTip.Tip="{Binding SelectedWhat}" />
+          </Grid>
+          <TextBlock Classes="sheets-sub" IsVisible="{Binding ShowsForm}" Text="{Binding Opens}" />
+
+          <!-- Signed out, what the account is for and the sign-in stand in place of the form; while the link is waited for, the sign-in says where it went. -->
+          <StackPanel Name="ShareSignIn" IsVisible="{Binding NeedsAccount}">
+            <StackPanel IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}">
+              <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.ShareNeedsAnAccount}" />
+              <TextBlock Classes="sheets-note sheets-account" Text="{x:Static res:Strings.ShareNeverSeesALink}" />
+            </StackPanel>
+            <settings:AccountSignInView DataContext="{Binding SignIn}" />
+          </StackPanel>
+
+          <!-- The link made, as a boxed table of the link and its passphrase, its terms, and why it is not shown again. -->
+          <StackPanel Name="ShareMade" IsVisible="{Binding IsMade}">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.LinkCreated}" />
+            <Border Classes="boxed">
+              <StackPanel>
+                <Border Classes="boxed-row">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Link}" />
+                    <SelectableTextBlock x:Name="SharedLink"
+                                         Grid.Column="1"
+                                         Classes="mono sheets-row-value"
+                                         AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
+                                         Text="{Binding Link}" />
+                    <Button x:Name="CopySharedLink"
+                            Grid.Column="2"
+                            Classes="sm"
+                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyLink}"
+                            Command="{Binding CopyLinkCommand}">
+                      <StackPanel Classes="icon-label">
+                        <ctl:KpIcon Classes="small" Icon="copy" />
+                        <TextBlock Text="{x:Static res:Strings.Copy}" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </Border>
+                <Border Classes="boxed-row next" IsVisible="{Binding HasMadePassphrase}">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Passphrase}" />
+                    <ctl:RevealedValue x:Name="SharedPassphrase"
+                                       Grid.Column="1"
+                                       Classes="sheets-row-value"
+                                       Source="{Binding ShownPassphrase}"
+                                       MaskedLength="{Binding MadePassphrase.MaskedLength}"
+                                       AutomationProperties.Name="{x:Static res:Strings.Passphrase}"
+                                       WrapsShownValue="True" />
+                    <ctl:RevealButton x:Name="RevealSharedPassphrase"
+                                      Grid.Column="2"
+                                      Classes="icon ghost sm"
+                                      Target="{Binding #SharedPassphrase}"
+                                      Subject="{x:Static res:Strings.ThePassphraseAsAnObject}" />
+                    <Button x:Name="CopySharedPassphrase"
+                            Grid.Column="3"
+                            Classes="sm"
+                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyPassphrase}"
+                            Command="{Binding CopyPassphraseCommand}">
+                      <StackPanel Classes="icon-label">
+                        <ctl:KpIcon Classes="small" Icon="copy" />
+                        <TextBlock Text="{x:Static res:Strings.Copy}" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="fw-help" IsVisible="{Binding HasMadePassphrase}" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
+            <TextBlock x:Name="SharedTerms" Classes="sheets-line" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
+            <TextBlock x:Name="SharedKeyNote" Classes="fw-help" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding ShowsForm}">
+            <!-- Which of the item's fields the link carries: all of them, the whole item, by default. -->
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatToShare}" />
+            <CheckBox x:Name="ShareWholeItem" Classes="sheets-choice" IsChecked="{Binding IsWholeItem}" Content="{x:Static res:Strings.WholeItem}" />
+            <ItemsControl x:Name="ShareFields" Classes="sheets-fields" ItemsSource="{Binding FieldChoices}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="securityvm:ShareFieldChoice">
+                  <!-- The name as words, since a field's underscores are no access keys. -->
+                  <CheckBox IsChecked="{Binding IsChecked}">
+                    <TextBlock Text="{Binding Label}" />
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="fw-help" Text="{x:Static res:Strings.OneTimeCodesAndAttachmentsStay}" />
+
+            <!-- Expires and Views as one boxed table, each row its choice. -->
+            <Border Classes="boxed sheets-spaced">
+              <StackPanel>
+                <Border Classes="boxed-row">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
+                    <ListBox x:Name="Expires" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Expires}"
+                             Classes="segmented sheets-choice"
+                             ItemsSource="{Binding TtlChoices}"
+                             SelectedItem="{Binding Ttl}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </Grid>
+                </Border>
+                <Border Classes="boxed-row next">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
+                    <ListBox x:Name="Views" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Views}"
+                             Classes="segmented sheets-choice"
+                             ItemsSource="{Binding ViewChoices}"
+                             SelectedItem="{Binding Views}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
+            <ToggleButton x:Name="AddRecipient"
+                          Classes="ghost sm sheets-disclosure sheets-spaced"
+                          AutomationProperties.Name="{x:Static res:Strings.Recipient}">
+              <StackPanel Classes="icon-label">
+                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#AddRecipient.IsChecked}" />
+                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #AddRecipient.IsChecked}" />
+                <TextBlock Text="{x:Static res:Strings.Recipient}" />
+              </StackPanel>
+            </ToggleButton>
+            <TextBox x:Name="Recipient" AutomationProperties.Name="{x:Static res:Strings.Recipient}"
+                     Classes="fw-field"
+                     IsVisible="{Binding #AddRecipient.IsChecked}"
+                     ToolTip.Tip="{x:Static res:Strings.ForYourListOnlyNeverSent}"
+                     Text="{Binding Recipient}"
+                     MaxLength="128" />
+
+            <CheckBox x:Name="RequirePassphrase"
+                      Classes="sheets-choice sheets-spaced"
+                      IsChecked="{Binding RequirePassphrase}"
+                      Content="{x:Static res:Strings.RequireAPassphraseSentSeparately}" />
+
+            <StackPanel IsVisible="{Binding RequirePassphrase}">
+              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.Passphrase}" />
+              <ctl:MaskedInput x:Name="SharePassphrase"
+                               Classes="fw-field"
+                               Sink="{Binding Passphrase}"
+                               MaskedLength="{Binding Passphrase.MaskedLength}"
+                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+              <!-- Said under the field, not in a tooltip, which lay over the field as it was typed in. -->
+              <TextBlock Classes="fw-help" Text="{x:Static res:Strings.SixGeneratedWordsShownWithTheLink}" />
+              <TextBlock Name="SharePassphraseNote" Classes="fw-help" Text="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}" />
+            </StackPanel>
+          </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Grid.Row="2">
         <!-- Why no link was made, above the footer; where trying again could help, the primary is Try again. -->
         <Border Classes="statement warn sheets-warning" IsVisible="{Binding IsUnavailable}">
           <Grid ColumnDefinitions="Auto,*">
@@ -96,175 +266,6 @@
           </StackPanel>
         </Grid>
       </StackPanel>
-
-      <ScrollViewer Classes="sheets-scroll">
-        <StackPanel>
-
-          <!-- Share and the item's name, in the monospace when it is a machine name, over the sheet's sub line. -->
-          <Grid Classes="sheets-title" ColumnDefinitions="Auto,*">
-            <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ShareSheetTitle}" />
-            <TextBlock Grid.Column="1"
-                       Name="ShareWhat"
-                       Classes="dialog-title sheets-title-name"
-                       ctl:MachineRuns.InText="True"
-                       Text="{Binding ItemTitle}"
-                       ToolTip.Tip="{Binding SelectedWhat}" />
-          </Grid>
-          <TextBlock Classes="sheets-sub" IsVisible="{Binding ShowsForm}" Text="{Binding Opens}" />
-
-          <!-- Signed out, what the account is for and the sign-in stand in place of the form; while the link is waited for, the sign-in says where it went. -->
-          <StackPanel Name="ShareSignIn" IsVisible="{Binding NeedsAccount}">
-            <StackPanel IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}">
-              <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.ShareNeedsAnAccount}" />
-              <TextBlock Classes="sheets-note sheets-account" Text="{x:Static res:Strings.ShareNeverSeesALink}" />
-            </StackPanel>
-            <settings:AccountSignInView DataContext="{Binding SignIn}" />
-          </StackPanel>
-
-          <!-- The link made, as a boxed table of the link and its passphrase, its terms, and why it is not shown again. -->
-          <StackPanel Name="ShareMade" IsVisible="{Binding IsMade}">
-            <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.LinkCreated}" />
-            <Border Classes="boxed">
-              <StackPanel>
-                <Border Classes="boxed-row">
-                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Link}" />
-                    <SelectableTextBlock x:Name="SharedLink"
-                                         Grid.Column="1"
-                                         Classes="mono sheets-row-value"
-                                         AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
-                                         Text="{Binding Link}" />
-                    <Button x:Name="CopySharedLink"
-                            Grid.Column="2"
-                            Classes="sm"
-                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
-                            AutomationProperties.Name="{x:Static res:Strings.CopyLink}"
-                            Command="{Binding CopyLinkCommand}">
-                      <StackPanel Classes="icon-label">
-                        <ctl:KpIcon Classes="small" Icon="copy" />
-                        <TextBlock Text="{x:Static res:Strings.Copy}" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-                </Border>
-                <Border Classes="boxed-row next" IsVisible="{Binding HasMadePassphrase}">
-                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Passphrase}" />
-                    <ctl:RevealedValue x:Name="SharedPassphrase"
-                                       Grid.Column="1"
-                                       Classes="sheets-row-value"
-                                       Source="{Binding ShownPassphrase}"
-                                       MaskedLength="{Binding MadePassphrase.MaskedLength}"
-                                       AutomationProperties.Name="{x:Static res:Strings.Passphrase}"
-                                       WrapsShownValue="True" />
-                    <ctl:RevealButton x:Name="RevealSharedPassphrase"
-                                      Grid.Column="2"
-                                      Classes="icon ghost sm"
-                                      Target="{Binding #SharedPassphrase}"
-                                      Subject="{x:Static res:Strings.ThePassphraseAsAnObject}" />
-                    <Button x:Name="CopySharedPassphrase"
-                            Grid.Column="3"
-                            Classes="sm"
-                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
-                            AutomationProperties.Name="{x:Static res:Strings.CopyPassphrase}"
-                            Command="{Binding CopyPassphraseCommand}">
-                      <StackPanel Classes="icon-label">
-                        <ctl:KpIcon Classes="small" Icon="copy" />
-                        <TextBlock Text="{x:Static res:Strings.Copy}" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-                </Border>
-              </StackPanel>
-            </Border>
-            <TextBlock Classes="fw-help" IsVisible="{Binding HasMadePassphrase}" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
-            <TextBlock x:Name="SharedTerms" Classes="sheets-line" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
-            <TextBlock x:Name="SharedKeyNote" Classes="fw-help" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
-          </StackPanel>
-
-          <StackPanel IsVisible="{Binding ShowsForm}">
-            <!-- Which of the item's fields the link carries: all of them, the whole item, by default. -->
-            <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.WhatToShare}" />
-            <CheckBox x:Name="ShareWholeItem" Classes="sheets-choice" IsChecked="{Binding IsWholeItem}" Content="{x:Static res:Strings.WholeItem}" />
-            <ItemsControl x:Name="ShareFields" Classes="sheets-fields" ItemsSource="{Binding FieldChoices}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="securityvm:ShareFieldChoice">
-                  <!-- The name as words, since a field's underscores are no access keys. -->
-                  <CheckBox IsChecked="{Binding IsChecked}">
-                    <TextBlock Text="{Binding Label}" />
-                  </CheckBox>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Classes="fw-help" Text="{x:Static res:Strings.OneTimeCodesAndAttachmentsStay}" />
-
-            <!-- Expires and Views as one boxed table, each row its choice. -->
-            <Border Classes="boxed sheets-spaced">
-              <StackPanel>
-                <Border Classes="boxed-row">
-                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
-                    <ListBox x:Name="Expires" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Expires}"
-                             Classes="segmented sheets-choice"
-                             ItemsSource="{Binding TtlChoices}"
-                             SelectedItem="{Binding Ttl}">
-                      <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
-                        </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
-                  </Grid>
-                </Border>
-                <Border Classes="boxed-row next">
-                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
-                    <ListBox x:Name="Views" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Views}"
-                             Classes="segmented sheets-choice"
-                             ItemsSource="{Binding ViewChoices}"
-                             SelectedItem="{Binding Views}" />
-                  </Grid>
-                </Border>
-              </StackPanel>
-            </Border>
-
-            <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
-            <ToggleButton x:Name="AddRecipient"
-                          Classes="ghost sm sheets-disclosure sheets-spaced"
-                          AutomationProperties.Name="{x:Static res:Strings.Recipient}">
-              <StackPanel Classes="icon-label">
-                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#AddRecipient.IsChecked}" />
-                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #AddRecipient.IsChecked}" />
-                <TextBlock Text="{x:Static res:Strings.Recipient}" />
-              </StackPanel>
-            </ToggleButton>
-            <TextBox x:Name="Recipient" AutomationProperties.Name="{x:Static res:Strings.Recipient}"
-                     Classes="fw-field"
-                     IsVisible="{Binding #AddRecipient.IsChecked}"
-                     ToolTip.Tip="{x:Static res:Strings.ForYourListOnlyNeverSent}"
-                     Text="{Binding Recipient}"
-                     MaxLength="128" />
-
-            <CheckBox x:Name="RequirePassphrase"
-                      Classes="sheets-choice sheets-spaced"
-                      IsChecked="{Binding RequirePassphrase}"
-                      Content="{x:Static res:Strings.RequireAPassphraseSentSeparately}" />
-
-            <StackPanel IsVisible="{Binding RequirePassphrase}">
-              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.Passphrase}" />
-              <ctl:MaskedInput x:Name="SharePassphrase"
-                               Classes="fw-field"
-                               Sink="{Binding Passphrase}"
-                               MaskedLength="{Binding Passphrase.MaskedLength}"
-                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
-              <!-- Said under the field, not in a tooltip, which lay over the field as it was typed in. -->
-              <TextBlock Classes="fw-help" Text="{x:Static res:Strings.SixGeneratedWordsShownWithTheLink}" />
-              <TextBlock Name="SharePassphraseNote" Classes="fw-help" Text="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}" />
-            </StackPanel>
-          </StackPanel>
-
-        </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
+    </Grid>
   </ctl:SheetBox>
 </UserControl>

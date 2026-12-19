@@ -9,47 +9,13 @@
   <!-- A KeePass database's import (A62), over the shell on the modal backdrop: the file as a card, then a choice of copying its items into the
        open vault or opening it as its own vault; a copy asks what unlocks the file, and shows where its groups land only where one cannot. -->
   <ctl:SheetBox Classes="sheet" KeyboardNavigation.TabNavigation="Cycle">
-    <DockPanel>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-      <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Text="{x:Static res:Strings.ImportAKeePassDatabase}" />
+      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAKeePassDatabase}" />
 
-      <Grid DockPanel.Dock="Bottom" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
-        <StackPanel Grid.Column="1">
-          <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-          <Button x:Name="ChooseAnother"
-                  Classes="primary"
-                  IsVisible="{Binding CanChooseAnother}"
-                  Content="{x:Static res:Strings.ChooseAnotherFile}"
-                  Command="{Binding ChooseAnotherCommand}" />
-          <Button x:Name="ChooseOpen"
-                  IsVisible="{Binding ShowsChoice}"
-                  Content="{x:Static res:Strings.OpenAsItsOwnVault}"
-                  Command="{Binding ChooseOpenCommand}" />
-          <Button x:Name="ChooseCopy"
-                  Classes="primary"
-                  IsVisible="{Binding ShowsChoice}"
-                  Content="{Binding CopyChoice}"
-                  Command="{Binding ChooseCopyCommand}" />
-          <Button Classes.busy="{Binding Busy}"
-                  Classes.primary="{Binding UnlockIsPrimary}"
-                  IsVisible="{Binding ShowsUnlockForm}"
-                  Command="{Binding UnlockCommand}"
-                  AutomationProperties.Name="{x:Static res:Strings.Unlock}">
-            <StackPanel Classes="face">
-              <ctl:Spinner IsVisible="{Binding Busy}" />
-              <TextBlock Text="{Binding UnlockText}" />
-            </StackPanel>
-          </Button>
-          <Button x:Name="ImportConfirm"
-                  Classes="primary"
-                  IsVisible="{Binding ShowsConfirm}"
-                  Content="{Binding ConfirmText}"
-                  Command="{Binding ConfirmCommand}" />
-        </StackPanel>
-      </Grid>
 
       <!-- A small screen scrolls what lies between the title and the answers, so Cancel and Import stay in view. -->
-      <ScrollViewer Classes="sheets-scroll">
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
         <StackPanel>
 
           <!-- The file: its name and, once unlocked, how many items it holds; its state at the end; its format is the tooltip. -->
@@ -82,7 +48,7 @@
 
           <!-- What opens the file, as the unlock screen asks it. The password, typed or pasted, goes to a buffer and is cleared once tried. -->
           <StackPanel IsVisible="{Binding ShowsUnlockForm}">
-            <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.PasswordForThisFile}" />
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.PasswordForThisFile}" />
             <ctl:MaskedInput x:Name="ImportPassword"
                              Classes="fw-field"
                              Classes.refused="{Binding HasMessage}"
@@ -128,7 +94,7 @@
 
             <!-- A key file chosen: its row, with Choose… to change it and × to stop using it. -->
             <StackPanel IsVisible="{Binding HasKeyfile}">
-              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.KeyFile}" />
+              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
               <Border Classes="fw-row" ToolTip.Tip="{Binding KeyfilePath}">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                   <ctl:KpIcon Classes="kind" Icon="file" />
@@ -144,7 +110,7 @@
 
             <!-- A YubiKey slot the file needs as well: its row, the other slot, and × to stop using it; while it waits, its touch. -->
             <StackPanel IsVisible="{Binding UsesHardwareKey}">
-              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.HardwareKey}" />
+              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.HardwareKey}" />
               <Border Classes="fw-row">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                   <ctl:KpIcon Classes="kind" Icon="usb" />
@@ -167,7 +133,7 @@
 
           <!-- Where each group of the file lands in the open vault, shown only while one of them can't. -->
           <StackPanel IsVisible="{Binding ShowsRows}">
-            <TextBlock Classes="fw-label sheets-lead" Text="{x:Static res:Strings.MapGroupsIntoThisVault}" />
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.MapGroupsIntoThisVault}" />
             <Border Classes="boxed">
               <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
@@ -213,7 +179,42 @@
         </StackPanel>
       </ScrollViewer>
 
-    </DockPanel>
+
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+          <Button x:Name="ChooseAnother"
+                  Classes="primary"
+                  IsVisible="{Binding CanChooseAnother}"
+                  Content="{x:Static res:Strings.ChooseAnotherFile}"
+                  Command="{Binding ChooseAnotherCommand}" />
+          <Button x:Name="ChooseOpen"
+                  IsVisible="{Binding ShowsChoice}"
+                  Content="{x:Static res:Strings.OpenAsItsOwnVault}"
+                  Command="{Binding ChooseOpenCommand}" />
+          <Button x:Name="ChooseCopy"
+                  Classes="primary"
+                  IsVisible="{Binding ShowsChoice}"
+                  Content="{Binding CopyChoice}"
+                  Command="{Binding ChooseCopyCommand}" />
+          <Button Classes.busy="{Binding Busy}"
+                  Classes.primary="{Binding UnlockIsPrimary}"
+                  IsVisible="{Binding ShowsUnlockForm}"
+                  Command="{Binding UnlockCommand}"
+                  AutomationProperties.Name="{x:Static res:Strings.Unlock}">
+            <StackPanel Classes="face">
+              <ctl:Spinner IsVisible="{Binding Busy}" />
+              <TextBlock Text="{Binding UnlockText}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ImportConfirm"
+                  Classes="primary"
+                  IsVisible="{Binding ShowsConfirm}"
+                  Content="{Binding ConfirmText}"
+                  Command="{Binding ConfirmCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
   </ctl:SheetBox>
 
 </UserControl>

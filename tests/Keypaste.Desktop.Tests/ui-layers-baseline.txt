@@ -2,14 +2,11 @@
 Agents/AgentActivityView.axaml ControlTheme 1
 ComputerRemovalForms.axaml Style 3
 Projects/EnvSetsView.axaml ControlTheme 1
-Sheets/ExportImportView.axaml Style 2
 Cards/FileSealWindow.axaml Style 7
-Sheets/ImportSheetView.axaml Style 2
 Items/NewItemSheet.axaml ControlTheme 3
 MigrationSummaryWindow.axaml Style 3
 Search/SearchBarView.axaml ControlTheme 1
 Security/LogView.axaml ControlTheme 1
-Sheets/ShareDialogView.axaml Style 2
 TermsWindow.axaml Style 2
 TrashView.axaml ControlTheme 1
 Cards/ValuePromptWindow.axaml Style 4
