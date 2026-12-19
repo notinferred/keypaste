@@ -49,7 +49,7 @@
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Link}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Link}" />
                     <SelectableTextBlock x:Name="SharedLink"
                                          Grid.Column="1"
                                          Classes="mono sheets-row-value"
@@ -70,7 +70,7 @@
                 </Border>
                 <Border Classes="boxed-row next" IsVisible="{Binding HasMadePassphrase}">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Passphrase}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Passphrase}" />
                     <ctl:RevealedValue x:Name="SharedPassphrase"
                                        Grid.Column="1"
                                        Classes="sheets-row-value"
@@ -134,7 +134,7 @@
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Expires}" />
                     <ComboBox x:Name="Expires" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Expires}"
                               ItemsSource="{Binding TtlChoices}" SelectedItem="{Binding Ttl}">
                       <ComboBox.ItemTemplate>
@@ -147,7 +147,7 @@
                 </Border>
                 <Border Classes="boxed-row next">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Views}" />
                     <ComboBox x:Name="Views" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Views}"
                               ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding Views}" />
                   </Grid>

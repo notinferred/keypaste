@@ -72,6 +72,7 @@
   </Style>
   <Style Selector="Grid.sheets-row > TextBlock.sheets-row-label">
     <Setter Property="Width" Value="{DynamicResource KpSheetsRowLabelWidth}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Grid.sheets-row > SelectableTextBlock.sheets-row-value">
