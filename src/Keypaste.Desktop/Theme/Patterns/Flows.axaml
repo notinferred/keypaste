@@ -159,6 +159,10 @@
   <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Border#Frame">
     <Setter Property="Opacity" Value="{DynamicResource KpOpacityRest}" />
   </Style>
+  <!-- Its eye too stays as at rest, though the field it reveals takes nothing while it waits. -->
+  <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Button#PART_Eye /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <!-- A choice in the editing look, as the restore's Backups: its value where a field's starts, a 14 px chevron in dim at the field's end,
        a hairline under it and edit-line while it has the keyboard or its list is open. -->
   <Style Selector="ComboBox.fw-select">

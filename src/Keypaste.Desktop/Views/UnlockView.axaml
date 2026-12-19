@@ -48,9 +48,9 @@
             </Button.Flyout>
           </Button>
           <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
-          <Button Name="CreateAVaultFoot" Classes="link accent" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
+          <Button Name="CreateAVaultFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
           <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
-          <Button Name="RestoreBackupFoot" Classes="link accent" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+          <Button Name="RestoreBackupFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
           <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
           <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
           <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />

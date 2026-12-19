@@ -134,7 +134,7 @@
               <ctl:KpIcon Classes="kind" Icon="file" />
               <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding KeyfileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               <TextBlock Grid.Column="2" Classes="where" Text="{Binding KeyfileFolder}" TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="3" Classes="icon ghost sm" Command="{Binding ClearKeyfileCommand}" ToolTip.Tip="{x:Static res:Strings.UnlockWithoutAKeyFile}" AutomationProperties.Name="{x:Static res:Strings.UnlockWithoutAKeyFile}">
+              <Button Grid.Column="3" Classes="icon ghost sm" Classes.busy="{Binding Busy}" Command="{Binding ClearKeyfileCommand}" ToolTip.Tip="{x:Static res:Strings.UnlockWithoutAKeyFile}" AutomationProperties.Name="{x:Static res:Strings.UnlockWithoutAKeyFile}">
                 <ctl:KpIcon Icon="x" />
               </Button>
             </Grid>
@@ -323,7 +323,7 @@
         </Grid>
       </Border>
       <StackPanel Classes="fw-actions">
-        <Button Name="NotNow" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
+        <Button Name="NotNow" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
         <Button Name="UpgradeNow" Classes="primary" Classes.busy="{Binding Busy}" Command="{Binding UpgradeNowCommand}" AutomationProperties.Name="{x:Static res:Strings.UpgradeNow}">
           <StackPanel Classes="face">
             <ctl:Spinner IsVisible="{Binding Busy}" />

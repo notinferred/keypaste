@@ -1,10 +1,14 @@
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -64,6 +68,48 @@ public sealed class UnlockFormTests
         Assert.Equal(64, Top(unlock, window) - Bottom(password, window));
         Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
+
+    /// <summary>
+    /// A wait is not a refusal: while a YubiKey waits for its touch, Create a vault and Restore a backup at the foot take no press but keep
+    /// their accent at rest, as 112 draws them, rather than going dim as a refused link does.
+    /// </summary>
+    [Fact]
+    public Task While_an_unlock_waits_the_foots_links_take_no_press_and_keep_their_look_at_rest() => HeadlessSession.On(async () =>
+    {
+        using var home = new TempHome();
+        var secret = Convert.FromHexString("3c1d5e7f90a2b4c6d8e0f1325476980badcfe102");
+        var path = Path.Combine(home.Path, "keyed.kdbx");
+
+        using (var key = new HardwareKey(new SoftwareYubiKey(secret), 2))
+        using (var created = ClaimedVault.CreateWith(path, TempVault.Password, null, key))
+        {
+            created.Save();
+        }
+
+        var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(path)).FullName;
+        File.Copy(path, Path.Combine(backups, "keyed.20261216T194700Z.kdbx"));
+        Core.Recent.RecentVaults.Save(Core.Home.KeypasteHome.RecentPath(home.Path), [new Core.Recent.RecentVault(path, AppClock.Start, HardwareKeySlot: 2)]);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path, hardwareKeys: new SoftwareYubiKey(secret) { NeverTouched = true });
+        using var model = new UnlockViewModel(session, home.Path, new FakeVaultFilePicker(), () => { }, UiThread.Post);
+        Assert.True(model.UsesHardwareKey);
+        var window = Show(model);
+        var links = new[] { Named<Button>(window, "CreateAVaultFoot"), Named<Button>(window, "RestoreBackupFoot") };
+        Assert.All(links, link => Assert.True(link.IsEffectivelyVisible, link.Name));
+        var atRest = links.Select(Ink).ToList();
+
+        model.Type('a');
+        var unlocking = model.UnlockAsync();
+        Eventually.Holds(() => { WindowInput.Drain(); return model.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
+
+        Assert.All(links, link => Assert.False(link.IsEffectivelyEnabled, $"{link.Name} took a press while the unlock waited"));
+        Assert.Equal(atRest, links.Select(Ink));
+
+        model.CancelTouchCommand.Press();
+        await unlocking;
+    });
+
+    private static Color? Ink(Button button) =>
+        (button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter").Foreground as ISolidColorBrush)?.Color;
 
     /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, as A04 draws it; a sound copy can.</summary>
     [Fact]
