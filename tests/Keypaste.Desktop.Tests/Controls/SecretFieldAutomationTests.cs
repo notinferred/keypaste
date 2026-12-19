@@ -516,6 +516,7 @@ public sealed class SecretFieldAutomationTests
         internal void BeginAdd()
         {
             Project.Paste.Forget();
+            Project.Paste.FocusCommand.Execute(null);
             Drain();
         }
 

@@ -27,6 +27,9 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// </remarks>
 internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 {
+    private bool _addRowOpen;
+    private RelayCommand? _closeAddRow;
+
     private readonly AppVaultSession _session;
     private readonly ClipboardCountdown _clipboard;
     private readonly string _project;
@@ -138,6 +141,16 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     /// <summary>Asks the Value for the keyboard; the view focuses it each time this changes.</summary>
     [ObservableProperty]
     internal partial int ValueFocusRequests { get; private set; }
+
+    /// <summary>Whether the add row shows: opened by Add a variable, a missing name's value or a paste into it, and while it holds a draft.</summary>
+    internal bool ShowsAddRow => _addRowOpen || HasDraft;
+
+    /// <summary>Escape in the add row: forgets what it holds, as Cancel does, and folds it back to Add a variable.</summary>
+    internal RelayCommand CloseAddRowCommand => _closeAddRow ??= new RelayCommand(() =>
+    {
+        Forget();
+        ShowAddRow(false);
+    });
 
     /// <summary>What became of the last paste when nothing came of it, or where it went; empty otherwise.</summary>
     [ObservableProperty]
@@ -711,9 +724,23 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         return DisplayTextSanitizer.Sanitize(string.Join(" ", notes), 2048).Text;
     }
 
+    partial void OnFocusRequestsChanged(int value) => ShowAddRow(true);
+
+    partial void OnValueFocusRequestsChanged(int value) => ShowAddRow(true);
+
+    private void ShowAddRow(bool open)
+    {
+        if (_addRowOpen != open)
+        {
+            _addRowOpen = open;
+            OnPropertyChanged(nameof(ShowsAddRow));
+        }
+    }
+
     private void DraftChanged()
     {
         OnPropertyChanged(nameof(HasDraft));
+        OnPropertyChanged(nameof(ShowsAddRow));
         OnPropertyChanged(nameof(CanSaveNew));
         SaveNewCommand?.NotifyCanExecuteChanged();
         CancelNewCommand?.NotifyCanExecuteChanged();

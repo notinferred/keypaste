@@ -554,6 +554,10 @@ public sealed class EnvPasteTests : IDisposable
     {
         using var shell = new RenderedShell("keypaste-paste-row-");
         var project = shell.OpenProject();
+        // Add a variable opens the add row in place of itself.
+        WindowInput.Press(shell.Window, () => shell.Named<Avalonia.Controls.Button>("AddVariable"));
+        WindowInput.Release(shell.Window, shell.Named<Avalonia.Controls.Button>("AddVariable"));
+        RenderedShell.Drain();
         var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
         var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
 

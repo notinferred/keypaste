@@ -2,7 +2,6 @@
 Agents/AgentActivityView.axaml ControlTheme 1
 ComputerRemovalForms.axaml Style 3
 Projects/EnvSetsView.axaml ControlTheme 1
-Projects/EnvSetsView.axaml Style 9
 ExportImportView.axaml Style 2
 Cards/FileSealWindow.axaml Style 7
 ImportSheetView.axaml Style 2

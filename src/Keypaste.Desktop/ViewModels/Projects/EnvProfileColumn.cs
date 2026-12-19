@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -11,6 +12,12 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
 {
     /// <summary>The name as the segment draws it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
+
+    /// <summary>The row's icon: a lock for a protected stage, braces for any other.</summary>
+    internal string Icon => IsProtected ? "lock" : "braces";
+
+    /// <summary>The word at the row's end, protected, or none.</summary>
+    internal string State => IsProtected ? Strings.ProtectedWord : string.Empty;
 
     /// <summary>How many variables another stage holds have no value here, which the segment shows as a count.</summary>
     internal int MissingCount { get; init; }
@@ -43,6 +50,9 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
         (false, true) => $"{DisplayName} lacks {Missing} another stage has.",
         _ => $"Show {DisplayName}'s variables",
     };
+
+    /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
+    public override string ToString() => Spoken;
 
     private string Missing => MissingCount == 1 ? "a value" : Invariant($"{MissingCount} values");
 }

@@ -63,6 +63,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A22-hardware-key-save.html",
         "app-additions-2026-12-17/screens/A21-drop-targets.html",
         "app-additions-2026-12-17/screens/A20-notices-after-event.html",
+        "app-additions-2026-12-17/screens/A75-field-note-open.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -129,6 +130,10 @@ internal static partial class ScreenDrawing
                     {
                         DrawSecuritySeeded(id, sample!, output, width, scaling, check);
                     }
+                    else if (IsProjects(sample))
+                    {
+                        DrawProjectsSeeded(id, sample!, output, width, scaling, check);
+                    }
                     else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
@@ -168,6 +173,11 @@ internal static partial class ScreenDrawing
         if (IsSecurity(sample))
         {
             return SecurityUnseeded(id, sample!);
+        }
+
+        if (IsProjects(sample))
+        {
+            return ProjectsUnseeded(id, sample!);
         }
 
         if (SectionOf(sample) is not null)
@@ -957,9 +967,9 @@ internal static partial class ScreenDrawing
     private static void FillFromSample(string path, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
-        // A sectioned place's list holds its sections, Agents' its AI tools and Security's its findings, not items.
+        // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
         // A new item's row stands for the item being made, which the vault doesn't hold yet.
-        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) && !IsProjects(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();

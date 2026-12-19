@@ -287,25 +287,29 @@ public sealed class ContextMenuTests
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
     });
 
+    /// <summary>
+    /// The project open in Projects is renamed and deleted from its stage's ⋯ menu, which holds what the projects list's row menu held, since
+    /// the list shows the project's stages while it is open.
+    /// </summary>
     [Fact]
-    public Task An_environments_row_menu_renames_and_deletes_it() => HeadlessSession.On(() =>
+    public Task The_open_projects_menu_renames_and_deletes_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-context-project-");
         shell.Shell.ShowEnvironments();
         RenderedShell.Drain();
-        var list = shell.Named<ListBox>("EnvironmentRows");
         var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
-        var billing = screen.Rows.Single(row => row.Name == "billing");
+        Assert.Equal("billing", screen.OpenProject!.Name);
 
-        var menu = RightClick(shell.Window, Container(list, billing));
+        var (menu, _) = shell.OpenMenu("ProjectMore");
         Assert.Equal(
-            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Rename project…", "Delete project…"],
-            Headers(menu));
+            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Copy references", "Copy run command", "Import .env…", "Import from folder…", "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
+            menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
         Choose(menu, "Rename project…");
-        Assert.True(screen.OpenProject!.IsRenaming);
+        Assert.True(screen.OpenProject.IsRenaming);
         screen.OpenProject.CancelRenameCommand.Execute(null);
 
-        Choose(FromTheKeyboard(shell.Window, Container(list, billing), PhysicalKey.ContextMenu, RawInputModifiers.None), "Delete project…");
+        var (again, _) = shell.OpenMenu("ProjectMore");
+        Choose(again, "Delete project…");
         Assert.True(screen.OpenProject.IsConfirmingDelete);
         Assert.Contains("1 item moves to Trash: env/billing/variables.", screen.OpenProject.DeleteLines);
     });

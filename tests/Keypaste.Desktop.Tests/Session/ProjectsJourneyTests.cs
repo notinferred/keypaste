@@ -107,8 +107,7 @@ public sealed class ProjectsJourneyTests
                 DrawnFrame.Capture(main);
 
                 // Both projects under the vault's Environments, each value's entry, the entry two stages share and the ignored tag.
-                PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
-                PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
+                PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
                 var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
                 var names = AutomationNames(main);
                 Assert.Contains("web", names);
@@ -167,6 +166,7 @@ public sealed class ProjectsJourneyTests
 
                 // A variable typed in the add row lands on its own item at once, no item asked for: the name in capitals as it is
                 // typed, = moving to the Value; a name core refuses says why under the row on Save and writes nothing.
+                Press(main, Named<Button>(main, "AddVariable"));
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "url=" + _typed);
                 Assert.Equal("URL", project.Paste.NewName);
@@ -175,6 +175,7 @@ public sealed class ProjectsJourneyTests
                 Assert.NotNull(project.Paste.NewProblem);
                 Key(main, PhysicalKey.Escape, RawInputModifiers.None);
                 Assert.False(project.Paste.HasDraft);
+                Press(main, Named<Button>(main, "AddVariable"));
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "new key=" + _typed);
                 Assert.DoesNotContain(_typed, AutomationNames(main));

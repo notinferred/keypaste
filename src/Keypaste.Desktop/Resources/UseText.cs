@@ -532,6 +532,15 @@ internal static class UseText
     /// <summary>"Missing in prod", under a variable some stages lack.</summary>
     internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Sentence(stages));
 
+    /// <summary>The line under a protected stage's name: "keypaste-services · protected".</summary>
+    internal static string ProtectedStageOf(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ValueProtected, project);
+
+    /// <summary>The stage's menu's way to tag an item into it: "Add an item to dev…".</summary>
+    internal static string AddAnItemTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.AddAnItemToValue, stage);
+
+    /// <summary>Beside Not set, the stages that hold the variable: "set in prod", "set in staging and prod".</summary>
+    internal static string SetIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SetInValue, Sentence(stages));
+
     /// <summary>"Same as staging", where a value repeats other stages'.</summary>
     internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Sentence(stages));
 

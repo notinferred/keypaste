@@ -179,12 +179,12 @@ public sealed class EnvCopyTests : IDisposable
         Assert.False(project.Copy.CopyReferencesCommand.CanExecute(null));
     }
 
-    /// <summary>Copy ▾ opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
+    /// <summary>The stage's ⋯ menu, which holds the copies other than Copy as .env, opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
     [Theory]
     [InlineData(1280, 100)]
     [InlineData(720, 100)]
     [InlineData(1280, 200)]
-    public Task The_Copy_menu_opens_under_its_button(double width, int percent) => HeadlessSession.On(() =>
+    public Task The_stage_menu_opens_under_its_button(double width, int percent) => HeadlessSession.On(() =>
     {
         Keypaste.Desktop.Views.InterfaceZoom.Set(percent);
 
@@ -194,10 +194,10 @@ public sealed class EnvCopyTests : IDisposable
             shell.OpenProject();
             shell.Window.Width = width * Keypaste.Desktop.Views.InterfaceZoom.Factor;
             Rendering.RenderedShell.Drain();
-            var button = shell.Named<Avalonia.Controls.Button>("CopyMenu");
+            var button = shell.Named<Avalonia.Controls.Button>("ProjectMore");
             var zoom = Keypaste.Desktop.Views.InterfaceZoom.Factor;
 
-            var (menu, _) = shell.OpenMenu("CopyMenu");
+            var (menu, _) = shell.OpenMenu("ProjectMore");
             var drawn = Rendering.Menus.Presenter(menu);
             var buttonCorner = button.PointToScreen(new Point(button.Bounds.Width, button.Bounds.Height));
             var menuTopLeft = drawn.PointToScreen(default);

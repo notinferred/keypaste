@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
 
-/// <summary>The drawn list of environments chooses the one Environments opened, and the sidebar keeps its Environments row.</summary>
+/// <summary>Projects heads its list with the project it opened and chooses its stage in view, and the sidebar keeps its Projects row.</summary>
 [Trait("Level", "UI")]
 public sealed class OpenProjectRowTests
 {
@@ -42,8 +42,11 @@ public sealed class OpenProjectRowTests
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
         WindowInput.Drain();
 
+        // The open project heads the list, its stages under it with the one in view chosen.
+        Assert.Equal("acme-api", window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "ProjectTitle").Text);
+        var stages = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "StageRows");
+        Assert.Equal("dev", Assert.IsType<EnvProfileColumn>(stages.SelectedItem).Name);
         var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
-        Assert.Equal("acme-api", Assert.IsType<EnvListRow>(list.SelectedItem).Name);
         Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
         var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");
         Assert.Equal(shell.Place(ItemPlace.Environments), nav.SelectedItem);

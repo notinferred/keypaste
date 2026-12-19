@@ -192,16 +192,16 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(frame, style);
     });
 
-    /// <summary>Another stage's segment chooses that stage, and reveals nothing.</summary>
+    /// <summary>Another stage's row in the list chooses that stage, and reveals nothing.</summary>
     [Fact]
-    public Task A_click_on_another_stages_segment_selects_it_and_reveals_nothing() => HeadlessSession.On(() =>
+    public Task A_click_on_another_stages_row_selects_it_and_reveals_nothing() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "staging", "STRIPE_KEY", "SENTINEL-STAGING-VALUE-c41d"));
         var project = shell.OpenProject();
         project.SelectedProfile = "dev";
         RenderedShell.Drain();
-        var other = shell.Window.GetVisualDescendants().OfType<ChoiceSegment>()
-            .Single(segment => segment.DataContext is EnvProfileColumn { Name: "staging" });
+        var other = shell.Window.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(row => row.DataContext is EnvProfileColumn { Name: "staging" });
 
         shell.Tap(other);
 
