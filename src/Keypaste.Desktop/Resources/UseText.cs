@@ -20,7 +20,6 @@ internal static class UseText
         return use.State == EntryUseState.InUse ? Strings.TimeInUse : use.LastUsed is { } at ? Ago(at, now) : Strings.TimeNever;
     }
 
-    /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
     internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
 
@@ -75,6 +74,7 @@ internal static class UseText
 
     internal static string YubiKeySlot(int slot) => string.Format(CultureInfo.CurrentCulture, Strings.YubiKeySlotValue, slot);
 
+    /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
 
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>

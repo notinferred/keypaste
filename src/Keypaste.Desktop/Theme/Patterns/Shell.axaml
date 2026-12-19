@@ -181,6 +181,9 @@
   <Style Selector="StackPanel.toast-body > TextBlock, StackPanel.toast-actions > TextBlock.wraps">
     <Setter Property="MaxWidth" Value="{DynamicResource KpWrapsMaxWidth}" />
   </Style>
+  <Style Selector="Grid.toast-row.notice > StackPanel.toast-body > TextBlock">
+    <Setter Property="MaxWidth" Value="{DynamicResource KpNoticeTextWidth}" />
+  </Style>
   <Style Selector="StackPanel.toast-links">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpToastLinksSpacing}" />

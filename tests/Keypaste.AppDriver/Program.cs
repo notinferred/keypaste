@@ -385,11 +385,15 @@ internal sealed class Driver(string home)
     internal Task<int> NewItemAsync(string vault, string template, string title, string[] options) =>
         WithEntriesAsync(vault, entries =>
         {
-            Press(entries.ChooseTemplateCommand, "New");
-            var form = entries.NewItem!;
-            var tile = form.Templates.SingleOrDefault(choice => string.Equals(choice.Template.ToString(), template, StringComparison.OrdinalIgnoreCase))
+            var kind = TemplateChoice.All.SingleOrDefault(choice => string.Equals(choice.Template.ToString(), template, StringComparison.OrdinalIgnoreCase))
                 ?? throw new DriverException($"there is no template '{template}'");
-            form.ChooseTemplateCommand.Execute(tile.Template);
+            if (!entries.BeginAddOfKindCommand.CanExecute(kind.Template))
+            {
+                throw new DriverException("the New button is disabled");
+            }
+
+            entries.BeginAddOfKindCommand.Execute(kind.Template);
+            var form = entries.NewItem!;
             form.Title = title;
 
             for (var i = 0; i + 1 < options.Length; i += 2)

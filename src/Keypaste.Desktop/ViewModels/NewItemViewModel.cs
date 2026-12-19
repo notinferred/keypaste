@@ -46,13 +46,13 @@ internal sealed record PresetField(
     internal static PresetField Held(string name, bool isProtected) => new(name, isProtected, StartsInForm: false, OnlyWhenHeld: true);
 }
 
-/// <summary>One template as New item's grid, the list's "+" and the menus show it, with the fields it presets.</summary>
+/// <summary>One template as New's menu, File › New item by kind and the item's icon show it, with the fields it presets.</summary>
 internal sealed record TemplateChoice(ItemTemplate Template, string Label, string Icon)
 {
     // A project's variable is an ordinary item tagged into it, so the Project kind only lays out the items made before that, and is never offered.
     private static readonly TemplateChoice _project = new(ItemTemplate.Project, "Project", "braces");
 
-    /// <summary>Every template New item offers, in the grid's order.</summary>
+    /// <summary>Every template New item offers, in New's order (final 310): the common kinds, then the rest.</summary>
     internal static IReadOnlyList<TemplateChoice> All { get; } =
     [
         new(ItemTemplate.Login, "Login", "globe"),
@@ -68,7 +68,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         new(ItemTemplate.Blank, "Blank item", "plus"),
     ];
 
-    /// <summary>The common kinds, as New's menu lists them (final 310): Login, Password, Note, Database and Card; the grid puts them in its first row.</summary>
+    /// <summary>The common kinds, as New's menu lists them (final 310): Login, Password, Note, Database and Card.</summary>
     internal static IReadOnlyList<TemplateChoice> Common { get; } = [.. All.Take(5)];
 
     /// <summary>The templates that keep a kind, which an item's Change kind offers.</summary>
@@ -516,7 +516,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 }
 
 /// <summary>
-/// New item: first the grid of templates, then the chosen template's form, its preset fields and any other, saved in any open
+/// New item: the chosen template's form, its preset fields and any other, saved in any open
 /// vault, in the folder the list showed or at the vault's top level, and created in one change with no history item.
 /// </summary>
 /// <remarks>
@@ -578,8 +578,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     /// <param name="places">The open vaults it can be saved in, the one in view first, where it starts.</param>
     /// <param name="clipboard">What the masked fields paste from.</param>
-    /// <param name="template">The template whose form opens, or null to choose one from the grid first.</param>
-    internal NewItemViewModel(IReadOnlyList<SaveInChoice> places, ClipboardCountdown clipboard, ItemTemplate? template = null)
+    /// <param name="template">The template whose form opens.</param>
+    internal NewItemViewModel(IReadOnlyList<SaveInChoice> places, ClipboardCountdown clipboard, ItemTemplate template)
     {
         ArgumentNullException.ThrowIfNull(places);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -603,7 +603,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
         AddFieldCommand = new RelayCommand<NewItemField>(AddField);
         RemoveFieldCommand = new RelayCommand<NewItemField>(RemoveField);
-        ChooseTemplateCommand = new RelayCommand<ItemTemplate>(ChooseTemplate, _ => IsChoosingTemplate);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
         // A password Generate filled stops being regenerated once the person types or pastes over it.
@@ -617,10 +616,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             }
         };
 
-        if (template is { } chosen)
-        {
-            ChooseTemplate(chosen);
-        }
+        ChooseTemplate(template);
     }
 
     /// <summary>Whether the one-time code's row takes its setup key: once Add setup key… is pressed, or while it holds one.</summary>
@@ -677,19 +673,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UsernameFilter));
     }
 
-    /// <summary>Whether the grid of templates shows, before a template's form.</summary>
-    internal bool IsChoosingTemplate => _template is null;
-
-    /// <summary>A tile of the grid: opens that template's form.</summary>
-    internal RelayCommand<ItemTemplate> ChooseTemplateCommand { get; }
-
     private void ChooseTemplate(ItemTemplate template)
     {
-        if (_template is not null)
-        {
-            return;
-        }
-
         _template = template;
         var choice = TemplateChoice.Of(template);
         ApplyTemplate(choice);
@@ -714,14 +699,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Template));
         OnPropertyChanged(nameof(SelectedTemplate));
         OnPropertyChanged(nameof(HostExample));
-        OnPropertyChanged(nameof(IsChoosingTemplate));
-        ChooseTemplateCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>A kind in the menu the item's icon opens: switches the form to that kind's template, carrying over what was filled in.</summary>
     internal RelayCommand<ItemTemplate> SwitchTemplateCommand { get; }
 
-    /// <summary>The kinds the item's icon offers: every template the grid does, the one it has marked.</summary>
+    /// <summary>The kinds the item's icon offers: every template, the one it has marked.</summary>
     internal IReadOnlyList<NewItemKindOption> SwitchTemplates =>
         [.. TemplateChoice.All.Select(choice => new NewItemKindOption(choice.Label, choice.Template == _template ? "check" : choice.Icon, choice.Template, SwitchTemplateCommand))];
 
@@ -1321,16 +1304,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         panel?.Dispose();
     }
 
-    /// <summary>Every template, in the grid's order.</summary>
-    internal IReadOnlyList<TemplateChoice> Templates { get; } = TemplateChoice.All;
-
-    /// <summary>The grid's first row: the common kinds, as large tiles.</summary>
-    internal IReadOnlyList<TemplateChoice> CommonTemplates { get; } = TemplateChoice.Common;
-
-    /// <summary>The grid's other tiles: every template the common kinds leave out.</summary>
-    internal IReadOnlyList<TemplateChoice> MoreTemplates { get; } = [.. TemplateChoice.All.Except(TemplateChoice.Common).Where(choice => choice.Template != ItemTemplate.Blank)];
-
-    /// <summary>The template the form started from, or null while the grid shows.</summary>
+    /// <summary>The template the form is for: the one it opened with, or the kind it was switched to.</summary>
     internal ItemTemplate? Template => _template;
 
     internal TemplateChoice? SelectedTemplate => _template is { } template ? TemplateChoice.Of(template) : null;
@@ -1649,11 +1623,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal async Task<EntryName?> CreateAsync()
     {
         var title = Title.Trim();
-
-        if (IsChoosingTemplate)
-        {
-            return null;
-        }
 
         if (title.Length == 0)
         {

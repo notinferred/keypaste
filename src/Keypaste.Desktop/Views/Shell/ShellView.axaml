@@ -366,6 +366,26 @@
       <!-- DESIGN's notice strip: the window's one foot slot, 34 px on the sidebar's ground under a hairline, one sentence and its
            links. Another program's save keypaste did not merge, in danger, above the app's update. -->
       <StackPanel Grid.Row="2" Name="FootStrips">
+        <!-- Another program's save keypaste merged (A20): what it carried and named, with ×. -->
+        <Border Name="MergeStrip" Classes="strip" IsVisible="{Binding HasMergeNotice}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Classes="small muted" Icon="refresh-cw" VerticalAlignment="Center" />
+            <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                       Name="MergeNotice"
+                       ctl:Announcer.Says="{Binding Notice}"
+                       Text="{Binding Notice}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    Name="DismissMerge"
+                    Classes="icon ghost sm"
+                    Command="{Binding DismissNoticeCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Close}"
+                    AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+              <ctl:KpIcon Classes="small" Icon="x" />
+            </Button>
+          </Grid>
+        </Border>
         <Border Name="VaultChangedStrip" Classes="strip danger" IsVisible="{Binding HasVaultChanged}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Classes="small" Icon="alert-triangle" VerticalAlignment="Center" />
@@ -408,26 +428,38 @@
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
-      <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
-      <ctl:ToastBox IsVisible="{Binding HasNotice}">
-        <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Classes="info" Icon="info" />
-          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                     Name="Notice"
-                     ctl:Announcer.Says="{Binding Notice}"
-                     Text="{Binding Notice}"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Center" />
-          <StackPanel Grid.Column="2" Classes="toast-actions">
-            <Button Name="ShowBackup"
-                    Classes="ghost sm"
-                    Content="{x:Static res:Strings.ShowBackup}"
-                    Command="{Binding ShowBackupCommand}"
-                    IsVisible="{Binding ShowsUpgradeBackup}" />
-            <Button Classes="ghost sm"
-                    Content="{x:Static res:Strings.Dismiss}"
-                    Command="{Binding DismissNoticeCommand}" />
+      <!-- What a restore did, that this vault was just chosen, or what an upgrade did (A20): its first line in the ink, the rest in muted
+           under it, Show backup as a link, and ×. Quiet. -->
+      <ctl:ToastBox IsVisible="{Binding HasToastNotice}">
+        <Grid Classes="toast-row notice" ColumnDefinitions="Auto,*,Auto,Auto">
+          <ctl:KpIcon Classes="muted" Icon="info" />
+          <StackPanel Grid.Column="1" Classes="toast-body">
+            <TextBlock ctl:MachineRuns.InText="True"
+                       Name="Notice"
+                       ctl:Announcer.Says="{Binding Notice}"
+                       Text="{Binding NoticeHeadline}"
+                       TextWrapping="Wrap" />
+            <TextBlock ctl:MachineRuns.InText="True"
+                       Name="NoticeDetails"
+                       Classes="muted"
+                       Text="{Binding NoticeDetails}"
+                       IsVisible="{Binding NoticeDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       TextWrapping="Wrap" />
           </StackPanel>
+          <Button Grid.Column="2"
+                  Name="ShowBackup"
+                  Classes="link"
+                  Content="{x:Static res:Strings.ShowBackup}"
+                  Command="{Binding ShowBackupCommand}"
+                  IsVisible="{Binding ShowsUpgradeBackup}" />
+          <Button Grid.Column="3"
+                  Name="DismissNotice"
+                  Classes="icon ghost sm"
+                  Command="{Binding DismissNoticeCommand}"
+                  ToolTip.Tip="{x:Static res:Strings.Close}"
+                  AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+            <ctl:KpIcon Classes="small" Icon="x" />
+          </Button>
         </Grid>
       </ctl:ToastBox>
 

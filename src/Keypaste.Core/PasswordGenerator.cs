@@ -221,7 +221,6 @@ public readonly record struct PasswordRecipe
         return kept.ToString();
     }
 
-    /// <summary>How many characters of one class every password holds at least: its minimum, or one when it is selected.</summary>
     /// <summary>The fewest characters the recipe's minimums need: each kind it uses at least once, digits and symbols at least their minimum.</summary>
     public int LengthMinimumsNeed
     {
@@ -237,6 +236,7 @@ public readonly record struct PasswordRecipe
         }
     }
 
+    /// <summary>How many characters of one class every password holds at least: its minimum, or one when it is selected.</summary>
     internal int MinimumOf(PasswordAlphabet single)
     {
         if ((Alphabet & single) == 0)

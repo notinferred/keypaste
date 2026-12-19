@@ -562,10 +562,6 @@ internal sealed partial class ShellViewModel
         ShowPlace(_itemsVault, ItemPlace.All, _itemsVault);
     }
 
-    /// <summary>New's More templates…: the grid of New item's templates, saving in the vault in view.</summary>
-    [RelayCommand]
-    private void NewItem() => OnItemsPlace()?.ChooseTemplateCommand.Press();
-
     /// <summary>One of New's templates: its form, saving in the vault in view.</summary>
     [RelayCommand]
     private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);

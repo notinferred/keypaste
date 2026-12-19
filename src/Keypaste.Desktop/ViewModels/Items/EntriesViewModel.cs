@@ -83,7 +83,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         BeginAddOfKindCommand = new RelayCommand<ItemTemplate>(BeginAddOfKind, _ => !IsAdding);
-        ChooseTemplateCommand = new RelayCommand(ChooseTemplate, () => !IsAdding);
         DeleteCommand = new AsyncRelayCommand(
             DeleteOrAskAsync,
             () => Selected is not null && !IsConfirmingDelete);
@@ -609,7 +608,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(DeletePrompt));
                 BeginAddCommand.NotifyCanExecuteChanged();
                 BeginAddOfKindCommand.NotifyCanExecuteChanged();
-                ChooseTemplateCommand.NotifyCanExecuteChanged();
                 CancelAddCommand.NotifyCanExecuteChanged();
                 ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
@@ -680,10 +678,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Opens the form of the template it is given.</summary>
     internal RelayCommand<ItemTemplate> BeginAddOfKindCommand { get; }
-
-    /// <summary>New's More templates… and ⇧⌘N: the grid of templates.</summary>
-    internal RelayCommand ChooseTemplateCommand { get; }
-
 
     /// <summary>Goes to Activity, where each agent's use of the item is told in full; the shell's.</summary>
     internal Action? ShowActivity { get; init; }
@@ -1206,10 +1200,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
     internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
 
-    private void ChooseTemplate() => Open(null);
-
-    /// <summary>Opens New item in the vault in view: the template's form, or the grid when none is given.</summary>
-    private void Open(ItemTemplate? template)
+    /// <summary>Opens New item in the vault in view, as the template's form.</summary>
+    private void Open(ItemTemplate template)
     {
         if (_session.Unlocked is null)
         {

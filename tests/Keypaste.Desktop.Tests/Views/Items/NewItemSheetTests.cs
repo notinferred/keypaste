@@ -15,82 +15,30 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
-/// New item opens in place in the item pane, beside the list and with no backdrop: the grid of templates in it when none was named, whose tile opens
-/// its form there, and the form's header, rows, custom fields and Save.
+/// New item opens in place in the item pane, beside the list and with no backdrop, as the form of the kind it was opened for: its header, rows,
+/// custom fields and Save.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class NewItemSheetTests
 {
+    // New item opens as a kind, never on a grid of kinds (310): File's New item by kind makes every template, and no shifted ⌘N opens a grid.
     [Fact]
-    public Task The_sidebars_New_and_the_shifted_chord_open_the_grid_and_a_tile_opens_its_form_in_the_same_sheet() => HeadlessSession.On(() =>
+    public Task File_makes_every_kind_with_no_grid_of_kinds() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-new-item-grid-");
+        using var shell = new RenderedShell("keypaste-new-item-kinds-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
-        var fromTemplate = file.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemFromTemplateLabel);
+        var byKind = file.OfType<AppSubmenu>().Single(submenu => submenu.Header == Strings.NewItemByKind).Entries().OfType<AppCommand>().ToList();
+        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
-        Assert.Equal(new KeyGesture(Key.N, (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) | KeyModifiers.Shift), fromTemplate.Keys[0]);
+        Assert.Equal(TemplateChoice.All.Select(choice => choice.MenuLabel), byKind.Select(kind => kind.Header));
+        Assert.Null(shell.Commands.ForChord(Key.N, command | KeyModifiers.Shift));
 
-        foreach (var open in new Action[] { () => shell.Shell.NewItemCommand.Execute(null), () => shell.Commands.ForChord(fromTemplate.Keys[0].Key, fromTemplate.Keys[0].KeyModifiers)!.Run() })
-        {
-            open();
-            RenderedShell.Drain();
-
-            var grid = shell.Named<Panel>("TemplateSheet");
-            var sheet = shell.Named<Border>("NewItemDialog");
-            Assert.True(grid.IsEffectivelyVisible);
-            Assert.True(sheet.IsEffectivelyVisible, "the grid is not in the form's sheet");
-            Assert.False(shell.Named<ScrollViewer>("NewItemRows").IsEffectivelyVisible);
-            var tiles = Tiles(shell);
-            // Every template but a blank item, which File › New item by kind still makes: two even rows of five.
-            Assert.Equal(TemplateChoice.All.Where(choice => choice.Template != ItemTemplate.Blank).Select(choice => choice.Label), tiles.Select(Avalonia.Automation.AutomationProperties.GetName));
-            Assert.Same(tiles[0], shell.Window.FocusManager?.GetFocusedElement());
-            Assert.Equal(26, tiles[0].GetVisualDescendants().OfType<KpIcon>().Single().Size);
-
-            Assert.NotNull(grid.FindAncestorOfType<EntriesView>());
-            Assert.DoesNotContain(grid.GetVisualAncestors().OfType<Border>(), border => border.Classes.Contains("backdrop"));
-
-            shell.Tap(tiles.Single(tile => Equals(tile.CommandParameter, ItemTemplate.ApiKey)));
-            RenderedShell.Drain();
-
-            Assert.False(grid.IsEffectivelyVisible);
-            Assert.True(sheet.IsEffectivelyVisible);
-            Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
-            Assert.True(shell.Named<TextBox>("NewItemKeyName").IsEffectivelyVisible);
-
-            shell.Tap(shell.Named<Button>("CancelNewItem"));
-            RenderedShell.Drain();
-            Assert.Null(items.NewItem);
-        }
-
-        // The grid has no header of its own, so Esc is its Cancel.
-        shell.Shell.NewItemCommand.Execute(null);
+        byKind.Single(kind => kind.Header == TemplateChoice.Of(ItemTemplate.ApiKey).MenuLabel).Run();
         RenderedShell.Drain();
-        Assert.False(shell.Named<Button>("CancelNewItem").IsEffectivelyVisible);
-        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        RenderedShell.Drain();
-        Assert.False(items.IsAdding);
-    });
-
-    /// <summary>A template's tile is calm: its icon in the primary text on a grey ground, pointed or not, never the accent, so the sheet's one accent stays Save's.</summary>
-    [Fact]
-    public Task A_tile_keeps_its_icon_grey_and_never_takes_the_accent() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-calm-tiles-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-        var tile = Tiles(shell)[0];
-        var ground = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("template-icon"));
-        var resting = ground.Background;
-
-        shell.Hover(tile);
-        tile.Focus(NavigationMethod.Tab);
-        RenderedShell.Drain();
-
-        Assert.Equal(resting, ground.Background);
-        Assert.NotEqual(Token(shell, "KpSel"), ground.Background);
-        Assert.Equal(Token(shell, "KpInk"), tile.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
+        Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
+        Assert.True(shell.Named<TextBox>("NewItemKeyName").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("CancelNewItem").IsEffectivelyVisible);
     });
 
     /// <summary>
@@ -201,118 +149,6 @@ public sealed class NewItemSheetTests
         Assert.True(edge.Background is null or Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"{input.Name} draws a fill");
     }
 
-    private static object? Token(RenderedShell shell, string key) =>
-        shell.Window.TryFindResource(key, shell.Window.ActualThemeVariant, out var value) ? value : null;
-
-    [Fact]
-    public Task A_focused_tiles_ring_shows_whole_with_a_gap_and_the_tiles_corners() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-tile-ring-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-        shell.Frame();
-        var tiles = Tiles(shell);
-        var viewport = shell.Named<Panel>("TemplateTiles").GetVisualAncestors().OfType<ScrollViewer>().First();
-        var clip = new Rect(viewport.TranslatePoint(default, shell.Window)!.Value, viewport.Bounds.Size);
-
-        foreach (var tile in tiles)
-        {
-            // The ring is the tile's own, drawn inside its bounds, so no clip of the grid or of the adorner layer can cut it.
-            Assert.Null(tile.FocusAdorner);
-            var ring = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("tile-ring"));
-            var face = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("tile-face"));
-            Assert.Equal(tile.IsFocused, ring.IsVisible);
-            Assert.Equal(new Thickness(4), face.Margin);
-            Assert.Equal(new Thickness(2), ring.BorderThickness);
-            Assert.Equal(face.CornerRadius.TopLeft + 4, ring.CornerRadius.TopLeft);
-
-            var drawn = new Rect(tile.TranslatePoint(default, shell.Window)!.Value, tile.Bounds.Size);
-            Assert.True(clip.Contains(drawn), $"{AutomationName(tile)}'s focus ring at {drawn} is clipped by the grid at {clip}");
-        }
-
-        tiles[1].Focus(NavigationMethod.Tab);
-        RenderedShell.Drain();
-        var shown = tiles[1].GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("tile-ring"));
-        Assert.True(shown.IsVisible);
-        Assert.Equal(tiles[1].Bounds.Size, shown.Bounds.Size);
-        Assert.False(tiles[0].GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("tile-ring")).IsVisible);
-    });
-
-    /// <summary>The grid puts the common kinds first and fills every row, its last as wide as the rest, under no placeholder.</summary>
-    [Fact]
-    public Task The_grid_puts_the_common_kinds_first_and_every_row_even() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-grid-rows-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-        var tiles = Tiles(shell);
-
-        Assert.Equal(TemplateChoice.Common.Select(choice => choice.Label), tiles.Take(TemplateChoice.Common.Count).Select(AutomationName));
-
-        var rows = tiles.GroupBy(tile => Math.Round(tile.TranslatePoint(default, shell.Window)!.Value.Y)).ToList();
-        var left = rows.Min(row => row.Min(tile => Left(tile, shell)));
-        var right = rows.Max(row => row.Max(tile => Left(tile, shell) + tile.Bounds.Width));
-        Assert.All(rows, row =>
-        {
-            Assert.Equal(left, row.Min(tile => Left(tile, shell)), 1);
-            Assert.Equal(right, row.Max(tile => Left(tile, shell) + tile.Bounds.Width), 1);
-        });
-
-        Assert.DoesNotContain(shell.Named<Panel>("TemplateSheet").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Shape>(), shape => shape.StrokeDashArray is { Count: > 0 });
-    });
-
-    /// <summary>Every kind's name shows on one line, whole in English and trimmed rather than broken mid-word in a long language.</summary>
-    [Theory]
-    [InlineData("en-US")]
-    [InlineData("long")]
-    public Task Every_tiles_name_stays_on_one_line(string locale) => HeadlessSession.On(() =>
-    {
-        using var pseudo = PseudoLocale.Named(locale);
-        using var shell = new RenderedShell("keypaste-new-item-grid-names-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-        shell.Frame();
-
-        foreach (var tile in Tiles(shell))
-        {
-            var name = tile.GetVisualDescendants().OfType<TextBlock>().Single();
-            Assert.Single(name.TextLayout.TextLines);
-
-            if (locale == "en-US")
-            {
-                Assert.False(name.TextLayout.TextLines[0].HasCollapsed, $"{name.Text} is trimmed");
-            }
-        }
-    });
-
-    [Fact]
-    public Task Arrow_keys_move_between_the_tiles() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-grid-arrows-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-        var tiles = Tiles(shell);
-        Assert.Same(tiles[0], shell.Window.FocusManager?.GetFocusedElement());
-
-        shell.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
-        RenderedShell.Drain();
-        Assert.Same(tiles[1], shell.Window.FocusManager?.GetFocusedElement());
-
-        shell.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-        RenderedShell.Drain();
-        var below = Assert.IsType<Button>(shell.Window.FocusManager?.GetFocusedElement());
-        Assert.True(tiles.IndexOf(below) >= TemplateChoice.Common.Count, "Down did not reach the row below");
-
-        shell.Window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
-        RenderedShell.Drain();
-        Assert.True(tiles.IndexOf(Assert.IsType<Button>(shell.Window.FocusManager?.GetFocusedElement())) < TemplateChoice.Common.Count, "Up did not come back to the common kinds");
-    });
-
-    // Every template's tile in the grid, in order.
-    private static List<Button> Tiles(RenderedShell shell) =>
-        [.. shell.Named<Panel>("TemplateTiles").GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("template-tile"))];
-
-    private static string? AutomationName(Control control) => Avalonia.Automation.AutomationProperties.GetName(control);
 
     [Fact]
     public Task Every_direct_way_to_a_form_opens_it_in_the_pane_with_its_template() => HeadlessSession.On(() =>

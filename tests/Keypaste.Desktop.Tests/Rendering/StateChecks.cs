@@ -43,6 +43,10 @@ public sealed class StateChecks
         StringBuilder report = new("# Drawn states: sizes, zoom, direction and keyboard\n\n");
         List<string> findings = [];
 
+        // A finished state the seeder can't show would pass unchecked, so its being missing is a finding of its own.
+        void Missing(string pass, IReadOnlyDictionary<string, string> missing) =>
+            findings.AddRange(missing.Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
+
         try
         {
             foreach (var (name, width, scaling, zoom, rightToLeft) in new (string, int, double, int, bool)[]
@@ -57,7 +61,7 @@ public sealed class StateChecks
 
                 try
                 {
-                    ScreenDrawing.DrawSeededStates(list, scratch, width, scaling);
+                    Missing(name, ScreenDrawing.DrawSeededStates(list, scratch, width, scaling));
                     Section(report, name, ScreenDrawing.CutOff);
                     findings.AddRange(ScreenDrawing.CutOff.Select(line => $"{name}: {line}"));
                 }
@@ -69,7 +73,7 @@ public sealed class StateChecks
 
             InterfaceZoom.Set(100);
             List<string> keyboard = [];
-            ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}")));
+            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"))));
             Section(report, "keyboard", keyboard);
             findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
         }

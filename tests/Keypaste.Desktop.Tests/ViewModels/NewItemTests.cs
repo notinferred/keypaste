@@ -586,26 +586,18 @@ public sealed class NewItemTests : IDisposable
         Assert.True(form.HasTagProblem);
     }
 
+    // New item opens as the kind it was asked for, with no grid of kinds first (310): untitled, holding no draft, offering no Passkey kind.
     [Fact]
-    public void The_grid_comes_first_and_a_tile_opens_its_form_untitled_and_holding_no_draft()
+    public void A_kind_opens_its_form_untitled_and_holding_no_draft()
     {
-        _entries.ChooseTemplateCommand.Press();
+        _entries.BeginAddOfKindCommand.Press(ItemTemplate.Card);
         var form = _entries.NewItem!;
 
-        Assert.True(form.IsChoosingTemplate);
-        Assert.Null(form.Template);
-        Assert.Equal(TemplateChoice.All.Select(choice => choice.Label), form.Templates.Select(choice => choice.Label));
-        Assert.DoesNotContain(form.Templates, choice => choice.Label.Contains("Passkey", StringComparison.Ordinal));
-        Assert.Null(form.CreateAsync().Finish());
-
-        form.ChooseTemplateCommand.Press(ItemTemplate.Card);
-
-        Assert.False(form.IsChoosingTemplate);
         Assert.Equal(ItemTemplate.Card, form.Template);
+        Assert.DoesNotContain(TemplateChoice.All, choice => choice.Label.Contains("Passkey", StringComparison.Ordinal));
         Assert.Equal(string.Empty, form.Title);
         Assert.False(form.HasTitleProblem, "an untouched title is refused before Save");
         Assert.Null(form.UnsavedDraft);
-        Assert.False(form.ChooseTemplateCommand.CanExecute(ItemTemplate.Login));
     }
 
     /// <summary>A project's variable is an ordinary item tagged into it, so New item, its menus and Change kind never offer the Project kind; an item that kept it still lays out as one.</summary>

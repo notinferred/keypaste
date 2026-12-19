@@ -265,12 +265,14 @@
        toast low in the frame, centred on it as the window's width allows (the cue sets where), with the drop's icon in the accent before what
        dropping does. -->
   <ControlTheme x:Key="{x:Type ctl:DropCue}" TargetType="ctl:DropCue">
+    <Setter Property="CaptionRoom" Value="{DynamicResource KpDropCaptionRoom}" />
+    <Setter Property="CaptionLift" Value="{DynamicResource KpDropCaptionLift}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
           <Panel Margin="{TemplateBinding FrameMargin}" Width="{TemplateBinding FrameWidth}" Height="{TemplateBinding FrameHeight}"
                  HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Border Name="DropFrame" Margin="{DynamicResource KpDropFrameInset}" CornerRadius="{DynamicResource KpRadiusTable}" BorderThickness="2" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
+            <Border Name="DropFrame" Margin="{DynamicResource KpDropFrameInset}" CornerRadius="{DynamicResource KpRadiusTable}" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
           </Panel>
           <ctl:ToastBox HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource KpDropCaptionSpacing}">

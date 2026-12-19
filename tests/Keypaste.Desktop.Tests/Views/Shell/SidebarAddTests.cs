@@ -40,7 +40,6 @@ public sealed class SidebarAddTests
 
         var form = Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem;
         Assert.Equal(ItemTemplate.Card, form?.Template);
-        Assert.False(form?.IsChoosingTemplate);
     });
 
     /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them, or as far left of it as the design draws it on macOS.</summary>

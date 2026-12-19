@@ -98,7 +98,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### Changed
 
 - **A new item's password starts empty:** New item no longer fills a generated password as it opens; Generate, at the password's end, fills one, and the generator beside it sets how.
-- **More templates in File:** API key, Identity, SSH key, Server, Wi-Fi and Blank item are no longer in New's menu; File › New item by kind and New item from template make them, as before.
+- **Every other kind in File:** API key, Identity, SSH key, Server, Wi-Fi and Blank item are no longer in New's menu; File › New item by kind makes every kind.
 - **Save this search:** Save this search, and the filter's Save search, open the saved search editor with the search's conditions and its name filled in, so you name or change it before Save keeps it; they no longer save at once.
 - **Recent:** Items' list now opens most recently used first: an item a waiting request names, then by the latest of when it was last released to an agent, filled by your browser or copied by you in keypaste, then the items never used, by name. Its sections by day are gone.
 - **Agents in the sidebar:** Agents counts the requests waiting for you, keeps its dot for whether agents are answered, and shows the agent mark while an agent holds access until the vault locks. A list row shows the agent mark after its name while an agent was released the item in the last two hours or is asking for it, and says so to a screen reader.
@@ -136,6 +136,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Removed
 
+- **The grid of kinds:** New item opens as the kind you chose, never on a grid of kinds first, and New item from template (Shift+Cmd+N or Ctrl+Shift+N) is gone; File › New item by kind makes every kind.
 - **The generator's strength bar, Cancel and Close:** The popover shows no strength estimate; Escape or a click outside cancels it, as before.
 - **New item's browser line:** New item no longer says a login fills in your browser on its website.
 - **Search's extra controls:** The filter's Search in row (the scope menu at the field's start chooses where a search looks), the → button that ran a search (Return and the menu's Search row run it), the key button on an item in the search's menu (⌘↩ or Ctrl+Enter still copies its password) and the folder badge on each result are gone.

@@ -1495,15 +1495,7 @@ internal static partial class ScreenDrawing
         FocusTheList(window);
         Save(window, output, "06-focus-list");
 
-        entries.ChooseTemplateCommand.Press();
-        Save(window, output, "13k-items-new-templates");
-        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-        Save(window, output, "13k-items-new-templates-focus");
-        var templatesWidth = window.Width;
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "13k-items-new-templates-720");
-        window.Width = templatesWidth;
-        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Login);
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
         Save(window, output, "13-secrets-new");
         var newItemWidth = window.Width;
         window.Width = 720 * InterfaceZoom.Factor;

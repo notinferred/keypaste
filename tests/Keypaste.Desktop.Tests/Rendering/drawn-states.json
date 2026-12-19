@@ -1,5 +1,5 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's and the drop cue's (209, 310, 412, 1105, A12, A16 to A19, A21, A22), which StateChecks draws in every run. 'finished' names the drawing pages whose states must pass every check; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), which StateChecks draws in every run. 'finished' names the drawing pages whose states must pass every check; the rest are reported.",
  "finished": [
   "app-additions-2026-12-17/screens/A13-search.html",
   "app-additions-2026-12-17/screens/A14-search-filter.html",
@@ -8,7 +8,6 @@
   "final-2026-12-13/screens/412-all-kinds-menu.html",
   "app-additions-2026-12-17/screens/A12-list-sections.html",
   "app-additions-2026-12-17/screens/A19-title-file-status.html",
-  "app-additions-2026-12-17/screens/A21-drop-targets.html",
   "app-additions-2026-12-17/screens/A22-hardware-key-save.html"
  ],
  "states": [
@@ -3104,7 +3103,12 @@
      "Location | Folders › Host",
      "Created | 4 Mar 2026",
      "Changed | 2 days ago, by you"
-    ]
+    ],
+    "toast": {
+     "icon": "other",
+     "words": "github.com (deploy@acme.dev) moved to Trash",
+     "action": "Undo ⌘Z"
+    }
    }
   },
   {
@@ -10049,6 +10053,693 @@
      "title": "Touch your YubiKey"
     },
     "strip": "Claude Code has access until lock"
+   }
+  },
+  {
+   "id": "A20-notices-after-event--merged",
+   "file": "app-additions-2026-12-17/screens/A20-notices-after-event.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true,
+       "selected": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": ".env",
+       "icon": "braces"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "keypaste",
+       "icon": "file-text"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      },
+      {
+       "name": "imports.csv",
+       "icon": "file-text"
+      }
+     ]
+    },
+    "item": {
+     "title": ".env.newsletter",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env"
+     ]
+    },
+    "fields": [
+     {
+      "name": "DATABASE_URL",
+      "value": "••••••••••••",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "production",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Projects › keypaste-services",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago, by you"
+    ],
+    "strip": "Claude Code has access until lock",
+    "merged": "Merged another program’s save. .env.newsletter’s older copy is in its History."
+   }
+  },
+  {
+   "id": "A20-notices-after-event--access-lost",
+   "file": "app-additions-2026-12-17/screens/A20-notices-after-event.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": ".env",
+       "icon": "braces"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe",
+       "selected": true
+      },
+      {
+       "name": "keypaste",
+       "icon": "file-text"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      },
+      {
+       "name": "imports.csv",
+       "icon": "file-text"
+      }
+     ]
+    },
+    "item": {
+     "title": "northwind.dev",
+     "sub": "Login",
+     "icon": "globe",
+     "actions": [
+      "Copy password"
+     ]
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "sam",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "https://northwind.dev",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Created | 14 Aug 2026",
+     "Changed | 3 Nov 2026, by you"
+    ],
+    "strip": "Claude Code has access until lock",
+    "toast": {
+     "icon": "agent",
+     "words": "Claude Code can no longer see northwind.dev"
+    }
+   }
+  },
+  {
+   "id": "A20-notices-after-event--import-done",
+   "file": "app-additions-2026-12-17/screens/A20-notices-after-event.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "348",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "348",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "Personal email",
+       "icon": "globe"
+      },
+      {
+       "name": "github.com",
+       "icon": "globe"
+      },
+      {
+       "name": "nas.home",
+       "icon": "globe"
+      },
+      {
+       "name": "Savings",
+       "icon": "globe"
+      },
+      {
+       "name": "POSTGRES_URL",
+       "icon": "password"
+      },
+      {
+       "name": "QUEUE_TOKEN",
+       "icon": "password"
+      },
+      {
+       "name": "homelab",
+       "icon": "globe"
+      },
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": ".env",
+       "icon": "braces"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "keypaste",
+       "icon": "file-text"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      },
+      {
+       "name": "imports.csv",
+       "icon": "file-text"
+      }
+     ]
+    },
+    "strip": "Claude Code has access until lock",
+    "toast": {
+     "icon": "check",
+     "words": "Imported 7 items from personal.kdbx"
+    }
+   }
+  },
+  {
+   "id": "A20-notices-after-event--upgraded",
+   "file": "app-additions-2026-12-17/screens/A20-notices-after-event.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true,
+       "selected": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": ".env",
+       "icon": "braces"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "keypaste",
+       "icon": "file-text"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      },
+      {
+       "name": "imports.csv",
+       "icon": "file-text"
+      }
+     ]
+    },
+    "item": {
+     "title": ".env.newsletter",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env"
+     ]
+    },
+    "fields": [
+     {
+      "name": "DATABASE_URL",
+      "value": "••••••••••••",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "production",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Projects › keypaste-services",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago, by you"
+    ],
+    "strip": "Claude Code has access until lock",
+    "toast": {
+     "icon": "info",
+     "words": "Vault upgraded. Update keypaste on your other devices.",
+     "lines": [
+      "14 fields got a type: check the guesses.",
+      "5 project variables became items of their own.",
+      "3 agent rules were reset."
+     ],
+     "action": "Show backup"
+    }
    }
   }
  ]

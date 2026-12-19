@@ -29,11 +29,11 @@ internal sealed class DropCue : TemplatedControl
     internal static readonly StyledProperty<string> IconProperty =
         AvaloniaProperty.Register<DropCue, string>(nameof(Icon), "file");
 
-    // The widest a caption draws, its words' 400 and the toast's sides, kept whole inside the window.
-    private const double _captionRoom = 460;
+    internal static readonly StyledProperty<double> CaptionRoomProperty =
+        AvaloniaProperty.Register<DropCue, double>(nameof(CaptionRoom));
 
-    // How far over the frame's foot the caption stands.
-    private const double _captionLift = 22;
+    internal static readonly StyledProperty<double> CaptionLiftProperty =
+        AvaloniaProperty.Register<DropCue, double>(nameof(CaptionLift));
 
     public DropCue()
     {
@@ -81,6 +81,20 @@ internal sealed class DropCue : TemplatedControl
         private set => SetValue(IconProperty, value);
     }
 
+    /// <summary>The widest a caption draws, its words and the toast's sides, which the cue keeps whole inside the window; the theme's.</summary>
+    internal double CaptionRoom
+    {
+        get => GetValue(CaptionRoomProperty);
+        set => SetValue(CaptionRoomProperty, value);
+    }
+
+    /// <summary>How far over the frame's foot the caption stands; the theme's.</summary>
+    internal double CaptionLift
+    {
+        get => GetValue(CaptionLiftProperty);
+        set => SetValue(CaptionLiftProperty, value);
+    }
+
     /// <summary>Frames <paramref name="target"/> and says what dropping on it does.</summary>
     internal void Show(Control target, string caption, string icon = "file")
     {
@@ -96,8 +110,8 @@ internal sealed class DropCue : TemplatedControl
 
         // Centred on the frame by moving the caption's centre from the window's, no further than leaves room for its widest.
         var room = over.Bounds.Width;
-        var shift = Math.Clamp(shown.Center.X - (room / 2), -Math.Max(0, (room - _captionRoom) / 2), Math.Max(0, (room - _captionRoom) / 2));
-        var under = over.Bounds.Height - shown.Bottom + _captionLift;
+        var shift = Math.Clamp(shown.Center.X - (room / 2), -Math.Max(0, (room - CaptionRoom) / 2), Math.Max(0, (room - CaptionRoom) / 2));
+        var under = over.Bounds.Height - shown.Bottom + CaptionLift;
         CaptionMargin = new Thickness(Math.Max(0, 2 * shift), 0, Math.Max(0, -2 * shift), under);
         Caption = caption;
         Icon = icon;

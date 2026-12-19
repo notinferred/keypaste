@@ -233,7 +233,6 @@
   <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
   <data name="NewItemByKind" xml:space="preserve"><value>New item by kind</value></data>
-  <data name="NewItemFromTemplateLabel" xml:space="preserve"><value>New item from template…</value></data>
   <data name="SaveIn" xml:space="preserve"><value>Save in</value></data>
   <data name="Cards" xml:space="preserve"><value>Cards</value></data>
   <data name="ChangeKind" xml:space="preserve"><value>Change kind</value></data>

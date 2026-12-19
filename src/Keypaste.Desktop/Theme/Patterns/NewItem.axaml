@@ -10,12 +10,11 @@
       Button.item-tile           the header's tile as Border.item-tile draws it, a button that switches the kind
       FieldCell.new-title        the title on its edit line, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
-      TextBlock.row-help         a line under a row, set in at the value's start: the label size in dim; problem, in the danger colour
+      Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
       ComboBox.field-pick        a choice in a row: its value in ink and a 12 px chevron in muted, no box
       Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
       Grid.save-in               Save in, with another vault open: its label and the vault
-      StackPanel.template-sheet  the templates' tiles under their title (Button.template-tile, Border.tile-face, Border.template-icon)
   -->
 
   <Style Selector="Border.new-item">
@@ -175,77 +174,5 @@
   </Style>
   <Style Selector="Grid.new-tag">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpSheetFooterGap}" />
-  </Style>
-
-  <!-- The templates: their title, then five tiles a row, each its icon on the surface over its name on a grey face a step darker when pointed,
-       never the accent, so Save keeps the pane's one; the tile draws its own 2px ring round a 2px gap that follows the face's corners. -->
-  <Style Selector="StackPanel.template-sheet">
-    <Setter Property="Spacing" Value="{DynamicResource KpTemplateSheetSpacing}" />
-    <Setter Property="Margin" Value="{DynamicResource KpItemHeaderPad}" />
-  </Style>
-  <Style Selector="StackPanel.template-sheet > TextBlock">
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.template-tiles">
-    <Setter Property="Width" Value="{DynamicResource KpTemplateTilesWidth}" />
-    <Setter Property="Spacing" Value="{DynamicResource KpTemplateTileGap}" />
-  </Style>
-  <Style Selector="Button.template-tile">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="VerticalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="FocusAdorner" Value="{x:Null}" />
-  </Style>
-  <Style Selector="Button.template-tile /template/ ContentPresenter#PART_ContentPresenter,
-                   Button.template-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   Button.template-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="Button.template-tile > Panel > Border.tile-face">
-    <Setter Property="Margin" Value="{DynamicResource KpTemplateTileMargin}" />
-    <Setter Property="Padding" Value="{DynamicResource KpTemplateTilePadding}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-  </Style>
-  <Style Selector="Button.template-tile:pointerover > Panel > Border.tile-face">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="Button.template-tile:pressed > Panel > Border.tile-face">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="Button.template-tile > Panel > Border.tile-ring">
-    <Setter Property="IsVisible" Value="False" />
-    <Setter Property="BorderThickness" Value="2" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpTemplateRingRadius}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <Style Selector="Button.template-tile:focus-visible > Panel > Border.tile-ring">
-    <Setter Property="IsVisible" Value="True" />
-  </Style>
-  <Style Selector="Border.tile-face > StackPanel">
-    <Setter Property="Spacing" Value="{DynamicResource KpTemplateTileSpacing}" />
-  </Style>
-  <Style Selector="Border.tile-face > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.template-icon">
-    <Setter Property="Width" Value="{DynamicResource KpTemplateIconSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpTemplateIconSize}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-  </Style>
-  <Style Selector="Border.template-icon > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpTemplateGlyphSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 </Styles>

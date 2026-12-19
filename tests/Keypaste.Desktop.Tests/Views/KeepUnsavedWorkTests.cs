@@ -422,20 +422,11 @@ public sealed class KeepUnsavedWorkTests
     });
 
     [Fact]
-    public Task The_template_grid_and_a_presets_untouched_form_change_place_without_asking_and_a_typed_preset_field_asks() => HeadlessSession.On(() =>
+    public Task A_presets_untouched_form_changes_place_without_asking_and_a_typed_preset_field_asks() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.ChooseTemplateCommand.Press();
-        RenderedShell.Drain();
-
-        shell.Shell.Current = Destinations.Of(DestinationKind.Settings);
-        Assert.False(shell.Shell.HasDiscardPrompt);
-        Assert.Null(entries.NewItem);
-
-        entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.ChooseTemplateCommand.Press();
-        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Card);
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Card);
         RenderedShell.Drain();
 
         shell.Shell.Current = Destinations.Of(DestinationKind.Settings);

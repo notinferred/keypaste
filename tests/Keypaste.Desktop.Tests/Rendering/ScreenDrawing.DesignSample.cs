@@ -62,6 +62,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A19-title-file-status.html",
         "app-additions-2026-12-17/screens/A22-hardware-key-save.html",
         "app-additions-2026-12-17/screens/A21-drop-targets.html",
+        "app-additions-2026-12-17/screens/A20-notices-after-event.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -414,6 +415,13 @@ internal static partial class ScreenDrawing
             ShowSearch(window, shell, sample);
             ShowGenerator(shell, entries, sample);
             ShowFileStatus(shell, sample);
+
+            if (!ShowNotice(shell, sample, out var unshown))
+            {
+                window.Close();
+                throw new UnseededException(unshown!);
+            }
+
             WindowInput.Drain();
 
             if (sample.Kept?.FirstOrDefault(kept => kept.Hover) is { } pointed)
@@ -676,6 +684,43 @@ internal static partial class ScreenDrawing
         {
             SetDrawnState(shell, nameof(ShellViewModel.VaultChanged), Keypaste.Desktop.Resources.UseText.ChangedElsewhere(shell.VaultName));
         }
+    }
+
+    /// <summary>
+    /// A notice after an event, in the app's own words for it: a merge naming the open item both copies changed, an upgrade's report from the
+    /// counts its lines give, or an import's done toast; false, with why, for one the app says only as part of another notice.
+    /// </summary>
+    private static bool ShowNotice(ShellViewModel shell, DrawnSample sample, out string? unshown)
+    {
+        unshown = null;
+        var say = typeof(ShellViewModel).GetMethod("Say", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        if (sample.Merged is not null)
+        {
+            var item = new EntryName(string.Empty, sample.Item?.Title ?? string.Empty);
+            var report = new VaultMergeReport(true, [new MergeConflict(item, OpenCopyCurrent: false)], [], []);
+            var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, _sampleNow);
+            say.Invoke(shell, [Keypaste.Desktop.ViewModels.MergeNotice.Saved(shell.VaultName, merged), true, true]);
+        }
+
+        switch (sample.Toast)
+        {
+            case { Icon: "info", Lines: { Count: 3 } lines }:
+                int Count(int line) => int.Parse(System.Text.RegularExpressions.Regex.Match(lines[line], @"\d+").Value, CultureInfo.InvariantCulture);
+                var kept = new VaultBackup(Path.Combine("~", "vaults", "Personal.kdbx.backups", "Personal.kept.kdbx"), _sampleNow) { KeptApart = true };
+                var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), rulesReset: Count(2))!;
+                SetDrawnState(shell, nameof(ShellViewModel.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
+                shell.UpgradeBackup = upgraded.Backup;
+                break;
+            case { Icon: "check" } done:
+                shell.ShowDone(done.Words);
+                break;
+            case { Icon: "agent" }:
+                unshown = "the app says an agent no longer sees an item only in the toast of the move that caused it, with Show and Undo";
+                return false;
+        }
+
+        return true;
     }
 
     // A choice the generator draws on or off, by the app's own words for it.

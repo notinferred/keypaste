@@ -79,7 +79,7 @@ public sealed class ItemAddMenuTests
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
         Assert.Equal(rows[^1].InputGesture, file.OfType<AppCommand>().Single(command => command.Header == AppCommands.GenerateHeader).Keys is [var generate, ..] ? generate : null);
 
-        // The other templates stay a click away, in File's New item by kind and New item from template.
+        // The other templates stay a click away, in File's New item by kind.
         Menus.Choose(menu, rows[1]);
         Assert.Equal(ItemTemplate.Password, items.NewItem!.Template);
         Assert.False(menu.IsOpen);

@@ -29,6 +29,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Status">The title bar's word on the vault file.</param>
 /// <param name="Notice">The danger notice strip's sentence.</param>
 /// <param name="Drop">A file dragged over the window: what dropping it does, and its name.</param>
+/// <param name="Merged">The foot strip's sentence after a merge of another program's save.</param>
+/// <param name="Toast">A notice at the window's foot after an event: its icon, words, lines and link.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -51,7 +53,9 @@ internal sealed record DrawnSample(
     bool Clearing = false,
     DrawnStatus? Status = null,
     string? Notice = null,
-    DrawnDrop? Drop = null)
+    DrawnDrop? Drop = null,
+    string? Merged = null,
+    DrawnToast? Toast = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -90,6 +94,9 @@ internal sealed record DrawnStatus(string Words, string Kind);
 
 /// <summary>A file dragged over the window: what dropping it does, as the cue says, and the file's name.</summary>
 internal sealed record DrawnDrop(string Words, string File);
+
+/// <summary>A notice after an event: its icon (check, info, agent or other), its first line, the lines under it and its link.</summary>
+internal sealed record DrawnToast(string Icon, string Words, IReadOnlyList<string>? Lines, string? Action);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);
