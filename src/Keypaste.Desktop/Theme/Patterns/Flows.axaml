@@ -423,9 +423,11 @@
   <Style Selector="TextBlock.fw-file-name">
     <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
   </Style>
+  <!-- One line each, so a row keeps its height; a long folder gives way at its start, where it says least. -->
   <Style Selector="TextBlock.fw-file-folder">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
     <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
   <Style Selector="ListBox.fw-files > ListBoxItem:nth-child(1)">
     <Setter Property="Height" Value="{DynamicResource KpFoundFileFirstRowHeight}" />
