@@ -59,8 +59,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>The longest item title a question holds.</summary>
     internal const int TitleLength = 32;
 
-    /// <summary>The agent's words as the card quotes them.</summary>
-    internal static string Quote(string reason) => $"“{reason}”";
 
     /// <inheritdoc/>
     internal override bool OffersAlways => _offersAlways;
@@ -134,11 +132,14 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => NoteOn(Scrubbed, Truncation);
 
-    /// <summary>The agent's words, quoted.</summary>
-    internal string Quoted => Quote(Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => Reason;
 
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"{Agent} gets it and can pass it on.";
+    /// <summary>What allowing gives, as the card's first fact.</summary>
+    internal override string Gives => $"the value: {Agent} can pass it on";
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <summary>What the requesting client calls itself. Never proof of anything.</summary>
     internal string Client { get; }

@@ -29,7 +29,7 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
         _saysLastsChanged = prompt.SaysLastsChanged;
         _agent = prompt.Label;
         _candidates = prompt.Candidates;
-        Rows = [.. _candidates.Select(candidate => new PickRow(candidate.Title, Details(candidate), prompt.Field, candidate.Protected))];
+        Rows = [.. _candidates.Select(candidate => new PickRow(candidate.Group.Length > 0 ? $"{candidate.Group} \u203A {candidate.Title}" : candidate.Title, Details(candidate), prompt.Field, candidate.Protected))];
 
         Client = prompt.Client;
         Label = prompt.Label ?? "none configured";
@@ -100,8 +100,11 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     /// <summary>A key the question names as it is, in the mono, or nothing for a standard field.</summary>
     internal string Key => ApprovalViewModel.FieldWords(Field) is null ? Field : string.Empty;
 
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"{Agent} gets it and can pass it on.";
+    /// <summary>What allowing gives, as the card's first fact.</summary>
+    internal override string Gives => $"the value: {Agent} can pass it on";
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
@@ -109,8 +112,8 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
-    /// <summary>The agent's words, quoted.</summary>
-    internal string Quoted => ApprovalViewModel.Quote(Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => Reason;
 
     /// <summary>The tool the request came through.</summary>
     internal string Tool { get; } = "keypaste.request_credential";
@@ -157,7 +160,7 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     internal string Truncation { get; }
 
     private static string Details(ItemCandidate candidate) =>
-        string.Join(" · ", new[] { candidate.Group.Length > 0 ? candidate.Group : "top level", candidate.Username, candidate.Url }.Where(part => part.Length > 0));
+        string.Join(" · ", new[] { candidate.Username, candidate.Url }.Where(part => part.Length > 0));
 
     /// <inheritdoc/>
     internal override string Wants => "wants a secret";

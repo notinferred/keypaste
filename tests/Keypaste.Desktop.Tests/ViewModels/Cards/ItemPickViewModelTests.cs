@@ -36,7 +36,8 @@ public sealed class ItemPickViewModelTests
         Assert.Null(picker.PickedIndex);
         Assert.False(picker.AllowOnceCommand.CanExecute(null));
         Assert.False(picker.AlwaysAllowCommand.CanExecute(null));
-        Assert.Equal(["services · alice", "services · bob"], picker.Rows.Select(row => row.Details));
+        Assert.Equal(["services \u203A Mail", "services \u203A Mail"], picker.Rows.Select(row => row.Title));
+        Assert.Equal(["alice", "bob"], picker.Rows.Select(row => row.Details));
         Assert.Equal(("claude-code", "Mail", "password"), (picker.RequesterAgent, picker.Item, picker.Field));
 
         picker.Picked = picker.Rows[0];

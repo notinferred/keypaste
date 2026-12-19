@@ -43,6 +43,25 @@ internal abstract partial class PromptViewModel
     /// <summary>The headline as drawn, cut to <see cref="HeadlineLength"/> characters.</summary>
     internal string HeadlineShown => Headline.Length > HeadlineLength ? string.Concat(Headline.AsSpan(0, HeadlineLength - 1), "…") : Headline;
 
+    /// <summary>What an allow gives the requester, as the card's first fact ("Gives"), or empty where the card says it otherwise.</summary>
+    internal virtual string Gives => string.Empty;
+
+    /// <summary>Whether the card states what an allow gives.</summary>
+    internal bool HasGives => Gives.Length > 0;
+
+    /// <summary>Whether the card keeps more facts behind Details, which its footer opens.</summary>
+    internal virtual bool HasDetails => false;
+
+    /// <summary>Whether Details is open, showing the facts the card keeps behind it.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    internal partial bool DetailsOpen { get; set; }
+
+    /// <summary>Whether the footer offers Details: the card keeps facts behind it and hasn't expired.</summary>
+    internal bool OffersDetails => HasDetails && !IsExpired;
+
+    /// <summary>Whether the card has a footer: Details to open, or an expired card's time and Dismiss.</summary>
+    internal bool HasFooter => OffersDetails || IsExpired;
+
     /// <summary>One quiet line under the answers saying what Always allow keeps and how long it lasts, or empty where it is not offered.</summary>
     internal virtual string AlwaysLine => string.Empty;
 
@@ -54,5 +73,10 @@ internal abstract partial class PromptViewModel
             ? $"Always allow stops asking for {agent} and this key until the vault locks."
             : $"Always allow stops asking for {agent} and this key until you remove it in Limits.";
 
-    partial void OnIsExpiredChanged(bool value) => OnPropertyChanged(nameof(HasAlwaysLine));
+    partial void OnIsExpiredChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasAlwaysLine));
+        OnPropertyChanged(nameof(OffersDetails));
+        OnPropertyChanged(nameof(HasFooter));
+    }
 }

@@ -87,7 +87,8 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
         ? $"keypaste keeps it in {Chosen?.Title} for {_prompt.Project} · {_prompt.Stage} until you change it. Asked every time."
         : $"keypaste keeps it in {Chosen?.Title} until you change it. Asked every time.";
 
-    internal string Quoted => ApprovalViewModel.Quote(_prompt.Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => _prompt.Reason;
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 

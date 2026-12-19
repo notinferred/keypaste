@@ -66,7 +66,8 @@ internal sealed class StageReuseViewModel : PromptViewModel
 
     internal bool HasReason => _offer.Asked.Requester == ValueRequester.Agent;
 
-    internal string Quoted => ApprovalViewModel.Quote(_offer.Asked.Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => _offer.Asked.Reason;
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 

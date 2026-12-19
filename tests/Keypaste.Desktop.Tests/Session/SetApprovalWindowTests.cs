@@ -49,7 +49,7 @@ public sealed class SetApprovalWindowTests
             Assert.Equal(
                 [new LinkedFieldRow("host", "db"), new LinkedFieldRow("password", "db"), new LinkedFieldRow("password", "deploy")],
                 window.FindControl<ItemsControl>("FieldsList")!.Items.Cast<LinkedFieldRow>());
-            Assert.Equal("\u201cmigrate the billing database\u201d", Text(window, "ReasonText"));
+            Assert.Equal("migrate the billing database", Text(window, "ReasonText"));
             Assert.Equal(["Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
             Assert.Null(window.FindControl<Button>("AlwaysAllow"));
             AssertNothingFocused(window, "the prompt opened with a control focused");

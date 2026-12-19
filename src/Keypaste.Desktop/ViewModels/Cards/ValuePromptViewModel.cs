@@ -267,8 +267,8 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         _ => "Use once",
     };
 
-    /// <summary>The agent's words, already sanitized and capped. Untrusted text.</summary>
-    internal string Quoted => ApprovalViewModel.Quote(_prompt.Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => _prompt.Reason;
 
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);

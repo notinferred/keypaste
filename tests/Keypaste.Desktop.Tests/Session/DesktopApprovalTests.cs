@@ -1016,7 +1016,7 @@ public sealed class DesktopApprovalTests
             Assert.DoesNotContain(Buttons(imitating), button => button.IsDefault);
 
             var reason = imitating.FindControl<TextBlock>("ReasonText")!;
-            Assert.Equal(ApprovalViewModel.Quote(ApprovalPrompt.For("c", new EntryName("env/ci", "DEPLOY_KEY"), "password", hostile).Reason), reason.Text);
+            Assert.Equal(ApprovalPrompt.For("c", new EntryName("env/ci", "DEPLOY_KEY"), "password", hostile).Reason, reason.Text);
             Assert.Empty(reason.Inlines ?? []);
 
             ordinary.Close();

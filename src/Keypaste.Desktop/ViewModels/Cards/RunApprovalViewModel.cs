@@ -78,8 +78,8 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
-    /// <summary>The agent's words, quoted.</summary>
-    internal string Quoted => ApprovalViewModel.Quote(Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => Reason;
 
     internal string Scrubbed { get; }
 

@@ -68,7 +68,8 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
 
     internal bool HasReason => _prompt.Requester == ValueRequester.Agent && _prompt.Reason.Length > 0;
 
-    internal string Quoted => ApprovalViewModel.Quote(_prompt.Reason);
+    /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
+    internal string Said => _prompt.Reason;
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, string.Empty, string.Empty);
 

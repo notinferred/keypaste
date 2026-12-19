@@ -43,17 +43,16 @@
         </Border>
 
         <StackPanel  IsVisible="{Binding HasReason}">
-<Border Classes="claim-says"><StackPanel Spacing="4">
-          <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
-          <Border Classes="claim-quote">
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-              <DockPanel Classes="claim-quote-text">
-                <Border Classes="claim-quote-bar" />
-                <TextBlock Name="ReasonText" Classes="size-13" Text="{Binding Quoted}" />
-              </DockPanel>
-            </ScrollViewer>
+<Border Classes="claim-says">
+            <StackPanel>
+              <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+              <Border Classes="claim-quote">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <TextBlock Name="ReasonText" Text="{Binding Said}" />
+                </ScrollViewer>
+              </Border>
+            </StackPanel>
           </Border>
-</StackPanel></Border>
         </StackPanel>
 
         <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" TextWrapping="Wrap" />

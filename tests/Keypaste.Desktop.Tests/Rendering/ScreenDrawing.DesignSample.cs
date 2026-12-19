@@ -117,7 +117,11 @@ internal static partial class ScreenDrawing
             {
                 try
                 {
-                    if (IsAgents(sample))
+                    if (IsCards(sample))
+                    {
+                        DrawCardsSeeded(id, sample!, output, scaling, check);
+                    }
+                    else if (IsAgents(sample))
                     {
                         DrawAgentsSeeded(id, sample!, output, width, scaling, check);
                     }
@@ -151,6 +155,11 @@ internal static partial class ScreenDrawing
     /// <summary>Why the seeder can't show a state from its sample, or null when it can.</summary>
     private static string? Unseeded(string id, string file, DrawnSample? sample)
     {
+        if (IsCards(sample))
+        {
+            return CardsUnseeded(sample!);
+        }
+
         if (IsAgents(sample))
         {
             return AgentsUnseeded(id, sample!);

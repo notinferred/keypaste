@@ -1,13 +1,6 @@
 # Literal values each view held when the rule began: <view> <property> <count>. ThemeLiteralsTests holds views to it; lower a line as its view moves values into Theme, and remove it at 0.
 AboutWindow.axaml Spacing 3
 AboutWindow.axaml Width 2
-Cards/ApprovalWindow.axaml ColumnSpacing 1
-Cards/ApprovalWindow.axaml Height 1
-Cards/ApprovalWindow.axaml Margin 1
-Cards/ApprovalWindow.axaml MaxWidth 1
-Cards/ApprovalWindow.axaml RowSpacing 1
-Cards/ApprovalWindow.axaml Size 4
-Cards/ApprovalWindow.axaml Spacing 9
 Cards/ApprovalWindow.axaml Width 1
 Cards/ClashPickerWindow.axaml BorderThickness 1
 Cards/ClashPickerWindow.axaml ColumnSpacing 2
@@ -19,7 +12,7 @@ Cards/ClashPickerWindow.axaml MaxWidth 2
 Cards/ClashPickerWindow.axaml Padding 2
 Cards/ClashPickerWindow.axaml RowSpacing 1
 Cards/ClashPickerWindow.axaml Size 2
-Cards/ClashPickerWindow.axaml Spacing 7
+Cards/ClashPickerWindow.axaml Spacing 6
 Cards/ClashPickerWindow.axaml Width 1
 ComputerRemovalDialog.axaml Padding 1
 ComputerRemovalDialog.axaml Spacing 3
@@ -90,17 +83,8 @@ Cards/ItemChangeWindow.axaml Margin 1
 Cards/ItemChangeWindow.axaml MaxWidth 1
 Cards/ItemChangeWindow.axaml RowSpacing 1
 Cards/ItemChangeWindow.axaml Size 2
-Cards/ItemChangeWindow.axaml Spacing 5
+Cards/ItemChangeWindow.axaml Spacing 4
 Cards/ItemChangeWindow.axaml Width 1
-Cards/ItemPickWindow.axaml ColumnSpacing 1
-Cards/ItemPickWindow.axaml Height 3
-Cards/ItemPickWindow.axaml Margin 1
-Cards/ItemPickWindow.axaml MaxHeight 1
-Cards/ItemPickWindow.axaml MaxWidth 1
-Cards/ItemPickWindow.axaml Padding 1
-Cards/ItemPickWindow.axaml RowSpacing 1
-Cards/ItemPickWindow.axaml Size 4
-Cards/ItemPickWindow.axaml Spacing 10
 Cards/ItemPickWindow.axaml Width 1
 KdbxImportView.axaml BorderThickness 1
 KdbxImportView.axaml FontWeight 1
@@ -130,14 +114,6 @@ Cards/PairingWindow.axaml Padding 1
 Cards/PairingWindow.axaml Size 1
 Cards/PairingWindow.axaml Spacing 4
 Cards/PairingWindow.axaml Width 1
-Cards/PromptFoot.axaml Size 1
-Cards/PromptFoot.axaml Spacing 2
-Cards/PromptHead.axaml ColumnSpacing 1
-Cards/PromptHead.axaml Height 1
-Cards/PromptHead.axaml Margin 2
-Cards/PromptHead.axaml Size 3
-Cards/PromptHead.axaml Spacing 1
-Cards/PromptHead.axaml Width 1
 ReceiveShareView.axaml ColumnSpacing 1
 ReceiveShareView.axaml Margin 4
 ReceiveShareView.axaml Size 1
@@ -150,7 +126,7 @@ Cards/RunApprovalWindow.axaml Margin 1
 Cards/RunApprovalWindow.axaml MaxWidth 1
 Cards/RunApprovalWindow.axaml RowSpacing 1
 Cards/RunApprovalWindow.axaml Size 4
-Cards/RunApprovalWindow.axaml Spacing 6
+Cards/RunApprovalWindow.axaml Spacing 5
 Cards/RunApprovalWindow.axaml Width 1
 Cards/SaveValueWindow.axaml ColumnSpacing 2
 Cards/SaveValueWindow.axaml Height 2
@@ -158,14 +134,14 @@ Cards/SaveValueWindow.axaml Margin 1
 Cards/SaveValueWindow.axaml MaxWidth 1
 Cards/SaveValueWindow.axaml RowSpacing 1
 Cards/SaveValueWindow.axaml Size 4
-Cards/SaveValueWindow.axaml Spacing 9
+Cards/SaveValueWindow.axaml Spacing 8
 Cards/SaveValueWindow.axaml Width 1
 Cards/SetApprovalWindow.axaml ColumnSpacing 2
 Cards/SetApprovalWindow.axaml Height 1
 Cards/SetApprovalWindow.axaml Margin 1
 Cards/SetApprovalWindow.axaml RowSpacing 1
 Cards/SetApprovalWindow.axaml Size 2
-Cards/SetApprovalWindow.axaml Spacing 4
+Cards/SetApprovalWindow.axaml Spacing 3
 Cards/SetApprovalWindow.axaml Width 1
 Settings/AccountSignInView.axaml ColumnSpacing 2
 Settings/AccountSignInView.axaml Margin 1
@@ -193,7 +169,7 @@ Cards/StageReuseWindow.axaml Margin 1
 Cards/StageReuseWindow.axaml MaxWidth 1
 Cards/StageReuseWindow.axaml RowSpacing 1
 Cards/StageReuseWindow.axaml Size 2
-Cards/StageReuseWindow.axaml Spacing 5
+Cards/StageReuseWindow.axaml Spacing 4
 Cards/StageReuseWindow.axaml Width 1
 Cards/SuppliedValueWindow.axaml ColumnSpacing 3
 Cards/SuppliedValueWindow.axaml CornerRadius 1
@@ -203,7 +179,7 @@ Cards/SuppliedValueWindow.axaml MaxWidth 1
 Cards/SuppliedValueWindow.axaml Padding 1
 Cards/SuppliedValueWindow.axaml RowSpacing 1
 Cards/SuppliedValueWindow.axaml Size 3
-Cards/SuppliedValueWindow.axaml Spacing 7
+Cards/SuppliedValueWindow.axaml Spacing 6
 Cards/SuppliedValueWindow.axaml Width 1
 Cards/TerminalEditWindow.axaml ColumnSpacing 1
 Cards/TerminalEditWindow.axaml Height 2
@@ -238,5 +214,5 @@ Cards/ValuePromptWindow.axaml MaxWidth 1
 Cards/ValuePromptWindow.axaml Padding 3
 Cards/ValuePromptWindow.axaml RowSpacing 1
 Cards/ValuePromptWindow.axaml Size 5
-Cards/ValuePromptWindow.axaml Spacing 10
+Cards/ValuePromptWindow.axaml Spacing 9
 Cards/ValuePromptWindow.axaml Width 1

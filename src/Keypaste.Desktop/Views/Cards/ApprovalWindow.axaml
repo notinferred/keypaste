@@ -20,84 +20,61 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A claim card. The agent's words sit in a box of fixed height that scrolls, so nothing the agent writes moves the
-       question, the item or the buttons (THREATS.md T-2). Return presses Allow once only once it is armed; Escape denies. -->
+  <!-- A secret's card (DESIGN, approval card family): the head; the key in the mono and the item it is in; what an allow gives,
+       which keypaste states; the agent's words in a box of fixed height that scrolls, so nothing the agent writes moves the item
+       or the answers (THREATS.md T-2); the facts keypaste keeps behind Details; the answers; and the foot. Return presses only a
+       focused answer, and an allow counts only once the card is armed; Escape denies. -->
 
   <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
-    <StackPanel>
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="claim-body">
-        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
-
-        <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="key" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ItemText" Classes="claim-muted size-13" Text="{Binding Item}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          </StackPanel>
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="ItemText" Classes="claim-meta" Text="{Binding Item}" />
+        <Grid Name="GivesLine" Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasGives}">
+          <TextBlock Classes="fact" Text="Gives" />
+          <TextBlock Name="ConsequenceText" Grid.Column="1" Text="{Binding Gives}" />
+        </Grid>
+        <StackPanel Name="ProtectedLine" Classes="claim-note" IsVisible="{Binding Protected}">
+          <ctl:KpIcon Classes="claim-muted" Icon="lock" />
+          <TextBlock Classes="claim-line" Text="Protected &#x00B7; asked every time" />
         </StackPanel>
-
-        <StackPanel Spacing="12">
-          <StackPanel >
-<Border Classes="claim-says"><StackPanel Spacing="4">
-            <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+        <TextBlock Name="TypedLine" Classes="claim-line" Text="{Binding Typed}" IsVisible="{Binding HasTyped}" />
+        <StackPanel Name="TypedForLine" Classes="claim-note" IsVisible="{Binding HasTypedFor}">
+          <ctl:KpIcon Classes="claim-muted" Icon="lock" />
+          <TextBlock Classes="claim-line" Text="{Binding TypedForLine}" />
+        </StackPanel>
+        <StackPanel Name="LastsChangedLine" Classes="claim-lasts" IsVisible="{Binding SaysLastsChanged}">
+          <TextBlock Name="LastsChangedText" Classes="claim-line" Text="{Binding LastsChanged}" />
+          <Button Name="LastsSetting" Classes="link" Content="Change it in Settings &#x203A; Agents" Command="{Binding OpenLastsSettingCommand}" />
+        </StackPanel>
+        <Border Classes="claim-says">
+          <StackPanel>
+            <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
             <Border Classes="claim-quote">
               <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <DockPanel Classes="claim-quote-text">
-                  <Border Classes="claim-quote-bar" />
-                  <TextBlock Name="ReasonText" Classes="size-13" Text="{Binding Quoted}" />
-                </DockPanel>
+                <TextBlock Name="ReasonText" Text="{Binding Said}" />
               </ScrollViewer>
             </Border>
-</StackPanel></Border>
           </StackPanel>
-
-          <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
-
-          <StackPanel Name="ProtectedLine" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Protected}">
-            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
-            <TextBlock Classes="claim-line size-13" Text="Protected &#x00B7; asked every time" />
-          </StackPanel>
-
-          <TextBlock Name="TypedLine" Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding Typed}" IsVisible="{Binding HasTyped}" />
-
-          <StackPanel Name="TypedForLine" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTypedFor}">
-            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
-            <TextBlock Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding TypedForLine}" />
-          </StackPanel>
-
-          <StackPanel Name="LastsChangedLine" Spacing="2" IsVisible="{Binding SaysLastsChanged}">
-            <TextBlock Name="LastsChangedText" Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding LastsChanged}" />
-            <Button Name="LastsSetting" Classes="link" HorizontalAlignment="Left" Content="Change it in Settings &#x203A; Agents"
-                    Command="{Binding OpenLastsSettingCommand}" />
-          </StackPanel>
-
-          <StackPanel Spacing="8">
-            <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
-                <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
-              </StackPanel>
-            </ToggleButton>
-            <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                  ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
-              <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
-              <TextBlock Grid.Row="0" Grid.Column="1" Name="ToolText" Classes="mono" Text="{Binding Tool}" />
-              <TextBlock Grid.Row="1" Classes="fact" Text="Label" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
-              <TextBlock Grid.Row="2" Classes="fact" Text="Item" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Name="EntryText" Classes="mono" Text="{Binding Entry}" />
-              <TextBlock Grid.Row="3" Classes="fact" Text="Field" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Name="FieldText" Classes="mono" Text="{Binding Field}" />
-              <TextBlock Grid.Row="4" Classes="fact" Text="Calls itself" />
-              <TextBlock Grid.Row="4" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
-              <TextBlock Grid.Row="5" Classes="fact" Text="Process" />
-              <TextBlock Grid.Row="5" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
-              <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Name="NoAlwaysText" Text="{Binding NoAlways}"
-                         IsVisible="{Binding NoAlways, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </Grid>
-          </StackPanel>
-        </StackPanel>
+        </Border>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Name="ToolText" Classes="mono" Text="{Binding Tool}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Label" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
+          <TextBlock Grid.Row="2" Classes="fact" Text="Item" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Name="EntryText" Classes="mono" Text="{Binding Entry}" />
+          <TextBlock Grid.Row="3" Classes="fact" Text="Field" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Name="FieldText" Classes="mono" Text="{Binding Field}" />
+          <TextBlock Grid.Row="4" Classes="fact" Text="Calls itself" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
+          <TextBlock Grid.Row="5" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Name="NoAlwaysText" Text="{Binding NoAlways}"
+                     IsVisible="{Binding NoAlways, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
@@ -105,7 +82,7 @@
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>
-    </StackPanel>
+    </Panel>
   </Border>
 
 </views:PromptWindow>
