@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -330,18 +331,53 @@ public sealed class CardFrameTests
         var window = Shown(new ApprovalWindow(new ApprovalViewModel(prompt)));
 
         static string Drawn(TextBlock label) => string.Concat(label.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
-        static TextBlock ShownLabel(Window card) => (TextBlock)card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single().Shown!;
+        static TextBlock ShownLabel(Window card) => (TextBlock)card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single(fit => fit.Classes.Contains("claim-label")).Shown!;
 
         Assert.Equal("Claude Code says (not verified)", Drawn(ShownLabel(plain)));
         Assert.Equal("Their words (not verified) \u00b7 altered by keypaste \u00b7 cut short", Drawn(ShownLabel(window)));
         Assert.Equal($"{name} says (not verified) \u00b7 altered by keypaste \u00b7 cut short", window.FindControl<TextBlock>("SaysText")!.Text);
         Assert.True(ShownLabel(window).TextLayout.Width <= ShownLabel(window).Bounds.Width + 0.5, "the label runs past its box");
         Assert.Equal(0, window.FindControl<TextBlock>("SaysText")!.Opacity);
-        static double LabelHeight(Window card) => card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single().Bounds.Height;
+        static double LabelHeight(Window card) => card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single(fit => fit.Classes.Contains("claim-label")).Bounds.Height;
         Assert.Equal(LabelHeight(plain), LabelHeight(window));
 
         plain.Close();
         window.Close();
+    });
+
+    /// <summary>
+    /// The longest name an agent's card gives it, 16 of the widest letters, moves nothing: on a secret's card and a pick's, what an allow
+    /// gives keeps one line, saying "can pass it on" whole and leaving out a name that doesn't fit, so the answers stand where they do
+    /// beside a short name (THREATS T-2).
+    /// </summary>
+    [Fact]
+    public Task A_16_character_agent_name_leaves_the_answers_where_they_are() => HeadlessSession.On(() =>
+    {
+        var wide = new RequesterIdentity(new string('W', PromptViewModel.AgentLength), null);
+        var plain = Secret() with { Identity = new RequesterIdentity("cc", null) };
+        ItemCandidate Candidate(string folder, char id) => new() { Name = new EntryName(folder, "Mail"), Item = new string(id, 32), Title = "Mail", Group = folder, Username = string.Empty, Url = string.Empty };
+        var picks = new[] { Candidate("work", 'a'), Candidate("home", 'b') };
+
+        static List<string> Answers(Window card) =>
+            [.. card.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Parent is Avalonia.Controls.Primitives.UniformGrid answers && answers.Classes.Contains("claim-answers"))
+                .Select(button => $"{button.Name} {button.TranslatePoint(default, card)}")];
+
+        static string Gives(Window card) => string.Concat(card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>()
+            .Select(fit => fit.Shown).OfType<TextBlock>().Where(text => text.Name is "ConsequenceText" or "ConsequenceUnnamed")
+            .SelectMany(text => text.TextLayout.TextLines).SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+
+        foreach (var (shortCard, wideCard) in new (Window, Window)[]
+        {
+            (Shown(new ApprovalWindow(new ApprovalViewModel(plain))), Shown(new ApprovalWindow(new ApprovalViewModel(plain with { Identity = wide })))),
+            (Shown(new ItemPickWindow(new ItemPickViewModel(plain with { Candidates = picks }))), Shown(new ItemPickWindow(new ItemPickViewModel(plain with { Identity = wide, Candidates = picks })))),
+        })
+        {
+            Assert.Single(wideCard.FindControl<TextBlock>("ConsequenceText")!.TextLayout.TextLines);
+            Assert.Equal(Answers(shortCard), Answers(wideCard));
+            Assert.EndsWith("can pass it on", Gives(wideCard), StringComparison.Ordinal);
+            shortCard.Close();
+            wideCard.Close();
+        }
     });
 
     /// <summary>

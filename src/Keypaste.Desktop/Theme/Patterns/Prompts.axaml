@@ -522,6 +522,12 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- A fact that names the agent keeps one line: where the name and the rest don't fit, it leaves out the name, never what it says of
+       the agent, so no name moves the answers (THREATS T-2). -->
+  <Style Selector="Grid.claim-fact > ctl|FirstFit > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
   <Style Selector="Grid.claim-fact > TextBlock.fact, Grid.claim-facts > TextBlock.fact">
     <Setter Property="Width" Value="{StaticResource KpCardFactLabelWidth}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

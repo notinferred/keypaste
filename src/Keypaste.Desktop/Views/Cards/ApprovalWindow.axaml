@@ -34,7 +34,10 @@
         <TextBlock Name="ItemText" Classes="claim-meta" Text="{Binding Item}" />
         <Grid Name="GivesLine" Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasGives}">
           <TextBlock Classes="fact" Text="Gives" />
-          <TextBlock Name="ConsequenceText" Grid.Column="1" Text="{Binding Gives}" />
+          <ctl:FirstFit Grid.Column="1">
+            <TextBlock Name="ConsequenceText" Text="{Binding Gives}" />
+            <TextBlock Name="ConsequenceUnnamed" Text="{Binding GivesUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+          </ctl:FirstFit>
         </Grid>
         <StackPanel Name="ProtectedLine" Classes="claim-note" IsVisible="{Binding Protected}">
           <ctl:KpIcon Classes="claim-muted" Icon="lock" />

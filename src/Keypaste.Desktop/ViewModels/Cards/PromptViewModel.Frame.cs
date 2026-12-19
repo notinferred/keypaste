@@ -46,6 +46,15 @@ internal abstract partial class PromptViewModel
     /// <summary>What an allow gives the requester, as the card's first fact ("Gives"), or empty where the card says it otherwise.</summary>
     internal virtual string Gives => string.Empty;
 
+    /// <summary>What an allow gives without the agent's name, for when the name and the rest don't fit the fact's one line.</summary>
+    internal virtual string GivesUnnamed => string.Empty;
+
+    /// <summary>
+    /// The label over the agent's words without its name, for when the name and the rest don't fit one line; a card that says what keypaste
+    /// altered or cut in the words gives its own.
+    /// </summary>
+    internal virtual string SaysUnnamed => ApprovalViewModel.UnnamedSays(string.Empty, string.Empty);
+
     /// <summary>Whether the card states what an allow gives.</summary>
     internal bool HasGives => Gives.Length > 0;
 

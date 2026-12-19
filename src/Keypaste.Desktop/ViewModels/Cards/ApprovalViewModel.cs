@@ -132,8 +132,8 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => Says(Agent, Scrubbed, Truncation);
 
-    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
-    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
 
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => NoteOn(Scrubbed, Truncation);
@@ -143,6 +143,9 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>What allowing gives, as the card's first fact.</summary>
     internal override string Gives => $"the value: {Agent} can pass it on";
+
+    /// <inheritdoc/>
+    internal override string GivesUnnamed => "the value: the agent can pass it on";
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;

@@ -49,7 +49,10 @@
         </ListBox>
         <Grid Name="GivesLine" Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasGives}">
           <TextBlock Classes="fact" Text="Gives" />
-          <TextBlock Name="ConsequenceText" Grid.Column="1" Text="{Binding Gives}" />
+          <ctl:FirstFit Grid.Column="1">
+            <TextBlock Name="ConsequenceText" Text="{Binding Gives}" />
+            <TextBlock Name="ConsequenceUnnamed" Text="{Binding GivesUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+          </ctl:FirstFit>
         </Grid>
         <!-- Held open while any item is protected, so picking one moves nothing. -->
         <Panel Classes="claim-note-slot" IsVisible="{Binding AnyProtected}">
