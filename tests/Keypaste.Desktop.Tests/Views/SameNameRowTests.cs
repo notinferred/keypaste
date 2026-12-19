@@ -70,6 +70,9 @@ public sealed class SameNameRowTests
             Assert.True(under.Y >= title.Bounds.Height - 0.5, $"{tell.Text} is {under.Y:F1} under its name's top, inside its {title.Bounds.Height:F1}");
             Assert.Equal(0, under.X, 0.5);
         }
+
+        // A row of two lines is the kit's 48 high: 6 over and under a 13 px name and a 12 px line, each 1.4 times its size, 1 apart.
+        Assert.All(github, tell => Assert.Equal(48, ((Visual)tell.Parent!).Bounds.Height + 12, 1));
         Assert.All(shell.Shell.EntriesInView!.Rows.Where(row => row.Title == "github.com"), row => Assert.False(row.SharesItsName));
 
         // A row of one line keeps its name centred in it: the name's box as tall as its line, in the row's middle.

@@ -84,8 +84,12 @@
   <Style Selector="Grid.item-row.two > Panel">
     <Setter Property="Margin" Value="{DynamicResource KpItemRowTwoIconMargin}" />
   </Style>
+  <!-- Its two lines 1.4 times their size high, as the kit sets them, so a row of two is 48 high. -->
+  <Style Selector="Grid.item-row.two > :is(TextBlock).row-title">
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightBody}" />
+  </Style>
   <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
-    <Setter Property="Margin" Value="{DynamicResource KpItemRowTellMargin}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightSmall}" />
   </Style>
   <Style Selector="Grid.item-row ctl|KpIcon.row-kind">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
