@@ -249,7 +249,7 @@ fixture() {
   KP="$(find "$CLI_DIR" -maxdepth 3 -type f \( -name keypaste -o -name keypaste.exe \) | head -n 1)"
   [ -n "$KP" ] || { echo "no keypaste under $CLI_DIR"; return 1; }
   chmod +x "$KP" 2>/dev/null || true
-  "$KP" --version | tr -d '\r' | grep -qF "$BINARY_VERSION" || { echo "the CLI is not $BINARY_VERSION: $("$KP" --version)"; return 1; }
+  grep -qF "$BINARY_VERSION" <<< "$("$KP" --version | tr -d '\r')" || { echo "the CLI is not $BINARY_VERSION: $("$KP" --version)"; return 1; }
 
   HOME_DIR="$OUT/home"
   vault_dir="$OUT/vault"
