@@ -85,6 +85,10 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="{DynamicResource KpListSectionPad}" />
   </Style>
+  <!-- A rule between groups: no room of its own beyond the hairline's margins. -->
+  <Style Selector="ListBox.line-rows > ListBoxItem.rule">
+    <Setter Property="Padding" Value="0" />
+  </Style>
   <Style Selector="ListBox.line-rows > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>

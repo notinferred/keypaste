@@ -47,6 +47,34 @@ public sealed class SecurityRowsTests
         shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Grid>()
             .First(row => row.Classes.Contains("login-row") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
 
+    /// <summary>The hairline over Shared links is the list's, between the groups: choosing Shared links fills its row and leaves the line outside it.</summary>
+    [Fact]
+    public Task The_line_over_Shared_links_is_outside_its_rows_selection() => HeadlessSession.On(async () =>
+    {
+        using var shell = WeakAndExpired("keypaste-security-rule-");
+        await ShowSecurity(shell);
+        var list = shell.Named<ListBox>("PlaceSections");
+        var shared = list.Items.OfType<PlaceSection>().Single(section => section.AutomationId == "SectionSharedLinks");
+
+        list.SelectedItem = shared;
+        shell.Frame();
+
+        // Shared links opens its own screen in a frame of its own, whose list is drawn anew.
+        list = shell.Named<ListBox>("PlaceSections");
+        shared = list.Items.OfType<PlaceSection>().Single(section => section.AutomationId == "SectionSharedLinks");
+        var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(shared));
+        Assert.True(row.IsSelected);
+        Assert.DoesNotContain(row.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
+
+        var above = list.Items.Cast<object>().ToList();
+        var rule = Assert.IsType<PlaceSection>(above[above.IndexOf(shared) - 1]);
+        Assert.True(rule.IsRule);
+        var ruleRow = Assert.IsType<ListBoxItem>(list.ContainerFromItem(rule));
+        Assert.False(ruleRow.Focusable);
+        Assert.False(ruleRow.IsSelected);
+        Assert.Contains(ruleRow.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
+    });
+
     [Fact]
     public Task A_weak_and_an_expired_item_are_findings_under_their_kinds_whose_pages_name_the_login_and_why() => HeadlessSession.On(async () =>
     {

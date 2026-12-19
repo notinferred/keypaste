@@ -8,11 +8,18 @@ namespace Keypaste.Desktop.ViewModels;
 /// <param name="icon">The interface icon its row and its pane's tile draw.</param>
 /// <param name="screen">The screen that shows it: the place itself, or a screen of its own drawn in the same frame.</param>
 /// <param name="automationId">Its row's automation id, which no language changes.</param>
-/// <param name="startsGroup">Whether a hairline sets it apart from the rows above it.</param>
+/// <param name="startsGroup">Whether a hairline sets it apart from the rows above it, listed as a <see cref="Rule"/> of its own before it.</param>
 internal sealed class PlaceSection(Func<string> name, string icon, DestinationKind screen, string automationId, bool startsGroup = false)
 {
     /// <summary>A heading among Security's findings, such as Reused, which names the rows under it and is never chosen.</summary>
     internal static PlaceSection Heading(string kind) => new(() => kind, string.Empty, DestinationKind.Recommendations, string.Empty) { IsHeading = true };
+
+    /// <summary>The hairline between groups of rows: an item of the list's own, never chosen, so no row's selection covers it.</summary>
+    internal static PlaceSection Rule() => new(() => string.Empty, string.Empty, DestinationKind.Recommendations, string.Empty) { IsHeading = true, IsRule = true };
+
+    /// <summary>The list as drawn: each section, with a <see cref="Rule"/> before each that starts a group.</summary>
+    internal static IReadOnlyList<PlaceSection> Listed(IEnumerable<PlaceSection> sections) =>
+        [.. sections.SelectMany(section => section.StartsGroup ? [Rule(), section] : new[] { section })];
 
     /// <summary>A finding's row in Security's list, opening its page under Findings (210).</summary>
     internal static PlaceSection Of(Security.FindingRow finding)
@@ -22,8 +29,14 @@ internal sealed class PlaceSection(Func<string> name, string icon, DestinationKi
         return new(() => finding.Title, finding.Icon, DestinationKind.Recommendations, "Finding:" + finding.Key) { Finding = finding };
     }
 
-    /// <summary>Whether it is a heading over rows rather than a row.</summary>
+    /// <summary>Whether it is a heading over rows, or a rule between them, rather than a row.</summary>
     internal bool IsHeading { get; private init; }
+
+    /// <summary>Whether it is the hairline between groups.</summary>
+    internal bool IsRule { get; private init; }
+
+    /// <summary>Whether it is a heading's words.</summary>
+    internal bool IsTitledHeading => IsHeading && !IsRule;
 
     /// <summary>The finding it opens, or null for a section.</summary>
     internal Security.FindingRow? Finding { get; private init; }

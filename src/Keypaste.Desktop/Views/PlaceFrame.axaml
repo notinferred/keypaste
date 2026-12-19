@@ -33,14 +33,15 @@
         <ListBox x:Name="PlaceSections"
                  Classes="line-rows place-sections"
                  AutomationProperties.Name="{Binding $parent[views:PlaceFrame].Title}"
-                 ItemsSource="{Binding $parent[views:PlaceFrame].Sections}"
+                 ItemsSource="{Binding $parent[views:PlaceFrame].ListedSections}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PlaceSection">
               <StackPanel>
-                <Border Classes="list-rule" IsVisible="{Binding StartsGroup}" />
+                <!-- The hairline between groups, an item of its own, so no row's selection takes it in. -->
+                <Border Classes="list-rule" IsVisible="{Binding IsRule}" />
                 <!-- A heading over Security's findings of one kind, which names the rows under it (210). -->
-                <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" AutomationProperties.HeadingLevel="3" />
+                <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsTitledHeading}" AutomationProperties.HeadingLevel="3" />
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                   <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
