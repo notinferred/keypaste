@@ -4,7 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.Import;
 using Keypaste.Desktop.Session;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The export import dialog: another password manager's export, read, previewed against the open vault with where each
@@ -72,6 +72,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     internal event EventHandler? Closed;
 
     internal string FileName => Show(System.IO.Path.GetFileName(_path));
+
+    /// <summary>Where the items came, said under the title once imported: the vault by its name.</summary>
+    internal string CameInto => string.Format(CultureInfo.CurrentCulture, Resources.Strings.ItemsCameIntoValue, Show(System.IO.Path.GetFileNameWithoutExtension(_session.VaultPath ?? string.Empty)));
 
     /// <summary>Where the export is on disk, so the person can find it to delete it.</summary>
     internal string FilePath => DisplayTextSanitizer.Sanitize(_path).Text;
@@ -434,41 +437,4 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
     private static string Items(int count) =>
         count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
-}
-
-/// <summary>Where the export dialog is.</summary>
-internal enum ExportDialogState
-{
-    /// <summary>The file is being read.</summary>
-    Reading = 0,
-
-    /// <summary>The file was refused, and the dialog says why.</summary>
-    Unreadable = 1,
-
-    /// <summary>The preview shows, and nothing is imported yet.</summary>
-    Previewing = 2,
-
-    /// <summary>The items are in the vault and saved, and the dialog says what it did.</summary>
-    Imported = 3,
-
-    /// <summary>The dialog is closed and holds nothing of the export.</summary>
-    Closed = 4,
-}
-
-/// <summary>One item of the export in the preview, by name only.</summary>
-/// <param name="Item">The item as the export names it, its folders and title joined with <c>/</c>.</param>
-/// <param name="Lands">Where it lands in the vault, or <c>skipped</c>.</param>
-/// <param name="Skipped">Whether it is skipped.</param>
-/// <param name="Note">Why it lands under another name or not at all, or empty.</param>
-internal sealed record ExportPreviewRow(string Item, string Lands, bool Skipped, string Note)
-{
-    internal bool HasNote => Note.Length > 0;
-}
-
-/// <summary>Something of the export that does not land, named with why.</summary>
-/// <param name="Item">The item it belongs to, or empty for a record that is no item.</param>
-/// <param name="What">The part and why, such as <c>field PIN: …</c>.</param>
-internal sealed record ExportLossRow(string Item, string What)
-{
-    internal bool HasItem => Item.Length > 0;
 }

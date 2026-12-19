@@ -21,8 +21,10 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

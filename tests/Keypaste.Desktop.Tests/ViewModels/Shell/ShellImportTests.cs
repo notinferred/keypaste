@@ -8,8 +8,8 @@ using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
@@ -142,7 +142,7 @@ public sealed class ShellImportTests : IDisposable
 
         import.KeepEditingInPlace = true;
         Assert.False(import.NeedsUnlock);
-        Assert.Contains("opens as the vault", import.InPlaceNote, StringComparison.Ordinal);
+        Assert.Contains("opens in its place", import.InPlaceNote, StringComparison.Ordinal);
 
         import.ConfirmCommand.Press();
 
@@ -251,7 +251,7 @@ public sealed class ShellImportTests : IDisposable
         var refused = Assert.IsType<KdbxImportViewModel>(shell.Import);
         Assert.True(refused.IsUnreadable);
         Assert.Equal(
-            "This file is not a KeePass database. Nor is it an export keypaste reads: Bitwarden JSON, 1Password 1PUX, LastPass CSV, 1Password CSV or KeePassXC CSV. Choose another file.",
+            "Not a KeePass file or an export keypaste reads.",
             refused.Message);
     }
 

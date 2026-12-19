@@ -227,10 +227,50 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     private string _unpicked = ShareService.WholeItem;
 
+    /// <summary>Whether the link carries one field rather than the whole item (201): the field <see cref="OneField"/> names, the password first.</summary>
+    internal bool IsOneField
+    {
+        get => !IsWholeItem;
+        set
+        {
+            if (value)
+            {
+                Field = (OneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null))?.Name ?? Field;
+            }
+            else
+            {
+                IsWholeItem = true;
+            }
+        }
+    }
+
+    /// <summary>The one field the link carries, or the one it would carry: the first checked while not the whole item, else the last chosen.</summary>
+    internal ShareFieldChoice? OneField
+    {
+        get => IsWholeItem ? _oneField : FieldChoices.FirstOrDefault(choice => choice.IsChecked);
+        set
+        {
+            _oneField = value;
+
+            if (value is not null)
+            {
+                Field = value.Name;
+            }
+        }
+    }
+
+    private ShareFieldChoice? _oneField;
+
+    /// <summary>How many fields Whole item carries, as its row says it.</summary>
+    internal string WholeItemCount => string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.ValueFields, FieldChoices.Count);
+
     private void OnChoiceChanged()
     {
         OnPropertyChanged(nameof(Field));
         OnPropertyChanged(nameof(IsWholeItem));
+        OnPropertyChanged(nameof(IsOneField));
+        OnPropertyChanged(nameof(OneField));
+        OnPropertyChanged(nameof(WholeItemCount));
         CreateCommand.NotifyCanExecuteChanged();
     }
 

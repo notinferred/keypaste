@@ -1,4 +1,5 @@
-<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+<UserControl xmlns:sheetsv="using:Keypaste.Desktop.Views.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
              xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
              xmlns:settings="using:Keypaste.Desktop.Views.Settings"
@@ -482,11 +483,15 @@
               <!-- What the last change did, and the way back while nothing has been written since. -->
               <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-                  <ctl:KpIcon Classes="ok" Icon="circle-check" />
+                  <!-- A deletion is marked with the trash in muted (313, 423), any other change with the check. -->
+                  <Panel Classes="toast-icon">
+                    <ctl:KpIcon Classes="muted" Icon="trash" IsVisible="{Binding NoticeIsDeletion}" />
+                    <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding !NoticeIsDeletion}" />
+                  </Panel>
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <!-- Its one action and the key that does the same (DESIGN, Toast: Undo ⌘Z). -->
                   <StackPanel Grid.Column="2" Classes="toast-actions" IsVisible="{Binding CanUndo}">
-                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
+                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <ctl:KeyHint x:Name="UndoKeyHint" IsVisible="{Binding OffersUndoKey}">
                       <TextBlock Text="{x:Static plat:ShortcutText.UndoKey}" />
@@ -624,12 +629,12 @@
 
     <!-- Share…, from an item's ⋯ menu, modal over the whole window. -->
     <Border Classes="backdrop" IsVisible="{Binding HasShare}">
-      <views:ShareDialogView DataContext="{Binding Share}" />
+      <sheetsv:ShareDialogView DataContext="{Binding Share}" />
     </Border>
 
     <!-- A share link opened in keypaste, from its page or File › Open share link…, modal over the whole window. -->
     <Border Classes="backdrop" IsVisible="{Binding HasReceived}">
-      <views:ReceiveShareView DataContext="{Binding Received}" />
+      <sheetsv:ReceiveShareView DataContext="{Binding Received}" />
     </Border>
 
     <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
@@ -652,18 +657,18 @@
 
     <!-- The import and export sheets, which come before the import dialogs and the save dialog. -->
     <Border Classes="backdrop" IsVisible="{Binding HasImportSheet}">
-      <views:ImportSheetView DataContext="{Binding ImportSheet}" />
+      <sheetsv:ImportSheetView DataContext="{Binding ImportSheet}" />
     </Border>
     <Border Classes="backdrop" IsVisible="{Binding HasExportSheet}">
-      <views:ExportSheetView DataContext="{Binding ExportSheet}" />
+      <sheetsv:ExportSheetView DataContext="{Binding ExportSheet}" />
     </Border>
 
     <!-- The import dialogs, modal over the whole window: a KeePass database's, or another app's export's. -->
     <Border Classes="backdrop" IsVisible="{Binding HasKdbxImport}">
-      <views:KdbxImportView DataContext="{Binding Import}" />
+      <sheetsv:KdbxImportView DataContext="{Binding Import}" />
     </Border>
     <Border Classes="backdrop" IsVisible="{Binding HasExportImport}">
-      <views:ExportImportView DataContext="{Binding ExportImport}" />
+      <sheetsv:ExportImportView DataContext="{Binding ExportImport}" />
     </Border>
 
 
@@ -771,18 +776,19 @@
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
+      <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}">
         <StackPanel Classes="toast-list">
           <StackPanel Classes="toast-actions">
-            <ctl:KpIcon Classes="ok" Icon="clipboard-check" />
             <TextBlock VerticalAlignment="Center"
+                       ctl:MachineRuns.InText="True"
                        IsVisible="{Binding Clipboard.ShowsLabel}"
                        ctl:Announcer.Says="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}"
                        Text="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}" />
-            <TextBlock VerticalAlignment="Center"
-                       Classes="muted"
-                       IsVisible="{Binding Clipboard.IsCounting}"
-                       Text="{Binding Clipboard.SecondsLeft, StringFormat={x:Static res:Strings.ClearsInValueS}}" />
+            <StackPanel Classes="toast-clears" IsVisible="{Binding Clipboard.IsCounting}">
+              <ctl:KpIcon Icon="clock" />
+              <TextBlock Text="{Binding Clipboard.SecondsLeft, StringFormat={x:Static res:Strings.ClearsInValueS}}" />
+            </StackPanel>
             <TextBlock VerticalAlignment="Center"
                        TextWrapping="Wrap"
                        Classes="secondary wraps"
@@ -794,11 +800,6 @@
                     IsVisible="{Binding Clipboard.IsCounting}"
                     Command="{Binding Clipboard.ClearNowCommand}" />
           </StackPanel>
-          <ProgressBar Classes="thin"
-                       Minimum="0"
-                       Maximum="1"
-                       Value="{Binding Clipboard.Fraction}"
-                       IsVisible="{Binding Clipboard.IsCounting}" />
         </StackPanel>
       </ctl:ToastBox>
 

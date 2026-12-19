@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
-/// <summary>The export sheet; what it does is <see cref="ViewModels.ExportSheetViewModel"/>'s.</summary>
+/// <summary>The export sheet; what it does is <see cref="ViewModels.Sheets.ExportSheetViewModel"/>'s.</summary>
 internal sealed partial class ExportSheetView : UserControl
 {
     public ExportSheetView() => AvaloniaXamlLoader.Load(this);

@@ -26,6 +26,7 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged(nameof(ChosenVault));
             OnPropertyChanged(nameof(MoveChoices));
             OnPropertyChanged(nameof(MoveMatches));
+            OnPropertyChanged(nameof(MoveFolders));
             OnPropertyChanged(nameof(MoveTitle));
         }
     }
@@ -93,12 +94,12 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>Whether DESIGN's Move popover is open under the item's ⋯: a query, the folders it matches and New folder….</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoveMatches), nameof(MoveTitle))]
+    [NotifyPropertyChangedFor(nameof(MoveMatches), nameof(MoveFolders), nameof(MoveTitle))]
     internal partial bool IsChoosingMove { get; set; }
 
     /// <summary>What the Move popover's query narrows its folders to, by name.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoveMatches))]
+    [NotifyPropertyChangedFor(nameof(MoveMatches), nameof(MoveFolders))]
     internal partial string MoveQuery { get; set; } = string.Empty;
 
     /// <summary>The Move popover's prompt, naming what moves.</summary>
@@ -109,6 +110,9 @@ internal sealed partial class EntriesViewModel
     };
 
     /// <summary>The folders, and No folder, whose names hold the query; New folder… stays apart at the popover's foot.</summary>
+    /// <summary>Move's popover's rows (312): the vault's folders that match, since New folder… stands under them and no row moves to the top level.</summary>
+    internal IReadOnlyList<ListOrderChoice> MoveFolders => [.. MoveMatches.Where(choice => choice.Parameter is string { Length: > 0 })];
+
     internal IReadOnlyList<ListOrderChoice> MoveMatches =>
         [.. MoveChoices.Where(choice => choice.IsChoice && !ReferenceEquals(choice.Command, NewFolderForChosenItemsCommand)
             && (MoveQuery.Length == 0 || choice.Name.Contains(MoveQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))];

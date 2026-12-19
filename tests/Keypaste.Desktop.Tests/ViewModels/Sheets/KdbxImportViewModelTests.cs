@@ -5,10 +5,10 @@ using Keypaste.Core.Import;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Sheets;
 
 /// <summary>The KDBX import dialog, driven through its view model against real files.</summary>
 [Trait("Level", "Integration")]

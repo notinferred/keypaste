@@ -1,0 +1,243 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Sheets.ShareDialogView"
+             x:DataType="securityvm:SharingViewModel">
+
+  <!-- Share…, from an item's ⋯ menu (201, A60): the form, an account asked for first where none is signed in, and the link once made, which
+       is copied and stays here until Done, since keypaste keeps no key to show it again. -->
+  <ctl:SheetBox Name="ShareDialog"
+          Classes="sheet"
+          ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
+          ctl:FormKeys.Cancel="{Binding CancelCommand}"
+          ctl:FormKeys.Draft="{Binding Draft}"
+          KeyboardNavigation.TabNavigation="Cycle">
+    <!-- The form scrolls under zoom; its footer and what it reports stay in reach. -->
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+
+          <!-- Share and the item's name, in the monospace when it is a machine name, over the sheet's sub line. -->
+          <Grid Classes="sheets-title" ColumnDefinitions="Auto,*">
+            <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ShareSheetTitle}" />
+            <TextBlock Grid.Column="1"
+                       Name="ShareWhat"
+                       Classes="dialog-title sheets-title-name"
+                       ctl:MachineRuns.InText="True"
+                       Text="{Binding ItemTitle}"
+                       ToolTip.Tip="{Binding SelectedWhat}" />
+          </Grid>
+          <TextBlock Classes="sheets-sub" IsVisible="{Binding ShowsForm}" Text="{x:Static res:Strings.ShareOpensWithLinkAndPassphrase}" />
+
+          <!-- Signed out, what the account is for and the sign-in stand in place of the form; while the link is waited for, the sign-in says where it went. -->
+          <StackPanel Name="ShareSignIn" IsVisible="{Binding NeedsAccount}">
+            <StackPanel IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}">
+              <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.ShareNeedsAnAccount}" />
+              <TextBlock Classes="sheets-note sheets-account" Text="{x:Static res:Strings.ShareNeverSeesALink}" />
+            </StackPanel>
+            <settings:AccountSignInView DataContext="{Binding SignIn}" />
+          </StackPanel>
+
+          <!-- The link made, as a boxed table of the link and its passphrase, its terms, and why it is not shown again. -->
+          <StackPanel Name="ShareMade" IsVisible="{Binding IsMade}">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.LinkCreated}" />
+            <Border Classes="boxed">
+              <StackPanel>
+                <Border Classes="boxed-row">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Link}" />
+                    <SelectableTextBlock x:Name="SharedLink"
+                                         Grid.Column="1"
+                                         Classes="mono sheets-row-value"
+                                         AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
+                                         Text="{Binding Link}" />
+                    <Button x:Name="CopySharedLink"
+                            Grid.Column="2"
+                            Classes="sm"
+                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyLink}"
+                            Command="{Binding CopyLinkCommand}">
+                      <StackPanel Classes="icon-label">
+                        <ctl:KpIcon Classes="small" Icon="copy" />
+                        <TextBlock Text="{x:Static res:Strings.Copy}" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </Border>
+                <Border Classes="boxed-row next" IsVisible="{Binding HasMadePassphrase}">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Passphrase}" />
+                    <ctl:RevealedValue x:Name="SharedPassphrase"
+                                       Grid.Column="1"
+                                       Classes="sheets-row-value"
+                                       Source="{Binding ShownPassphrase}"
+                                       MaskedLength="{Binding MadePassphrase.MaskedLength}"
+                                       AutomationProperties.Name="{x:Static res:Strings.Passphrase}"
+                                       WrapsShownValue="True" />
+                    <ctl:RevealButton x:Name="RevealSharedPassphrase"
+                                      Grid.Column="2"
+                                      Classes="icon ghost sm"
+                                      Target="{Binding #SharedPassphrase}"
+                                      Subject="{x:Static res:Strings.ThePassphraseAsAnObject}" />
+                    <Button x:Name="CopySharedPassphrase"
+                            Grid.Column="3"
+                            Classes="sm"
+                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyPassphrase}"
+                            Command="{Binding CopyPassphraseCommand}">
+                      <StackPanel Classes="icon-label">
+                        <ctl:KpIcon Classes="small" Icon="copy" />
+                        <TextBlock Text="{x:Static res:Strings.Copy}" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="fw-help" IsVisible="{Binding HasMadePassphrase}" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
+            <TextBlock x:Name="SharedTerms" Classes="sheets-line" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
+            <TextBlock x:Name="SharedKeyNote" Classes="fw-help" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding ShowsForm}">
+            <!-- What the link carries (201): the whole item, or one field chosen from its menu. -->
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatToShare}" />
+            <RadioButton x:Name="ShareWholeItem" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsWholeItem}"
+                         AutomationProperties.Name="{x:Static res:Strings.WholeItem}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.WholeItem}" />
+                <TextBlock Grid.Column="1" Classes="count" Text="{Binding WholeItemCount}" />
+              </Grid>
+            </RadioButton>
+            <RadioButton x:Name="ShareOneField" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsOneField}"
+                         AutomationProperties.Name="{x:Static res:Strings.OneField}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.OneField}" />
+                <!-- The field's name as words, since its underscores are no access keys. -->
+                <ComboBox x:Name="ShareField" Grid.Column="1" Classes="quiet" ItemsSource="{Binding FieldChoices}" SelectedItem="{Binding OneField}"
+                          AutomationProperties.Name="{x:Static res:Strings.OneField}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="securityvm:ShareFieldChoice">
+                      <TextBlock Classes="mono" Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </RadioButton>
+
+            <!-- Expires and Views as one boxed table, each row its menu. -->
+            <Border Classes="boxed sheets-spaced">
+              <StackPanel>
+                <Border Classes="boxed-row">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
+                    <ComboBox x:Name="Expires" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Expires}"
+                              ItemsSource="{Binding TtlChoices}" SelectedItem="{Binding Ttl}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </Grid>
+                </Border>
+                <Border Classes="boxed-row next">
+                  <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
+                    <ComboBox x:Name="Views" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Views}"
+                              ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding Views}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Grid.Row="2">
+        <!-- Why no link was made, above the footer; where trying again could help, the primary is Try again. -->
+        <Border Classes="statement warn sheets-warning" IsVisible="{Binding IsUnavailable}">
+          <Grid ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" x:Name="Unavailable" ctl:Announcer.Says="{Binding Unavailable}" Text="{Binding Unavailable}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
+          <Grid ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" x:Name="ShareError" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
+          </Grid>
+        </Border>
+
+        <!-- Signed out, the footer sends the sign-in link, then sends it again. -->
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding NeedsAccount}">
+          <StackPanel Grid.Column="1">
+            <Button x:Name="CancelSignIn"
+                    Content="{x:Static res:Strings.Cancel}"
+                    Command="{Binding CancelCommand}" />
+            <Button x:Name="SendSignInLink"
+                    Classes="primary"
+                    Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
+                    IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}"
+                    Content="{x:Static res:Strings.SendSignInLink}"
+                    Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}" />
+            <Button x:Name="SendSignInAgain"
+                    Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
+                    IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}"
+                    Content="{x:Static res:Strings.SendAgain}"
+                    Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Once made: Revoke takes the link back, Done keeps it working. -->
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMade}">
+          <TextBlock Text="{x:Static res:Strings.SendTheTwoSeparately}" IsVisible="{Binding HasMadePassphrase}" />
+          <StackPanel Grid.Column="1">
+            <Button x:Name="RevokeSharedLink"
+                    Classes.busy="{Binding RevokeLinkCommand.IsRunning}"
+                    Content="{x:Static res:Strings.RevokeLink}"
+                    ToolTip.Tip="{x:Static res:Strings.RevokeTheLinkItStopsWorking}"
+                    Command="{Binding RevokeLinkCommand}" />
+            <Button x:Name="DoneShare"
+                    Classes="primary"
+                    Content="{x:Static res:Strings.Done}"
+                    Command="{Binding DoneCommand}" />
+          </StackPanel>
+        </Grid>
+
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsForm}">
+          <StackPanel Grid.Column="1">
+            <Button x:Name="CancelShare"
+                    Content="{x:Static res:Strings.Cancel}"
+                    Command="{Binding CancelCommand}" />
+            <Button x:Name="CreateLink"
+                    Classes="primary"
+                    Classes.busy="{Binding CreateCommand.IsRunning}"
+                    IsVisible="{Binding !CanRetry}"
+                    Command="{Binding CreateCommand}"
+                    AutomationProperties.Name="{x:Static res:Strings.CreateAndCopyLink}">
+              <StackPanel Classes="face">
+                <ctl:KpIcon Classes="small" Icon="link" IsVisible="{Binding !CreateCommand.IsRunning}" />
+                <ctl:Spinner IsVisible="{Binding CreateCommand.IsRunning}" />
+                <TextBlock Text="{x:Static res:Strings.CreateAndCopyLink}" IsVisible="{Binding !CreateCommand.IsRunning}" />
+                <TextBlock Text="{x:Static res:Strings.CreatingLink}" IsVisible="{Binding CreateCommand.IsRunning}" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="RetryShare"
+                    Classes="primary"
+                    Classes.busy="{Binding RetryCommand.IsRunning}"
+                    IsVisible="{Binding CanRetry}"
+                    Content="{x:Static res:Strings.TryAgain}"
+                    Command="{Binding RetryCommand}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </ctl:SheetBox>
+</UserControl>

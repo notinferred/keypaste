@@ -1,0 +1,160 @@
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Sheets.ReceiveShareView"
+             x:DataType="sheetsvm:ReceiveShareViewModel">
+
+  <!-- A share link opened in keypaste: how often it opens, before a view is spent; then its fields, each copied by a press,
+       and the two ways to keep them. Closing drops them, and asks first while the link would not open again. -->
+  <ctl:SheetBox Name="ReceiveDialog"
+          Classes="sheet"
+          ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
+          ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
+          KeyboardNavigation.TabNavigation="Cycle">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SharedWithYou}" />
+
+          <!-- Before it opens: who sent it, what is happening, or why it did not open and whether a view was used, a pasted
+               link, how often and until when it opens, what opening tells the sender, and a passphrase. -->
+          <StackPanel IsVisible="{Binding ShowsStatus}">
+            <TextBlock x:Name="ReceiveSender" Classes="sheets-sub" Text="{Binding SenderText}"
+                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="ReceiveStatus" Classes="sheets-line" Classes.danger="{Binding IsError}"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
+            <!-- How often it opens, until when, and what opening tells the sender, said before a view is spent. -->
+            <Border x:Name="ReceiveOpensNote" Classes="statement warn sheets-warning" IsVisible="{Binding IsReady}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Icon="alert-triangle" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock x:Name="ReceiveOpensOnce" ctl:Announcer.Says="{Binding OpensWarning}" Text="{Binding OpensWarning}" />
+                  <TextBlock x:Name="ReceiveExpires" Classes="muted" Text="{Binding ExpiresText}"
+                             IsVisible="{Binding ExpiresText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock x:Name="ReceivePrivacy" Classes="muted" Text="{Binding PrivacyText}"
+                             IsVisible="{Binding PrivacyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Panel IsVisible="{Binding NeedsSignIn}">
+              <settings:AccountSignInView DataContext="{Binding SignIn}" />
+            </Panel>
+            <StackPanel IsVisible="{Binding AsksLink}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
+              <TextBox x:Name="ReceiveLink" Classes="fw-field mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding NeedsPassphrase}">
+              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Passphrase}" />
+              <ctl:MaskedInput x:Name="ReceivePassphrase"
+                               Classes="fw-field"
+                               Sink="{Binding Passphrase}"
+                               MaskedLength="{Binding Passphrase.MaskedLength}"
+                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
+          <StackPanel IsVisible="{Binding IsOpened}">
+            <TextBlock x:Name="ReceivedSender" Classes="sheets-sub" Text="{Binding SenderText}"
+                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="ReceivedViewsLeft" Classes="sheets-sub" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
+            <TextBlock x:Name="ReceivedTitle" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
+
+            <Border Classes="boxed sheets-spaced">
+              <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
+                    <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
+                    <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
+                      <ctl:CopyableValue x:Name="CopyReceived"
+                                         Masked="{Binding IsMasked}"
+                                         Command="{Binding CopyCommand}"
+                                         Subject="{Binding Label}"
+                                         CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                        <Panel>
+                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
+                          <ctl:RevealedValue x:Name="ReceivedSecret"
+                                             IsVisible="{Binding IsMasked}"
+                                             Source="{Binding}"
+                                             MaskedLength="{Binding MaskedLength}"
+                                             AutomationProperties.Name="{Binding Label}"
+                                             VerticalAlignment="Center" />
+                        </Panel>
+                      </ctl:CopyableValue>
+                    </ctl:FieldRow>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Grid.Row="2">
+        <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
+          <Grid ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" x:Name="ReceiveError" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
+          </Grid>
+        </Border>
+
+        <!-- Before it opens: Open, which agrees to a host, spends the view once the sheet has said how often it opens, or asks again. -->
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsStatus}">
+          <StackPanel Grid.Column="1">
+            <Button x:Name="CloseReceive" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+            <Button x:Name="OpenReceived"
+                    Classes="primary"
+                    Classes.busy="{Binding OpenCommand.IsRunning}"
+                    IsVisible="{Binding OffersOpen}"
+                    Content="{Binding OpenLabel}"
+                    Command="{Binding OpenCommand}" />
+            <!-- The sign-in expired: the sheet sends the sign-in link in place of Open, then sends it again. -->
+            <Panel IsVisible="{Binding NeedsSignIn}">
+              <Button x:Name="ReceiveSendSignInLink"
+                      Classes="primary"
+                      Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
+                      IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}"
+                      Content="{x:Static res:Strings.SendSignInLink}"
+                      Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="ReceiveSendSignInAgain"
+                      Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
+                      IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}"
+                      Content="{x:Static res:Strings.SendAgain}"
+                      Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
+            </Panel>
+          </StackPanel>
+        </Grid>
+
+        <!-- Closing, a lock or a quit would drop a share whose link will not open again: the question in the footer, Cancel holds the keyboard,
+             and Return is not the action. -->
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding IsAskingToLeave}">
+          <TextBlock x:Name="ReceiveLeaveQuestion" Classes="sheets-ask" ctl:Announcer.Says="{Binding LeaveQuestion}" Text="{Binding LeaveQuestion}" />
+          <StackPanel Grid.Column="1">
+            <Button x:Name="KeepReceived" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelLeaveCommand}" />
+            <Button x:Name="LeaveReceived" Classes="danger" Content="{Binding LeaveLabel}" Command="{Binding ConfirmLeaveCommand}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Once open (203): Close, and Save to the vault in view, the one primary. -->
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsOpenedActions}">
+          <StackPanel Grid.Column="1">
+            <Button x:Name="CloseReceived" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+            <Button x:Name="AddReceivedToVault"
+                    Classes="primary"
+                    Content="{Binding SaveLabel}"
+                    Command="{Binding AddToVaultCommand}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </ctl:SheetBox>
+</UserControl>

@@ -571,6 +571,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Whether the notice shows Undo's key beside its Restore or Undo, which the same key does.</summary>
     internal bool OffersUndoKey => OffersRestore || OffersUndoLink;
 
+    /// <summary>Whether the notice reports a deletion, an item moved to Trash or a field deleted, which it marks with the trash, not the check.</summary>
+    internal bool NoticeIsDeletion => _undo is { Restores: true } or { Linked: true };
+
     /// <summary>How many entries the vault holds, for the empty state.</summary>
     internal int TotalCount => _all.Count;
 
@@ -1185,6 +1188,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(Chosen));
         OnPropertyChanged(nameof(MoveChoices));
         OnPropertyChanged(nameof(MoveMatches));
+        OnPropertyChanged(nameof(MoveFolders));
         OnPropertyChanged(nameof(MoveTitle));
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
@@ -1336,7 +1340,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                     Vault: session)
                 : null,
             outcome == DeletionOutcome.Recycled
-                ? $"Moved {name} to Trash"
+                ? string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name)
                 : $"Deleted {name}.");
     }
 
@@ -1531,6 +1535,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(OffersRestore));
         OnPropertyChanged(nameof(OffersUndoLink));
         OnPropertyChanged(nameof(OffersUndoKey));
+        OnPropertyChanged(nameof(NoticeIsDeletion));
         UndoCommand.NotifyCanExecuteChanged();
     }
 

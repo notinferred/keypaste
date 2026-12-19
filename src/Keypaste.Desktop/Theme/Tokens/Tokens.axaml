@@ -907,4 +907,46 @@
   <x:Double x:Key="KpStepNumberSize">20</x:Double>
   <CornerRadius x:Key="KpStepNumberRadius">10</CornerRadius>
   <Thickness x:Key="KpListScopeMargin">18,0,16,8</Thickness>
+
+  <!-- Sheets (Theme/Patterns/Sheets.axaml): import, export and share, their file card, fields, notes and footer, as the app additions' A60 to A62 draw them. -->
+  <Thickness x:Key="KpSheetsSubMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpSheetsFileMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpSheetsFilePad">14,12</Thickness>
+  <x:Double x:Key="KpSheetsFileGap">12</x:Double>
+  <Thickness x:Key="KpSheetsFileSubMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpSheetsFileIconMargin">0,2,0,0</Thickness>
+  <x:Double x:Key="KpSheetsStateGap">6</x:Double>
+  <Thickness x:Key="KpSheetsLeadMargin">0,18,0,4</Thickness>
+  <Thickness x:Key="KpSheetsNoteMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpSheetsDoneMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpSheetsLeftOutMargin">0,8,0,0</Thickness>
+  <x:Double x:Key="KpSheetsDoneGap">8</x:Double>
+  <Thickness x:Key="KpSheetsFootMargin">0,20,0,0</Thickness>
+  <x:Double x:Key="KpSheetsGroupCheckWidth">24</x:Double>
+  <x:Double x:Key="KpSheetsGroupNameWidth">140</x:Double>
+  <x:Double x:Key="KpSheetsGroupArrowWidth">16</x:Double>
+  <x:Double x:Key="KpSheetsGroupGap">8</x:Double>
+  <Thickness x:Key="KpSheetsGroupPad">14,0,12,0</Thickness>
+  <x:Double x:Key="KpSheetsGroupHeight">38</x:Double>
+  <x:Double x:Key="KpSheetsDestinationHeight">30</x:Double>
+  <Thickness x:Key="KpSheetsGroupProblemPad">0,4,0,10</Thickness>
+  <x:Double x:Key="KpSheetsTitleGap">5</x:Double>
+  <Thickness x:Key="KpSheetsAccountMargin">0,12,0,0</Thickness>
+  <Thickness x:Key="KpSheetsSpacedMargin">0,14,0,0</Thickness>
+  <x:Double x:Key="KpSheetsRowLabelWidth">120</x:Double>
+  <x:Double x:Key="KpSheetsRowGap">8</x:Double>
+  <Thickness x:Key="KpSheetsChoicePad">0,4</Thickness>
+  <x:Double x:Key="KpSheetsSharedTitleSize">15</x:Double>
+  <Thickness x:Key="KpSheetsSharedTitleMargin">0,20,0,6</Thickness>
+  <x:Double x:Key="KpSheetsDashedRadius">10</x:Double>
+  <x:Double x:Key="KpSheetsDashedStroke">1</x:Double>
+  <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
+  <x:Double x:Key="KpSheetsLossGap">2</x:Double>
+  <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
+  <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
+  <Thickness x:Key="KpSheetsOptionPad">10,0</Thickness>
+  <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
+  <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
+  <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
 </ResourceDictionary>

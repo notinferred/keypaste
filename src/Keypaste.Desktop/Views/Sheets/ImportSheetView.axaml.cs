@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
-/// <summary>The import sheet; what it does is <see cref="ViewModels.ImportSheetViewModel"/>'s.</summary>
+/// <summary>The import sheet; what it does is <see cref="ViewModels.Sheets.ImportSheetViewModel"/>'s.</summary>
 internal sealed partial class ImportSheetView : UserControl
 {
     public ImportSheetView() => AvaloniaXamlLoader.Load(this);

@@ -163,7 +163,7 @@ internal sealed class AppCommands : IShellMenus
             {
                 // A received share that will not open again is asked about first, in its sheet.
                 void Lock() => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual);
-                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.ShareLeave.Lock, Lock) != true)
+                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.Sheets.ShareLeave.Lock, Lock) != true)
                 {
                     Lock();
                 }

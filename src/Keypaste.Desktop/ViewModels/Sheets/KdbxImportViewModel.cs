@@ -6,7 +6,7 @@ using Keypaste.Core.Import;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The KDBX import dialog: another KeePass file, unlocked, and where each of its groups lands in the
@@ -91,9 +91,11 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
         }
         else
         {
-            Message = exportFormats is { Count: > 0 }
-                ? $"{WhyUnreadable(path, error)} Nor is it an export keypaste reads: {ExportImportViewModel.Either(exportFormats)}. Choose another file."
-                : WhyUnreadable(path, error);
+            Message = exportFormats is { Count: > 0 } && error.Contains("is not a KeePass database", StringComparison.Ordinal)
+                ? "Not a KeePass file or an export keypaste reads."
+                : exportFormats is { Count: > 0 }
+                    ? $"{WhyUnreadable(path, error)} Nor is it an export keypaste reads: {ExportImportViewModel.Either(exportFormats)}. Choose another file."
+                    : WhyUnreadable(path, error);
         }
 
         UnlockCommand = new AsyncRelayCommand(UnlockAsync, () => !Busy && _probe is not null && Source is null);
@@ -176,14 +178,14 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
 
     /// <summary>What keeping the file in place does to the vault that is open now.</summary>
     /// <remarks>
-    /// The file's key is not carried over from this dialog: the unlock screen asks for it, so after a
-    /// decrypt here the note says it will be asked for again.
+    /// The file's key is not carried over from this dialog: the unlock screen asks for it again once the
+    /// file opens in its place.
     /// </remarks>
     internal string InPlaceNote => (_session.VaultPath, Source) switch
     {
-        ({ } open, null) => $"{Show(System.IO.Path.GetFileName(open))} locks and {FileName} opens as the vault, asking for its password. Nothing is copied.",
-        ({ } open, _) => $"{Show(System.IO.Path.GetFileName(open))} locks and {FileName} opens as the vault; you type its password once more there. Nothing is copied.",
-        _ => $"{FileName} opens as the vault. Nothing is copied.",
+        ({ } open, null) => $"{Show(System.IO.Path.GetFileNameWithoutExtension(open))} locks and {FileName} opens in its place, asking for its password. Nothing is copied.",
+        ({ } open, _) => $"{Show(System.IO.Path.GetFileNameWithoutExtension(open))} locks and {FileName} opens in its place. Nothing is copied.",
+        _ => $"{FileName} opens in its place. Nothing is copied.",
     };
 
     internal bool HasMessage => Message.Length > 0;
@@ -466,7 +468,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
     /// <summary>The refusal of a password, worded for the factors that went with it, since which one was wrong is not knowable.</summary>
     private string WrongFactors(bool withKeyfile, bool withHardwareKey) => (withKeyfile, withHardwareKey) switch
     {
-        (false, false) => $"That password does not open {FileName}. Type it again, or choose a key file if it needs one.",
+        (false, false) => $"That password didn’t open {FileName}.",
         (true, false) => $"That password and key file do not open {FileName}. Type it again, or choose another key file.",
         (false, true) => $"That password and YubiKey do not open {FileName}. If it uses the other slot, switch to it.",
         (true, true) => $"That password, key file and YubiKey do not open {FileName}. If it uses the other slot, switch to it.",
@@ -687,71 +689,4 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
 
     private static string Entries(int count) =>
         count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
-}
-
-/// <summary>One group of the file being imported: where it lands, whether it is copied, and what is wrong.</summary>
-internal sealed partial class ImportRowViewModel : ObservableObject
-{
-    private readonly Action _changed;
-    private ImportRow _row;
-
-    internal ImportRowViewModel(ImportRow row, Action changed)
-    {
-        _row = row;
-        _changed = changed;
-    }
-
-    /// <summary>The row as the plan will copy it.</summary>
-    internal ImportRow Row => _row;
-
-    /// <summary>The group in the file, or <c>(top level)</c> for the entries in its root.</summary>
-    internal string SourceGroup => _row.IsRootEntries ? "(top level)" : EntryNameSanitizer.SanitizePath(_row.SourceGroup).Text;
-
-    internal int Count => _row.EntryCount;
-
-    internal string CountText => Count.ToString(CultureInfo.InvariantCulture);
-
-    /// <summary>The group path it lands at in the open vault.</summary>
-    internal string Destination
-    {
-        get => _row.Destination;
-        set => Change(_row with { Destination = value ?? string.Empty });
-    }
-
-    internal bool Include
-    {
-        get => _row.Include;
-        set => Change(_row with { Include = value });
-    }
-
-    /// <summary>Why this row cannot be copied as it stands, or a note about it; empty when there is nothing to say.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    internal partial string Problem { get; private set; } = string.Empty;
-
-    /// <summary>Whether <see cref="Problem"/> stops the import.</summary>
-    [ObservableProperty]
-    internal partial bool Blocks { get; private set; }
-
-    internal bool HasProblem => Problem.Length > 0;
-
-    /// <summary>Shows what <paramref name="problems"/> say about this row, and how to clear one that blocks.</summary>
-    internal void Show(IReadOnlyList<ImportProblem> problems)
-    {
-        var own = problems.Where(problem => problem.Index == _row.Index).ToList();
-        var text = string.Join("; ", own.Select(problem => DisplayTextSanitizer.Sanitize(problem.Message).Text));
-        var blocks = own.Any(problem => problem.Blocks);
-        Problem = blocks ? $"{text}. Type another destination or untick {SourceGroup}." : text;
-        Blocks = blocks;
-    }
-
-    private void Change(ImportRow row)
-    {
-        if (SetProperty(ref _row, row, nameof(Row)))
-        {
-            OnPropertyChanged(nameof(Destination));
-            OnPropertyChanged(nameof(Include));
-            _changed();
-        }
-    }
 }

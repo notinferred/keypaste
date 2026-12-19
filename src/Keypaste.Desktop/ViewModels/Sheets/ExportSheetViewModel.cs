@@ -1,6 +1,6 @@
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The export sheet (DESIGN 206): what the vault is exported as, before the system's save dialog.

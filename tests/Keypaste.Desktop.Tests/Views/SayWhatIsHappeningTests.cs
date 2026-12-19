@@ -22,6 +22,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Security;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
