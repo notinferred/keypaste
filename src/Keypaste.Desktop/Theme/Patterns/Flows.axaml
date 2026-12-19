@@ -178,7 +178,7 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
-  <!-- The chevron as the kit's 14 px icon draws it: 8 across, 3 in from the field's end. -->
+  <!-- The chevron as the kit's 14 px icon draws it: 8 across, 2 in from the field's end. -->
   <Style Selector="ComboBox.fw-select /template/ PathIcon#DropDownGlyph">
     <Setter Property="Width" Value="{DynamicResource KpSelectGlyphSize}" />
     <Setter Property="Height" Value="{DynamicResource KpSelectGlyphSize}" />
