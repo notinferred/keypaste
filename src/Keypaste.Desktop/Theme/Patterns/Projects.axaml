@@ -21,10 +21,9 @@
       TextBlock.form-line         a line of a form's account, 4 over the next
       WrapPanel.form-wrap         a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
       ComboBox.review-choice      an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
-      TextBox.name-input          a new project's name, 240 wide; stage-input a new stage's, 200; rename-input a project's new name, 240 to 320
+      TextBox.project-name        a new project's name, 240 wide; stage-input a new stage's, 200; rename-input a project's new name, 240 to 320
       StackPanel.folder-list      the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       Grid.tag-problem            a tag that puts its item in no project: its mark, words and actions, 8 apart
-      TextBlock.flyout-text       Learn more's words, 320 wide at most
       Grid.paste-row              one name of a paste or an import: its lines, its change and its type, 12 apart and 2 down
       StackPanel.paste-lines      its name and where it goes over what else it changes, 2 apart
       TextBlock.paste-destination the item and stage it goes to, 6 after the name; paste-change what saving does, 320 at most
@@ -112,7 +111,7 @@
   <Style Selector="ComboBox.review-choice, TextBox.review-choice">
     <Setter Property="MinWidth" Value="140" />
   </Style>
-  <Style Selector="TextBox.name-input">
+  <Style Selector="TextBox.project-name">
     <Setter Property="Width" Value="240" />
   </Style>
   <Style Selector="TextBox.stage-input">
@@ -130,9 +129,6 @@
   </Style>
   <Style Selector="Grid.tag-problem">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
-  </Style>
-  <Style Selector="TextBlock.flyout-text">
-    <Setter Property="MaxWidth" Value="320" />
   </Style>
 
   <Style Selector="Grid.paste-row">

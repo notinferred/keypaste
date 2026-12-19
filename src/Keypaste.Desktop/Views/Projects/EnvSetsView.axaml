@@ -125,9 +125,11 @@
                         <TextBlock Grid.Column="1" Classes="mono" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding State}" />
                       </Grid>
-                      <Grid Classes="list-row" ColumnDefinitions="Auto,*" IsVisible="{Binding IsRenaming}">
+                      <!-- Its label stays beside it, since a field is named by a label a person sees. -->
+                      <Grid Classes="list-row" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsRenaming}">
                         <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
-                        <TextBox Grid.Column="1" Name="StageRenameBox" Classes="bare mono"
+                        <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="2" Name="StageRenameBox" Classes="bare mono"
                                  Text="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameTo, FallbackValue={x:Null}}"
                                  ctl:FocusOn.Requests="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameFocusRequests, FallbackValue=0}"
                                  ctl:FormKeys.Confirm="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).ConfirmRenameStageCommand, FallbackValue={x:Null}}"
@@ -271,7 +273,7 @@
                        Text="{x:Static res:Strings.AProjectIsTheItemsInYourX9f49b8}" />
             <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectName}" />
             <StackPanel Classes="form-buttons">
-              <TextBox Classes="mono name-input" Text="{Binding NewProject}" PlaceholderText="billing-api" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+              <TextBox Classes="mono project-name" Text="{Binding NewProject}" PlaceholderText="billing-api" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
               <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddCommand}" />
               <Button Classes="primary" Content="{x:Static res:Strings.Create}" Command="{Binding ConfirmAddCommand}" />
             </StackPanel>
@@ -294,7 +296,7 @@
             <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
               <Button.Flyout>
                 <Flyout Placement="Bottom">
-                  <TextBlock Classes="size-13 flyout-text" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
+                  <TextBlock Classes="flyout-text" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
                 </Flyout>
               </Button.Flyout>
             </Button>
