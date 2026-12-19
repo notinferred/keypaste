@@ -8,6 +8,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -116,6 +117,15 @@ internal static partial class ScreenDrawing
                 ShowLog(log, sample);
             }
 
+            // The finding the list marks, once the check has found it.
+            if (shell.Content is RecommendationsViewModel security)
+            {
+                Settle(security.Checking);
+                WindowInput.Drain();
+                security.ChosenSection = security.Sections.FirstOrDefault(section => section.Finding is not null && section.Title == chosen) ?? security.ChosenSection;
+                WindowInput.Drain();
+            }
+
             Settle(Task.Delay(200));
 
             Save(window, output, id);
@@ -127,6 +137,46 @@ internal static partial class ScreenDrawing
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The items behind the findings Security's list draws, by the heading each is under: a password the drawn number of logins share, named
+    /// as its page names them; a weak password on a login named as its row; a key left in an item's notes. A kind keypaste doesn't check,
+    /// such as Old or Exposed in a breach, has none. Returns each item's key in the order written.
+    /// </summary>
+    private static List<string> AddFindings(Vault vault, DrawnSample sample)
+    {
+        List<string> written = [];
+        var weak = 0;
+
+        foreach (var row in sample.List?.Rows ?? [])
+        {
+            if (row.Heading == Keypaste.Desktop.Resources.Strings.Reused && Regex.Match(row.Name, @"^Password used by (?<logins>\d+) logins$") is { Success: true } reused)
+            {
+                var logins = int.Parse(reused.Groups["logins"].Value, CultureInfo.InvariantCulture);
+                var names = row.Selected && sample.Item?.Logins is { } drawn ? drawn : [];
+
+                for (var i = 0; i < logins; i++)
+                {
+                    var title = i < names.Count ? names[i] : $"shared{i + 1}.example";
+                    vault.AddEntry(new VaultEntry { Title = title, Username = "sam", Password = "Kq-shared-v9!Qe7#Lw2@Rz5$Tn8%Xc", Url = $"https://{title}", Kind = ItemKind.Login });
+                    written.Add(ItemKey(title, null));
+                }
+            }
+            else if (row.Heading == Keypaste.Desktop.Resources.Strings.Weak)
+            {
+                vault.AddEntry(new VaultEntry { Title = row.Name, Username = "sam", Password = _weakPasswords[weak++ % _weakPasswords.Length], Url = $"https://{row.Name}", Kind = ItemKind.Login });
+                written.Add(ItemKey(row.Name, null));
+            }
+            else if (row.Heading == Keypaste.Desktop.Resources.Strings.KeysLeftInNotes)
+            {
+                var title = $"{row.Name.ToLowerInvariant()} notes";
+                vault.AddEntry(new VaultEntry { Title = title, Notes = $"{row.Name}=lin_api_drawn4f6a9c2e7b", Kind = ItemKind.SecureNote });
+                written.Add(ItemKey(title, null));
+            }
+        }
+
+        return written;
     }
 
     /// <summary>The log as the drawing has it: its menus' choices, by their words, and Check history's verdict once the log is read.</summary>
@@ -165,9 +215,13 @@ internal static partial class ScreenDrawing
         List<int> edited = [];
         var written = 0;
 
+        // The value a row names by its field alone is the one another row names by its field and item.
+        var named = rows.Select(row => Regex.Match(row.What, @"^Used (?<field>\S+) from (?<item>\S+)")).Where(used => used.Success)
+            .Select(used => (Field: used.Groups["field"].Value, Item: used.Groups["item"].Value)).ToList();
+
         foreach (var row in rows.Reverse())
         {
-            if (LogRecord(row, vault, LoggedAt(row.When)) is not { } record)
+            if (LogRecord(row, vault, LoggedAt(row.When), named) is not { } record)
             {
                 continue;
             }
@@ -203,24 +257,48 @@ internal static partial class ScreenDrawing
     }
 
     // The record behind a drawn row, by its sentence's form, or null for a row keypaste keeps no record of.
-    private static AuditRecord? LogRecord(DrawnLogRow row, string vault, DateTimeOffset at)
+    private static AuditRecord? LogRecord(DrawnLogRow row, string vault, DateTimeOffset at, List<(string Field, string Item)> named)
     {
         var parts = _logRow.Match(row.What);
         var what = parts.Groups["what"].Value.Trim();
         var result = parts.Groups["result"].Success ? parts.Groups["result"].Value.Trim() : string.Empty;
         var client = Tool(row.Who) is { } tool ? new AuditClient(tool.Id, null, tool.Id) : new AuditClient(row.Who, null, row.Who);
 
-        AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method) => new()
+        AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method, string reason = "drawn") => new()
         {
             Tool = "request_credential",
             Client = client,
             Args = AuditArgs.ForCredentialRequest(entry, field, "run the newsletter migration"),
             Decision = decision,
             Method = method,
-            Reason = "drawn",
+            Reason = reason,
             Exposure = ["**"],
             Vault = vault,
         };
+
+        (string Field, string Item) Named(string field) => named.FirstOrDefault(pair => pair.Field == field) is { Item.Length: > 0 } pair ? pair : (field, field);
+
+        // An agent's value the person approved saving into a field it names.
+        if (Regex.Match(what, @"^Changed (?<field>\S+)$") is { Success: true } changed && Tool(row.Who) is not null)
+        {
+            var (field, item) = Named(changed.Groups["field"].Value);
+            return RequestRecords.Save(
+                client,
+                new SaveRequest { Item = item, Field = field, Reason = "rotate the database password", Exposure = ["**"], Value = "drawn" },
+                AuditDecision.Granted,
+                AuditMethod.Prompt,
+                "drawn",
+                null,
+                vault);
+        }
+
+        // The person's Always allow until the vault locks, which keypaste records with the release it answered.
+        if (Regex.Match(what, @"^Allowed (?<agent>.+) until lock$") is { Success: true } allowed && Tool(allowed.Groups["agent"].Value) is { } holder)
+        {
+            var (field, item) = named.Count > 0 ? named[0] : ("password", "drawn");
+            client = new AuditClient(holder.Id, null, holder.Id);
+            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked);
+        }
 
         if (Regex.Match(what, @"^Used (?<field>\S+) from (?<item>\S+)$") is { Success: true } used)
         {

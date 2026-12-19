@@ -1101,6 +1101,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         _openingSettingsSection = section.Screen is DestinationKind.Settings ? section : null;
         Current = Destinations.Of(section.Screen);
+
+        // A finding opens its own page under Findings, found again in the check Security shows.
+        if (section.Finding is { } finding && Content is RecommendationsViewModel security)
+        {
+            security.Open(finding);
+        }
     }
 
     /// <summary>What the app's check of the browsers did: Settings' browsers read again, and each browser another program took from keypaste said until dismissed.</summary>

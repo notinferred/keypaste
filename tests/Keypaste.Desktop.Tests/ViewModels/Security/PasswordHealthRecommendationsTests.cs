@@ -86,7 +86,11 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         Assert.Equal("on Shop, also on Forum", rows[3].Where);
         Assert.Equal("Weak password on Mail, short or predictable enough to be guessed, needs review", rows[2].Description);
 
-        Assert.Equal("4", Settings(shell).Count);
+        // Forum and Shop share one password, which Security counts and lists as one finding (210).
+        Assert.Equal("3", Settings(shell).Count);
+        Assert.Equal(
+            [("Reused", "Password used by 2 logins"), ("Weak", "Mail"), ("Expired", "Cloud")],
+            shell.Recommendations.FindingRows.Select(finding => (finding.Kind, finding.Title)));
         Assert.Null(shell.Notice);
         Assert.Empty(shell.Toasts.Shown);
     }
@@ -134,7 +138,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
 
             ((IAsyncRelayCommand)weak.DismissCommand).Press();
 
-            Assert.Equal("3", Settings(shell).Count);
+            Assert.Equal("2", Settings(shell).Count);
             Assert.DoesNotContain(shell.Recommendations.Passwords, row => row.Finding.Entry == _mail);
             Assert.Equal("Mail", Assert.Single(shell.Recommendations.LeftOutItems).Entry);
             Assert.True(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
@@ -148,11 +152,11 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         await again.Recommendations.Checking;
         var leftOut = Assert.Single(again.Recommendations.LeftOutItems);
         Assert.Equal(_mail, leftOut.Item.Entry with { Uuid = null });
-        Assert.Equal("3", Settings(again).Count);
+        Assert.Equal("2", Settings(again).Count);
 
         leftOut.PutBackCommand.Press();
 
-        Assert.Equal("4", Settings(again).Count);
+        Assert.Equal("3", Settings(again).Count);
         Assert.Empty(again.Recommendations.LeftOutItems);
         Assert.False(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
     }
@@ -215,7 +219,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         using var shell = Shell();
         await shell.Recommendations.Checking;
         shell.Recommendations.Passwords.Single(row => row.Finding.Problem == PasswordProblem.Expired).DismissCommand.Press();
-        Assert.Equal("3", Settings(shell).Count);
+        Assert.Equal("2", Settings(shell).Count);
 
         var vault = _session.Unlocked!;
         vault.SetExpiryUnchecked(_cloud, AppClock.Start.AddHours(-1));
@@ -225,7 +229,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
 
         var expired = shell.Recommendations.Passwords.Single(row => row.Finding.Problem == PasswordProblem.Expired);
         Assert.True(expired.NeedsReview);
-        Assert.Equal("4", Settings(shell).Count);
+        Assert.Equal("3", Settings(shell).Count);
     }
 
     [Fact]
@@ -241,7 +245,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
 
         var expired = Assert.Single(shell.Recommendations.Passwords, row => row.Finding.Entry == _bank);
         Assert.Equal(PasswordProblem.Expired, expired.Finding.Problem);
-        Assert.Equal("5", Settings(shell).Count);
+        Assert.Equal("4", Settings(shell).Count);
     }
 
     [Fact]

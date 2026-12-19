@@ -638,7 +638,7 @@ public sealed partial class ApproverHandler
         var approved = (answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => "a person approved this request and allows this item's field to this agent until the vault locks",
+            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.ApprovedUntilLocked,
             (_, _, null) => "a person approved this request and always allows this item's field to this agent",
             _ => $"a person approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
@@ -835,7 +835,7 @@ public sealed partial class ApproverHandler
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => "a person picked this item and gives it to this agent for that name until the vault locks",
+            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.PickedUntilLocked,
             (_, _, null) => "a person picked this item and always gives it to this agent for that name",
             _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
         };

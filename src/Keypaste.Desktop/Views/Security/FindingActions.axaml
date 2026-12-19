@@ -1,0 +1,17 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             x:Class="Keypaste.Desktop.Views.Security.FindingActions"
+             x:DataType="securityvm:RecommendationsViewModel">
+
+  <!-- The open finding's header buttons (210): Ignore, which dismisses it, or Review again once it is. -->
+  <StackPanel Classes="place-actions">
+    <Button Name="IgnoreFinding" Classes="ghost" Content="{Binding Chosen.IgnoreLabel, FallbackValue={x:Null}}"
+            AutomationProperties.Name="{Binding Chosen.IgnoreName, FallbackValue={x:Null}}"
+            IsVisible="{Binding Chosen.OffersIgnore, FallbackValue=False}" Command="{Binding Chosen.IgnoreCommand, FallbackValue={x:Null}}" />
+    <Button Name="ReviewFindingAgain" Classes="ghost" Content="{x:Static res:Strings.ReviewAgain}"
+            IsVisible="{Binding Chosen.OffersReviewAgain, FallbackValue=False}" Command="{Binding Chosen.ReviewAgainCommand, FallbackValue={x:Null}}" />
+  </StackPanel>
+
+</UserControl>

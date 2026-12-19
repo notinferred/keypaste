@@ -197,7 +197,7 @@ public sealed class SayWhatIsHappeningTests
         tools.Runner.HoldChanges = running;
         var run = model.Connection!.ConfirmCommand.ExecuteAsync(null);
 
-        AssertWaiting(window, "Running…");
+        AssertWaiting(window, "Connecting…");
         running.Set();
         await run;
     });

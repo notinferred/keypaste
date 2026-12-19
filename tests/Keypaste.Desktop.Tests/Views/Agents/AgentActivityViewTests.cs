@@ -16,8 +16,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Agents;
 
 /// <summary>
-/// Agents in a real visual tree: a found tool's row offers Connect by the tool's name, its sheet leads with Add it for me,
-/// says what it runs and keeps the entry to copy under Set it up by hand, and the chosen row's detail hosts the agent's settings panel.
+/// Agents in a real visual tree: a found tool's row offers Connect by the tool's name, its sheet leads with Connect and the tool's name,
+/// shows what it runs and keeps the entry to copy under Set it up by hand, and the chosen row's detail hosts the agent's settings panel.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class AgentActivityViewTests
@@ -50,14 +50,23 @@ public sealed class AgentActivityViewTests
         WindowInput.Drain();
 
         Assert.True(window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet").IsEffectivelyVisible);
+        // What it runs is on show, the tool's own command, with the whole plan as its box's description.
+        Assert.Contains("claude mcp add --scope user --transport stdio keypaste --", model.Connection!.Preview, StringComparison.Ordinal);
+        var lines = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Name == "ConnectLines");
+        Assert.True(lines.IsEffectivelyVisible);
+        Assert.Equal(model.Connection.Preview, lines.Text);
+        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(lines.GetVisualParent()!), StringComparison.Ordinal);
+        // What it changes is said on the sheet, with the whole plan as its tip.
+        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectNote");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal(model.Connection.ActionNote, note.Text);
+        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(note), StringComparison.Ordinal);
+
         window.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ToolManualSetup", IsEffectivelyVisible: true }).IsExpanded = true;
         WindowInput.Drain();
         var shown = window.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text).ToList();
-        Assert.Contains(model.Connection!.ConfigText, shown);
-        Assert.Contains("claude mcp add --scope user --transport stdio keypaste --", model.Connection.Preview, StringComparison.Ordinal);
-        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectNote");
-        Assert.True(note.IsEffectivelyVisible);
-        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(note), StringComparison.Ordinal);
+        Assert.Contains(model.Connection.ByHandLines, shown);
+        Assert.False(lines.IsEffectivelyVisible);
 
         Assert.True(row.IsOpen);
         var panel = Assert.Single(window.GetVisualDescendants().OfType<AgentSettingsView>(), panel => panel.IsEffectivelyVisible);
@@ -205,11 +214,11 @@ public sealed class AgentActivityViewTests
         window.Close();
     });
     /// <summary>
-    /// A tool's part of the sheet leads with Add it for me as its primary button, even while a request waits, and keeps the
-    /// entry to paste under a closed Set it up by hand, which opens to show it.
+    /// A tool's part of the sheet has Connect and the tool's name as its one primary button, even while a request waits, and keeps the
+    /// entry to paste under a closed Set it up by hand, which opens to show it (A51).
     /// </summary>
     [Fact]
-    public Task A_tools_sheet_leads_with_Add_it_for_me_and_keeps_the_entry_closed() => HeadlessSession.On(async () =>
+    public Task A_tools_sheet_leads_with_Connect_and_keeps_the_entry_closed() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
         agents.Person.Hold = true;
@@ -222,10 +231,9 @@ public sealed class AgentActivityViewTests
         Assert.True(agents.Model.HasWaiting);
 
         var sheet = agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
-        var first = sheet.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.TemplatedParent is null);
-        Assert.Equal("RunConnection", first.Name);
-        Assert.Equal("Add it for me", AutomationProperties.GetName(first));
-        Assert.Contains("primary", first.Classes);
+        var primary = Assert.Single(sheet.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && button.Classes.Contains("primary"));
+        Assert.Equal("RunConnection", primary.Name);
+        Assert.Equal("Connect Cursor", AutomationProperties.GetName(primary));
 
         var byHand = sheet.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ToolManualSetup", IsEffectivelyVisible: true });
         Assert.False(byHand.IsExpanded);
@@ -240,8 +248,8 @@ public sealed class AgentActivityViewTests
     });
 
     /// <summary>
-    /// The sheet the + opens lists the tools found first and keeps the name and entry for a tool set up by hand under a
-    /// closed Set it up by hand; giving an agent a name opens it, since the name is what that asks for.
+    /// The sheet the + opens lists the tools found and ticks the first, whose part shows under the list with its own Set it up by hand
+    /// closed (216); giving an agent a name ticks none and opens the name and entry for a tool set up by hand, since the name is what that asks for.
     /// </summary>
     [Fact]
     public Task The_Connect_sheet_keeps_the_name_and_entry_under_Set_it_up_by_hand() => HeadlessSession.On(async () =>
@@ -250,14 +258,20 @@ public sealed class AgentActivityViewTests
         agents.Model.StartConnectCommand.Execute(null);
         agents.Settle();
 
+        await agents.Model.Opening;
+        agents.Settle();
+
         var sheet = agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
-        var byHand = sheet.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ManualSetup", IsEffectivelyVisible: true });
-        Assert.False(byHand.IsExpanded);
-        Assert.False(Shown(sheet, "ManualConfig"));
-        Assert.DoesNotContain(sheet.GetVisualDescendants().OfType<TextBox>(), box => box is { Name: "ConnectName", IsEffectivelyVisible: true });
         var found = sheet.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "FoundTools");
         Assert.True(found.IsEffectivelyVisible);
-        Assert.True(found.TranslatePoint(default, sheet)!.Value.Y < byHand.TranslatePoint(default, sheet)!.Value.Y);
+        var ticked = Assert.Single(sheet.GetVisualDescendants().OfType<CheckBox>(), box => box is { Name: "ConnectFoundTool", IsChecked: true });
+        Assert.Equal(agents.Model.Connection!.Client.DisplayName, ticked.Content);
+        var toolByHand = sheet.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ToolManualSetup", IsEffectivelyVisible: true });
+        Assert.False(toolByHand.IsExpanded);
+        Assert.True(found.TranslatePoint(default, sheet)!.Value.Y < toolByHand.TranslatePoint(default, sheet)!.Value.Y);
+        var byHand = sheet.GetVisualDescendants().OfType<Expander>().Single(expander => expander.Name == "ManualSetup");
+        Assert.False(byHand.IsEffectivelyVisible);
+        Assert.DoesNotContain(sheet.GetVisualDescendants().OfType<TextBox>(), box => box is { Name: "ConnectName", IsEffectivelyVisible: true });
         agents.Model.CloseSheetCommand.Execute(null);
 
         await using var zed = await agents.AttachAsync(new Core.Ipc.AttachClient("Zed", "1.0", null));
@@ -267,6 +281,7 @@ public sealed class AgentActivityViewTests
         agents.Settle();
 
         Assert.True(byHand.IsExpanded);
+        Assert.True(byHand.IsEffectivelyVisible);
         var name = sheet.GetVisualDescendants().OfType<TextBox>().Single(box => box is { Name: "ConnectName", IsEffectivelyVisible: true });
         Assert.Equal("zed", name.Text);
     });

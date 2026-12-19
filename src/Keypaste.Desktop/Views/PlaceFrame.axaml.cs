@@ -93,6 +93,14 @@ internal sealed partial class PlaceFrame : UserControl
 
         var split = this.FindControl<ListDetail>("Split")!;
         _sections = this.FindControl<ListBox>("PlaceSections")!;
+        _sections.ContainerPrepared += (_, e) =>
+        {
+            // A heading names the rows under it and cannot be chosen.
+            var heading = e.Container.DataContext is PlaceSection { IsHeading: true };
+            e.Container.Focusable = !heading;
+            e.Container.IsEnabled = !heading;
+            e.Container.Classes.Set("heading", heading);
+        };
         _sections.SelectionChanged += (_, _) =>
         {
             if (!_choosing)
@@ -326,12 +334,13 @@ internal sealed partial class PlaceFrame : UserControl
 
     private void Choose(PlaceSection? chosen)
     {
-        if (chosen is null || chosen == Section)
+        if (chosen is null || chosen == Section || chosen.IsHeading)
         {
             return;
         }
 
-        if (chosen.Screen == Screen && Screen is DestinationKind.Settings)
+        // Settings' sections and Security's findings open on the screen in view.
+        if (chosen.Screen == Screen && Screen is DestinationKind.Settings or DestinationKind.Recommendations)
         {
             Section = chosen;
             SectionIsOpen = true;

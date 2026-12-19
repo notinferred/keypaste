@@ -33,6 +33,7 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
         bool offersSetupPrompt = false)
     {
         Found = found;
+        Choices = [.. found.Select(tool => new ConnectChoice(tool))];
         OffersSetupPrompt = offersSetupPrompt;
         _connect = connect;
         _clipboard = clipboard;
@@ -51,6 +52,12 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
     internal IReadOnlyList<AgentRow> Found { get; }
 
     internal bool HasFound => Found.Count > 0;
+
+    /// <summary>The tools found, each a row to tick; the one ticked is the one the sheet connects.</summary>
+    internal IReadOnlyList<ConnectChoice> Choices { get; }
+
+    /// <summary>The tool the sheet connects, the first it can when it opens, or null.</summary>
+    internal ConnectChoice? Chosen => Choices.FirstOrDefault(choice => choice.IsChosen);
 
     /// <summary>Whether Set it up by hand is open: closed, unless a name was asked for or nothing else here connects a tool.</summary>
     [ObservableProperty]
@@ -92,6 +99,28 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
             """;
     }
 
+    /// <summary>The server lines to add to a tool's servers by hand, the entry on one line, with the label that gives it settings of its own.</summary>
+    /// <param name="label">The label, or null or empty for an agent that uses the defaults.</param>
+    internal static string ServerLines(string? label)
+    {
+        List<string> args = label is { Length: > 0 } ? ["mcp", "--client-label", label] : ["mcp"];
+        var arguments = string.Join(", ", args.Select(argument => $"\"{argument}\""));
+        return $"\"mcpServers\": {{\n  \"keypaste\": {{ \"command\": \"keypaste\", \"args\": [{arguments}] }}\n}}";
+    }
+
+    /// <summary>A JSON value on one line, with a space inside braces and after each comma and colon, as the sheet shows an entry.</summary>
+    internal static string OneLine(System.Text.Json.Nodes.JsonNode? value) => value switch
+    {
+        System.Text.Json.Nodes.JsonObject entry => entry.Count == 0 ? "{}" : $"{{ {string.Join(", ", entry.Select(member => $"{Quoted(member.Key)}: {OneLine(member.Value)}"))} }}",
+        System.Text.Json.Nodes.JsonArray items => $"[{string.Join(", ", items.Select(OneLine))}]",
+        null => "null",
+        _ => value.ToJsonString(_relaxed),
+    };
+
+    private static readonly System.Text.Json.JsonSerializerOptions _relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private static string Quoted(string text) => $"\"{System.Text.Json.JsonEncodedText.Encode(text, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping).Value}\"";
+
     /// <summary>A label suggested from the name an agent gave: lower case, with a hyphen for each character a label can't hold.</summary>
     internal static string LabelFrom(string given)
     {
@@ -115,12 +144,31 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
 
     private bool CanCopyConfig() => !HasNameProblem;
 
+    /// <summary>Ticks a found tool, unticking the one before, and opens its part of the sheet under the list.</summary>
     [RelayCommand]
     private void Connect(AgentRow? tool)
     {
-        if (tool is { OffersConnect: true })
+        if (tool is not { OffersConnect: true })
         {
-            _connect(tool);
+            return;
+        }
+
+        foreach (var choice in Choices)
+        {
+            choice.IsChosen = choice.Row == tool;
+        }
+
+        SetsUpByHand = false;
+        OnPropertyChanged(nameof(Chosen));
+        _connect(tool);
+    }
+
+    /// <summary>Ticks the first tool keypaste can connect, unless a name was asked for or there is none.</summary>
+    internal void ChooseFirst()
+    {
+        if (Name.Length == 0 && Choices.FirstOrDefault(choice => choice.CanChoose) is { } first)
+        {
+            Connect(first.Row);
         }
     }
 }

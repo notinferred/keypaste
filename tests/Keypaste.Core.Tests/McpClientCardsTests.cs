@@ -79,6 +79,15 @@ public sealed class McpClientCardsTests
         Assert.DoesNotContain(card.Sessions, session => session.Folder?.Contains('\u202E', StringComparison.Ordinal) == true);
     }
 
+    /// <summary>A folder keeps its separators, as a path reads.</summary>
+    [Fact]
+    public void A_sessions_folder_keeps_its_separators()
+    {
+        var card = Assert.Single(Agents([Connected("c1", "Claude Code", "claude-code") with { Folder = "~/code/keypaste-services" }], []));
+
+        Assert.Equal("~/code/keypaste-services", Assert.Single(card.Sessions).Folder);
+    }
+
     [Fact]
     public void ATokenRun_IsNoMcpClient()
     {

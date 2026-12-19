@@ -58,6 +58,9 @@ public sealed class PasswordHealthCheckTests : IDisposable
         Assert.Equal([_shop, _wiki], findings[1].SharedWith);
         Assert.Equal([_forum, _wiki], findings[2].SharedWith);
         Assert.Equal([_forum, _shop], findings[3].SharedWith);
+        // The same holders by their identifiers, so a password's finding is told apart from another's on items of the same names.
+        Assert.All(findings.Where(finding => finding.Problem == PasswordProblem.Reused), finding => Assert.Equal([.. finding.SharedWith.Select(name => vault.EntryUuid(name)!)], finding.SharedWithUuids));
+        Assert.Empty(findings[0].SharedWithUuids);
         Assert.Empty(findings[0].SharedWith);
         Assert.Equal(_now.AddDays(-1), findings[4].ExpiredUtc);
         Assert.Equal(["weak", "reused", "reused", "reused", "expired@2029-12-31T09:00:00.0000000Z"], findings.Select(finding => finding.Key));

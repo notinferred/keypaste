@@ -27,6 +27,7 @@
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
       Grid.section-head           a table's label with a link at its end
+      TextBlock.label-words       a boxed row's label set in runs, a project's name in mono, as the row's label reads
       Border.access-now           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
                                   name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
       ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
@@ -34,6 +35,16 @@
       Button.terminal-copy        its Copy, in the box's top corner
       Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
       ItemsControl.choice-indent  choices under the one they belong to, 24 in
+      Grid.lines-label            over lines a sheet shows, what they are in the label size and dim, and their file in mono at the end, 6 above
+      Border.diff                 lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
+                                  their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
+      Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 40 high
+      Border.boxed-table.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
+      StackPanel.list-scope       the vault menu over Security's list, in from the list's sides as its header
+      StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
+      Grid.login-row              a login a finding names: its icon, its name and line, 10 apart
+      StackPanel.fix-steps        how to fix it, 10 apart; Grid.fix-step its number 12 before its words; Border.step-number the
+                                  number in a 20 circle on the control fill, in the label size and muted
       Border.table-expander       a table row that opens more rows under it, Per type
       Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
       ComboBox.rule-choice        a new rule's menus, at least the name column's width
@@ -156,12 +167,12 @@
   <Style Selector="Border.place-page">
     <Setter Property="Padding" Value="{DynamicResource KpPlacePagePad}" />
   </Style>
-  <Style Selector="Border.place-page > StackPanel.sections">
+  <Style Selector="Border.place-page > StackPanel.sections, Border.place-page > :is(UserControl) > StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Spacing" Value="{DynamicResource KpSectionGap}" />
   </Style>
-  <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section">
+  <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section, Border.place-page > :is(UserControl) > StackPanel.sections > StackPanel.section">
     <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
   </Style>
   <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->
@@ -280,6 +291,11 @@
   <Style Selector="Grid.recent-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="TextBlock.label-words">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
   <Style Selector="Grid.section-head">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
   </Style>
@@ -296,6 +312,91 @@
   </Style>
   <Style Selector="Panel.terminal-lines">
     <Setter Property="Margin" Value="{DynamicResource KpTerminalLinesPad}" />
+  </Style>
+  <Style Selector="Grid.lines-label">
+    <Setter Property="Margin" Value="{DynamicResource KpLinesLabelMargin}" />
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.lines-label > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="Grid.lines-label > TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.diff">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{DynamicResource KpDiffPad}" />
+  </Style>
+  <!-- Lines to read or copy, which Copy and the selection reach, not a stop of the keyboard's of their own. -->
+  <Style Selector="SelectableTextBlock.diff-lines">
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpDiffLineHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="SelectableTextBlock.diff-lines.plain">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="StackPanel.list-scope">
+    <Setter Property="Margin" Value="{DynamicResource KpListScopeMargin}" />
+  </Style>
+  <Style Selector="StackPanel.finding-page">
+    <Setter Property="Spacing" Value="{DynamicResource KpFindingPageGap}" />
+  </Style>
+  <Style Selector="Grid.login-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLoginRowGap}" />
+  </Style>
+  <Style Selector="Grid.login-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.fix-steps">
+    <Setter Property="Spacing" Value="{DynamicResource KpFixStepsGap}" />
+  </Style>
+  <Style Selector="Grid.fix-step">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFixStepGap}" />
+  </Style>
+  <Style Selector="Grid.fix-step > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.step-number">
+    <Setter Property="Width" Value="{DynamicResource KpStepNumberSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpStepNumberSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpStepNumberRadius}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.step-number > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.boxed-table.in-sheet">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpSheetLabelWidth}" />
+  </Style>
+  <Style Selector="Grid.found-row">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFoundRowHeight}" />
+  </Style>
+  <Style Selector="Grid.found-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.found-row > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="ItemsControl.choice-indent">
     <Setter Property="Margin" Value="{DynamicResource KpChoiceIndent}" />

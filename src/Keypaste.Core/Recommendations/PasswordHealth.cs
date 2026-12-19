@@ -28,6 +28,9 @@ public sealed record PasswordFinding(
     IReadOnlyList<EntryName> SharedWith,
     DateTimeOffset? ExpiredUtc)
 {
+    /// <summary>The other items' KDBX identifiers as hex, in the order of <see cref="SharedWith"/>, for <see cref="PasswordProblem.Reused"/>; otherwise empty.</summary>
+    public IReadOnlyList<string> SharedWithUuids { get; init; } = [];
+
     /// <summary>What a dismissal remembers: the problem, and for an expiry when it was, so a new expiry that passes is listed again.</summary>
     public string Key => Problem switch
     {
@@ -83,9 +86,12 @@ public static class PasswordHealthCheck
             }
 
             if (item.Digest is { } digest
-                && holders[digest].Where(other => !ReferenceEquals(other, item)).Select(other => other.Entry).ToList() is { Count: > 0 } others)
+                && holders[digest].Where(other => !ReferenceEquals(other, item)).ToList() is { Count: > 0 } others)
             {
-                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Reused, others, null));
+                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Reused, [.. others.Select(other => other.Entry)], null)
+                {
+                    SharedWithUuids = [.. others.Select(other => other.Uuid)],
+                });
             }
 
             if (item.Expires is { } expires && expires <= now)

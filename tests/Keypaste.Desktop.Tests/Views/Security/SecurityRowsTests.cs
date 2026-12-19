@@ -2,16 +2,19 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Security;
 
-/// <summary>Security lists each flagged item as Items lists it, a tile, its title and why it is flagged, and a press opens it; a weak password can be changed from its row.</summary>
+/// <summary>
+/// Security lists each finding under its kind (210): a weak password and an expired item each a row, its page naming the login with why it
+/// is flagged, Generate shown on the row under the pointer, a press opening the item, and Ignore in the page's header.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class SecurityRowsTests
 {
@@ -32,55 +35,66 @@ public sealed class SecurityRowsTests
         return security;
     }
 
-    private static Grid RowOf(RenderedShell shell, string title) =>
-        shell.Named<ItemsControl>("PasswordGroups").GetVisualDescendants().OfType<Grid>()
-            .First(row => row.Classes.Contains("opens-item") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
+    // Opens a finding from Security's list, as choosing its row does.
+    private static void Open(RenderedShell shell, string title)
+    {
+        var list = shell.Named<ListBox>("PlaceSections");
+        list.SelectedItem = list.Items.OfType<PlaceSection>().Single(section => section.Title == title);
+        shell.Frame();
+    }
+
+    private static Grid LoginOf(RenderedShell shell, string title) =>
+        shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Grid>()
+            .First(row => row.Classes.Contains("login-row") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
 
     [Fact]
-    public Task A_weak_and_an_expired_item_are_two_line_item_rows_with_a_tile_and_why_they_are_flagged() => HeadlessSession.On(async () =>
+    public Task A_weak_and_an_expired_item_are_findings_under_their_kinds_whose_pages_name_the_login_and_why() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-rows-");
-        await ShowSecurity(shell);
+        var security = await ShowSecurity(shell);
 
-        foreach (var (title, why) in new[] { ("Mail", "Short or predictable enough to be guessed"), ("Old key", "Expired") })
+        Assert.Equal(
+            ["Weak", "Mail", "Expired", "Old key", "Shared links", "Activity log"],
+            security.Sections.Select(section => section.Title));
+        Assert.True(security.Sections[0].IsHeading);
+
+        foreach (var (title, kind, why) in new[] { ("Mail", "Weak", "Short or predictable enough to be guessed"), ("Old key", "Expired", "Expired") })
         {
-            var row = RowOf(shell, title);
-            var tile = Assert.Single(row.GetVisualDescendants().OfType<Monogram>());
-            Assert.Equal(30, tile.Size);
-            var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
-            Assert.Contains(texts, text => text.Text == title && text.Classes.Contains("row-title"));
-            Assert.Contains(texts, text => text.Text?.StartsWith(why, StringComparison.Ordinal) == true && text.Classes.Contains("caption"));
-            Assert.Contains(row.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "chevron-right" && icon.IsEffectivelyVisible);
+            Open(shell, title);
+            Assert.Equal(title, shell.Named<TextBlock>("PlaceHeading").Text);
+            Assert.Equal(kind, shell.Named<TextBlock>("PlaceSubheading").Text);
+            var texts = LoginOf(shell, title).GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
+            Assert.Contains(texts, text => text.Text == title && text.Name == "FindingLogin");
+            Assert.Contains(texts, text => text.Text?.StartsWith(why, StringComparison.Ordinal) == true);
         }
     });
 
-    /// <summary>A row's actions show on the row under the pointer, so the screen says each action once rather than on every row (Q.19, D.6).</summary>
+    /// <summary>A login's Generate shows on the row under the pointer, so the page says each action once (Q.19, D.6).</summary>
     [Fact]
-    public Task A_rows_actions_show_only_on_the_row_under_the_pointer() => HeadlessSession.On(async () =>
+    public Task A_logins_Generate_shows_only_under_the_pointer() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-once-");
         await ShowSecurity(shell);
+        Open(shell, "Mail");
 
-        static List<Button> Actions(Grid row) =>
-            [.. row.GetVisualDescendants().OfType<Button>().Where(button => button.IsVisible && button.Command is not null)];
+        Button Generate() => shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, "Generate"));
 
-        Assert.All(Actions(RowOf(shell, "Mail")).Concat(Actions(RowOf(shell, "Old key"))), button => Assert.Equal(0, button.Opacity));
+        Assert.Equal(0, Generate().Opacity);
 
-        WindowInput.Hover(shell.Window, RowOf(shell, "Mail").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Mail"));
+        WindowInput.Hover(shell.Window, LoginOf(shell, "Mail").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Mail"));
         RenderedShell.Drain();
 
-        Assert.NotEmpty(Actions(RowOf(shell, "Mail")));
-        Assert.All(Actions(RowOf(shell, "Mail")), button => Assert.Equal(1, button.Opacity));
-        Assert.All(Actions(RowOf(shell, "Old key")), button => Assert.Equal(0, button.Opacity));
+        Assert.Equal(1, Generate().Opacity);
     });
 
     [Fact]
-    public Task Pressing_a_flagged_row_opens_its_item_in_Items() => HeadlessSession.On(async () =>
+    public Task Pressing_a_findings_login_opens_its_item_in_Items() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-open-");
         await ShowSecurity(shell);
+        Open(shell, "Old key");
 
-        shell.Tap(RowOf(shell, "Old key").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Old key"));
+        shell.Tap(LoginOf(shell, "Old key").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Old key"));
         RenderedShell.Drain();
 
         var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
@@ -89,13 +103,15 @@ public sealed class SecurityRowsTests
     });
 
     [Fact]
-    public Task A_weak_row_changes_its_password_in_the_items_edit_with_the_generator_open_and_an_expired_one_does_not_offer_it() => HeadlessSession.On(async () =>
+    public Task A_weak_logins_Generate_changes_its_password_in_the_items_edit_with_the_generator_open_and_an_expired_one_does_not_offer_it() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-change-");
         await ShowSecurity(shell);
+        Open(shell, "Old key");
+        Assert.DoesNotContain(shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && Equals(button.Content, "Generate"));
+        Open(shell, "Mail");
 
-        Assert.DoesNotContain(RowOf(shell, "Old key").GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && Equals(button.Content, "Change password…"));
-        var change = RowOf(shell, "Mail").GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && Equals(button.Content, "Change password…"));
+        var change = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && Equals(button.Content, "Generate"));
         Assert.Equal("Change the password of Mail", Avalonia.Automation.AutomationProperties.GetName(change));
 
         shell.Tap(change);
@@ -112,21 +128,25 @@ public sealed class SecurityRowsTests
         RenderedShell.Drain();
     });
 
+    /// <summary>A finding's header names it, says its kind under it, and offers Ignore, which on a weak password leaves the item out of checks.</summary>
     [Fact]
-    public Task Findings_header_says_what_the_page_checks_and_Learn_more_sits_under_it() => HeadlessSession.On(async () =>
+    public Task A_findings_header_names_it_and_its_kind_and_offers_Ignore() => HeadlessSession.On(async () =>
     {
-        using var shell = WeakAndExpired("keypaste-security-learn-");
-        await ShowSecurity(shell);
+        using var shell = WeakAndExpired("keypaste-security-header-");
+        var security = await ShowSecurity(shell);
+        Open(shell, "Old key");
 
-        var heading = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Classes.Contains("place-title"));
-        var intro = shell.Named<TextBlock>("PlaceSubheading");
-        var learnMore = shell.Named<Button>("LearnMoreRecommendations");
+        var heading = shell.Named<TextBlock>("PlaceHeading");
+        var kind = shell.Named<TextBlock>("PlaceSubheading");
+        var ignore = shell.Named<Button>("IgnoreFinding");
 
-        Assert.Equal("Findings", heading.Text);
-        Assert.Equal("Checked on this computer. Nothing changes until you choose.", intro.Text);
-        Assert.True(InWindow(intro, shell).Top >= InWindow(heading, shell).Bottom, "the line is not under the heading");
-        Assert.Equal(InWindow(heading, shell).Left, InWindow(intro, shell).Left, 0);
-        Assert.True(InWindow(learnMore, shell).Top >= InWindow(intro, shell).Bottom, "Learn more is not under the line");
+        Assert.Equal(("Old key", "Expired", "Ignore"), (heading.Text, kind.Text, ignore.Content as string));
+        Assert.True(InWindow(kind, shell).Top >= InWindow(heading, shell).Bottom, "the kind is not under the heading");
+        Assert.True(ignore.IsEffectivelyVisible);
+
+        Open(shell, "Mail");
+        Assert.Equal("Leave out of checks", shell.Named<Button>("IgnoreFinding").Content);
+        Assert.Equal("Mail", security.Chosen?.Title);
     });
 
     private static Rect InWindow(Visual visual, RenderedShell shell) =>

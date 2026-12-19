@@ -80,8 +80,23 @@ internal sealed record DrawnSample(
         Tables?.Select(row => row.Split(" | ", 2)).FirstOrDefault(row => row.Length == 2 && row[0] == name)?[1];
 }
 
-/// <summary>A sheet over the window: its title, its Name field and whether it is being typed in, and a saved search's conditions, each its rule and value as drawn.</summary>
-internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions, bool Typing = false);
+/// <summary>
+/// A sheet over the window: its title, its Name field and whether it is being typed in, a saved search's conditions, each its rule and value
+/// as drawn; the tools a Connect sheet found; the headings over the lines it shows; its note; its foot's buttons; and whether one is busy.
+/// </summary>
+internal sealed record DrawnSheet(
+    string? Title,
+    string? Name,
+    IReadOnlyList<IReadOnlyList<string>>? Conditions,
+    bool Typing = false,
+    IReadOnlyList<DrawnTool>? Tools = null,
+    IReadOnlyList<string>? Lines = null,
+    string? Note = null,
+    IReadOnlyList<string>? Actions = null,
+    bool Busy = false);
+
+/// <summary>A tool a Connect sheet found: its name, what was found, whether it is ticked and whether it can't be.</summary>
+internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off);
 
 /// <summary>An activity log row: when, who and whether an agent, what happened with its result after a " · ", and whether it was edited outside keypaste.</summary>
 internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What, bool Edited = false);
@@ -106,14 +121,14 @@ internal sealed record DrawnPlace(string Place, string? Section, string? Count, 
 /// <summary>The list's header, rows and, where it is grouped, its sections.</summary>
 internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows, IReadOnlyList<DrawnSection>? Sections = null);
 
-/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, and the section it is drawn under.</summary>
-internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null);
+/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, the section it is drawn under, and the heading over it, such as Security's Reused.</summary>
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null);
 
 /// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
 internal sealed record DrawnSection(string Title, string? Count, bool Folded);
 
-/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons.</summary>
-internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions);
+/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons; and the logins a finding's page names.</summary>
+internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions, IReadOnlyList<string>? Logins = null);
 
 /// <summary>A field of the open item: its name and value as drawn, and its marks and state.</summary>
 /// <param name="Name">Its name.</param>

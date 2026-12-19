@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Clients;
@@ -32,6 +33,9 @@ internal sealed record LogRow
     private const string _namesOnly = "names only";
 
     private const string _none = "—";
+
+    /// <summary>What came of a request the person allowed until the vault locks, or that such an answer released.</summary>
+    internal const string AllowedUntilLock = "Allowed until lock";
 
     /// <summary>How a shell hook's lines name their client, <c>keypaste hook</c> and the shell.</summary>
     private const string _shellHook = "keypaste hook ";
@@ -245,6 +249,12 @@ internal sealed record LogRow
                 : (verb, entry.Field, " from ", Title(entry.Entry));
         }
 
+        // A value an agent had the person save, by the field it changed and the item it is in, as a use names both (211; SECURITY law 3).
+        if (single && Is(entry.Tool, AuditTools.Save) && entry.Granted && entry.Field.Length > 0)
+        {
+            return ("Changed", entry.Field, " in ", Title(entry.Entry));
+        }
+
         if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted)
         {
             return ($"Filled the login for {Title(entry.Entry)}", string.Empty, string.Empty, string.Empty);
@@ -431,9 +441,11 @@ internal sealed record LogRow
         {
             "prompt" when entry.Name.StartsWith(_shellHook, StringComparison.Ordinal) => ("Allowed in this terminal", LogTone.Ok),
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
+            "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
+            "prompt" when entry.Reason is UntilLockedAnswers.ApprovedUntilLocked or UntilLockedAnswers.PickedUntilLocked => (AllowedUntilLock, LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),
-            "until-locked" => ("Allowed until locked", LogTone.Ok),
+            "until-locked" => (AllowedUntilLock, LogTone.Ok),
             "until-locked-ended" => ("Ended", LogTone.Muted),
             // policy: released by a policy.toml rule, in a line written before agents had modes.
             "automatic" or "automatic-commands" or "policy" or "exposure" or "allowed" => (Strings.AllowedByRule, LogTone.Ok),

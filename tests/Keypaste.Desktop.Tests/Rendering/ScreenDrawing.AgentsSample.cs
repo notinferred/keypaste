@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -32,10 +34,6 @@ internal static partial class ScreenDrawing
         ["A50-agent-pane--rules-unreadable"] = "the unreadable rules file isn't in the sample",
         ["A50-agent-pane--unavailable"] = "agents being unable to reach the vault isn't in the sample",
         ["A50-agent-pane--per-type"] = "Per type's open rows come from pressing it, which the sample doesn't record",
-        ["A51-connect-tool-states--connecting"] = "the connection under way isn't in the sample",
-        ["A51-connect-tool-states--reaches"] = "the connection check's result comes from Check, which the sample doesn't record",
-        ["A51-connect-tool-states--unreachable"] = "the connection check's result comes from Check, which the sample doesn't record",
-        ["A51-connect-tool-states--by-hand"] = "Set it up by hand's open entry comes from pressing it, which the sample doesn't record",
         ["A52-agent-vaults--wider-command"] = "the wider command comes from choosing All vaults, which the sample doesn't record",
     };
 
@@ -65,6 +63,11 @@ internal static partial class ScreenDrawing
         if (sample.Menus is { Count: > 0 })
         {
             return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        if (sample.Sheet?.Tools?.FirstOrDefault(found => Tool(found.Name) is null) is { } stranger)
+        {
+            return $"its sheet's {stranger.Name} names no AI tool keypaste knows";
         }
 
         return sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).FirstOrDefault(row => Tool(row.Name) is null) is { } unknown
@@ -105,7 +108,8 @@ internal static partial class ScreenDrawing
             using (var read = session.Read())
             {
                 var entries = read.Vault!.ReadEntries();
-                first = entries[0].Title;
+                // A waiting request asks for a login's password, which no rule saved for a project the drawing names answers unasked.
+                first = entries.First(entry => !string.IsNullOrEmpty(entry.Password)).Title;
                 // An item with a password other than the one waiting requests ask for, which the person allows until the vault locks.
                 person.Allowed = entries.First(entry => entry.Title != first && !string.IsNullOrEmpty(entry.Password)).Title;
             }
@@ -115,6 +119,21 @@ internal static partial class ScreenDrawing
             foreach (var row in rows)
             {
                 Install(tools, Tool(row.Name)!, row.Sub);
+            }
+
+            // The tools a Connect sheet found that the list doesn't name, each found and not set up; one not installed isn't put here.
+            foreach (var found in sample.Sheet?.Tools ?? [])
+            {
+                if (found.Sub == Keypaste.Desktop.Resources.Strings.Found && Tool(found.Name) is { } tool && rows.All(row => row.Name != found.Name))
+                {
+                    Install(tools, tool, _notSetUp);
+                }
+            }
+
+            // A rule saved for the open agent in a project, as its row "In keypaste-services | Always allow saved rule" draws it; saved first, since a change of rules ends what is allowed until the vault locks.
+            if (sample.List?.Rows?.FirstOrDefault(row => row.Selected) is { } open && Tool(open.Name) is { } owner)
+            {
+                SaveProjectRules(authority, owner.Id, sample.Tables ?? []);
             }
 
             // A tool recently seen asked an hour ago; one in session holds its connection while the state is drawn.
@@ -178,6 +197,27 @@ internal static partial class ScreenDrawing
         {
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // Each table row "In <project> | <answer> saved rule", saved for the agent as the rules file keeps it.
+    private static void SaveProjectRules(AppAuthority authority, string agent, IReadOnlyList<string> tables)
+    {
+        foreach (var row in tables)
+        {
+            if (Regex.Match(row, $@"^{Keypaste.Desktop.Resources.Strings.In} (?<project>\S+) \| (?<answer>.+?) ?{Keypaste.Desktop.Resources.Strings.SavedRule}$") is not { Success: true } saved)
+            {
+                continue;
+            }
+
+            var answer = saved.Groups["answer"].Value.Trim() switch
+            {
+                var words when words == Keypaste.Desktop.Resources.Strings.AlwaysAllow => AccessRule.Allow,
+                var words when words == Keypaste.Desktop.Resources.Strings.Block => AccessRule.Block,
+                _ => AccessRule.Ask,
+            };
+            var scope = new TypeRule(null, agent, ThisVault: false, saved.Groups["project"].Value, answer);
+            Assert.True(authority.ChangeRules(agent, rules => rules.Setting(scope, answer, confirmed: true)).Changed, $"the rule for {agent} in {scope.Project} was not saved");
         }
     }
 
@@ -317,6 +357,7 @@ internal static partial class ScreenDrawing
         if (title == Keypaste.Desktop.Resources.Strings.ConnectAnAITool)
         {
             agents.StartConnectCommand.Execute(null);
+            Settle(agents.Opening);
         }
         else if (row is not null && title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(row.Title))
         {
@@ -327,6 +368,45 @@ internal static partial class ScreenDrawing
         {
             agents.ConnectCommand.Execute(row);
             Settle(agents.Opening);
+        }
+
+        WindowInput.Drain();
+
+        if (agents.Connection is { } pane)
+        {
+            ShowConnecting(pane, sample.Sheet);
+        }
+    }
+
+    /// <summary>
+    /// A tool's part of the Connect sheet as the drawing has it: Set it up by hand open where the drawing heads its lines with them; the
+    /// connection under way, which can't be held still, drawn from the state its button reads; or, where a note says what came of it, the
+    /// connection run on this computer of the state's own and its check's sentence, since no tool's bridge answers here.
+    /// </summary>
+    private static void ShowConnecting(ConnectClientViewModel pane, DrawnSheet sheet)
+    {
+        if (sheet.Lines?.Any(heading => heading == Keypaste.Desktop.Resources.UseText.AddTheseLinesTo(pane.Client.DisplayName)) == true)
+        {
+            pane.SetsUpByHand = true;
+        }
+
+        if (sheet.Busy)
+        {
+            SetDrawnState(pane, nameof(pane.IsRunning), true);
+        }
+
+        if (sheet.Note is { } note)
+        {
+            pane.ConfirmCommand.Execute(null);
+            Settle(pane.ConfirmCommand.ExecutionTask ?? Task.CompletedTask);
+            Settle(pane.Checking);
+
+            // "Cursor can reach keypaste.": the sentence the check ends with when the tool's bridge lists what it may see.
+            if (note == $"{pane.Client.DisplayName} can reach keypaste.")
+            {
+                SetDrawnState(pane, nameof(pane.Reaches), true);
+                SetDrawnState(pane, nameof(pane.CheckMessage), note);
+            }
         }
 
         WindowInput.Drain();

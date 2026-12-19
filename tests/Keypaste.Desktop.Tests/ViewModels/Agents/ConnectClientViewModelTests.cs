@@ -86,6 +86,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         bool changesReach = false,
         Action<string>? saved = null,
         string? narrower = null,
+        Func<McpServerRegistration, McpConnectionCheck?>? check = null,
         params string[] listed) =>
         new(
             Unlocked(home ?? DefaultHome),
@@ -94,12 +95,12 @@ public sealed class ConnectClientViewModelTests : IDisposable
                 Machine,
                 approver,
                 findServer ?? Serving(_server),
-                _ =>
+                check ?? (_ =>
                 {
                     var bridge = new ScriptedBridge(listed.Length == 0 ? ["env/ci/DEPLOY_KEY"] : listed);
                     _bridges.Add(bridge);
                     return bridge.Check();
-                }),
+                })),
             McpClientCatalog.Find(tool)!,
             removes,
             ran,
@@ -208,6 +209,8 @@ public sealed class ConnectClientViewModelTests : IDisposable
         else
         {
             Assert.EndsWith(Replaced, model.ActionNote, StringComparison.Ordinal);
+            // Said on the sheet before Connect is pressed, not only in a tip.
+            Assert.True(model.ShowsActionNote);
         }
     }
 
@@ -238,6 +241,86 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal([_fixture.Path_, acme], model.Registered!.VaultPaths);
         Assert.Contains($"--vault {_fixture.Path_} --vault {acme} --client-label", _runner.Changes[^1], StringComparison.Ordinal);
         Assert.StartsWith("Connected Claude Code to these vaults.", model.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Reaches row's menu: from All vaults one vault is that vault alone; among the vaults ticked a vault ticks or unticks; with none left
+    /// nothing runs and the row stays to tick one again; All vaults brings every vault back (A51).
+    /// </summary>
+    [Fact]
+    public async Task The_Reaches_menu_chooses_exactly_the_vaults_ticked()
+    {
+        var acme = Path.Combine(_fixture.Home, "Acme.kdbx");
+        using var model = Model(accountVaults: [_fixture.Path_, acme]);
+        await model.PreviewAsync();
+
+        Assert.True(model.ChoosesReach);
+        Assert.Equal(["All vaults", "check"], [model.ReachMenu[0].Name, model.ReachMenu[0].Mark!]);
+        Assert.Equal("All vaults", model.ReachWords);
+
+        model.ChooseReachCommand.Execute(model.Vaults[1]);
+        await model.Choosing;
+        Assert.Equal([(_fixture.Path_, false), (acme, true)], model.Vaults.Select(vault => (vault.Path, vault.IsChosen)));
+        Assert.Equal("Acme", model.ReachWords);
+        Assert.Equal(Plan("claude-code", Registration(_server, new McpServerPins([acme], null, null), "claude-code")), model.Preview);
+
+        model.ChooseReachCommand.Execute(model.Vaults[0]);
+        await model.Choosing;
+        Assert.Equal(Plan("claude-code", Registration(_server, new McpServerPins([_fixture.Path_, acme], null, null), "claude-code")), model.Preview);
+
+        model.ChooseReachCommand.Execute(model.Vaults[0]);
+        await model.Choosing;
+        model.ChooseReachCommand.Execute(model.Vaults[1]);
+        await model.Choosing;
+        Assert.False(model.HasPlan);
+        Assert.False(model.IsReady);
+        Assert.True(model.ShowsReach);
+        Assert.Equal("Choose a vault Claude Code may reach.", model.Message);
+
+        model.ChooseReachCommand.Execute(null);
+        await model.Choosing;
+        Assert.True(model.ReachesAll);
+        Assert.Equal(Plan("claude-code", Expected("claude-code")), model.Preview);
+        Assert.Empty(_runner.Changes);
+    }
+
+    /// <summary>After a connection whose check fails, Connect again composes the plan anew and shows it; only Connect runs it.</summary>
+    [Fact]
+    public async Task Connect_again_shows_the_plan_anew_and_runs_nothing_until_Connect()
+    {
+        using var model = Model(check: _ => null);
+        await model.PreviewAsync();
+        await model.ConfirmCommand.PressAsync();
+        await model.Checking;
+        var ran = _runner.Changes.Count;
+
+        Assert.True(model.HasFailure);
+        Assert.False(model.IsReady);
+
+        await model.ConnectAgainCommand.PressAsync();
+
+        Assert.True(model.IsReady);
+        Assert.True(model.HasPlan);
+        Assert.Null(model.Registered);
+        Assert.Equal(Plan("claude-code", Expected("claude-code")), model.Preview);
+        Assert.Equal(ran, _runner.Changes.Count);
+
+        await model.ConfirmCommand.PressAsync();
+
+        Assert.True(_runner.Changes.Count > ran);
+    }
+
+    /// <summary>A change of a connected tool's vaults says what Save changes, its narrower reach replaced included, before Save is pressed.</summary>
+    [Fact]
+    public async Task Changing_a_tools_vaults_says_what_Save_changes_before_it_is_pressed()
+    {
+        var narrower = McpClientSetup.NarrowerExposure(new McpEntryLaunch("keypaste", ["mcp", "--client-label", "claude-code", "--expose", "work/**"]));
+        using var model = Model(accountVaults: [_fixture.Path_], current: McpVaultReach.Everything, changesReach: true, narrower: narrower);
+        await model.PreviewAsync();
+
+        Assert.True(model.HasPlan, model.Message);
+        Assert.True(model.ShowsActionNote);
+        Assert.Contains("--expose work/** is replaced with **", model.ActionNote, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -473,7 +556,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.PreviewAsync();
         var shown = model.Preview;
-        Assert.Equal("Add it for me runs Claude Code's own command.", model.ActionNote);
+        Assert.Equal("Connect Claude Code runs Claude Code's own command.", model.ActionNote);
+        Assert.Equal(("keypaste runs this command", string.Empty, shown, true), (model.AddsHeading, model.AddsPlace, model.AddedLines, model.AddsCommand));
+        Assert.Equal("Connect Claude Code", model.ActionLabel);
         await model.ConfirmCommand.PressAsync();
 
         Assert.Equal(shown, string.Join('\n', _runner.Changes));
@@ -526,14 +611,21 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal(Plan("cursor", Expected("cursor")), model.Preview);
         Assert.EndsWith($"; keeps the original as {backup}", model.Preview, StringComparison.Ordinal);
         var shown = Path.Combine("~", ".cursor", "mcp.json");
-        Assert.Equal($"Add it for me edits {shown} and keeps a backup.", model.ActionNote);
+        Assert.Equal($"Connect Cursor edits {shown} and keeps a backup.", model.ActionNote);
         Assert.Equal($"Goes in {shown}", model.ConfigPlace);
+        // The sheet shows exactly the lines the edit adds to the tool's servers, each marked +, and the file they go in (A51).
+        var entry = Expected("cursor").FileEntry(typed: false);
+        Assert.Equal(("keypaste adds these lines", shown), (model.AddsHeading, model.AddsPlace));
+        Assert.Equal($"+ \"mcpServers\": {{\n+   \"keypaste\": {ConnectSheetViewModel.OneLine(entry)}\n+ }}", model.AddedLines);
+        Assert.True(model.IsReady);
         Assert.Contains($"Changes only keypaste's part of {file}, and keeps the first original as {backup}.", model.ActionTip, StringComparison.Ordinal);
         Assert.Equal(seed, File.ReadAllText(file));
 
         await model.ConfirmCommand.PressAsync();
 
         Assert.Equal("Connected Cursor to all your vaults. Restart Cursor to load it.", model.Message);
+        Assert.Equal("keypaste kept a copy of the file as it was, beside it.", model.KeptCopy);
+        Assert.False(model.IsReady);
         Assert.Equal(Expected("cursor").FileEntry(typed: false).ToJsonString(), JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["keypaste"]!.ToJsonString());
         Assert.Equal("other", (string?)JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["other"]!["command"]);
         Assert.Equal(seed, File.ReadAllText(backup));

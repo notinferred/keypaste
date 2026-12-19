@@ -32,6 +32,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     private IReadOnlyList<SettingChoice> _runChoices = [];
     private IReadOnlyList<KindRule> _kinds = [];
     private IReadOnlyList<RememberedRow> _remembered = [];
+    private IReadOnlyList<SavedRuleRow> _savedRules = [];
     private Pending? _confirming;
     private bool _varies;
 
@@ -114,6 +115,13 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     internal bool HasRemembered => Remembered.Count > 0;
+
+    /// <summary>The rules saved for this agent in a project, each a row of its own (A50).</summary>
+    internal IReadOnlyList<SavedRuleRow> SavedRules
+    {
+        get => _savedRules;
+        private set => SetProperty(ref _savedRules, value);
+    }
 
     /// <summary>How many answers are remembered, as the Always allows row says it.</summary>
     internal string RememberedCount => Remembered.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -221,6 +229,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             Kinds = [];
             AsksHeld = "—";
             Remembered = [];
+            SavedRules = [];
             RunSummary = "—";
             Changing = null;
             Notify();
@@ -260,6 +269,8 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
                 null,
                 held)),
         ];
+
+        SavedRules = [.. rules.Rules.Where(rule => rule.Project is not null && string.Equals(rule.Agent, Agent, StringComparison.Ordinal)).Select(Saved)];
 
         if (ChangesAnswers && !HasRemembered)
         {
@@ -308,6 +319,30 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             PerKindOpen = true;
         }
     }
+
+    /// <summary>A saved rule's row: where it holds, its answer in the prompt's words, and a menu of the others and Forget.</summary>
+    private static SavedRuleRow Saved(TypeRule rule)
+    {
+        var before = rule.Type is { } type ? UseText.TypeIn(Capitalized(type.Shown)) : Strings.In;
+        var project = EntryNameSanitizer.Sanitize(rule.Project!).Text;
+        return new SavedRuleRow(
+            rule,
+            before,
+            project,
+            SavedWords(rule.Rule),
+            [
+                .. new[] { AccessRule.Allow, AccessRule.Ask, AccessRule.Block }.Select(answer => new RuleChoice(rule.Type, answer, rule) { Words = SavedWords(answer), IsChosen = answer == rule.Rule }),
+                new RuleChoice(rule.Type, null, rule) { Words = Strings.ForgetThisRule },
+            ]);
+    }
+
+    // A saved rule's answer as the prompt words the answer that saves it.
+    private static string SavedWords(AccessRule rule) => rule switch
+    {
+        AccessRule.Allow => Strings.AlwaysAllow,
+        AccessRule.Block => Strings.Block,
+        _ => Strings.AskEveryTime,
+    };
 
     private static string Marked(AccessRule every) => UseText.Default(Words(every));
 
@@ -359,6 +394,12 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     {
         if (!HasRules || !_authority.TryRules(out var rules, out _))
         {
+            return;
+        }
+
+        if (choice.Scope is { } saved)
+        {
+            ChooseSaved(rules, saved, choice);
             return;
         }
 
@@ -418,46 +459,66 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Sets one type: Allow, and the default where it is Allow, ask first; Ask and Block are made at once.</summary>
-    private void ChooseForKind(AgentRules rules, RuledType category, AccessRule? chosen)
-    {
-        var shown = category.Shown;
+    private void ChooseForKind(AgentRules rules, RuledType category, AccessRule? chosen) => ChooseFor(rules, Own(category), category.Shown, chosen, category);
 
+    /// <summary>Puts a saved rule's menu entry to the rules as they are now: another answer, or Forget, confirmed first where it releases more.</summary>
+    private void ChooseSaved(AgentRules rules, TypeRule scope, RuleChoice choice)
+    {
+        if (choice.IsChosen)
+        {
+            Confirming = null;
+            return;
+        }
+
+        var project = EntryNameSanitizer.Sanitize(scope.Project ?? string.Empty).Text;
+        var shown = scope.Type is { } type ? $"{type.Shown} in {project}" : $"what it asks for in {project}";
+        ChooseFor(rules, scope, shown, choice.Rule, following: null);
+    }
+
+    /// <summary>Sets one scope's rule: Allow, and removing it where that releases more, ask first; Ask and Block are made at once.</summary>
+    /// <param name="rules">The rules as they are now.</param>
+    /// <param name="scope">The rule it sets.</param>
+    /// <param name="shown">What the rule covers, as the confirmation says it.</param>
+    /// <param name="chosen">The answer, or null to remove the rule.</param>
+    /// <param name="following">The type that then follows the default, which is asked about again if the default changes, or null.</param>
+    private void ChooseFor(AgentRules rules, TypeRule scope, string shown, AccessRule? chosen, RuledType? following)
+    {
         // An Allow, or an Ask that lets a type only a named rule loosens leave at all, is confirmed first, naming what it allows.
-        if (chosen is { } loosening && rules.AllowConfirmation(Own(category), loosening) is { Length: > 0 } allows)
+        if (chosen is { } loosening && rules.AllowConfirmation(scope, loosening) is { Length: > 0 } allows)
         {
             Message = string.Empty;
             Confirming = new Pending(
-                LooseningForm.StatementOf(Own(category), allows),
+                LooseningForm.StatementOf(scope, allows),
                 loosening == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
-                held => Confirmed(held, Own(category), loosening, allows),
+                held => Confirmed(held, scope, loosening, allows),
                 loosening == AccessRule.Allow ? $"{Shown} gets {shown} without asking. Each release is recorded in the log." : $"You're asked before {Shown} gets {shown}.")
             {
-                Title = LooseningForm.TitleOf(Own(category), loosening),
-                Facts = LooseningForm.FactsOf(Own(category), loosening),
+                Title = LooseningForm.TitleOf(scope, loosening),
+                Facts = LooseningForm.FactsOf(scope, loosening),
             };
             return;
         }
 
-        if (chosen is null && ReleasesMore(rules, category))
+        if (chosen is null && rules.LoosenedBy(scope, null).Count > 0)
         {
             Message = string.Empty;
             Confirming = new Pending(
-                LooseningForm.StatementOf(Own(category), rules.AllowConfirmation(Own(category), null)),
+                LooseningForm.StatementOf(scope, rules.AllowConfirmation(scope, null)),
                 Strings.UseTheDefault,
-                held => Confirmed(held, Own(category), null, rules.AllowConfirmation(Own(category), null)),
+                held => Confirmed(held, scope, null, rules.AllowConfirmation(scope, null)),
                 $"{Shown} gets {shown} without asking, as the default says. Each release is recorded in the log.",
-                [category],
-                [category])
+                following is { } one ? [one] : null,
+                following is { } released ? [released] : null)
             {
                 Title = $"Let {Shown} follow the default for {shown}?",
-                Facts = LooseningForm.FactsOf(Own(category), null),
+                Facts = LooseningForm.FactsOf(scope, null),
             };
             return;
         }
 
         Confirming = null;
         Change(
-            held => held.Setting(Own(category), chosen, confirmed: false),
+            held => held.Setting(scope, chosen, confirmed: false),
             chosen switch
             {
                 AccessRule.Block => $"{Shown} is refused {shown} without you being asked.",

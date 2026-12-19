@@ -30,6 +30,12 @@ public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, stri
 /// </remarks>
 public sealed class UntilLockedAnswers
 {
+    /// <summary>keypaste's own sentence for a release a person approved and allowed until the vault locks, which the activity log reads.</summary>
+    public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
+
+    /// <summary>keypaste's own sentence for a pick a person made and gave until the vault locks, which the activity log reads.</summary>
+    public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
+
     /// <summary>Why an answer ended at the vault's lock.</summary>
     public const string EndedAtLock = "the vault locked, which ends an Always allow that lasts until the vault locks";
 

@@ -108,6 +108,12 @@ internal sealed class PasswordRow : IRecommendationRow
 
     internal bool OffersChangePassword => Finding.Problem == PasswordProblem.Weak && NeedsReview;
 
+    /// <summary>Generate, on a weak or reused password still to review: the item in Items, in its edit with the generator open; an expired item's fix is its own.</summary>
+    internal bool OffersGenerate => Finding.Problem != PasswordProblem.Expired && NeedsReview;
+
+    /// <summary>Whether how to fix it applies: a password to change on its site and here, which an expired item's date doesn't say.</summary>
+    internal bool SaysHowToFix => Finding.Problem != PasswordProblem.Expired;
+
     /// <summary>What a screen reader hears for Change password….</summary>
     internal string ChangePasswordName => $"Change the password of {Entry}";
 
