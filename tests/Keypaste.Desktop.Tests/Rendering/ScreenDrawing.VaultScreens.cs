@@ -455,6 +455,8 @@ internal static partial class ScreenDrawing
             WindowInput.Drain();
             SaveState(window, output, "A04-restore-backup--backups-menu");
             list.IsDropDownOpen = false;
+            // A copy chosen, the person goes back to the password to type it.
+            window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.MaskedInput>().Single(field => field.Name == "BackupPassword").Focus(Avalonia.Input.NavigationMethod.Pointer);
             WindowInput.Drain();
             TypeIntoRestore(restore, 9);
             SaveState(window, output, "A04-restore-backup--choose");
