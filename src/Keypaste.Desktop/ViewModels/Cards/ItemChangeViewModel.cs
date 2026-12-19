@@ -87,6 +87,9 @@ internal sealed class ItemChangeViewModel : PromptViewModel
     protected override string Asks => Question;
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants to change an item";
 
     /// <inheritdoc/>

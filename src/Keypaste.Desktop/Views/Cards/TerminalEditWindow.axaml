@@ -20,45 +20,38 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A claim card for a terminal's edit to the held vault, asked every time: no Always allow. The question names the item on
-       one line, cut where it is long, and the changes sit in a box of fixed height that scrolls, so no edit moves the buttons
-       (THREATS.md T-2). Return presses Allow once it is armed, never
-       Delete for good; Escape denies. -->
+  <!-- A terminal's edit to the held vault, asked every time: no Always allow. The item as the headline, the command as a fact, and
+       what changes, never a value, in a box of fixed height that scrolls, so no edit moves the answers (THREATS.md T-2, T-43); a
+       line says any program could have sent it. Return presses the allow once armed, never Delete for good; Escape denies. -->
 
   <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
-    <StackPanel>
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="claim-body">
-        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
-
-        <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="terminal" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="CommandText" Classes="mono" Text="{Binding Command}" VerticalAlignment="Center" />
-          </StackPanel>
-        </StackPanel>
-
-        <Border Classes="claim-block" Height="64">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+          <TextBlock Classes="fact" Text="Command" />
+          <TextBlock Grid.Column="1" Name="CommandText" Classes="mono one-line" Text="{Binding Command}" />
+        </Grid>
+        <Border Classes="claim-changes">
+          <ScrollViewer>
             <ItemsControl Name="ChangesList" ItemsSource="{Binding Changes}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Spacing="6" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="change size-13" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" Foreground="{DynamicResource KpInk}" />
+                  <TextBlock Classes="change" Text="{Binding}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
         </Border>
-
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
-          <TextBlock Grid.Column="1" Name="WarningText" Classes="claim-line size-13" Text="{Binding Warning}" />
+        <Grid Name="WarningLine" Classes="claim-warning" ColumnDefinitions="Auto,*">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
+          <TextBlock Name="WarningText" Classes="claim-line" Text="{Binding Warning}" />
+        </Grid>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Classes="fact" Text="Process" />
+          <TextBlock Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
@@ -66,7 +59,7 @@
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>
-    </StackPanel>
+    </Panel>
   </Border>
 
 </views:PromptWindow>

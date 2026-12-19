@@ -133,6 +133,9 @@ internal sealed partial class SaveValueViewModel : PromptViewModel, IDisposable
     }
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants you to save a value";
 
     /// <inheritdoc/>

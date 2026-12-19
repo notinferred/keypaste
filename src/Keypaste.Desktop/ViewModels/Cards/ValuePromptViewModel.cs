@@ -345,6 +345,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     }
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants a value";
 
     /// <inheritdoc/>

@@ -84,7 +84,7 @@ public sealed class DesktopFolderSealTests
                 try
                 {
                     window.CaptureRenderedFrame();
-                    Assert.Equal("myapp \u00b7 in work", Text(window, "ProjectText"));
+                    Assert.Equal("to project myapp \u00b7 in work", Shown(window, "ProjectText"));
                 }
                 finally
                 {
@@ -92,7 +92,7 @@ public sealed class DesktopFolderSealTests
                 }
             }
 
-            Assert.Equal("myapp \u00b7 personal", new FolderAllowViewModel(Core.Approval.FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null)) { Vault = "personal" }.ProjectLine);
+            Assert.Equal(" \u00b7 personal", new FolderAllowViewModel(Core.Approval.FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null)) { Vault = "personal" }.VaultWords);
         });
 
     [Fact]

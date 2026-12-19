@@ -36,7 +36,7 @@
                  AutomationProperties.Name="Items that answer to this name">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PickRow">
-              <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}">
+              <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Spoken}">
                 <ctl:KpIcon Classes="claim-option-icon" Icon="key" />
                 <ctl:KpIcon DockPanel.Dock="Right" Classes="claim-muted" Icon="lock"
                             IsVisible="{Binding Protected}" ToolTip.Tip="Protected &#x00B7; asked every time" />

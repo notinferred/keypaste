@@ -87,6 +87,9 @@ internal sealed class FileSealViewModel : PromptViewModel
     internal string SealLabel => HasSeal ? "Seal again" : "Seal";
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => HasSeal ? "wants to seal .env.keypaste again" : "wants to seal .env.keypaste";
 
     /// <inheritdoc/>

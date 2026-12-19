@@ -413,7 +413,7 @@ public sealed partial class PlainWordsTests
         return said;
     }
 
-    private static IEnumerable<(string Name, Window Window)> Prompts()
+    internal static IEnumerable<(string Name, Window Window)> Prompts()
     {
         var preview = new EnvPreview("billing", ["STRIPE_KEY"]);
         var env = EnvReleasePrompt.For(preview, ["npm", "test"], "/home/maya/billing");

@@ -13,18 +13,19 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
         Project = prompt.Project;
         Stage = prompt.Stage;
-        Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
         Keys = [.. prompt.KeyEntries.Select(named => new EnvApprovalKey(named.Key, named.Entry))];
         Entries = string.Join(", ", prompt.NamedEntries);
+        KeysShown = FirstAndMore(prompt.Keys);
+        KeysTip = string.Join(", ", prompt.Keys);
+        Meta = (prompt.Keys.Count == 1 ? "1 variable" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prompt.Keys.Count} variables"))
+            + (prompt.ReleasedFrom is { } vault ? $" from {vault}" : string.Empty) + " \u00b7 loads them into this shell only";
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
-        ProjectLine = prompt.ReleasedFrom is { } from ? $"{prompt.Project} \u00b7 in {from}" : prompt.Project;
         Directory = prompt.Directory;
         Shell = prompt.App is { } app ? $"{prompt.Shell} in {app}" : prompt.Shell;
+        _terminal = prompt.App ?? "Terminal";
         DenyByDefault = prompt.DenyByDefault;
         Scrubbed = prompt.DirectoryWasAltered ? "Characters that cannot be shown were scrubbed from the folder." : string.Empty;
-        Warning = DenyByDefault
-            ? $"{prompt.App} can run agents in its terminal. Allow only if you opened this terminal yourself."
-            : "Allow only a terminal you opened yourself.";
+        Warning = DenyByDefault ? $"{prompt.App} can run agents in its terminal. Allow only if you opened this terminal yourself." : string.Empty;
     }
 
     /// <inheritdoc/>
@@ -35,14 +36,17 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
     internal string Project { get; }
 
-    /// <summary>The project, and the vault its values come from when that is not the vault the request named.</summary>
-    internal string ProjectLine { get; }
+    /// <summary>The line under the headline: how many variables, from which vault when it isn't the one asked, and where they load.</summary>
+    internal string Meta { get; }
 
     /// <summary>The stage, such as dev.</summary>
     internal string Stage { get; }
 
-    /// <summary>How many values the shell gets, in words: <c>3 values</c>.</summary>
-    internal string Values { get; }
+    /// <summary>The variables as their fact names them on one line: the first and how many more.</summary>
+    internal string KeysShown { get; }
+
+    /// <summary>Every variable's name, which pointing at the fact shows.</summary>
+    internal string KeysTip { get; }
 
     internal IReadOnlyList<EnvApprovalKey> Keys { get; }
 
@@ -63,14 +67,19 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
     internal string Scrubbed { get; }
 
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"This terminal gets {Values} now, and again each time it enters the folder, until keypaste locks.";
-
-    /// <summary>What the person checks before allowing, on its own line.</summary>
+    /// <summary>In an editor's terminal, where an agent can type, what the person checks before allowing; empty elsewhere.</summary>
     internal string Warning { get; }
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants to load variables into this shell";
+
+    /// <summary>The head names the app the shell runs in, as keypaste read it from the system, or Terminal.</summary>
+    internal override string Who => _terminal;
+
+    private readonly string _terminal;
 
     /// <inheritdoc/>
     internal override string Headline => $"{Project} \u00b7 {Stage}";

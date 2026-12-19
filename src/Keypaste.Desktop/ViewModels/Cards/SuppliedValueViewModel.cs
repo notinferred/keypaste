@@ -115,6 +115,9 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
     protected override bool CanAllow => Chosen is not null && (!Chosen.Replaces || ConfirmsReplace);
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants you to save a value";
 
     /// <inheritdoc/>

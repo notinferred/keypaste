@@ -71,6 +71,9 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     internal string Warning { get; } = "keypaste can't check the command. Allow only a run you started.";
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants a project's values";
 
     /// <inheritdoc/>

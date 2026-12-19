@@ -243,6 +243,15 @@ internal static partial class ScreenDrawing
     private static string? ItemOf(DrawnCard card) =>
         NameAfter(card, "from ") ?? (card.MetaNames is [var first, _, ..] && card.Meta!.StartsWith(first, StringComparison.Ordinal) ? first : null);
 
+    [GeneratedRegex(@"^(?<first>\S+) and (?<more>\d+) more$")]
+    private static partial Regex AndMore();
+
+    // The variables a card's Variables fact names: the first by its name, and as many more as it counts, each named after it.
+    private static List<string> Variables(DrawnCard card) =>
+        (Fact(card, "Variables") ?? "DATABASE_URL") is var shown && AndMore().Match(shown) is { Success: true } more
+            ? [more.Groups["first"].Value, .. Enumerable.Range(2, int.Parse(more.Groups["more"].Value, CultureInfo.InvariantCulture)).Select(index => $"VARIABLE_{index}")]
+            : [shown.Split(' ')[0]];
+
     private static string? Fact(DrawnCard card, string name) => card.Facts?.FirstOrDefault(fact => fact is [var key, _] && key == name)?[1];
 
     // The card window the app shows for the drawn card's kind of request, with the drawing's names and words.
@@ -283,7 +292,10 @@ internal static partial class ScreenDrawing
 
             case CardKind.Clash:
                 {
-                    var options = card.Options!.Select((option, index) => new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
+                    // A row's quieter words are "ends <where its value ends> · <when its item changed>": the value is made to end there.
+                    var options = card.Options!.Select((option, index) => (option.Small ?? string.Empty).Split(" \u00b7 ", 2) is [var ends, var changed] && ends.StartsWith("ends ", StringComparison.Ordinal)
+                        ? new ClashOption(option.Text, string.Empty, changed, string.Empty, new RevealableValue("postgres://db.example.com" + ends[5..]), DateTimeOffset.UnixEpoch.AddDays(index))
+                        : new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
                     var prompt = ClashPrompt.For(ValueRequester.Agent, identity, project, "dev", card.What!, options, reason, string.Empty) with
                     {
                         Preselected = Math.Max(0, card.Options!.ToList().FindIndex(option => option.Selected)),
@@ -294,8 +306,9 @@ internal static partial class ScreenDrawing
 
             case CardKind.Linked:
                 {
-                    var fields = (card.Body ?? string.Empty).Split(' ').Where(word => word.Length > 1 && word.All(character => char.IsUpper(character) || character == '_')).Distinct()
-                        .Select(name => (new EntryName(project, name), name)).ToList();
+                    // Each drawn row is a name, then the item › field it comes from; the row that counts the rest isn't a field.
+                    var fields = (card.Diff ?? []).Select(line => line.Text.Split(' ', 2)).Where(row => row is [var name, _] && name.All(character => char.IsUpper(character) || character == '_'))
+                        .Select(row => (new EntryName(project, row[1].Split(" \u203A ")[0]), row[0])).ToList();
                     var model = new SetApprovalViewModel(SetPrompt.For(Client(card), Client(card), fields, reason) with { Identity = identity });
                     return (new SetApprovalWindow(model), model);
                 }
@@ -303,7 +316,6 @@ internal static partial class ScreenDrawing
             case CardKind.Run:
                 {
                     var stage = NameAfter(card, "with ") ?? "dev";
-                    var named = (Fact(card, "Variables") ?? "DATABASE_URL").Split(' ')[0];
                     var model = new RunApprovalViewModel(new RunPrompt
                     {
                         Client = Client(card),
@@ -317,15 +329,15 @@ internal static partial class ScreenDrawing
                         Directory = Fact(card, "Folder") ?? "~/code/" + project,
                         Project = project,
                         Profile = stage,
-                        Variables = [new(named, $"env/{project}/.env", named)],
+                        Variables = [.. Variables(card).Select(named => new RunPromptVariable(named, $"env/{project}/.env", named))],
                     });
                     return (new RunApprovalWindow(model), model);
                 }
 
             case CardKind.Shell:
                 {
-                    var named = (Fact(card, "Variables") ?? "DATABASE_URL").Split(' ')[0];
-                    var preview = new EnvPreview(project, [named]) { Sources = [new EnvSource(named, new EntryName("env/" + project, ".env"), named)] };
+                    var named = Variables(card);
+                    var preview = new EnvPreview(project, named) { Sources = [.. named.Select(name => new EnvSource(name, new EntryName("env/" + project, ".env"), name))] };
                     var model = new ShellApprovalViewModel(ShellLoadPrompt.For(preview with { Profile = card.What?.Split(" · ") is [_, var stage] ? stage : "dev" }, Fact(card, "Folder") ?? "~/code/" + project, "zsh", "Terminal"));
                     return (new ShellApprovalWindow(model), model);
                 }
@@ -345,7 +357,9 @@ internal static partial class ScreenDrawing
 
             case CardKind.Stage:
                 {
-                    var asked = ValuePrompt.ForAgent(Client(card), Client(card), project, card.What!, "VALUE", string.Empty, reason) with { Identity = identity };
+                    // A terminal's run asks for a stage the variable has no value in; the drawn command is the run's, after its "--".
+                    var command = (Fact(card, "Command") ?? "npm start").Replace("placeholder shape", string.Empty, StringComparison.Ordinal).Split(" -- ")[^1];
+                    var asked = ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"), project, card.What!, "DATABASE_URL", command, "~/code/" + project);
                     var model = new StageReuseViewModel(StageReuseOffer.For(asked, "dev", project));
                     return (new StageReuseWindow(model), model);
                 }
