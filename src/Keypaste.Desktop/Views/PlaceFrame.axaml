@@ -11,8 +11,7 @@
   <ctl:ListDetail x:Name="Split"
                   ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                   DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
-                  ShowsDetail="{Binding $parent[views:PlaceFrame].SectionIsOpen}"
-                  Background="{DynamicResource KpPaneItem}">
+                  ShowsDetail="{Binding $parent[views:PlaceFrame].SectionIsOpen}">
 
     <Border x:Name="PlaceList" Classes="list-pane" ZIndex="1">
       <DockPanel>
