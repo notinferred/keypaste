@@ -18,6 +18,35 @@ namespace Keypaste.Desktop.Tests.Views;
 [Trait("Level", "UI")]
 public sealed class LightDismissTests
 {
+    /// <summary>
+    /// A combo box's list closes once the keyboard moves to another control in its window, as a form's own focus can move it, so the keyboard
+    /// is never left behind a list still open over it; the keyboard in the box or among its items keeps it open.
+    /// </summary>
+    [Fact]
+    public Task A_combo_boxs_list_closes_when_the_keyboard_moves_elsewhere_in_its_window() => HeadlessSession.On(() =>
+    {
+        var box = new ComboBox { ItemsSource = new[] { "first", "second" }, SelectedIndex = 0 };
+        var other = new Button { Content = "other" };
+        var window = new Window { Width = 400, Height = 300, Content = new StackPanel { Children = { box, other } } };
+        window.Show();
+        WindowInput.Drain();
+
+        box.Focus(Avalonia.Input.NavigationMethod.Tab);
+        box.IsDropDownOpen = true;
+        WindowInput.Drain();
+        (box.ContainerFromIndex(1) as Control)?.Focus(Avalonia.Input.NavigationMethod.Directional);
+        WindowInput.Drain();
+        Assert.True(box.IsDropDownOpen, "the list closed while the keyboard was among its items");
+        box.Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Drain();
+        Assert.True(box.IsDropDownOpen, "the list closed while the keyboard was in its box");
+
+        other.Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Drain();
+        Assert.False(box.IsDropDownOpen, "the list stayed open over a window whose keyboard had moved on");
+        window.Close();
+    });
+
     [Fact]
     public Task A_button_menu_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(() =>
     {

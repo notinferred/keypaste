@@ -447,7 +447,10 @@ internal static partial class ScreenDrawing
                 continue;
             }
 
+            // Opened as a person opens it, the keyboard on it once the form has settled, so the list draws open over the form.
+            WindowInput.Drain();
             var list = window.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "BackupList");
+            list.Focus(Avalonia.Input.NavigationMethod.Pointer);
             list.IsDropDownOpen = true;
             WindowInput.Drain();
             SaveState(window, output, "A04-restore-backup--backups-menu");

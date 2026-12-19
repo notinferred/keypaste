@@ -62,6 +62,8 @@
   "A03-vault-screen--mismatch",
   "A03-vault-screen--creating",
   "A03-vault-screen--create-from-files",
+  "A03-vault-screen--files-found",
+  "A04-restore-backup--backups-menu",
   "A04-restore-backup--choose",
   "A04-restore-backup--key-file-remembered",
   "A04-restore-backup--checking",
