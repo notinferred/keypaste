@@ -151,8 +151,9 @@
                         <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" />
                       </StackPanel>
 
-                      <!-- Value names and places are machine words, in mono; the rest reads in the interface face; what came of it ends the line in its tone. -->
-                      <TextBlock Grid.Column="2" Name="RowSentence" Classes="log-text" ToolTip.Tip="{Binding Sentence}">
+                      <!-- Value names and places are machine words, in mono; the rest reads in the interface face; what came of it ends the line in its tone.
+                           It wraps rather than cuts where the pane is narrow, so what came of it always reads. -->
+                      <TextBlock Grid.Column="2" Name="RowSentence" Classes="log-text wraps" ToolTip.Tip="{Binding Sentence}">
                         <Run Text="{Binding Verb}" /><Run Classes="muted" Text="{Binding NoteWords}" /><Run Classes="mono" Text="{Binding SubjectWords}" /><Run Text="{Binding PlaceJoin}" /><Run Classes="mono" Text="{Binding PlaceWords}" /><Run Classes="ok" Text="{Binding OkWords}" /><Run Classes="danger" Text="{Binding DangerWords}" /><Run Classes="info" Text="{Binding InfoWords}" /><Run Classes="muted" Text="{Binding MutedWords}" />
                       </TextBlock>
 

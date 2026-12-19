@@ -60,7 +60,7 @@
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
       Border.log-verdict          Check history's verdict, a boxed note over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
-      ListBox.log-rows            the rows, each a Border.log-row 34 high under a hairline; edited for a record the chain says was changed,
+      ListBox.log-rows            the rows, each a Border.log-row 34 high, more when its sentence wraps, under a hairline; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
                                   TextBlock.log-text
@@ -481,7 +481,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Border.log-row">
-    <Setter Property="Height" Value="{DynamicResource KpLogRowHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpLogRowHeight}" />
     <Setter Property="Margin" Value="{DynamicResource KpLogEditedPad}" />
     <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
