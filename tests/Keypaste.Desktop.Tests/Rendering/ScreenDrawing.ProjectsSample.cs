@@ -35,8 +35,8 @@ internal static partial class ScreenDrawing
         ["A73-stage-rename--taken"] = "the name being typed isn't in the sample",
         ["A73-stage-rename--drops-protection"] = "the rename's ask comes from a typed name, which the sample doesn't record",
         ["A74-items-in-stage--add-item"] = "the item search typed in the add menu isn't in the sample",
-        ["A74-items-in-stage--item-menu"] = "the row's menu comes from its ⋯, which the sample doesn't record",
-        ["A74-items-in-stage--taken-out"] = "the toast comes from taking an item out, which the sample doesn't record",
+        ["A74-items-in-stage--item-menu"] = "a variable's row in the stage's page has no ⋯ menu; Take out of this stage is only in Items in each stage",
+        ["A74-items-in-stage--taken-out"] = "its toast follows taking an item out of the stage from its row, an action the stage's page doesn't offer",
         ["A74-items-in-stage--ignored-tag"] = "the stage tag no stage reads isn't in the sample",
     };
 

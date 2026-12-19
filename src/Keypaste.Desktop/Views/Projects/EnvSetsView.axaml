@@ -274,7 +274,7 @@
                        Text="{x:Static res:Strings.AProjectIsTheItemsInYourX9f49b8}" />
             <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectName}" />
             <StackPanel Classes="form-buttons">
-              <TextBox Classes="mono project-name" Text="{Binding NewProject}" PlaceholderText="billing-api" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+              <TextBox Classes="mono projects-new-name" Text="{Binding NewProject}" PlaceholderText="billing-api" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
               <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddCommand}" />
               <Button Classes="primary" Content="{x:Static res:Strings.Create}" Command="{Binding ConfirmAddCommand}" />
             </StackPanel>
@@ -290,7 +290,7 @@
                         Text="{x:Static res:Strings.NoProjectsYet}">
           <StackPanel Classes="form-body" HorizontalAlignment="Center">
             <!-- Wraps in a long language rather than running past the empty state's width. -->
-            <WrapPanel Classes="form-wrap" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
+            <WrapPanel Classes="projects-form-wrap" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
               <Button Classes="sm" Content="{x:Static res:Strings.NewProjectLabel}" AutomationProperties.Name="{x:Static res:Strings.NewProject}" Command="{Binding BeginAddCommand}" />
               <Button Classes="sm" Content="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding BeginImportCommand}" />
             </WrapPanel>
@@ -357,7 +357,7 @@
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="dialog-title" Text="{Binding Folder.ReviewTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
                     <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the rows below follow. -->
-                    <WrapPanel Classes="form-wrap wide">
+                    <WrapPanel Classes="projects-form-wrap wide">
                       <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.OffersFiles}">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.File}" VerticalAlignment="Center" />
                         <ComboBox Name="ReviewFile" ItemsSource="{Binding Folder.ReviewFiles}" SelectedItem="{Binding Folder.ReviewFileName}" Classes="review-choice"
@@ -380,13 +380,13 @@
                     <ItemsControl ItemsSource="{Binding Folder.MoveNotes}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Classes="caption" Text="{Binding Folder.MoveOnlyRefusal}" IsVisible="{Binding Folder.HasMoveOnlyRefusal}" TextWrapping="Wrap" />
                     <!-- Cancel first, as every form here; at a large zoom the convert choice wraps under the others. -->
-                    <WrapPanel Classes="form-wrap">
+                    <WrapPanel Classes="projects-form-wrap">
                       <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelMoveCommand}" />
                       <Button Name="ImportKeep" Content="{x:Static res:Strings.ImportAndKeepTheFile}" Command="{Binding Folder.ImportKeepCommand}" />
                       <Button Name="ConfirmMove" Classes="primary" Content="{x:Static res:Strings.ImportAndConvertToReferences}" Command="{Binding Folder.ConfirmMoveCommand}"
@@ -414,14 +414,14 @@
                     <ItemsControl ItemsSource="{Binding Folder.UndoNotes}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <CheckBox Name="UndoRemovesVariables" IsChecked="{Binding Folder.RemovesVariables}" IsVisible="{Binding Folder.OffersVariableRemoval}">
                       <TextBlock Text="{Binding Folder.UndoRemovable}" TextWrapping="Wrap" />
                     </CheckBox>
-                    <WrapPanel Classes="form-wrap">
+                    <WrapPanel Classes="projects-form-wrap">
                       <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelUndoCommand}" />
                       <Button Name="ConfirmUndo" Classes="primary" Content="{x:Static res:Strings.UndoImport}" Command="{Binding Folder.ConfirmUndoCommand}" />
                     </WrapPanel>
@@ -436,7 +436,7 @@
                     <ItemsControl ItemsSource="{Binding StageRenameLines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption form-line" Text="{Binding}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -459,7 +459,7 @@
                     <ItemsControl ItemsSource="{Binding RenameLines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption form-line" Text="{Binding}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -479,7 +479,7 @@
                     <ItemsControl ItemsSource="{Binding DeleteLines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption form-line" Text="{Binding}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -546,7 +546,7 @@
                                               <!-- Docked, not stacked, so a narrow row trims the note instead of drawing it past the value's room. -->
                                               <DockPanel VerticalAlignment="Center" HorizontalAlignment="Left"
                                                          IsVisible="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).IsSameAs, FallbackValue={x:False}}">
-                                                <ctl:KpIcon Classes="muted small same-as" DockPanel.Dock="Left" Icon="link" />
+                                                <ctl:KpIcon Classes="muted small projects-same-as" DockPanel.Dock="Left" Icon="link" />
                                                 <TextBlock Classes="muted size-13" Text="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).SameAsNote, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
                                               </DockPanel>
                                               <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
@@ -560,7 +560,7 @@
                                           <!-- Edited in place, as an item's field is: a masked input with the control edge, empty until typed, then Generate, Cancel and Save. -->
                                           <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"
                                                       ctl:FormKeys.Confirm="{Binding ConfirmReplaceCommand}" ctl:FormKeys.Cancel="{Binding CancelReplaceCommand}" ctl:FormKeys.Draft="{Binding ReplaceDraft}">
-                                            <Grid Classes="form-row" ColumnDefinitions="*,Auto,Auto">
+                                            <Grid Classes="projects-form-row" ColumnDefinitions="*,Auto,Auto">
                                               <ctl:MaskedInput x:Name="ReplacementEnvValue"
                                                                Classes="in-row"
                                                                Sink="{Binding ReplacementValue}"
@@ -593,7 +593,7 @@
                                             <TextBlock Classes="caption" IsVisible="{Binding ReplacementValue.Note.Length}" Text="{Binding ReplacementValue.Note}" />
                                           </StackPanel>
                                           <!-- Removing asks in the row, naming it: Cancel first, and Remove never answers Return. -->
-                                          <Grid Classes="form-row" ColumnDefinitions="*,Auto" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveCommand}">
+                                          <Grid Classes="projects-form-row" ColumnDefinitions="*,Auto" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveCommand}">
                                             <TextBlock Classes="size-13" Text="{Binding RemovePrompt}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding RemovePrompt}" />
                                             <StackPanel Grid.Column="1" Classes="form-buttons" VerticalAlignment="Center">
                                               <Button x:Name="CancelRemoveVariable" Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveCommand}" />
@@ -685,7 +685,7 @@
                     <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNote}" Text="{Binding Paste.Note}" ctl:Announcer.Says="{Binding Paste.Note}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
                                Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
-                    <TextBlock Classes="caption protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
+                    <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ProtectedStageAsksAgents}" />
                   </StackPanel>
 
@@ -825,7 +825,7 @@
                       <ItemsControl ItemsSource="{Binding TagChangeLines}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="x:String">
-                            <TextBlock Classes="body primary form-line" Text="{Binding}" TextWrapping="Wrap" />
+                            <TextBlock Classes="body primary projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

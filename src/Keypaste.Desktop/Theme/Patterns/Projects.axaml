@@ -5,37 +5,38 @@
   <!--
     Projects' place (DESIGN DX-025, DX-026; A70 to A74, Views/Projects/EnvSetsView): the project's stages in the list pane, the chosen stage's
     variables under an item's header, and the forms that ask before a project changes. The list's rows and the header are the places' and the
-    item pane's own patterns; what only Projects draws is here.
+    item pane's own patterns; what only Projects draws is here, its sizes and spacing in the Kp… tokens named for the part they size.
     Classes:
-      Button.place-row.add        Add a stage under the stages, its plus and words in the dim text
-      StackPanel.project-page     the stage's page under its header: its notes, forms and variables, 16 apart
-      ctl:FieldRow.variable-row   a variable's row, which answers a click anywhere on it
-      ctl:FieldRow.has-notes      a variable's row with a note under its name, which alone keeps the room for it
-      StackPanel.variable-notes   what shows under a variable's name: which item answers, or where its value lives, 2 apart
-      StackPanel.pick-line        which of several items answers, and the menu that changes it, 6 apart
-      Button.not-set              Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
-      DockPanel > KpIcon.same-as  the link before "Same as staging", 6 from its words
-      StackPanel.edit-in-row      a value edited in its row: the input and its buttons over its notes, 4 apart
-      Grid.form-row               an input or a question and its buttons, 8 apart
-      ctl:TightRow.variable-add   the add row's labels and inputs, 14 in and 8 down, 12 apart
-      TextBlock.protected-note    the line under a protected stage's variables, in the small size
-      TextBlock.nothing-set       the table's label while the stage holds none of its variables, in the muted text
-      TextBlock.form-line         a line of a form's account, 4 over the next
-      WrapPanel.form-wrap         a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
-      ComboBox.review-choice      an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
-      TextBox.project-name        a new project's name, 240 wide; stage-input a new stage's, 200; rename-input a project's new name, 240 to 320
-      StackPanel.folder-list      the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
-      Grid.tag-problem            a tag that puts its item in no project: its mark, words and actions, 8 apart
-      Grid.paste-row              one name of a paste or an import: its lines, its change and its type, 12 apart and 2 down
-      StackPanel.paste-lines      its name and where it goes over what else it changes, 2 apart
-      TextBlock.paste-destination the item and stage it goes to, 6 after the name; paste-change what saving does, 320 at most
-      ctl:HeaderRow.project-head  Items in each stage's title and Done, 12 apart
-      StackPanel.stage-items      a stage's heading over its items, 6 apart; Grid.stage-items-head the heading, 14 in
-      Border.member-row           an item tagged into a stage, its Remove shown while pointed at or holding the keyboard
-      Border.member-rule          the hairline over each item after the first, 14 in
-      Grid.member-cells           its title, its variables and Remove, 12 apart, 14 in and 8 down, 24 high at least
-      StackPanel.member-lines     its title over the other stages it serves, 2 apart; TextBlock.member-empty a stage with none, 14 in and 10 down
-      :is(Control).entry-find     Add item's search and its matches, 420 wide at most, the matches 240 high
+      Button.place-row.add              Add a stage under the stages, its plus and words in the dim text
+      StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
+      ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
+      ctl:FieldRow.has-notes            a variable's row with a note under its name, which alone keeps the room for it
+      StackPanel.variable-notes         what shows under a variable's name: which item answers, or where its value lives, 2 apart
+      StackPanel.pick-line              which of several items answers, and the menu that changes it, 6 apart
+      Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
+      DockPanel > KpIcon.projects-same-as
+                                        the link before "Same as staging", 6 from its words
+      StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
+      Grid.projects-form-row            an input or a question and its buttons, 8 apart
+      ctl:TightRow.variable-add         the add row's labels and inputs, 14 in and 8 down, 12 apart
+      TextBlock.projects-protected-note the line under a protected stage's variables, in the small size
+      TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
+      TextBlock.projects-form-line      a line of a form's account, 4 over the next
+      WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
+      ComboBox.review-choice            an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
+      TextBox.projects-new-name         a new project's name, 240 wide; stage-input a new stage's, 200; rename-input a project's new name, 240 to 320
+      StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
+      Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
+      Grid.paste-row                    one name of a paste or an import: its lines, its change and its type, 12 apart and 2 down
+      StackPanel.paste-lines            its name and where it goes over what else it changes, 2 apart
+      TextBlock.paste-destination       the item and stage it goes to, 6 after the name; paste-change what saving does, 320 at most
+      ctl:HeaderRow.project-head        Items in each stage's title and Done, 12 apart
+      StackPanel.stage-items            a stage's heading over its items, 6 apart; Grid.stage-items-head the heading, 14 in
+      Border.member-row                 an item tagged into a stage, its Remove shown while pointed at or holding the keyboard
+      Border.member-rule                the hairline over each item after the first, 14 in
+      Grid.member-cells                 its title, its variables and Remove, 12 apart, 14 in and 8 down, 24 high at least
+      StackPanel.member-lines           its title over the other stages it serves, 2 apart; TextBlock.member-empty a stage with none, 14 in and 10 down
+      :is(Control).entry-find           Add item's search and its matches, 420 wide at most, the matches 240 high
   -->
 
   <Style Selector="Button.place-row.add">
@@ -58,12 +59,12 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="StackPanel.variable-notes">
-    <Setter Property="Spacing" Value="2" />
-    <Setter Property="Margin" Value="0,2,0,0" />
+    <Setter Property="Spacing" Value="{DynamicResource KpVariableNotesSpacing}" />
+    <Setter Property="Margin" Value="{DynamicResource KpVariableNotesMargin}" />
   </Style>
   <Style Selector="StackPanel.pick-line">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Spacing" Value="{DynamicResource KpPickLineSpacing}" />
   </Style>
   <Style Selector="Button.link.not-set">
     <Setter Property="Padding" Value="0" />
@@ -74,7 +75,7 @@
   </Style>
   <Style Selector="Button.link.not-set > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="12" />
+    <Setter Property="Spacing" Value="{DynamicResource KpNotSetSpacing}" />
   </Style>
   <Style Selector="Button.link.not-set > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -84,116 +85,113 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="DockPanel > ctl|KpIcon.same-as">
-    <Setter Property="Margin" Value="0,0,6,0" />
+  <Style Selector="DockPanel > ctl|KpIcon.projects-same-as">
+    <Setter Property="Margin" Value="{DynamicResource KpSameAsIconMargin}" />
   </Style>
   <Style Selector="StackPanel.edit-in-row">
-    <Setter Property="Spacing" Value="4" />
+    <Setter Property="Spacing" Value="{DynamicResource KpEditInRowSpacing}" />
   </Style>
-  <Style Selector="Grid.form-row">
+  <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
   </Style>
   <Style Selector="ctl|TightRow.variable-add">
-    <Setter Property="Margin" Value="14,8" />
-    <Setter Property="ColumnSpacing" Value="12" />
+    <Setter Property="Margin" Value="{DynamicResource KpVariableAddMargin}" />
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpVariableAddSpacing}" />
   </Style>
   <Style Selector="ctl|TightRow.variable-add > :is(Control).in-row">
-    <Setter Property="MinWidth" Value="48" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpVariableAddInputMinWidth}" />
   </Style>
   <Style Selector="TextBlock.table-label.nothing-set">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="TextBlock.protected-note">
+  <Style Selector="TextBlock.projects-protected-note">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
-  <Style Selector="TextBlock.form-line">
+  <Style Selector="TextBlock.projects-form-line">
     <Setter Property="Margin" Value="{DynamicResource KpSaveLineMargin}" />
   </Style>
-  <Style Selector="WrapPanel.form-wrap">
+  <Style Selector="WrapPanel.projects-form-wrap">
     <Setter Property="ItemSpacing" Value="{DynamicResource KpFormSpacing}" />
     <Setter Property="LineSpacing" Value="{DynamicResource KpFormSpacing}" />
   </Style>
-  <Style Selector="WrapPanel.form-wrap.wide">
-    <Setter Property="ItemSpacing" Value="12" />
+  <Style Selector="WrapPanel.projects-form-wrap.wide">
+    <Setter Property="ItemSpacing" Value="{DynamicResource KpProjectFormWrapWideSpacing}" />
   </Style>
   <Style Selector="ComboBox.review-choice, TextBox.review-choice">
-    <Setter Property="MinWidth" Value="140" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpReviewChoiceMinWidth}" />
   </Style>
-  <Style Selector="TextBox.project-name">
-    <Setter Property="Width" Value="240" />
+  <Style Selector="TextBox.projects-new-name">
+    <Setter Property="Width" Value="{DynamicResource KpNewProjectNameWidth}" />
   </Style>
   <Style Selector="TextBox.stage-input">
-    <Setter Property="Width" Value="200" />
+    <Setter Property="Width" Value="{DynamicResource KpNewStageNameWidth}" />
   </Style>
   <Style Selector="TextBox.rename-input">
-    <Setter Property="MinWidth" Value="240" />
-    <Setter Property="MaxWidth" Value="320" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpProjectRenameMinWidth}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpProjectRenameMaxWidth}" />
   </Style>
   <Style Selector="StackPanel.folder-list">
-    <Setter Property="Spacing" Value="4" />
+    <Setter Property="Spacing" Value="{DynamicResource KpFolderListSpacing}" />
   </Style>
   <Style Selector="TextBlock.folder-path">
-    <Setter Property="MaxWidth" Value="420" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpFolderPathMaxWidth}" />
   </Style>
   <Style Selector="Grid.tag-problem">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
   </Style>
 
   <Style Selector="Grid.paste-row">
-    <Setter Property="ColumnSpacing" Value="12" />
-    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpPasteRowSpacing}" />
+    <Setter Property="Margin" Value="{DynamicResource KpPasteRowMargin}" />
   </Style>
   <Style Selector="StackPanel.paste-lines">
-    <Setter Property="Spacing" Value="2" />
+    <Setter Property="Spacing" Value="{DynamicResource KpPasteLinesSpacing}" />
   </Style>
   <Style Selector="TextBlock.paste-destination">
-    <Setter Property="Margin" Value="6,0,0,0" />
+    <Setter Property="Margin" Value="{DynamicResource KpPasteDestinationMargin}" />
   </Style>
   <Style Selector="TextBlock.paste-change">
-    <Setter Property="MaxWidth" Value="320" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpPasteChangeMaxWidth}" />
   </Style>
 
   <Style Selector="ctl|HeaderRow.project-head">
-    <Setter Property="Spacing" Value="12" />
+    <Setter Property="Spacing" Value="{DynamicResource KpProjectHeadSpacing}" />
   </Style>
   <Style Selector="StackPanel.stage-items">
     <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
   </Style>
   <Style Selector="Grid.stage-items-head">
-    <Setter Property="Margin" Value="14,0,0,0" />
+    <Setter Property="Margin" Value="{DynamicResource KpStageItemsHeadMargin}" />
   </Style>
   <Style Selector="Border.member-row">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.member-row > Panel > Grid > StackPanel.row-actions">
+  <Style Selector="Border.member-row:not(:pointerover):not(:focus-within) > Panel > Grid > StackPanel.row-actions">
     <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="Border.member-row:pointerover > Panel > Grid > StackPanel.row-actions, Border.member-row:focus-within > Panel > Grid > StackPanel.row-actions">
-    <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="Border.member-rule">
     <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
-    <Setter Property="Margin" Value="14,0,0,0" />
+    <Setter Property="Margin" Value="{DynamicResource KpMemberRuleMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="Grid.member-cells">
-    <Setter Property="ColumnSpacing" Value="12" />
-    <Setter Property="Margin" Value="14,8" />
-    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMemberCellsSpacing}" />
+    <Setter Property="Margin" Value="{DynamicResource KpMemberCellsMargin}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpMemberCellsMinHeight}" />
   </Style>
   <Style Selector="StackPanel.member-lines">
-    <Setter Property="Spacing" Value="2" />
+    <Setter Property="Spacing" Value="{DynamicResource KpMemberLinesSpacing}" />
   </Style>
   <Style Selector="TextBlock.member-empty">
-    <Setter Property="Margin" Value="14,10" />
+    <Setter Property="Margin" Value="{DynamicResource KpMemberEmptyMargin}" />
   </Style>
   <Style Selector="TextBox.entry-find, ListBox.entry-find">
-    <Setter Property="MaxWidth" Value="420" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpEntryFindMaxWidth}" />
   </Style>
   <Style Selector="ListBox.entry-find">
-    <Setter Property="MaxHeight" Value="240" />
+    <Setter Property="MaxHeight" Value="{DynamicResource KpEntryCandidatesMaxHeight}" />
   </Style>
 </Styles>
