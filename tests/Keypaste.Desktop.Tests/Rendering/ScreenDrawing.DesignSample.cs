@@ -364,22 +364,11 @@ internal static partial class ScreenDrawing
             FillFromSample(path, sample);
 
             var clock = new ManualClock(_sampleNow);
-#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
-#pragma warning restore CA2000
-            var session = authority.Session;
 
-            using (var master = TempVault.Secret(_master))
-            {
-                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
-            }
-
-            AgentsActed(directory, session, sample, clock);
-
-            // What a toast names that the sample no longer lists, put in the vault for the action that leaves the toast.
+            // What a toast names that the sample no longer lists, put in the vault at the design's clock for the action that leaves the toast.
             if (ToastBefore(sample, out var act) is { } named)
             {
-                var vault = session.Unlocked!;
+                using var vault = ClaimedVault.Open(path, _master, clock);
                 var open = OpenRow(sample);
 
                 if (sample.Toast!.Words.StartsWith(named + " moved", StringComparison.Ordinal))
@@ -394,6 +383,19 @@ internal static partial class ScreenDrawing
 
                 vault.Save();
             }
+
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+#pragma warning restore CA2000
+            var session = authority.Session;
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            AgentsActed(directory, session, sample, clock);
+
 
             // "1 hour ago, by you": the person made the item's last change in the pane, as this run would know.
             if (sample.Table("Changed")?.EndsWith(", by you", StringComparison.Ordinal) == true)
@@ -470,7 +472,13 @@ internal static partial class ScreenDrawing
             ShowGenerator(shell, entries, sample);
             ShowFileStatus(shell, sample);
 
-            act?.Invoke(shell, entries);
+            if (act?.Invoke(shell, entries) == true)
+            {
+                // The action chose another row; the list stands at its top again, as the drawing shows it.
+                WindowInput.Drain();
+                window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(list => list.Name == "Rows")?.ScrollIntoView(0);
+            }
+
             ShowSheet(window, shell, sample, shares, picker, directory);
 
             if (!ShowNotice(shell, sample, out var unshown))
