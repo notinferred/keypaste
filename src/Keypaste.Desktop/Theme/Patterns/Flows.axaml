@@ -198,6 +198,10 @@
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
   </Style>
+  <!-- A damaged copy is listed dim, as disabled text is, and can't be chosen: there is nothing in it to restore. -->
+  <Style Selector="ComboBox.fw-select.backups > ComboBoxItem">
+    <Setter Property="IsEnabled" Value="{ReflectionBinding !IsDamaged}" />
+  </Style>
   <Style Selector="Grid.fw-backup-row">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuRowGap}" />
   </Style>

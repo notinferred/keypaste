@@ -372,7 +372,6 @@ public sealed class RestoreBackupTests : IDisposable
         Enter(restore, _master);
 
         Assert.False(restore.CheckCommand.CanExecute(null));
-        Assert.NotEmpty(restore.Message);
     }
 
     [Fact]

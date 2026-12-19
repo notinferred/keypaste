@@ -65,6 +65,40 @@ public sealed class UnlockFormTests
         Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 
+    /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, as A04 draws it; a sound copy can.</summary>
+    [Fact]
+    public Task A_damaged_backup_is_listed_but_cannot_be_chosen() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(fixture.Path_)).FullName;
+        var name = Path.GetFileNameWithoutExtension(fixture.Path_);
+        File.Copy(fixture.Path_, Path.Combine(backups, $"{name}.20261216T194700Z.kdbx"));
+        File.WriteAllText(Path.Combine(backups, $"{name}.20261202T101400Z.kdbx"), "damaged");
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+
+        model.StartRestoreCommand.Press();
+        WindowInput.Drain();
+        var list = Named<ComboBox>(window, "BackupList");
+        list.IsDropDownOpen = true;
+        WindowInput.Drain();
+
+        var rows = model.Restore!.Rows;
+        Assert.Contains(rows, row => row.IsDamaged);
+        Assert.Contains(rows, row => !row.IsDamaged);
+
+        foreach (var row in rows)
+        {
+            var item = Assert.IsType<ComboBoxItem>(list.ContainerFromItem(row));
+            Assert.Equal(!row.IsDamaged, item.IsEffectivelyEnabled);
+        }
+
+        list.IsDropDownOpen = false;
+        WindowInput.Drain();
+    });
+
     private static double Top(Visual control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
 
     private static double Bottom(Visual control, Window window) => Top(control, window) + control.Bounds.Height;

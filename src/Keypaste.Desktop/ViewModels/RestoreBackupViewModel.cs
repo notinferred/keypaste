@@ -146,9 +146,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
             {
                 CheckCommand.NotifyCanExecuteChanged();
                 // Moving the selection abandons a check made of a different copy.
-                Forget(value is { IsDamaged: true }
-                    ? "That copy is not a KeePass file any more, so it can't be restored. Try another."
-                    : string.Empty);
+                Forget(string.Empty);
             }
         }
     }
@@ -412,8 +410,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         OnPropertyChanged(nameof(MaskedLength));
         CheckCommand.NotifyCanExecuteChanged();
 
-        // A damaged copy keeps its explanation: the button stays off, and it should still say why.
-        if (HasMessage && _selected is not { IsDamaged: true })
+        if (HasMessage)
         {
             Message = string.Empty;
         }

@@ -358,7 +358,7 @@
         <StackPanel IsVisible="{Binding IsChoosing}">
           <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.Backups}" />
           <ComboBox Name="BackupList"
-                    Classes="fw-select"
+                    Classes="fw-select backups"
                     HorizontalAlignment="Stretch"
                     ItemsSource="{Binding Rows}"
                     SelectedItem="{Binding Selected}"
