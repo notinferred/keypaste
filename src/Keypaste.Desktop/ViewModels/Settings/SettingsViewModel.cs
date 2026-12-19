@@ -195,7 +195,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>This vault's line: how many items the vault holds, and that it is a KeePass file, "341 items · KeePass file".</summary>
     private string ThisVaultLine => _session.Unlocked is { } vault
-        ? UseText.Items(vault.ReadEntries().Count.ToString(CultureInfo.CurrentCulture)) + " · " + Strings.KeePassFile
+        ? UseText.Items(vault.ReadEntries().Count) + " · " + Strings.KeePassFile
         : Strings.KeePassFile;
 
     /// <summary>The vault This vault shows, by its file's name.</summary>

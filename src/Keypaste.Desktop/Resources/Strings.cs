@@ -556,6 +556,7 @@ public static class Strings
     public static string ItInstallsWhenYouQuitKeypasteTomorrowFromValue => Manager.GetString("ItInstallsWhenYouQuitKeypasteTomorrowFromValue", CultureInfo.CurrentUICulture)!;
     public static string ItLoadedStageValue => Manager.GetString("ItLoadedStageValue", CultureInfo.CurrentUICulture)!;
     public static string ItemCount => Manager.GetString("ItemCount", CultureInfo.CurrentUICulture)!;
+    public static string ItemCountOne => Manager.GetString("ItemCountOne", CultureInfo.CurrentUICulture)!;
     public static string ItemMenu => Manager.GetString("ItemMenu", CultureInfo.CurrentUICulture)!;
     public static string Items => Manager.GetString("Items", CultureInfo.CurrentUICulture)!;
     public static string ItemsCameIntoValue => Manager.GetString("ItemsCameIntoValue", CultureInfo.CurrentUICulture)!;

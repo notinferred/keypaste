@@ -730,7 +730,8 @@ internal static class UseText
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
 
     /// <summary>How many items a list section holds.</summary>
-    internal static string Items(string count) => string.Format(CultureInfo.CurrentCulture, Strings.ItemCount, count);
+    internal static string Items(int count) =>
+        string.Format(CultureInfo.CurrentCulture, count == 1 ? Strings.ItemCountOne : Strings.ItemCount, count.ToString("N0", CultureInfo.CurrentCulture));
 
     /// <summary>What a screen reader says of a Group by choice, and whether it is the one chosen.</summary>
     internal static string GroupBy(string way, bool chosen) =>

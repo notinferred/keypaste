@@ -16,7 +16,7 @@ internal sealed record ListSection(string Key, string Title, int Count, bool IsC
     internal string CountText => Count.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>What a screen reader says of its row: the title, how many items and whether it is folded.</summary>
-    internal string Spoken => UseText.Fold(IsCollapsed, IsProject ? UseText.ProjectSection(Title) : Title, UseText.Items(CountText));
+    internal string Spoken => UseText.Fold(IsCollapsed, IsProject ? UseText.ProjectSection(Title) : Title, UseText.Items(Count));
 
     /// <summary>Its fold's name and tooltip: what pressing it does.</summary>
     internal string FoldLabel => UseText.ShowOrHide(IsCollapsed, Title);

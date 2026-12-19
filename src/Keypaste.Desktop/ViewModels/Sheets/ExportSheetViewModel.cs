@@ -21,7 +21,7 @@ internal sealed partial class ExportSheetViewModel : ObservableObject
     internal ExportSheetViewModel(string vault, int items, Action export, Action close)
     {
         Title = UseText.ExportVault(vault);
-        Sub = UseText.Items(items.ToString("N0", System.Globalization.CultureInfo.CurrentCulture));
+        Sub = UseText.Items(items);
         _export = export;
         _close = close;
     }
