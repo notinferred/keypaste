@@ -25,7 +25,8 @@
       <SolidColorBrush x:Key="KpInk" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="KpText2" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="KpMuted" Color="{StaticResource KpSlate60}" />
-      <SolidColorBrush x:Key="KpDim" Color="{StaticResource KpSlate42}" />
+      <!-- dim reads 5.0:1 on the surface, as text at its sizes must (DESIGN, Colour). -->
+      <SolidColorBrush x:Key="KpDim" Color="{StaticResource KpSlate53}" />
       <SolidColorBrush x:Key="KpAccent" Color="{StaticResource KpBlue65}" />
       <SolidColorBrush x:Key="KpAccentText" Color="{StaticResource KpBlue78}" />
       <SolidColorBrush x:Key="KpAgent" Color="{StaticResource KpViolet82}" />

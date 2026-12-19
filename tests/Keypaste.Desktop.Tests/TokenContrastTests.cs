@@ -40,7 +40,7 @@ public sealed class TokenContrastTests
     /// <summary>Text, measured on every ground.</summary>
     private static readonly string[] _textTokens =
     [
-        "KpInk", "KpText2", "KpMuted", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
+        "KpInk", "KpText2", "KpMuted", "KpDim", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
         "KpInfo", "KpOnMatch", "KpRevealDigit", "KpRevealSymbol", "TextControlPlaceholderForeground",
     ];
 
@@ -54,8 +54,8 @@ public sealed class TokenContrastTests
     /// <summary>The accent as a ring or a mark, which reads at 3:1.</summary>
     private static readonly string[] _focusTokens = ["KpAccent", "TextControlBorderBrushFocused", "SystemControlFocusVisualPrimaryBrush"];
 
-    /// <summary>Disabled text, which WCAG 1.4.3 exempts.</summary>
-    private static readonly string[] _disabledTokens = ["KpDim", "TextControlForegroundDisabled", "ButtonForegroundDisabled"];
+    /// <summary>Disabled text, which WCAG 1.4.3 exempts; dim, which disabled text takes, reads as text too, since labels and counts are set in it.</summary>
+    private static readonly string[] _disabledTokens = ["TextControlForegroundDisabled", "ButtonForegroundDisabled"];
 
     /// <summary>Grounds, tints and marks, which nothing is measured against this table for: a ground is measured from the other side.</summary>
     private static readonly HashSet<string> _notTextOrEdge =
