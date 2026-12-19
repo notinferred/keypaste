@@ -1,10 +1,12 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -29,6 +31,49 @@ public sealed class SeveralVaultsWindowTests
 
     [Fact]
     public Task Locking_the_vault_the_window_was_built_on_keeps_the_other_open_with_its_unlock_form_in_view() =>
+        WithOneLockedBesideAnother(async (app, main, acme, rebuilt) =>
+        {
+            Assert.Same(acme.Session, rebuilt.Anchor);
+            Assert.True(acme.Session.IsUnlocked);
+            Assert.Equal("test", Assert.IsType<LockedVaultViewModel>(rebuilt.Content).Unlock.Heading);
+
+            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login")));
+            await Until(() => rebuilt.Content is EntriesViewModel { NewItem: not null } items ? items : null);
+            Assert.Equal("https://github.com", Assert.IsType<EntriesViewModel>(rebuilt.Content).NewItem!.Url);
+
+            await rebuilt.LockCommand.ExecuteAsync(null);
+
+            await Until(() => Root(main) as UnlockView);
+            Assert.Empty(app.Vaults!.Unlocked);
+        });
+
+    /// <summary>While the vault in view is locked, the Agents row draws no dot and says nothing of one, since its lock screen says what agents get; unlocked, the dot is back.</summary>
+    [Fact]
+    public Task The_Agents_dot_is_hidden_while_the_vault_in_view_is_locked_and_back_once_it_unlocks() =>
+        WithOneLockedBesideAnother(async (_, main, _, rebuilt) =>
+        {
+            var agents = rebuilt.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
+            var locked = Assert.IsType<LockedVaultViewModel>(rebuilt.Content);
+
+            Assert.False(agents.ShowsDot, "the Agents row drew its dot while the vault in view was locked");
+            Assert.Empty(agents.DotWords);
+            Assert.DoesNotContain(main.GetVisualDescendants().OfType<Border>(), dot => dot.Classes.Contains("place-mark") && dot.IsEffectivelyVisible);
+
+            foreach (var c in TempVault.Password)
+            {
+                locked.Unlock.Type(c);
+            }
+
+            await locked.Unlock.UnlockAsync();
+            await Until(() => rebuilt.Content is LockedVaultViewModel ? null : rebuilt.Content);
+
+            Assert.True(agents.ShowsDot, "the Agents row's dot did not come back once the vault in view unlocked");
+            Assert.NotEmpty(agents.DotWords);
+            Assert.Contains(main.GetVisualDescendants().OfType<Border>(), dot => dot.Classes.Contains("place-mark") && dot.IsEffectivelyVisible);
+        });
+
+    /// <summary>The window with two vaults open, the one it was built on then locked alone, so the other is the shell's and the locked one's form is in view.</summary>
+    private static Task WithOneLockedBesideAnother(Func<App, Window, OpenVault, ShellViewModel, Task> test) =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -68,18 +113,7 @@ public sealed class SeveralVaultsWindowTests
             vaults.LockAlone(vaults.InView);
 
             var rebuilt = await Until(() => Shell(main) is { } shell && shell != first ? shell : null);
-            Assert.Same(acme.Session, rebuilt.Anchor);
-            Assert.True(acme.Session.IsUnlocked);
-            Assert.Equal("test", Assert.IsType<LockedVaultViewModel>(rebuilt.Content).Unlock.Heading);
-
-            Assert.True(vaults.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login")));
-            await Until(() => rebuilt.Content is EntriesViewModel { NewItem: not null } items ? items : null);
-            Assert.Equal("https://github.com", Assert.IsType<EntriesViewModel>(rebuilt.Content).NewItem!.Url);
-
-            await rebuilt.LockCommand.ExecuteAsync(null);
-
-            await Until(() => Root(main) as UnlockView);
-            Assert.Empty(vaults.Unlocked);
+            await test(app, main, acme, rebuilt);
         });
 
     private static object? Root(Window main) => main.FindControl<ContentControl>("Root")!.Content;

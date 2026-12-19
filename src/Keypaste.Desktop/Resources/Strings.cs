@@ -132,6 +132,10 @@ public static class Strings
     public static string AskWhoeverSentItForANewLink => Manager.GetString("AskWhoeverSentItForANewLink", CultureInfo.CurrentUICulture)!;
     public static string Asked => Manager.GetString("Asked", CultureInfo.CurrentUICulture)!;
     public static string AskedEachTime => Manager.GetString("AskedEachTime", CultureInfo.CurrentUICulture)!;
+    public static string AskedForValue => Manager.GetString("AskedForValue", CultureInfo.CurrentUICulture)!;
+    public static string AskedToValue => Manager.GetString("AskedToValue", CultureInfo.CurrentUICulture)!;
+    public static string AsksFor => Manager.GetString("AsksFor", CultureInfo.CurrentUICulture)!;
+    public static string AsksTo => Manager.GetString("AsksTo", CultureInfo.CurrentUICulture)!;
     public static string AtLeast => Manager.GetString("AtLeast", CultureInfo.CurrentUICulture)!;
     public static string Attachment => Manager.GetString("Attachment", CultureInfo.CurrentUICulture)!;
     public static string Back => Manager.GetString("Back", CultureInfo.CurrentUICulture)!;
@@ -843,7 +847,6 @@ public static class Strings
     public static string OpenAtLoginAwaitsApproval => Manager.GetString("OpenAtLoginAwaitsApproval", CultureInfo.CurrentUICulture)!;
     public static string OpenItem => Manager.GetString("OpenItem", CultureInfo.CurrentUICulture)!;
     public static string OpenKeePassFileLabel => Manager.GetString("OpenKeePassFileLabel", CultureInfo.CurrentUICulture)!;
-    public static string OpenKeypaste => Manager.GetString("OpenKeypaste", CultureInfo.CurrentUICulture)!;
     public static string OpenProjects => Manager.GetString("OpenProjects", CultureInfo.CurrentUICulture)!;
     public static string OpenRecent => Manager.GetString("OpenRecent", CultureInfo.CurrentUICulture)!;
     public static string OpenShareLink => Manager.GetString("OpenShareLink", CultureInfo.CurrentUICulture)!;
@@ -860,6 +863,7 @@ public static class Strings
     public static string OpensValueTimesExpiresInValue => Manager.GetString("OpensValueTimesExpiresInValue", CultureInfo.CurrentUICulture)!;
     public static string OptionalTheSetupKeyOrOtpauthLink => Manager.GetString("OptionalTheSetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
     public static string Options => Manager.GetString("Options", CultureInfo.CurrentUICulture)!;
+    public static string OrTypeTheVaultPassword => Manager.GetString("OrTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OtherPlace => Manager.GetString("OtherPlace", CultureInfo.CurrentUICulture)!;
     public static string PairInTheExtension => Manager.GetString("PairInTheExtension", CultureInfo.CurrentUICulture)!;
     public static string PairedBrowsers => Manager.GetString("PairedBrowsers", CultureInfo.CurrentUICulture)!;
@@ -1041,6 +1045,7 @@ public static class Strings
     public static string SearchValueItems => Manager.GetString("SearchValueItems", CultureInfo.CurrentUICulture)!;
     public static string SearchWithKeysValue => Manager.GetString("SearchWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string SearchWithScopeValue => Manager.GetString("SearchWithScopeValue", CultureInfo.CurrentUICulture)!;
+    public static string SecondsShortValue => Manager.GetString("SecondsShortValue", CultureInfo.CurrentUICulture)!;
     public static string SecondsUntilTheNextCode => Manager.GetString("SecondsUntilTheNextCode", CultureInfo.CurrentUICulture)!;
     public static string Security => Manager.GetString("Security", CultureInfo.CurrentUICulture)!;
     public static string SelectAll => Manager.GetString("SelectAll", CultureInfo.CurrentUICulture)!;
@@ -1269,6 +1274,7 @@ public static class Strings
     public static string TypeItAgain => Manager.GetString("TypeItAgain", CultureInfo.CurrentUICulture)!;
     public static string TypeOfXIsY => Manager.GetString("TypeOfXIsY", CultureInfo.CurrentUICulture)!;
     public static string TypeOrGenerateOne => Manager.GetString("TypeOrGenerateOne", CultureInfo.CurrentUICulture)!;
+    public static string TypeTheVaultPassword => Manager.GetString("TypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string TypedXElsewhereAgentsGetItAsYUntilYouConfirm => Manager.GetString("TypedXElsewhereAgentsGetItAsYUntilYouConfirm", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
     public static string UndidImportValue => Manager.GetString("UndidImportValue", CultureInfo.CurrentUICulture)!;

@@ -43,7 +43,7 @@ internal static partial class ScreenDrawing
     [GeneratedRegex(@"^(?<count>\d+) secrets together$")]
     private static partial Regex LinkedSecrets();
 
-    [GeneratedRegex(@"^(?<who>\S+) asked to (?<what>[^.]+)\.")]
+    [GeneratedRegex(@"^(?<who>\S+) asked to (?<what>.+?)\.(?:\s|$)")]
     private static partial Regex AskedToUnlock();
 
     /// <summary>Whether a state draws request cards over the desk rather than a window.</summary>

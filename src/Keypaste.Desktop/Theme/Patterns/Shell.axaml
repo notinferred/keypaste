@@ -115,6 +115,27 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
+  <!-- The vault menu's rows (A05): each open vault's name, then its count or that it is locked at the small size in muted, 18 after; the vault in
+       view on the selection fill in the ink, its check in the accent, as the kit's current choice. -->
+  <Style Selector="MenuItem.vault-choice:checked">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="MenuItem.vault-choice:checked /template/ ContentPresenter#PART_IconPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Grid.vault-choice-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuDetailGap}" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpVaultChoiceMinWidth}" />
+  </Style>
+  <Style Selector="Grid.vault-choice-row > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.vault-choice-row > TextBlock.state">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
   <!-- The place in view sits on the item pane's tint; Items draws its list and item panes itself. -->
   <Style Selector="Grid.content-column">
     <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />

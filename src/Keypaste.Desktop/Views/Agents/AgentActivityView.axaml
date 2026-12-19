@@ -33,8 +33,7 @@
     <ctl:ListDetail x:Name="Split"
                     ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
-                    ShowsDetail="{Binding ShowsDetail}"
-                    Background="{DynamicResource KpPaneItem}">
+                    ShowsDetail="{Binding ShowsDetail}">
 
       <!-- The agents connected, then the AI tools found on this computer. Names are what agents say about themselves and
            the names their connections were given: display only (T-3, T-36). -->

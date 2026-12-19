@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
@@ -71,10 +73,10 @@ public sealed class WaitingListTests
         {
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
-            Assert.Equal(("claude-code", "a value", "0:45"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
+            Assert.Equal(("claude-code", "a value", "45 s"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
 
             clock.Advance(TimeSpan.FromSeconds(5));
-            await Until(() => screen.Waiting[0].TimeLeft == "0:40");
+            await Until(() => screen.Waiting[0].TimeLeft == "40 s");
 
             waiting.Unlocked(vault);
             await Until(() => screen.Waiting.Count == 0);
@@ -297,14 +299,34 @@ public sealed class WaitingListTests
 
             Assert.DoesNotContain("agent", ring.Classes);
             Assert.True(screen.Waiting[0].IsTerminal);
-            Assert.StartsWith("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken);
 
             await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 2);
 
             Assert.Contains("agent", ring.Classes);
             var agent = screen.Waiting.Single(row => row.IsAgent);
-            Assert.StartsWith("claude-code, an agent: a value", agent.CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("claude-code, an agent: a value", agent.CardSpoken);
+            card.Close();
+        });
+
+    /// <summary>The card's master password stays masked: it has no eye, and nothing is aimed to show what was typed, though its sink could show it.</summary>
+    [Fact]
+    public Task The_cards_password_has_no_eye_and_reveals_nothing() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            screen.Type('a');
+            WindowInput.Drain();
+
+            var field = card.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "Password");
+            Assert.NotNull(field.Sink?.RevealEntered());
+            Assert.False(field.GetVisualDescendants().OfType<RevealButton>().Single().IsVisible, "the card's password has an eye");
+            Assert.Null(field.GetVisualDescendants().OfType<RevealedValue>().Single().Source);
             card.Close();
         });
 
@@ -392,39 +414,6 @@ public sealed class WaitingListTests
             await AskAsync(Home, acmePath, "cursor", "a value");
             await Until(() => app.UnlockCard is not null);
             app.UnlockCard!.Close();
-        });
-
-    [Fact]
-    public Task For_a_vault_that_needs_a_YubiKey_the_card_offers_Open_keypaste_which_opens_the_window_at_its_unlock_awake() =>
-        HeadlessSession.On(async () =>
-        {
-            using var home = new TempHome();
-            using var vault = new TempVault();
-            using var claim = Claim(home);
-            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
-            Attach(lifetime);
-            var clock = new ManualClock();
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
-            var screen = Screen(app);
-            Assert.True(screen.Offer(vault.Path_));
-
-            var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
-            Assert.True(token is not null, refusal);
-            var card = await CardAsync(lifetime, app);
-            var open = card.FindControl<Button>("CardOpenKeypaste")!;
-            Assert.False(open.IsVisible, "the card offered the window for a vault its password alone opens");
-
-            Assert.True(screen.Offer(vault.Path_, keyfile: null, hardwareKeySlot: 2));
-            await Until(() => open.IsVisible);
-
-            open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-
-            await Until(() => app.Main!.IsVisible && app.UnlockCard is null);
-            Assert.False(card.IsVisible);
-            Assert.False(screen.IsAsleep, "Open keypaste left the window's unlock asleep");
-            app.Main!.Close();
         });
 
     [Fact]

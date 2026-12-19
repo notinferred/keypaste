@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
@@ -27,7 +26,11 @@ internal sealed partial class WaitingRow : ObservableObject
 
     /// <summary>The name of the vault it waits for where the card shows another vault's form, or empty for that vault's own.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardElsewhere))]
     internal partial string Elsewhere { get; set; } = string.Empty;
+
+    /// <summary>The other vault's name after the card's sentence, as <c> · Work</c>, or nothing for the card's own vault.</summary>
+    internal string CardElsewhere => Elsewhere.Length > 0 ? $" · {Elsewhere}" : string.Empty;
 
     /// <summary>Whether an agent waits, which the unlock card marks in the agent's colour; otherwise a terminal or a browser.</summary>
     internal bool IsAgent { get; }
@@ -38,8 +41,8 @@ internal sealed partial class WaitingRow : ObservableObject
     /// <summary>Whether a terminal waits, which the card marks with a terminal icon.</summary>
     internal bool IsTerminal => !IsAgent && !IsBrowser;
 
-    /// <summary>What a screen reader says of the row on the unlock card, where the agent mark or terminal icon says who asked.</summary>
-    internal string CardSpoken => Resources.UseText.Waits(IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked, TimeLeft);
+    /// <summary>What a screen reader says of the row on the unlock card: who asked and what, with no time left, as the card shows none.</summary>
+    internal string CardSpoken => Resources.UseText.Waits(IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked);
 
     /// <summary>The request's token, which keeps a row in place while its time drains.</summary>
     internal string Token { get; }
@@ -53,9 +56,18 @@ internal sealed partial class WaitingRow : ObservableObject
     /// <summary>What a screen reader says of the row.</summary>
     internal string Spoken => $"{Requester}: {Asked}, {TimeLeft} left";
 
-    /// <summary>The time left, as <c>0:42</c>.</summary>
+    /// <summary>
+    /// The words between who waits and what it asked on the unlock screen: an agent wants a value by its name, a browser or a terminal
+    /// wants to do what it asked, which starts with its verb.
+    /// </summary>
+    internal string Wants => IsAgent ? Resources.Strings.AsksFor : Resources.Strings.AsksTo;
+
+    /// <summary>The request in one sentence, as the unlock card says it: "Chrome asked to fill a login on northwind.dev."</summary>
+    internal string CardSentence => Resources.UseText.Asked(IsAgent, Requester, Asked);
+
+    /// <summary>The time left in seconds, as <c>42 s</c>; a request waits less than a minute.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Spoken), nameof(CardSpoken))]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
     internal partial string TimeLeft { get; private set; } = string.Empty;
 
     /// <summary>The share of <see cref="WaitingToUnlock.Expiry"/> left, from 100 down to 0, which the row's bar drains.</summary>
@@ -73,7 +85,7 @@ internal sealed partial class WaitingRow : ObservableObject
         }
 
         var seconds = (int)Math.Ceiling(left.TotalSeconds);
-        TimeLeft = string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
+        TimeLeft = Resources.UseText.SecondsShort(seconds);
         Left = Math.Clamp(100 * left / WaitingToUnlock.Expiry, 0, 100);
     }
 }

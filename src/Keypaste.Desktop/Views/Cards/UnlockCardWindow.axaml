@@ -23,79 +23,68 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A locked vault's unlock, asked for by an agent or a terminal and seen from another app: the requests waiting with their
-       time left, the master password, Unlock, and Touch ID or Windows Hello on a press. The password goes into keypaste only (THREATS.md T-7). -->
-  <Border Name="Card" Classes="unlock-card">
-    <StackPanel Classes="card-stack">
-      <StackPanel Classes="card-head">
-        <ctl:KpIcon Icon="lock" />
-        <TextBlock Name="CardTitle" Classes="size-13 card-title" TextTrimming="CharacterEllipsis"
-                   AutomationProperties.HeadingLevel="1" Text="{Binding Heading, StringFormat={x:Static res:Strings.UnlockValue}}" />
-      </StackPanel>
+  <!-- A locked vault's unlock, asked for by an agent, a terminal or a browser and seen from another app (114), on the card every prompt is:
+       its head, each request in a sentence, then Touch ID or Windows Hello on a press and the master password, or the password and Unlock.
+       The password goes into keypaste only (THREATS.md T-7). -->
+  <Border Name="Card" Classes="claim">
+    <Panel>
+    <StackPanel Classes="claim-body">
+      <Grid Classes="claim-head-row">
+        <DockPanel>
+          <Panel>
+            <ctl:KpIcon Classes="claim-muted" Icon="lock" />
+          </Panel>
+          <TextBlock Name="CardTitle" Classes="claim-head" AutomationProperties.HeadingLevel="1" Text="{Binding Heading, StringFormat={x:Static res:Strings.UnlockValue}}" />
+        </DockPanel>
+      </Grid>
 
-      <ItemsControl Name="CardRows" ItemsSource="{Binding WaitingAnywhere}" AutomationProperties.Name="{x:Static res:Strings.WaitingToUnlock}">
+      <ItemsControl Name="CardRows" Classes="unlock-asks" ItemsSource="{Binding WaitingAnywhere}" AutomationProperties.Name="{x:Static res:Strings.WaitingToUnlock}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:WaitingRow">
-            <StackPanel Classes="card-row" AutomationProperties.Name="{Binding CardSpoken}">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Panel VerticalAlignment="Center">
-                  <Border Classes="agent-mark" IsVisible="{Binding IsAgent}" />
-                  <ctl:KpIcon Icon="terminal" IsVisible="{Binding IsTerminal}" />
-                  <ctl:KpIcon Icon="globe" IsVisible="{Binding IsBrowser}" />
-                </Panel>
-                <TextBlock Grid.Column="1" Classes="size-13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
-                  <Run Classes="strong" Text="{Binding Requester}" /><Run Text=" · " /><Run Text="{Binding Asked}" /><Run Text="{Binding Elsewhere, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpMuted}" />
-                </TextBlock>
-                <TextBlock Grid.Column="2" Classes="card-muted mono size-12" Text="{Binding TimeLeft}" />
-              </Grid>
-              <ProgressBar Classes="card-time" Classes.agent="{Binding IsAgent}" Value="{Binding Left}" />
-            </StackPanel>
+            <TextBlock Classes="claim-meta unlock-ask" AutomationProperties.Name="{Binding CardSpoken}">
+              <Run Text="{Binding CardSentence, Mode=OneWay}" /><Run Text="{Binding CardElsewhere, Mode=OneWay}" />
+            </TextBlock>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <StackPanel Name="Live" Classes="card-stack">
-      <Border Classes="card-field" Classes.refused="{Binding IsPasswordRefused}">
-        <ctl:MaskedInput Name="Password"
-                       Sink="{Binding MasterInput}"
-                         Classes="size-14"
-                         Classes.busy="{Binding Busy}"
-                         MaskedLength="{Binding MaskedLength}"
-                         RevealSource="{Binding MasterRevealed}"
-                         IsEnabled="{Binding CanTypePassword}"
-                         VerticalAlignment="Center"
-                         AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
-      </Border>
-      <TextBlock Name="CardMessage" Classes="card-message size-13" Classes.error="{Binding IsError}" TextWrapping="Wrap"
-                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                 ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
-
-      <UniformGrid Name="CardAnswers" Classes="card-answers" Rows="1">
+      <StackPanel Name="Live" Classes="unlock-live">
         <!-- Touch ID or Windows Hello asks only at the person's press here, never at a request's (THREATS.md T-7). -->
-        <Button Name="CardQuickUnlock" Classes="card-button primary lead" IsVisible="{Binding OffersQuickUnlock}" Command="{Binding ResumeCommand}">
+        <Button Name="CardQuickUnlock" Classes="claim primary unlock-wide" IsVisible="{Binding OffersQuickUnlock}" Command="{Binding ResumeCommand}">
           <StackPanel Classes="face">
             <ctl:KpIcon Icon="fingerprint" />
-            <TextBlock Text="{Binding QuickUnlockName}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding QuickUnlockButtonLabel}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="CardUnlock" Classes="card-button" Classes.primary="{Binding !OffersQuickUnlock}"
+        <ctl:MaskedInput Name="Password"
+                         Sink="{Binding MasterInput}"
+                         Classes="fw-field"
+                         Classes.refused="{Binding IsPasswordRefused}"
+                         Classes.busy="{Binding Busy}"
+                         MaskedLength="{Binding MaskedLength}"
+                         StaysMasked="True"
+                         PlaceholderText="{Binding CardPlaceholder}"
+                         IsEnabled="{Binding CanTypePassword}"
+                         AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
+        <TextBlock Name="CardMessage" Classes="claim-line unlock-message" Classes.error="{Binding IsError}" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
+        <Button Name="CardUnlock" Classes="claim primary unlock-wide" IsVisible="{Binding !OffersQuickUnlock}"
                 Command="{Binding UnlockCommand}" AutomationProperties.Name="{x:Static res:Strings.Unlock}">
-          <Panel>
+          <StackPanel Classes="face">
+            <ctl:Spinner IsVisible="{Binding Busy}" />
             <TextBlock Text="{x:Static res:Strings.Unlock}" IsVisible="{Binding !Busy}" />
             <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
-          </Panel>
+          </StackPanel>
         </Button>
-      </UniformGrid>
-
-      <!-- A YubiKey, or a key file other than the remembered one, is given only on the window's form, which this opens awake as the person's press of Unlock does. -->
-      <Button Name="CardOpenKeypaste" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding NeedsTheWindow}" Content="{x:Static res:Strings.OpenKeypaste}" />
       </StackPanel>
 
       <!-- Every request left unanswered: the card stays to say so until the person dismisses it, as the card family's Expired does. -->
-      <StackPanel Name="ExpiredPanel" Classes="card-stack" IsVisible="False">
-        <TextBlock Name="ExpiredText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ExpiredNothingWasGiven}" />
-        <Button Name="CardDismiss" Classes="card-button" Content="{x:Static res:Strings.Dismiss}" />
+      <StackPanel Name="ExpiredPanel" Classes="unlock-live" IsVisible="False">
+        <TextBlock Name="ExpiredText" Classes="claim-line" TextWrapping="Wrap" Text="{x:Static res:Strings.ExpiredNothingWasGiven}" />
+        <Button Name="CardDismiss" Classes="claim unlock-wide" Content="{x:Static res:Strings.Dismiss}" />
       </StackPanel>
     </StackPanel>
+    </Panel>
   </Border>
 </views:PromptWindow>

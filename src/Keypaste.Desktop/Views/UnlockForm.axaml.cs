@@ -114,6 +114,12 @@ internal sealed partial class UnlockForm : UserControl
             FocusForm();
         }
 
+        // An unlock that ends without opening, refused or cancelled, gives the field the keyboard back, which it gave up while the unlock ran.
+        if (e.PropertyName is nameof(UnlockViewModel.Busy) && Model is { Busy: false })
+        {
+            FocusForm();
+        }
+
         if (e.PropertyName is nameof(UnlockViewModel.IsPasswordRefused) && Model is { IsPasswordRefused: true } && !(ReducesMotion ?? ReducedMotion.IsAsked))
         {
             Shake(Field("Password"));

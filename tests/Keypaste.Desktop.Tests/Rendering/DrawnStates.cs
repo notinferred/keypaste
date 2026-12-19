@@ -13,8 +13,11 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </remarks>
 internal static class DrawnStates
 {
+    /// <summary>Draws a group's states into <paramref name="output"/>, in a window <paramref name="width"/> wide at <paramref name="scaling"/>, each handed to <paramref name="check"/> once drawn.</summary>
+    internal delegate void DrawGroup(string output, int width = ScreenDrawing.DrawingWidth, double scaling = 1, Action<Avalonia.Controls.Window, string>? check = null);
+
     /// <summary>Each group of states drawn together, by the IDs it writes.</summary>
-    internal static IReadOnlyList<(string[] Ids, Action<string> Draw)> Groups { get; } =
+    internal static IReadOnlyList<(string[] Ids, DrawGroup Draw)> Groups { get; } =
     [
         (ScreenDrawing.VaultScreenStates, ScreenDrawing.DrawVaultScreenStates),
     ];

@@ -218,6 +218,17 @@
         <Setter Property="Background" Value="{DynamicResource KpSel}" />
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
+      <!-- A busy link or ghost keeps its look at rest too, as a busy button does; last, so it wins over their disabled looks. -->
+      <Style Selector="^.link.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      </Style>
+      <Style Selector="^.link.accent.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      </Style>
+      <Style Selector="^.ghost.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">

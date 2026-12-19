@@ -68,6 +68,12 @@ internal sealed class SecretEditor : Control
         AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(SymbolBrush));
 
     /// <summary>What the empty editor says, in words, never a value.</summary>
+    internal static readonly StyledProperty<double> CaretHeightProperty =
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(CaretHeight), double.NaN);
+
+    internal static readonly StyledProperty<double> PlaceholderFontSizeProperty =
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(PlaceholderFontSize), double.NaN);
+
     internal static readonly StyledProperty<string?> PlaceholderTextProperty =
         AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
 
@@ -89,7 +95,7 @@ internal sealed class SecretEditor : Control
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
-        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, AlwaysMaskedProperty, MaskSpacingProperty);
+        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty);
         AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty);
     }
 
@@ -177,6 +183,20 @@ internal sealed class SecretEditor : Control
     {
         get => GetValue(SymbolBrushProperty);
         set => SetValue(SymbolBrushProperty, value);
+    }
+
+    /// <summary>How tall the caret is, centred on the line; unset, the line's height.</summary>
+    internal double CaretHeight
+    {
+        get => GetValue(CaretHeightProperty);
+        set => SetValue(CaretHeightProperty, value);
+    }
+
+    /// <summary>The placeholder's size, which is words in the sans, where it differs from the dots'; unset, the editor's own.</summary>
+    internal double PlaceholderFontSize
+    {
+        get => GetValue(PlaceholderFontSizeProperty);
+        set => SetValue(PlaceholderFontSizeProperty, value);
     }
 
     internal string? PlaceholderText
@@ -535,7 +555,8 @@ internal sealed class SecretEditor : Control
 
             if (HasCaret)
             {
-                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top, _caretWidth, lineHeight));
+                var caretHeight = double.IsNaN(CaretHeight) ? lineHeight : Math.Min(CaretHeight, lineHeight);
+                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), _caretWidth, caretHeight));
             }
         }
     }
@@ -546,7 +567,7 @@ internal sealed class SecretEditor : Control
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
             sans ? new Typeface(FontFamily.Default) : new Typeface(FontFamily),
-            FontSize,
+            sans && !double.IsNaN(PlaceholderFontSize) ? PlaceholderFontSize : FontSize,
             brush ?? Foreground);
 
     /// <summary>A peer with a name and no value pattern: nothing on the accessibility bus returns what is typed here.</summary>

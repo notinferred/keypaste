@@ -123,7 +123,7 @@
   <data name="CurrentMasterPassword" xml:space="preserve"><value>Current master password</value></data>
   <data name="CustomFields" xml:space="preserve"><value>Custom fields</value></data>
   <data name="Cut" xml:space="preserve"><value>Cut</value></data>
-  <data name="Damaged" xml:space="preserve"><value>damaged</value></data>
+  <data name="Damaged" xml:space="preserve"><value>Damaged</value></data>
   <data name="DayOneAgo" xml:space="preserve"><value>1 day ago</value></data>
   <data name="DayToday" xml:space="preserve"><value>today</value></data>
   <data name="DaysAgo" xml:space="preserve"><value>{0} days ago</value></data>
@@ -205,7 +205,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
   <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
-  <data name="OpenKeypaste" xml:space="preserve"><value>Open keypaste</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
   <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
   <data name="LinksYouMadeFromAnItemsMenuXfaa446" xml:space="preserve"><value>Links you made from an item's ⋯ menu, end-to-end encrypted. The key lives in the link itself, so keypaste's servers never see it.</value></data>
@@ -384,12 +383,19 @@
   <data name="URL" xml:space="preserve"><value>Website</value></data>
   <data name="Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
-  <data name="AgentWaitsValue" xml:space="preserve"><value>{0}, an agent: {1}, {2} left</value></data>
-  <data name="BrowserWaitsValue" xml:space="preserve"><value>{0}, a browser: {1}, {2} left</value></data>
-  <data name="TerminalWaitsValue" xml:space="preserve"><value>{0}, in a terminal: {1}, {2} left</value></data>
+  <data name="AgentWaitsValue" xml:space="preserve"><value>{0}, an agent: {1}</value></data>
+  <data name="BrowserWaitsValue" xml:space="preserve"><value>{0}, a browser: {1}</value></data>
+  <data name="TerminalWaitsValue" xml:space="preserve"><value>{0}, in a terminal: {1}</value></data>
   <data name="UnlockCardTitle" xml:space="preserve"><value>keypaste: unlock</value></data>
   <data name="ExpiredNothingWasGiven" xml:space="preserve"><value>Expired, nothing was given</value></data>
   <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
+  <data name="OrTypeTheVaultPassword" xml:space="preserve"><value>or type the vault password</value></data>
+  <data name="TypeTheVaultPassword" xml:space="preserve"><value>Type the vault password</value></data>
+  <data name="AsksFor" xml:space="preserve"><value>wants</value></data>
+  <data name="AsksTo" xml:space="preserve"><value>wants to</value></data>
+  <data name="AskedForValue" xml:space="preserve"><value>{0} asked for {1}.</value></data>
+  <data name="AskedToValue" xml:space="preserve"><value>{0} asked to {1}.</value></data>
+  <data name="SecondsShortValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="UnlockWithTouchId" xml:space="preserve"><value>Unlock with Touch ID</value></data>
   <data name="UnlockWithWindowsHello" xml:space="preserve"><value>Unlock with Windows Hello</value></data>
   <data name="UnlockWithYourMacPassword" xml:space="preserve"><value>Unlock with your Mac password</value></data>
@@ -1380,7 +1386,7 @@
   <data name="CreateAVaultTitle" xml:space="preserve"><value>Create a vault</value></data>
   <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file that KeePassXC opens too.</value></data>
   <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
-  <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can&apos;t recover this password</value></data>
+  <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can’t recover this password</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="OpenAnotherVault" xml:space="preserve"><value>Open another vault…</value></data>

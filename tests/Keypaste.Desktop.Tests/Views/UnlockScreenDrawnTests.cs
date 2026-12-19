@@ -259,7 +259,7 @@ public sealed class UnlockScreenDrawnTests
         Assert.True(wake.TranslatePoint(default, window)!.Value.Y < list.TranslatePoint(default, window)!.Value.Y, "Unlock does not come before what waits");
         Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Unlocking answers none of these.");
         var row = Assert.Single(model.Waiting);
-        Assert.Equal(("claude-code", "a value", "0:42"), (row.Requester, row.Asked, row.TimeLeft));
+        Assert.Equal(("claude-code", "a value", "42 s"), (row.Requester, row.Asked, row.TimeLeft));
         Assert.False(password.IsEffectivelyVisible, "an asleep field shows before Unlock is pressed");
         Assert.False(password.IsKeyboardFocusWithin, "an asleep field holds the keyboard");
         Assert.False(model.AsksQuickUnlockAtOnce);
@@ -317,7 +317,7 @@ public sealed class UnlockScreenDrawnTests
         var list = Named<ListBox>(window, "KeePassXcList");
         var row = list.GetVisualDescendants().OfType<ListBoxItem>().Single();
         Assert.Contains(row.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "chevron-right");
-        Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == model.KeePassXc[0].Place);
+        Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == model.KeePassXc[0].Folder);
 
         WindowInput.Tap(window, row);
         Assert.Equal(vault, model.SelectedPath);

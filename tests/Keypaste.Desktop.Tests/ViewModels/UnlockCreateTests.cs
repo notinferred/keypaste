@@ -160,7 +160,7 @@ public sealed class UnlockCreateTests : IDisposable
         Assert.Equal(0, _unlockedCalls);
         Assert.False(_session.IsUnlocked);
         Assert.False(File.Exists(_home.FreeVaultPath));
-        Assert.Equal("The passwords don't match.", model.Message);
+        Assert.Equal("The passwords don’t match.", model.Message);
         Assert.True(model.IsConfirmRefused);
         Assert.Equal(before, _home.Snapshot());
         Assert.Empty(Remembered());
@@ -193,7 +193,7 @@ public sealed class UnlockCreateTests : IDisposable
     }
 
     [Fact]
-    public async Task The_create_button_is_disabled_until_a_password_is_typed()
+    public async Task The_create_button_is_disabled_until_both_passwords_are_typed()
     {
         using var model = NewModel();
         _picker.NewPath = _home.FreeVaultPath;
@@ -204,7 +204,13 @@ public sealed class UnlockCreateTests : IDisposable
         Assert.False(model.CreateCommand.CanExecute(null));
 
         model.TypeNew('a');
+        Assert.False(model.CreateCommand.CanExecute(null));
+
+        model.TypeConfirm('b');
         Assert.True(model.CreateCommand.CanExecute(null));
+
+        model.BackspaceConfirm();
+        Assert.False(model.CreateCommand.CanExecute(null));
     }
 
     [Fact]

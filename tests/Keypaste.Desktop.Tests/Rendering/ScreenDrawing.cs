@@ -70,6 +70,9 @@ internal static partial class ScreenDrawing
     private const int _width = 1280;
     private const int _height = 800;
 
+    /// <summary>The drawings' window width, at which a state is drawn unless a check asks for another.</summary>
+    internal const int DrawingWidth = _width;
+
     private static readonly EntryName _apiHome = ProjectVariables.Home("acme-api");
     private static readonly EntryName _openAi = new("Services", "OpenAI");
 
@@ -3442,7 +3445,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>A button's menu open, as the window draws it and as the menu's own window does.</summary>
-    private static void SaveMenu(Window window, string button, string output, string name)
+    private static void SaveMenu(Window window, string button, string output, string name, Action<Window, string>? check = null)
     {
         // A size set just before is laid out first, so the menu opens where the button now is, as it does under a person's click.
         WindowInput.Drain();
@@ -3456,6 +3459,7 @@ internal static partial class ScreenDrawing
 
         Save(window, output, name);
         Save(drawn, output, $"{name}-popup");
+        check?.Invoke(window, name);
         menu.Hide();
         WindowInput.Drain();
         Menus.WaitOutTheExit(menu);

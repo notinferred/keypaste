@@ -369,10 +369,11 @@ public sealed class RestoreBackupTests : IDisposable
         Assert.Null(restore.Selected);
 
         restore.Selected = row;
+        Assert.Null(restore.Selected);
+        Assert.Equal("That copy is damaged, so it can't be restored.", restore.Message);
         Enter(restore, _master);
 
         Assert.False(restore.CheckCommand.CanExecute(null));
-        Assert.NotEmpty(restore.Message);
     }
 
     [Fact]

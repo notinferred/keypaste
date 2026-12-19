@@ -122,7 +122,7 @@ internal sealed partial class UnlockView : UserControl
 
         if (takes)
         {
-            Cue.Show(this, UnlockViewModel.DropCaption(path!));
+            Cue.Show(this, UnlockViewModel.DropCaption(path!), pointer: e.GetPosition(this), words: UnlockViewModel.DropName(path!));
         }
         else
         {

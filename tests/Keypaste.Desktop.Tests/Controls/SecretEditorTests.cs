@@ -151,6 +151,23 @@ public sealed class SecretEditorTests
         Assert.Equal(RenderedShell.Current + _typed, file.Find(new EntryName(string.Empty, "github"))!.Password);
     });
 
+    /// <summary>An editor that takes no typing, as the lock's password while an unlock runs, gives up the keyboard, so it draws no caret and only its dots, never the value.</summary>
+    [Fact]
+    public Task A_disabled_editor_draws_no_caret_and_only_its_dots() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-disabled-");
+        var (_, editor) = EditPassword(shell);
+        Assert.True(editor.ShowsValue, "the value being edited is not drawn");
+
+        editor.IsEnabled = false;
+        RenderedShell.Drain();
+
+        Assert.False(editor.IsKeyboardFocusWithin, "a disabled editor kept the keyboard");
+        Assert.False(editor.HasCaret, "a disabled editor drew its caret");
+        Assert.False(editor.ShowsValue, "a disabled editor drew the value");
+        Assert.Equal(new string('•', RenderedShell.Current.Length), editor.Drawn);
+    });
+
     /// <summary>A menu opening over the pane masks the value; the edit stays open.</summary>
     [Fact]
     public Task A_menu_opening_masks_the_value_and_keeps_the_edit() => HeadlessSession.On(() =>

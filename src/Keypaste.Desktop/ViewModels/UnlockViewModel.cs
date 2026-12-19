@@ -56,8 +56,8 @@ internal sealed class KeePassXcDatabaseItem(string path)
 
     internal string Location { get; } = DisplayTextSanitizer.Escaped(path);
 
-    /// <summary>The file's name and its folder, under the title.</summary>
-    internal string Place { get; } = VaultPlace.Of(path);
+    /// <summary>The folder it is in, the home folder written as ~, under its name.</summary>
+    internal string Folder { get; } = System.IO.Path.GetDirectoryName(path) is { } folder ? DisplayTextSanitizer.Sanitize(UnlockViewModel.HomeShort(folder)).Text : string.Empty;
 
     /// <summary>What picks the database's tile's hue: its name, as the vault's once it is listed here.</summary>
     internal Guid Hue { get; } = VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(path));
@@ -209,7 +209,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private static readonly string[] _columnShows =
     [
         nameof(ShowsUnlockButton), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
-        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile),
+        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile), nameof(CardPlaceholder),
     ];
 
     // What decides where Return goes, so both answers are raised whenever one of these changes.
@@ -225,6 +225,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ReturnAsksQuickUnlock)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(UnlocksOnReturn)));
+        }
+
+        if (e.PropertyName is nameof(CanTypePassword))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(TakesPassword)));
         }
 
         if (e.PropertyName is { } input && _columnInputs.Contains(input))
@@ -346,6 +351,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal partial bool IsRestoreOnly { get; private set; }
 
     internal bool CanTypePassword => _selectedPath is not null && !IsRestoreOnly && !IsAsleep;
+
+    /// <summary>Whether the form's password field takes typing now: not while an unlock runs or a key waits for its touch, as the drawings show it at rest.</summary>
+    internal bool TakesPassword => CanTypePassword && !Busy;
 
     /// <summary>
     /// What the shell says once on opening: what a restore did, that the vault's keyfile is one
@@ -502,7 +510,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// vault fills it with the slot that vault last opened with, and a successful open remembers it.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(HardwareKeySlotText), nameof(OtherSlotLabel), nameof(NeedsTheWindow))]
+    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(HardwareKeySlotText), nameof(OtherSlotLabel))]
     [NotifyCanExecuteChangedFor(nameof(UnlockCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand), nameof(ClearHardwareKeyCommand))]
     internal partial int? HardwareKeySlot { get; private set; }
 
@@ -797,19 +805,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Whether what the screen says is that the chosen key file may be wrong or can't be used, which marks its chip.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsTheWindow))]
     internal partial bool IsKeyfileRefused { get; private set; }
 
     /// <summary>Whether what the screen says is that the YubiKey's slot may be wrong, which marks its chip.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsTheWindow))]
     internal partial bool IsHardwareKeyRefused { get; private set; }
-
-    /// <summary>
-    /// Whether the vault needs what only the window's form gives: a YubiKey and its touch, or a key file other than the one remembered,
-    /// which the unlock card says by offering to open keypaste.
-    /// </summary>
-    internal bool NeedsTheWindow => UsesHardwareKey || IsKeyfileRefused || IsHardwareKeyRefused;
 
     /// <summary>A note, drawn in the quiet slot below the form.</summary>
     internal bool HasNote => HasMessage && !Failed;
@@ -833,7 +833,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CancelCreateCommand), nameof(StartRestoreCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearHardwareKeyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsUnlocking))]
+    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword))]
     internal partial bool Busy { get; private set; }
 
     /// <summary>Whether Unlock says it is working, rather than that a YubiKey waits for its touch.</summary>
@@ -854,7 +854,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     // The confirmation is not required to be non-empty here: an empty one that does not match is
     // VaultCreation's refusal to make, not a reason to grey out the button and explain nothing.
-    private bool CanCreate => !Busy && IsCreating && NewVaultPath is not null && _new.Length > 0;
+    // Create vault waits for both passwords, as A03 draws it: with one typed there is nothing yet to compare.
+    private bool CanCreate => !Busy && IsCreating && NewVaultPath is not null && _new.Length > 0 && _confirm.Length > 0;
 
     /// <summary>Where the master password is typed, behind its field's caret.</summary>
     internal FormSecret MasterInput => _masterInput ??= new(() => _master, EditMaster, PasteIntoAsync, () => MasterRevealed);
@@ -1018,7 +1019,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     }
 
     /// <summary>What the drop's caption says.</summary>
-    internal static string DropCaption(string path) => $"Open {Shown(System.IO.Path.GetFileName(path))}";
+    internal static string DropCaption(string path) => $"Open {DropName(path)}";
+
+    /// <summary>The file's name as the drop's caption shows it, set in the monospace there.</summary>
+    internal static string DropName(string path) => Shown(System.IO.Path.GetFileName(path));
 
     /// <summary>Selects a file the person dropped here; a password typed for another vault is not carried over to it.</summary>
     /// <returns><see langword="true"/> when it is a vault and is now selected.</returns>
@@ -1817,7 +1821,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         VaultCreationOutcome.PathAlreadyExists => "There's already a file there. Choose a name that isn't taken.",
         VaultCreationOutcome.EmptyPassword => "A vault needs a master password. Type one.",
-        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don't match.",
+        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don’t match.",
         VaultCreationOutcome.KeyfileUnusable => "That key file can't be used. Choose it again, or another.",
         VaultCreationOutcome.KeyfileIsFragile =>
             "keypaste won't make a vault that needs this file: it is keyed by the file's exact bytes, so one edit to it loses the vault. Choose a KeePass key file.",

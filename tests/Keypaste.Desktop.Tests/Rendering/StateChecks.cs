@@ -19,7 +19,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 /// <remarks>
 /// It draws the states in <c>drawn-states.json</c> beside this file, the drawings with public sample names, or the list KEYPASTE_STATES
-/// names. A finding fails the run for a state the list names as <c>finished</c>, by its ID; for the rest it is a warning, so an
+/// names, and every group <see cref="DrawnStates"/> draws by hand, such as the vault screens. A finding fails the run for a state the list names as <c>finished</c>, by its ID; for the rest it is a warning, so an
 /// area's findings are listed until it is rebuilt. With KEYPASTE_STATES_OUT set it also writes every finding to <c>checks.md</c> there.
 /// The copy is refreshed from design/states.json's entries for its pages, the main window's and the item pane's, when one of them changes.
 /// </remarks>
@@ -64,6 +64,12 @@ public sealed class StateChecks
                 try
                 {
                     Missing(name, ScreenDrawing.DrawSeededStates(list, scratch, width, scaling), drawnSize: width == 1280 && zoom == 100);
+
+                    foreach (var (_, draw) in DrawnStates.Groups)
+                    {
+                        draw(scratch, width, scaling);
+                    }
+
                     Section(report, name, ScreenDrawing.CutOff);
                     findings.AddRange(ScreenDrawing.CutOff.Select(line => $"{name}: {line}"));
                 }
@@ -75,7 +81,14 @@ public sealed class StateChecks
 
             InterfaceZoom.Set(100);
             List<string> keyboard = [];
-            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"))), drawnSize: true);
+            void WalkState(Window window, string id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"));
+            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: WalkState), drawnSize: true);
+
+            foreach (var (_, draw) in DrawnStates.Groups)
+            {
+                draw(scratch, check: WalkState);
+            }
+
             Section(report, "keyboard", keyboard);
             findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
         }
@@ -101,12 +114,12 @@ public sealed class StateChecks
         Assert.True(failing.Count == 0, "findings in finished areas:\n" + string.Join('\n', failing.Distinct()));
     });
 
-    // The states the list names as finished, by their IDs, each of which it holds.
+    // The states the list names as finished, by their IDs, each of which it or a group drawn by hand holds.
     private static List<string> Finished(string list)
     {
         using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(list));
         var named = document.RootElement.TryGetProperty("finished", out var finished) ? finished.EnumerateArray().Select(state => state.GetString()!).ToList() : [];
-        var listed = DrawnSample.Read(list).Select(state => state.Id).ToHashSet(StringComparer.Ordinal);
+        var listed = DrawnSample.Read(list).Select(state => state.Id).Concat(DrawnStates.Ids).ToHashSet(StringComparer.Ordinal);
         Assert.True(named.All(listed.Contains), "finished names states the list doesn't hold: " + string.Join(", ", named.Where(id => !listed.Contains(id))));
         return named;
     }
