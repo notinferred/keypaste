@@ -72,19 +72,19 @@
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
   </Style>
-  <Style Selector="Grid.item-row > Panel, Grid.item-row > ctl|MatchText.row-title">
+  <Style Selector="Grid.item-row > Panel, Grid.item-row > :is(TextBlock).row-title">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.item-row.two">
     <Setter Property="Margin" Value="{DynamicResource KpItemRowTwoMargin}" />
   </Style>
-  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two > ctl|MatchText.row-title">
+  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two > :is(TextBlock).row-title">
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Grid.item-row.two > Panel">
     <Setter Property="Margin" Value="{DynamicResource KpItemRowTwoIconMargin}" />
   </Style>
-  <Style Selector="Grid.item-row > ctl|MatchText.row-tell">
+  <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
     <Setter Property="Margin" Value="{DynamicResource KpItemRowTellMargin}" />
   </Style>
   <Style Selector="Grid.item-row ctl|KpIcon.row-kind">

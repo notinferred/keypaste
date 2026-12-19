@@ -72,9 +72,10 @@ public sealed class SameNameRowTests
         }
         Assert.All(shell.Shell.EntriesInView!.Rows.Where(row => row.Title == "github.com"), row => Assert.False(row.SharesItsName));
 
-        // A row of one line keeps its name centred in it.
+        // A row of one line keeps its name centred in it: the name's box as tall as its line, in the row's middle.
         var lone = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title") && block.DataContext is EntryRow { Title: "gitlab.com" });
         var row = (Visual)lone.Parent!;
+        Assert.Equal(lone.TextLayout.Height, lone.Bounds.Height, 0.5);
         var middle = lone.TranslatePoint(new Point(0, lone.Bounds.Height / 2), row)!.Value.Y;
         Assert.Equal(row.Bounds.Height / 2, middle, 0.5);
     });
