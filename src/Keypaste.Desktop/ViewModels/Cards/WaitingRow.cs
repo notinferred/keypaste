@@ -41,8 +41,8 @@ internal sealed partial class WaitingRow : ObservableObject
     /// <summary>Whether a terminal waits, which the card marks with a terminal icon.</summary>
     internal bool IsTerminal => !IsAgent && !IsBrowser;
 
-    /// <summary>What a screen reader says of the row on the unlock card, where the agent mark or terminal icon says who asked.</summary>
-    internal string CardSpoken => Resources.UseText.Waits(IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked, TimeLeft);
+    /// <summary>What a screen reader says of the row on the unlock card: who asked and what, with no time left, as the card shows none.</summary>
+    internal string CardSpoken => Resources.UseText.Waits(IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked);
 
     /// <summary>The request's token, which keeps a row in place while its time drains.</summary>
     internal string Token { get; }
@@ -67,7 +67,7 @@ internal sealed partial class WaitingRow : ObservableObject
 
     /// <summary>The time left in seconds, as <c>42 s</c>; a request waits less than a minute.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Spoken), nameof(CardSpoken))]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
     internal partial string TimeLeft { get; private set; } = string.Empty;
 
     /// <summary>The share of <see cref="WaitingToUnlock.Expiry"/> left, from 100 down to 0, which the row's bar drains.</summary>

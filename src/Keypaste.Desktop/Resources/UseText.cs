@@ -110,8 +110,8 @@ internal static class UseText
     /// <summary>Who wants what, as Agents' waiting row says it.</summary>
     internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
 
-    /// <summary>A waiting request as the unlock card's row says it to a screen reader: who asked, what for and the time left.</summary>
-    internal static string Waits(string wording, string who, string what, string timeLeft) => string.Format(CultureInfo.CurrentCulture, wording, who, what, timeLeft);
+    /// <summary>A waiting request as the unlock card's row says it to a screen reader: who asked and what for.</summary>
+    internal static string Waits(string wording, string who, string what) => string.Format(CultureInfo.CurrentCulture, wording, who, what);
 
     /// <summary>A request waiting to unlock in one sentence: an agent asked for the value it named, a browser or a terminal asked to do what it said.</summary>
     internal static string Asked(bool forAValue, string who, string what) => string.Format(CultureInfo.CurrentCulture, forAValue ? Strings.AskedForValue : Strings.AskedToValue, who, what);

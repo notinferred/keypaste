@@ -299,14 +299,14 @@ public sealed class WaitingListTests
 
             Assert.DoesNotContain("agent", ring.Classes);
             Assert.True(screen.Waiting[0].IsTerminal);
-            Assert.StartsWith("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken);
 
             await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 2);
 
             Assert.Contains("agent", ring.Classes);
             var agent = screen.Waiting.Single(row => row.IsAgent);
-            Assert.StartsWith("claude-code, an agent: a value", agent.CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("claude-code, an agent: a value", agent.CardSpoken);
             card.Close();
         });
 
