@@ -58,12 +58,23 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A18-new-item-suggestions.html",
         "final-2026-12-13/screens/310-menu-new.html",
         "final-2026-12-13/screens/412-all-kinds-menu.html",
+        "final-2026-12-13/screens/311-menu-item-more.html",
+        "final-2026-12-13/screens/312-move-popover.html",
+        "final-2026-12-13/screens/313-delete-undo.html",
+        "final-2026-12-13/screens/413-recent-menu.html",
+        "final-2026-12-13/screens/414-key-hints.html",
+        "final-2026-12-13/screens/415-vault-switcher.html",
+        "final-2026-12-13/screens/423-field-deleted-undo.html",
+        "final-2026-12-13/screens/424-copied-countdown.html",
         "app-additions-2026-12-17/screens/A12-list-sections.html",
         "app-additions-2026-12-17/screens/A19-title-file-status.html",
         "app-additions-2026-12-17/screens/A22-hardware-key-save.html",
         "app-additions-2026-12-17/screens/A21-drop-targets.html",
         "app-additions-2026-12-17/screens/A20-notices-after-event.html",
         "app-additions-2026-12-17/screens/A75-field-note-open.html",
+        "app-additions-2026-12-17/screens/A60-share-account-errors.html",
+        "app-additions-2026-12-17/screens/A61-receive-share-warnings.html",
+        "app-additions-2026-12-17/screens/A62-import-keepass.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -217,7 +228,7 @@ internal static partial class ScreenDrawing
             return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
         }
 
-        if (sample.Sheet is { Conditions: null } sheet && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
+        if (sample.Sheet is { Conditions: null } sheet && SheetOf(sample) is null && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
         {
             return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
         }
@@ -228,7 +239,8 @@ internal static partial class ScreenDrawing
         }
 
         // A row whose first cell is the fixed dots is a kept value in the generator history's sheet, seeded from the sample's kept values.
-        if (sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name) && !name.All(character => character == '•')) is { } table)
+        // A sheet the seeder opens sets its own rows, which follow the open item's Details.
+        if (SheetOf(sample) is null && sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name) && !name.All(character => character == '•')) is { } table)
         {
             return $"its Details row \"{table}\" isn't one the seeder writes";
         }
@@ -364,6 +376,25 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
+            // What a toast names that the sample no longer lists, put in the vault for the action that leaves the toast.
+            if (ToastBefore(sample, out var act) is { } named)
+            {
+                var vault = session.Unlocked!;
+                var open = OpenRow(sample);
+
+                if (sample.Toast!.Words.StartsWith(named + " moved", StringComparison.Ordinal))
+                {
+                    vault.CreateEntry(new VaultEntry { Title = named, GroupPath = OpenFolder(sample) }, [], []);
+                }
+                else
+                {
+                    var entry = vault.ReadEntries().First(entry => entry.Title == Title(open) && entry.GroupPath == OpenFolder(sample));
+                    Assert.True(vault.AddField(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid }, new FieldWrite(named, "demo-" + named.ToLowerInvariant())));
+                }
+
+                vault.Save();
+            }
+
             // "1 hour ago, by you": the person made the item's last change in the pane, as this run would know.
             if (sample.Table("Changed")?.EndsWith(", by you", StringComparison.Ordinal) == true)
             {
@@ -378,7 +409,9 @@ internal static partial class ScreenDrawing
             }
 
             var clipboard = new FakeClipboard();
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock);
+            using var shares = SharesFor(sample, directory);
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport ? new FakeVaultFilePicker() : null;
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares };
             // A waiting request marks the row it asks for, so requests wait only where the drawing marks a row.
             var asking = sample.List!.Rows!.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
             using var waiting = RequestsWaiting(authority, path, asking, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => EntryPath(sample, row))], EntryPath(sample, sample.List.Rows!.First(row => sample.List.Rows!.Count(other => Title(other) == Title(row)) == 1)));
@@ -436,6 +469,9 @@ internal static partial class ScreenDrawing
             ShowSearch(window, shell, sample);
             ShowGenerator(shell, entries, sample);
             ShowFileStatus(shell, sample);
+
+            act?.Invoke(shell, entries);
+            ShowSheet(window, shell, sample, shares, picker, directory);
 
             if (!ShowNotice(shell, sample, out var unshown))
             {
@@ -736,6 +772,9 @@ internal static partial class ScreenDrawing
             case { Icon: "check" } done:
                 shell.ShowDone(done.Words);
                 break;
+            case { Icon: "other" } other when ToastBefore(sample, out var acts) is null && acts is null:
+                unshown = $"its toast \"{other.Words}\" comes from an action the seeder doesn't do";
+                return false;
             case { Icon: "agent" }:
                 unshown = "the app says an agent no longer sees an item only in the toast of the move that caused it, with Show and Undo";
                 return false;
