@@ -77,9 +77,6 @@
             <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
           </StackPanel>
         </Button>
-
-        <!-- A YubiKey, or a key file other than the remembered one, is given only on the window's form, which this opens awake as the person's press of Unlock does. -->
-        <Button Name="CardOpenKeypaste" Classes="link accent" HorizontalAlignment="Left" IsVisible="{Binding NeedsTheWindow}" Content="{x:Static res:Strings.OpenKeypaste}" />
       </StackPanel>
 
       <!-- Every request left unanswered: the card stays to say so until the person dismisses it, as the card family's Expired does. -->

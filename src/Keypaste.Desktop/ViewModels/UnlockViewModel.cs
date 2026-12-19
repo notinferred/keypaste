@@ -510,7 +510,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// vault fills it with the slot that vault last opened with, and a successful open remembers it.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(HardwareKeySlotText), nameof(OtherSlotLabel), nameof(NeedsTheWindow))]
+    [NotifyPropertyChangedFor(nameof(UsesHardwareKey), nameof(HardwareKeyLabel), nameof(HardwareKeySlotText), nameof(OtherSlotLabel))]
     [NotifyCanExecuteChangedFor(nameof(UnlockCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand), nameof(ClearHardwareKeyCommand))]
     internal partial int? HardwareKeySlot { get; private set; }
 
@@ -805,19 +805,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Whether what the screen says is that the chosen key file may be wrong or can't be used, which marks its chip.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsTheWindow))]
     internal partial bool IsKeyfileRefused { get; private set; }
 
     /// <summary>Whether what the screen says is that the YubiKey's slot may be wrong, which marks its chip.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsTheWindow))]
     internal partial bool IsHardwareKeyRefused { get; private set; }
-
-    /// <summary>
-    /// Whether the vault needs what only the window's form gives: a YubiKey and its touch, or a key file other than the one remembered,
-    /// which the unlock card says by offering to open keypaste.
-    /// </summary>
-    internal bool NeedsTheWindow => UsesHardwareKey || IsKeyfileRefused || IsHardwareKeyRefused;
 
     /// <summary>A note, drawn in the quiet slot below the form.</summary>
     internal bool HasNote => HasMessage && !Failed;
