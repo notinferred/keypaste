@@ -129,6 +129,7 @@
   <Style Selector="ctl|MaskedInput.fw-field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="PlaceholderFontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="CaretHeight" Value="{DynamicResource KpCaretHeight}" />
   </Style>
   <!-- Selected as a Button, the style key the eye takes. -->
   <Style Selector="ctl|MaskedInput.fw-field /template/ Button#PART_Eye">
@@ -146,7 +147,7 @@
   <Style Selector="ctl|MaskedInput.fw-field:focus-within /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
-  <!-- A field that takes no typing, while an unlock runs or a key waits for a touch, draws its hairline, as the kit does, though it keeps the keyboard. -->
+  <!-- A field that takes no typing draws its hairline, though the keyboard was in it. -->
   <Style Selector="ctl|MaskedInput.fw-field:disabled:focus-within /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
@@ -154,8 +155,9 @@
   <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus-within /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
-  <Style Selector="ctl|MaskedInput.busy">
-    <Setter Property="Opacity" Value="0.55" />
+  <!-- While an unlock runs or a key waits for its touch, the field takes no typing but keeps its look at rest, its dots and hairline. -->
+  <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Border#Frame">
+    <Setter Property="Opacity" Value="1" />
   </Style>
   <!-- A choice in the editing look, as the restore's Backups: its value where a field's starts, a 14 px chevron in dim at the field's end,
        a hairline under it and edit-line while it has the keyboard or its list is open. -->
@@ -176,11 +178,47 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
+  <!-- The chevron as the kit's 14 px icon draws it: 8 across, 3 in from the field's end. -->
   <Style Selector="ComboBox.fw-select /template/ PathIcon#DropDownGlyph">
-    <Setter Property="Width" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Height" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Margin" Value="0" />
+    <Setter Property="Width" Value="{DynamicResource KpSelectGlyphSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpSelectGlyphSize}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSelectGlyphMargin}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- Its list as the kit's menu: on the surface, 6 in, 8 under the field and 6 wider than it each side; each row 9 between its check's
+       column, its name and a damaged copy's note at the small size in dim; the chosen row on the selection fill, its check in the accent. -->
+  <!-- The list opens centred under the field, so being 12 wider takes it 6 out each side. -->
+  <Style Selector="ComboBox.fw-select /template/ Popup#PART_Popup">
+    <Setter Property="VerticalOffset" Value="{DynamicResource KpSelectMenuGap}" />
+  </Style>
+  <Style Selector="ComboBox.fw-select /template/ Border#PopupBorder">
+    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpSelectMenuWidth}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuRowGap}" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row > Panel">
+    <Setter Property="Width" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row > Panel > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row.damaged > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Grid.fw-backup-row > TextBlock.note">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{DynamicResource KpMenuDetailMargin}" />
   </Style>
   <!-- A row that reads as a field: what is chosen, and its action at the end, over the same hairline; refused, danger-line, as the password's field. -->
   <Style Selector="Border.fw-row">
@@ -301,9 +339,18 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Margin" Value="0,28,0,0" />
   </Style>
-  <!-- The requests waiting under the lock's Unlock: their heading 22 under it, 8 over the table. -->
+  <!-- The requests waiting under the lock's Unlock: their heading and count 28 under it, 6 over the table, at the label size in muted as a
+       section's label; the line under the table 10 under it. -->
   <Style Selector="Grid.fw-waiting-head">
-    <Setter Property="Margin" Value="0,22,0,8" />
+    <Setter Property="Margin" Value="0,28,0,6" />
+  </Style>
+  <Style Selector="Grid.fw-waiting-head > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.fw-help.under-table">
+    <Setter Property="Margin" Value="0,10,0,0" />
   </Style>
   <!-- A request waiting, its row 38 high, 14 in and 12 from the end: its mark, the agent's diamond or a browser's or terminal's icon, 10 before
        who waits in the ink, what it wants in muted, an agent's value by its name in the mono, and the seconds left at the small size. -->
@@ -316,7 +363,6 @@
   </Style>
   <Style Selector="Border.fw-waiting-row > Grid > Panel">
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="MinWidth" Value="{DynamicResource KpIconSize}" />
   </Style>
   <Style Selector="Border.fw-waiting-row > Grid > Panel > ctl|KpIcon">
     <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
@@ -372,6 +418,14 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <!-- A file's name, and its folder under it at the label size, each 1.4 times its size high. -->
+  <Style Selector="TextBlock.fw-file-name">
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightMeta}" />
+  </Style>
+  <Style Selector="TextBlock.fw-file-folder">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
   </Style>
   <Style Selector="ListBox.fw-files > ListBoxItem:nth-child(1)">
     <Setter Property="Height" Value="{DynamicResource KpFoundFileFirstRowHeight}" />

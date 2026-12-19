@@ -47,8 +47,8 @@
               AutomationProperties.Name="{x:Static res:Strings.Unlock}" />
       <StackPanel Name="WaitingList" IsVisible="{Binding HasWaiting}">
         <Grid ColumnDefinitions="*,Auto" Classes="fw-waiting-head">
-          <TextBlock Classes="fw-note size-12-5" Text="{x:Static res:Strings.WaitingToUnlock}" AutomationProperties.HeadingLevel="2" />
-          <TextBlock Grid.Column="1" Classes="fw-note size-12-5" Text="{Binding Waiting.Count}" />
+          <TextBlock Text="{x:Static res:Strings.WaitingToUnlock}" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Grid.Column="1" Text="{Binding Waiting.Count}" />
         </Grid>
         <Border Classes="fw-box">
           <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
@@ -71,7 +71,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
-        <TextBlock Classes="fw-help" Text="{x:Static res:Strings.UnlockingAnswersNoneOfThese}" />
+        <TextBlock Classes="fw-help under-table" Text="{x:Static res:Strings.UnlockingAnswersNoneOfThese}" />
       </StackPanel>
 
       <!-- Touch ID or Windows Hello first, then the master password, which always stays. Its name is set in code, from the screen's literal labels. -->
@@ -91,7 +91,7 @@
                          Classes.busy="{Binding Busy}"
                          MaskedLength="{Binding MaskedLength}"
                          RevealSource="{Binding MasterRevealed}"
-                         IsEnabled="{Binding CanTypePassword}"
+                         IsEnabled="{Binding TakesPassword}"
                          AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
         <TextBlock Name="PasswordMessage" Classes="fw-help muted form-message" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
         <!-- A vault locked in the shell has no foot, so the form offers Restore a backup…; the lock screen keeps it in its foot. -->
@@ -241,7 +241,7 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.SavedIn}" />
       <Border Classes="fw-row">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Name="SavedIn" Classes="mono primary" Text="{Binding SavedIn}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Name="SavedIn" Classes="mono secondary" Text="{Binding SavedIn}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
           <Button Name="ChangeLocation" Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.ChangeEllipsis}" Command="{Binding ChangeLocationCommand}" />
         </Grid>
       </Border>
@@ -363,16 +363,24 @@
                     ItemsSource="{Binding Rows}"
                     SelectedItem="{Binding Selected}"
                     AutomationProperties.Name="{x:Static res:Strings.Backups}">
+            <!-- In the list, a row as the kit's menu draws it: the chosen one's check, its name, and a damaged copy dim and said so at its end. -->
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:BackupRow">
-                <Grid Classes="fw-pair" ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
-                  <ctl:TagChip Grid.Column="1" IsVisible="{Binding IsDamaged}">
-                    <TextBlock Text="{x:Static res:Strings.Damaged}" />
-                  </ctl:TagChip>
+                <Grid Classes="fw-backup-row" Classes.damaged="{Binding IsDamaged}" ColumnDefinitions="Auto,*,Auto">
+                  <Panel>
+                    <ctl:KpIcon Icon="check" IsVisible="{Binding $parent[ComboBoxItem].IsSelected, FallbackValue=False}" />
+                  </Panel>
+                  <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                  <TextBlock Grid.Column="2" Classes="note" Text="{x:Static res:Strings.Damaged}" IsVisible="{Binding IsDamaged}" />
                 </Grid>
               </DataTemplate>
             </ComboBox.ItemTemplate>
+            <!-- Closed, the field shows the chosen copy's name alone, where a field's value starts. -->
+            <ComboBox.SelectionBoxItemTemplate>
+              <DataTemplate x:DataType="vm:BackupRow">
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
+              </DataTemplate>
+            </ComboBox.SelectionBoxItemTemplate>
           </ComboBox>
 
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />

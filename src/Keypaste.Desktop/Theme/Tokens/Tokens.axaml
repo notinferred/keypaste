@@ -426,9 +426,10 @@
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
   <!-- Vault screens (app additions' logo rule): the wordmark 22 high, 64 from the window's top; the column under the 44 px title bar; the foot 22 from the bottom. -->
   <x:Double x:Key="KpVaultMarkHeight">22</x:Double>
-  <!-- The unlock card's window: the card's 380 and its 24 px shadow band each side, as every card's; its requests 6 under its head, its ways in 8 apart. -->
+  <!-- The unlock card's window: the card's 380 and its 24 px shadow band each side, as every card's; its requests 11 under its 20 px head row,
+       where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
   <x:Double x:Key="KpUnlockCardWidth">428</x:Double>
-  <Thickness x:Key="KpUnlockAsksMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpUnlockAsksMargin">0,11,0,0</Thickness>
   <x:Double x:Key="KpUnlockLiveSpacing">8</x:Double>
   <Thickness x:Key="KpVaultMarkMargin">0,64,0,0</Thickness>
   <Thickness x:Key="KpVaultBodyMargin">0,44,0,0</Thickness>
@@ -559,6 +560,16 @@
   <!-- A full-window field's eye: 4 after the value, its target ending at the field's edge, its icon at the target's end. -->
   <Thickness x:Key="KpEyeGap">4,0,0,0</Thickness>
   <x:Double x:Key="KpEyeTarget">24</x:Double>
+  <!-- A full-window choice's chevron: the glyph of a 14 px chevron icon, 8 across and 3 in from its end. -->
+  <x:Double x:Key="KpSelectGlyphSize">8</x:Double>
+  <Thickness x:Key="KpSelectGlyphMargin">0,0,3,0</Thickness>
+  <!-- Its list, as the kit's menu under it (A04): 8 under the field, 6 out from each side, so 412 wide over the 400 column; a row's parts 9 apart, a note 18 after the name. -->
+  <x:Double x:Key="KpSelectMenuGap">8</x:Double>
+  <x:Double x:Key="KpSelectMenuWidth">412</x:Double>
+  <x:Double x:Key="KpMenuRowGap">9</x:Double>
+  <Thickness x:Key="KpMenuDetailMargin">9,0,0,0</Thickness>
+  <!-- A full-window field's caret, 14 high on its line, as the kit draws it. -->
+  <x:Double x:Key="KpCaretHeight">14</x:Double>
 
   <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
   <SolidColorBrush x:Key="KpMonogram1" Color="{StaticResource KpBlue53}" />

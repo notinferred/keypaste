@@ -227,6 +227,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(UnlocksOnReturn)));
         }
 
+        if (e.PropertyName is nameof(CanTypePassword))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(TakesPassword)));
+        }
+
         if (e.PropertyName is { } input && _columnInputs.Contains(input))
         {
             foreach (var shown in _columnShows)
@@ -346,6 +351,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal partial bool IsRestoreOnly { get; private set; }
 
     internal bool CanTypePassword => _selectedPath is not null && !IsRestoreOnly && !IsAsleep;
+
+    /// <summary>Whether the form's password field takes typing now: not while an unlock runs or a key waits for its touch, as the drawings show it at rest.</summary>
+    internal bool TakesPassword => CanTypePassword && !Busy;
 
     /// <summary>
     /// What the shell says once on opening: what a restore did, that the vault's keyfile is one
@@ -833,7 +841,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CancelCreateCommand), nameof(StartRestoreCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearHardwareKeyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsUnlocking))]
+    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword))]
     internal partial bool Busy { get; private set; }
 
     /// <summary>Whether Unlock says it is working, rather than that a YubiKey waits for its touch.</summary>
@@ -1821,7 +1829,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         VaultCreationOutcome.PathAlreadyExists => "There's already a file there. Choose a name that isn't taken.",
         VaultCreationOutcome.EmptyPassword => "A vault needs a master password. Type one.",
-        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don't match.",
+        VaultCreationOutcome.PasswordsDoNotMatch => "The passwords don’t match.",
         VaultCreationOutcome.KeyfileUnusable => "That key file can't be used. Choose it again, or another.",
         VaultCreationOutcome.KeyfileIsFragile =>
             "keypaste won't make a vault that needs this file: it is keyed by the file's exact bytes, so one edit to it loses the vault. Choose a KeePass key file.",

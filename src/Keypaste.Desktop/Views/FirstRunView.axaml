@@ -23,10 +23,10 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Location}">
               <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Classes="mono primary" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="fw-note size-11-5" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                <TextBlock Classes="mono primary fw-file-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="fw-note fw-file-folder" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
               </StackPanel>
-              <ctl:KpIcon Classes="muted" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="dim" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

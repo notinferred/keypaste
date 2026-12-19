@@ -311,8 +311,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         }
         catch (InvalidMasterPasswordException)
         {
-            var refused = KeyfilePath is null ? _refused : _refusedWithKeyfile;
-            Forget(Rows.Count > 1 ? $"{refused} Try another copy." : refused);
+            Forget(KeyfilePath is null ? _refused : _refusedWithKeyfile);
         }
         catch (VaultException e)
         {

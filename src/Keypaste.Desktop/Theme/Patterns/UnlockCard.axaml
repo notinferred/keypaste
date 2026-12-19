@@ -4,7 +4,7 @@
 
   <!--
     The unlock card's body (114), on the card every prompt is (Prompts.axaml's Border.claim, claim-body and claim-head-row): each request in
-    one sentence 6 under the head, at the meta size in muted; then Touch ID or Windows Hello across the card, 32 high, 14 under them, and the
+    one sentence 11 under the head row, at the meta size in muted; then Touch ID or Windows Hello across the card, 32 high, 14 under them, and the
     master password 8 under it in the editing look (Flows.axaml's fw-field); without either, the password first and Unlock under it.
     Classes:
       ItemsControl.unlock-asks   the requests, each a TextBlock.unlock-ask
