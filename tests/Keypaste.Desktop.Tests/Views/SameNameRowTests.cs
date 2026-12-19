@@ -39,6 +39,29 @@ public sealed class SameNameRowTests
         Assert.Equal("alice@example.test", ToolTip.GetTip(cell));
     });
 
+    /// <summary>
+    /// Accounts on one site under one title, kept in two folders, are two rows of All items told apart by their usernames (A11), though their
+    /// folders give them different names; nothing else in the row names the folder.
+    /// </summary>
+    [Fact]
+    public Task Items_sharing_a_title_in_two_folders_are_told_apart_in_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "github.com", Username = "sam@northwind.test", Url = "https://github.com", GroupPath = "CV" });
+            vault.AddEntry(new VaultEntry { Title = "github.com", Username = "deploy@acme.test", Url = "https://github.com" });
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        RenderedShell.Drain();
+
+        var github = shell.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.Name == "RowSecondLine" && block.IsEffectivelyVisible && block.DataContext is EntryRow { Title: "github.com" })
+            .Select(line => line.Text);
+
+        Assert.Equal(["deploy@acme.test", "sam@northwind.test"], github.Order(StringComparer.Ordinal));
+        Assert.All(shell.Shell.EntriesInView!.Rows.Where(row => row.Title == "github.com"), row => Assert.False(row.SharesItsName));
+    });
+
     private static void Seed(Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alice@example.test", GroupPath = "services" });

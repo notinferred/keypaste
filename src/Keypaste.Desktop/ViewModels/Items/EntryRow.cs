@@ -205,6 +205,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>What tells this item from the others of its name, empty when nothing does, or null when no other has it.</summary>
     internal string? SharedNameTell { get; init; }
 
+    /// <summary>What tells this item from another of its title in another folder, which the list shows beside it; null when no other has the title.</summary>
+    internal string? SharedTitleTell { get; init; }
+
     /// <summary>The path as a sentence names this item, with its tell when another item has the path too.</summary>
     internal string DisplayPath => SameNameTells.WithTell(EntryNameSanitizer.SanitizePath(Path).Text, SharedNameTell);
 
@@ -247,7 +250,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// Whether the row's one line carries its detail after the title: only where it says why the row is here or tells it from another of its name,
     /// such as a search's match in the username or a folder, never a username on every row.
     /// </summary>
-    internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
+    internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || SharedTitleTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
 
     /// <summary>
     /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
@@ -276,6 +279,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     private string Telling =>
         SharedNameTell is { Length: > 0 } tell ? tell
+        : SharedTitleTell is { Length: > 0 } titleTell ? titleTell
         : DisplayUsername.Length > 0 ? DisplayUsername
         : KindLabel;
 
