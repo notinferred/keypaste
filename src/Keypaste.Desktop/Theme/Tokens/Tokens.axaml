@@ -219,7 +219,7 @@
   <Thickness x:Key="KpCardAnswersMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpCardAlwaysMargin">0,10,0,0</Thickness>
   <x:Double x:Key="KpCardAnswerGap">6</x:Double>
-  <Thickness x:Key="KpCardReasonPad">11,9</Thickness>
+  <Thickness x:Key="KpCardReasonPad">12,9</Thickness>
   <Thickness x:Key="KpCardReasonLabelMargin">0,0,0,2</Thickness>
   <x:Double x:Key="KpCardFactGap">8</x:Double>
   <x:Double x:Key="KpCardFactRowGap">5</x:Double>

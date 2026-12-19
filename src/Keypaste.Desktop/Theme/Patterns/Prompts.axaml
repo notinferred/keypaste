@@ -236,7 +236,7 @@
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
   <Style Selector="TextBlock.claim-place">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="{StaticResource KpCardPlaceMargin}" />
@@ -254,7 +254,7 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Border.agent-mark">
     <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
@@ -323,11 +323,12 @@
 
   <!-- The always-allow line and an expired card's line: quiet helper lines, not controls, muted so they read. -->
   <Style Selector="TextBlock.claim-always">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
+  <!-- Words that tell the person something stay in the readable muted grey, where the drawings set them dim (decision of
+       2026-12-16, helper lines readable at 4.5:1). The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
   <Style Selector="StackPanel.claim-foot > Border.claim-expired, StackPanel.claim-foot > ProgressBar.claim-time,
                    StackPanel.claim-foot > Border.claim-rule, StackPanel.claim-foot > DockPanel.claim-footer">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
@@ -350,14 +351,14 @@
                    ToggleButton.claim-foot-details:checked /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.claim-foot-details:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="ToggleButton.claim-foot-details:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="DockPanel.claim-footer > TextBlock.claim-foot-line">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -446,7 +447,7 @@
     <Setter Property="Padding" Value="{StaticResource KpCardReasonPad}" />
   </Style>
   <Style Selector="Border.claim-says > StackPanel > TextBlock.claim-label">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
   </Style>
@@ -517,7 +518,7 @@
   </Style>
   <Style Selector="Grid.claim-fact > TextBlock.fact, Grid.claim-facts > TextBlock.fact">
     <Setter Property="Width" Value="{StaticResource KpCardFactLabelWidth}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- A line that marks the item, its icon before its words. -->
   <Style Selector="StackPanel.claim-note">
@@ -587,7 +588,7 @@
   </Style>
   <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
   </Style>
 
