@@ -112,7 +112,7 @@
                       <!-- The kind's icon, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
                            or what tells it from another of its title on a line under its name (A11); when it last changed is the row's tooltip, and the
                            pane's Modified line. -->
-                      <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto"
+                      <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
                           <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />

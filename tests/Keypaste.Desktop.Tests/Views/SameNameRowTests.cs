@@ -51,6 +51,7 @@ public sealed class SameNameRowTests
         {
             vault.AddEntry(new VaultEntry { Title = "github.com", Username = "sam@northwind.test", Url = "https://github.com", GroupPath = "CV" });
             vault.AddEntry(new VaultEntry { Title = "github.com", Username = "deploy@acme.test", Url = "https://github.com" });
+            vault.AddEntry(new VaultEntry { Title = "gitlab.com", Username = "sam@northwind.test", Url = "https://gitlab.com" });
         });
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
@@ -70,6 +71,12 @@ public sealed class SameNameRowTests
             Assert.Equal(0, under.X, 0.5);
         }
         Assert.All(shell.Shell.EntriesInView!.Rows.Where(row => row.Title == "github.com"), row => Assert.False(row.SharesItsName));
+
+        // A row of one line keeps its name centred in it.
+        var lone = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title") && block.DataContext is EntryRow { Title: "gitlab.com" });
+        var row = (Visual)lone.Parent!;
+        var middle = lone.TranslatePoint(new Point(0, lone.Bounds.Height / 2), row)!.Value.Y;
+        Assert.Equal(row.Bounds.Height / 2, middle, 0.5);
     });
 
     private static void Seed(Vault vault)
