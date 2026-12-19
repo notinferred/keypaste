@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -43,11 +44,18 @@ internal static partial class ScreenDrawing
     // The drawings' clock: the vault locked at 09:12, read in UTC so every machine shows the same time.
     private static readonly DateTimeOffset _vaultScreenNow = new(2026, 12, 17, 9, 12, 0, TimeSpan.Zero);
 
-    /// <summary>The vault screens' drawn states, each under its state ID, from a home folder of their own written as ~.</summary>
-    internal static void DrawVaultScreenStates(string output)
+    // The pass the vault screens are drawn in: the window's width and scale, and the check each state gets once drawn (StateChecks).
+    private static (int Width, double Scaling, Action<Window, string>? Check) _vaultPass = (_width, 1, null);
+
+    /// <summary>
+    /// The vault screens' drawn states, each under its state ID, from a home folder of their own written as ~, in a window
+    /// <paramref name="width"/> wide at <paramref name="scaling"/>, each state handed to <paramref name="check"/> once drawn.
+    /// </summary>
+    internal static void DrawVaultScreenStates(string output, int width = _width, double scaling = 1, Action<Window, string>? check = null)
     {
         var home = Directory.CreateTempSubdirectory("keypaste-vault-screens-").FullName;
         var userProfile = Environment.GetEnvironmentVariable("HOME");
+        _vaultPass = (width, scaling, check);
 
         try
         {
@@ -65,6 +73,7 @@ internal static partial class ScreenDrawing
         }
         finally
         {
+            _vaultPass = (_width, 1, null);
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(home, recursive: true);
         }
@@ -129,13 +138,28 @@ internal static partial class ScreenDrawing
             Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(Home), [new Core.Recent.RecentVault(path, _vaultScreenNow, keyfile, slot)]);
     }
 
-    /// <summary>Shows a window in front, as a person sees it once it is up: activated, so a field with the keyboard draws its caret.</summary>
+    /// <summary>Shows a window in front at the pass's width and scale, as a person sees it once it is up: activated, so a field with the keyboard draws its caret.</summary>
     private static MainWindow ShowInFront(Control content)
     {
-        var window = Show(content);
+        var window = new MainWindow { Width = _vaultPass.Width, Height = _height };
+        window.FindControl<ContentControl>("Root")!.Content = content;
+        window.Show();
+
+        if (_vaultPass.Scaling != 1)
+        {
+            window.SetRenderScaling(_vaultPass.Scaling);
+        }
+
         window.Activate();
         WindowInput.Drain();
         return window;
+    }
+
+    /// <summary>Draws a vault screen's state under its ID, then hands it to the pass's check.</summary>
+    private static void SaveState(Window window, string output, string id)
+    {
+        Save(window, output, id);
+        _vaultPass.Check?.Invoke(window, id);
     }
 
     private static ManualClock VaultScreenClock() => new(_vaultScreenNow) { Zone = TimeZoneInfo.Utc };
@@ -161,16 +185,16 @@ internal static partial class ScreenDrawing
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
             var window = ShowInFront(new UnlockView { DataContext = unlock });
-            Save(window, output, "A01-unlock-password--rest");
+            SaveState(window, output, "A01-unlock-password--rest");
             TypeInto(unlock, 9);
-            Save(window, output, "A01-unlock-password--typing");
+            SaveState(window, output, "A01-unlock-password--typing");
             SetDrawnState(unlock, nameof(unlock.Busy), true);
-            Save(window, output, "A01-unlock-password--unlocking");
+            SaveState(window, output, "A01-unlock-password--unlocking");
             SetDrawnState(unlock, nameof(unlock.Busy), false);
             unlock.Type('x');
             Wait(unlock.UnlockAsync());
             Assert.True(unlock.IsPasswordRefused);
-            Save(window, output, "A01-unlock-password--wrong-password");
+            SaveState(window, output, "A01-unlock-password--wrong-password");
             unlock.ClearPassword();
             TypeInto(unlock, 9);
             OpenKeyMenu(window, output, "A01-unlock-password--key-menu");
@@ -182,7 +206,7 @@ internal static partial class ScreenDrawing
             using var session = VaultScreenSession(files);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, lockedBy: reason);
             var window = ShowInFront(new UnlockView { DataContext = unlock });
-            Save(window, output, id);
+            SaveState(window, output, id);
             window.Close();
         }
 
@@ -204,7 +228,7 @@ internal static partial class ScreenDrawing
             clock.Advance(TimeSpan.FromSeconds(7));
             unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
             unlock.Sleep();
-            Save(window, output, "113-lock-waiting");
+            SaveState(window, output, "113-lock-waiting");
             window.Close();
         }
 
@@ -220,10 +244,10 @@ internal static partial class ScreenDrawing
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
             var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
-            Save(window, output, "111-lock");
+            SaveState(window, output, "111-lock");
             unlock.Type('x');
             Wait(unlock.UnlockAsync());
-            Save(window, output, "115-lock-wrong");
+            SaveState(window, output, "115-lock-wrong");
             window.Close();
         }
     }
@@ -238,7 +262,7 @@ internal static partial class ScreenDrawing
         {
             var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
-            Save(window, output, "A01-unlock-password--key-file-remembered");
+            SaveState(window, output, "A01-unlock-password--key-file-remembered");
             window.Close();
         }
 
@@ -250,7 +274,7 @@ internal static partial class ScreenDrawing
         {
             var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
-            Save(window, output, "A01-unlock-password--key-file-missing");
+            SaveState(window, output, "A01-unlock-password--key-file-missing");
             window.Close();
         }
 
@@ -264,10 +288,10 @@ internal static partial class ScreenDrawing
         {
             var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
-            Save(window, output, "A01-unlock-password--hardware-key-remembered");
+            SaveState(window, output, "A01-unlock-password--hardware-key-remembered");
             var unlocking = unlock.UnlockAsync();
             Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
-            Save(window, output, "A01-unlock-password--hardware-key-touch");
+            SaveState(window, output, "A01-unlock-password--hardware-key-touch");
             unlock.CancelTouchCommand.Press();
             Wait(unlocking);
             window.Close();
@@ -282,7 +306,7 @@ internal static partial class ScreenDrawing
             TypeInto(unlock, 12);
             var unlocking = unlock.UnlockAsync();
             Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
-            Save(window, output, "112-lock-keys");
+            SaveState(window, output, "112-lock-keys");
             unlock.CancelTouchCommand.Press();
             Wait(unlocking);
             window.Close();
@@ -303,7 +327,7 @@ internal static partial class ScreenDrawing
         {
             // Where the drawing's pointer stands: its caption starts 12 right of and under it, at 700, 600.
             WindowDrag.Over(window, new Avalonia.Point(688, 588), dragged);
-            Save(window, output, "A01-unlock-password--file-dragged");
+            SaveState(window, output, "A01-unlock-password--file-dragged");
         }
 
         window.Close();
@@ -312,10 +336,10 @@ internal static partial class ScreenDrawing
 
         TypeInto(unlock, 5);
         unlock.TakeHanded(files.Work);
-        Save(window, output, "A01-unlock-password--file-left-unopened");
+        SaveState(window, output, "A01-unlock-password--file-left-unopened");
         unlock.ClearPassword();
         unlock.TakeHanded(files.Work);
-        Save(window, output, "A01-unlock-password--file-new");
+        SaveState(window, output, "A01-unlock-password--file-new");
         window.Close();
     }
 
@@ -328,12 +352,12 @@ internal static partial class ScreenDrawing
         using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
         var window = ShowInFront(new UnlockView { DataContext = unlock });
         SetDrawnState(unlock, nameof(unlock.UpgradeAsk), Core.Upgrades.UpgradeNotice.Ask(files.Personal));
-        Save(window, output, "A02-vault-upgrade-ask--ask");
+        SaveState(window, output, "A02-vault-upgrade-ask--ask");
         SetDrawnState(unlock, nameof(unlock.Busy), true);
-        Save(window, output, "A02-vault-upgrade-ask--upgrading");
+        SaveState(window, output, "A02-vault-upgrade-ask--upgrading");
         SetDrawnState(unlock, nameof(unlock.Busy), false);
         SetDrawnState(unlock, nameof(unlock.UpgradeFailed), true);
-        Save(window, output, "A02-vault-upgrade-ask--failed");
+        SaveState(window, output, "A02-vault-upgrade-ask--failed");
         window.Close();
     }
 
@@ -354,16 +378,16 @@ internal static partial class ScreenDrawing
             var window = ShowInFront(new UnlockView { DataContext = creating });
             creating.BeginCreate(created);
             TypeNewAndConfirm(creating, 16, 0);
-            Save(window, output, "A03-vault-screen--create");
+            SaveState(window, output, "A03-vault-screen--create");
             TypeNewAndConfirm(creating, 0, 16);
-            Save(window, output, "A03-vault-screen--ready");
+            SaveState(window, output, "A03-vault-screen--ready");
             SetDrawnState(creating, nameof(creating.Busy), true);
-            Save(window, output, "A03-vault-screen--creating");
+            SaveState(window, output, "A03-vault-screen--creating");
             SetDrawnState(creating, nameof(creating.Busy), false);
             creating.ConfirmInput.Backspace();
             Wait(creating.CreateAsync());
             Assert.True(creating.IsError);
-            Save(window, output, "A03-vault-screen--mismatch");
+            SaveState(window, output, "A03-vault-screen--mismatch");
             window.Close();
         }
 
@@ -382,10 +406,10 @@ internal static partial class ScreenDrawing
         using (var opening = new UnlockViewModel(session, empty, picker, () => { }, keePassXcConfigs: () => [ini]))
         {
             var window = ShowInFront(new UnlockView { DataContext = opening });
-            Save(window, output, "A03-vault-screen--files-found");
+            SaveState(window, output, "A03-vault-screen--files-found");
             opening.BeginCreate(created);
             TypeNewAndConfirm(opening, 16, 0);
-            Save(window, output, "A03-vault-screen--create-from-files");
+            SaveState(window, output, "A03-vault-screen--create-from-files");
             window.Close();
         }
     }
@@ -418,7 +442,7 @@ internal static partial class ScreenDrawing
             if (keyfile is not null)
             {
                 TypeIntoRestore(restore, 9);
-                Save(window, output, "A04-restore-backup--key-file-remembered");
+                SaveState(window, output, "A04-restore-backup--key-file-remembered");
                 window.Close();
                 continue;
             }
@@ -426,17 +450,17 @@ internal static partial class ScreenDrawing
             var list = window.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "BackupList");
             list.IsDropDownOpen = true;
             WindowInput.Drain();
-            Save(window, output, "A04-restore-backup--backups-menu");
+            SaveState(window, output, "A04-restore-backup--backups-menu");
             list.IsDropDownOpen = false;
             WindowInput.Drain();
             TypeIntoRestore(restore, 9);
-            Save(window, output, "A04-restore-backup--choose");
+            SaveState(window, output, "A04-restore-backup--choose");
             SetDrawnState(restore, nameof(restore.Busy), true);
-            Save(window, output, "A04-restore-backup--checking");
+            SaveState(window, output, "A04-restore-backup--checking");
             SetDrawnState(restore, nameof(restore.Busy), false);
             Wait(restore.CheckAsync());
             Assert.True(restore.IsError);
-            Save(window, output, "A04-restore-backup--refused");
+            SaveState(window, output, "A04-restore-backup--refused");
 
             foreach (var c in _master)
             {
@@ -445,7 +469,7 @@ internal static partial class ScreenDrawing
 
             Wait(restore.CheckAsync());
             Assert.True(restore.IsConfirming, restore.Message);
-            Save(window, output, "A04-restore-backup--confirm");
+            SaveState(window, output, "A04-restore-backup--confirm");
             window.Close();
         }
     }
@@ -488,11 +512,11 @@ internal static partial class ScreenDrawing
         clock.Advance(TimeSpan.FromSeconds(1));
         shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "Work"));
         var locked = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;
-        Save(window, output, "A05-several-vaults--locked-in-window");
-        SaveMenu(window, "VaultHeading", output, "A05-several-vaults--vault-menu");
+        SaveState(window, output, "A05-several-vaults--locked-in-window");
+        SaveMenu(window, "VaultHeading", output, "A05-several-vaults--vault-menu", _vaultPass.Check);
         TypeInto(locked, 10);
         Wait(locked.UnlockAsync());
-        Save(window, output, "A05-several-vaults--wrong-password");
+        SaveState(window, output, "A05-several-vaults--wrong-password");
         window.Close();
     }
 
@@ -506,7 +530,7 @@ internal static partial class ScreenDrawing
         }
 
         var (menu, _) = Menus.Open(button);
-        Save(window, output, id);
+        SaveState(window, output, id);
         menu.Hide();
         WindowInput.Drain();
         Menus.WaitOutTheExit(menu);
