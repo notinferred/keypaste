@@ -582,10 +582,11 @@ internal sealed partial class ShellView : UserControl
     }
 
     /// <summary>
-    /// Centres the notices and toasts over the content beside the sidebar, the toasts just above the notices, and gives them the content's
-    /// foot while any shows, so nothing a person reads or presses lies under one.
+    /// Places the notices at the window's foot and the toasts just above them, both above the strips there and floating over the
+    /// content, which keeps its whole height. The content's scrollers take their reach as room under their last row, so nothing a
+    /// person reads or presses has to stay under a notice or a toast.
     /// </summary>
-    /// <remarks>The content's top never moves: a notice or toast takes room only from its foot, so nothing in view is pushed down (F.130).</remarks>
+    /// <remarks>Nothing in view moves: a notice or toast covers the content's foot and pushes nothing down (F.130).</remarks>
     private void PlaceNotices()
     {
         const double gap = 8;
@@ -593,13 +594,13 @@ internal sealed partial class ShellView : UserControl
         var toasts = this.FindControl<StackPanel>("ToastStack")!;
         var foot = WindowChrome.NoticeMargin;
         var underToasts = foot.Bottom + (notices.Bounds.Height > 0 ? notices.Bounds.Height + gap : 0);
-        var taken = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
+        var reach = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
         // Above the strips at the window's foot, which say who has access and must stay in view (DESIGN, toast: 16 above the foot).
         var strips = this.FindControl<StackPanel>("FootStrips")!.Bounds.Height;
 
         notices.Margin = new Thickness(foot.Left, foot.Top, foot.Right, foot.Bottom + strips);
         toasts.Margin = new Thickness(foot.Left, foot.Top, foot.Right, underToasts + strips);
-        this.FindControl<Border>("ContentArea")!.Margin = new Thickness(0, 0, 0, taken);
+        ToastClearance.SetFoot(this.FindControl<Border>("ContentArea")!, reach);
     }
 
     /// <summary>Centres the search on the window, at its width, while the title bar's ends leave room for it; a narrower window gives it the room between them.</summary>

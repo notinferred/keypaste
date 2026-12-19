@@ -770,7 +770,7 @@
       </ctl:SheetBox>
     </Border>
 
-    <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130). The clipboard countdown is one; Toasts says anything else. -->
+    <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130); the content keeps its height and its scrollers let their last row scroll clear of both (ToastClearance). The clipboard countdown is one; Toasts says anything else. -->
     <StackPanel Name="ToastStack"
                 Classes="toasts"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
