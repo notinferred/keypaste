@@ -10,6 +10,7 @@ using Keypaste.Core.Settings;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels;

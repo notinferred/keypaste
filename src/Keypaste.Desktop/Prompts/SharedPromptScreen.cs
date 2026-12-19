@@ -2,8 +2,8 @@ using Avalonia;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Prompts;
 

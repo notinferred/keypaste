@@ -9,7 +9,8 @@ using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -148,7 +149,7 @@ public sealed class DesktopFolderSealTests
 
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Contains("wants to seal .env.keypaste \u00b7", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste \u00b7", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.EndsWith(" · ci · no verified copy on this computer", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal(["+", "+"], Signs(window));
             Assert.Equal([$"[ci id={Id(app)}]", "LOG_LEVEL=••••••••••••"], DiffTexts(window));
@@ -192,7 +193,7 @@ public sealed class DesktopFolderSealTests
             var reply = AskAsync(app, folder, Encoding.UTF8.GetBytes(edited));
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste again", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains(" · ci · changed since ", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal([" ", "−", "+"], Signs(window));
             Assert.Equal(["A=kp://ci/DEPLOY_KEY", "B=kp://ci/DEPLOY_KEY"], DiffTexts(window).Skip(1));
@@ -264,7 +265,7 @@ public sealed class DesktopFolderSealTests
 
             var notNow = seal.SealCommand.ExecuteAsync(null);
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
-            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste again", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains("LOG_LEVEL=••••••••••••", DiffTexts(window));
             await app.ArmAsync();
             Click(window, "Deny");

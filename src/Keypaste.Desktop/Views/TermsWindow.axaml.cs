@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Views;
 

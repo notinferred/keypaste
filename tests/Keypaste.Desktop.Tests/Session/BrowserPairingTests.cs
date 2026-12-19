@@ -13,8 +13,9 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Settings;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Settings;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -59,7 +60,7 @@ public sealed partial class BrowserPairingTests
         Assert.False(string.IsNullOrEmpty(window.FindControl<TextBox>("NameBox")!.Text));
 
         window.FindControl<TextBox>("NameBox")!.Text = "work laptop";
-        await PromptedApp.AdvanceAsync(app.Clock, Keypaste.Desktop.Views.PromptWindow.FrontDelay);
+        await PromptedApp.AdvanceAsync(app.Clock, Keypaste.Desktop.Views.Cards.PromptWindow.FrontDelay);
         Click(window, "Allow");
 
         var reply = await pairing.WaitAsync(_wait, Token);

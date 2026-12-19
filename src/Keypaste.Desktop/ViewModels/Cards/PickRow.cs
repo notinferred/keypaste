@@ -1,0 +1,13 @@
+
+namespace Keypaste.Desktop.ViewModels.Cards;
+
+/// <summary>One item on a picker, as its row shows it: never its value, which is not read until the person allows it.</summary>
+/// <param name="Title">Its title, sanitized.</param>
+/// <param name="Details">Its group, username and URL, those it has, sanitized.</param>
+/// <param name="Field">The field the agent asked for.</param>
+/// <param name="Protected">Whether it belongs to a protected environment, asked every time.</param>
+internal sealed record PickRow(string Title, string Details, string Field, bool Protected)
+{
+    /// <summary>What a screen reader says of the row: its names, never a value.</summary>
+    internal string Spoken => Protected ? $"{Title}, {Details}, protected" : $"{Title}, {Details}";
+}
