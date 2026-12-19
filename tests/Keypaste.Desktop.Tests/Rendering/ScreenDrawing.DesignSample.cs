@@ -85,9 +85,6 @@ internal static partial class ScreenDrawing
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
     };
 
-    /// <summary>Whether the seeder names <paramref name="id"/> as a state beyond its sample, which it lists as missing with its reason.</summary>
-    internal static bool IsBeyondSample(string id) => _beyondSample.ContainsKey(id);
-
     // The Details rows the seeder writes: where the item is, the agents that used it, its projects and its times.
     private static readonly HashSet<string> _seededTables = new(StringComparer.Ordinal) { "Location", "Agents", "Projects", "Created", "Changed" };
 
@@ -120,7 +117,11 @@ internal static partial class ScreenDrawing
             {
                 try
                 {
-                    if (IsAgents(sample))
+                    if (IsCards(sample))
+                    {
+                        DrawCardsSeeded(id, sample!, output, scaling, check);
+                    }
+                    else if (IsAgents(sample))
                     {
                         DrawAgentsSeeded(id, sample!, output, width, scaling, check);
                     }
@@ -154,6 +155,11 @@ internal static partial class ScreenDrawing
     /// <summary>Why the seeder can't show a state from its sample, or null when it can.</summary>
     private static string? Unseeded(string id, string file, DrawnSample? sample)
     {
+        if (IsCards(sample))
+        {
+            return CardsUnseeded(sample!);
+        }
+
         if (IsAgents(sample))
         {
             return AgentsUnseeded(id, sample!);

@@ -23,6 +23,7 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;

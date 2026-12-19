@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Cards.PromptHead"
+             x:DataType="vm:PromptViewModel">
+
+  <!-- The card's head, one line: the agent mark, or a terminal's or a browser's icon, and "<who> wants to <verb>", then the
+       app keypaste read the name in; at the right, where several cards wait, which this is, "2 of 3", and the arrows that step
+       through them. The name is the requester's own, so it trims rather than pushing the headline down (THREATS.md T-2, T-3). -->
+  <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
+    <DockPanel Name="Requester" Background="Transparent"
+                ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
+      <Panel>
+        <Border Classes="agent-mark" IsVisible="{Binding AsksFromAgent}" />
+        <ctl:KpIcon Classes="claim-muted" Icon="{Binding HeadIcon}" IsVisible="{Binding !AsksFromAgent}" />
+      </Panel>
+      <TextBlock Name="HeadText" Classes="claim-head">
+        <Run Text="{Binding Header}" /><Run Classes="claim-head-app" Text="{Binding RequesterApp}" /><Run Classes="claim-head-app" Text="{Binding RequesterPid}" />
+      </TextBlock>
+    </DockPanel>
+    <StackPanel IsVisible="{Binding HasPlace}">
+      <TextBlock Name="Place" Classes="claim-place count" Text="{Binding Place}" />
+      <Button Name="Previous" Classes="claim-step" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous request">
+        <ctl:KpIcon Icon="chevron-left" />
+      </Button>
+      <Button Name="Next" Classes="claim-step" Command="{Binding NextCommand}" AutomationProperties.Name="Next request">
+        <ctl:KpIcon Icon="chevron-right" />
+      </Button>
+    </StackPanel>
+  </Grid>
+
+</UserControl>

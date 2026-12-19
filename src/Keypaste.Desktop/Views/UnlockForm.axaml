@@ -2,6 +2,7 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:cards="using:Keypaste.Desktop.ViewModels.Cards"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.UnlockForm"
@@ -52,7 +53,7 @@
         <Border Classes="fw-box">
           <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:WaitingRow">
+              <DataTemplate x:DataType="cards:WaitingRow">
                 <Border Classes="fw-box-row" AutomationProperties.Name="{Binding Spoken}">
                   <Grid Classes="fw-pair" ColumnDefinitions="*,Auto">
                     <TextBlock TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">

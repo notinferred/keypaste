@@ -5,7 +5,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Theme.Patterns;
 

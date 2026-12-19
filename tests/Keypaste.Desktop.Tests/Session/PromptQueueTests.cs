@@ -6,7 +6,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

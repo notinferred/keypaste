@@ -223,7 +223,7 @@ public sealed partial class LanguageAndRegionTests
 
         foreach (var prompt in new[] { "ApprovalWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "SetApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "TermsWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow" })
         {
-            Assert.DoesNotContain("res:Strings", File.ReadAllText(Path.Combine(views, prompt + ".axaml")), StringComparison.Ordinal);
+            Assert.DoesNotContain("res:Strings", File.ReadAllText(Directory.EnumerateFiles(views, prompt + ".axaml", SearchOption.AllDirectories).Single()), StringComparison.Ordinal);
         }
     }
 

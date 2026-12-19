@@ -43,7 +43,12 @@ With --states, the list of drawn states, it also writes <out>/states.md: every l
 when a scored ID fails. With --baseline, a scores.csv written before a change, each line also gives the earlier scores,
 and the run exits 1 when any ID has more real regions or changed words than before. With --states, each box the list's "masks" give for
 --platform (default mac), a region of every listed window that the operating system draws rather than the app, such as
-macOS's title-bar buttons, is taken from the drawing before scoring. Needs Pillow and numpy.
+macOS's title-bar buttons, is taken from the drawing before scoring. A state whose list entry has "app" boxes, such as a page of
+request cards over a desk, is scored only inside them: the app draws the cards and nothing around them, so the scene outside
+(the desk, the menu bar, other apps' windows, a specimen's caption) is taken from the drawing, and only the runs that start
+inside a box are the drawing's words. When the built frame has <id>.boxes beside it, the boxes the app's cards take in the frame
+as a JSON list of [left, top, width, height], those are scored too, so a card drawn larger than its box, or elsewhere, is a real
+region rather than taken from the drawing. Needs Pillow and numpy.
 """
 
 from __future__ import annotations
@@ -314,13 +319,23 @@ def classify(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: 
 
 def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int,
           masked: list[tuple[int, int, int, int]] = (), drawn_text: list[str] | None = None,
-          drawn_runs: list | None = None) -> Score:
+          drawn_runs: list | None = None, app: list[tuple[int, int, int, int]] = ()) -> Score:
     reference, built = load(reference_path), load(built_path)
     size = "" if reference.shape == built.shape else f"{built.shape[1]}x{built.shape[0]}"
     reference, built = common(reference, built)
     # What the operating system draws over the window, never the app, is taken from the drawing, so it counts as no difference.
     for left, top, width, height in masked:
         built[top:top + height, left:left + width] = reference[top:top + height, left:left + width]
+    # Where the app draws only some boxes of the picture, the scene around them is the drawing's, and so are its words.
+    if app:
+        scene = np.ones(reference.shape[:2], dtype=bool)
+        for left, top, width, height in app:
+            left, top = max(left, 0), max(top, 0)
+            scene[top:top + height, left:left + width] = False
+        built[scene] = reference[scene]
+        if drawn_runs is not None:
+            drawn_runs = [run for run in drawn_runs if inside(run, app)]
+            drawn_text = list(dict.fromkeys(run[0] for run in drawn_runs))
     mask = off_mask(reference, built, tolerance)
     boxes = regions(mask)
     classes = classify(reference, built, mask, boxes, tolerance)
@@ -338,6 +353,17 @@ def score(shot: str, reference_path: Path, built_path: Path, out: Path, toleranc
     return Score(shot, ssim(reference, built), float(mask.mean() * 100), len(real), classes.count("offset"),
                  classes.count("text"), size, not real and not size and not changes, real,
                  None if changes is None else len(changes), changes or ())
+
+
+def built_boxes(built: Path, name: str) -> list[tuple[int, int, int, int]]:
+    """The boxes the built frame's own cards take, from <id>.boxes beside it, or none."""
+    path = built / f"{name}.boxes"
+    return [tuple(round(value) for value in box) for box in json.loads(path.read_text(encoding="utf-8"))] if path.exists() else []
+
+
+def inside(run: list, boxes: list[tuple[int, int, int, int]]) -> bool:
+    """Whether a drawn run, [text, size, x, y], starts within one of the boxes."""
+    return any(left <= run[2] < left + width and top <= run[3] < top + height for left, top, width, height in boxes)
 
 
 def pieces(runs: set[tuple[str, ...]]) -> set[tuple[str, ...]]:
@@ -450,6 +476,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     windows = {state["id"] for state in listed}
     drawn_text = {state["id"]: state["text"] for state in listed if isinstance(state.get("text"), list)}
     drawn_runs = {state["id"]: state["runs"] for state in listed if isinstance(state.get("runs"), list)}
+    app = {state["id"]: [tuple(box) for box in state["app"]] for state in listed if state.get("app")}
     names = sorted(path.stem for path in reference.glob("*.png") if (built / path.name).exists())
     if shots:
         names = [name for name in names if name in shots]
@@ -457,7 +484,8 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
         print("no ID has both a reference and a built frame", file=sys.stderr)
         return 2
     scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, masked if name in windows else [],
-                    drawn_text.get(name), drawn_runs.get(name)) for name in names]
+                    drawn_text.get(name), drawn_runs.get(name), app.get(name, []) + built_boxes(built, name) if name in app else ())
+              for name in names]
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
@@ -622,6 +650,25 @@ def selftest() -> int:
         check(read_scores(later / "scores.csv")["apart"].real == 3, "a masked box counts as no difference on its platform")
         run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], masked, platform="windows")
         check(read_scores(later / "scores.csv")["apart"].real == 4, "a mask applies only on its own platform")
+
+        # A state the app draws only boxes of: the scene around them is the drawing's, pixels and words alike.
+        carded = root / "carded.json"
+        carded.write_text(json.dumps({"states": [{"id": "apart", "app": [[0, 0, 60, 80]], "text": ["Desk", "Card"],
+                                                  "runs": [["Desk", 13, 90, 10], ["Card", 13, 10, 10]]}]}))
+        (built / "apart.text").write_text("Card\t13\t10\t10\n", encoding="utf-8")
+        run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], carded)
+        carded_score = read_scores(later / "scores.csv")["apart"]
+        check(carded_score.real == 2, "a state's differences outside its app boxes count as none, and those inside still count")
+        check(carded_score.words == 0, "a drawn run outside the app boxes isn't expected in the frame")
+        (built / "apart.text").write_text("Card\t13\t10\t10\nPanel\t13\t10\t30\n", encoding="utf-8")
+        run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], carded)
+        check(read_scores(later / "scores.csv")["apart"].words == 1, "a word the frame adds inside the app boxes still counts")
+        (built / "apart.text").unlink()
+        # A built card larger than its drawn box: what it draws past the box is scored, not taken from the drawing.
+        (built / "apart.boxes").write_text("[[0, 0, 120, 80]]", encoding="utf-8")
+        run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], carded)
+        check(read_scores(later / "scores.csv")["apart"].real == 4, "a built card's own box past the drawn one is scored too")
+        (built / "apart.boxes").unlink()
 
         # The frame's text against the drawing's runs, word by word, whatever the pictures.
         worded = root / "worded.json"

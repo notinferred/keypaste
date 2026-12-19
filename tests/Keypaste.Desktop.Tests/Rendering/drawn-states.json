@@ -1,14 +1,33 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), which StateChecks draws in every run. 'finished' names the drawing pages whose states must pass every check; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), and the request cards' (301, 304, 420, A53), which StateChecks draws in every run. 'finished' names the states that must pass every check, each by its ID, so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
-  "app-additions-2026-12-17/screens/A13-search.html",
-  "app-additions-2026-12-17/screens/A14-search-filter.html",
-  "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
-  "final-2026-12-13/screens/310-menu-new.html",
-  "final-2026-12-13/screens/412-all-kinds-menu.html",
-  "app-additions-2026-12-17/screens/A12-list-sections.html",
-  "app-additions-2026-12-17/screens/A19-title-file-status.html",
-  "app-additions-2026-12-17/screens/A22-hardware-key-save.html"
+  "A13-search--focused",
+  "A13-search--typing",
+  "A13-search--results",
+  "A13-search--terms",
+  "A14-search-filter--rest",
+  "A14-search-filter--more",
+  "A15-saved-search-editor--new",
+  "A15-saved-search-editor--edit",
+  "A15-saved-search-editor--rule-menu",
+  "310-menu-new",
+  "412-all-kinds-menu",
+  "A12-list-sections--grouped-by-folder",
+  "A12-list-sections--section-folded",
+  "A12-list-sections--group-menu",
+  "A12-list-sections--search-hides-chosen",
+  "A19-title-file-status--updated",
+  "A19-title-file-status--merging",
+  "A19-title-file-status--idle-countdown",
+  "A19-title-file-status--changed-on-disk",
+  "A19-title-file-status--merge-refused",
+  "A19-title-file-status--file-unreadable",
+  "A22-hardware-key-save--waiting",
+  "304-cards-shell-terminal",
+  "420-card-linked-set",
+  "A53-card-arming--arming",
+  "A53-card-arming--focused",
+  "A53-card-arming--next-in-line"
  ],
  "states": [
   {
@@ -10739,6 +10758,524 @@
       "3 agent rules were reset."
      ],
      "action": "Show backup"
+    }
+   }
+  },
+  {
+   "id": "301-cards-pick-clash",
+   "file": "final-2026-12-13/screens/301-cards-pick-clash.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       428
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "queue": "1 of 2",
+      "what": "Stripe key",
+      "meta": "for you, in project keypaste-services · 3 items match",
+      "metaNames": [
+       "keypaste-services"
+      ],
+      "options": [
+       {
+        "text": "Stripe › Secret key",
+        "small": "Personal",
+        "selected": true
+       },
+       {
+        "text": "Stripe › Test key",
+        "small": "Personal"
+       },
+       {
+        "text": "Acme Stripe › API key",
+        "small": "Work"
+       }
+      ],
+      "body": "Stripe › Secret key Personal Stripe › Test key Personal Acme Stripe › API key Work",
+      "why": "Needed to create the test webhook for the newsletter.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       },
+       {
+        "text": "Always allow"
+       }
+      ],
+      "always": "Always allow stops asking for Claude Code and this key until the vault locks.",
+      "timer": 0.72,
+      "foot": [
+       "",
+       "Details"
+      ]
+     },
+     {
+      "box": [
+       490,
+       34,
+       380,
+       351
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "what": "DATABASE_URL",
+      "meta": "2 items hold different values · keypaste-services",
+      "metaNames": [
+       "keypaste-services"
+      ],
+      "options": [
+       {
+        "text": ".env.newsletter",
+        "small": "ends /newsletter · 1 hour ago",
+        "selected": true
+       },
+       {
+        "text": "Postgres - Default",
+        "small": "ends /keypaste · 3 Nov"
+       }
+      ],
+      "body": ".env.newsletter ends /newsletter · 1 hour ago Postgres - Default ends /keypaste · 3 Nov",
+      "why": "Running the newsletter migration.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Use .env.newsletter",
+        "primary": true
+       }
+      ],
+      "timer": 0.55,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "2"
+    }
+   }
+  },
+  {
+   "id": "304-cards-shell-terminal",
+   "file": "final-2026-12-13/screens/304-cards-shell-terminal.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       264
+      ],
+      "icon": "terminal",
+      "who": "Terminal wants to load variables into this shell",
+      "what": "keypaste-services · dev",
+      "meta": "6 variables · Once loads them into this shell only",
+      "facts": [
+       [
+        "Folder",
+        "~/code/keypaste-services"
+       ],
+       [
+        "Shell",
+        "zsh · opened 09:38"
+       ],
+       [
+        "Variables",
+        "DATABASE_URL and 5 more"
+       ]
+      ],
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow in this terminal",
+        "primary": true
+       }
+      ],
+      "timer": 0.7,
+      "foot": [
+       "",
+       "Details"
+      ]
+     },
+     {
+      "box": [
+       490,
+       34,
+       380,
+       312
+      ],
+      "icon": "terminal",
+      "who": "Terminal wants to change a value",
+      "what": "NEWSLETTER_FROM",
+      "meta": "in .env.newsletter · keypaste-services · dev",
+      "metaNames": [
+       ".env.newsletter"
+      ],
+      "facts": [
+       [
+        "Command",
+        "keypaste set NEWSLETTER_FROM"
+       ],
+       [
+        "From",
+        "zsh in ~/code/keypaste-services"
+       ]
+      ],
+      "diff": [
+       {
+        "text": "− news@acme.dev",
+        "change": "remove"
+       },
+       {
+        "text": "+ hello@acme.dev",
+        "change": "add"
+       }
+      ],
+      "body": "− news@acme.dev + hello@acme.dev",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Change",
+        "primary": true
+       }
+      ],
+      "timer": 0.5,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "2"
+    }
+   }
+  },
+  {
+   "id": "420-card-linked-set",
+   "file": "final-2026-12-13/screens/420-card-linked-set.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       431
+      ],
+      "agent": true,
+      "who": "Claude Code wants 5 secrets together",
+      "what": "keypaste-services · dev",
+      "facts": [
+       [
+        "Program",
+        "npm run migrate"
+       ],
+       [
+        "Folder",
+        "~/code/keypaste-services"
+       ]
+      ],
+      "diff": [
+       {
+        "text": "DATABASE_URL Postgres - Default › URL"
+       },
+       {
+        "text": "RESEND_API_KEY Resend › Test key"
+       },
+       {
+        "text": "SENTRY_DSN Sentry › DSN"
+       },
+       {
+        "text": "and 2 more"
+       }
+      ],
+      "body": "DATABASE_URL Postgres - Default › URL RESEND_API_KEY Resend › Test key SENTRY_DSN Sentry › DSN and 2 more",
+      "why": "The migration needs the database, mail and error-reporting keys.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       }
+      ],
+      "timer": 0.7,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
+   }
+  },
+  {
+   "id": "A53-card-arming--arming",
+   "file": "app-additions-2026-12-17/screens/A53-card-arming.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       362
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "what": "RESEND_API_KEY",
+      "meta": ".env.newsletter · for you, in project keypaste-services",
+      "metaNames": [
+       ".env.newsletter",
+       "keypaste-services"
+      ],
+      "facts": [
+       [
+        "Gives",
+        "the value: Claude Code can pass it on"
+       ]
+      ],
+      "why": "Send a test issue of the newsletter to my own address.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       },
+       {
+        "text": "Always allow"
+       }
+      ],
+      "always": "Always allow stops asking for Claude Code and this key until the vault locks.",
+      "timer": 1,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
+   }
+  },
+  {
+   "id": "A53-card-arming--focused",
+   "file": "app-additions-2026-12-17/screens/A53-card-arming.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       362
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "what": "RESEND_API_KEY",
+      "meta": ".env.newsletter · for you, in project keypaste-services",
+      "metaNames": [
+       ".env.newsletter",
+       "keypaste-services"
+      ],
+      "facts": [
+       [
+        "Gives",
+        "the value: Claude Code can pass it on"
+       ]
+      ],
+      "why": "Send a test issue of the newsletter to my own address.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true,
+        "focus": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       },
+       {
+        "text": "Always allow"
+       }
+      ],
+      "always": "Always allow stops asking for Claude Code and this key until the vault locks.",
+      "timer": 0.9,
+      "foot": [
+       "",
+       "Details"
+      ]
+     },
+     {
+      "box": [
+       490,
+       34,
+       380,
+       362
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "what": "RESEND_API_KEY",
+      "meta": ".env.newsletter · for you, in project keypaste-services",
+      "metaNames": [
+       ".env.newsletter",
+       "keypaste-services"
+      ],
+      "facts": [
+       [
+        "Gives",
+        "the value: Claude Code can pass it on"
+       ]
+      ],
+      "why": "Send a test issue of the newsletter to my own address.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       },
+       {
+        "text": "Always allow"
+       }
+      ],
+      "always": "Always allow stops asking for Claude Code and this key until the vault locks.",
+      "timer": 0.92,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
+   }
+  },
+  {
+   "id": "A53-card-arming--next-in-line",
+   "file": "app-additions-2026-12-17/screens/A53-card-arming.html",
+   "sample": {
+    "cards": [
+     {
+      "box": [
+       886,
+       34,
+       380,
+       362
+      ],
+      "agent": true,
+      "who": "Claude Code wants a secret",
+      "queue": "2 of 3",
+      "what": "RESEND_API_KEY",
+      "meta": ".env.newsletter · for you, in project keypaste-services",
+      "metaNames": [
+       ".env.newsletter",
+       "keypaste-services"
+      ],
+      "facts": [
+       [
+        "Gives",
+        "the value: Claude Code can pass it on"
+       ]
+      ],
+      "why": "Send a test issue of the newsletter to my own address.",
+      "whyBy": "Claude Code says (not verified)",
+      "answers": [
+       {
+        "text": "Deny",
+        "deny": true
+       },
+       {
+        "text": "Allow once",
+        "primary": true
+       },
+       {
+        "text": "Always allow"
+       }
+      ],
+      "always": "Always allow stops asking for Claude Code and this key until the vault locks.",
+      "timer": 1,
+      "foot": [
+       "",
+       "Details"
+      ]
+     }
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "3"
     }
    }
   }

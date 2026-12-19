@@ -1,0 +1,66 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    x:Class="Keypaste.Desktop.Views.Cards.LoginChoiceWindow"
+                    x:DataType="vm:LoginChoiceViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="{x:Static res:Strings.LoginChoiceWindowTitle}"
+                    Width="428"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A page changed a password and several saved logins match its site, so the choice is made here, in keypaste's own window,
+       which the page can neither draw over nor read (THREATS.md T-68): each login full width with its username, last change and
+       folder, nothing picked for the person. Update is pressed only once a login is picked and the card is armed; Save as new
+       login saves one instead; Escape cancels. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <StackPanel Spacing="4">
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+          <TextBlock Name="ExplainedText" Classes="claim-line size-13" Text="{Binding Explained}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Border Classes="claim-block" MaxHeight="220" Padding="4">
+          <ListBox Name="Logins" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" SelectionMode="Single"
+                   Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   AutomationProperties.Name="{x:Static res:Strings.SavedLoginsThatMatchThisSite}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:LoginChoiceRow">
+                <Grid Height="40" ColumnDefinitions="1.2*,1.5*,*,0.9*" ColumnSpacing="8" AutomationProperties.Name="{Binding Spoken}">
+                  <TextBlock Classes="row-title" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Username}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="{Binding LastChanged}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="claim-muted size-13" Text="{Binding Folder}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+        <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="{x:Static res:Strings.Cancel}" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="{x:Static res:Strings.UpdateLogin}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="SaveNew" Classes="claim" Content="{x:Static res:Strings.SaveAsNewLogin}" Command="{Binding SaveNewCommand}" />
+        </StackPanel>
+        <views:PromptFoot />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

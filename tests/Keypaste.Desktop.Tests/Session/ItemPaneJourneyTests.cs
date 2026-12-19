@@ -20,6 +20,7 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

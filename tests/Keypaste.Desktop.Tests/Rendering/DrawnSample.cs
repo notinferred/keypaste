@@ -31,6 +31,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Drop">A file dragged over the window: what dropping it does, and its name.</param>
 /// <param name="Merged">The foot strip's sentence after a merge of another program's save.</param>
 /// <param name="Toast">A notice at the window's foot after an event: its icon, words, lines and link.</param>
+/// <param name="Cards">The request cards a page draws over the desk, where the app draws cards and no window.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -55,7 +56,8 @@ internal sealed record DrawnSample(
     string? Notice = null,
     DrawnDrop? Drop = null,
     string? Merged = null,
-    DrawnToast? Toast = null)
+    DrawnToast? Toast = null,
+    IReadOnlyList<DrawnCard>? Cards = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -127,3 +129,51 @@ internal sealed record DrawnField(string Name, string? Value, bool Agent, bool P
     [JsonIgnore]
     internal bool Hidden => !Plain && Value is { } value && value.Length > 0 && value.All(character => character == '•');
 }
+
+/// <summary>A request card as a page draws it over the desk.</summary>
+/// <param name="Box">Where the card stands on the page: left, top, width and height.</param>
+/// <param name="Agent">Whether it has an agent's ring and mark.</param>
+/// <param name="Icon">A plain card's icon in its head, by the icon library's ID.</param>
+/// <param name="Who">Its head, "&lt;who&gt; wants &lt;what&gt;".</param>
+/// <param name="Queue">Its place in the waiting line, as "2 of 3".</param>
+/// <param name="What">Its headline.</param>
+/// <param name="Meta">The line under the headline.</param>
+/// <param name="MetaNames">The names the meta line sets in the monospace.</param>
+/// <param name="Facts">What keypaste checked, each its label and value.</param>
+/// <param name="Options">The choices it offers.</param>
+/// <param name="Diff">The change it shows, line by line.</param>
+/// <param name="Body">The words between the meta line and the reason.</param>
+/// <param name="Why">The requester's stated reason.</param>
+/// <param name="WhyBy">Whose words the reason box says they are.</param>
+/// <param name="Answers">Its answers, in order.</param>
+/// <param name="Always">The always-allow line.</param>
+/// <param name="Timer">How much of its time is left, from 0 to 1.</param>
+/// <param name="Foot">Its footer's words, at the left and the right.</param>
+internal sealed record DrawnCard(
+    IReadOnlyList<int> Box,
+    bool Agent,
+    string? Icon,
+    string Who,
+    string? Queue,
+    string? What,
+    string? Meta,
+    IReadOnlyList<string>? MetaNames,
+    IReadOnlyList<IReadOnlyList<string>>? Facts,
+    IReadOnlyList<DrawnOption>? Options,
+    IReadOnlyList<DrawnDiffLine>? Diff,
+    string? Body,
+    string? Why,
+    string? WhyBy,
+    IReadOnlyList<DrawnAnswer>? Answers,
+    string? Always,
+    double? Timer,
+    IReadOnlyList<string>? Foot);
+
+/// <summary>A choice a card offers: its words, the quieter words after them and whether it is chosen.</summary>
+internal sealed record DrawnOption(string Text, string? Small, bool Selected);
+
+/// <summary>A line of the change a card shows, and whether it adds or removes.</summary>
+internal sealed record DrawnDiffLine(string Text, string? Change);
+
+/// <summary>An answer a card offers: its words, and whether it denies, is the default or holds focus.</summary>
+internal sealed record DrawnAnswer(string Text, bool Deny, bool Primary, bool Focus);

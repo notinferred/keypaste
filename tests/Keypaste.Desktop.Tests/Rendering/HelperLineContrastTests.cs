@@ -10,7 +10,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

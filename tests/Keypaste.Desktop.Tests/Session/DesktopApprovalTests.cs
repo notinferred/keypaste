@@ -18,9 +18,9 @@ using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -1016,7 +1016,7 @@ public sealed class DesktopApprovalTests
             Assert.DoesNotContain(Buttons(imitating), button => button.IsDefault);
 
             var reason = imitating.FindControl<TextBlock>("ReasonText")!;
-            Assert.Equal(ApprovalViewModel.Quote(ApprovalPrompt.For("c", new EntryName("env/ci", "DEPLOY_KEY"), "password", hostile).Reason), reason.Text);
+            Assert.Equal(ApprovalPrompt.For("c", new EntryName("env/ci", "DEPLOY_KEY"), "password", hostile).Reason, reason.Text);
             Assert.Empty(reason.Inlines ?? []);
 
             ordinary.Close();

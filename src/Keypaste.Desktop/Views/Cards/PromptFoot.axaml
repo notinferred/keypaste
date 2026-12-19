@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Cards.PromptFoot"
+             x:DataType="vm:PromptViewModel">
+
+  <!-- Under the answers: the line saying what Always allow keeps, the timer, and the footer, Details at its right where the card
+       keeps facts behind it. An expired card shows, in the answers' place, that nothing was given, and its footer says when it
+       was asked, with Dismiss at its right. -->
+  <StackPanel Classes="claim-foot">
+    <Border Name="Expired" Classes="claim-expired" IsVisible="{Binding IsExpired}">
+      <StackPanel Classes="claim-note">
+        <ctl:KpIcon Classes="claim-muted" Icon="clock" />
+        <TextBlock Name="ExpiredText" Classes="claim-line" Text="{Binding ExpiredWords}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Name="AlwaysLine" Classes="claim-always" Text="{Binding AlwaysLine}" IsVisible="{Binding HasAlwaysLine}" />
+    <ProgressBar Name="TimeBar" Classes="claim-time" Classes.agent="{Binding AsksFromAgent}" Value="{Binding TimeLeft}"
+                 AutomationProperties.Name="{Binding DeniesIn}" IsVisible="{Binding !IsExpired}" />
+    <Border Classes="claim-rule" IsVisible="{Binding IsExpired}" />
+    <DockPanel Classes="claim-footer" IsVisible="{Binding HasFooter}">
+      <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}"
+                    IsVisible="{Binding OffersDetails}" />
+      <Button Name="Dismiss" Classes="link claim-dismiss" Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsExpired}" />
+      <TextBlock Name="ExpiredDetail" Classes="claim-foot-line" Text="{Binding ExpiredDetail}" IsVisible="{Binding IsExpired}" />
+    </DockPanel>
+  </StackPanel>
+
+</UserControl>

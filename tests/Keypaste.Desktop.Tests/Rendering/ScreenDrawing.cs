@@ -40,12 +40,14 @@ using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Settings;
@@ -3570,8 +3572,11 @@ internal static partial class ScreenDrawing
 
                 if (drawn is not null)
                 {
+                    // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow { Classes: var classes } && !classes.Contains("opaque") ? CardShadow * scale : 0;
                     var at = OffsetIn(window, menu) * scale;
-                    context.DrawImage(drawn, new Rect(new Point(at.X, at.Y), drawn.Size));
+                    var card = new Rect(drawn.Size).Deflate(band);
+                    context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));
                 }
             }
         }

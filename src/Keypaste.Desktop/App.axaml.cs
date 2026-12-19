@@ -40,6 +40,7 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop;

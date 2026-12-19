@@ -8,7 +8,7 @@ using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -183,7 +183,7 @@ internal sealed class PromptedApp : IAsyncDisposable
     /// <summary>Waits for a card whose request ran out of time to say it expired, still up, and then dismisses it and waits for it to come down.</summary>
     internal static async Task ExpiredAsync(Window window)
     {
-        var card = (Keypaste.Desktop.ViewModels.PromptViewModel)window.DataContext!;
+        var card = (Keypaste.Desktop.ViewModels.Cards.PromptViewModel)window.DataContext!;
         await Until(() => card.IsExpired);
         Assert.True(window.IsVisible, "the expired card came down before it was dismissed");
         card.DismissCommand.Execute(null);
@@ -260,7 +260,7 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal static async Task InFrontAsync(ManualClock clock, Func<bool> inFront)
     {
         await Until(inFront);
-        clock.Advance(Keypaste.Desktop.Views.PromptWindow.FrontDelay);
+        clock.Advance(Keypaste.Desktop.Views.Cards.PromptWindow.FrontDelay);
     }
 
     private static Task Until(Func<bool> condition) =>

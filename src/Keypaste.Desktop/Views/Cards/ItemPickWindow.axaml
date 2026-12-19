@@ -1,0 +1,98 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.ItemPickWindow"
+                    x:DataType="vm:ItemPickViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: an agent is asking for a credential"
+                    Width="428"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A secret's card where more than one item answers to the agent's name: the head, the key and the items for the person to
+       pick one, nothing picked for them, then what an allow gives and the agent's words, which keep a fixed height and scroll
+       (THREATS.md T-2). The list is as tall as its items up to its most and scrolls past that. An allow waits for a pick and
+       counts only once the card is armed; Return presses only a focused answer; Escape denies. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+      <StackPanel Classes="claim-body">
+        <views:PromptHead />
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="ItemText" Classes="claim-meta" Text="{Binding Matches}" />
+        <ListBox Name="Candidates" Classes="claim-options" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}"
+                 AutomationProperties.Name="Items that answer to this name">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PickRow">
+              <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}">
+                <ctl:KpIcon Classes="claim-option-icon" Icon="key" />
+                <ctl:KpIcon DockPanel.Dock="Right" Classes="claim-muted" Icon="lock"
+                            IsVisible="{Binding Protected}" ToolTip.Tip="Protected &#x00B7; asked every time" />
+                <TextBlock DockPanel.Dock="Right" Classes="claim-option-small" Text="{Binding Details}" />
+                <TextBlock Classes="claim-option-text" Text="{Binding Title}" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Grid Name="GivesLine" Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasGives}">
+          <TextBlock Classes="fact" Text="Gives" />
+          <TextBlock Name="ConsequenceText" Grid.Column="1" Text="{Binding Gives}" />
+        </Grid>
+        <!-- Held open while any item is protected, so picking one moves nothing. -->
+        <Panel Classes="claim-note-slot" IsVisible="{Binding AnyProtected}">
+          <StackPanel Name="ProtectedLine" Classes="claim-note" IsVisible="{Binding PickedIsProtected}">
+            <ctl:KpIcon Classes="claim-muted" Icon="lock" />
+            <TextBlock Classes="claim-line" Text="Protected &#x00B7; asked every time" />
+          </StackPanel>
+        </Panel>
+        <StackPanel Name="LastsChangedLine" Classes="claim-lasts" IsVisible="{Binding SaysLastsChanged}">
+          <TextBlock Name="LastsChangedText" Classes="claim-line" Text="{Binding LastsChanged}" />
+          <Button Name="LastsSetting" Classes="link" Content="Change it in Settings &#x203A; Agents" Command="{Binding OpenLastsSettingCommand}" />
+        </StackPanel>
+        <Border Classes="claim-says">
+          <StackPanel>
+            <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+            <Border Classes="claim-quote">
+              <ScrollViewer>
+                <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+        </Border>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding Tool}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Label" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
+          <TextBlock Grid.Row="2" Classes="fact" Text="Asked for" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Name="EntryText" Classes="mono" Text="{Binding Entry}" />
+          <TextBlock Grid.Row="3" Classes="fact" Text="Calls itself" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
+          <TextBlock Grid.Row="4" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Name="NoAlwaysText" Text="{Binding NoAlways}"
+                     IsVisible="{Binding NoAlways, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
+          <Button Name="AlwaysAllow" Classes="claim" Content="{Binding AlwaysLabel}" ToolTip.Tip="{Binding AlwaysTip}" IsVisible="{Binding OffersAlways}" Command="{Binding AlwaysAllowCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>
