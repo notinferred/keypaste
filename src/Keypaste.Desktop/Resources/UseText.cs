@@ -609,6 +609,21 @@ internal static class UseText
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
 
+    /// <summary>Where an export's items came, once imported: "Items came into Personal."</summary>
+    internal static string ItemsCameInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsCameIntoValue, vault);
+
+    /// <summary>A received share's Save, naming its vault: "Save to Personal".</summary>
+    internal static string SaveTo(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SaveToValue, vault);
+
+    /// <summary>How many fields Share's Whole item carries: "6 fields".</summary>
+    internal static string FieldsCount(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFields, count);
+
+    /// <summary>A button that deletes what it names: "Delete keypaste-services".</summary>
+    internal static string DeleteNamed(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, name);
+
+    /// <summary>What the undo notice says once an item went to Trash: "fabrikam.com moved to Trash".</summary>
+    internal static string MovedToTrash(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name);
+
     /// <summary>A project's stages and variables, as Delete project… counts them: "2 stages, 6 variables".</summary>
     internal static string StagesAndVariables(int stages, int variables) => string.Format(CultureInfo.CurrentCulture, Strings.StagesAndVariablesValue, stages, variables);
 

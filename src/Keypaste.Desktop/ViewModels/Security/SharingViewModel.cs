@@ -262,7 +262,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private ShareFieldChoice? _oneField;
 
     /// <summary>How many fields Whole item carries, as its row says it.</summary>
-    internal string WholeItemCount => string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.ValueFields, FieldChoices.Count);
+    internal string WholeItemCount => UseText.FieldsCount(FieldChoices.Count);
 
     private void OnChoiceChanged()
     {

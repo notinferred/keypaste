@@ -296,7 +296,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal bool ChoosesPlace => Places.Count > 1;
 
     /// <summary>Save's words, naming the vault the item is saved to (203): "Save to Personal".</summary>
-    internal string SaveLabel => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.SaveToValue, SaveIn?.Vault ?? string.Empty);
+    internal string SaveLabel => UseText.SaveTo(SaveIn?.Vault ?? string.Empty);
 
     /// <summary>The vault an add writes to.</summary>
     [ObservableProperty]
