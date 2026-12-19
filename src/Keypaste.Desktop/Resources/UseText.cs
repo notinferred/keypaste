@@ -535,6 +535,9 @@ internal static class UseText
     /// <summary>The line under a protected stage's name: "keypaste-services · protected".</summary>
     internal static string ProtectedStageOf(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ValueProtected, project);
 
+    /// <summary>The variables' label while a stage holds none of them: "Nothing set in qa yet."</summary>
+    internal static string NothingSetIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.NothingSetInValueYet, stage);
+
     /// <summary>The stage's menu's way to tag an item into it: "Add an item to dev…".</summary>
     internal static string AddAnItemTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.AddAnItemToValue, stage);
 

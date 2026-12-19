@@ -800,6 +800,7 @@ public static class Strings
     public static string NothingInThisLogMatchesThisFilter => Manager.GetString("NothingInThisLogMatchesThisFilter", CultureInfo.CurrentUICulture)!;
     public static string NothingIsSavedInItYet => Manager.GetString("NothingIsSavedInItYet", CultureInfo.CurrentUICulture)!;
     public static string NothingSavedYet => Manager.GetString("NothingSavedYet", CultureInfo.CurrentUICulture)!;
+    public static string NothingSetInValueYet => Manager.GetString("NothingSetInValueYet", CultureInfo.CurrentUICulture)!;
     public static string NowLoadsDevValue => Manager.GetString("NowLoadsDevValue", CultureInfo.CurrentUICulture)!;
     public static string Off => Manager.GetString("Off", CultureInfo.CurrentUICulture)!;
     public static string OfferInBrowserFill => Manager.GetString("OfferInBrowserFill", CultureInfo.CurrentUICulture)!;

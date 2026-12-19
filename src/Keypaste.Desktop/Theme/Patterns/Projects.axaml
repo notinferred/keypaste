@@ -18,7 +18,8 @@
       StackPanel.edit-in-row      a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.form-row               an input or a question and its buttons, 8 apart
       ctl:TightRow.variable-add   the add row's labels and inputs, 14 in and 8 down, 12 apart
-      TextBlock.protected-note    the line under a protected stage's variables
+      TextBlock.protected-note    the line under a protected stage's variables, in the small size
+      TextBlock.nothing-set       the table's label while the stage holds none of its variables, in the muted text
       TextBlock.form-line         a line of a form's account, 4 over the next
       WrapPanel.form-wrap         a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
       ComboBox.review-choice      an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
@@ -99,7 +100,11 @@
   <Style Selector="ctl|TightRow.variable-add > :is(Control).in-row">
     <Setter Property="MinWidth" Value="48" />
   </Style>
+  <Style Selector="TextBlock.table-label.nothing-set">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <Style Selector="TextBlock.protected-note">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 

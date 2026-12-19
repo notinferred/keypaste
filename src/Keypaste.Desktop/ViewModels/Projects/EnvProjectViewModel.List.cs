@@ -32,6 +32,12 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The stage's tile: a lock for a protected stage, braces for any other.</summary>
     internal string StageIcon => SelectedIsProtected ? "lock" : "braces";
 
+    /// <summary>Whether the chosen stage holds none of the project's variables yet, as a stage just added doesn't.</summary>
+    internal bool NothingSet => Rows.Count > 0 && Rows.All(row => row.IsMissingHere);
+
+    /// <summary>The variables' label: Variables, or "Nothing set in qa yet." while the stage holds none of them.</summary>
+    internal string VariablesLabel => NothingSet ? UseText.NothingSetIn(StageTitle) : Strings.ProjectVariables;
+
     /// <summary>Add an item to the chosen stage…, from the stage's menu, as Items in each stage's Add item does.</summary>
     internal RelayCommand BeginAddEntryToStageCommand => _beginAddEntryToStage ??= new RelayCommand(() => BeginAddEntry(SelectedProfile));
 
@@ -45,7 +51,12 @@ internal sealed partial class EnvProjectViewModel
     {
         base.OnPropertyChanged(e);
 
-        if (e.PropertyName == nameof(Columns))
+        if (e.PropertyName == nameof(Rows))
+        {
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(NothingSet)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(VariablesLabel)));
+        }
+        else if (e.PropertyName == nameof(Columns))
         {
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageRows)));
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(SelectedStageRow)));

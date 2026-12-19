@@ -497,8 +497,8 @@
                        A value is drawn by a control that publishes nothing to the accessibility bus (THREATS.md T-22). The last row adds one, in the
                        same inputs, and a paste anywhere in the card is previewed. -->
                   <StackPanel Classes="fields-block">
-                    <!-- The table's label, Variables. -->
-                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.ProjectVariables}" />
+                    <!-- The table's label, Variables, or that the stage holds none of them yet. -->
+                    <TextBlock Classes="table-label" Classes.nothing-set="{Binding NothingSet}" Text="{Binding VariablesLabel}" />
                     <Border Name="VariablesCard" Classes="fields" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                       <ctl:GroupedRows>
                         <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">

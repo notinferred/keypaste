@@ -32,6 +32,9 @@
   "A70-project-variables--rest",
   "A70-project-variables--prod",
   "A70-project-variables--new-stage",
+  "A70-project-variables--revealed",
+  "A70-project-variables--copy-protected",
+  "A71-add-paste-variables--replace",
   "A74-items-in-stage--stage-menu"
  ],
  "states": [

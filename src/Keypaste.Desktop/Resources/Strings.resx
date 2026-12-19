@@ -21,6 +21,7 @@
   <data name="ProtectedWord" xml:space="preserve"><value>protected</value></data>
   <data name="ValueProtected" xml:space="preserve"><value>{0} · protected</value></data>
   <data name="NotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="NothingSetInValueYet" xml:space="preserve"><value>Nothing set in {0} yet.</value></data>
   <data name="SetInValue" xml:space="preserve"><value>set in {0}</value></data>
   <data name="ProtectedStageAsksAgents" xml:space="preserve"><value>It’s a protected stage, so agents are asked every time.</value></data>
   <data name="AddAttachment" xml:space="preserve"><value>Add attachment</value></data>
