@@ -128,16 +128,9 @@
       <SolidColorBrush x:Key="ComboBoxForeground" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="{StaticResource KpSlate42}" />
       <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="{StaticResource KpSlate60}" />
+      <!-- A choice's list is DESIGN's menu-box (DX-030): surface, ring-surface. -->
       <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource KpNight76}" />
-      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource KpWhiteA24}" />
-      <SolidColorBrush x:Key="ComboBoxItemForeground" Color="{StaticResource KpSlate80}" />
-      <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="{StaticResource KpSlate93}" />
-      <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{StaticResource KpSlate93}" />
-      <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="{StaticResource KpSlate93}" />
-      <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="{StaticResource KpWhiteA4}" />
-      <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="{StaticResource KpWhiteA10}" />
-      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="{StaticResource KpBlue65A14}" />
-      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="{StaticResource KpBlue65A20}" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource KpWhiteA9}" />
 
       <!-- 40% white, 3:1 or more against every pane and the backdrop's glow (WCAG 1.4.11). -->
       <StaticResource x:Key="ScrollBarThumbBackgroundColor" ResourceKey="KpWhiteA40" />
@@ -220,6 +213,11 @@
   <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
   <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
   <Thickness x:Key="TextControlThemePadding">12,6</Thickness>
+
+  <!-- A choice's list is DESIGN's menu-box: its rows 6 in from its edge, with no margin of Fluent's round them. The template sets these on its
+       parts, where a style's setter can't reach. -->
+  <Thickness x:Key="ComboBoxDropdownBorderPadding">6</Thickness>
+  <Thickness x:Key="ComboBoxDropdownContentMargin">0</Thickness>
 
   <SolidColorBrush x:Key="ScrollBarBackground" Color="Transparent" />
   <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="Transparent" />

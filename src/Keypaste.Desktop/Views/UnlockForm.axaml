@@ -363,15 +363,12 @@
                     ItemsSource="{Binding Rows}"
                     SelectedItem="{Binding Selected}"
                     AutomationProperties.Name="{x:Static res:Strings.Backups}">
-            <!-- In the list, a row as the kit's menu draws it: the chosen one's check, its name, and a damaged copy dim and said so at its end. -->
+            <!-- In the list, a row as the kit's menu draws it, the chosen one's check before it: its name, and a damaged copy dim and said so at its end. -->
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:BackupRow">
-                <Grid Classes="fw-backup-row" Classes.damaged="{Binding IsDamaged}" ColumnDefinitions="Auto,*,Auto">
-                  <Panel>
-                    <ctl:KpIcon Icon="check" IsVisible="{Binding $parent[ComboBoxItem].IsSelected, FallbackValue=False}" />
-                  </Panel>
-                  <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
-                  <TextBlock Grid.Column="2" Classes="note" Text="{x:Static res:Strings.Damaged}" IsVisible="{Binding IsDamaged}" />
+                <Grid Classes="fw-backup-row" Classes.damaged="{Binding IsDamaged}" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                  <TextBlock Grid.Column="1" Classes="note" Text="{x:Static res:Strings.Damaged}" IsVisible="{Binding IsDamaged}" />
                 </Grid>
               </DataTemplate>
             </ComboBox.ItemTemplate>

@@ -189,18 +189,10 @@
     <Setter Property="Margin" Value="{DynamicResource KpSelectGlyphMargin}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- Its list as the kit's menu: on the surface, 6 in, 8 under the field and 6 wider than it each side; each row 9 between its check's
-       column, its name and a damaged copy's note at the small size in dim; the chosen row on the selection fill, its check in the accent. -->
-  <!-- The list opens centred under the field, so being 12 wider takes it 6 out each side. -->
-  <Style Selector="ComboBox.fw-select /template/ Popup#PART_Popup">
-    <Setter Property="VerticalOffset" Value="{DynamicResource KpSelectMenuGap}" />
-  </Style>
+  <!-- Its list is every choice's menu (Inputs.axaml), 6 wider than the field each side: it opens centred under it, so 12 wider takes it
+       6 out each side. A row's name and a damaged copy's note at the small size in dim are 9 apart, after the row's check. -->
   <Style Selector="ComboBox.fw-select /template/ Border#PopupBorder">
-    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
     <Setter Property="MinWidth" Value="{DynamicResource KpSelectMenuWidth}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
   </Style>
   <!-- A damaged copy is listed dim, as disabled text is, and can't be chosen: there is nothing in it to restore. -->
   <Style Selector="ComboBox.fw-select.backups > ComboBoxItem">
@@ -208,14 +200,6 @@
   </Style>
   <Style Selector="Grid.fw-backup-row">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuRowGap}" />
-  </Style>
-  <Style Selector="Grid.fw-backup-row > Panel">
-    <Setter Property="Width" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.fw-backup-row > Panel > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Grid.fw-backup-row > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />

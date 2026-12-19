@@ -1,0 +1,174 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>
+/// Every choice's list opens as DESIGN's menu (DX-030), as the restore's Backups draws it (A04): the menu-box on the surface, 6 in, radius
+/// r-card, its rows menu-height with the chosen one's check in the accent; and a row is still chosen by the pointer and the keyboard.
+/// </summary>
+[Collection(nameof(ScreenDrawing))]
+[Trait("Level", "UI")]
+public sealed class DropdownMenusTests
+{
+    /// <summary>Walks every group of screens, and on each frame opens each choice it shows that no frame opened before.</summary>
+    [Fact]
+    public Task Every_choice_in_the_app_opens_as_the_menu() => HeadlessSession.On(async () =>
+    {
+        InterfaceZoom.Set(100);
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        List<string> problems = [];
+        ScreenDrawing.CutOff = [];
+        ScreenDrawing.EachFrame = (window, frame) => OpenEach(window, frame, seen, problems);
+
+        try
+        {
+            foreach (var screen in ScreenDrawing.ScreenNames)
+            {
+                ScreenDrawing.DrawScreen(screen, "dropdowns");
+            }
+
+            await ScreenDrawing.DrawAgents("dropdowns");
+        }
+        finally
+        {
+            ScreenDrawing.CutOff = null;
+            ScreenDrawing.EachFrame = null;
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"{seen.Count} choices opened: {string.Join(", ", seen.Order(StringComparer.Ordinal))}");
+        Assert.True(problems.Count == 0, string.Join('\n', problems));
+
+        // One from each area that has a choice, so a walk that stopped reaching them fails rather than passes on fewer.
+        Assert.Subset(seen, new HashSet<string>(StringComparer.Ordinal) { "TextSize", "SecurityVault", "AgentsVault", "BackupList" });
+    });
+
+    /// <summary>A row of the list is chosen by a press on it, and by the arrows and Return, under the row's own theme.</summary>
+    [Fact]
+    public Task A_row_is_chosen_by_the_pointer_and_the_keyboard() => HeadlessSession.On(() =>
+    {
+        var choice = new ComboBox { Name = "Choice", Width = 160, ItemsSource = new[] { "Daily", "Weekly", "Monthly" }, SelectedIndex = 0 };
+        var window = new Window { Width = 400, Height = 300, Content = new StackPanel { Children = { choice } } };
+        window.Show();
+        WindowInput.Drain();
+
+        choice.IsDropDownOpen = true;
+        WindowInput.Drain();
+        Assert.Empty(Problems(choice, "Choice"));
+        var monthly = Assert.IsType<ComboBoxItem>(choice.ContainerFromIndex(2));
+        var root = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(monthly));
+        var centre = monthly.TranslatePoint(new Point(monthly.Bounds.Width / 2, monthly.Bounds.Height / 2), root)!.Value;
+        root.MouseDown(centre, MouseButton.Left);
+        root.MouseUp(centre, MouseButton.Left);
+        WindowInput.Drain();
+
+        Assert.Equal(2, choice.SelectedIndex);
+        Assert.False(choice.IsDropDownOpen);
+
+        choice.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        WindowInput.Drain();
+        Assert.Equal(1, choice.SelectedIndex);
+        window.Close();
+    });
+
+    private static void OpenEach(TopLevel window, string frame, HashSet<string> seen, List<string> problems)
+    {
+        foreach (var choice in window.GetVisualDescendants().OfType<ComboBox>().ToList())
+        {
+            var key = choice.Name ?? $"{frame}#{choice.GetHashCode()}";
+
+            if (!choice.IsEffectivelyVisible || !choice.IsEffectivelyEnabled || choice.ItemCount == 0 || !seen.Add(key))
+            {
+                continue;
+            }
+
+            var selected = choice.SelectedIndex;
+            choice.IsDropDownOpen = true;
+            WindowInput.Drain();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(10);
+            problems.AddRange(Problems(choice, key).Select(problem => $"{frame}: {problem}"));
+            choice.IsDropDownOpen = false;
+            WindowInput.Drain();
+
+            if (choice.SelectedIndex != selected)
+            {
+                problems.Add($"{frame}: {key} chose another row by opening");
+            }
+        }
+    }
+
+    // What differs from the menu in one open list: its box, then each row it draws.
+    private static List<string> Problems(ComboBox choice, string name)
+    {
+        List<string> problems = [];
+        var popup = choice.GetVisualDescendants().OfType<Popup>().SingleOrDefault(part => part.Name == "PART_Popup");
+
+        if (popup is not { IsOpen: true, Child: Border box })
+        {
+            return [$"{name} did not open its list"];
+        }
+
+        if (box.Background is not ISolidColorBrush fill || fill.Color != Brush(choice, "KpSurface"))
+        {
+            problems.Add($"{name}'s list is not on the surface");
+        }
+
+        if (box.BorderBrush is not ISolidColorBrush ring || ring.Color != Brush(choice, "KpRingSurface"))
+        {
+            problems.Add($"{name}'s list is not ringed in ring-surface");
+        }
+
+        if (box.CornerRadius != new CornerRadius(12) || box.Padding != new Thickness(6) || box.Bounds.Width < 200)
+        {
+            problems.Add($"{name}'s list is not the menu-box: radius {box.CornerRadius}, padding {box.Padding}, {box.Bounds.Width:F0} wide");
+        }
+
+        // The first row 6 inside the box's border, with nothing more round the rows.
+        if (choice.ContainerFromIndex(0) is ComboBoxItem { IsEffectivelyVisible: true } first && first.TranslatePoint(default, box) is { } at
+            && Math.Abs(at.Y - box.BorderThickness.Top - 6) > 0.5)
+        {
+            problems.Add($"{name}'s first row is {at.Y - box.BorderThickness.Top:F1} inside its list, not 6");
+        }
+
+        for (var i = 0; i < choice.ItemCount; i++)
+        {
+            if (choice.ContainerFromIndex(i) is not ComboBoxItem row || !row.IsEffectivelyVisible)
+            {
+                continue;
+            }
+
+            var check = row.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault(icon => icon.Name == "PART_Check");
+
+            if (check is null)
+            {
+                problems.Add($"{name}'s row {i} is not the menu's row");
+                continue;
+            }
+
+            if (row.Bounds.Height < 28 - 0.5)
+            {
+                problems.Add($"{name}'s row {i} is {row.Bounds.Height:F1} high, under menu-height");
+            }
+
+            if (check.IsEffectivelyVisible != (i == choice.SelectedIndex))
+            {
+                problems.Add($"{name}'s row {i} {(check.IsEffectivelyVisible ? "draws" : "lacks")} the chosen row's check");
+            }
+        }
+
+        return problems;
+    }
+
+    private static Color Brush(Control control, string key) =>
+        control.TryFindResource(key, control.ActualThemeVariant, out var found) && found is ISolidColorBrush brush ? brush.Color : default;
+}

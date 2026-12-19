@@ -82,6 +82,9 @@ internal static partial class ScreenDrawing
     /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what each cuts off instead of writing it.</summary>
     internal static List<string>? CutOff { get; set; }
 
+    /// <summary>Set while a test walks frames, for <see cref="Save"/> to hand it each frame's window and name after drawing it.</summary>
+    internal static Action<TopLevel, string>? EachFrame { get; set; }
+
     /// <summary>A group of screens: its name, whether it draws from the demo vault, and how it draws into a folder.</summary>
     private sealed record Screen(string Name, Action<DemoVault, string> Draw, bool UsesDemo = true);
 
@@ -3545,6 +3548,7 @@ internal static partial class ScreenDrawing
         {
             AccentElements.AssertOnePerForm(window, frame, $"{Path.GetFileName(output)}/{name}");
             CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
+            EachFrame?.Invoke(window, name);
         }
     }
 
