@@ -221,17 +221,6 @@ internal sealed class RenderedShell : IDisposable
                 replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
                 break;
 
-            case "SharePassphrase":
-                // The passphrase is on the sheet's form, which shows once this computer is signed in to a keypaste account.
-                TestAccount.SignIn(_directory);
-                Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
-                Drain();
-                Shell.Share!.RequirePassphrase = true;
-
-                // The sheet starts with a generated passphrase; the field is measured from empty, as a person typing their own finds it.
-                Shell.Share.Passphrase.Clear();
-                break;
-
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "no such field in the shell");
         }

@@ -1,7 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Online;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
@@ -9,102 +8,12 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 
-namespace Keypaste.Desktop.ViewModels;
-
-/// <summary>One field a share link held, as the receive sheet lists it: copied by a press, one of a type a person is not shown masked until revealed.</summary>
-/// <remarks>
-/// Unlike an item's row it holds its value, since nothing else does: the share is spent and no vault has it. The sheet's
-/// <see cref="ReceiveShareViewModel.Dispose"/> drops every row, so the value lives as long as the sheet is open.
-/// </remarks>
-internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
-{
-    private readonly ClipboardCountdown _clipboard;
-    private readonly bool _standard;
-    private ShareField? _field;
-
-    internal ReceivedFieldRow(ShareField field, ClipboardCountdown clipboard)
-    {
-        _field = field;
-        _clipboard = clipboard;
-        Name = field.Name;
-        Label = field.Name switch
-        {
-            "username" => Resources.Strings.Username,
-            "password" => Resources.Strings.Password,
-            "url" => Resources.Strings.URL,
-            "notes" => Resources.Strings.Notes,
-            _ => EntryNameSanitizer.Sanitize(field.Name).Text,
-        };
-        IsMasked = field.Masked;
-        _standard = field.IsStandard;
-        Shown = field.Masked ? string.Empty : DisplayTextSanitizer.Sanitize(field.Value).Text;
-        CopyCommand = new AsyncRelayCommand(() => _field is { } held ? _clipboard.CopyAsync(held.Value, Label) : Task.CompletedTask);
-    }
-
-    /// <summary>The field's name in the share: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's.</summary>
-    internal string Name { get; }
-
-    /// <summary>The field's name as a person reads it.</summary>
-    internal string Label { get; }
-
-    /// <summary>The field's name inside a sentence: a standard one in lower case, a custom one as it is.</summary>
-    internal string Spoken => _standard ? Label.ToLower(System.Globalization.CultureInfo.CurrentCulture) : Label;
-
-    /// <summary>Whether it is masked until revealed: every type but Text, URL, Email, Date and Checkbox.</summary>
-    internal bool IsMasked { get; }
-
-    /// <summary>A value shown in the clear as drawn, its control characters made visible; empty for a masked one, which <see cref="Reveal"/> draws.</summary>
-    internal string Shown { get; private set; }
-
-    /// <summary>Copies the value, which the clipboard clears as every copy does.</summary>
-    internal AsyncRelayCommand CopyCommand { get; }
-
-    /// <summary>Whether the field is still held, so it can be added to an item.</summary>
-    internal bool IsHeld => _field is not null;
-
-    /// <summary>Whether adding the field to <paramref name="item"/> would replace a value the item holds; false once dropped.</summary>
-    internal bool Replaces(Vault vault, EntryName item) => _field is { } held && ShareReceipt.Replaces(vault, item, held);
-
-    /// <summary>The write that adds the field to <paramref name="item"/>, or null once dropped.</summary>
-    internal Func<Vault, bool>? AddingTo(EntryName item) => _field is { } held ? vault => ShareReceipt.AddToField(vault, item, held) : null;
-
-    /// <inheritdoc/>
-    public int MaskedLength => 12;
-
-    /// <inheritdoc/>
-    public string? Reveal() => _field?.Value;
-
-    /// <inheritdoc/>
-    public void Conceal()
-    {
-    }
-
-    /// <summary>Drops the value.</summary>
-    internal void Forget()
-    {
-        _field = null;
-        Shown = string.Empty;
-    }
-}
-
-/// <summary>What would drop a received share that no longer opens, which the receive sheet asks about first.</summary>
-internal enum ShareLeave
-{
-    /// <summary>Close, Escape or the ✕.</summary>
-    Close = 0,
-
-    /// <summary>A lock the person asked for.</summary>
-    Lock = 1,
-
-    /// <summary>Quitting keypaste.</summary>
-    Quit = 2,
-}
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The sheet a share link opens in: keypaste asks the link's service whether it still opens, spending nothing, and says how
 /// often and until when it opens before Open spends a view; then it decrypts it here and shows its fields, each copied by a
-/// press. Add to vault makes them a new item; Add to an item's field writes one of them into an item already there; each
-/// says what it did and offers Undo.
+/// press. Save makes them a new item, says what it did and offers Undo.
 /// </summary>
 /// <remarks>
 /// Before Open it says what opening tells the sender: who opened it, where this computer is signed in to a keypaste
@@ -122,11 +31,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private ShareAddress? _address;
     private readonly ShareOpener _opener;
     private readonly ClipboardCountdown _clipboard;
-    private readonly Func<IReadOnlyList<SaveInChoice>> _places;
+    private readonly Func<SaveInChoice?> _place;
     private readonly Action<string, ToastAction?> _done;
     private readonly Action _close;
     private readonly TimeProvider _clock;
-    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
     private readonly AccountSignIn? _account;
     private readonly TermsGate? _terms;
     private SharePayload? _payload;
@@ -136,12 +44,13 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private Action? _afterLeave;
     private Action? _afterStay;
     private bool _letGo;
+    private bool _saved;
     private bool _disposed;
 
     /// <param name="address">The link, or null to ask for one to be pasted, as File › Open share link… does.</param>
     /// <param name="opener">Opens it on its own service.</param>
     /// <param name="clipboard">Where a copied value goes, with its clear countdown.</param>
-    /// <param name="places">The unlocked vaults an item can be added to.</param>
+    /// <param name="place">The unlocked vault Save writes to, or null while none is.</param>
     /// <param name="done">Says what an add did, with its Undo.</param>
     /// <param name="close">Closes the sheet.</param>
     /// <param name="clock">Says how long the link has left.</param>
@@ -151,7 +60,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         ShareAddress? address,
         ShareOpener opener,
         ClipboardCountdown clipboard,
-        Func<IReadOnlyList<SaveInChoice>> places,
+        Func<SaveInChoice?> place,
         Action<string, ToastAction?> done,
         Action close,
         TimeProvider? clock = null,
@@ -160,14 +69,14 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     {
         ArgumentNullException.ThrowIfNull(opener);
         ArgumentNullException.ThrowIfNull(clipboard);
-        ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(place);
         ArgumentNullException.ThrowIfNull(done);
         ArgumentNullException.ThrowIfNull(close);
 
         _address = address;
         _opener = opener;
         _clipboard = clipboard;
-        _places = places;
+        _place = place;
         _done = done;
         _close = close;
         _clock = clock ?? TimeProvider.System;
@@ -197,10 +106,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             CancelLeave();
             stayed?.Invoke();
         });
-        AddToVaultCommand = new AsyncRelayCommand(AddToVaultAsync, () => IsOpened && SaveIn is not null && Title.Trim().Length > 0);
-        BeginAddToItemCommand = new RelayCommand(BeginAddToItem, () => IsOpened && SaveIn is not null);
-        AddToItemCommand = new AsyncRelayCommand(AddToItemAsync, () => IsAddingToItem && TargetItem is not null && TargetField is not null);
-        CancelAddToItemCommand = new RelayCommand(() => IsAddingToItem = false);
+        AddToVaultCommand = new AsyncRelayCommand(AddToVaultAsync, () => IsOpened && SaveIn is not null);
         AsksLink = address is null;
         Status = AsksLink ? Resources.Strings.ShareLinkPasteHint : Resources.Strings.CheckingTheLink;
         if (address is not null)
@@ -296,7 +202,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>Whether the share opened and its fields are listed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsStatus), nameof(ShowsOpenedActions))]
-    [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand), nameof(BeginAddToItemCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand))]
     internal partial bool IsOpened { get; private set; }
 
     /// <summary>Whether Add to vault and Close show: once open, and not while asking to leave.</summary>
@@ -342,13 +248,13 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal partial IReadOnlyList<ReceivedFieldRow> Fields { get; private set; } = [];
 
     /// <summary>
-    /// Whether closing would lose what it shows for good: it opened, not every field went into a vault, the link will not
-    /// open again, and the person has not already agreed to let it go.
+    /// Whether closing would lose what it shows for good: it opened and was not saved, the link will not open again, and the
+    /// person has not already agreed to let it go.
     /// </summary>
-    internal bool LosesOnClose => !_disposed && !_letGo && ViewsLeft is null or <= 0 && (IsOpened && Fields.Any(row => !_kept.Contains(row.Name)) || _held is not null);
+    internal bool LosesOnClose => !_disposed && !_letGo && ViewsLeft is null or <= 0 && (IsOpened && !_saved || _held is not null);
 
-    /// <summary>Whether the sheet holds something another link must not replace: a share on screen not yet kept, one waiting for its passphrase, or a view being spent.</summary>
-    internal bool IsHolding => IsOpening || _held is not null || IsOpened && Fields.Any(row => !_kept.Contains(row.Name));
+    /// <summary>Whether the sheet holds something another link must not replace: a share on screen not yet saved, one waiting for its passphrase, or a view being spent.</summary>
+    internal bool IsHolding => IsOpening || _held is not null || IsOpened && !_saved;
 
     /// <summary>What the sheet asks before dropping a share that will not open again, or null while it asks nothing.</summary>
     [ObservableProperty]
@@ -373,67 +279,14 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _ => Resources.Strings.Close,
     };
 
-    /// <summary>The title the new item takes; Add to vault starts it as the share's, made free in the chosen vault.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand))]
-    internal partial string Title { get; set; } = string.Empty;
-
-    /// <summary>The unlocked vaults to add to.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<SaveInChoice> Places { get; private set; } = [];
-
-    /// <summary>Whether there is more than one vault to choose from.</summary>
-    internal bool ChoosesPlace => Places.Count > 1;
+    /// <summary>Save's words, naming the vault the item is saved to (203): "Save to Personal".</summary>
+    internal string SaveLabel => UseText.SaveTo(SaveIn?.Vault ?? string.Empty);
 
     /// <summary>The vault an add writes to.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand), nameof(BeginAddToItemCommand))]
-    internal partial SaveInChoice? SaveIn { get; set; }
-
-    partial void OnSaveInChanged(SaveInChoice? value)
-    {
-        using (var read = value?.Session.Read() ?? VaultRead.Locked)
-        {
-            Title = read.Vault is { } vault && _payload is { } payload ? ShareReceipt.FreeTitle(vault, payload.Title) : Title;
-        }
-
-        Items = ListItems(value);
-        TargetItem = null;
-    }
-
-    /// <summary>Whether Add to an item's field shows its form.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddToItemCommand))]
-    internal partial bool IsAddingToItem { get; private set; }
-
-    /// <summary>The items of the chosen vault, by path.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> Items { get; private set; } = [];
-
-    /// <summary>The item a field is added to, one of <see cref="Items"/>.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddToItemCommand))]
-    [NotifyPropertyChangedFor(nameof(ReplaceNote))]
-    internal partial string? TargetItem { get; set; }
-
-    /// <summary>The shared field to add.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddToItemCommand))]
-    [NotifyPropertyChangedFor(nameof(ReplaceNote))]
-    internal partial ReceivedFieldRow? TargetField { get; set; }
-
-    /// <summary>What adding the field to the item replaces, or empty.</summary>
-    internal string ReplaceNote
-    {
-        get
-        {
-            using var read = SaveIn?.Session.Read() ?? VaultRead.Locked;
-
-            return TargetField is { IsHeld: true } shared && Target() is { } item && read.Vault is { } vault && shared.Replaces(vault, item)
-                ? UseText.ShareReplaces(shared.Spoken)
-                : string.Empty;
-        }
-    }
+    [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand))]
+    [NotifyPropertyChangedFor(nameof(SaveLabel))]
+    internal partial SaveInChoice? SaveIn { get; private set; }
 
     /// <summary>A calm sentence when an add did not work, or null.</summary>
     [ObservableProperty]
@@ -457,19 +310,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>Adds the share as a new item.</summary>
     internal AsyncRelayCommand AddToVaultCommand { get; }
 
-    /// <summary>Shows the form that adds one field to an item.</summary>
-    internal RelayCommand BeginAddToItemCommand { get; }
-
-    /// <summary>Adds the chosen field to the chosen item.</summary>
-    internal AsyncRelayCommand AddToItemCommand { get; }
-
-    /// <summary>Hides that form.</summary>
-    internal RelayCommand CancelAddToItemCommand { get; }
-
-    /// <summary>What Return presses: Open before it opens, Add to item in its form, Add to vault once open; nothing while asking to leave, since leaving loses the share.</summary>
+    /// <summary>What Return presses: Open before it opens, Save once open; nothing while asking to leave, since leaving loses the share.</summary>
     internal System.Windows.Input.ICommand? ConfirmCommand =>
         IsAskingToLeave ? null
-        : IsOpened ? (IsAddingToItem ? AddToItemCommand : AddToVaultCommand)
+        : IsOpened ? AddToVaultCommand
         : NeedsSignIn ? (SignIn is { IsWaiting: false } signIn ? signIn.SendCommand : null)
         : OpenCommand;
 
@@ -477,8 +321,6 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal System.Windows.Input.ICommand CancelKeyCommand => IsAskingToLeave ? CancelLeaveCommand : CloseCommand;
 
     partial void OnIsOpenedChanged(bool value) => OnPropertyChanged(nameof(ConfirmCommand));
-
-    partial void OnIsAddingToItemChanged(bool value) => OnPropertyChanged(nameof(ConfirmCommand));
 
     /// <summary>
     /// Asks before <paramref name="leave"/> drops a share that will not open again, running <paramref name="then"/> once the
@@ -500,7 +342,6 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _afterLeave = then;
         _afterStay = stayed;
         earlier?.Invoke();
-        IsAddingToItem = false;
         Leaving = leave;
         return true;
     }
@@ -532,7 +373,6 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         var stayed = _afterStay;
         _afterStay = null;
         stayed?.Invoke();
-        TargetField = null;
         Passphrase.Dispose();
         SignIn?.Dispose();
     }
@@ -784,10 +624,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         ViewsLeft = opened.ViewsLeft;
         ViewsLeftText = UseText.ShareOpenedNote(opened.ViewsLeft ?? 0);
         Fields = [.. _payload.Fields.Select(field => new ReceivedFieldRow(field, _clipboard))];
-        Places = _places();
-        OnPropertyChanged(nameof(ChoosesPlace));
-        SaveIn = Places.Count > 0 ? Places[0] : null;
-        TargetField = Fields.Count > 0 ? Fields[0] : null;
+        SaveIn = _place();
         IsOpened = true;
     }
 
@@ -798,9 +635,8 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             return;
         }
 
-        var title = Title.Trim();
         var sharedBy = _sharedBy;
-        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddItem(vault, payload, title, sharedBy), _ => true).ConfigureAwait(true);
+        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddItem(vault, payload, ShareReceipt.FreeTitle(vault, payload.Title), sharedBy), _ => true).ConfigureAwait(true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;
@@ -809,7 +645,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         var made = write.Value!.Name;
         var skipped = write.Value.Skipped;
-        _kept.UnionWith(Fields.Select(field => field.Name));
+        _saved = true;
         _done(
             UseText.ShareAddedItem(EntryNameSanitizer.Sanitize(made.Title).Text, place.Vault, skipped.Count),
             new ToastAction(Resources.Strings.Undo, () => _ = UndoAsync(place.Session, vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched)));
@@ -830,79 +666,5 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         {
             UndoRefused?.Invoke(refused);
         }
-    }
-
-    private void BeginAddToItem()
-    {
-        Items = ListItems(SaveIn);
-        IsAddingToItem = true;
-    }
-
-    private async Task AddToItemAsync()
-    {
-        if (TargetField is not { IsHeld: true } field || Target() is not { } item || SaveIn is not { } place || field.AddingTo(item) is not { } adding)
-        {
-            return;
-        }
-
-        var label = field.Spoken;
-        var write = await place.Session.WriteAsync(adding, written => written).ConfigureAwait(true);
-        if (write.Problem("add it again") is { } problem)
-        {
-            Error = problem;
-            return;
-        }
-
-        if (write.Outcome == WriteOutcome.NothingToSave)
-        {
-            Error = Resources.Strings.ThatItemIsNotInThisVaultAnyMore;
-            return;
-        }
-
-        // The item's history keeps what it held, newest first, so Undo puts back the revision the add replaced.
-        _kept.Add(field.Name);
-        Error = null;
-        _done(
-            UseText.ShareAddedField(label, EntryNameSanitizer.Sanitize(item.Title).Text),
-            new ToastAction(Resources.Strings.Undo, () => _ = UndoAsync(place.Session, vault => vault.RestoreRevision(item, 0))));
-
-        // The sheet stays while a field it shows has gone nowhere yet, so adding one does not lose the others.
-        if (Fields.All(shown => _kept.Contains(shown.Name)))
-        {
-            _close();
-            return;
-        }
-
-        IsAddingToItem = false;
-        TargetField = Fields.FirstOrDefault(shown => !_kept.Contains(shown.Name));
-    }
-
-    private EntryName? Target()
-    {
-        using var read = SaveIn?.Session.Read() ?? VaultRead.Locked;
-
-        if (TargetItem is not { } path || read.Vault is not { } vault)
-        {
-            return null;
-        }
-
-        try
-        {
-            return vault.Find(path) is { } found ? EntryName.Of(found) : null;
-        }
-        catch (VaultException)
-        {
-            // Two items share the path, so the list offers it once and neither is picked by it.
-            return null;
-        }
-    }
-
-    private static List<string> ListItems(SaveInChoice? place)
-    {
-        using var read = place?.Session.Read() ?? VaultRead.Locked;
-
-        return read.Vault is { } vault
-            ? [.. vault.ReadEntries().Select(entry => entry.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)]
-            : [];
     }
 }

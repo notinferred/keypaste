@@ -608,7 +608,7 @@ public sealed class TrashTests : IDisposable
         Assert.True(KdbxHeader.IsOlderThan41(_vaultPath));
         Delete(context, "servers/production");
 
-        Assert.Equal("Moved production to Trash", context.Entries.Notice, StringComparer.Ordinal);
+        Assert.Equal("production moved to Trash", context.Entries.Notice, StringComparer.Ordinal);
         Assert.False(KdbxHeader.IsOlderThan41(_vaultPath));
     }
 
@@ -619,7 +619,7 @@ public sealed class TrashTests : IDisposable
         {
             Delete(context, "servers/production");
 
-            Assert.Equal("Moved production to Trash", context.Entries.Notice, StringComparer.Ordinal);
+            Assert.Equal("production moved to Trash", context.Entries.Notice, StringComparer.Ordinal);
             Assert.True(context.Entries.CanUndo);
             Assert.DoesNotContain(context.Entries.Rows, row => row.Path == "servers/production");
 

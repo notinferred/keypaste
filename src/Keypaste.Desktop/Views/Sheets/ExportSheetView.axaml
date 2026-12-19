@@ -1,0 +1,34 @@
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Sheets.ExportSheetView"
+             x:DataType="sheetsvm:ExportSheetViewModel">
+
+  <!-- DESIGN 206: the vault and its count, the KeePass file it is exported as, then Cancel and Export…, which opens the save dialog. -->
+  <ctl:SheetBox Name="ExportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+    <StackPanel>
+      <TextBlock Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
+      <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
+
+      <!-- The one format, said rather than offered as a choice. -->
+      <Border Name="ExportKeePass" Classes="sheets-format">
+        <StackPanel>
+          <Grid Classes="sheets-option" ColumnDefinitions="Auto,*">
+            <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
+            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
+          </Grid>
+          <TextBlock Classes="sheets-line" Text="{x:Static res:Strings.EncryptedWithThisVaultsMasterPassword}" />
+        </StackPanel>
+      </Border>
+
+      <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button Name="CancelExportSheet" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+          <Button Name="ExportVault" Classes="primary" Content="{x:Static res:Strings.ExportLabel}" Command="{Binding ExportCommand}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ctl:SheetBox>
+</UserControl>

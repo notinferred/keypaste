@@ -1180,9 +1180,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The question Delete… asks, naming the environment.</summary>
     internal string DeleteQuestion => UseText.DeleteEnvironment(DisplayName);
 
-    /// <summary>Exactly what deleting does: the items that go to Trash and the ones that stay, untagged.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> DeleteLines { get; private set; } = [];
+    /// <summary>What Delete project… lists as going (422a): the stages with how many there are and the variables, then the linked folder.</summary>
+    internal IReadOnlyList<ProjectDeleteRow> DeleteRows =>
+    [
+        new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
+        .. Folder.Folder is not null ? [new ProjectDeleteRow("folder", Folder.FolderTip, Strings.LinkedFolder)] : Array.Empty<ProjectDeleteRow>(),
+    ];
+
+    /// <summary>Delete's button, naming the project it deletes.</summary>
+    internal string DeleteAction => UseText.DeleteNamed(DisplayName);
 
     internal RelayCommand BeginDeleteCommand { get; }
 
@@ -1286,7 +1292,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CloseKeyForms();
         CancelRename();
         _deletion = ProjectDeletion.Preview(vault, Name);
-        DeleteLines = _deletion.ToTrash.Count == 0 && _deletion.ToUntag.Count == 0 ? [Strings.NothingIsSavedInItYet] : _deletion.Describe();
+        OnPropertyChanged(nameof(DeleteRows));
         IsConfirmingDelete = true;
         _report(null);
     }
@@ -1317,7 +1323,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         IsConfirmingDelete = false;
         _deletion = null;
-        DeleteLines = [];
     }
 
     /// <summary>Hands a row its value, and takes it away from whichever row had it.</summary>

@@ -7,9 +7,9 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 internal sealed partial class KdbxImportView : UserControl
 {

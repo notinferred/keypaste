@@ -1267,6 +1267,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool HasReference => Reference is not null;
 
+    /// <summary>The ⋯ menu's last row: Move to Trash where the vault keeps a Trash, else Delete, which asks first since it is for good.</summary>
+    internal string DeleteLabel
+    {
+        get
+        {
+            using var read = _session.Read();
+            return read.Vault?.RecyclesDeletedEntries == true ? Strings.MoveToTrash : Strings.Delete;
+        }
+    }
+
     /// <summary>Copies <see cref="Reference"/>, which names the entry and holds no value.</summary>
     internal AsyncRelayCommand CopyReferenceCommand { get; }
 

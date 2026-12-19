@@ -309,7 +309,7 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
 /// <param name="Skipped">The shared fields' names that no item here can hold, such as a field KeePassXC keeps for itself.</param>
 public sealed record ShareReceived(EntryName Name, IReadOnlyList<string> Skipped);
 
-/// <summary>Writes a share that was opened into a vault, as a new item or into one field of an item there. None of these save.</summary>
+/// <summary>Writes a share that was opened into a vault as a new item. None of these save.</summary>
 public static class ShareReceipt
 {
     /// <summary>The tag a new item made from a share carries, which lists it under Shared with me and which KeePassXC shows.</summary>
@@ -397,60 +397,5 @@ public static class ShareReceipt
                 return next;
             }
         }
-    }
-
-    /// <summary>
-    /// Writes one shared field into the field of the same name on an item, replacing what it held; the old value stays in the
-    /// item's history, which is how the change is undone.
-    /// </summary>
-    /// <param name="vault">The open vault.</param>
-    /// <param name="item">The item.</param>
-    /// <param name="field">The shared field.</param>
-    /// <returns>Whether the item was found and written.</returns>
-    /// <exception cref="VaultException">The field is one no item here can hold, or more than one item answers to the name. Nothing is changed.</exception>
-    public static bool AddToField(Vault vault, EntryName item, ShareField field)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(field);
-
-        if (!field.IsStandard)
-        {
-            return vault.SetFields(item, [new FieldWrite(field.Name, field.Value, Type: field.Type, TypeGuessed: true)]);
-        }
-
-        if (vault.Find(item) is not { } current)
-        {
-            return false;
-        }
-
-        return vault.UpdateEntry(item, field.Name switch
-        {
-            "username" => current with { Username = field.Value },
-            "password" => current with { Password = field.Value },
-            "url" => current with { Url = field.Value },
-            _ => current with { Notes = field.Value },
-        });
-    }
-
-    /// <summary>Whether the item already holds a value in the field of that name, which adding the shared one replaces.</summary>
-    public static bool Replaces(Vault vault, EntryName item, ShareField field)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(field);
-
-        if (!field.IsStandard)
-        {
-            return vault.Fields(item)?.Any(held => held.Name == field.Name) == true;
-        }
-
-        return vault.Find(item) is { } current && (field.Name switch
-        {
-            "username" => current.Username,
-            "password" => current.Password,
-            "url" => current.Url,
-            _ => current.Notes,
-        }).Length > 0;
     }
 }

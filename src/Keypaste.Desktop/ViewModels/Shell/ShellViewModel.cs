@@ -23,6 +23,7 @@ using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -1577,7 +1578,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             address,
             opener,
             Clipboard,
-            () => [.. Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))],
+            () => Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title)).FirstOrDefault(),
             (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
             CloseReceived,
             _clock,

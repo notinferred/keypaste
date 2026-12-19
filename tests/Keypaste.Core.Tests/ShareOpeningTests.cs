@@ -320,24 +320,6 @@ public sealed class ShareOpeningTests : IDisposable
     }
 
     [Fact]
-    public void Add_to_an_items_field_replaces_it_and_keeps_the_old_value_in_history()
-    {
-        using var vault = _fixture.Open();
-        var field = new ShareField("password", "new-from-the-share", FieldType.Secret);
-
-        Assert.True(ShareReceipt.Replaces(vault, ShareFixture.Chase, field));
-        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, field));
-        Assert.Equal("new-from-the-share", vault.Find(ShareFixture.Chase)!.Password);
-
-        Assert.True(vault.RestoreRevision(ShareFixture.Chase, 0));
-        Assert.Equal(ShareFixture.ChasePassword, vault.Find(ShareFixture.Chase)!.Password);
-
-        Assert.False(ShareReceipt.Replaces(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
-        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
-        Assert.Equal("k", vault.ReadField(ShareFixture.Chase, "API_KEY"));
-    }
-
-    [Fact]
     public async Task A_payload_too_large_says_what_holds_a_link_and_how_large_it_is()
     {
         using var vault = _fixture.Open();

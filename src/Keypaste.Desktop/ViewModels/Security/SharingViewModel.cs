@@ -47,7 +47,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
     private EntryName? _item;
 
-    private string _recipient = string.Empty;
     private string _ttl = "24h";
 
     /// <param name="session">The open vault.</param>
@@ -87,13 +86,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         DoneCommand = new RelayCommand(() => cancel?.Invoke());
         CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
         CopyPassphraseCommand = new AsyncRelayCommand(() => MadePassphrase.HasValue ? CopyPassphraseAsync(MadePassphrase.Compose()) : Task.CompletedTask);
-        RevokeLinkCommand = new AsyncRelayCommand(async () =>
-        {
-            if (_made is { } made && await RevokeMadeAsync(made).ConfigureAwait(true))
-            {
-                cancel?.Invoke();
-            }
-        });
 
         CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Field.Length > 0));
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
@@ -227,10 +219,50 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     private string _unpicked = ShareService.WholeItem;
 
+    /// <summary>Whether the link carries one field rather than the whole item (201): the field <see cref="OneField"/> names, the password first.</summary>
+    internal bool IsOneField
+    {
+        get => !IsWholeItem;
+        set
+        {
+            if (value)
+            {
+                Field = (OneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null))?.Name ?? Field;
+            }
+            else
+            {
+                IsWholeItem = true;
+            }
+        }
+    }
+
+    /// <summary>The one field the link carries, or the one it would carry: the first checked while not the whole item, else the last chosen.</summary>
+    internal ShareFieldChoice? OneField
+    {
+        get => IsWholeItem ? _oneField : FieldChoices.FirstOrDefault(choice => choice.IsChecked);
+        set
+        {
+            _oneField = value;
+
+            if (value is not null)
+            {
+                Field = value.Name;
+            }
+        }
+    }
+
+    private ShareFieldChoice? _oneField;
+
+    /// <summary>How many fields Whole item carries, as its row says it.</summary>
+    internal string WholeItemCount => UseText.FieldsCount(FieldChoices.Count);
+
     private void OnChoiceChanged()
     {
         OnPropertyChanged(nameof(Field));
         OnPropertyChanged(nameof(IsWholeItem));
+        OnPropertyChanged(nameof(IsOneField));
+        OnPropertyChanged(nameof(OneField));
+        OnPropertyChanged(nameof(WholeItemCount));
         CreateCommand.NotifyCanExecuteChanged();
     }
 
@@ -281,13 +313,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         OnChoiceChanged();
     }
 
-    /// <summary>A label for the person's own list. Never sent.</summary>
-    internal string Recipient
-    {
-        get => _recipient;
-        set => SetProperty(ref _recipient, value ?? string.Empty);
-    }
-
     /// <summary>One of <see cref="TtlOptions"/>.</summary>
     internal string Ttl
     {
@@ -298,24 +323,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>One of <see cref="ViewOptions"/>.</summary>
     [ObservableProperty]
     internal partial int Views { get; set; } = 1;
-
-    /// <summary>
-    /// Whether the recipient must also type a passphrase, sent to them separately; on by default with six generated words,
-    /// since the link alone then grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
-    /// </summary>
-    [ObservableProperty]
-    internal partial bool RequirePassphrase { get; set; } = true;
-
-    partial void OnRequirePassphraseChanged(bool value)
-    {
-        if (value && !Passphrase.HasValue)
-        {
-            Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
-        }
-    }
-
-    /// <summary>What Escape would lose, for the dialog: a recipient or a passphrase typed before a link was made, or null.</summary>
-    internal Func<string?> Draft => () => !IsMade && (_recipient.Trim().Length > 0 || Passphrase.HasValue && !Passphrase.IsGenerated) ? "this share link" : null;
 
     /// <summary>The link Create made, shown until Done; keypaste keeps no key, so nothing can show it again.</summary>
     [ObservableProperty]
@@ -332,15 +339,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Copies the made link again, as any value is copied.</summary>
     internal AsyncRelayCommand CopyLinkCommand { get; }
 
-    /// <summary>The made link's passphrase, wiped at Done, empty for a link without one; shown masked beside the link until revealed, to send another way.</summary>
+    /// <summary>The made link's passphrase, wiped at Done; shown masked beside the link until revealed, to send another way.</summary>
     internal SecretField MadePassphrase { get; }
 
     /// <summary>What the masked passphrase beside the link draws when revealed.</summary>
     internal IRevealSource ShownPassphrase { get; }
-
-    /// <summary>Whether the made link has a passphrase to show.</summary>
-    [ObservableProperty]
-    internal partial bool HasMadePassphrase { get; private set; }
 
     /// <summary>Copies the made link's passphrase, as any value is copied.</summary>
     internal AsyncRelayCommand CopyPassphraseCommand { get; }
@@ -348,12 +351,10 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Closes the sheet once the link is made; the link keeps working.</summary>
     internal RelayCommand DoneCommand { get; }
 
-    /// <summary>Revokes the link just made, then closes the sheet.</summary>
-    internal AsyncRelayCommand RevokeLinkCommand { get; }
-
-    private string? _made;
-
-    /// <summary>The passphrase, entered through the masked field.</summary>
+    /// <summary>
+    /// The passphrase the next link is sealed with, six generated words, sent to the recipient separately:
+    /// the link alone then grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
+    /// </summary>
     internal SecretField Passphrase { get; }
 
     /// <summary>A calm sentence when something did not work, or null.</summary>
@@ -421,9 +422,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Candidates = [];
         FieldChoices = [];
         Link = null;
-        HasMadePassphrase = false;
         MadePassphrase.Dispose();
-        _made = null;
         _entries = new(StringComparer.Ordinal);
         _item = null;
         Selected = null;
@@ -449,12 +448,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (RequirePassphrase && !Passphrase.HasValue)
-        {
-            Error = "Type the passphrase the recipient will need, or turn the passphrase off.";
-            return;
-        }
-
         // A link on keypaste.com is one of keypaste's online services; one made elsewhere is not keypaste's to ask terms for.
         if (_terms is not null && !await _terms.AgreedFirstAsync(Strings.AgreeingMakesTheShareLink).ConfigureAwait(true))
         {
@@ -470,8 +463,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        using var passphrase = RequirePassphrase ? Buffer(Passphrase) : null;
-        var request = new ShareRequest(entry, Field, TtlOf(_ttl), Views, passphrase, _recipient.Length == 0 ? null : _recipient);
+        using var passphrase = Buffer(Passphrase);
+        var request = new ShareRequest(entry, Field, TtlOf(_ttl), Views, passphrase, null);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
 
         if (!outcome.Ok)
@@ -494,23 +487,14 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         // The link stays on screen, so one the clipboard would not take is still there to copy.
         var info = outcome.Info!;
-        _made = info.Id;
         MadeTerms = UseText.ShareTerms(info.Views, info.Expires - info.Created);
         Link = outcome.Link;
         MadePassphrase.Clear();
-        if (RequirePassphrase)
-        {
-            MadePassphrase.TakeFrom(Passphrase);
-        }
-
-        HasMadePassphrase = MadePassphrase.HasValue;
+        MadePassphrase.TakeFrom(Passphrase);
         Passphrase.Clear();
 
         // A link made next gets its own passphrase, never this one again.
-        if (RequirePassphrase)
-        {
-            Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
-        }
+        Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
         await CopyLinkAsync(outcome.Link!).ConfigureAwait(true);
 
         if (_item is null)
@@ -529,28 +513,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         await _clipboard.CopyAsync(passphrase, Strings.Passphrase).ConfigureAwait(true);
         Error = _clipboard.Failure is null ? null : Strings.ThePassphraseCouldNotBeCopied;
-    }
-
-    private async Task<bool> RevokeMadeAsync(string id)
-    {
-        Error = null;
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            Error = "The vault is locked. Unlock it, then try again.";
-            return false;
-        }
-
-        var outcome = await _service.RevokeAsync(vault, id, CancellationToken.None).ConfigureAwait(true);
-        if (!outcome.Ok)
-        {
-            Error = outcome.Failure == ShareFailure.None ? Sentence(outcome.Message) : $"{Sentence(outcome.Message)} The link still opens.";
-            return false;
-        }
-
-        _showToast("Revoked. The link no longer opens.");
-        return true;
     }
 
     /// <summary>Makes the link again after the share server said it was unavailable.</summary>

@@ -359,14 +359,6 @@ public sealed class KeepUnsavedWorkTests
         var dialog = shell.Named<SheetBox>("ShareDialog");
         Assert.Same(shell.Shell.Share!.CreateCommand, FormKeys.GetConfirm(dialog));
 
-        shell.Named<TextBox>("Recipient").Text = "someone";
-        RenderedShell.Drain();
-        Press(shell, PhysicalKey.Escape);
-        Assert.Equal("Discard this share link?", shell.Shell.DiscardPrompt);
-        shell.Shell.KeepDraftCommand.Press();
-        Assert.True(shell.Shell.HasShare);
-        Assert.Equal("someone", shell.Shell.Share!.Recipient);
-
         shell.Named<Button>("CancelShare").Command!.Press();
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasShare);

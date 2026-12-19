@@ -71,9 +71,16 @@ internal sealed record DrawnSample(
             .. document.RootElement.GetProperty("states").EnumerateArray().Select(state => (
                 state.GetProperty("id").GetString()!,
                 state.GetProperty("file").GetString()!,
-                state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) : null)),
+                state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) is { } read ? read with { Text = TextOf(state) } : null : null)),
         ];
     }
+
+    /// <summary>The words the drawing shows, one run a line, as the list gives them under <c>text</c>; a sheet's lines the sample doesn't name are read from them.</summary>
+    [JsonIgnore]
+    internal IReadOnlyList<string> Text { get; init; } = [];
+
+    private static IReadOnlyList<string> TextOf(JsonElement state) =>
+        state.TryGetProperty("text", out var text) ? [.. text.EnumerateArray().Select(run => run.GetString() ?? string.Empty)] : [];
 
     /// <summary>A Details row's value by its name, or null.</summary>
     internal string? Table(string name) =>

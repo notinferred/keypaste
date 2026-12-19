@@ -471,24 +471,6 @@
                   </StackPanel>
                 </Border>
 
-                <!-- Delete…: exactly what goes to Trash and what stays, untagged; Cancel first, and Delete never answers Return. -->
-                <Border Name="DeleteQuestion" Classes="form danger" IsVisible="{Binding IsConfirmingDelete}"
-                        ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="body primary" Text="{Binding DeleteQuestion}" TextWrapping="Wrap" ctl:Announcer.Says="{Binding DeleteQuestion}" />
-                    <ItemsControl ItemsSource="{Binding DeleteLines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Classes="form-buttons">
-                      <Button Name="CancelDelete" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
-                      <Button Name="ConfirmDelete" Classes="danger" Content="{x:Static res:Strings.DeleteProject}" Command="{Binding ConfirmDeleteCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
 
 
                 <StackPanel Classes="project-page" IsVisible="{Binding ShowingKeys}">
@@ -848,6 +830,44 @@
   </ScrollViewer>
     </DockPanel>
   </ctl:ListDetail>
+
+  <!-- Delete project… asks first, as a sheet over the window (422a): the stages and variables that go, then the linked folder; Cancel first and
+       holding the keyboard, and Delete never answers Return. -->
+  <ctl:WindowSheet Name="DeleteSheet" IsOpen="{Binding OpenProject.IsConfirmingDelete, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <StackPanel Name="DeleteQuestion" Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Cancel="{Binding CancelDeleteCommand, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DeleteQuestion, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding DeleteQuestion, FallbackValue={x:Null}}" />
+        <Border Classes="statement">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
+          </Grid>
+        </Border>
+        <Border Classes="boxed">
+          <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProjectDeleteRow">
+                <Border Classes="sheets-group-row">
+                  <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
+                    <ctl:KpIcon Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Classes="lands" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="1">
+            <Button Name="CancelDelete" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmDelete" Classes="danger" Content="{Binding DeleteAction, FallbackValue={x:Null}}" Command="{Binding ConfirmDeleteCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
 
   <!-- Copy as .env on a protected stage asks first, as a sheet over the window: how many values leave, that the stage is protected and the
        clipboard clears, then Cancel and the copy named for its count. -->

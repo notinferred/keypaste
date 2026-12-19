@@ -148,7 +148,57 @@ public sealed class FinishThePolishTests
         Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBlock>("ListTitle"))), "a toast covers the list's head");
     });
 
-    /// <summary>A notice lies at the window's foot over the content, so nothing under it moves (F.130).</summary>
+    /// <summary>
+    /// A toast floats over the content as 313, 423 and 424 draw it: the content and the list keep their whole height, rows still
+    /// drawn under the toast, and the list takes the toast's reach as room under its last row, so that row scrolls clear of it.
+    /// </summary>
+    [Fact]
+    public Task A_toast_floats_over_the_content_and_the_lists_last_row_scrolls_clear_of_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toast-over-", vault =>
+        {
+            for (var n = 0; n < 40; n++)
+            {
+                vault.AddEntry(new VaultEntry { Title = $"filler-{n:00}" });
+            }
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var root = (Visual)shell.Window.GetVisualDescendants().OfType<ShellView>().Single();
+        var content = shell.Named<Border>("ContentArea");
+        var whole = BoundsIn(root, content);
+        var list = shell.Named<ListBox>("Rows").GetVisualDescendants().OfType<ScrollViewer>().First();
+        var extent = list.Extent.Height;
+        var viewport = list.Viewport.Height;
+
+        shell.Shell.ShowToast("fabrikam.com moved to Trash", ToastTone.Success);
+        shell.Frame();
+        var toast = BoundsIn(root, shell.Named<StackPanel>("ToastStack"));
+
+        Assert.Equal(whole, BoundsIn(root, content));
+        Assert.True(toast.Intersects(whole), "the toast does not stand over the content");
+        Assert.Equal(viewport, list.Viewport.Height);
+        Assert.True(BoundsIn(root, list).Bottom >= toast.Bottom, $"the list ends at {BoundsIn(root, list).Bottom}, above the toast's foot at {toast.Bottom}");
+
+        // A row level with the toast, beside it, is still drawn: nothing clips the list above the toast.
+        var beside = list.GetVisualDescendants().OfType<TextBlock>()
+            .Where(text => text.Classes.Contains("row-title") && text.IsEffectivelyVisible)
+            .First(text => BoundsIn(root, text) is var at && at.Center.Y > toast.Top && at.Center.Y < toast.Bottom && at.Right < toast.Left);
+        var frame = shell.Frame();
+        Assert.True(frame.Shows(beside.Text!, TextStyle.Of(beside), frame.Of(beside, shell.Window)), $"{beside.Text}, level with the toast, is not drawn");
+        Assert.True(list.Extent.Height > extent, "the list gained no room under its last row");
+
+        list.ScrollToEnd();
+        shell.Frame();
+        var last = list.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible).MaxBy(row => BoundsIn(root, row).Bottom)!;
+        Assert.True(BoundsIn(root, last).Bottom <= toast.Top, $"the last row ends at {BoundsIn(root, last).Bottom}, under the toast from {toast.Top}");
+
+        Assert.Single(shell.Shell.Toasts.Shown).CloseCommand.Execute(null);
+        shell.Frame();
+        Assert.Equal(extent, list.Extent.Height);
+    });
+
+    /// <summary>A notice lies at the window's foot over the content, which keeps its whole height, so nothing under it moves (F.130).</summary>
     [Fact]
     public Task A_notice_lies_over_the_content_at_the_windows_foot_and_moves_nothing() => HeadlessSession.On(() =>
     {
@@ -159,9 +209,11 @@ public sealed class FinishThePolishTests
         shell.Frame();
         var root = (Visual)shell.Window.GetVisualDescendants().OfType<ShellView>().Single();
         var head = BoundsIn(root, shell.Named<TextBlock>("ListTitle"));
+        var content = BoundsIn(root, shell.Named<Border>("ContentArea"));
 
         Assert.False(entries.MoveChosenAsync("Work").Finish());
         shell.Frame();
+        Assert.Equal(content, BoundsIn(root, shell.Named<Border>("ContentArea")));
 
         var error = shell.Named<ToastBox>("EntriesError");
         Assert.True(error.IsEffectivelyVisible, "the refusal was not said");

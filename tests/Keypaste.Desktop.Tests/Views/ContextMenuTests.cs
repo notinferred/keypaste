@@ -46,10 +46,11 @@ public sealed class ContextMenuTests
 
         var menu = RightClick(shell.Window, row);
         Assert.Equal("github", entries.Selected?.Title);
+        // The item's copies, then the ⋯ menu's rows (311): right-click offers what the ⋯ menu does.
         Assert.Equal(
-            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "Copy reference", "Open website", "-", "Add to Favorites", "Edit fields…", "Change kind", "Duplicate", "Move to folder", "Share…", "Rotate", "Generate a new password…", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code", "Show history", "-", "Delete"],
+            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "Share…", "History", "Add tag", "Duplicate", "Move to folder", "Copy reference", "-", "Move to Trash"],
             Headers(menu));
-        string[] needATotp = ["Copy the one-time code", "Replace the one-time code…", "Remove the one-time code"];
+        string[] needATotp = ["Copy the one-time code"];
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => !needATotp.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => needATotp.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
         menu.Hide();
@@ -67,13 +68,14 @@ public sealed class ContextMenuTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
 
-        var menu = RightClick(shell.Window, row);
-        var kinds = Item(menu, "Change kind").Items.OfType<MenuItem>().ToList();
+        // Change kind is the app menu's Item › Change kind, since the row's menu holds the ⋯ menu's rows.
+        entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
+        shell.Settle();
+        var kinds = shell.Commands.Menus.Single(group => group.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Change kind").Entries().OfType<AppCommand>().ToList();
 
         // In New's order (310): the common kinds first, then the rest.
-        Assert.Equal(["Login", "Note", "Database", "Card", "API key", "Identity", "SSH key", "Server", "Wi-Fi"], kinds.Select(item => item.Header as string));
-        kinds.Single(item => item.Header as string == "API key").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        menu.Hide();
+        Assert.Equal(["Login", "Note", "Database", "Card", "API key", "Identity", "SSH key", "Server", "Wi-Fi"], kinds.Select(item => item.Header));
+        kinds.Single(item => item.Header == "API key").Run();
         shell.Settle();
 
         var github = entries.Rows.Single(entry => entry.Title == "github");
@@ -192,12 +194,13 @@ public sealed class ContextMenuTests
         row.Focus();
         RenderedShell.Drain();
 
-        Choose(RightClick(shell.Window, row), "Rotate");
+        Choose(RightClick(shell.Window, row), "Share…");
+        RenderedShell.Drain();
 
-        Assert.True(entries.Detail!.IsConfirmingRotate);
-        Assert.IsType<Button>(shell.Window.FocusManager!.GetFocusedElement());
-        Assert.NotSame(row, shell.Window.FocusManager!.GetFocusedElement());
-        entries.Detail.CancelRotateCommand.Press();
+        Assert.True(shell.Shell.HasShare);
+        var focused = Assert.IsAssignableFrom<Visual>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.True(shell.Named<SheetBox>("ShareDialog").IsVisualAncestorOf(focused), "the keyboard stayed outside the sheet");
+        shell.Shell.Share!.CancelCommand.Press();
     });
 
     [Fact]
@@ -313,7 +316,7 @@ public sealed class ContextMenuTests
         var (again, _) = shell.OpenMenu("ProjectMore");
         Choose(again, "Delete project…");
         Assert.True(screen.OpenProject.IsConfirmingDelete);
-        Assert.Contains("1 item moves to Trash: env/billing/variables.", screen.OpenProject.DeleteLines);
+        Assert.Equal("braces", screen.OpenProject.DeleteRows[0].Icon);
     });
 
     /// <summary>With nothing to warn about, the agents list's title sits in the first 44 px under the title bar, as the items list's does, with no empty notice band above it.</summary>

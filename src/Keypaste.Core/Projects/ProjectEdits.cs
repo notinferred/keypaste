@@ -72,24 +72,6 @@ public sealed class ProjectDeletion
         return new ProjectDeletion(project, trash, untag);
     }
 
-    /// <summary>What deleting does, in sentences a front end shows before asking; names are sanitized and no value appears.</summary>
-    public IReadOnlyList<string> Describe()
-    {
-        List<string> lines = [];
-
-        if (ToTrash.Count > 0)
-        {
-            lines.Add($"{Count(ToTrash.Count)} {(ToTrash.Count == 1 ? "moves" : "move")} to Trash: {string.Join(", ", ToTrash.Select(EntryName.Shown))}.");
-        }
-
-        foreach (var kept in ToUntag)
-        {
-            lines.Add($"'{EntryNameSanitizer.Sanitize(kept.Entry.Title).Text}' stays, untagged ({string.Join(", ", kept.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text))}).");
-        }
-
-        return lines;
-    }
-
     /// <summary>Deletes the environment as previewed, or nothing when the vault no longer holds what the preview read.</summary>
     /// <param name="vault">The open vault, which the caller saves.</param>
     /// <param name="problem">Why nothing was written, or empty.</param>
@@ -125,8 +107,6 @@ public sealed class ProjectDeletion
         problem = string.Empty;
         return true;
     }
-
-    private static string Count(int items) => items == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{items} items");
 }
 
 /// <summary>

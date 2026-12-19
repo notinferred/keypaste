@@ -218,9 +218,6 @@ internal static class UseText
     /// <summary>What the receive sheet asks before fetching a link made on another host.</summary>
     internal static string ShareFromHost(string host) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromHostValue, host);
 
-    /// <summary>What adding a shared field to an item replaces, said before the add.</summary>
-    internal static string ShareReplaces(string field) => string.Format(CultureInfo.CurrentCulture, Strings.ShareReplacesValue, field);
-
     /// <summary>What the receive sheet says before Open spends a view: how many times the link still opens.</summary>
     internal static string ShareOpensWarning(int left) => left <= 1
         ? Strings.ShareOpensOnce
@@ -286,10 +283,6 @@ internal static class UseText
     internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0
         ? string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValue, title, vault)
         : string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValueSkipped, title, vault, skipped);
-
-    /// <summary>What Add to an item's field did.</summary>
-    internal static string ShareAddedField(string field, string item) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedFieldValueToValue, field, item);
 
     /// <summary>The waiting line: open the link sent to <paramref name="email"/> on this computer.</summary>
     internal static string SignInWaiting(string email) =>
@@ -614,6 +607,24 @@ internal static class UseText
 
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
+
+    /// <summary>Where an export's items came, once imported: "Items came into Personal."</summary>
+    internal static string ItemsCameInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsCameIntoValue, vault);
+
+    /// <summary>A received share's Save, naming its vault: "Save to Personal".</summary>
+    internal static string SaveTo(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SaveToValue, vault);
+
+    /// <summary>How many fields Share's Whole item carries: "6 fields".</summary>
+    internal static string FieldsCount(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFields, count);
+
+    /// <summary>A button that deletes what it names: "Delete keypaste-services".</summary>
+    internal static string DeleteNamed(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, name);
+
+    /// <summary>What the undo notice says once an item went to Trash: "fabrikam.com moved to Trash".</summary>
+    internal static string MovedToTrash(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name);
+
+    /// <summary>A project's stages and variables, as Delete project… counts them: "2 stages, 6 variables".</summary>
+    internal static string StagesAndVariables(int stages, int variables) => string.Format(CultureInfo.CurrentCulture, Strings.StagesAndVariablesValue, stages, variables);
 
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);

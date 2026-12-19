@@ -89,15 +89,15 @@ public sealed class AccountJourneyTests : IDisposable
 
         Assert.True(Shows(window, "ShareSignIn"));
         Assert.False(Shows(window, "CreateLink"));
-        Assert.Contains("Share links need a free keypaste account", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
+        Assert.Contains("Share links need a free keypaste account.", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
 
         TypeInto(window, "SignInEmail", "new@acme.dev");
         Press(window, Named<Button>(window, "SendSignInLink"));
         await Until(() => Shows(window, "SignInWaiting"));
 
         var login = Assert.Single(_server.Logins);
-        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", Text(window, "SignInWaiting"));
-        Assert.Equal("Waiting… (expires in 15 minutes)", Text(window, "SignInExpires"));
+        Assert.Equal("Open the link sent to new@acme.dev on this computer.", Text(window, "SignInWaiting"));
+        Assert.Equal("Waiting · the link expires in 15 minutes", Text(window, "SignInExpires"));
         Assert.True(Shows(window, "SendSignInAgain"));
         Assert.False(Shows(window, "SendSignInLink"));
 

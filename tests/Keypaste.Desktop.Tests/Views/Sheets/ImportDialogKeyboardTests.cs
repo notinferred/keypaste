@@ -12,12 +12,13 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Sheets;
 
 /// <summary>The import dialog keeps the keyboard: after unlock Enter imports, and Esc cancels wherever focus is.</summary>
 [Trait("Level", "UI")]
@@ -49,6 +50,36 @@ public sealed class ImportDialogKeyboardTests
         Drain(import.ConfirmCommand.ExecutionTask ?? Task.CompletedTask);
 
         Assert.Equal(["Imported 3 items from foreign.kdbx"], announced);
+    });
+
+    // A62: the sheet reads top to bottom, so Tab from the password reaches its eye and Use a key before the footer's Cancel and Unlock.
+    [Fact]
+    public Task Tab_walks_the_password_then_Use_a_key_then_the_footer() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        using var session = Open(fixture);
+        using var import = new KdbxImportViewModel(session, Source(fixture), (_, _, _) => { }, _ => { });
+        var window = Show(import);
+        var password = PasswordField(window);
+        password.Focus();
+        List<string> reached = [];
+
+        for (var step = 0; step < 4; step++)
+        {
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var focused = window.FocusManager?.GetFocusedElement() as Control;
+            reached.Add(focused is null ? string.Empty : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string ?? focused.Name ?? string.Empty);
+        }
+
+        Assert.Equal(["Reveal " + Keypaste.Desktop.Resources.Strings.PasswordForThisFile, Keypaste.Desktop.Resources.Strings.UseAKey, Keypaste.Desktop.Resources.Strings.Cancel, Keypaste.Desktop.Resources.Strings.Unlock], reached);
+
+        // The walk wraps round the sheet, so its order is held where it starts: the fields come before the footer, as a screen reader reads them.
+        var stops = window.GetVisualDescendants().OfType<InputElement>().Where(stop => stop.Focusable && stop.IsEffectivelyVisible && KeyboardNavigation.GetIsTabStop(stop)).ToList();
+        var cancel = window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Content as string == Keypaste.Desktop.Resources.Strings.Cancel);
+        var field = stops.FindIndex(stop => stop == password || password.IsVisualAncestorOf(stop));
+        Assert.InRange(field, 0, stops.IndexOf(cancel) - 1);
     });
 
     [Fact]
