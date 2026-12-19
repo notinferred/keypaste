@@ -54,7 +54,8 @@
       StackPanel.share-lines      what was shared, to whom and its receipt, 2 apart
       TextBlock.status            a link's state, muted, in the success or info tone
       TextBlock.table-inset       a line beside or under a table, 14 in as its rows' words
-      Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's
+      Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's and Settings' (the kit's .ico.n)
+      Border.place-tile.warn      a place's tile on the warning tint, its icon in the warning tone, as a finding's (.ico.warn)
     The activity log (A40, 211):
       Grid.log-page               the log's page, 36 from the pane's end
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
@@ -422,6 +423,12 @@
   <Style Selector="Border.place-tile.plain > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <Style Selector="Border.place-tile.warn">
+    <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+  </Style>
+  <Style Selector="Border.place-tile.warn > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
   <Style Selector=":is(TextBlock).note-text.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -432,10 +439,6 @@
   <Style Selector="Grid.log-status">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogStatusGap}" />
     <Setter Property="Margin" Value="{DynamicResource KpLogStatusMargin}" />
-  </Style>
-  <!-- Refresh sits on the status's line without making it taller. -->
-  <Style Selector="Grid.log-status > Button">
-    <Setter Property="Margin" Value="{DynamicResource KpLogRefreshMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).log-text.wraps">
     <Setter Property="TextWrapping" Value="Wrap" />

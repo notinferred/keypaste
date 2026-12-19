@@ -379,18 +379,21 @@ public sealed class AgentsFirstLevelTests
         }
     }
 
-    /// <summary>The person at the prompt: allows every request until told to hold, then leaves each waiting until it is withdrawn.</summary>
+    /// <summary>The person at the prompt: allows every request, once or always as told, until told to hold, then leaves each waiting until it is withdrawn.</summary>
     internal sealed class Person : IApprovalChannel
     {
         internal bool Hold { get; set; }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => AnswerAsync(cancellationToken);
+        /// <summary>Whether a prompt that offers Always allow is answered with it, rather than once.</summary>
+        internal bool AlwaysAllows { get; set; }
 
-        private async ValueTask<ApprovalAnswer> AnswerAsync(CancellationToken cancellationToken)
+        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => AnswerAsync(prompt, cancellationToken);
+
+        private async ValueTask<ApprovalAnswer> AnswerAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
         {
             if (!Hold)
             {
-                return ApprovalAnswer.ApprovedOnce;
+                return AlwaysAllows && prompt.OffersAlways ? ApprovalAnswer.AlwaysAllowed : ApprovalAnswer.ApprovedOnce;
             }
 
             try

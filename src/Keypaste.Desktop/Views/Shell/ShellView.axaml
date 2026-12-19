@@ -95,6 +95,7 @@
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
                         Sections="{x:Static vm:SecuritySectionChoice.All}"
                         Section="{x:Static vm:SecuritySectionChoice.Findings}"
+                        WarnTile="True"
                         Screen="Recommendations"
                         Subheading="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}"
                         PageScrolls="False">

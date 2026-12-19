@@ -22,6 +22,7 @@
 
 
       <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
+                      PlainTile="True"
                         Sections="{x:Static vm:SettingsSectionChoice.All}"
                         Section="{Binding Section}"
                         SectionIsOpen="{Binding SectionIsOpen}"

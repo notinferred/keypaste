@@ -617,7 +617,6 @@
        an edited row's tint 12 past its ends; a chosen row's detail 8 under it and 12 over the next. -->
   <Thickness x:Key="KpLogPagePad">12,0,36,24</Thickness>
   <x:Double x:Key="KpLogStatusGap">8</x:Double>
-  <Thickness x:Key="KpLogRefreshMargin">0,-6</Thickness>
   <Thickness x:Key="KpLogStatusMargin">0,0,0,18</Thickness>
   <Thickness x:Key="KpLogVerdictMargin">0,0,0,14</Thickness>
   <x:Double x:Key="KpLogFiltersGap">6</x:Double>

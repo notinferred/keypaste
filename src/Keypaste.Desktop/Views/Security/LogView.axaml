@@ -23,8 +23,8 @@
       <StackPanel>
 
         <!-- Whether the log holds and how many records show, the file's path on its tooltip; the log is plaintext machine state,
-             hash-chained, not stored inside the vault or signed. Refresh reads it again, since the page reads it when it opens. -->
-        <Grid Classes="log-status" ColumnDefinitions="*,Auto" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+             hash-chained, not stored inside the vault or signed. The page reads it each time it opens. -->
+        <Grid Classes="log-status" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <Grid Name="LogStatus" Classes="note-row" ColumnDefinitions="Auto,*" Background="Transparent"
                 ToolTip.Tip="{Binding LogPath}" AutomationProperties.Name="{Binding Status}">
             <Panel>
@@ -34,14 +34,6 @@
             <TextBlock Grid.Column="1" Name="StatusText" Classes="log-text wraps" Text="{Binding Status}"
                        Classes.danger="{Binding StatusIsEdited}" Classes.ok="{Binding !StatusIsEdited}" />
           </Grid>
-          <Button Grid.Column="1"
-                  Classes="icon ghost sm"
-                  Name="RefreshLog"
-                  ToolTip.Tip="{x:Static res:Strings.ReadTheLogAgain}"
-                  AutomationProperties.Name="{x:Static res:Strings.Refresh}"
-                  Command="{Binding RefreshCommand}">
-            <ctl:KpIcon Classes="small" Icon="refresh-cw" />
-          </Button>
         </Grid>
 
         <!-- Check history's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->

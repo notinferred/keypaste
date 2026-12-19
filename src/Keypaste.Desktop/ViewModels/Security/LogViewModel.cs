@@ -368,7 +368,7 @@ internal sealed partial class LogViewModel : ObservableObject
     {
         _history = history;
 
-        _verdict = _history.Report is { } report ? ChainVerdict.From(report, _clock.LocalTimeZone) : null;
+        _verdict = _history.Report is { } report ? ChainVerdict.From(report, _clock.LocalTimeZone, TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _clock.LocalTimeZone).Date) : null;
         _verdictShown = false;
         _limitsShown = false;
         _message = _history.Kind switch

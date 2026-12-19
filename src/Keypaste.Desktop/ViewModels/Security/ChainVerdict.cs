@@ -53,14 +53,15 @@ internal sealed class ChainVerdict
 
     /// <param name="report">What the verifier found.</param>
     /// <param name="zone">The zone the table's TIME column is in, so a break names the time the row shows.</param>
-    internal static ChainVerdict From(AuditChainReport report, TimeZoneInfo zone)
+    /// <param name="today">Today in that zone, so a break in an earlier year names its year, as the log's rows do.</param>
+    internal static ChainVerdict From(AuditChainReport report, TimeZoneInfo zone, DateTime today)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(zone);
 
         return report.Verdict switch
         {
-            AuditChainVerdict.Broken => Broken(report, zone),
+            AuditChainVerdict.Broken => Broken(report, zone, today),
             _ when AuditText.Fails(report.AnchorCheck) => Cut(report),
             _ when report.Records == 0 => new ChainVerdict(report)
             {
@@ -88,7 +89,7 @@ internal sealed class ChainVerdict
         };
     }
 
-    private static ChainVerdict Broken(AuditChainReport report, TimeZoneInfo zone)
+    private static ChainVerdict Broken(AuditChainReport report, TimeZoneInfo zone, DateTime today)
     {
         var breaks = report.Findings.Where(finding => finding.IsBreak).ToList();
         var first = breaks.FirstOrDefault();
@@ -101,8 +102,10 @@ internal sealed class ChainVerdict
             Sentence = at is { } when
                 ? $"The record at {when.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} doesn't match what keypaste wrote. The records before it are intact."
                 : Strings.ARecordDoesntMatch,
-            // As the activity log's status says it: the day and the minute, "15 Dec 09:02".
-            EditedAt = at is { } edited ? $"{Globalization.PersonTime.DayMonth(edited.DateTime)} {Globalization.PersonTime.Clock(edited)}" : null,
+            // As the activity log's rows say it: the day and the minute, "15 Dec 09:02", with the year when it isn't this one.
+            EditedAt = at is { } edited
+                ? $"{(edited.Year == today.Year ? Globalization.PersonTime.DayMonth(edited.DateTime) : Globalization.PersonTime.DayMonthYear(edited))} {Globalization.PersonTime.Clock(edited)}"
+                : null,
             Breaks = [.. breaks.Select(finding => Break(finding, zone))],
             Paragraphs =
             [

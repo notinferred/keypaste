@@ -122,6 +122,49 @@ public sealed class AgentActivityViewTests
         window.Close();
     });
 
+    /// <summary>
+    /// End on an agent's page ends what it may use until the vault locks, as the access strip's End does, and nothing more: its saved
+    /// Always allow stays, and the next request for what it held asks the person again.
+    /// </summary>
+    [Fact]
+    public Task End_on_an_agents_page_ends_only_its_answers_kept_until_lock() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        string item;
+
+        using (var read = agents.Authority.Session.Read())
+        {
+            item = read.Vault!.ReadEntries().First(entry => entry.Title == "example").Uuid!;
+        }
+
+        // A saved Always allow for the item's username, and an Always allow until lock for its password.
+        agents.Authority.ChangeRules(TempVault.Agent, rules => rules.Remembering(new Core.Agents.RememberedAnswer(TempVault.Agent, item, "username", Core.Agents.AccessRule.Allow), confirmed: true));
+        agents.Person.AlwaysAllows = true;
+        Assert.NotNull((await agents.RequestAsync("password"))?.Value);
+        agents.Person.AlwaysAllows = false;
+        Assert.Single(agents.Authority.UntilLockedOf(TempVault.Agent));
+        agents.Settle();
+
+        var row = agents.Model.Rows.Single(row => row.Key == TempVault.Agent);
+        agents.Model.Open(row);
+        agents.Settle();
+        Assert.True(row.HasAccessNow);
+        var end = agents.Window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "EndAccess", IsEffectivelyVisible: true });
+        Assert.True(end.IsEffectivelyEnabled);
+        end.Command!.Execute(end.CommandParameter);
+        agents.Settle();
+
+        Assert.Empty(agents.Authority.UntilLockedOf(TempVault.Agent));
+        Assert.False(row.HasAccessNow);
+        Assert.True(agents.Authority.TryRules(out var rules, out _));
+        Assert.Single(rules.AnswersOf(TempVault.Agent));
+
+        // What it held is asked about again: a person who holds the prompt leaves the request waiting rather than released unasked.
+        agents.Person.Hold = true;
+        var asked = agents.RequestAsync("password");
+        await Assert.ThrowsAnyAsync<Exception>(() => asked.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+    });
+
     /// <summary>The message is drawn while the app is serving agents, not only in the card shown when it is not, and goes when the log opens.</summary>
     [Fact]
     public Task A_log_that_will_not_open_stays_on_Agents_until_it_opens() => HeadlessSession.On(async () =>

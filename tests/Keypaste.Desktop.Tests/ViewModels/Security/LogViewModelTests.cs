@@ -3,6 +3,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
@@ -470,6 +471,21 @@ public sealed class LogViewModelTests : IDisposable
     /// Saying nothing until somebody pressed a button would let a tampered log look like an untouched one, and
     /// hiding the records would let an attacker make the log unreadable by editing one byte of it.
     /// </remarks>
+    /// <summary>An edit in an earlier year names its year, as the log's rows name an earlier year's day.</summary>
+    [Fact]
+    public void An_edit_in_an_earlier_year_names_its_year()
+    {
+        _home.Append("env/dev/STRIPE_KEY", "env/prod/GITHUB_TOKEN");
+        _home.Alter();
+        var written = DateTimeOffset.Now;
+
+        var thisYear = new LogViewModel(_home.Home, new ManualClock(DateTimeOffset.UtcNow) { Zone = TimeZoneInfo.Local });
+        var nextYear = new LogViewModel(_home.Home, new ManualClock(DateTimeOffset.UtcNow.AddYears(1)) { Zone = TimeZoneInfo.Local });
+
+        Assert.DoesNotContain(written.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ", thisYear.Status.Split(" · ")[0], StringComparison.Ordinal);
+        Assert.Contains(written.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), nextYear.Status.Split(" · ")[0], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_broken_chain_is_said_without_hiding_the_records()
     {
