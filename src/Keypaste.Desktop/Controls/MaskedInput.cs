@@ -49,6 +49,10 @@ internal sealed class MaskedInput : TemplatedControl
     internal static readonly StyledProperty<IRevealSource?> RevealSourceProperty =
         AvaloniaProperty.Register<MaskedInput, IRevealSource?>(nameof(RevealSource));
 
+    /// <summary>Whether the field stays masked, with no eye, as the unlock card's master password does (DESIGN, browser-field).</summary>
+    internal static readonly StyledProperty<bool> StaysMaskedProperty =
+        AvaloniaProperty.Register<MaskedInput, bool>(nameof(StaysMasked));
+
     private SecretEditor? _editor;
     private RevealedValue? _revealed;
     private RevealButton? _eye;
@@ -88,6 +92,12 @@ internal sealed class MaskedInput : TemplatedControl
         set => SetValue(RevealSourceProperty, value);
     }
 
+    internal bool StaysMasked
+    {
+        get => GetValue(StaysMaskedProperty);
+        set => SetValue(StaysMaskedProperty, value);
+    }
+
     /// <summary>The editor the characters are typed into.</summary>
     internal SecretEditor? Editor => _editor;
 
@@ -106,8 +116,8 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>Pastes where the caret stands, as the paste gesture does, for the Edit menu.</summary>
     internal void Paste() => _editor?.Paste();
 
-    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink.</summary>
-    private IRevealSource? Revealing => RevealSource ?? Sink?.RevealEntered();
+    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink; nothing where the field stays masked.</summary>
+    private IRevealSource? Revealing => StaysMasked ? null : RevealSource ?? Sink?.RevealEntered();
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -140,7 +150,7 @@ internal sealed class MaskedInput : TemplatedControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == SinkProperty || change.Property == RevealSourceProperty)
+        if (change.Property == SinkProperty || change.Property == RevealSourceProperty || change.Property == StaysMaskedProperty)
         {
             AimEye();
         }

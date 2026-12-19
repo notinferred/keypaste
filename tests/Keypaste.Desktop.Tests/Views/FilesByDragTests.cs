@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -46,8 +47,9 @@ public sealed class FilesByDragTests
 
     private static DropCue Cue(TopLevel window) => window.GetVisualDescendants().OfType<DropCue>().First();
 
+    // The caption the cue draws: a whole window's by the pointer, any other's in its toast.
     private static string Caption(DropCue cue) =>
-        cue.GetVisualDescendants().OfType<TextBlock>().Single().Text!;
+        cue.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible).Text!;
 
     private static (UnlockViewModel Model, Window Window, TempVault Vault, AppVaultSession Session) Unlock(bool remembered = true)
     {
@@ -110,6 +112,11 @@ public sealed class FilesByDragTests
         WindowDrag.Over(screen.Window, at, WindowDrag.Files(other));
         Assert.True(Cue(screen.Window).IsVisible);
         Assert.Equal("Open other.kdbx", Caption(Cue(screen.Window)));
+
+        // Over a whole window, the caption stands by the pointer, 12 right of it and under it (A01).
+        var byPointer = Cue(screen.Window).GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "PointerCaption");
+        var stands = byPointer.TranslatePoint(default, screen.Window)!.Value;
+        Assert.Equal((at.X + 12, at.Y + 12), (Math.Round(stands.X), Math.Round(stands.Y)));
 
         WindowDrag.Drop(screen.Window, at, WindowDrag.Files(other));
         Assert.False(Cue(screen.Window).IsVisible);

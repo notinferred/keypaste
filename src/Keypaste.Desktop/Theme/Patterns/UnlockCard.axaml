@@ -2,128 +2,39 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- The unlock card (114): a locked vault's unlock asked for from another app, on the surface with the card's ring and shadow. -->
-  <Style Selector="Border.unlock-card">
-    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="{DynamicResource KpCardPad}" />
-    <Setter Property="Margin" Value="24" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+  <!--
+    The unlock card's body (114), on the card every prompt is (Prompts.axaml's Border.claim, claim-body and claim-head-row): each request in
+    one sentence 10 under the head row, at the meta size in muted; then Touch ID or Windows Hello across the card, 32 high, 14 under them, and the
+    master password 8 under it in the editing look (Flows.axaml's fw-field); without either, the password first and Unlock under it.
+    Classes:
+      ItemsControl.unlock-asks   the requests, each a TextBlock.unlock-ask
+      StackPanel.unlock-live     the ways in, or the expired card's line and Dismiss
+      Button.unlock-wide         an answer across the card
+      TextBlock.unlock-message   a refusal or a note under the field
+  -->
+
+  <Style Selector="StackPanel.claim-body > ItemsControl.unlock-asks">
+    <Setter Property="Margin" Value="{StaticResource KpUnlockAsksMargin}" />
   </Style>
-  <!-- An agent waits: the card takes the agent ring, as an agent's approval card does. -->
-  <Style Selector="Border.unlock-card.agent">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
+  <Style Selector="TextBlock.unlock-ask">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
   </Style>
-  <Style Selector=".opaque Border.unlock-card">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
+  <Style Selector="StackPanel.claim-body > StackPanel.unlock-live">
+    <Setter Property="Margin" Value="{StaticResource KpCardAnswersMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpUnlockLiveSpacing}" />
   </Style>
-  <Style Selector="Border.unlock-card TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="Border.unlock-card TextBlock.card-muted">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Border.unlock-card TextBlock.card-message.error">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <!-- The field at rest is its dots alone; the accent underline shows only while it takes keys, the danger one once a password is refused. -->
-  <Style Selector="Border.card-field">
-    <Setter Property="Height" Value="{DynamicResource KpFormFieldHeight}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1.5" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.card-field:focus-within">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <Style Selector="Border.card-field.refused">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector="Button.card-button">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="MinHeight" Value="32" />
+  <Style Selector="StackPanel.unlock-live > Button.unlock-wide">
+    <Setter Property="Height" Value="{StaticResource KpAnswerButtonHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpAnswerButtonHeight}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.card-button /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  <Style Selector="StackPanel.unlock-live > Button.unlock-wide:not(.primary) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
   </Style>
-  <Style Selector="Button.card-button.primary /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpAccent}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-  </Style>
-  <Style Selector="Button.card-button.primary TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-  </Style>
-  <!-- Arming: for its first second the card takes no key and its buttons wait, faded, so typing already under way answers nothing. -->
-  <Style Selector="Border.unlock-card.arming Border.card-field, Border.unlock-card.arming UniformGrid.card-answers">
-    <Setter Property="Opacity" Value="0.5" />
-  </Style>
-  <Style Selector="ProgressBar.card-time">
-    <Setter Property="Height" Value="2" />
-    <Setter Property="MinHeight" Value="2" />
-    <Setter Property="Minimum" Value="0" />
-    <Setter Property="Maximum" Value="100" />
-    <Setter Property="Margin" Value="0,4,0,0" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="ProgressBar.card-time.agent">
-    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
-  </Style>
-  <!-- The card's agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; a 1.5 px corner keeps it a sharp diamond at that size. -->
-  <Style Selector="Border.unlock-card Border.agent-mark">
-    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpAgentMarkSize}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusAgentMark}" />
-    <Setter Property="Background" Value="{DynamicResource KpInfo}" />
-    <Setter Property="RenderTransform" Value="rotate(45deg)" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="4,0" />
-  </Style>
-
-  <!-- The card's parts: its stack 10 apart, the head's lock 16 in muted 8 from its title in medium, at most 240 wide; a request's row 2 above and
-       below, its mark or icon 14 in muted 8 from its words; Touch ID or Windows Hello 8 before Unlock. -->
-  <Style Selector="StackPanel.card-stack">
-    <Setter Property="Spacing" Value="10" />
-  </Style>
-  <Style Selector="StackPanel.card-head">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="8" />
-  </Style>
-  <Style Selector="StackPanel.card-head > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="TextBlock.card-title">
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="MaxWidth" Value="240" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.card-row">
-    <Setter Property="Margin" Value="0,2" />
-  </Style>
-  <Style Selector="StackPanel.card-row > Grid">
-    <Setter Property="ColumnSpacing" Value="8" />
-  </Style>
-  <Style Selector="StackPanel.card-row ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Button.card-button.lead">
-    <Setter Property="Margin" Value="0,0,8,0" />
-  </Style>
-  <Style Selector="Button.card-button.primary ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-  </Style>
-  <Style Selector="Run.strong">
-    <Setter Property="FontWeight" Value="SemiBold" />
+  <Style Selector="StackPanel.unlock-live > TextBlock.unlock-message.error">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 </Styles>

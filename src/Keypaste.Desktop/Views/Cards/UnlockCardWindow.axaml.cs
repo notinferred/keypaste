@@ -156,7 +156,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         this.FindControl<Border>("Card")!.Classes.Set(_arming, held);
 
-        foreach (var name in (string[])["CardAnswers", "CardOpenKeypaste", "CardDismiss"])
+        foreach (var name in (string[])["CardQuickUnlock", "CardUnlock", "CardOpenKeypaste", "CardDismiss"])
         {
             this.FindControl<Control>(name)!.IsEnabled = !held;
         }

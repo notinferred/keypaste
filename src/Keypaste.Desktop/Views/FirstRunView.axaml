@@ -11,7 +11,7 @@
        the unlock form's create form, and Open a file… and the terms of use are links at the window's foot either way. -->
   <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
     <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
-    <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+    <TextBlock Classes="fw-label section over-table label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
     <Border Classes="fw-box">
       <ListBox Name="KeePassXcList"
                Classes="fw-files"
@@ -23,10 +23,10 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Location}">
               <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Classes="mono primary" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="fw-note size-12-5" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="mono primary fw-file-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="fw-note fw-file-folder" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
               </StackPanel>
-              <ctl:KpIcon Classes="muted" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="dim" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

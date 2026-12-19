@@ -862,6 +862,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
     internal partial object? Content { get; private set; }
 
+    partial void OnContentChanged(object? value)
+    {
+        if (FootPlaces is not null)
+        {
+            AgentsRow.DotHidden = value is LockedVaultViewModel;
+        }
+    }
+
     /// <summary>Whether the title bar offers search, New and Lock: not while the vault in view is locked, as the lock screen offers none (app additions A05).</summary>
     internal bool ShowsVaultActions => Content is not LockedVaultViewModel;
 

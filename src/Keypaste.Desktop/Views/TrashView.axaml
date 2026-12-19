@@ -24,8 +24,7 @@
     <ctl:ListDetail x:Name="Split"
                     ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
-                    ShowsDetail="{Binding HasSelection}"
-                    Background="{DynamicResource KpPaneItem}">
+                    ShowsDetail="{Binding HasSelection}">
 
       <!-- The list: its header with the title and the sort, then the two-line rows. A row carries no field value, because RecycledEntry has none. -->
       <Border x:Name="ListColumn" ZIndex="1" Background="{DynamicResource KpPaneList}" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
