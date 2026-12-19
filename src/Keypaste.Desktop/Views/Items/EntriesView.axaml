@@ -534,8 +534,7 @@
                         AutomationProperties.Name="{x:Static res:Strings.MoreActions}">
                   <ctl:KpIcon Icon="ellipsis" />
                   <Button.Flyout>
-                    <!-- The item's menu as 311 draws it: Share…, History, Add tag, Duplicate, Move to… and Copy reference, then what the
-                         drawing leaves out, which nothing else reaches, and Move to Trash last. -->
+                    <!-- The item's menu as 311 draws it: Share…, History, Add tag, Duplicate, Move to… and Copy reference, then Move to Trash. -->
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                       <MenuItem x:Name="ShareItem" Header="{x:Static res:Strings.Share}"
                                 Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShareCommand, FallbackValue={x:Null}}"
@@ -543,7 +542,7 @@
                                 AutomationProperties.Name="{x:Static res:Strings.ShareThisItem}">
                         <MenuItem.Icon><ctl:KpIcon Icon="upload" /></MenuItem.Icon>
                       </MenuItem>
-                      <MenuItem x:Name="HistoryToggle" Header="{Binding History.ToggleLabel}" Command="{Binding History.ToggleCommand}">
+                      <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditPartCommand}" CommandParameter="tags">
@@ -560,20 +559,9 @@
                       <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
                       </MenuItem>
-                      <Separator />
-                      <MenuItem x:Name="RotateFromPane" Header="{x:Static res:Strings.Rotate}" IsVisible="{Binding HasPassword}" Command="{Binding RotateCommand}" />
-                      <MenuItem x:Name="GeneratePassword" Header="{x:Static res:Strings.GenerateANewPasswordLabel}" IsVisible="{Binding HasPassword}" Command="{Binding GeneratePasswordCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.GenerateANewPassword}" />
-                      <MenuItem x:Name="AddTotp" Header="{x:Static res:Strings.AddOneTimeCode}" IsVisible="{Binding CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />
-                      <MenuItem x:Name="ReplaceTotp" Header="{x:Static res:Strings.ReplaceTheOneTimeCode}" IsVisible="{Binding !CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />
-                      <MenuItem x:Name="RemoveTotp" Header="{x:Static res:Strings.RemoveTheOneTimeCode}" IsVisible="{Binding CanRemoveTotp}" Command="{Binding BeginRemoveTotpCommand}" />
-                      <MenuItem x:Name="AddField" Header="{x:Static res:Strings.AddFieldLabel}" Command="{Binding BeginAddFieldCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.AddField}" />
-                      <MenuItem x:Name="AddAttachment" Header="{x:Static res:Strings.AddAttachmentLabel}" Command="{Binding Attachments.AddCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.AddAttachment}" />
-                      <MenuItem x:Name="CopyKeePassId" Header="{x:Static res:Strings.CopyKeePassId}" IsVisible="{Binding HasKeePassId}" Command="{Binding CopyKeePassIdCommand}" />
+                      <!-- Undrawn, kept until the design places them: Import as variables (a decided word and capability), and the two marks
+                           KeePassXC reads too, QualityCheck in its reports and BrowserHideEntry in its browser extension, which nothing else sets. -->
                       <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariables}" IsVisible="{Binding HoldsDotEnv}" Command="{Binding ImportVariablesCommand}" />
-                      <!-- KeePassXC reads both marks too: QualityCheck in its reports, BrowserHideEntry in its browser extension. -->
                       <MenuItem x:Name="ToggleChecks" Header="{Binding ChecksLabel}" Command="{Binding ToggleChecksCommand}" />
                       <MenuItem x:Name="ToggleBrowserFill" Header="{Binding BrowserFillLabel}" Command="{Binding ToggleBrowserFillCommand}" />
                       <Separator />
@@ -607,7 +595,7 @@
                         </TextBox.InnerLeftContent>
                       </TextBox>
                       <TextBlock Classes="menu-group" Text="{x:Static res:Strings.Folders}" />
-                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
+                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveFolders}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:ListOrderChoice">
                             <Button Classes="menu-row" Command="{Binding Command}" CommandParameter="{Binding Parameter}"

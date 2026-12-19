@@ -295,6 +295,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>Whether there is more than one vault to choose from.</summary>
     internal bool ChoosesPlace => Places.Count > 1;
 
+    /// <summary>Save's words, naming the vault the item is saved to (203): "Save to Personal".</summary>
+    internal string SaveLabel => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.SaveToValue, SaveIn?.Vault ?? string.Empty);
+
     /// <summary>The vault an add writes to.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand), nameof(BeginAddToItemCommand))]
@@ -302,6 +305,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     partial void OnSaveInChanged(SaveInChoice? value)
     {
+        OnPropertyChanged(nameof(SaveLabel));
         using (var read = value?.Session.Read() ?? VaultRead.Locked)
         {
             Title = read.Vault is { } vault && _payload is { } payload ? ShareReceipt.FreeTitle(vault, payload.Title) : Title;

@@ -251,7 +251,7 @@ public sealed class ShellImportTests : IDisposable
         var refused = Assert.IsType<KdbxImportViewModel>(shell.Import);
         Assert.True(refused.IsUnreadable);
         Assert.Equal(
-            "Not a KeePass file or an export keypaste reads: Bitwarden JSON, 1Password 1PUX, LastPass CSV, 1Password CSV or KeePassXC CSV.",
+            "Not a KeePass file or an export keypaste reads.",
             refused.Message);
     }
 

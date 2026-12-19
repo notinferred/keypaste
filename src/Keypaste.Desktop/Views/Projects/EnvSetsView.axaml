@@ -841,14 +841,23 @@
         <Border Classes="statement">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-            <ItemsControl Grid.Column="1" ItemsSource="{Binding DeleteLines, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="form-text projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
           </Grid>
+        </Border>
+        <Border Classes="boxed">
+          <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProjectDeleteRow">
+                <Border Classes="sheets-group-row">
+                  <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
+                    <ctl:KpIcon Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Classes="lands" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </Border>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">

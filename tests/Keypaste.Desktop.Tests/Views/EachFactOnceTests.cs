@@ -405,7 +405,7 @@ public sealed class EachFactOnceTests
 
         Assert.False(detail.RotateCommand.CanExecute(null));
         var (menu, _) = shell.OpenMenu("EntryMenu");
-        Assert.False(Menus.Item(menu, "RotateFromPane").IsVisible);
+        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), item => item.Name == "RotateFromPane" && item.IsVisible);
         menu.Hide();
         var password = shell.Named<CopyableValue>("CopyPasswordValue");
         Assert.False(detail.CopyPasswordCommand.CanExecute(null));

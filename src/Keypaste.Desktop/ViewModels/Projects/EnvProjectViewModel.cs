@@ -1180,6 +1180,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The question Delete… asks, naming the environment.</summary>
     internal string DeleteQuestion => UseText.DeleteEnvironment(DisplayName);
 
+    /// <summary>What Delete project… lists as going (422a): the stages with how many there are and the variables, then the linked folder.</summary>
+    internal IReadOnlyList<ProjectDeleteRow> DeleteRows =>
+    [
+        new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
+        .. Folder.Folder is not null ? [new ProjectDeleteRow("folder", Folder.FolderTip, Strings.LinkedFolder)] : Array.Empty<ProjectDeleteRow>(),
+    ];
+
     /// <summary>Delete's button, naming the project it deletes.</summary>
     internal string DeleteAction => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.DeleteValue, DisplayName);
 
@@ -1290,6 +1297,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CancelRename();
         _deletion = ProjectDeletion.Preview(vault, Name);
         DeleteLines = _deletion.ToTrash.Count == 0 && _deletion.ToUntag.Count == 0 ? [Strings.NothingIsSavedInItYet] : _deletion.Describe();
+        OnPropertyChanged(nameof(DeleteRows));
         IsConfirmingDelete = true;
         _report(null);
     }

@@ -92,7 +92,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
         else
         {
             Message = exportFormats is { Count: > 0 } && error.Contains("is not a KeePass database", StringComparison.Ordinal)
-                ? $"Not a KeePass file or an export keypaste reads: {ExportImportViewModel.Either(exportFormats)}."
+                ? "Not a KeePass file or an export keypaste reads."
                 : exportFormats is { Count: > 0 }
                     ? $"{WhyUnreadable(path, error)} Nor is it an export keypaste reads: {ExportImportViewModel.Either(exportFormats)}. Choose another file."
                     : WhyUnreadable(path, error);

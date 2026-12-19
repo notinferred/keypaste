@@ -31,7 +31,7 @@
                        Text="{Binding ItemTitle}"
                        ToolTip.Tip="{Binding SelectedWhat}" />
           </Grid>
-          <TextBlock Classes="sheets-sub" IsVisible="{Binding ShowsForm}" Text="{Binding Opens}" />
+          <TextBlock Classes="sheets-sub" IsVisible="{Binding ShowsForm}" Text="{x:Static res:Strings.ShareOpensWithLinkAndPassphrase}" />
 
           <!-- Signed out, what the account is for and the sign-in stand in place of the form; while the link is waited for, the sign-in says where it went. -->
           <StackPanel Name="ShareSignIn" IsVisible="{Binding NeedsAccount}">
@@ -104,84 +104,56 @@
           </StackPanel>
 
           <StackPanel IsVisible="{Binding ShowsForm}">
-            <!-- Which of the item's fields the link carries: all of them, the whole item, by default. -->
+            <!-- What the link carries (201): the whole item, or one field chosen from its menu. -->
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatToShare}" />
-            <CheckBox x:Name="ShareWholeItem" Classes="sheets-choice" IsChecked="{Binding IsWholeItem}" Content="{x:Static res:Strings.WholeItem}" />
-            <ItemsControl x:Name="ShareFields" Classes="sheets-fields" ItemsSource="{Binding FieldChoices}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="securityvm:ShareFieldChoice">
-                  <!-- The name as words, since a field's underscores are no access keys. -->
-                  <CheckBox IsChecked="{Binding IsChecked}">
-                    <TextBlock Text="{Binding Label}" />
-                  </CheckBox>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Classes="fw-help" Text="{x:Static res:Strings.OneTimeCodesAndAttachmentsStay}" />
+            <RadioButton x:Name="ShareWholeItem" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsWholeItem}"
+                         AutomationProperties.Name="{x:Static res:Strings.WholeItem}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.WholeItem}" />
+                <TextBlock Grid.Column="1" Classes="count" Text="{Binding WholeItemCount}" />
+              </Grid>
+            </RadioButton>
+            <RadioButton x:Name="ShareOneField" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsOneField}"
+                         AutomationProperties.Name="{x:Static res:Strings.OneField}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.OneField}" />
+                <!-- The field's name as words, since its underscores are no access keys. -->
+                <ComboBox x:Name="ShareField" Grid.Column="1" Classes="quiet" ItemsSource="{Binding FieldChoices}" SelectedItem="{Binding OneField}"
+                          AutomationProperties.Name="{x:Static res:Strings.OneField}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="securityvm:ShareFieldChoice">
+                      <TextBlock Classes="mono" Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </RadioButton>
 
-            <!-- Expires and Views as one boxed table, each row its choice. -->
+            <!-- Expires and Views as one boxed table, each row its menu. -->
             <Border Classes="boxed sheets-spaced">
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
                     <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
-                    <ListBox x:Name="Expires" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Expires}"
-                             Classes="segmented sheets-choice"
-                             ItemsSource="{Binding TtlChoices}"
-                             SelectedItem="{Binding Ttl}">
-                      <ListBox.ItemTemplate>
+                    <ComboBox x:Name="Expires" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Expires}"
+                              ItemsSource="{Binding TtlChoices}" SelectedItem="{Binding Ttl}">
+                      <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                           <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
                         </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
                   </Grid>
                 </Border>
                 <Border Classes="boxed-row next">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
                     <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
-                    <ListBox x:Name="Views" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Views}"
-                             Classes="segmented sheets-choice"
-                             ItemsSource="{Binding ViewChoices}"
-                             SelectedItem="{Binding Views}" />
+                    <ComboBox x:Name="Views" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Views}"
+                              ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding Views}" />
                   </Grid>
                 </Border>
               </StackPanel>
             </Border>
-
-            <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
-            <ToggleButton x:Name="AddRecipient"
-                          Classes="ghost sm sheets-disclosure sheets-spaced"
-                          AutomationProperties.Name="{x:Static res:Strings.Recipient}">
-              <StackPanel Classes="icon-label">
-                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#AddRecipient.IsChecked}" />
-                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #AddRecipient.IsChecked}" />
-                <TextBlock Text="{x:Static res:Strings.Recipient}" />
-              </StackPanel>
-            </ToggleButton>
-            <TextBox x:Name="Recipient" AutomationProperties.Name="{x:Static res:Strings.Recipient}"
-                     Classes="fw-field"
-                     IsVisible="{Binding #AddRecipient.IsChecked}"
-                     ToolTip.Tip="{x:Static res:Strings.ForYourListOnlyNeverSent}"
-                     Text="{Binding Recipient}"
-                     MaxLength="128" />
-
-            <CheckBox x:Name="RequirePassphrase"
-                      Classes="sheets-choice sheets-spaced"
-                      IsChecked="{Binding RequirePassphrase}"
-                      Content="{x:Static res:Strings.RequireAPassphraseSentSeparately}" />
-
-            <StackPanel IsVisible="{Binding RequirePassphrase}">
-              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.Passphrase}" />
-              <ctl:MaskedInput x:Name="SharePassphrase"
-                               Classes="fw-field"
-                               Sink="{Binding Passphrase}"
-                               MaskedLength="{Binding Passphrase.MaskedLength}"
-                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
-              <!-- Said under the field, not in a tooltip, which lay over the field as it was typed in. -->
-              <TextBlock Classes="fw-help" Text="{x:Static res:Strings.SixGeneratedWordsShownWithTheLink}" />
-              <TextBlock Name="SharePassphraseNote" Classes="fw-help" Text="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}" />
-            </StackPanel>
           </StackPanel>
 
         </StackPanel>

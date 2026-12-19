@@ -95,37 +95,6 @@
               </ItemsControl>
             </Border>
 
-            <!-- Where it goes: the vault where several are unlocked, then the new item's title or the item and field. -->
-            <StackPanel IsVisible="{Binding ChoosesPlace}">
-              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Vault}" />
-              <ComboBox x:Name="ReceiveVault" AutomationProperties.Name="{x:Static res:Strings.Vault}" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" />
-            </StackPanel>
-
-            <StackPanel IsVisible="{Binding !IsAddingToItem}">
-              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Title}" />
-              <TextBox x:Name="ReceivedItemTitle" Classes="fw-field" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding Title}" />
-              <Button x:Name="BeginAddToItem" Classes="ghost sm sheets-disclosure sheets-spaced"
-                      Content="{x:Static res:Strings.AddToAnItemsField}" Command="{Binding BeginAddToItemCommand}" />
-            </StackPanel>
-
-            <StackPanel IsVisible="{Binding IsAddingToItem}">
-              <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.FieldToAdd}" />
-              <ComboBox x:Name="ReceiveField" AutomationProperties.Name="{x:Static res:Strings.FieldToAdd}" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Fields}" SelectedItem="{Binding TargetField}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
-                    <TextBlock Text="{Binding Label}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-              <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.Item}" />
-              <AutoCompleteBox x:Name="ReceiveItem" AutomationProperties.Name="{x:Static res:Strings.Item}"
-                               FilterMode="ContainsOrdinal" ItemsSource="{Binding Items}" SelectedItem="{Binding TargetItem}" />
-              <TextBlock x:Name="ReceiveReplaces" Classes="fw-help" Text="{Binding ReplaceNote}"
-                         IsVisible="{Binding ReplaceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Button Classes="ghost sm sheets-disclosure sheets-spaced" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddToItemCommand}" />
-            </StackPanel>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -175,20 +144,14 @@
           </StackPanel>
         </Grid>
 
-        <!-- Once open: Add to vault, the one primary; an item's field behind its own form. -->
+        <!-- Once open (203): Close, and Save to the vault in view, the one primary. -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsOpenedActions}">
           <StackPanel Grid.Column="1">
             <Button x:Name="CloseReceived" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
             <Button x:Name="AddReceivedToVault"
                     Classes="primary"
-                    IsVisible="{Binding !IsAddingToItem}"
-                    Content="{x:Static res:Strings.AddToVault}"
+                    Content="{Binding SaveLabel}"
                     Command="{Binding AddToVaultCommand}" />
-            <Button x:Name="AddReceivedToItem"
-                    Classes="primary"
-                    IsVisible="{Binding IsAddingToItem}"
-                    Content="{x:Static res:Strings.AddToItem}"
-                    Command="{Binding AddToItemCommand}" />
           </StackPanel>
         </Grid>
       </StackPanel>
