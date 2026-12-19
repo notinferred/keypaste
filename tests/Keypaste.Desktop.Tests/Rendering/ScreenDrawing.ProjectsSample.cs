@@ -43,8 +43,22 @@ internal static partial class ScreenDrawing
     // A variable the chosen stage lacks, as the sample draws its value: "Not set", and "set in prod" where another stage holds it.
     private const string _notSet = "Not set";
 
-    /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list.</summary>
-    private static bool IsProjects(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected) is { Section: "Projects" };
+    // The pages whose states the seeder shows a project's stage for: the app additions' Projects pages. The final pass's project pages
+    // (404, 421, 422, 1110 to 1117, 315) stay with Projects' own screens.
+    private static readonly HashSet<string> _projectPages = new(StringComparer.Ordinal)
+    {
+        "app-additions-2026-12-17/screens/A70-project-variables.html",
+        "app-additions-2026-12-17/screens/A71-add-paste-variables.html",
+        "app-additions-2026-12-17/screens/A72-import-env.html",
+        "app-additions-2026-12-17/screens/A73-stage-rename.html",
+        "app-additions-2026-12-17/screens/A74-items-in-stage.html",
+    };
+
+    /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list, on a page the seeder shows.</summary>
+    private static bool IsProjects(string file, DrawnSample? sample) => _projectPages.Contains(file) && ChoosesProject(sample);
+
+    /// <summary>Whether a sample's sidebar has a project chosen, whose list is its stages rather than items.</summary>
+    private static bool ChoosesProject(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected) is { Section: "Projects" };
 
     /// <summary>Why the seeder can't show a project's state from its sample, or null when it can.</summary>
     private static string? ProjectsUnseeded(string id, DrawnSample sample)
@@ -60,7 +74,12 @@ internal static partial class ScreenDrawing
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
 
-        return sample.Item is null || sample.List?.Rows is not { Count: > 0 } ? "its sample has no stage to show" : null;
+        if (sample.Item is null || sample.List?.Rows is not { Count: > 0 })
+        {
+            return "its sample has no stage to show";
+        }
+
+        return StagesOf(sample).Contains(sample.Item.Title) ? null : $"its open item, {sample.Item.Title}, isn't one of the project's stages";
     }
 
     /// <summary>The stages the list names: the rows before Add a stage.</summary>

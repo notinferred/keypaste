@@ -130,7 +130,7 @@ internal static partial class ScreenDrawing
                     {
                         DrawSecuritySeeded(id, sample!, output, width, scaling, check);
                     }
-                    else if (IsProjects(sample))
+                    else if (IsProjects(file, sample))
                     {
                         DrawProjectsSeeded(id, sample!, output, width, scaling, check);
                     }
@@ -175,7 +175,7 @@ internal static partial class ScreenDrawing
             return SecurityUnseeded(id, sample!);
         }
 
-        if (IsProjects(sample))
+        if (IsProjects(file, sample))
         {
             return ProjectsUnseeded(id, sample!);
         }
@@ -969,7 +969,7 @@ internal static partial class ScreenDrawing
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
         // A new item's row stands for the item being made, which the vault doesn't hold yet.
-        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) && !IsProjects(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) && !ChoosesProject(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();

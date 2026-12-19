@@ -234,7 +234,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal partial IReadOnlyList<EnvProfileInfo> Profiles { get; private set; } = [];
 
     /// <summary>
-    /// The stage control's segments: <see cref="Profiles"/>, plus the selected stage while it has
+    /// The list's stage rows: <see cref="Profiles"/>, plus the selected stage while it has
     /// no variable yet, placed before any protected one.
     /// </summary>
     [ObservableProperty]

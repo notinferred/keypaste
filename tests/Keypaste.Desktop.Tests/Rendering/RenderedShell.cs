@@ -212,7 +212,8 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "NewVariableValue":
-                OpenProject();
+                // Add a variable opens the add row it is in.
+                OpenProject().Paste.FocusCommand.Execute(null);
                 break;
 
             case "ReplacementEnvValue":
