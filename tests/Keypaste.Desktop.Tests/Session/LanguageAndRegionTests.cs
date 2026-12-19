@@ -88,7 +88,7 @@ public sealed partial class LanguageAndRegionTests
         Assert.Equal(iso, Under(culture, () => PersonTime.Date(at)), StringComparer.Ordinal);
         Assert.Equal("15:04", Under(culture, () => PersonTime.Clock(at)), StringComparer.Ordinal);
         Assert.Equal("15:04:09", Under(culture, () => PersonTime.ClockWithSeconds(at)), StringComparer.Ordinal);
-        Assert.Equal(iso, Under(culture, () => PersonTime.Day(at.DateTime, at.DateTime)), StringComparer.Ordinal);
+        Assert.Equal(at.ToString("d MMM", CultureInfo.InvariantCulture), Under(culture, () => PersonTime.DayMonth(at.DateTime)), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed partial class LanguageAndRegionTests
             {
                 var moment = new DateTimeOffset(at, TimeSpan.Zero);
 
-                Under(culture.Name, () => PersonTime.MomentWithSeconds(moment) + PersonTime.Moment(moment) + PersonTime.Date(moment) + PersonTime.Clock(moment) + PersonTime.ClockWithSeconds(moment) + PersonTime.Day(at, at));
+                Under(culture.Name, () => PersonTime.MomentWithSeconds(moment) + PersonTime.Moment(moment) + PersonTime.Date(moment) + PersonTime.Clock(moment) + PersonTime.ClockWithSeconds(moment) + PersonTime.DayMonth(at));
             }
         }
     }
@@ -118,12 +118,13 @@ public sealed partial class LanguageAndRegionTests
     }
 
     [Fact]
-    public void A_log_day_reads_in_the_culture_and_its_year_is_kept()
+    public void A_log_day_reads_as_the_design_writes_a_day_in_the_culture()
     {
         var day = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Unspecified);
 
-        Assert.Equal("Monday, March 2", PersonTime.Day(day, new DateTime(2026, 11, 5, 0, 0, 0, DateTimeKind.Unspecified)), StringComparer.Ordinal);
-        Assert.Contains("März", Under("de-DE", () => PersonTime.Day(day, day)), StringComparison.Ordinal);
+        Assert.Equal("2 Mar", PersonTime.DayMonth(day), StringComparer.Ordinal);
+        Assert.Equal("Mar 2", Under("en-US", () => PersonTime.DayMonth(day)), StringComparer.Ordinal);
+        Assert.Contains("Mär", Under("de-DE", () => PersonTime.DayMonth(day)), StringComparison.Ordinal);
     }
 
     [Fact]

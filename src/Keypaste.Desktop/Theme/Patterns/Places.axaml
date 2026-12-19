@@ -57,7 +57,7 @@
       Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's
     The activity log (A40, 211):
       Grid.log-page               the log's page, 36 from the pane's end
-      StackPanel.log-status       whether the history holds and how many records show, in its tone, its icon 8 before it
+      Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
       Border.log-verdict          Check history's verdict, a boxed note over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
       ListBox.log-rows            the rows, each a Border.log-row 34 high under a hairline; edited for a record the chain says was changed,
@@ -225,6 +225,10 @@
   <Style Selector="StackPanel.cell-words">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpCellNoteGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="WrapPanel.cell-words">
+    <Setter Property="ItemSpacing" Value="{DynamicResource KpCellNoteGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).cell-small">
@@ -425,19 +429,20 @@
   <Style Selector="Grid.log-page">
     <Setter Property="Margin" Value="{DynamicResource KpLogPagePad}" />
   </Style>
-  <Style Selector="StackPanel.log-status">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpLogStatusGap}" />
+  <Style Selector="Grid.log-status">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogStatusGap}" />
     <Setter Property="Margin" Value="{DynamicResource KpLogStatusMargin}" />
-    <Setter Property="Background" Value="Transparent" />
   </Style>
   <!-- Refresh sits on the status's line without making it taller. -->
-  <Style Selector="StackPanel.log-status > Button">
+  <Style Selector="Grid.log-status > Button">
     <Setter Property="Margin" Value="{DynamicResource KpLogRefreshMargin}" />
   </Style>
-  <Style Selector="StackPanel.log-status > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector=":is(TextBlock).log-text.wraps">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="SelectableTextBlock.terminal-text">
+    <Setter Property="IsTabStop" Value="False" />
   </Style>
   <Style Selector="Border.log-verdict">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />

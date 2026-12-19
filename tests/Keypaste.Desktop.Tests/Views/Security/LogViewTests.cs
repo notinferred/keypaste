@@ -44,7 +44,7 @@ public sealed class LogViewTests
         Assert.Equal(model.Rows[0].Sentence, ToolTip.GetTip(Sentences(window).Single()));
         Assert.Contains("STRIPE_KEY", model.Rows[0].Sentence, StringComparison.Ordinal);
         Assert.EndsWith(model.Rows[0].Result, model.Rows[0].Sentence, StringComparison.Ordinal);
-        Assert.Equal(model.LogPath, ToolTip.GetTip(window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "LogStatus")));
+        Assert.Equal(model.LogPath, ToolTip.GetTip(window.GetVisualDescendants().OfType<Grid>().Single(panel => panel.Name == "LogStatus")));
     });
 
     /// <summary>The unread reason's warning carries its sentence itself, beside the result, so no footnote explains it.</summary>

@@ -307,10 +307,10 @@
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="agentsvm:AgentSession">
                                   <!-- The folder it says it runs in, said to be the agent's word; when it last asked is the tip. -->
-                                  <StackPanel Classes="cell-words" ToolTip.Tip="{Binding Status}">
+                                  <WrapPanel Classes="cell-words" ToolTip.Tip="{Binding Status}">
                                     <TextBlock Classes="cell mono" Text="{Binding Folder}" />
                                     <TextBlock Classes="cell-small" Text="{x:Static res:Strings.SaidByTheAgentNotVerified}" />
-                                  </StackPanel>
+                                  </WrapPanel>
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>

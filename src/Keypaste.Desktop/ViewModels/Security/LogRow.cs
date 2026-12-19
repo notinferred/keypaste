@@ -266,7 +266,10 @@ internal sealed record LogRow
     private static string InBrowser(AuditEntry entry) => entry.Label.Length > 0 ? entry.Label : Strings.YourBrowser;
 
     private static string DayWords(DateTime day, DateTime today) =>
-        day == today ? Strings.LogDayToday : day == today.AddDays(-1) ? Strings.LogDayYesterday : PersonTime.Day(day, today);
+        day == today ? Strings.LogDayToday
+        : day == today.AddDays(-1) ? Strings.LogDayYesterday
+        : day.Year == today.Year ? PersonTime.DayMonth(day)
+        : PersonTime.DayMonthYear(day);
 
     /// <summary>The items a record names, by name: each of a set's, or its one.</summary>
     private static IReadOnlyList<string> ItemsOf(AuditEntry entry) =>
