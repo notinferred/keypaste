@@ -277,7 +277,6 @@
   <data name="ProjectName" xml:space="preserve"><value>Project name</value></data>
   <data name="ProjectTagsDropped" xml:space="preserve"><value>Project tags another app dropped</value></data>
   <data name="QuitKeypaste" xml:space="preserve"><value>Quit keypaste</value></data>
-  <data name="ReadTheLogAgain" xml:space="preserve"><value>Read the log again</value></data>
   <data name="RecentVaults" xml:space="preserve"><value>Recent vaults</value></data>
   <data name="Recipient" xml:space="preserve"><value>Recipient</value></data>
   <data name="Redo" xml:space="preserve"><value>Redo</value></data>

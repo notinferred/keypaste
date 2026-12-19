@@ -63,10 +63,15 @@ public sealed class AgentSheetsInShellTests
         using var other = new TempVault();
         shell.AskOpenHanded(other.Path_, () => { });
         WindowInput.Drain();
+        // A hit test reads the last drawn frame, so one is drawn first.
+        _ = DrawnFrame.Capture(window);
+
         var keep = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "KeepVault");
         Assert.True(keep.IsEffectivelyVisible);
         var hit = window.InputHitTest(WindowDrag.Centre(window, keep)) as Visual;
-        Assert.True(hit == keep || hit?.GetVisualAncestors().Contains(keep) == true, $"a click on Cancel reached {hit?.GetType().Name} instead");
+        Assert.True(
+            hit == keep || hit?.GetVisualAncestors().Contains(keep) == true,
+            $"a click on Cancel reached {hit?.GetType().Name} {(hit as Control)?.Name} under {string.Join(" > ", hit?.GetVisualAncestors().OfType<Control>().Take(4).Select(control => control.GetType().Name + "#" + control.Name) ?? [])}");
         keep.Command!.Execute(null);
         WindowInput.Drain();
         Assert.False(shell.HasHandedPrompt);
