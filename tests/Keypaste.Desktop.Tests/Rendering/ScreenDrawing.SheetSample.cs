@@ -162,7 +162,8 @@ internal static partial class ScreenDrawing
         var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
         var account = Guid.NewGuid().ToString();
         shares.Accounts[account] = new FakeShareServer.Account(sender, shares.Now);
-        shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1), new string('0', 64), account);
+        // A day's link, made a moment ago, as the sheet counts the hours it has left.
+        shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1).AddMinutes(1), new string('0', 64), account);
         Assert.True(ShareAddress.TryRead(ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key), out var address));
         shell.OpenReceived(address);
         Wait(shell.ReceivedOpening!);
@@ -360,6 +361,23 @@ internal static partial class ScreenDrawing
 
         export.ConfirmCommand.Press();
         Assert.True(export.IsImported, export.Message);
+    }
+
+    /// <summary>
+    /// Opens the popover a drawn menu is when no button's menu is it: Move's, which the item's ⋯ › Move to… opens over the item, headed by
+    /// its folders; the window it is drawn in, or null.
+    /// </summary>
+    private static TopLevel? OpenPopoverOf(Window window, EntriesViewModel entries, IReadOnlyList<string> lines)
+    {
+        if (lines is not [var heading, ..] || heading != Strings.Folders || !entries.BeginMoveCommand.CanExecute(null))
+        {
+            return null;
+        }
+
+        entries.BeginMoveCommand.Execute(null);
+        WindowInput.Drain();
+        var popover = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault(popup => popup.Name == "MovePopover");
+        return popover is { IsOpen: true, Child: { } child } ? TopLevel.GetTopLevel(child) : null;
     }
 
     /// <summary>

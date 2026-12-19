@@ -671,7 +671,7 @@
   <data name="Email" xml:space="preserve"><value>Email</value></data>
   <data name="SendSignInLink" xml:space="preserve"><value>Send sign-in link</value></data>
   <data name="SendAgain" xml:space="preserve"><value>Send again</value></data>
-  <data name="WaitingExpiresInValue" xml:space="preserve"><value>Waiting… (expires in {0})</value></data>
+  <data name="WaitingExpiresInValue" xml:space="preserve"><value>Waiting · the link expires in {0}</value></data>
   <data name="OneMinute" xml:space="preserve"><value>1 minute</value></data>
   <data name="ValueMinutes" xml:space="preserve"><value>{0} minutes</value></data>
   <data name="LessThanAMinute" xml:space="preserve"><value>less than a minute</value></data>
@@ -691,10 +691,10 @@
   <data name="SignedOutOfEveryComputer" xml:space="preserve"><value>Signed out of every computer.</value></data>
   <data name="YourKeypasteAccountWasDeleted" xml:space="preserve"><value>Your keypaste account was deleted.</value></data>
   <data name="KeypasteAccount" xml:space="preserve"><value>keypaste account</value></data>
-  <data name="EmailExample" xml:space="preserve"><value>sam@example.com</value></data>
+  <data name="EmailExample" xml:space="preserve"><value>you@example.com</value></data>
   <data name="NoNewLinkValue" xml:space="preserve"><value>No new link was sent: {0} The link sent before still works.</value></data>
   <data name="OpenTheLinkWeSentToValueOnThisComputer" xml:space="preserve">
-    <value>Open the link we sent to {0} on this computer, and keypaste finishes signing in.</value>
+    <value>Open the link sent to {0} on this computer.</value>
   </data>
   <data name="OpenedItOnAnotherComputer" xml:space="preserve">
     <value>Opened it on another computer? Type the code its page shows.</value>
@@ -1501,4 +1501,12 @@
   <data name="OpenTheSiteSignInAndChangeThePasswordThere" xml:space="preserve"><value>Open the site, sign in and change the password there.</value></data>
   <data name="GenerateANewOneHereAndSaveItToThatLoginRepeatForEach" xml:space="preserve"><value>Generate a new one here and save it to that login. Repeat for each.</value></data>
   <data name="GenerateANewOneHereAndSaveItToThatLogin" xml:space="preserve"><value>Generate a new one here and save it to that login.</value></data>
+  <data name="ShareNeedsAnAccount" xml:space="preserve"><value>Share links need a free keypaste account.</value></data>
+  <data name="ShareNeverSeesALink" xml:space="preserve"><value>keypaste.com never sees what’s in a link.</value></data>
+  <data name="ShareOpensWithLinkAndPassphrase" xml:space="preserve"><value>Anyone with the link and the passphrase can open it.</value></data>
+  <data name="ShareOpensWithLink" xml:space="preserve"><value>Anyone with the link can open it.</value></data>
+  <data name="ItemsCameIntoValue" xml:space="preserve"><value>Items came into {0}.</value></data>
+  <data name="ExportDeleteValueNow" xml:space="preserve"><value>Delete {0} now.</value></data>
+  <data name="ExportHoldsYourPasswords" xml:space="preserve"><value>It holds your passwords unencrypted. Empty the trash too.</value></data>
+  <data name="ExportBackupsMayHoldACopy" xml:space="preserve"><value>Backups and snapshots may still hold a copy.</value></data>
 </root>

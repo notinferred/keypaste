@@ -2,242 +2,28 @@
              xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Sheets.ExportImportView"
              x:DataType="sheetsvm:ExportImportViewModel">
 
-  <!-- The export import dialog, drawn over the shell on the modal backdrop as the KeePass database's is: the file,
-       where each item lands and what does not, the choice for names the vault already has, and after the import what
-       it did and that the file is to be deleted. -->
+  <!-- Another app's export, over the shell on the modal backdrop as the KeePass database's import is: the file, where each item lands and what does
+       not, the choice for names the vault already has, and after the import (A62) what it did and that the file is to be deleted. -->
+  <ctl:SheetBox Classes="sheet" KeyboardNavigation.TabNavigation="Cycle">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" IsVisible="{Binding !IsImported}" />
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" IsVisible="{Binding IsImported}" />
+        <TextBlock Classes="sheets-sub" Text="{Binding CameInto}" IsVisible="{Binding IsImported}" />
+      </StackPanel>
 
-  <UserControl.Styles>
-    <Style Selector="Border.map-row">
-      <Setter Property="Padding" Value="12,8" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-    </Style>
-    <Style Selector="ContentPresenter:nth-last-child(1) > Border.map-row">
-      <Setter Property="BorderThickness" Value="0" />
-    </Style>
-  </UserControl.Styles>
-
-  <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <ctl:SheetBox Classes="sheet"
-            KeyboardNavigation.TabNavigation="Cycle">
-      <StackPanel Spacing="16">
-
-        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" />
-
-        <!-- The file card, on a dashed hairline. -->
-        <Panel>
-          <Rectangle RadiusX="10" RadiusY="10"
-                     Stroke="{DynamicResource KpBorderStrong}"
-                     StrokeThickness="1"
-                     StrokeDashArray="4,3" />
-          <Grid ColumnDefinitions="Auto,*,Auto" Margin="16">
-            <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="file-code" Size="16" Margin="0,0,12,0" />
-            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-              <TextBlock Classes="mono size-13" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}" />
-              <TextBlock
-                         Classes="muted size-13"
-                         Text="{Binding CardDetail}"
-                         TextTrimming="CharacterEllipsis"
-                         IsVisible="{Binding !IsUnreadable}" />
-              <TextBlock ctl:MachineRuns.InText="True"
-                         Classes="danger size-13"
-                         ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
-                         TextWrapping="Wrap"
-                         IsVisible="{Binding IsUnreadable}" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
-                        IsVisible="{Binding IsPreviewing}">
-              <ctl:KpIcon Classes="muted" Icon="lock-open" Size="14" />
-              <TextBlock Classes="muted size-13" Text="{x:Static res:Strings.NotEncrypted}" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
-                        IsVisible="{Binding IsImported}">
-              <ctl:KpIcon Classes="ok" Icon="circle-check" Size="14" />
-              <TextBlock Classes="ok size-13" Text="{x:Static res:Strings.Imported}" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
-                        IsVisible="{Binding IsUnreadable}">
-              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" />
-              <TextBlock Classes="danger size-13" Text="{x:Static res:Strings.CantRead}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-        </Panel>
-
-        <!-- The preview: how many items it imports and how many the vault has a name for, with what to do about those; then, folded, the group
-             it lands under and every item's row. -->
-        <StackPanel Spacing="16" IsVisible="{Binding IsPreviewing}">
-          <StackPanel Spacing="8">
-            <TextBlock x:Name="ExportSummary" Classes="size-13 primary" Text="{Binding Summary}" TextWrapping="Wrap" />
-            <Border Classes="segmented inset" HorizontalAlignment="Left" IsVisible="{Binding HasHeld}"
-                    ToolTip.Tip="{x:Static res:Strings.KeepBothLandsEachBesideYoursUnderX77358f}">
-              <StackPanel Orientation="Horizontal">
-                <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.KeepBoth}" IsChecked="{Binding KeepHeld}" />
-                <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.SkipThem}" IsChecked="{Binding SkipHeld}" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
-          <ToggleButton x:Name="ShowWhereItemsLand"
-                        Classes="ghost sm"
-                        HorizontalAlignment="Left"
-                        AutomationProperties.Name="{x:Static res:Strings.WhereEachItemLands}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !#ShowWhereItemsLand.IsChecked}" />
-              <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}" />
-              <TextBlock Text="{x:Static res:Strings.WhereEachItemLands}" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-
-          <StackPanel Spacing="8" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
-            <TextBlock Classes="label" Text="{x:Static res:Strings.CopyIntoThisGroup}" />
-            <TextBox x:Name="ExportInto"
-                     Classes="mono size-12"
-                     Text="{Binding Into}"
-                     AutomationProperties.Name="{x:Static res:Strings.GroupToCopyInto}" />
-          </StackPanel>
-
-          <StackPanel Spacing="8" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
-            <Border BorderBrush="{DynamicResource KpRingSurface}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource KpRadiusRow}"
-                    ClipToBounds="True">
-              <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="ExportRows" ItemsSource="{Binding Rows}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="sheetsvm:ExportPreviewRow">
-                      <Border Classes="map-row">
-                        <Grid ColumnDefinitions="*,20,*" RowDefinitions="Auto,Auto">
-                          <TextBlock Grid.Column="0"
-                                     Classes="mono secondary size-12"
-                                     Text="{Binding Item}"
-                                     TextTrimming="CharacterEllipsis"
-                                     ToolTip.Tip="{Binding Item}"
-                                     VerticalAlignment="Center" />
-                          <ctl:KpIcon Classes="muted" Grid.Column="1"
-                                      Icon="arrow-right"
-                                      Size="14"
-                                      HorizontalAlignment="Center"
-                                      />
-                          <TextBlock Grid.Column="2"
-                                     Classes="mono size-12"
-                                     Classes.muted="{Binding Skipped}"
-                                     Text="{Binding Lands}"
-                                     TextTrimming="CharacterEllipsis"
-                                     ToolTip.Tip="{Binding Lands}"
-                                     VerticalAlignment="Center" />
-                          <TextBlock Grid.Row="1"
-                                     Grid.Column="0"
-                                     Grid.ColumnSpan="3"
-                                     Margin="0,4,0,0"
-                                     TextWrapping="Wrap"
-                                     Classes="muted size-13"
-                                     Text="{Binding Note}"
-                                     IsVisible="{Binding HasNote}" />
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Border>
-          </StackPanel>
-        </StackPanel>
-
-        <!-- After the import: what it did. -->
-        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsImported}">
-          <ctl:KpIcon Classes="ok" Icon="circle-check" Size="16" />
-          <TextBlock Classes="size-13"
-                    
-                     TextWrapping="Wrap"
-                     Foreground="{DynamicResource KpInk}"
-                     Text="{Binding ImportedText}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-
-        <!-- Everything that does not land, before and after the import, each with why. -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasNotImported}">
-          <ToggleButton x:Name="ShowNotImported"
-                        Classes="ghost sm"
-                        HorizontalAlignment="Left"
-                        AutomationProperties.Name="{Binding NotImportedLabel}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !#ShowNotImported.IsChecked}" />
-              <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding #ShowNotImported.IsChecked}" />
-              <TextBlock Text="{Binding NotImportedLabel}" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <Border BorderBrush="{DynamicResource KpRingSurface}"
-                  IsVisible="{Binding #ShowNotImported.IsChecked}"
-                  BorderThickness="1"
-                  CornerRadius="{DynamicResource KpRadiusRow}"
-                  ClipToBounds="True">
-            <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-              <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <VirtualizingStackPanel />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="sheetsvm:ExportLossRow">
-                    <Border Classes="map-row">
-                      <StackPanel Spacing="2">
-                        <TextBlock Classes="mono secondary size-12"
-                                   Text="{Binding Item}"
-                                   TextTrimming="CharacterEllipsis"
-                                   IsVisible="{Binding HasItem}" />
-                        <TextBlock Classes="caption" Text="{Binding What}" />
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </Border>
-        </StackPanel>
-
-        <!-- The export is plaintext on disk, and keypaste leaves it there. -->
-        <Border Classes="card" Padding="16" IsVisible="{Binding IsImported}">
-          <Grid ColumnDefinitions="Auto,*">
-            <ctl:KpIcon Classes="muted" Grid.Column="0" Icon="trash" Size="16" Margin="0,2,8,0" VerticalAlignment="Top"
-                        />
-            <StackPanel Grid.Column="1" Spacing="6">
-              <TextBlock Classes="size-13"
-                         FontWeight="SemiBold"
-                         TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpInk}"
-                         Text="{Binding FileName, StringFormat={x:Static res:Strings.DeleteValueNow}}" />
-              <TextBlock
-                         Classes="secondary size-13"
-                         TextWrapping="Wrap"
-                         Text="{x:Static res:Strings.ItHoldsYourPasswordsUnencryptedAndKeypasteXdcf75b}" />
-              <TextBlock Classes="mono muted size-12" TextWrapping="Wrap" Text="{Binding FilePath}" />
-            </StackPanel>
-          </Grid>
-        </Border>
-
-        <TextBlock ctl:MachineRuns.InText="True" Classes="danger size-13"
-                   TextWrapping="Wrap"
-                   ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
-                   IsVisible="{Binding HasTrailingMessage}" />
-
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Grid DockPanel.Dock="Bottom" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
           <Button x:Name="ExportCancel"
                   Content="{x:Static res:Strings.Cancel}"
                   IsVisible="{Binding !IsImported}"
                   Command="{Binding CancelCommand}" />
           <Button x:Name="ExportChooseAnother"
+                  Classes="primary"
                   IsVisible="{Binding CanChooseAnother}"
                   Content="{x:Static res:Strings.ChooseAnotherFile}"
                   Command="{Binding ChooseAnotherCommand}" />
@@ -252,9 +38,156 @@
                   Content="{x:Static res:Strings.Done}"
                   Command="{Binding CancelCommand}" />
         </StackPanel>
+      </Grid>
 
-      </StackPanel>
-    </ctl:SheetBox>
-  </ScrollViewer>
+      <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
+      <ScrollViewer Classes="sheets-scroll">
+        <StackPanel>
+
+          <!-- The file, its card on a dashed hairline once imported, since it is to be deleted. -->
+          <Panel Classes="sheets-file-frame">
+            <Rectangle Classes="sheets-dashed" IsVisible="{Binding IsImported}" />
+            <Border Classes="boxed sheets-file" Classes.done="{Binding IsImported}" Classes.top="{Binding IsUnreadable}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:KpIcon Icon="file" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="sheets-file-name" Text="{Binding FileName}" ToolTip.Tip="{Binding FilePath}" />
+                  <TextBlock Classes="sheets-file-sub" Text="{Binding CardDetail}" IsVisible="{Binding !IsUnreadable}" />
+                  <TextBlock Classes="sheets-file-sub danger"
+                             ctl:MachineRuns.InText="True"
+                             ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
+                             IsVisible="{Binding IsUnreadable}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="sheets-file-state" IsVisible="{Binding IsPreviewing}">
+                  <ctl:KpIcon Classes="muted" Icon="lock-open" />
+                  <TextBlock Classes="muted" Text="{x:Static res:Strings.NotEncrypted}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="sheets-file-state" IsVisible="{Binding IsImported}">
+                  <ctl:KpIcon Classes="ok" Icon="check" />
+                  <TextBlock Classes="ok" Text="{x:Static res:Strings.Imported}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="sheets-file-state" IsVisible="{Binding IsUnreadable}">
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                  <TextBlock Classes="danger" Text="{x:Static res:Strings.CantRead}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Panel>
+
+          <!-- The preview: how many items it imports and how many the vault has a name for, with what to do about those; then, folded, the group
+               it lands under and every item's row. -->
+          <StackPanel IsVisible="{Binding IsPreviewing}">
+            <TextBlock x:Name="ExportSummary" Classes="sheets-line" Text="{Binding Summary}" />
+            <Border Classes="segmented inset sheets-spaced" IsVisible="{Binding HasHeld}"
+                    ToolTip.Tip="{x:Static res:Strings.KeepBothLandsEachBesideYoursUnderX77358f}">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.KeepBoth}" IsChecked="{Binding KeepHeld}" />
+                <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.SkipThem}" IsChecked="{Binding SkipHeld}" />
+              </StackPanel>
+            </Border>
+
+            <ToggleButton x:Name="ShowWhereItemsLand"
+                          Classes="ghost sm sheets-disclosure sheets-spaced"
+                          AutomationProperties.Name="{x:Static res:Strings.WhereEachItemLands}">
+              <StackPanel Classes="icon-label">
+                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#ShowWhereItemsLand.IsChecked}" />
+                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}" />
+                <TextBlock Text="{x:Static res:Strings.WhereEachItemLands}" />
+              </StackPanel>
+            </ToggleButton>
+
+            <StackPanel IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
+              <TextBlock Classes="fw-label" Text="{x:Static res:Strings.CopyIntoThisGroup}" />
+              <TextBox x:Name="ExportInto"
+                       Classes="fw-field mono"
+                       Text="{Binding Into}"
+                       AutomationProperties.Name="{x:Static res:Strings.GroupToCopyInto}" />
+              <Border Classes="boxed sheets-spaced">
+                <ScrollViewer Classes="sheets-rows">
+                  <ItemsControl x:Name="ExportRows" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="sheetsvm:ExportPreviewRow">
+                        <Border Classes="sheets-group-row">
+                          <Grid Classes="sheets-lands" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+                            <TextBlock Text="{Binding Item}" ToolTip.Tip="{Binding Item}" />
+                            <ctl:KpIcon Grid.Column="1" Icon="chevron-right" />
+                            <TextBlock Grid.Column="2" Classes="lands" Classes.muted="{Binding Skipped}" Text="{Binding Lands}" ToolTip.Tip="{Binding Lands}" />
+                            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Classes="note" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- After the import: what it did. -->
+          <StackPanel Classes="sheets-done" IsVisible="{Binding IsImported}">
+            <ctl:KpIcon Classes="ok" Icon="check" />
+            <TextBlock Text="{Binding ImportedText}" />
+          </StackPanel>
+
+          <!-- Everything that does not land, before and after the import, each with why. -->
+          <StackPanel IsVisible="{Binding HasNotImported}">
+            <ToggleButton x:Name="ShowNotImported"
+                          Classes="ghost sm sheets-disclosure sheets-left-out"
+                          AutomationProperties.Name="{Binding NotImportedLabel}">
+              <StackPanel Classes="icon-label">
+                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#ShowNotImported.IsChecked}" />
+                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #ShowNotImported.IsChecked}" />
+                <TextBlock Text="{Binding NotImportedLabel}" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Classes="boxed" IsVisible="{Binding #ShowNotImported.IsChecked}">
+              <ScrollViewer Classes="sheets-rows">
+                <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sheetsvm:ExportLossRow">
+                      <Border Classes="sheets-group-row">
+                        <StackPanel Classes="sheets-loss">
+                          <TextBlock Text="{Binding Item}" IsVisible="{Binding HasItem}" />
+                          <TextBlock Classes="note" Text="{Binding What}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+
+          <!-- The export is plaintext on disk, and keypaste leaves it there: delete it, and where copies may stay. -->
+          <Border Classes="statement warn sheets-warning" IsVisible="{Binding IsImported}">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="trash" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="sheets-warning-head" ctl:MachineRuns.InText="True" Text="{Binding FileName, StringFormat={x:Static res:Strings.ExportDeleteValueNow}}" />
+                <TextBlock Text="{x:Static res:Strings.ExportHoldsYourPasswords}" />
+                <TextBlock Classes="muted" Text="{x:Static res:Strings.ExportBackupsMayHoldACopy}" />
+                <TextBlock Classes="muted mono" Text="{Binding FilePath}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <TextBlock Classes="fw-help error"
+                     ctl:MachineRuns.InText="True"
+                     ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
+                     IsVisible="{Binding HasTrailingMessage}" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </ctl:SheetBox>
 
 </UserControl>

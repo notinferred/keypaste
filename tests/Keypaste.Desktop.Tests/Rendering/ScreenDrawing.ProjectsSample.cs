@@ -52,6 +52,11 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A72-import-env.html",
         "app-additions-2026-12-17/screens/A73-stage-rename.html",
         "app-additions-2026-12-17/screens/A74-items-in-stage.html",
+        "final-2026-12-13/screens/315-confirm-loosen.html",
+        "final-2026-12-13/screens/421-stage-unset-missing.html",
+        "final-2026-12-13/screens/422a-delete-project.html",
+        "final-2026-12-13/screens/422b-remove-stage.html",
+        "final-2026-12-13/screens/422c-rename-project.html",
     };
 
     /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list, on a page the seeder shows.</summary>

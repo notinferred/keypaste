@@ -96,8 +96,8 @@ public sealed class AccountJourneyTests : IDisposable
         await Until(() => Shows(window, "SignInWaiting"));
 
         var login = Assert.Single(_server.Logins);
-        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", Text(window, "SignInWaiting"));
-        Assert.Equal("Waiting… (expires in 15 minutes)", Text(window, "SignInExpires"));
+        Assert.Equal("Open the link sent to new@acme.dev on this computer.", Text(window, "SignInWaiting"));
+        Assert.Equal("Waiting · the link expires in 15 minutes", Text(window, "SignInExpires"));
         Assert.True(Shows(window, "SendSignInAgain"));
         Assert.False(Shows(window, "SendSignInLink"));
 

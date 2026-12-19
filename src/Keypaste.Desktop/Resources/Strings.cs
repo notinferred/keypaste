@@ -404,9 +404,12 @@ public static class Strings
     public static string Export => Manager.GetString("Export", CultureInfo.CurrentUICulture)!;
     public static string ExportAnEncryptedCopy => Manager.GetString("ExportAnEncryptedCopy", CultureInfo.CurrentUICulture)!;
     public static string ExportAnEncryptedCopyOfThisVault => Manager.GetString("ExportAnEncryptedCopyOfThisVault", CultureInfo.CurrentUICulture)!;
+    public static string ExportBackupsMayHoldACopy => Manager.GetString("ExportBackupsMayHoldACopy", CultureInfo.CurrentUICulture)!;
+    public static string ExportDeleteValueNow => Manager.GetString("ExportDeleteValueNow", CultureInfo.CurrentUICulture)!;
     public static string ExportEnvKeypaste => Manager.GetString("ExportEnvKeypaste", CultureInfo.CurrentUICulture)!;
     public static string ExportEnvKeypasteLabel => Manager.GetString("ExportEnvKeypasteLabel", CultureInfo.CurrentUICulture)!;
     public static string ExportExtensions => Manager.GetString("ExportExtensions", CultureInfo.CurrentUICulture)!;
+    public static string ExportHoldsYourPasswords => Manager.GetString("ExportHoldsYourPasswords", CultureInfo.CurrentUICulture)!;
     public static string ExportLabel => Manager.GetString("ExportLabel", CultureInfo.CurrentUICulture)!;
     public static string ExportVaultValue => Manager.GetString("ExportVaultValue", CultureInfo.CurrentUICulture)!;
     public static string ExtensionNotInstalled => Manager.GetString("ExtensionNotInstalled", CultureInfo.CurrentUICulture)!;
@@ -564,6 +567,7 @@ public static class Strings
     public static string ItemCount => Manager.GetString("ItemCount", CultureInfo.CurrentUICulture)!;
     public static string ItemMenu => Manager.GetString("ItemMenu", CultureInfo.CurrentUICulture)!;
     public static string Items => Manager.GetString("Items", CultureInfo.CurrentUICulture)!;
+    public static string ItemsCameIntoValue => Manager.GetString("ItemsCameIntoValue", CultureInfo.CurrentUICulture)!;
     public static string ItemsComeIntoValue => Manager.GetString("ItemsComeIntoValue", CultureInfo.CurrentUICulture)!;
     public static string ItemsInEachStage => Manager.GetString("ItemsInEachStage", CultureInfo.CurrentUICulture)!;
     public static string ItemsInEachStageLabel => Manager.GetString("ItemsInEachStageLabel", CultureInfo.CurrentUICulture)!;
@@ -1084,6 +1088,8 @@ public static class Strings
     public static string ShareLinks => Manager.GetString("ShareLinks", CultureInfo.CurrentUICulture)!;
     public static string ShareLinksAccountExplanation => Manager.GetString("ShareLinksAccountExplanation", CultureInfo.CurrentUICulture)!;
     public static string ShareLinksNeedAFreeKeypasteAccount => Manager.GetString("ShareLinksNeedAFreeKeypasteAccount", CultureInfo.CurrentUICulture)!;
+    public static string ShareNeedsAnAccount => Manager.GetString("ShareNeedsAnAccount", CultureInfo.CurrentUICulture)!;
+    public static string ShareNeverSeesALink => Manager.GetString("ShareNeverSeesALink", CultureInfo.CurrentUICulture)!;
     public static string ShareNotOpenedYet => Manager.GetString("ShareNotOpenedYet", CultureInfo.CurrentUICulture)!;
     public static string ShareOpenedByValueOnValue => Manager.GetString("ShareOpenedByValueOnValue", CultureInfo.CurrentUICulture)!;
     public static string ShareOpenedLastView => Manager.GetString("ShareOpenedLastView", CultureInfo.CurrentUICulture)!;
@@ -1094,6 +1100,8 @@ public static class Strings
     public static string ShareOpeningTellsThemItWasOpened => Manager.GetString("ShareOpeningTellsThemItWasOpened", CultureInfo.CurrentUICulture)!;
     public static string ShareOpensOnce => Manager.GetString("ShareOpensOnce", CultureInfo.CurrentUICulture)!;
     public static string ShareOpensValueMoreTimes => Manager.GetString("ShareOpensValueMoreTimes", CultureInfo.CurrentUICulture)!;
+    public static string ShareOpensWithLink => Manager.GetString("ShareOpensWithLink", CultureInfo.CurrentUICulture)!;
+    public static string ShareOpensWithLinkAndPassphrase => Manager.GetString("ShareOpensWithLinkAndPassphrase", CultureInfo.CurrentUICulture)!;
     public static string ShareReplacesValue => Manager.GetString("ShareReplacesValue", CultureInfo.CurrentUICulture)!;
     public static string ShareSheetTitle => Manager.GetString("ShareSheetTitle", CultureInfo.CurrentUICulture)!;
     public static string ShareSignInExpired => Manager.GetString("ShareSignInExpired", CultureInfo.CurrentUICulture)!;

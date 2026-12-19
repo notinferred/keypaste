@@ -521,7 +521,7 @@ internal static partial class ScreenDrawing
 
             if (DrawnMenu(sample) is { } lines)
             {
-                if (OpenMenuOf(window, lines) is not { } opened)
+                if ((OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines)) is not { } opened)
                 {
                     window.Close();
                     throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");

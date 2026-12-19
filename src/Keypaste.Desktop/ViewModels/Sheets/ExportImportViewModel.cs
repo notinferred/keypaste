@@ -73,6 +73,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
     internal string FileName => Show(System.IO.Path.GetFileName(_path));
 
+    /// <summary>Where the items came, said under the title once imported: the vault by its name.</summary>
+    internal string CameInto => string.Format(CultureInfo.CurrentCulture, Resources.Strings.ItemsCameIntoValue, Show(System.IO.Path.GetFileNameWithoutExtension(_session.VaultPath ?? string.Empty)));
+
     /// <summary>Where the export is on disk, so the person can find it to delete it.</summary>
     internal string FilePath => DisplayTextSanitizer.Sanitize(_path).Text;
 

@@ -847,6 +847,19 @@
   <x:Double x:Key="KpSheetsGroupHeight">38</x:Double>
   <x:Double x:Key="KpSheetsDestinationHeight">30</x:Double>
   <Thickness x:Key="KpSheetsGroupProblemPad">0,4,0,10</Thickness>
+  <x:Double x:Key="KpSheetsTitleGap">5</x:Double>
+  <Thickness x:Key="KpSheetsAccountMargin">0,12,0,0</Thickness>
+  <Thickness x:Key="KpSheetsSpacedMargin">0,14,0,0</Thickness>
+  <x:Double x:Key="KpSheetsRowLabelWidth">120</x:Double>
+  <x:Double x:Key="KpSheetsRowGap">8</x:Double>
+  <Thickness x:Key="KpSheetsChoicePad">0,4</Thickness>
+  <x:Double x:Key="KpSheetsSharedTitleSize">15</x:Double>
+  <Thickness x:Key="KpSheetsSharedTitleMargin">0,20,0,6</Thickness>
+  <x:Double x:Key="KpSheetsDashedRadius">10</x:Double>
+  <x:Double x:Key="KpSheetsDashedStroke">1</x:Double>
+  <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
+  <x:Double x:Key="KpSheetsLossGap">2</x:Double>
+  <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
 </ResourceDictionary>

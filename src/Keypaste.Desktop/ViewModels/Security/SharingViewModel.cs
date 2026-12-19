@@ -304,7 +304,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// since the link alone then grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Opens))]
     internal partial bool RequirePassphrase { get; set; } = true;
+
+    /// <summary>What opens the link, as the sheet says under its title: the link and the passphrase, or the link alone.</summary>
+    internal string Opens => RequirePassphrase ? Resources.Strings.ShareOpensWithLinkAndPassphrase : Resources.Strings.ShareOpensWithLink;
 
     partial void OnRequirePassphraseChanged(bool value)
     {

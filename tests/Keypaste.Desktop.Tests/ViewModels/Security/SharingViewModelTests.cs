@@ -115,8 +115,8 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(signIn.IsWaiting);
 
         Assert.Single(_server.Logins.Values);
-        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", signIn.WaitingText);
-        Assert.Equal("Waiting… (expires in 15 minutes)", signIn.ExpiresText);
+        Assert.Equal("Open the link sent to new@acme.dev on this computer.", signIn.WaitingText);
+        Assert.Equal("Waiting · the link expires in 15 minutes", signIn.ExpiresText);
         Assert.False(signIn.IsAsking);
         Assert.Null(sheet.ConfirmCommand);
 
