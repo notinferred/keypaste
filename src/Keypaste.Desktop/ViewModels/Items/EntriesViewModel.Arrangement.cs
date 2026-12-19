@@ -64,13 +64,14 @@ internal sealed partial class EntriesViewModel
     private void GroupBy(ListGrouping grouping) => Grouping = grouping;
 
     /// <summary>
-    /// The header's Recent menu (DESIGN, List header; A12): Sort by and its sorts, Ascending and Descending, then Group by, None and
-    /// Folder, the ones in force marked.
+    /// The header's Recent menu (DESIGN, List header; A12): Sort by and its sorts, a line, Ascending and Descending, a line, then Group by,
+    /// None and Folder, the ones in force marked.
     /// </summary>
     internal IReadOnlyList<ListOrderChoice> OrderChoices =>
     [
         new(Strings.SortBy, Strings.SortBy, null, null, null),
         .. SortChoices.Select(sort => new ListOrderChoice(sort.Name, sort.Spoken, sort.Arrow is null ? null : "check", SortByCommand, sort.Column)),
+        ListOrderChoice.Line,
         .. new[] { (false, Strings.Ascending), (true, Strings.Descending) }
             .Select(way => new ListOrderChoice(
                 way.Item2,
@@ -78,6 +79,7 @@ internal sealed partial class EntriesViewModel
                 Table.Order?.Descending == way.Item1 ? "check" : null,
                 RunSortCommand,
                 way.Item1)),
+        ListOrderChoice.Line,
         new(Strings.GroupBy, Strings.GroupBy, null, null, null),
         .. new[] { (ListGrouping.None, Strings.GroupByNone), (ListGrouping.Folder, Strings.Folder) }
             .Select(way => new ListOrderChoice(
@@ -96,13 +98,18 @@ internal sealed partial class EntriesViewModel
             _underSite.Clear();
             List<object> listed = [];
 
+            if (NewRow is { } making)
+            {
+                listed.Add(making);
+            }
+
             foreach (var section in Arranged())
             {
                 var collapsed = section.Title.Length > 0 && IsCollapsed(section.Key);
 
                 if (section.Title.Length > 0)
                 {
-                    listed.Add(new ListSection(section.Key, section.Title, section.Count, collapsed));
+                    listed.Add(new ListSection(section.Key, section.Title, section.Count, collapsed, IsProjectSection(section.Key)));
                 }
 
                 if (collapsed)
@@ -196,10 +203,11 @@ internal sealed partial class EntriesViewModel
             return Rows.Count == 0 ? [] : [(string.Empty, string.Empty, Rows)];
         }
 
-        // By folder: keyed by the group's path, so a folder named like a project is never drawn in the project's section; a blank title sorts last.
+        // By folder: keyed by the group's path, so a folder named like a project is never drawn in the project's section; projects lead (A12), a blank title sorts last.
         return Rows.GroupBy(row => FolderTitleOf(row.GroupPath).Length > 0 ? row.GroupPath : string.Empty, StringComparer.Ordinal)
             .Select(section => (Key: "folder:" + section.Key, Title: FolderTitleOf(section.Key), Rows: (IReadOnlyList<EntryRow>)[.. section]))
             .OrderBy(section => section.Title.Length == 0)
+            .ThenBy(section => !IsProjectSection(section.Key))
             .ThenBy(section => section.Title, Comparer<string>.Create(TableSorting.CompareText))
             .ThenBy(section => section.Key, StringComparer.Ordinal)
             .Select(section => (section.Key, section.Title.Length > 0 ? section.Title : Strings.NoFolder, section.Rows));
@@ -210,9 +218,12 @@ internal sealed partial class EntriesViewModel
     /// and empty for the vault's top level or a group the sidebar does not list as a folder.
     /// </summary>
     private static string FolderTitleOf(string groupPath) =>
-        EnvConvention.ProjectOf(groupPath) is { } project ? UseText.ProjectSection(EntryNameSanitizer.Sanitize(project).Text)
+        EnvConvention.ProjectOf(groupPath) is { } project ? EntryNameSanitizer.Sanitize(project).Text
         : VaultFolders.IsFolder(groupPath) ? VaultFolders.NameOf(groupPath)
         : string.Empty;
+
+    // A section keyed by a project's own group, whose heading draws its name as a project's.
+    private static bool IsProjectSection(string key) => key.StartsWith("folder:", StringComparison.Ordinal) && EnvConvention.ProjectOf(key["folder:".Length..]) is not null;
 
     /// <summary>A section's rows in order, two or more accounts on one website folded together where the first of them stands.</summary>
     private static List<object> Fold(string section, IReadOnlyList<EntryRow> rows)

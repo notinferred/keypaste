@@ -38,6 +38,8 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemList.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemPane.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Search.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Generator.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/NewItem.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Flows.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/UnlockCard.axaml" />
   </Application.Styles>

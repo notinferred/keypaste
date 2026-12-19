@@ -75,6 +75,9 @@ internal sealed class UsernameBox : AutoCompleteBox
         if (_field is not null)
         {
             _field.TemplateApplied += OnFieldTemplateApplied;
+
+            // The field inside is the keyboard's stop, so it says the box's name.
+            _field.Bind(Avalonia.Automation.AutomationProperties.NameProperty, this.GetObservable(Avalonia.Automation.AutomationProperties.NameProperty));
         }
     }
 

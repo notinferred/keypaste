@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Keypaste.Desktop.ViewModels;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Items;
 
 /// <summary>
 /// Gives a type chip the shared grouped type menu (<see cref="FieldTypeMenuView"/>) in a flyout, opened to the chip's left so what sits under

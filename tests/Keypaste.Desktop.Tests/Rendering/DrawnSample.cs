@@ -23,6 +23,12 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Log">The activity log's rows, newest first.</param>
 /// <param name="LogFilters">The activity log's three menus as they read: whose, which item's and which events.</param>
 /// <param name="Verdict">Whether Check history's verdict shows over the log.</param>
+/// <param name="Generator">The generator, while it is open.</param>
+/// <param name="Kept">The generator history's kept values, while its sheet is open.</param>
+/// <param name="Clearing">Whether the sheet asks before it deletes every kept value.</param>
+/// <param name="Status">The title bar's word on the vault file.</param>
+/// <param name="Notice">The danger notice strip's sentence.</param>
+/// <param name="Drop">A file dragged over the window: what dropping it does, and its name.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -39,7 +45,13 @@ internal sealed record DrawnSample(
     DrawnSheet? Sheet = null,
     IReadOnlyList<DrawnLogRow>? Log = null,
     IReadOnlyList<string>? LogFilters = null,
-    bool Verdict = false)
+    bool Verdict = false,
+    DrawnGenerator? Generator = null,
+    IReadOnlyList<DrawnKept>? Kept = null,
+    bool Clearing = false,
+    DrawnStatus? Status = null,
+    string? Notice = null,
+    DrawnDrop? Drop = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -67,15 +79,29 @@ internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IRe
 
 /// <summary>An activity log row: when, who and whether an agent, what happened with its result after a " · ", and whether it was edited outside keypaste.</summary>
 internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What, bool Edited = false);
+/// <summary>The generator: the choices drawn on and off by their words, each setting's row as its label and value, Advanced open, and its error line.</summary>
+internal sealed record DrawnGenerator(IReadOnlyList<string>? On, IReadOnlyList<string>? Off, IReadOnlyList<IReadOnlyList<string>>? Rows, bool Advanced, string? Error);
+
+/// <summary>A value the generator history keeps: the item it was made for, when it was kept as the sheet says it, and whether the pointer is on its row.</summary>
+internal sealed record DrawnKept(string Item, string When, bool Hover);
+
+/// <summary>The title bar's word on the vault file: its words, and what stands before them: busy, clock, danger or ok.</summary>
+internal sealed record DrawnStatus(string Words, string Kind);
+
+/// <summary>A file dragged over the window: what dropping it does, as the cue says, and the file's name.</summary>
+internal sealed record DrawnDrop(string Words, string File);
 
 /// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
 internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);
 
-/// <summary>The list's header and rows.</summary>
-internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows);
+/// <summary>The list's header, rows and, where it is grouped, its sections.</summary>
+internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows, IReadOnlyList<DrawnSection>? Sections = null);
 
-/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, and its marks.</summary>
-internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover);
+/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, and the section it is drawn under.</summary>
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null);
+
+/// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
+internal sealed record DrawnSection(string Title, string? Count, bool Folded);
 
 /// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons.</summary>
 internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions);
@@ -87,7 +113,8 @@ internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadO
 /// <param name="Plain">Whether the value is drawn in the clear, not as the fixed dots.</param>
 /// <param name="Hover">Whether the pointer is over it.</param>
 /// <param name="Editing">Whether it is being edited in place.</param>
-internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing)
+/// <param name="Placeholder">Whether its value is the words its empty input shows, not a value.</param>
+internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false)
 {
     /// <summary>Whether the drawing shows the value hidden, as the fixed dots every stored value shows at rest.</summary>
     [JsonIgnore]

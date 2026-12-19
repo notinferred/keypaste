@@ -687,7 +687,7 @@ internal static partial class ScreenDrawing
         shell.UpgradeBackup = null;
         SetDrawnState(shell, nameof(shell.Notice), null);
 
-        SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds.");
+        SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds");
         Save(window, output, "61-title-idle-countdown");
         window.Width = 720;
         Save(window, output, "61-title-idle-countdown-720");
@@ -3517,7 +3517,8 @@ internal static partial class ScreenDrawing
     /// <param name="output">The folder, which a walk for reach only names in its messages.</param>
     /// <param name="name">The file's name.</param>
     /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which neither the accent rule nor the reach check applies to.</param>
-    internal static void Save(TopLevel window, string output, string name, bool sheet = false)
+    /// <param name="over">Menus open over the window, each drawn in a window of its own, which the frame and its words take at their place, as the screen shows them.</param>
+    internal static void Save(TopLevel window, string output, string name, bool sheet = false, IReadOnlyList<TopLevel>? over = null)
     {
         var walkingForReach = CutOff is not null;
 
@@ -3537,12 +3538,20 @@ internal static partial class ScreenDrawing
 
         if (!walkingForReach)
         {
-            frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            if (over is { Count: > 0 })
+            {
+                using var composed = Composed(window, frame, over);
+                composed.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
+            else
+            {
+                frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
 
             // Its words beside it, which the visual diff compares with the drawing's where a stroke can't tell them apart.
             if (!sheet)
             {
-                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Lines(window));
+                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Lines(window, over));
             }
         }
 
@@ -3552,6 +3561,37 @@ internal static partial class ScreenDrawing
             CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
         }
     }
+
+    // The window's frame with each menu's frame drawn over it where the menu stands on the screen.
+    private static RenderTargetBitmap Composed(TopLevel window, Bitmap frame, IReadOnlyList<TopLevel> over)
+    {
+        var composed = new RenderTargetBitmap(frame.PixelSize, frame.Dpi);
+        var scale = frame.Dpi.X / 96;
+
+        using (var context = composed.CreateDrawingContext())
+        {
+            context.DrawImage(frame, new Rect(frame.Size));
+
+            foreach (var menu in over)
+            {
+                using var drawn = menu.CaptureRenderedFrame();
+
+                if (drawn is not null)
+                {
+                    var at = OffsetIn(window, menu) * scale;
+                    context.DrawImage(drawn, new Rect(new Point(at.X, at.Y), drawn.Size));
+                }
+            }
+        }
+
+        return composed;
+    }
+
+    /// <summary>Where a menu's own window stands in the window it opened over, in the window's units.</summary>
+    internal static Point OffsetIn(TopLevel window, TopLevel menu) =>
+        menu.PointToScreen(default) is var menuAt && window.PointToScreen(default) is var windowAt
+            ? new Point(menuAt.X - windowAt.X, menuAt.Y - windowAt.Y) / window.RenderScaling
+            : default;
 
     // A wait or an error a frame cannot hold still by running it: drawn from the state its view reads.
     private static void SetDrawnState(object model, string property, object? value) =>

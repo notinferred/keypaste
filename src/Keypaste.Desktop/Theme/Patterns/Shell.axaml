@@ -34,11 +34,26 @@
     <Setter Property="Margin" Value="{DynamicResource KpTitleEndMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- The vault's save state: its dot and its words. -->
+  <!-- The vault's save state and the idle lock's countdown (A19): an icon, spinner or dot before its words at the meta size in muted; the
+       danger colour while the file can't be read or changed on disk. -->
   <Style Selector="StackPanel.save-state">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpSaveStateSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.save-state > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.save-state > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.save-state > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.save-state.danger > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
   <Style Selector="Button.bar">
@@ -184,5 +199,23 @@
   </Style>
   <Style Selector="StackPanel.labelled">
     <Setter Property="Spacing" Value="{DynamicResource KpLabelledSpacing}" />
+  </Style>
+  <!-- The sheet a save waits on while the vault's YubiKey is touched (A22): 440 wide; the key and its slot in a note 16 under the sub line,
+       its icon 9 before the words and the spinner at the end. -->
+  <Style Selector="ctl|SheetBox.touch">
+    <Setter Property="Width" Value="{DynamicResource KpTouchSheetWidth}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpTouchSheetWidth}" />
+  </Style>
+  <Style Selector="Border.touch-key">
+    <Setter Property="Margin" Value="{DynamicResource KpTouchKeyMargin}" />
+  </Style>
+  <Style Selector="Border.touch-key > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpTouchKeySpacing}" />
+  </Style>
+  <Style Selector="Border.touch-key > Grid > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.touch-key > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
   </Style>
 </Styles>

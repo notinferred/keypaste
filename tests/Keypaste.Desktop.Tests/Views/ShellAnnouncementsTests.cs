@@ -54,9 +54,9 @@ public sealed class ShellAnnouncementsTests
             WindowInput.Drain();
         }
 
-        Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Locking in 27 seconds." && text.IsEffectivelyVisible);
-        Assert.Equal("Locking in 30 seconds.", peer.GetName());
-        Assert.Equal(["Locking in 30 seconds."], announced);
+        Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Locking in 27 seconds" && text.IsEffectivelyVisible);
+        Assert.Equal("Locking in 30 seconds", peer.GetName());
+        Assert.Equal(["Locking in 30 seconds"], announced);
         window.Close();
     });
 }

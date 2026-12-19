@@ -9,11 +9,10 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Items;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
 /// New item opens in place in the item pane, beside the list and with no backdrop: the grid of templates in it when none was named, whose tile opens
@@ -43,7 +42,8 @@ public sealed class NewItemSheetTests
             Assert.True(sheet.IsEffectivelyVisible, "the grid is not in the form's sheet");
             Assert.False(shell.Named<ScrollViewer>("NewItemRows").IsEffectivelyVisible);
             var tiles = Tiles(shell);
-            Assert.Equal(TemplateChoice.All.Select(choice => choice.Label), tiles.Select(Avalonia.Automation.AutomationProperties.GetName));
+            // Every template but a blank item, which File › New item by kind still makes: two even rows of five.
+            Assert.Equal(TemplateChoice.All.Where(choice => choice.Template != ItemTemplate.Blank).Select(choice => choice.Label), tiles.Select(Avalonia.Automation.AutomationProperties.GetName));
             Assert.Same(tiles[0], shell.Window.FocusManager?.GetFocusedElement());
             Assert.Equal(26, tiles[0].GetVisualDescendants().OfType<KpIcon>().Single().Size);
 
@@ -94,9 +94,9 @@ public sealed class NewItemSheetTests
     });
 
     /// <summary>
-    /// New item reads as an item's pane does: a header with the kind's 36 tile, then the empty title in the monospace on its edit line with Name in
-    /// grey, Cancel and Save at the header's right; then rows, each input borderless at its row's end with a grey example, Generate a quiet icon at
-    /// the password's end, and Add field the custom fields' last row.
+    /// New item reads as an item's pane does (final 1105, A18): a header with the kind's 36 tile, then the empty title on its edit line with Name in
+    /// grey, Cancel and Save at the header's right; then rows, each input borderless in the value's cell with its placeholder, Generate a quiet
+    /// button with its words at the password's end, and Add field the rows' last.
     /// </summary>
     [Fact]
     public Task New_item_reads_as_an_items_pane_with_its_header_and_borderless_inputs() => HeadlessSession.On(() =>
@@ -123,28 +123,29 @@ public sealed class NewItemSheetTests
         Assert.All(rows, row => Assert.Contains("item-field", row.Classes));
 
         var url = shell.Named<TextBox>("NewEntryUrl");
-        Assert.Contains("in-row", url.Classes);
+        Assert.Contains("bare", url.Classes);
         AssertBorderless(url);
-        Assert.Equal(Strings.ExampleWebAddress, url.PlaceholderText);
+        Assert.Equal(Strings.WebsitePlaceholder, url.PlaceholderText);
         var username = shell.Named<UsernameBox>("NewEntryUsername");
-        Assert.Contains("in-row", username.Classes);
-        Assert.Equal(Strings.ExampleUsername, username.PlaceholderText);
-        Assert.Contains("in-row", shell.Named<MaskedInput>("NewEntryPassword").Classes);
+        Assert.Contains("bare", username.Classes);
+        Assert.Equal(Strings.UsernameOrEmail, username.PlaceholderText);
+        Assert.Contains("bare", shell.Named<MaskedInput>("NewEntryPassword").Classes);
         AssertBorderless(shell.Named<MaskedInput>("NewEntryPassword"));
+        Assert.Equal(Strings.TypeOrGenerateOne, shell.Named<MaskedInput>("NewEntryPassword").PlaceholderText);
 
         var generate = shell.Named<Button>("NewEntryGenerate");
         Assert.Contains("ghost", generate.Classes);
-        Assert.Contains("sm", generate.Classes);
+        Assert.Contains("row-action", generate.Classes);
         Assert.True(Left(generate, shell) > Left(shell.Named<MaskedInput>("NewEntryPassword"), shell), "Generate is not at the password's end");
 
-        Assert.Contains("add-field", shell.Named<Button>("AddFieldMenu").Classes);
+        Assert.Contains("field-add", shell.Named<Button>("AddFieldMenu").Classes);
         Assert.NotNull(shell.Named<Button>("AddFieldMenu").FindAncestorOfType<FieldRow>());
 
         var save = shell.Named<Button>("CreateItem");
         var cancel = shell.Named<Button>("CancelNewItem");
         Assert.True(Left(cancel, shell) < Left(save, shell), "Cancel is not before Save");
         Assert.True(Left(sheet, shell) + sheet.Bounds.Width - (Left(save, shell) + save.Bounds.Width) < 40, "Save is not at the sheet's right");
-        Assert.True(shell.Named<Grid>("NewItemHeader").IsVisualAncestorOf(save), "Save is not in the header");
+        Assert.True(shell.Named<Border>("NewItemHeader").IsVisualAncestorOf(save), "Save is not in the header");
         Assert.True(Top(save, shell) < Top(shell.Named<ScrollViewer>("NewItemRows"), shell), "Save is not above the rows");
         Assert.False(save.IsEffectivelyEnabled, "Save does not wait for a title");
 
@@ -163,7 +164,7 @@ public sealed class NewItemSheetTests
         RenderedShell.Drain();
 
         var connection = shell.Named<MaskedInput>("NewItemConnectionString");
-        Assert.Contains("in-row", connection.Classes);
+        Assert.Contains("bare", connection.Classes);
         AssertBorderless(connection);
         Assert.Contains("item-field", connection.FindAncestorOfType<FieldRow>()!.Classes);
 
@@ -171,10 +172,10 @@ public sealed class NewItemSheetTests
         await items.NewItem!.ConnectionString.Paste();
         RenderedShell.Drain();
         Assert.Equal("db.example.com", shell.Named<TextBox>("NewItemHost").Text);
-        Assert.Contains("in-row", shell.Named<TextBox>("NewItemHost").Classes);
+        Assert.Contains("bare", shell.Named<TextBox>("NewItemHost").Classes);
     });
 
-    /// <summary>The DATABASE_URL a new database builds says in words what it is built from, never its KeePass placeholders.</summary>
+    /// <summary>The DATABASE_URL a new database builds says in words that it is built from the fields above (A18), never its KeePass placeholders.</summary>
     [Fact]
     public Task A_databases_url_preview_names_the_fields_it_is_built_from_in_words() => HeadlessSession.On(() =>
     {
@@ -186,11 +187,10 @@ public sealed class NewItemSheetTests
         items.NewItem.Username = "app";
         RenderedShell.Drain();
 
-        var preview = shell.Named<SelectableTextBlock>("BuiltValuePreview");
-        Assert.True(preview.IsEffectivelyVisible, "the built value shows no preview");
-        Assert.StartsWith("Built from Host", preview.Text, StringComparison.Ordinal);
-        Assert.Contains("User", preview.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("{", preview.Text, StringComparison.Ordinal);
+        var row = shell.Named<ItemsControl>("NewItemTrailFields").GetVisualDescendants().OfType<FieldRow>().Single(field => field.Label == Core.DatabaseEngines.UrlField);
+        var words = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Classes.Contains("built")).ToList();
+        Assert.Equal([Strings.BuiltFromTheFields], words.Select(text => text.Text));
+        Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible), text => text.Text?.Contains('{', StringComparison.Ordinal) == true);
     });
 
     /// <summary>An input in New item is typed borderless in its row, as a field edited in place is: no box or fill round it, only its row's placeholder.</summary>
@@ -353,7 +353,7 @@ public sealed class NewItemSheetTests
     });
 
     [Fact]
-    public Task A_login_form_has_its_rows_custom_fields_with_add_field_and_the_browser_footnote() => HeadlessSession.On(() =>
+    public Task A_login_form_has_its_rows_and_custom_fields_with_add_field() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-rows-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -363,7 +363,6 @@ public sealed class NewItemSheetTests
 
         Assert.Same(shell.Named<TextBox>("NewItemTitle"), shell.Window.FocusManager?.GetFocusedElement());
         Assert.Equal(Strings.Save, shell.Named<Button>("CreateItem").Content);
-        Assert.True(shell.Named<StackPanel>("FillsInBrowserNote").IsEffectivelyVisible);
         Assert.False(shell.Named<ComboBox>("NewItemSaveIn").IsEffectivelyVisible, "Save in shows with one vault open");
 
         var addField = shell.Named<Button>("AddFieldMenu");
@@ -374,10 +373,6 @@ public sealed class NewItemSheetTests
         Assert.False(menu.IsOpen);
         Assert.Single(items.NewItem!.CustomFields);
         Assert.True(shell.Named<ItemsControl>("NewItemCustomFields").IsEffectivelyVisible);
-
-        items.NewItem.RemoveFieldCommand.Execute(NewItemField.Url);
-        RenderedShell.Drain();
-        Assert.False(shell.Named<StackPanel>("FillsInBrowserNote").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -395,6 +390,9 @@ public sealed class NewItemSheetTests
         Assert.True(Left(label, shell) + label.Bounds.Width <= Left(field, shell), "the label stands left of its field");
         Assert.True(Math.Abs(Top(label, shell) - Top(field, shell)) < field.Bounds.Height, "the label is on its field's line");
         Assert.Empty(LabelledFields.Problems(shell.Window));
+
+        // The value starts where an item's values do, 220 after the name's start (DESIGN, name-column), as the item pane's rows set it.
+        Assert.Equal(220, Left(field.FindAncestorOfType<FieldCell>()!, shell) - Left(row, shell) + 9, 1);
 
         shell.Named<Border>("NewItemDialog").Width = FieldRow.NarrowBelow;
         RenderedShell.Drain();
@@ -426,7 +424,7 @@ public sealed class NewItemSheetTests
 
         var title = shell.Named<TextBox>("NewItemTitle");
         Assert.Same(title, shell.Window.FocusManager?.GetFocusedElement());
-        var header = shell.Named<Grid>("NewItemHeader");
+        var header = shell.Named<Border>("NewItemHeader");
         Assert.True(header.IsVisualAncestorOf(shell.Named<Button>("CancelNewItem")), "Cancel is not in the header");
         Assert.True(header.IsVisualAncestorOf(shell.Named<Button>("CreateItem")), "Save is not in the header");
 

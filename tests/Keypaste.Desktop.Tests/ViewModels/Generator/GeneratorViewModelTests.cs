@@ -1,8 +1,8 @@
 using Keypaste.Core;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Generator;
 
 /// <summary>
 /// The generator choice both new-secret forms share.
@@ -89,13 +89,14 @@ public sealed class GeneratorViewModelTests
     }
 
     [Fact]
-    public void Minimums_the_core_cannot_meet_offer_no_recipe_and_show_the_core_s_reason()
+    public void Minimums_the_core_cannot_meet_offer_no_recipe_and_say_the_length_they_need()
     {
         var generator = new GeneratorViewModel { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 };
-        (PasswordRecipe.Default with { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 }).TryValidate(out var reason);
+        Assert.False((PasswordRecipe.Default with { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 }).TryValidate(out _));
 
+        // A–Z and a–z once each, five digits and five symbols: twelve, as A16's too-strict state says it.
         Assert.Null(generator.Recipe);
-        Assert.Equal(reason, generator.Error);
+        Assert.Equal("The minimums need 12 characters.", generator.Error);
     }
 
     [Fact]

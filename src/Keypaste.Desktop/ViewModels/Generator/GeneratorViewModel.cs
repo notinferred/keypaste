@@ -1,6 +1,7 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
 /// The generator's settings: a password's length, its four kinds of character and Advanced's symbols, characters to leave
@@ -234,6 +235,12 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
         if (!UseWords)
         {
+            // The minimums outgrow a length the generator otherwise takes: said as the drawing says it, with the length they need.
+            if (CharacterRecipe is { Alphabet: not PasswordAlphabet.None } recipe && Length >= MinimumLength && Length <= MaximumLength && recipe.LengthMinimumsNeed > Length)
+            {
+                return UseText.MinimumsNeed(recipe.LengthMinimumsNeed);
+            }
+
             return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : refusal;
         }
 

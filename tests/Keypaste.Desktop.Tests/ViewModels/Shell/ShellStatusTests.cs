@@ -86,7 +86,7 @@ public sealed class ShellStatusTests
             clock.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.Equal($"{name} changed elsewhere. Agents are refused until you reload it.", shell.VaultChanged);
+        Assert.Equal($"Another program saved {name}; agents are refused until you reload.", shell.VaultChanged);
 
         session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "env/app", Title = "MINE", Password = "z" });
         Assert.Throws<VaultChangedOnDiskException>(session.Unlocked.Save);
@@ -412,19 +412,19 @@ public sealed class ShellStatusTests
         shell.PropertyChanged += (_, e) => announced += e.PropertyName == nameof(ShellViewModel.CountdownAnnouncement) ? 1 : 0;
 
         clock.Advance(TimeSpan.FromMinutes(5) - AppVaultSession.WarningWindow + TimeSpan.FromMilliseconds(100));
-        Assert.Equal("Locking in 30 seconds.", shell.Countdown);
+        Assert.Equal("Locking in 30 seconds", shell.Countdown);
 
         clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal("Locking in 29 seconds.", shell.Countdown);
+        Assert.Equal("Locking in 29 seconds", shell.Countdown);
 
         for (var tick = 0; tick < 28; tick++)
         {
             clock.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.Equal("Locking in 1 second.", shell.Countdown);
+        Assert.Equal("Locking in 1 second", shell.Countdown);
         Assert.True(session.IsUnlocked);
-        Assert.Equal("Locking in 30 seconds.", shell.CountdownAnnouncement);
+        Assert.Equal("Locking in 30 seconds", shell.CountdownAnnouncement);
         Assert.Equal(1, announced);
     }
 
@@ -449,8 +449,8 @@ public sealed class ShellStatusTests
 
         clock.Advance(TimeSpan.FromMinutes(5) - AppVaultSession.WarningWindow - TimeSpan.FromSeconds(1));
 
-        Assert.Equal("Locking in 30 seconds.", shell.Countdown);
-        Assert.Equal("Locking in 30 seconds.", shell.CountdownAnnouncement);
+        Assert.Equal("Locking in 30 seconds", shell.Countdown);
+        Assert.Equal("Locking in 30 seconds", shell.CountdownAnnouncement);
     }
 
     /// <summary>A warning the session withdrew for activity this shell did not see goes at its deadline, rather than staying at one second.</summary>
@@ -726,7 +726,7 @@ public sealed class ShellStatusTests
         File.Copy(other, fixture.Path_, overwrite: true);
         await MergedByThePoll(shell, clock);
 
-        Assert.Equal($"{name} changed elsewhere. Agents are refused until you reload it.", shell.VaultChanged);
+        Assert.Equal($"Another program saved {name}; agents are refused until you reload.", shell.VaultChanged);
         Assert.Equal("keypaste could not merge it: the file now holds another vault.", shell.VaultChangedDetail);
         Assert.Equal("changed on disk", shell.VaultSaveWords);
         Assert.Equal(1, merges);

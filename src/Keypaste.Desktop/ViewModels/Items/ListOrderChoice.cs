@@ -8,5 +8,8 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <param name="Parameter">What the command is given.</param>
 internal sealed record ListOrderChoice(string Name, string Spoken, string? Mark, System.Windows.Input.ICommand? Command, object? Parameter)
 {
+    /// <summary>A line between the menu's groups, which a menu draws for a row named "-".</summary>
+    internal static ListOrderChoice Line { get; } = new("-", string.Empty, null, null, null);
+
     internal bool IsChoice => Command is not null;
 }

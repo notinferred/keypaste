@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Items;
 
 /// <summary>The grouped type menu, drawn from a <see cref="ViewModels.FieldTypeMenu"/>; a choice closes the flyout or popup it opened in.</summary>
 internal sealed partial class FieldTypeMenuView : UserControl

@@ -8,6 +8,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 
@@ -27,6 +28,7 @@ internal enum ItemTemplate
     Database,
     Wifi,
     Blank,
+    Password,
 }
 
 /// <summary>A custom field a template names: in its New form, named and empty, and in an item of its kind, a row in the item's own card.</summary>
@@ -54,18 +56,19 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     internal static IReadOnlyList<TemplateChoice> All { get; } =
     [
         new(ItemTemplate.Login, "Login", "globe"),
-        new(ItemTemplate.ApiKey, "API key", "key"),
-        new(ItemTemplate.Card, "Card", "credit-card"),
+        new(ItemTemplate.Password, "Password", "password"),
         new(ItemTemplate.Note, "Note", "file-text"),
+        new(ItemTemplate.Database, "Database", "database"),
+        new(ItemTemplate.Card, "Card", "credit-card"),
+        new(ItemTemplate.ApiKey, "API key", "key"),
         new(ItemTemplate.Identity, "Identity", "id-card"),
         new(ItemTemplate.SshKey, "SSH key", "private-key"),
         new(ItemTemplate.Server, "Server", "server"),
-        new(ItemTemplate.Database, "Database", "database"),
         new(ItemTemplate.Wifi, "Wi-Fi", "wifi"),
         new(ItemTemplate.Blank, "Blank item", "plus"),
     ];
 
-    /// <summary>The common kinds: New item's menu lists them first, and its grid puts them in its first row.</summary>
+    /// <summary>The common kinds, as New's menu lists them (final 310): Login, Password, Note, Database and Card; the grid puts them in its first row.</summary>
     internal static IReadOnlyList<TemplateChoice> Common { get; } = [.. All.Take(5)];
 
     /// <summary>The templates that keep a kind, which an item's Change kind offers.</summary>
@@ -92,12 +95,12 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     /// <summary>The standard fields the form starts with.</summary>
     internal IReadOnlyList<NewItemField> Fields => Template switch
     {
-        ItemTemplate.Login => [NewItemField.Username, NewItemField.Password, NewItemField.Url, NewItemField.OneTimeCode],
+        ItemTemplate.Login => [NewItemField.Username, NewItemField.Password, NewItemField.Url, NewItemField.OneTimeCode, NewItemField.Notes],
         ItemTemplate.ApiKey => [NewItemField.Url],
         ItemTemplate.Project => [NewItemField.Tags],
         ItemTemplate.Note => [NewItemField.Notes],
         ItemTemplate.Server or ItemTemplate.Database => [NewItemField.Username, NewItemField.Password],
-        ItemTemplate.Wifi => [NewItemField.Password],
+        ItemTemplate.Wifi or ItemTemplate.Password => [NewItemField.Password],
         _ => [],
     };
 
@@ -126,7 +129,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         ItemTemplate.Database =>
         [
             new(DatabaseEngines.EngineField, false, StartsInForm: false), new(NewItemViewModel.HostField, false, StartsInForm: false),
-            new(NewItemViewModel.PortField, false, "5432"), new(NewItemViewModel.DatabaseField, false),
+            new(NewItemViewModel.PortField, false, "5432"), new(NewItemViewModel.DatabaseField, false, Strings.DatabaseName),
         ],
         _ => [],
     };
@@ -151,6 +154,9 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
 
     /// <summary>What its username's row is called: a database's or a server's is its user.</summary>
     internal string UsernameLabel => Template is ItemTemplate.Database or ItemTemplate.Server ? Strings.User : Strings.Username;
+
+    /// <summary>What the username's empty row shows: a login's username or email, a database's or server's user.</summary>
+    internal string UsernamePlaceholder => Template is ItemTemplate.Database or ItemTemplate.Server ? Strings.User : Strings.UsernameOrEmail;
 
     /// <summary>The template an item of this kind follows, by which its rows are ordered and its Edit offers them; a password or a kind keypaste does not keep follows a blank item.</summary>
     internal static TemplateChoice For(EntryKind kind) => Of(kind switch
@@ -550,7 +556,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _titleRefused;
     private bool _keyNameRefused;
     private SaveInChoice _saveIn;
-    private bool _generatePassword = true;
+    // A new item's password starts empty, waiting for one typed or Generate (DESIGN, New item: fields empty with placeholders).
+    private bool _generatePassword;
+    private bool _takesSetupKey;
+    private RelayCommand? _addSetupKey;
 
     // Kept at once, for no item yet, so a value used and not yet saved is never lost; Create moves it to the item it made.
     private (AppVaultSession Session, string Id)? _keptBeforeCreate;
@@ -586,6 +595,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OneTimeCode = new SecretField(clipboard);
         ConnectionString = new SecretField(clipboard);
         ConnectionString.Pasted += (_, _) => FillFromConnectionString();
+        ConnectionString.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ShowsConnectionStringHelp));
+        OneTimeCode.PropertyChanged += (_, _) => OnPropertyChanged(nameof(TakesSetupKey));
         AddTagCommand = new RelayCommand(AddTag, () => DraftTag.Trim().Length > 0);
         GenerateCommand = new RelayCommand(Generate);
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
@@ -595,7 +606,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         ChooseTemplateCommand = new RelayCommand<ItemTemplate>(ChooseTemplate, _ => IsChoosingTemplate);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
-        // A new item starts with a generated password in its field, where it can be copied before Save.
+        // A password Generate filled stops being regenerated once the person types or pastes over it.
         Password.GeneratedValueReplaced += (_, _) => SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
         Password.PropertyChanged += (_, _) => RefreshDatabaseUrl();
         Generator.PropertyChanged += (_, _) =>
@@ -611,6 +622,19 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             ChooseTemplate(chosen);
         }
     }
+
+    /// <summary>Whether the one-time code's row takes its setup key: once Add setup key… is pressed, or while it holds one.</summary>
+    internal bool TakesSetupKey => _takesSetupKey || OneTimeCode.HasValue;
+
+    /// <summary>Add setup key…, in the one-time code's row: the row's masked input, holding the keyboard.</summary>
+    internal RelayCommand AddSetupKeyCommand => _addSetupKey ??= new RelayCommand(() =>
+    {
+        _takesSetupKey = true;
+        OnPropertyChanged(nameof(TakesSetupKey));
+    });
+
+    /// <summary>Where the item will be, as Details says it: its folder under Folders, or the vault at the top.</summary>
+    internal string LocationLine => Folder.Length > 0 && ReferenceEquals(_saveIn, Places[0]) ? $"{Strings.Folders} › {Folder}" : _saveIn.Vault;
 
     /// <summary>The open vaults the Save in pop-up lists, each under its account.</summary>
     internal IReadOnlyList<SaveInChoice> Places { get; }
@@ -676,12 +700,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         _presetTags = [.. Tags.Select(chip => chip.Tag)];
-
-        // A Wi-Fi network's password is the one its router already has, so the form waits for it to be typed.
-        if (template == ItemTemplate.Wifi)
-        {
-            SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
-        }
 
         if (template == ItemTemplate.Database)
         {
@@ -890,8 +908,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (!typedPassword)
         {
-            // A Wi-Fi network's password is the one its router already has, so the form waits for it to be typed.
-            SetProperty(ref _generatePassword, template != ItemTemplate.Wifi, nameof(GeneratePassword));
+            // A generated password follows the next kind, as Generate filled it; a Wi-Fi network's is the one its router already has, so it waits to be typed.
+            SetProperty(ref _generatePassword, _generatePassword && template != ItemTemplate.Wifi, nameof(GeneratePassword));
 
             if (_hasPassword && _generatePassword)
             {
@@ -955,7 +973,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private static readonly string[] _fieldProperties =
     [
-        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString),
+        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
         nameof(ShowsNotes), nameof(ShowsTags), nameof(FillsInBrowser), nameof(HasPresetRows),
         nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
     ];
@@ -1310,7 +1328,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal IReadOnlyList<TemplateChoice> CommonTemplates { get; } = TemplateChoice.Common;
 
     /// <summary>The grid's other tiles: every template the common kinds leave out.</summary>
-    internal IReadOnlyList<TemplateChoice> MoreTemplates { get; } = [.. TemplateChoice.All.Except(TemplateChoice.Common)];
+    internal IReadOnlyList<TemplateChoice> MoreTemplates { get; } = [.. TemplateChoice.All.Except(TemplateChoice.Common).Where(choice => choice.Template != ItemTemplate.Blank)];
 
     /// <summary>The template the form started from, or null while the grid shows.</summary>
     internal ItemTemplate? Template => _template;
@@ -1335,10 +1353,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     /// <summary>Why the string pasted filled nothing, or null; it names no part of the string.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConnectionStringNote))]
+    [NotifyPropertyChangedFor(nameof(HasConnectionStringNote), nameof(ShowsConnectionStringHelp))]
     internal partial string? ConnectionStringNote { get; private set; }
 
     internal bool HasConnectionStringNote => ConnectionStringNote is not null;
+
+    /// <summary>Whether the connection string's row says what pasting one does: while it is empty and nothing is wrong with it.</summary>
+    internal bool ShowsConnectionStringHelp => ShowsConnectionString && !ConnectionString.HasValue && !HasConnectionStringNote;
 
     /// <summary>An example host: a database's or a server's port has its own row, so its host goes without one.</summary>
     internal string HostExample => _template == ItemTemplate.Database ? "db.example.com" : "server.example.com";

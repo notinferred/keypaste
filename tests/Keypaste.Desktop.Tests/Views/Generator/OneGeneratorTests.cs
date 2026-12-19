@@ -1,20 +1,18 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Generator;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Generator;
 
 /// <summary>
 /// Every form makes a value with the same generator, one popover at the field that opened it: Use puts it in the field,
@@ -34,7 +32,8 @@ public sealed class OneGeneratorTests
         shell.Tap(shell.Named<Button>("ReplacementEnvGenerate"));
         AssertOnePopoverAt(shell, "ReplacementEnvGenerate");
 
-        shell.Tap(shell.Named<Button>("CancelGenerator"));
+        // A click outside the popover cancels it.
+        shell.TapOutside();
         Assert.Null(project.ReplacementGenerator);
         Assert.False(project.ReplacementValue.HasValue);
 
@@ -73,7 +72,8 @@ public sealed class OneGeneratorTests
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         AssertOnePopoverAt(shell, "ReplacementPasswordGenerate");
         Assert.True(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
-        shell.Tap(shell.Named<Button>("CancelGenerator"));
+        // A click outside the popover cancels it.
+        shell.TapOutside();
         Assert.Equal(RenderedShell.Current, items.Detail.NewPassword.Compose());
         Assert.Equal("ReplacementPasswordGenerate", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
 
@@ -90,7 +90,7 @@ public sealed class OneGeneratorTests
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         RenderedShell.Drain();
         var chosen = items.Detail.GeneratorPopover!.Reveal();
-        shell.Named<NumericUpDown>("LengthNumber").Focus();
+        shell.Named<Slider>("LengthSlider").Focus();
         shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         RenderedShell.Drain();
         Assert.Null(items.Detail.GeneratorPopover);
@@ -116,9 +116,9 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         AssertOnePopoverAt(shell, "NewButton");
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
+        // On its own, with no field to use it in, Copy is the one action and the filled button.
         Assert.True(shell.Named<Button>("CopyGenerated").IsEffectivelyVisible);
-        Assert.True(shell.Named<Button>("CloseStandaloneGenerator").IsEffectivelyVisible);
-        Assert.False(shell.Named<Button>("CancelGenerator").IsEffectivelyVisible);
+        Assert.Contains("primary", shell.Named<Button>("CopyGenerated").Classes);
     });
 
     [Theory]
@@ -133,21 +133,20 @@ public sealed class OneGeneratorTests
         var generator = shell.Shell.GeneratorPopover!.Generator;
         generator.Length = GeneratorViewModel.MaximumLength;
         RenderedShell.Drain();
-        AssertWhole(shell, Strings.Length);
+        AssertWhole(shell, "LengthNumber");
 
         generator.UseWords = true;
         generator.WordCount = GeneratorViewModel.MaximumWords;
         RenderedShell.Drain();
-        AssertWhole(shell, Strings.Words);
+        AssertWhole(shell, "WordsNumber");
     });
 
-    private static void AssertWhole(RenderedShell shell, string stepper)
+    // The slider's number at the row's end, its largest drawn whole.
+    private static void AssertWhole(RenderedShell shell, string number)
     {
         shell.Frame();
-        var box = shell.Window.GetVisualDescendants().OfType<NumericUpDown>().Single(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == stepper);
-        var text = box.GetVisualDescendants().OfType<TextPresenter>().Single();
-        var shown = box.GetVisualDescendants().OfType<ScrollContentPresenter>().Single();
-        Assert.True(text.TextLayout.Width <= shown.Bounds.Width + 0.5, $"{stepper} draws {text.TextLayout.Width:F1} of text in {shown.Bounds.Width:F1}");
+        var text = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(control => control.IsEffectivelyVisible && control.Name == number);
+        Assert.True(text.TextLayout.Width <= text.Bounds.Width + 0.5, $"{number} draws {text.TextLayout.Width:F1} of text in {text.Bounds.Width:F1}");
     }
 
     // One popover, DESIGN's generator-width of 340, its right edge with the control that opened it, under or over it and never on it.
@@ -161,9 +160,12 @@ public sealed class OneGeneratorTests
 
         var opener = shell.Named<Button>(anchor);
         var at = new Rect(opener.TranslatePoint(default, shell.Window)!.Value, opener.Bounds.Size);
+        // A field's generator hangs from its row, its right edge with the row's (A16); any other from the control that opened it.
+        Visual hung = opener.FindAncestorOfType<FieldRow>() ?? (Visual)opener;
+        var edge = new Rect(hung.TranslatePoint(default, shell.Window)!.Value, hung.Bounds.Size);
         var drawn = new Rect(card.TranslatePoint(default, shell.Window)!.Value, card.Bounds.Size);
         Assert.False(drawn.Intersects(at), $"the popover covers {anchor}");
-        Assert.True(Math.Abs(drawn.Right - at.Right) < 1 || drawn.Left <= 8.5, $"the popover's right edge {drawn.Right:F0} is not {anchor}'s {at.Right:F0}");
+        Assert.True(Math.Abs(drawn.Right - edge.Right) < 1 || drawn.Left <= 8.5, $"the popover's right edge {drawn.Right:F0} is not {anchor}'s {edge.Right:F0}");
         Assert.InRange(drawn.Bottom, 0, shell.Window.Bounds.Height);
     }
 }

@@ -4,15 +4,12 @@ ComputerRemovalForms.axaml Style 3
 EnvSetsView.axaml ControlTheme 1
 EnvSetsView.axaml Style 9
 ExportImportView.axaml Style 2
-FieldTypeMenuView.axaml Style 6
 FileSealWindow.axaml Style 7
-GeneratorPopover.axaml Style 9
 ImportSheetView.axaml Style 2
+Items/NewItemSheet.axaml ControlTheme 3
 KdbxImportView.axaml ControlTheme 1
 KdbxImportView.axaml Style 5
 MigrationSummaryWindow.axaml Style 3
-NewItemSheet.axaml ControlTheme 3
-NewItemSheet.axaml Style 16
 Search/SearchBarView.axaml ControlTheme 1
 Security/LogView.axaml ControlTheme 1
 ShareDialogView.axaml Style 2

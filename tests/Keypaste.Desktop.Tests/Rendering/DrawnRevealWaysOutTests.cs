@@ -221,7 +221,7 @@ public sealed class DrawnRevealWaysOutTests
                 Assert.True(shell.IsLocked);
                 break;
             case "cancel":
-                shell.Tap(shell.Named<Button>(shell.Shell.HasGeneratorPopover ? "CloseStandaloneGenerator" : "CancelGenerator"));
+                shell.TapOutside();
                 break;
             case "escape":
                 shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);

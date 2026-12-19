@@ -10,6 +10,7 @@
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:genvm="using:Keypaste.Desktop.ViewModels.Generator"
              x:Class="Keypaste.Desktop.Views.Items.EntriesView"
              x:DataType="itemsvm:EntriesViewModel">
 
@@ -176,7 +177,7 @@
                   </DockPanel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
-                      <views:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
+                      <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
                     </Flyout>
                   </Button.Flyout>
                 </Button>
@@ -1238,7 +1239,7 @@
                           <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:GeneratedPasswordRow">
+                          <DataTemplate x:DataType="genvm:GeneratedPasswordRow">
                             <ctl:FieldRow Classes="item-field" Label="{Binding Generated}">
                               <ctl:RevealedValue x:Name="GeneratedPasswordValue"
                                                  Classes="generated"
@@ -1512,7 +1513,7 @@
                                 </StackPanel>
                                 <Button.Flyout>
                                   <Flyout Placement="BottomEdgeAlignedLeft">
-                                    <views:FieldTypeMenuView DataContext="{Binding Menu}" />
+                                    <items:FieldTypeMenuView DataContext="{Binding Menu}" />
                                   </Flyout>
                                 </Button.Flyout>
                               </Button>
@@ -1550,7 +1551,7 @@
       </ContentControl>
 
       <!-- New item opens in place in the item pane, in edit mode, over whatever the pane showed. -->
-      <views:NewItemSheet x:Name="NewItemPane" />
+      <items:NewItemSheet x:Name="NewItemPane" />
 
         </Panel>
       </DockPanel>

@@ -199,6 +199,8 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "NewEntryPassword":
+                // New item lays its rows out as the item pane does, its buttons at the row's end, so a whole long value has room only in a wide window.
+                Window.Width = 1400;
                 var adding = Show<EntriesViewModel>(DestinationKind.Entries);
                 var form = NewItemForm.Open(adding);
                 form.GeneratePassword = false;
@@ -276,6 +278,16 @@ internal sealed class RenderedShell : IDisposable
     internal void Tap(Visual control)
     {
         WindowInput.Tap(Window, control);
+        Settle();
+    }
+
+    /// <summary>A click on the window's bottom-left corner, outside any popover, as a person dismisses one by clicking away.</summary>
+    internal void TapOutside()
+    {
+        var corner = new Point(2, Window.Bounds.Height - 2);
+        DrawnFrame.Capture(Window);
+        Window.MouseDown(corner, MouseButton.Left);
+        Window.MouseUp(corner, MouseButton.Left);
         Settle();
     }
 

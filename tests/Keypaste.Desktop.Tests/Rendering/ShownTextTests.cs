@@ -1,7 +1,7 @@
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -67,6 +67,25 @@ public sealed class ShownTextTests
         Assert.Contains(new string('•', "typed-9f3c".Length), runs);
         Assert.DoesNotContain(runs, run => run.Contains("typed-9f3c", StringComparison.Ordinal));
         Assert.DoesNotContain(runs, run => run.Contains(RenderedShell.Current, StringComparison.Ordinal));
+    });
+
+    /// <summary>A new item's empty password writes its placeholder; once a value is typed, its dots, never the value.</summary>
+    [Fact]
+    public Task An_empty_secret_fields_frame_holds_its_placeholder_and_a_typed_one_only_its_dots() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-text-new-item-");
+        var password = shell.OpenField("NewEntryPassword");
+
+        Assert.Contains(Keypaste.Desktop.Resources.Strings.TypeOrGenerateOne, ShownText.Runs(shell.Window));
+
+        password.Focus();
+        WindowInput.Type(shell.Window, "typed-4e1b");
+        RenderedShell.Drain();
+        var runs = ShownText.Runs(shell.Window);
+
+        Assert.DoesNotContain(Keypaste.Desktop.Resources.Strings.TypeOrGenerateOne, runs);
+        Assert.Contains(new string('•', "typed-4e1b".Length), runs);
+        Assert.DoesNotContain(runs, run => run.Contains("typed-4e1b", StringComparison.Ordinal));
     });
 
     /// <summary>Details' generated passwords, one of them revealed: the frame's text names the table and keeps none of them.</summary>

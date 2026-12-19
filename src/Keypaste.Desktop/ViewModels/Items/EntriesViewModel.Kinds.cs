@@ -42,9 +42,9 @@ internal sealed partial class EntriesViewModel
     /// <summary>What the All kinds menu's button reads: All kinds, or the kind chosen.</summary>
     internal string KindTitle => _kind == ItemPlace.All ? Strings.AllKinds : ItemPlaces.Title(_kind);
 
-    /// <summary>The All kinds menu's rows: All kinds, then each kind, the one in force marked.</summary>
+    /// <summary>The All kinds menu's rows: All kinds, a line, then each kind, the one in force marked.</summary>
     internal IReadOnlyList<KindChoice> KindChoices =>
-        [.. new[] { ItemPlace.All }.Concat(Kinds).Select(kind => new KindChoice(kind, kind == _kind, ChooseKindCommand))];
+        [new KindChoice(ItemPlace.All, _kind == ItemPlace.All, ChooseKindCommand), KindChoice.Line, .. Kinds.Select(kind => new KindChoice(kind, kind == _kind, ChooseKindCommand))];
 
     [RelayCommand]
     private void ChooseKind(ItemPlace kind) => Kind = kind;

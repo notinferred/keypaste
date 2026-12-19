@@ -3,7 +3,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
 /// The generator history, from Generate ▾ › History…: every value kept, newest first, each masked with its item, to reveal,
@@ -63,7 +63,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         vault is null ? [] : [.. vault.ReadGeneratorHistory().Where(kept => string.Equals(kept.ItemUuid, itemUuid, StringComparison.OrdinalIgnoreCase))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(CanClear), nameof(ClearQuestion))]
     [NotifyCanExecuteChangedFor(nameof(ClearCommand))]
     internal partial IReadOnlyList<GeneratedPasswordRow> Rows { get; private set; } = [];
 
@@ -71,7 +71,14 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
 
     /// <summary>Whether Clear history is asking before it deletes everything.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanClear))]
     internal partial bool IsConfirmingClear { get; private set; }
+
+    /// <summary>Whether Clear history is offered: there is something to clear and it isn't asking already.</summary>
+    internal bool CanClear => Rows.Count > 0 && !IsConfirmingClear;
+
+    /// <summary>What Clear history asks before it deletes every kept value.</summary>
+    internal string ClearQuestion => UseText.DeleteAllGenerated(Rows.Count);
 
     [ObservableProperty]
     internal partial string? Problem { get; private set; }
@@ -88,12 +95,13 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
 
         var titles = vault.ReadEntries().Where(entry => entry.Uuid is not null).GroupBy(entry => entry.Uuid!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Title, StringComparer.OrdinalIgnoreCase);
+        var now = _session.Clock.GetLocalNow();
         Rows = [.. vault.ReadGeneratorHistory().Select(kept => new GeneratedPasswordRow(
             _session,
             _clipboard,
             kept,
-            kept.ItemUuid is { } uuid && titles.TryGetValue(uuid, out var title) ? title : Strings.ForNoItem,
-            forget: ForgetAsync))];
+            kept.ItemUuid is { } uuid && titles.TryGetValue(uuid, out var title) ? title : Strings.GeneratedValueName,
+            forget: ForgetAsync) { Now = now })];
     }
 
     private async Task ForgetAsync(GeneratedPasswordRow row)
@@ -103,9 +111,9 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         Refresh();
     }
 
-    private bool CanClear() => Rows.Count > 0;
+    private bool HasRows() => Rows.Count > 0;
 
-    [RelayCommand(CanExecute = nameof(CanClear))]
+    [RelayCommand(CanExecute = nameof(HasRows))]
     private void Clear() => IsConfirmingClear = true;
 
     [RelayCommand]

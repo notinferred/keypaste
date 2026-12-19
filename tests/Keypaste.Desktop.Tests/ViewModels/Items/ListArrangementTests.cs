@@ -48,7 +48,7 @@ public sealed class ListArrangementTests : IDisposable
     [
         .. entries.ListedRows.Select(row => row switch
         {
-            ListSection section => $"[{section.Title}]",
+            ListSection section => section.IsProject ? $"[{UseText.ProjectSection(section.Title)}]" : $"[{section.Title}]",
             SiteRow site => $"<{site.Site} {site.Rows.Count}>",
             EntryRow entry => entries.IsUnderSite(entry) ? $"  {entry.Title}" : entry.Title,
             _ => throw new InvalidOperationException(row.GetType().Name),
@@ -186,9 +186,10 @@ public sealed class ListArrangementTests : IDisposable
         var entries = screens.Entries;
 
         var choices = entries.OrderChoices;
-        Assert.Equal(["Sort by", "Recent", "Name", "Kind", "Changed", "Ascending", "Descending", "Group by", "None", "Folder"], choices.Select(choice => choice.Name));
+        // Its groups split by lines, as A12 draws them.
+        Assert.Equal(["Sort by", "Recent", "Name", "Kind", "Changed", "-", "Ascending", "Descending", "-", "Group by", "None", "Folder"], choices.Select(choice => choice.Name));
         Assert.False(choices[0].IsChoice);
-        Assert.False(choices[7].IsChoice);
+        Assert.False(choices[9].IsChoice);
         Assert.Equal(["Recent", "Descending", "None"], choices.Where(choice => choice.Mark == "check").Select(choice => choice.Name));
 
         var folder = choices.Single(choice => choice.Name == "Folder");

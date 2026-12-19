@@ -586,6 +586,9 @@ internal sealed partial class ShellViewModel
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {_itemsVault.Title}";
 
+    /// <summary>Whether New adds to one of several unlocked vaults, so its menu names the one.</summary>
+    internal bool AddsToOneOfSeveralVaults => UnlockedSections.Count > 1;
+
     /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
     internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.KindOrPlace) : null) ?? ItemTemplate.Login);
 

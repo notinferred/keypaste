@@ -2,6 +2,7 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:pres="using:Keypaste.Desktop.Presentation"
@@ -29,7 +30,7 @@
                    TextAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" />
         <!-- The type it is written as: "guessed Secret" until the person chooses one from the shared type menu, which opens to the chip's left. -->
         <Button Grid.Column="2" Classes="ghost sm type-chip" IsVisible="{Binding HasTypeMenu}" VerticalAlignment="Center"
-                views:FieldTypeFlyout.Menu="{Binding TypeMenu}" AutomationProperties.Name="{Binding TypeSpoken}">
+                items:FieldTypeFlyout.Menu="{Binding TypeMenu}" AutomationProperties.Name="{Binding TypeSpoken}">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <TextBlock Classes="caption" Text="{Binding TypeChip}" VerticalAlignment="Center" />
             <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="14" VerticalAlignment="Center" />

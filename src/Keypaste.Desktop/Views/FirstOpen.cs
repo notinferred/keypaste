@@ -1,6 +1,6 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.Views;
 

@@ -17,6 +17,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
@@ -247,7 +248,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether a save is waiting for the vault's YubiKey to be touched.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelTouchCommand))]
+    [NotifyPropertyChangedFor(nameof(TouchKeyLabel))]
     internal partial bool IsWaitingForTouch { get; private set; }
+
+    /// <summary>The key a save waits on, as its sheet names it: "YubiKey · slot 2".</summary>
+    internal string TouchKeyLabel => UseText.HardwareKey(_session.HardwareKeySlot);
 
     /// <summary>Stops waiting for the YubiKey, so the save fails and writes nothing.</summary>
     internal RelayCommand CancelTouchCommand { get; }
@@ -471,11 +476,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The titlebar's status line: whether the file holds what is open.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
     internal partial string VaultSaveWords { get; private set; } = string.Empty;
 
     /// <summary>The colour of the titlebar's dot.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VaultStatusOk), nameof(VaultStatusPending), nameof(VaultStatusDanger))]
+    [NotifyPropertyChangedFor(nameof(VaultStatusOk), nameof(VaultStatusPending), nameof(VaultStatusDanger), nameof(ShowsVaultStatus))]
     internal partial StatusTone VaultStatusTone { get; private set; }
 
     internal bool VaultStatusOk => VaultStatusTone == StatusTone.Ok;
@@ -483,6 +489,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal bool VaultStatusPending => VaultStatusTone == StatusTone.Pending;
 
     internal bool VaultStatusDanger => VaultStatusTone == StatusTone.Danger;
+
+    /// <summary>Whether the title bar says the vault file's state: while it doesn't hold what is open, and once another program's save was taken in.</summary>
+    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || VaultSaveWords.StartsWith("updated ", StringComparison.Ordinal);
 
     /// <summary>The titlebar's tooltip: when the file was saved, and where it is.</summary>
     [ObservableProperty]
@@ -2474,10 +2483,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var seconds = (int)Math.Ceiling(left.TotalSeconds);
-        Countdown = seconds == 1
-            ? "Locking in 1 second."
-            : string.Create(CultureInfo.InvariantCulture, $"Locking in {seconds} seconds.");
+        Countdown = UseText.LockingIn((int)Math.Ceiling(left.TotalSeconds));
     }
 
     public void Dispose()

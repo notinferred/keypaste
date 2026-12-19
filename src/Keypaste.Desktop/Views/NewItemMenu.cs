@@ -13,9 +13,9 @@ using Keypaste.Desktop.Views.Shell;
 namespace Keypaste.Desktop.Views;
 
 /// <summary>
-/// The title bar's New menu: a heading naming the vault it adds to, the common kinds, the kinds made last in that vault and More templates…, then
-/// Project…, Folder…, Import… and Generate password, with Import .env… on Projects, opening 4 px under New, raised on a shadow, pointed at the
-/// shell as it opens.
+/// The title bar's New menu (final 310): the common kinds and the kinds made last in the vault, then Project…, Folder…, Import… and Generate
+/// password, with Import .env… on Projects and, with several vaults unlocked, a heading naming the vault it adds to; opening 4 px under New,
+/// raised on a shadow, pointed at the shell as it opens. The other templates are in File › New item by kind.
 /// </summary>
 internal static class NewItemMenu
 {
@@ -58,8 +58,9 @@ internal static class NewItemMenu
     {
         menu.Items.Clear();
 
-        // A heading, not a command: read as text, passed over by the keyboard and drawn as a heading rather than as a row that is off.
-        var heading = new MenuItem { Name = "NewItemHeading", Focusable = false, IsHitTestVisible = false };
+        // A heading, not a command: read as text, passed over by the keyboard and drawn as a heading rather than as a row that is off; shown
+        // only while several vaults are unlocked, since with one the item can go nowhere else.
+        var heading = new MenuItem { Name = "NewItemHeading", Focusable = false, IsHitTestVisible = false, IsVisible = false };
         heading.Classes.Add("heading");
         AutomationProperties.SetControlTypeOverride(heading, AutomationControlType.Text);
         menu.Items.Add(heading);
@@ -75,20 +76,17 @@ internal static class NewItemMenu
         }
 
         menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewMenuProject, Icon = new KpIcon { Icon = "box", Size = 14 } });
+        menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewMenuFolder, Icon = new KpIcon { Icon = "folder", Size = 14 } });
+        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input", Size = 14 }, IsVisible = false });
+        menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.NewMenuImport, Icon = new KpIcon { Icon = "download", Size = 14 } });
         menu.Items.Add(new MenuItem
         {
-            Name = "MoreTemplates",
-            Header = Strings.MoreTemplatesLabel,
-            Icon = new KpIcon { Icon = "ellipsis", Size = 14 },
-            InputGesture = new KeyGesture(Key.N, Command | KeyModifiers.Shift),
+            Name = "Generate",
+            Header = Strings.GeneratePassword,
+            Icon = new KpIcon { Icon = "wand-2", Size = 14 },
+            InputGesture = OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
         });
-
-        menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewProjectLabel, Icon = new KpIcon { Icon = "box", Size = 14 } });
-        menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewFolderLabel, Icon = new KpIcon { Icon = "folder", Size = 14 } });
-        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input", Size = 14 }, IsVisible = false });
-        menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.ImportFromAnotherAppLabel, Icon = new KpIcon { Icon = "download", Size = 14 } });
-        menu.Items.Add(new MenuItem { Name = "Generate", Header = Strings.GeneratePasswordXf22f07, Icon = new KpIcon { Icon = "wand-2", Size = 14 } });
     }
 
     private static MenuItem Row(TemplateChoice kind)
@@ -100,7 +98,7 @@ internal static class NewItemMenu
 
     private static void Show(MenuItem row, TemplateChoice kind)
     {
-        row.Header = kind.MenuLabel;
+        row.Header = kind.Label;
         row.Icon = new KpIcon { Icon = kind.Icon, Size = 14 };
         row.CommandParameter = kind.Template;
         AutomationProperties.SetName(row, kind.Label);
@@ -115,8 +113,10 @@ internal static class NewItemMenu
         }
 
         Place(menu);
-        var madeLast = new Queue<TemplateChoice>(shell.KindsMadeLast);
         var here = shell.KindHere.Template;
+        // A place's own kind that isn't a common one leads the kinds made last, so the row ⌘N makes is in the menu.
+        var madeLast = new Queue<TemplateChoice>(
+            (TemplateChoice.Common.Any(kind => kind.Template == here) ? [] : new[] { shell.KindHere }).Concat(shell.KindsMadeLast.Where(kind => kind.Template != here)));
         var onProjects = shell.NewStartsProject;
 
         foreach (var item in menu.Items.OfType<MenuItem>())
@@ -125,13 +125,11 @@ internal static class NewItemMenu
             {
                 case "NewItemHeading":
                     item.Header = shell.NewItemHeading;
+                    item.IsVisible = shell.AddsToOneOfSeveralVaults;
                     break;
                 case "ImportEnv":
                     item.IsVisible = onProjects;
                     item.Command = shell.ProjectsInView?.BeginImportCommand;
-                    break;
-                case "MoreTemplates":
-                    item.Command = shell.NewItemCommand;
                     break;
                 case "NewProject":
                     item.Command = shell.NewProjectCommand;

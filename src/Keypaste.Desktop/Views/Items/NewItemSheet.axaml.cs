@@ -5,7 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Items;
 
 /// <summary>New item's sheet over the window: its grid of templates takes the keyboard on its first tile.</summary>
 internal sealed partial class NewItemSheet : UserControl

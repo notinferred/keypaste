@@ -8,6 +8,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 

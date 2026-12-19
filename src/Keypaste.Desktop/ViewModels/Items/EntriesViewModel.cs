@@ -598,8 +598,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                     value.PropertyChanged += OnNewItemChanged;
                 }
 
+                _newRow = null;
                 OnPropertyChanged(nameof(IsAdding));
                 OnPropertyChanged(nameof(Selected));
+                OnPropertyChanged(nameof(ListedRows));
+                OnPropertyChanged(nameof(ListSelection));
                 OnPropertyChanged(nameof(CopyPasswordIsPrimary));
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
@@ -629,6 +632,32 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (e.PropertyName == nameof(NewItemViewModel.IsSaving))
         {
             CancelAddCommand.NotifyCanExecuteChanged();
+        }
+
+        // The list's row names the kind being made, which a kind switch changes.
+        if (e.PropertyName == nameof(NewItemViewModel.SelectedTemplate))
+        {
+            _newRow = null;
+            OnPropertyChanged(nameof(ListedRows));
+            OnPropertyChanged(nameof(ListSelection));
+        }
+    }
+
+    private NewItemRow? _newRow;
+
+    /// <summary>The list's row for the item being made, at the top of the list while its form is open, or null.</summary>
+    internal NewItemRow? NewRow => _newItem?.SelectedTemplate is { } kind ? _newRow ??= new NewItemRow(UseText.NewOfKind(kind.Label), kind.Icon) : null;
+
+    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row; choosing a row chooses it.</summary>
+    internal object? ListSelection
+    {
+        get => (object?)NewRow ?? Selected;
+        set
+        {
+            if (value is EntryRow row)
+            {
+                Selected = row;
+            }
         }
     }
 

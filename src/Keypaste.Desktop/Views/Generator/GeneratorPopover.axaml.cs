@@ -11,9 +11,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Generator;
 
 /// <summary>
 /// The generator's popover, placed under the control that opened it: Return uses, Escape or a click outside cancels, and the
@@ -99,6 +99,8 @@ internal sealed partial class GeneratorPopover : UserControl
         RevealedValue.ShownChanged -= OnPreviewShownChanged;
         RevealedValue.ShownChanged += OnPreviewShownChanged;
         _returnTo ??= TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        // The keyboard's ring follows into the popover only when the keyboard opened it, as the drawings show it opened by the pointer.
+        var byKeyboard = _returnTo is StyledElement { Classes: var classes } && classes.Contains(":focus-visible");
         IsVisible = true;
         _layer.IsHitTestVisible = true;
         Enter();
@@ -107,7 +109,7 @@ internal sealed partial class GeneratorPopover : UserControl
             {
                 Place();
                 _preview.BeginReveal();
-                this.FindControl<Button>("RegenerateGenerated")?.Focus(NavigationMethod.Tab);
+                this.FindControl<Button>("RegenerateGenerated")?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
             },
             DispatcherPriority.Loaded);
     }
@@ -243,7 +245,7 @@ internal sealed partial class GeneratorPopover : UserControl
         Canvas.SetTop(_card, Math.Clamp(top, 8, Math.Max(8, _layer.Bounds.Height - size.Height - 8)));
     }
 
-    // The control that opened it, or for Generate password… from a menu, the title bar's New it came from.
+    // The control that opened it, or the field row it sits in, or for Generate password… from a menu, the title bar's New it came from.
     private Rect? AnchorBounds()
     {
         var window = TopLevel.GetTopLevel(this);
@@ -253,6 +255,9 @@ internal sealed partial class GeneratorPopover : UserControl
         {
             anchor = root.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "NewButton" && button.IsEffectivelyVisible);
         }
+
+        // A field's generator hangs from the field's row, its right edge with the row's, as A16 draws it.
+        anchor = anchor?.FindAncestorOfType<FieldRow>(includeSelf: true) ?? anchor;
 
         if (anchor?.TranslatePoint(default, _layer) is not { } origin)
         {

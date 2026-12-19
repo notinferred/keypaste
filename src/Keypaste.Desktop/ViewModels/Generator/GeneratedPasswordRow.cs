@@ -6,7 +6,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
 /// One value the generator history keeps, masked: its eye reads it from the open vault, its copy goes through the clearing
@@ -51,13 +51,13 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
 
     internal DateTimeOffset Created { get; }
 
-    /// <summary>When it was kept, in the person's own time and words.</summary>
-    internal string When => PersonTime.Moment(Created.ToLocalTime());
+    /// <summary>When it was kept, in the person's own time and words: by its day and time ("Today, 14:02") where the row knows now, else the moment.</summary>
+    internal string When => Now is { } now ? PersonTime.DayAndClock(Created.ToLocalTime(), now.ToLocalTime()) : PersonTime.Moment(Created.ToLocalTime());
 
     /// <summary>The item's custom field it was generated for, or null for the item's password.</summary>
     internal string? Field { get; }
 
-    /// <summary>The time a row's age is told from, the pane's now; the generator history, which tells times, leaves it unset.</summary>
+    /// <summary>The time a row's age or day is told from: the pane's now, or the generator history's.</summary>
     internal DateTimeOffset? Now { get; init; }
 
     /// <summary>The row's name in an item's Generated passwords: "Generated 2 days ago", or "PIN, generated 2 days ago" for a custom field.</summary>

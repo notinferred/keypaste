@@ -102,6 +102,7 @@ public sealed class EntriesViewModelTests : IDisposable
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries, "database");
+        form.GenerateCommand.Execute(null);
         context.Entries.ConfirmAddCommand.Press();
 
         Assert.Null(context.Entries.Error);

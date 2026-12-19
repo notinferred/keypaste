@@ -117,6 +117,19 @@
   <Style Selector="Button.section-fold > StackPanel > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A section's heading as A12 draws it: its words and count at the label size in dim, regular; a project's name in the monospace. -->
+  <Style Selector="Button.section-fold > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel > TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
   <Style Selector="Button.site-fold">
     <Setter Property="MinHeight" Value="{DynamicResource KpSiteFoldMinHeight}" />
     <Setter Property="Padding" Value="{DynamicResource KpSiteFoldPadding}" />

@@ -3,7 +3,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Generator;
 
 /// <summary>
 /// Generating a passphrase from the desktop, on both forms that generate a secret.
@@ -54,8 +54,10 @@ public sealed class GeneratedPassphraseTests : IDisposable
     {
         using (var context = New())
         {
+            // A new item's password starts empty; Generate fills it.
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
+            form.GenerateCommand.Execute(null);
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.Null(context.Entries.Error);
@@ -91,6 +93,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
             form.Generator.Separator = "_";
+            form.GenerateCommand.Execute(null);
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.Null(context.Entries.Error);
@@ -117,6 +120,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
             form.Generator.WordCount = 3;
+            form.GenerateCommand.Execute(null);
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.NotNull(form.Error);
