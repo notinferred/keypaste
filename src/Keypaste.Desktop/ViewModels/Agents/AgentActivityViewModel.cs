@@ -331,13 +331,16 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>A tool's part of the Connect sheet, connecting or disconnecting it or changing its vaults, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(HasConnection), nameof(ShowsDone))]
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(HasConnection), nameof(ShowsDone), nameof(ShowsFoot))]
     internal partial ConnectClientViewModel? Connection { get; private set; }
 
     internal bool HasConnection => Connection is not null;
 
     /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
     internal bool ShowsDone => Connection is null || Connection.Removes || (Connection.Connects && !Connection.IsReady);
+
+    /// <summary>Whether the sheet's foot shows: not under Disconnect's form or a change of vaults, which end with their own buttons.</summary>
+    internal bool ShowsFoot => Connection is not ({ ChangesReach: true } or { ConfirmsRemoval: true });
 
     /// <summary>The tool's part composing its plan, or a completed task.</summary>
     internal Task Opening { get; private set; } = Task.CompletedTask;
@@ -935,8 +938,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         else
         {
             CloseSheet();
-            Choose(row);
         }
+
+        Choose(row);
 
         var pane = new ConnectClientViewModel(
             _authority.Session,
@@ -991,9 +995,10 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             RaiseConnectCommands();
         }
 
-        if (e.PropertyName == nameof(ConnectClientViewModel.IsReady))
+        if (e.PropertyName is nameof(ConnectClientViewModel.IsReady) or nameof(ConnectClientViewModel.ConfirmsRemoval))
         {
             OnPropertyChanged(nameof(ShowsDone));
+            OnPropertyChanged(nameof(ShowsFoot));
         }
     }
 

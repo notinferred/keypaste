@@ -239,6 +239,41 @@ public sealed class AgentActivityViewModelTests
     }
 
     /// <summary>
+    /// The Connect sheet ticks the first tool it can connect, selects its row and shows its plan under the list, writing nothing; ticking
+    /// another tool shows that one's plan instead (216).
+    /// </summary>
+    [Fact]
+    public async Task The_Connect_sheet_ticks_the_first_tool_and_shows_its_plan_writing_nothing()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
+        using var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+
+        model.StartConnectCommand.Press();
+        await model.Opening.WaitAsync(_connect, Token);
+
+        var first = model.Sheet!.Choices.First(choice => choice.CanChoose);
+        Assert.True(first.IsChosen);
+        Assert.Single(model.Sheet.Choices, choice => choice.IsChosen);
+        Assert.Equal(first.Row.Tool, model.Connection!.Client);
+        Assert.Same(first.Row, model.Selected);
+        Assert.True(model.Connection.IsReady);
+        Assert.True(model.ListsFound);
+        Assert.Empty(tools.Runner.Changes);
+
+        var other = model.Sheet.Choices.First(choice => choice.CanChoose && choice != first);
+        model.Sheet.ConnectCommand.Press(other.Row);
+        await model.Opening.WaitAsync(_connect, Token);
+
+        Assert.Equal((false, true), (first.IsChosen, other.IsChosen));
+        Assert.Equal(other.Row.Tool, model.Connection!.Client);
+        Assert.Same(other.Row, model.Selected);
+        Assert.True(model.HasSheet);
+        Assert.Empty(tools.Runner.Changes);
+    }
+
+    /// <summary>
     /// A run outside a terminal is refused without <c>--yes</c>, which would connect every tool found unasked, so the prompt
     /// has the agent preview its own tool alone with <c>--dry-run</c> and leaves connecting it to the person.
     /// </summary>

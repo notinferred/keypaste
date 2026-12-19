@@ -56,6 +56,11 @@ public sealed class AgentActivityViewTests
         Assert.True(lines.IsEffectivelyVisible);
         Assert.Equal(model.Connection.Preview, lines.Text);
         Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(lines.GetVisualParent()!), StringComparison.Ordinal);
+        // What it changes is said on the sheet, with the whole plan as its tip.
+        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectNote");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal(model.Connection.ActionNote, note.Text);
+        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(note), StringComparison.Ordinal);
 
         window.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ToolManualSetup", IsEffectivelyVisible: true }).IsExpanded = true;
         WindowInput.Drain();

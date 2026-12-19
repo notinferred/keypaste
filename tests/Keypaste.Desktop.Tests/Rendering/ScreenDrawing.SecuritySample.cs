@@ -151,7 +151,7 @@ internal static partial class ScreenDrawing
 
         foreach (var row in sample.List?.Rows ?? [])
         {
-            if (row.Section == Keypaste.Desktop.Resources.Strings.Reused && Regex.Match(row.Name, @"^Password used by (?<logins>\d+) logins$") is { Success: true } reused)
+            if (row.Heading == Keypaste.Desktop.Resources.Strings.Reused && Regex.Match(row.Name, @"^Password used by (?<logins>\d+) logins$") is { Success: true } reused)
             {
                 var logins = int.Parse(reused.Groups["logins"].Value, CultureInfo.InvariantCulture);
                 var names = row.Selected && sample.Item?.Logins is { } drawn ? drawn : [];
@@ -163,12 +163,12 @@ internal static partial class ScreenDrawing
                     written.Add(ItemKey(title, null));
                 }
             }
-            else if (row.Section == Keypaste.Desktop.Resources.Strings.Weak)
+            else if (row.Heading == Keypaste.Desktop.Resources.Strings.Weak)
             {
                 vault.AddEntry(new VaultEntry { Title = row.Name, Username = "sam", Password = _weakPasswords[weak++ % _weakPasswords.Length], Url = $"https://{row.Name}", Kind = ItemKind.Login });
                 written.Add(ItemKey(row.Name, null));
             }
-            else if (row.Section == Keypaste.Desktop.Resources.Strings.KeysLeftInNotes)
+            else if (row.Heading == Keypaste.Desktop.Resources.Strings.KeysLeftInNotes)
             {
                 var title = $"{row.Name.ToLowerInvariant()} notes";
                 vault.AddEntry(new VaultEntry { Title = title, Notes = $"{row.Name}=lin_api_drawn4f6a9c2e7b", Kind = ItemKind.SecureNote });
@@ -297,7 +297,7 @@ internal static partial class ScreenDrawing
         {
             var (field, item) = named.Count > 0 ? named[0] : ("password", "drawn");
             client = new AuditClient(holder.Id, null, holder.Id);
-            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, "a person approved this request and allows this item's field to this agent until the vault locks");
+            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked);
         }
 
         if (Regex.Match(what, @"^Used (?<field>\S+) from (?<item>\S+)$") is { Success: true } used)

@@ -470,7 +470,8 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             return;
         }
 
-        var shown = scope.Type is { } type ? $"{type.Shown} in {scope.Project}" : $"what it asks for in {scope.Project}";
+        var project = EntryNameSanitizer.Sanitize(scope.Project ?? string.Empty).Text;
+        var shown = scope.Type is { } type ? $"{type.Shown} in {project}" : $"what it asks for in {project}";
         ChooseFor(rules, scope, shown, choice.Rule, following: null);
     }
 

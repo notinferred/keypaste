@@ -273,8 +273,11 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether connecting failed or the check found the tool can't reach keypaste, so Connect again is offered.</summary>
     internal bool HasFailure => Connects && !IsRunning && ((Registered is null && HasMessage) || (HasCheckMessage && !Reaches));
 
-    /// <summary>Whether the Reaches row shows: connecting, before it has run or failed.</summary>
-    internal bool ShowsReach => Connects && Registered is null && !HasFailure;
+    /// <summary>Whether the Reaches row shows: connecting, before it has run, so a choice that left no vault can be made again.</summary>
+    internal bool ShowsReach => Connects && Registered is null;
+
+    /// <summary>Whether what the plan changes is said, under its lines or over Save, before the person runs it; Disconnect says it in its form.</summary>
+    internal bool ShowsActionNote => HasPlan && !Removes && (ChangesReach || IsReady);
 
     /// <summary>Whether a failure says why, as a warning, rather than the line under a result.</summary>
     internal bool HasRunFailure => HasFailure && Registered is null;
@@ -290,7 +293,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether what the last action did shows as a line: a connection's result under its check, or any other action's.</summary>
     internal bool ShowsMessageLine => HasMessage && (HasRunResult || !Connects);
 
-    /// <summary>Composes the plan again and runs it, after a failure.</summary>
+    /// <summary>Composes the plan again after a failure and shows it, for Connect to run.</summary>
     internal AsyncRelayCommand ConnectAgainCommand { get; }
 
     /// <summary>Whether Disconnect waits in DESIGN's Confirmation form: its plan is ready and has not run.</summary>
@@ -836,35 +839,44 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private static string Added(string serversKey, System.Text.Json.Nodes.JsonObject entry) =>
         string.Join('\n', [$"+ \"{serversKey}\": {{", $"+   \"{McpClientCatalog.ServerName}\": {ConnectSheetViewModel.OneLine(entry)}", "+ }"]);
 
+    /// <summary>All vaults; or, from All vaults, that vault alone; or, among the vaults ticked, that one ticked or unticked.</summary>
     private void ChooseReach(ConnectVault? vault)
     {
         if (vault is null)
         {
             ReachesAll = true;
         }
+        else if (ReachesAll)
+        {
+            foreach (var each in Vaults)
+            {
+                each.IsChosen = ReferenceEquals(each, vault);
+            }
+
+            ReachesAll = false;
+        }
         else
         {
-            vault.IsChosen = ReachesAll || !vault.IsChosen;
-            ReachesAll = false;
+            vault.IsChosen = !vault.IsChosen;
         }
 
         OnPropertyChanged(nameof(ReachWords));
         OnPropertyChanged(nameof(ReachMenu));
     }
 
+    /// <summary>Composes the plan again and shows it, as when the sheet opened; it runs only once Connect is pressed again.</summary>
     private async Task ConnectAgainAsync()
     {
         Registered = null;
         Said(reaches: false, string.Empty);
         KeptCopy = string.Empty;
         await PreviewAsync().ConfigureAwait(true);
-        await ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
     }
 
     // What a connecting part's state rests on, so the views that show by it are told when it changes.
     private static readonly HashSet<string> _states = new(StringComparer.Ordinal)
     {
-        nameof(Registered), nameof(Message), nameof(CheckMessage), nameof(Reaches), nameof(SetsUpByHand), nameof(IsRunning), nameof(ReachesAll),
+        nameof(Registered), nameof(Message), nameof(CheckMessage), nameof(Reaches), nameof(SetsUpByHand), nameof(IsRunning), nameof(ReachesAll), nameof(HasPlan),
     };
 
     /// <inheritdoc/>
@@ -874,7 +886,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (e.PropertyName is { } name && _states.Contains(name))
         {
-            foreach (var derived in new[] { nameof(IsReady), nameof(HasFailure), nameof(ShowsReach), nameof(HasRunFailure), nameof(HasRunResult), nameof(ShowsMessageLine), nameof(ReachWords), nameof(ReachMenu) })
+            foreach (var derived in new[] { nameof(IsReady), nameof(HasFailure), nameof(ShowsReach), nameof(HasRunFailure), nameof(HasRunResult), nameof(ShowsMessageLine), nameof(ShowsActionNote), nameof(ReachWords), nameof(ReachMenu) })
             {
                 base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(derived));
             }

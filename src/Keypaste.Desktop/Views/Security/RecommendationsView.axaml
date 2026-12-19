@@ -43,7 +43,7 @@
                                                         </StackPanel>
                                       </Grid>
                                       <ctl:FieldRow.Actions>
-                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding NeedsReview}" Command="{Binding ChangePasswordCommand}" />
+                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
                                       </ctl:FieldRow.Actions>
                                     </ctl:FieldRow>
                       </DataTemplate>
@@ -83,13 +83,13 @@
                                         </StackPanel>
                                       </Grid>
                                       <ctl:FieldRow.Actions>
-                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding NeedsReview}" Command="{Binding ChangePasswordCommand}" />
+                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
                                       </ctl:FieldRow.Actions>
                                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </Border>
               </StackPanel>
-              <StackPanel Classes="section">
+              <StackPanel Classes="section" IsVisible="{Binding SaysHowToFix}">
                 <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.HowToFixIt}" />
                 <StackPanel Classes="fix-steps">
                   <Grid Classes="fix-step" ColumnDefinitions="Auto,*">

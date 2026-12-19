@@ -633,6 +633,9 @@
                 <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
               </Border>
             </StackPanel>
+            <!-- What connecting or Save changes, and that it replaces a narrower reach the tool's entry holds, said before it is pressed. -->
+            <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
+                       AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
 
             <!-- The vaults the tool will reach; with several to choose from, its menu ticks All vaults or each vault. -->
             <Border Classes="boxed-table in-sheet" IsVisible="{Binding ShowsReach}">
@@ -711,7 +714,7 @@
 
           <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
                Connect again after a failure, Done otherwise. -->
-          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
+          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
             <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}">
               <Button.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">

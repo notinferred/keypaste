@@ -3879,37 +3879,37 @@
        "name": "Host",
        "icon": "globe",
        "sub": "Personal",
-       "section": "Top results 2",
+       "heading": "Top results 2",
        "selected": true
       },
       {
        "name": "Host",
        "icon": "globe",
        "sub": "Work",
-       "section": "Top results 2"
+       "heading": "Top results 2"
       },
       {
        "name": "dashboard.contoso.com username hostmaster",
        "icon": "globe",
        "sub": "username hostmaster",
-       "section": "All results 4"
+       "heading": "All results 4"
       },
       {
        "name": "Postgres - Default in Host",
        "icon": "database",
        "sub": "in Host",
-       "section": "All results 4"
+       "heading": "All results 4"
       },
       {
        "name": "staging.hosting.dev",
        "icon": "globe",
        "sub": "Work",
-       "section": "All results 4"
+       "heading": "All results 4"
       },
       {
        "name": "host-deploy",
        "sub": "Work",
-       "section": "All results 4"
+       "heading": "All results 4"
       }
      ]
     },
@@ -5505,7 +5505,7 @@
       "Notes",
       "Databases",
       "Cards",
-      "Env existing items only · placeholder"
+      "Env"
      ]
     ],
     "strip": "Claude Code has access until lock"
@@ -6871,7 +6871,11 @@
      "•••••••••••• | Generated password 3 Dec 2026, 11:05"
     ],
     "sheet": {
-     "title": "Generator history"
+     "title": "Generator history",
+     "actions": [
+      "Clear history",
+      "Close"
+     ]
     },
     "strip": "Claude Code has access until lock",
     "kept": [
@@ -7071,7 +7075,12 @@
      "•••••••••••• | Generated password 3 Dec 2026, 11:05"
     ],
     "sheet": {
-     "title": "Generator history"
+     "title": "Generator history",
+     "note": "Delete all 4? Backups keep them until they roll over.",
+     "actions": [
+      "Cancel",
+      "Delete for good"
+     ]
     },
     "strip": "Claude Code has access until lock",
     "kept": [
@@ -7267,7 +7276,10 @@
      "Changed | 1 hour ago, by you"
     ],
     "sheet": {
-     "title": "Generator history"
+     "title": "Generator history",
+     "actions": [
+      "Close"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -9683,23 +9695,29 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -9924,7 +9942,11 @@
      "Changed | 1 hour ago, by you"
     ],
     "sheet": {
-     "title": "Lock Personal and open Work.kdbx?"
+     "title": "Lock Personal and open Work.kdbx?",
+     "actions": [
+      "Cancel",
+      "Lock and open"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -10101,7 +10123,11 @@
      "Changed | 1 hour ago, by you"
     ],
     "sheet": {
-     "title": "Touch your YubiKey"
+     "title": "Touch your YubiKey",
+     "note": "YubiKey · slot 2",
+     "actions": [
+      "Cancel"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -11375,27 +11401,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -11506,28 +11539,35 @@
      "rows": [
       {
        "name": "dev",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
        "sub": "protected",
+       "heading": "Stages",
        "selected": true
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -11637,27 +11677,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -11770,28 +11817,35 @@
      "rows": [
       {
        "name": "dev",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
        "sub": "protected",
+       "heading": "Stages",
        "selected": true
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -11835,7 +11889,12 @@
      }
     ],
     "sheet": {
-     "title": "Copy prod’s 7 values?"
+     "title": "Copy prod’s 7 values?",
+     "note": "prod is protected; the clipboard clears shortly.",
+     "actions": [
+      "Cancel",
+      "Copy 7 values"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -11903,32 +11962,40 @@
      "rows": [
       {
        "name": "dev",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "qa",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12037,27 +12104,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12173,27 +12247,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12309,27 +12390,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12375,7 +12463,11 @@
      }
     ],
     "sheet": {
-     "title": "Paste into dev"
+     "title": "Paste into dev",
+     "actions": [
+      "Cancel",
+      "Add 1, replace 3"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -12444,27 +12536,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12577,27 +12676,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12709,27 +12815,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12778,7 +12891,12 @@
      "Stage | dev"
     ],
     "sheet": {
-     "title": "Import .env"
+     "title": "Import .env",
+     "actions": [
+      "Cancel",
+      "Import and keep the file",
+      "Import and convert to references"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -12847,27 +12965,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -12916,7 +13041,13 @@
      "Stage | dev"
     ],
     "sheet": {
-     "title": "Import .env"
+     "title": "Import .env",
+     "note": ".env is in git history. Rotate its values.",
+     "actions": [
+      "Cancel",
+      "Import and keep the file",
+      "Import and convert to references"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -12985,27 +13116,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13056,7 +13194,12 @@
     "sheet": {
      "title": "Import .env",
      "name": "preview-eu",
-     "typing": true
+     "typing": true,
+     "actions": [
+      "Cancel",
+      "Import and keep the file",
+      "Import and convert to references"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -13124,27 +13267,34 @@
      "rows": [
       {
        "name": "dev",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging-eu",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13255,27 +13405,34 @@
      "rows": [
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13386,26 +13543,33 @@
      "rows": [
       {
        "name": "dev",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
-       "name": "release"
+       "name": "release",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13449,7 +13613,12 @@
      }
     ],
     "sheet": {
-     "title": "Rename prod to release?"
+     "title": "Rename prod to release?",
+     "note": "release isn’t protected: agents stop being asked.",
+     "actions": [
+      "Cancel",
+      "Rename to release"
+     ]
     },
     "strip": "Claude Code has access until lock"
    }
@@ -13518,27 +13687,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13659,27 +13835,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13800,27 +13983,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -13940,27 +14130,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },
@@ -14073,27 +14270,34 @@
       {
        "name": "dev",
        "icon": "braces",
+       "heading": "Stages",
        "selected": true
       },
       {
        "name": "staging",
-       "icon": "braces"
+       "icon": "braces",
+       "heading": "Stages"
       },
       {
        "name": "prod",
-       "sub": "protected"
+       "sub": "protected",
+       "heading": "Stages"
       },
       {
-       "name": "Add a stage"
+       "name": "Add a stage",
+       "heading": "Stages"
       },
       {
-       "name": "Linked folders"
+       "name": "Linked folders",
+       "heading": "Project"
       },
       {
-       "name": "Rules for agents"
+       "name": "Rules for agents",
+       "heading": "Project"
       },
       {
-       "name": "Sharing"
+       "name": "Sharing",
+       "heading": "Project"
       }
      ]
     },

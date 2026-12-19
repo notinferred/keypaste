@@ -212,7 +212,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<ReusedPassword> Reused() =>
     [
         .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Reused)
-            .GroupBy(row => string.Join('\n', row.Finding.SharedWith.Select(Shown).Append(Shown(row.Finding.Entry)).Order(StringComparer.Ordinal)), StringComparer.Ordinal)
+            // One password's holders by their identifiers, so two passwords on items of the same names stay two findings.
+            .GroupBy(row => string.Join(',', row.Finding.SharedWithUuids.Append(row.Finding.EntryUuid).Order(StringComparer.Ordinal)), StringComparer.Ordinal)
             .Select(cluster => new ReusedPassword([.. cluster])),
     ];
 

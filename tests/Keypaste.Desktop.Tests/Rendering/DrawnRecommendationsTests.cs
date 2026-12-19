@@ -86,6 +86,7 @@ public sealed class DrawnRecommendationsTests
         var caption = TextStyle.Of(where);
 
         Assert.True(frame.Shows("Weak", label, frame.Of(problem, shell.Window)), "the problem is not drawn");
+        Assert.Equal(3, Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(problem).GetHeadingLevel());
         Assert.True(frame.Shows("Mail", TextStyle.Of(item), frame.Of(item, shell.Window)), "the item is not drawn");
         Assert.True(frame.Shows("Short or predictable enough to be guessed", caption, frame.Of(where, shell.Window)), "why it is flagged is not drawn");
 

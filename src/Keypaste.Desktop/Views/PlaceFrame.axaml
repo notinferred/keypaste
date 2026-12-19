@@ -41,7 +41,7 @@
               <StackPanel>
                 <Border Classes="list-rule" IsVisible="{Binding StartsGroup}" />
                 <!-- A heading over Security's findings of one kind, which names the rows under it (210). -->
-                <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
+                <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" AutomationProperties.HeadingLevel="3" />
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                   <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

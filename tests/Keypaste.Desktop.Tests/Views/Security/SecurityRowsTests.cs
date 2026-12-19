@@ -103,10 +103,12 @@ public sealed class SecurityRowsTests
     });
 
     [Fact]
-    public Task A_weak_logins_Generate_changes_its_password_in_the_items_edit_with_the_generator_open() => HeadlessSession.On(async () =>
+    public Task A_weak_logins_Generate_changes_its_password_in_the_items_edit_with_the_generator_open_and_an_expired_one_does_not_offer_it() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-change-");
         await ShowSecurity(shell);
+        Open(shell, "Old key");
+        Assert.DoesNotContain(shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && Equals(button.Content, "Generate"));
         Open(shell, "Mail");
 
         var change = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && Equals(button.Content, "Generate"));

@@ -121,8 +121,8 @@ internal sealed record DrawnPlace(string Place, string? Section, string? Count, 
 /// <summary>The list's header, rows and, where it is grouped, its sections.</summary>
 internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows, IReadOnlyList<DrawnSection>? Sections = null);
 
-/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, and the section it is drawn under.</summary>
-internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null);
+/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, the section it is drawn under, and the heading over it, such as Security's Reused.</summary>
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null);
 
 /// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
 internal sealed record DrawnSection(string Title, string? Count, bool Folded);

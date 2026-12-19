@@ -78,7 +78,7 @@ public sealed class LogRowTests
         {
             Entry = "env/.env.newsletter",
             Field = "DATABASE_URL",
-            Reason = "a person approved this request and allows this item's field to this agent until the vault locks",
+            Reason = Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked,
         });
         var once = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL" });
 
@@ -86,14 +86,15 @@ public sealed class LogRowTests
         Assert.Equal("Allowed once", once.Result);
     }
 
-    /// <summary>A value an agent had the person save reads by the field it changed, approved by the person (211).</summary>
+    /// <summary>A value an agent had the person save reads by the field it changed and the item it is in, approved by the person (211).</summary>
     [Fact]
-    public void A_value_an_agent_saved_reads_by_the_field_it_changed()
+    public void A_value_an_agent_saved_reads_by_the_field_it_changed_and_its_item()
     {
         var saved = Row(Entry("request_save", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL", Origin = "supplied by claude-code" });
         var offered = Row(Entry("request_save", "denied", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL", Origin = "supplied by claude-code" });
 
-        Assert.Equal(("Changed ", "DATABASE_URL", string.Empty, "Approved by you"), (saved.Verb, saved.SubjectWords, saved.PlaceWords, saved.Result));
+        Assert.Equal(("Changed ", "DATABASE_URL", " in ", ".env.newsletter", "Approved by you"), (saved.Verb, saved.SubjectWords, saved.PlaceJoin, saved.PlaceWords, saved.Result));
+        Assert.Contains("Changed DATABASE_URL in .env.newsletter · Approved by you", saved.RowName, StringComparison.Ordinal);
         Assert.Equal(("Offered a value it supplied", "Denied"), (offered.Action, offered.Result));
     }
 
