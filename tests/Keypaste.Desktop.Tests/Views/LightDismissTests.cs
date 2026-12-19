@@ -206,6 +206,9 @@ public sealed class LightDismissTests
         entries.Selected = entries.Rows[0];
         RenderedShell.Drain();
         var field = shell.Named<TextBox>(ShellView.SearchName);
+        // A recent search gives the dropdown a row: with nothing to list it doesn't open.
+        shell.Shell.SearchBar.Run("github");
+        shell.Shell.SearchBar.Clear();
         shell.Shell.FocusSearch();
         RenderedShell.Drain();
         Assert.True(field.IsFocused && shell.Shell.SearchBar.IsDropdownOpen, "the search never held the keyboard with its dropdown open");
@@ -230,13 +233,18 @@ public sealed class LightDismissTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
         var field = shell.Named<TextBox>(ShellView.SearchName);
+        // A recent search gives the dropdown a row: with nothing to list it doesn't open.
+        bar.Run("github");
+        bar.Clear();
         shell.Shell.FocusSearch();
         RenderedShell.Drain();
 
         shell.Tap(field);
         Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click on the field closed its dropdown");
 
-        shell.Tap(shell.Named<Border>("Dropdown"));
+        // On the dropdown's own ground, its padding, rather than on a row, which runs what it holds.
+        var dropdown = shell.Named<Border>("Dropdown");
+        ClickAt(shell, dropdown.TranslatePoint(new Point(dropdown.Bounds.Width / 2, 3), shell.Window)!.Value);
         Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click inside the dropdown closed it");
 
         shell.Tap(shell.Named<Button>("FilterButton"));

@@ -364,6 +364,34 @@ public sealed class SearchBarTests
         Assert.False(bar.IsDropdownOpen);
     });
 
+    /// <summary>With nothing typed, no recent search and no saved one, the field takes the keyboard with no dropdown: an empty one is a bare box under it.</summary>
+    [Fact]
+    public Task A_focused_search_with_nothing_to_suggest_opens_no_dropdown() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-empty-", vault =>
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                vault.AddEntry(new VaultEntry { Title = "item " + i, Password = "p" });
+            }
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        Find(shell);
+
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
+        Assert.Empty(bar.Suggestions);
+        Assert.False(bar.IsDropdownOpen);
+        Assert.False(shell.Named<Popup>("DropdownPopup").IsOpen);
+
+        // Typing gives it rows, and it opens.
+        bar.Text = "item";
+        RenderedShell.Drain();
+        Assert.NotEmpty(bar.Suggestions);
+        Assert.True(shell.Named<Popup>("DropdownPopup").IsOpen);
+    });
+
     [Fact]
     public Task Recent_searches_are_the_vaults_kept_in_memory_only_forgotten_on_its_lock_and_never_written() => HeadlessSession.On(() =>
     {
@@ -905,7 +933,12 @@ public sealed class SearchBarTests
         Menus.Choose(menu, rows.Single(row => Equals(row.Header, "This folder")));
         RenderedShell.Drain();
         Assert.Equal(SearchScope.ThisFolder, bar.Scope);
-        Assert.True(field.IsFocused && bar.IsDropdownOpen, "the dropdown did not come back as the scope menu closed");
+        // The field keeps the keyboard, and the dropdown comes back once it has a row to list; This folder suggests nothing until typed into.
+        Assert.True(field.IsFocused, "the field lost the keyboard as the scope menu closed");
+        Assert.Equal(bar.Suggestions.Count > 0, bar.IsDropdownOpen);
+        bar.Text = "git";
+        RenderedShell.Drain();
+        Assert.True(bar.IsDropdownOpen, "the dropdown did not come back with something to suggest");
     });
 
     [Fact]
