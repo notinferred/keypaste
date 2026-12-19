@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
 
-/// <summary>Projects heads its list with the project it opened and chooses its stage in view, and the sidebar keeps its Projects row.</summary>
+/// <summary>Projects heads its list with the project it opened and chooses its stage in view, and the sidebar marks that project's row (A70).</summary>
 [Trait("Level", "UI")]
 public sealed class OpenProjectRowTests
 {
@@ -49,7 +49,7 @@ public sealed class OpenProjectRowTests
         var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
         Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
         var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");
-        Assert.Equal(shell.Place(ItemPlace.Environments), nav.SelectedItem);
+        Assert.Equal(shell.ProjectRowNamed("acme-api"), nav.SelectedItem);
         window.Close();
     });
 }
