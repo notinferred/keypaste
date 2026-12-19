@@ -43,12 +43,11 @@ public sealed class StateChecks
         StringBuilder report = new("# Drawn states: sizes, zoom, direction and keyboard\n\n");
         List<string> findings = [];
 
-        // A finished state the seeder can't show would pass unchecked, so its being missing at the drawings' own size is a finding; a state
-        // missing only at a size whose layout leaves its parts out, such as the list beside an open item at 200%, is reported. The states the
-        // seeder names as beyond its sample are left to its list.
+        // A finished state the seeder can't show would pass unchecked, so its being missing at the drawings' own size is a finding, whatever the
+        // reason; a state missing only at a size whose layout leaves its parts out, such as the list beside an open item at 200%, is reported.
         List<string> unshown = [];
         void Missing(string pass, IReadOnlyDictionary<string, string> missing, bool drawnSize = false) =>
-            (drawnSize ? findings : unshown).AddRange(missing.Where(state => !ScreenDrawing.IsBeyondSample(state.Key)).Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
+            (drawnSize ? findings : unshown).AddRange(missing.Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
 
         try
         {

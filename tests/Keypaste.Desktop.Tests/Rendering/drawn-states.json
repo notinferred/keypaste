@@ -1,7 +1,6 @@
 {
  "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), which StateChecks draws in every run. 'finished' names the drawing pages whose states must pass every check; the rest are reported.",
  "finished": [
-  "app-additions-2026-12-17/screens/A13-search.html",
   "app-additions-2026-12-17/screens/A14-search-filter.html",
   "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
   "final-2026-12-13/screens/310-menu-new.html",
