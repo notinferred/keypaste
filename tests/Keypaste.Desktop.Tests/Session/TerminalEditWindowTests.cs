@@ -163,7 +163,7 @@ public sealed class TerminalEditWindowTests
             var (imitating, imitatingLayout) = Layout(Prompt(hostile, [.. Enumerable.Range(0, 40).Select(_ => hostile)]));
 
             Assert.Equal(ordinaryLayout, imitatingLayout);
-            Assert.Equal(["Deny", "Change"], Buttons(imitating).Select(button => button.Content as string));
+            Assert.Equal(["Deny", "Change", "Details"], Buttons(imitating).Select(button => button.Content as string));
 
             ordinary.Close();
             imitating.Close();

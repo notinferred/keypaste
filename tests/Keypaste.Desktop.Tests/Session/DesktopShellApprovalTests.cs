@@ -58,9 +58,9 @@ public sealed class DesktopShellApprovalTests
             var reply = LoadAsync(app);
             var window = Assert.IsType<ShellApprovalWindow>(await app.PromptAsync());
 
-            Assert.Equal("ci", Text(window, "ProjectText"));
-            Assert.Equal("dev", Text(window, "StageText"));
-            Assert.Equal(["DEPLOY_KEY"], DesktopEnvApprovalTests.KeyNameBlocks(window).Select(block => block.Text));
+            Assert.Equal("ci \u00b7 dev", Text(window, "TitleText"));
+            Assert.Equal("1 variable \u00b7 loads them into this shell only", Text(window, "MetaText"));
+            Assert.Equal("DEPLOY_KEY", Text(window, "KeysText"));
             Assert.EndsWith("work", Text(window, "DirectoryText"), StringComparison.Ordinal);
             Assert.Equal("zsh (pid 300) in Terminal", Text(window, "ShellText"));
             Assert.Equal(["Deny", "Allow in this terminal"], Buttons(window).Select(button => button.Content as string));

@@ -458,13 +458,14 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpCardReasonPad}" />
   </Style>
-  <!-- The label wraps rather than running past the card: beside the longest name a card gives an agent, 16 characters, what keypaste
-       altered or cut takes a second line, so it is never cut off. -->
+  <!-- The label keeps one line, so nothing an agent sends moves the answers (THREATS T-2); past the card's width it is cut at its start,
+       the agent's name, which the head gives whole, so "(not verified)" and what keypaste altered or cut always show. -->
   <Style Selector="Border.claim-says > StackPanel > TextBlock.claim-label">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
   </Style>
   <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
        so words beyond its two lines never pass unseen (THREATS T-2). -->

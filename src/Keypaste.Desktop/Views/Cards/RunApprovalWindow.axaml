@@ -43,7 +43,7 @@
               </Grid>
               <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
                 <TextBlock Classes="fact" Text="Stage" />
-                <TextBlock Grid.Column="1" Name="ProfileText" Classes="one-line" Text="{Binding Profile}" />
+                <TextBlock Grid.Column="1" Name="ProfileText" Text="{Binding Profile}" />
               </Grid>
               <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
                 <TextBlock Classes="fact" Text="Variables" />

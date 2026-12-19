@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -313,22 +314,28 @@ public sealed class CardFrameTests
     });
 
     /// <summary>
-    /// The label over the agent's words keeps what keypaste says of them, "altered by keypaste" and "cut short", whole beside the longest
-    /// name an agent's card gives it, wrapping rather than running past the card's edge.
+    /// The label over the agent's words keeps what keypaste says of them, "(not verified)", "altered by keypaste" and "cut short", beside the
+    /// longest name an agent's card gives it, 16 characters, on its one line: past the card's width the name gives way at its start, so
+    /// the label's height, and the answers under it, never move (THREATS T-2).
     /// </summary>
     [Fact]
     public Task The_reason_s_label_keeps_its_notes_beside_a_16_character_name() => HeadlessSession.On(() =>
     {
-        var name = new string('a', PromptViewModel.AgentLength);
+        const string name = "claude-code-dev1";
+        Assert.Equal(PromptViewModel.AgentLength, name.Length);
+        var plain = Shown(new ApprovalWindow(new ApprovalViewModel(Secret())));
         var prompt = Secret() with { Identity = new RequesterIdentity(name, null), ReasonWasAltered = true, ReasonWasTruncated = true };
         var window = Shown(new ApprovalWindow(new ApprovalViewModel(prompt)));
         var label = window.FindControl<TextBlock>("SaysText")!;
         var shown = string.Concat(label.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
 
         Assert.Equal($"{name} says (not verified) \u00b7 altered by keypaste \u00b7 cut short", label.Text);
-        Assert.Equal(label.Text, shown);
+        Assert.EndsWith(" says (not verified) \u00b7 altered by keypaste \u00b7 cut short", shown, StringComparison.Ordinal);
+        Assert.Single(label.TextLayout.TextLines);
         Assert.True(label.TextLayout.Width <= label.Bounds.Width + 0.5, $"the label runs {label.TextLayout.Width - label.Bounds.Width:0} px past its box, so its end is cut off");
+        Assert.Equal(plain.FindControl<Button>("Deny")!.TranslatePoint(default, plain), window.FindControl<Button>("Deny")!.TranslatePoint(default, window));
 
+        plain.Close();
         window.Close();
     });
 

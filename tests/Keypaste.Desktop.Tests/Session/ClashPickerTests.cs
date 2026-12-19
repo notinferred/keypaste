@@ -74,8 +74,7 @@ public sealed class ClashPickerTests
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("STRIPE_KEY", Text(window, "TitleText"));
-            Assert.Equal("Two items hold it with different values", Text(window, "FactsText"));
-            Assert.Equal("The one you pick answers for myapp · dev until you change it in Projects; the other keeps its value. npm run seed gets it once.", Text(window, "ConsequenceText"));
+            Assert.Equal("2 items hold different values \u00b7 myapp", Drawn(window, "FactsText"));
             Assert.True(prompt.Options[1].HasOrigin);
             Assert.Equal(0, prompt.Pick);
             Assert.True(prompt.Options[0].IsPicked, "the item changed most recently was not chosen to start");
@@ -142,8 +141,8 @@ public sealed class ClashPickerTests
             await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("$ npm run seed", Text(window, "BoxText"));
-            Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
+            Assert.Equal("npm run seed", Text(window, "BoxText"));
+            Assert.False(window.FindControl<Control>("Says")!.IsVisible);
             Click(window, "Deny");
 
             Assert.Equal(new ClashAnswer(ApprovalAnswer.Denied, null), await asking.WaitAsync(_wait, Token));

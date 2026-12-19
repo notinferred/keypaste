@@ -43,7 +43,6 @@ public sealed class DesktopFolderSealTests
             Assert.Equal($"Sealed · seal key {key.Id}", Shown(window, "SealText"));
             Assert.Equal("dev, unless keypaste stage picks another", Shown(window, "StageText"));
             Assert.False(window.FindControl<TextBlock>("CopiedText")!.IsEffectivelyVisible);
-            Assert.Equal("Runs and the shell hook in this folder can then ask for ci's values. Kept on this computer until you remove it in Projects.", Text(window, "ConsequenceText"));
             Assert.Equal(["Deny", "Allow this folder"], Buttons(window).Select(button => button.Content as string));
 
             await app.ArmAsync();
@@ -84,7 +83,14 @@ public sealed class DesktopFolderSealTests
                 try
                 {
                     window.CaptureRenderedFrame();
-                    Assert.Equal("to project myapp \u00b7 in work", Shown(window, "ProjectText"));
+                    Assert.Equal(
+                        window switch
+                        {
+                            FolderAllowWindow => "to project myapp \u00b7 in work",
+                            ShellApprovalWindow => "1 variable from work \u00b7 loads them into this shell only",
+                            _ => "myapp \u00b7 in work",
+                        },
+                        Shown(window, window is ShellApprovalWindow ? "MetaText" : "ProjectText"));
                 }
                 finally
                 {

@@ -37,8 +37,8 @@ public sealed class DesktopRunApprovalTests
             Assert.Equal("keypaste.run", Text(window, "ToolText"));
             Assert.Equal("deploy --to staging", Text(window, "CommandText"));
             Assert.False(string.IsNullOrEmpty(Text(window, "ProgramText")));
-            Assert.Equal("deploy --to staging gets 1 value in its environment; keypaste removes it from its output.", Text(window, "ConsequenceText"));
-            Assert.Equal("Allow only a command you would run yourself.", Text(window, "WarningText"));
+            Assert.StartsWith("with dev variables of ", Drawn(window, "MetaText"), StringComparison.Ordinal);
+            Assert.False(string.IsNullOrEmpty(Text(window, "VariablesText")));
             Assert.Equal(TextWrapping.Wrap, window.FindControl<TextBlock>("CommandText")!.TextWrapping);
             Assert.Equal(TextTrimming.None, window.FindControl<TextBlock>("CommandText")!.TextTrimming);
             Assert.Equal("Run once", window.FindControl<Button>("AllowOnce")!.Content);
@@ -69,7 +69,7 @@ public sealed class DesktopRunApprovalTests
             hostile.Close();
         });
 
-    /// <summary>The longest stage is drawn whole on one line beside a directory that wraps, and moves nothing.</summary>
+    /// <summary>The longest stage is drawn whole, uncut, beside a directory that wraps, and moves nothing.</summary>
     [Fact]
     public Task The_longest_stage_is_drawn_whole_and_moves_nothing() =>
         HeadlessSession.On(() =>
@@ -80,7 +80,7 @@ public sealed class DesktopRunApprovalTests
                 Run("claude-code", "/home/alice/src/" + string.Join('/', Enumerable.Repeat("billing-api", 12)), "deploy") with { Profile = longest });
 
             Assert.Equal(longest, Drawn(window, "ProfileText"));
-            Assert.Single(window.FindControl<TextBlock>("ProfileText")!.TextLayout.TextLines);
+            Assert.Equal(TextTrimming.None, window.FindControl<TextBlock>("ProfileText")!.TextTrimming);
             Assert.Equal(TextTrimming.None, window.FindControl<TextBlock>("DirectoryText")!.TextTrimming);
             Assert.Equal(ordinaryLayout, layout);
 
