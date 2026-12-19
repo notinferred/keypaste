@@ -55,6 +55,7 @@ internal static partial class ScreenDrawing
         ["A34-settings-vault-password--changing"] = "the password form comes from Change…, which the sample doesn't record",
         ["A35-diagnostics--report"] = "the open report comes from View, which the sample doesn't record",
         ["A35-diagnostics--delete-ask"] = "the delete ask comes from Delete, which the sample doesn't record",
+        ["150-settings-surface"] = "Reduce transparency is drawn on, which the sample doesn't record, over flat panes with no backdrop, which the app doesn't draw",
     };
 
     /// <summary>The section a sectioned place's state opens, or null when the state's list is items.</summary>
@@ -81,6 +82,11 @@ internal static partial class ScreenDrawing
         if (sample.Strip is { } strip)
         {
             return $"its notice strip, \"{strip}\", isn't one the seeder raises";
+        }
+
+        if (sample.Sheet is { } sheet)
+        {
+            return $"its sheet, \"{sheet.Title}\", isn't one the seeder opens";
         }
 
         return sample.Menus is { Count: > 0 } ? "it draws an open menu, which the seeder doesn't open" : null;
