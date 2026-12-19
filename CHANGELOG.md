@@ -171,6 +171,11 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **The backdrop on a large window:** On a window larger than 1600 by 800, such as one full screen on a large display, the backdrop stopped short and the window's plain colour showed in bands at the foot, the side and behind the title bar; it now covers the window at any size.
+- **An empty box under the search:** The search, holding the keyboard with nothing to suggest, drew an empty dropdown under the field; it opens only with something to list.
+- **"1 items":** Counts of one item, such as Security's Left out of checks, say "1 item".
+- **Group by inside a folder:** The list's Recent menu no longer offers Group by inside a folder, where it could make only one group.
+- **The line over Shared links:** Choosing Shared links in Security no longer fills the line above it.
 - **An agent's folder on macOS and Linux:** Agents shows the folder an agent says it runs in with its slashes, `~/code/keypaste-services`, where it read `~ code keypaste-services`.
 - **Agents' Repair and Disconnect:** A tool found connected after its page opened can now be repaired and disconnected without choosing another agent first.
 - **Answers kept until lock name their items:** An agent's answers kept until the vault locks named their items "an item no longer in this vault"; they now name the item.
