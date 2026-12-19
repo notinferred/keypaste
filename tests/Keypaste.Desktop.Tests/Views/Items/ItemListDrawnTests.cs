@@ -40,29 +40,28 @@ public sealed class ItemListDrawnTests
         Assert.IsType<ListSection>(entries.ListedRows.SkipWhile(row => !ReferenceEquals(row, folded)).Skip(1).FirstOrDefault() ?? folded);
     });
 
+    /// <summary>Two accounts on one site are two rows the arrows choose in turn (A11); the heading over them is passed, never chosen.</summary>
     [Fact]
-    public Task The_arrows_walk_past_a_heading_and_Return_on_a_same_site_row_unfolds_it() => HeadlessSession.On(() =>
+    public Task The_arrows_walk_past_a_heading_and_through_each_account_on_a_site() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-list-keys-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         shell.Frame();
         var rows = shell.Named<ListBox>("Rows");
-        var site = entries.ListedRows.OfType<SiteRow>().Single();
-        Assert.Equal("example.com", site.Site);
+        var listed = entries.ListedRows;
+        var at = listed.ToList().FindIndex(row => row is EntryRow { Title: "forum" or "forum (old)" });
+        var heading = Assert.IsType<ListSection>(listed[at - 1]);
+        Assert.Equal(["forum", "forum (old)"], listed.Skip(at).Take(2).Cast<EntryRow>().Select(row => row.Title).Order(StringComparer.Ordinal));
 
-        Assert.IsType<ListBoxItem>(rows.ContainerFromItem(site)).Focus(NavigationMethod.Tab);
+        Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading)).Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
-        Press(shell, PhysicalKey.Enter);
-
-        Assert.True(entries.ListedRows.OfType<SiteRow>().Single().IsExpanded);
-        Assert.Null(entries.Selected);
-
         Press(shell, PhysicalKey.ArrowDown);
-        Assert.NotNull(entries.Selected);
-        Assert.True(entries.IsUnderSite(entries.Selected!));
+        var first = Assert.IsType<EntryRow>(entries.Selected);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.NotSame(first, entries.Selected);
 
-        // Up from there passes back over the same-site row and the heading without choosing either.
+        // Up from there passes back over the heading without choosing it.
         Press(shell, PhysicalKey.ArrowUp);
         Press(shell, PhysicalKey.Home);
         Assert.IsType<EntryRow>(entries.Selected);
@@ -76,13 +75,11 @@ public sealed class ItemListDrawnTests
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.GroupByCommand.Execute(ListGrouping.None);
-        entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single());
         shell.Frame();
 
         var forum = entries.Rows.Single(row => row.Title == "forum");
         Assert.True(forum.NeedsAttention);
         Assert.Contains(Resources.Strings.NeedsReview, forum.ToString(), StringComparison.Ordinal);
-        Assert.True(entries.ListedRows.OfType<SiteRow>().Single().NeedsAttention);
         var dotted = shell.Window.GetVisualDescendants().OfType<Border>().Where(dot => dot.Name == "AttentionDot" && dot.IsEffectivelyVisible).Select(dot => dot.DataContext).ToList();
         Assert.Contains(forum, dotted);
         Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
@@ -153,12 +150,6 @@ public sealed class ItemListDrawnTests
         RenderedShell.Drain();
         Assert.Same(entries.Selected, rows.SelectedItem);
 
-        // Unfolding and folding the chosen row's same-site row draws the list again around it.
-        var site = entries.ListedRows.OfType<SiteRow>().Single();
-        entries.ToggleSiteCommand.Execute(site);
-        RenderedShell.Drain();
-        entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single());
-        RenderedShell.Drain();
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         entries.GroupByCommand.Execute(ListGrouping.None);
         RenderedShell.Drain();
@@ -181,9 +172,9 @@ public sealed class ItemListDrawnTests
         Assert.EndsWith("open", heading.ToString(), StringComparison.Ordinal);
     });
 
-    /// <summary>A same-site row's dot follows Security's check, which may finish after the list is drawn.</summary>
+    /// <summary>A row's dot follows Security's check, which may finish after the list is drawn.</summary>
     [Fact]
-    public Task A_same_site_rows_dot_follows_a_check_that_finishes_after_the_list_draws() => HeadlessSession.On(async () =>
+    public Task A_rows_dot_follows_a_check_that_finishes_after_the_list_draws() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-list-late-check-", vault =>
         {
@@ -193,7 +184,7 @@ public sealed class ItemListDrawnTests
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
-        Assert.False(entries.ListedRows.OfType<SiteRow>().Single().NeedsAttention);
+        Assert.DoesNotContain(Dotted(shell), row => row is EntryRow);
 
         var forum = new EntryName(string.Empty, "forum");
         Assert.True(shell.Session.Unlocked!.UpdateEntry(shell.Session.Unlocked.Find(forum)! with { Password = _weak }));
@@ -201,9 +192,13 @@ public sealed class ItemListDrawnTests
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
         RenderedShell.Drain();
 
-        var site = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("site-fold"));
-        Assert.Contains(site.GetVisualDescendants().OfType<Border>(), dot => dot.Classes.Contains("attention") && dot.IsEffectivelyVisible);
+        shell.Frame();
+        Assert.Equal(["forum"], Dotted(shell).OfType<EntryRow>().Select(row => row.Title));
     });
+
+    // The rows whose attention dot is drawn.
+    private static List<object?> Dotted(RenderedShell shell) =>
+        [.. shell.Window.GetVisualDescendants().OfType<Border>().Where(dot => dot.Name == "AttentionDot" && dot.IsEffectivelyVisible).Select(dot => dot.DataContext)];
 
     private static void Press(RenderedShell shell, PhysicalKey key)
     {

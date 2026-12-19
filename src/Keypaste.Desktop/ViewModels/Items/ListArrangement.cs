@@ -7,7 +7,4 @@ internal sealed class ListArrangement
 
     /// <summary>The sections folded away, by key.</summary>
     internal HashSet<string> Collapsed { get; } = new(StringComparer.Ordinal);
-
-    /// <summary>The same-site rows unfolded, by key.</summary>
-    internal HashSet<string> Expanded { get; } = new(StringComparer.Ordinal);
 }

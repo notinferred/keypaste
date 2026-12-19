@@ -732,9 +732,6 @@ internal static class UseText
     /// <summary>How many items a list section holds.</summary>
     internal static string Items(string count) => string.Format(CultureInfo.CurrentCulture, Strings.ItemCount, count);
 
-    /// <summary>How many accounts a website's folded row holds.</summary>
-    internal static string Accounts(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SiteAccounts, count);
-
     /// <summary>What a screen reader says of a Group by choice, and whether it is the one chosen.</summary>
     internal static string GroupBy(string way, bool chosen) =>
         string.Format(CultureInfo.CurrentCulture, chosen ? Strings.GroupBySpokenChosen : Strings.GroupBySpoken, way);

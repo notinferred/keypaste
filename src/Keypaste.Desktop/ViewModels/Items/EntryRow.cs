@@ -313,17 +313,12 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The project its stage tag puts it in, by name, or empty.</summary>
     internal string Project { get; init; } = string.Empty;
 
-    /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
+    /// <summary>The registrable domain of the item's website, scrubbed for drawing, which search suggests as a site; empty without a website.</summary>
     internal string Site => _site ??= WebOrigin.TryReadItem(Url.Trim(), out var origin)
         ? DisplayTextSanitizer.Sanitize(origin.Site ?? origin.Host, DisplayTextSanitizer.MaximumLength).Text
         : string.Empty;
 
     private string? _site;
-
-    /// <summary>What the row's tile draws in place of the letter, from the item's website and kind.</summary>
-    internal Controls.ItemMark Mark => _mark ??= Controls.ItemMarks.Of(Url, Kind, InProject);
-
-    private Controls.ItemMark? _mark;
 
     /// <summary>When the item last changed, as its file records it, or null when it was not read.</summary>
     internal DateTimeOffset? Modified { get; init; }
@@ -336,9 +331,6 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>The row's tooltip, which carries the time the row does not draw.</summary>
     internal string? ChangedTip => ChangedText.Length > 0 ? ChangedText : null;
-
-    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue.</summary>
-    internal Guid Hue => Guid.TryParseExact(Uuid, "N", out var id) ? id : Guid.Empty;
 
     /// <summary>Where the search found its words in each field that matched, as Core places them; none outside a search.</summary>
     internal IReadOnlyList<MatchMarks> Marks { get; init; } = [];

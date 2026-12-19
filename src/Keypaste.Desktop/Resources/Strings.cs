@@ -1127,7 +1127,6 @@ public static class Strings
     public static string SignedInAsValue => Manager.GetString("SignedInAsValue", CultureInfo.CurrentUICulture)!;
     public static string SignedOut => Manager.GetString("SignedOut", CultureInfo.CurrentUICulture)!;
     public static string SignedOutOfEveryComputer => Manager.GetString("SignedOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
-    public static string SiteAccounts => Manager.GetString("SiteAccounts", CultureInfo.CurrentUICulture)!;
     public static string SiteChangedAPasswordValue => Manager.GetString("SiteChangedAPasswordValue", CultureInfo.CurrentUICulture)!;
     public static string SixtyDays => Manager.GetString("SixtyDays", CultureInfo.CurrentUICulture)!;
     public static string SkipThem => Manager.GetString("SkipThem", CultureInfo.CurrentUICulture)!;

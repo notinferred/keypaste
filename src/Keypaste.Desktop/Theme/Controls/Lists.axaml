@@ -106,8 +106,8 @@
     </ControlTheme>
 
     <!-- Items' row (DESIGN DX-025): one line 30 high, inset 6 from the pane's edges with rounded corners, no hairlines, in the secondary
-         text; chosen on the selection fill in the ink. A section's heading (heading) takes no fill (A12), a same-site row (site)
-         draws its own button edge to edge, and a row under one (under-site) stands in from it. What it holds is styled in ItemList.axaml. -->
+         text; chosen on the selection fill in the ink. A section's heading (heading) takes no fill (A12). What it holds is
+         styled in ItemList.axaml. -->
     <ControlTheme x:Key="ItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
       <Setter Property="Margin" Value="{DynamicResource KpItemRowMargin}" />
@@ -118,12 +118,6 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
-      <Style Selector="^.under-site">
-        <Setter Property="Padding" Value="{DynamicResource KpItemRowUnderSitePadding}" />
-      </Style>
-      <Style Selector="^.site">
-        <Setter Property="Padding" Value="0" />
       </Style>
       <Style Selector="^.heading">
         <Setter Property="Padding" Value="0" />

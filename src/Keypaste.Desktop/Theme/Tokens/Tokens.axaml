@@ -704,12 +704,6 @@
   <x:Double x:Key="KpSectionFoldMinHeight">26</x:Double>
   <Thickness x:Key="KpSectionFoldPadding">12,0</Thickness>
   <x:Double x:Key="KpSectionFoldSpacing">6</x:Double>
-  <x:Double x:Key="KpSiteFoldMinHeight">44</x:Double>
-  <Thickness x:Key="KpSiteFoldPadding">10,6,12,6</Thickness>
-  <x:Double x:Key="KpSiteFoldColumnSpacing">12</x:Double>
-  <x:Double x:Key="KpSiteLinesSpacing">2</x:Double>
-  <x:Double x:Key="KpSiteHeadSpacing">6</x:Double>
-  <Thickness x:Key="KpSiteDotMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpRowPadding">12,6</Thickness>
   <Thickness x:Key="KpListItemMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpSidebarRowPadding">12,0</Thickness>
@@ -721,7 +715,6 @@
   <Thickness x:Key="KpRailRowGapMargin">0,12,0,2</Thickness>
   <Thickness x:Key="KpItemRowMargin">6,0</Thickness>
   <Thickness x:Key="KpItemRowPadding">12,0</Thickness>
-  <Thickness x:Key="KpItemRowUnderSitePadding">32,6,12,6</Thickness>
   <Thickness x:Key="KpItemRowSegmentedPadding">2</Thickness>
   <Thickness x:Key="KpPlaceIconMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
@@ -736,7 +729,6 @@
   <Thickness x:Key="KpLineRowsMargin">6,0</Thickness>
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
-  <x:Double x:Key="KpSiteMonogramSize">30</x:Double>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
        The field is search-width, 28 high, 10 in at each side, drawn 4 inside its control for the focus ring's room; its scope pill is 20 high on the control fill. -->
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>

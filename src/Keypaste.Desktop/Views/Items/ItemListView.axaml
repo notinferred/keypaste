@@ -108,29 +108,6 @@
                         </StackPanel>
                       </Button>
                     </DataTemplate>
-                    <!-- Accounts on one website, folded into one row that unfolds to list each: its first account's tile, the site, how many, and their usernames. -->
-                    <DataTemplate DataType="itemsvm:SiteRow">
-                      <Button Classes="site-fold"
-                              Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSiteCommand, FallbackValue={x:Null}}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding FoldLabel}"
-                              AutomationProperties.Name="{Binding}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="1" Classes="site-lines">
-                            <StackPanel Classes="site-head">
-                              <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" VerticalAlignment="Center" />
-                              <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              <ctl:TagChip VerticalAlignment="Center">
-                                <TextBlock Classes="size-11" Text="{Binding CountText}" />
-                              </ctl:TagChip>
-                            </StackPanel>
-                            <TextBlock Classes="caption" Text="{Binding Accounts}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <Border Grid.Column="2" Classes="dot attention site-dot" IsVisible="{Binding NeedsAttention}" />
-                        </Grid>
-                      </Button>
-                    </DataTemplate>
                     <DataTemplate DataType="itemsvm:EntryRow">
                       <!-- One line: the kind's icon, the name, in the monospace for a machine name, then only what says why the row is here or
                            tells it from another of its name; when it last changed is the row's tooltip, and the pane's Modified line. -->

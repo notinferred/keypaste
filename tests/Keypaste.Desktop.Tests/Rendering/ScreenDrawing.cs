@@ -1616,19 +1616,10 @@ internal static partial class ScreenDrawing
         Save(window, output, "17e-items-search-focused");
         DrawSearchBar(window, shell, output);
 
-        // The list's arrangements: by folder, a section folded, a same-site row unfolded, and the open item's Details.
+        // The list's arrangements: by folder, a section folded, and the open item's Details.
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         Save(window, output, "17g-items-grouped-by-folder");
-        entries.GroupByCommand.Execute(ListGrouping.None);
-        if (entries.ListedRows.OfType<SiteRow>().FirstOrDefault() is { } site)
-        {
-            entries.ToggleSiteCommand.Execute(site);
-            Save(window, output, "17i-items-same-site-unfolded");
-            entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single(row => row.Key == site.Key));
-        }
-
-        entries.GroupByCommand.Execute(ListGrouping.Folder);
         var older = entries.ListedRows.OfType<ListSection>().Last();
         entries.ToggleSectionCommand.Execute(older);
         Save(window, output, "17j-items-section-folded");
