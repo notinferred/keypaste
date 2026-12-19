@@ -147,6 +147,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _smartGroup = smartGroup;
         ReadSmartMatches();
         OnPropertyChanged(nameof(Place));
+        OnPropertyChanged(nameof(OrderChoices));
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersImport));

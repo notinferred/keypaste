@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -58,9 +59,14 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// The header's Recent menu (DESIGN, List header; A12): Sort by and its sorts, a line, Ascending and Descending, a line, then Group by,
-    /// None and Folder, the ones in force marked.
+    /// None and Folder, the ones in force marked; inside a folder, Group by is left out, since its list holds one folder.
     /// </summary>
-    internal IReadOnlyList<ListOrderChoice> OrderChoices =>
+    internal IReadOnlyList<ListOrderChoice> OrderChoices => OffersGrouping ? [.. SortingChoices, .. GroupingChoices] : SortingChoices;
+
+    /// <summary>Whether grouping can split the list: not inside a folder, whose list holds that folder alone.</summary>
+    private bool OffersGrouping => Place != ItemPlace.Folder;
+
+    private IReadOnlyList<ListOrderChoice> SortingChoices =>
     [
         new(Strings.SortBy, Strings.SortBy, null, null, null),
         .. SortChoices.Select(sort => new ListOrderChoice(sort.Name, sort.Spoken, sort.Arrow is null ? null : "check", SortByCommand, sort.Column)),
@@ -72,6 +78,10 @@ internal sealed partial class EntriesViewModel
                 Table.Order?.Descending == way.Item1 ? "check" : null,
                 RunSortCommand,
                 way.Item1)),
+    ];
+
+    private IReadOnlyList<ListOrderChoice> GroupingChoices =>
+    [
         ListOrderChoice.Line,
         new(Strings.GroupBy, Strings.GroupBy, null, null, null),
         .. new[] { (ListGrouping.None, Strings.GroupByNone), (ListGrouping.Folder, Strings.Folder) }
@@ -143,7 +153,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>The rows in sections, each with its key and title; one untitled section where the list has none.</summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> Sections()
     {
-        var grouping = Grouping;
+        var grouping = OffersGrouping ? Grouping : ListGrouping.None;
 
         if (IsSearching && Rows.Count > 0)
         {

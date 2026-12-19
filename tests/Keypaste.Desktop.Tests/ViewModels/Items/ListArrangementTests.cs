@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -141,6 +142,25 @@ public sealed class ListArrangementTests : IDisposable
         entries.GroupByCommand.Execute(ListGrouping.Folder);
 
         Assert.Equal(["[Personal]", "gmail", "[Work]", "google work", "[Work / AWS]", "aws", "[No folder]", "wiki"], Drawn(entries));
+    }
+
+    /// <summary>A folder's list holds that folder alone, so grouping it by folder has one answer: the menu leaves Group by out, and a grouping chosen elsewhere draws no section in it.</summary>
+    [Fact]
+    public void Inside_a_folder_Group_by_is_not_offered_and_draws_no_section()
+    {
+        using var screens = New();
+        var entries = screens.Entries;
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+
+        entries.Show(ItemPlace.Folder, "Work");
+
+        Assert.DoesNotContain(entries.OrderChoices, choice => choice.Name is "Group by" or "Folder" or "None");
+        Assert.DoesNotContain(entries.ListedRows, row => row is ListSection);
+        Assert.Equal(["google work"], Drawn(entries));
+
+        entries.Show(ItemPlace.All);
+        Assert.Contains(entries.OrderChoices, choice => choice.Name == "Group by");
+        Assert.Contains(entries.ListedRows, row => row is ListSection);
     }
 
     [Fact]
