@@ -127,8 +127,8 @@ internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Age
 /// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
 internal sealed record DrawnSection(string Title, string? Count, bool Folded);
 
-/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons.</summary>
-internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions);
+/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons; and the logins a finding's page names.</summary>
+internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions, IReadOnlyList<string>? Logins = null);
 
 /// <summary>A field of the open item: its name and value as drawn, and its marks and state.</summary>
 /// <param name="Name">Its name.</param>

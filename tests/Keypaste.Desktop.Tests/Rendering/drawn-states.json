@@ -3879,31 +3879,37 @@
        "name": "Host",
        "icon": "globe",
        "sub": "Personal",
+       "section": "Top results 2",
        "selected": true
       },
       {
        "name": "Host",
        "icon": "globe",
-       "sub": "Work"
+       "sub": "Work",
+       "section": "Top results 2"
       },
       {
        "name": "dashboard.contoso.com username hostmaster",
        "icon": "globe",
-       "sub": "username hostmaster"
+       "sub": "username hostmaster",
+       "section": "All results 4"
       },
       {
        "name": "Postgres - Default in Host",
        "icon": "database",
-       "sub": "in Host"
+       "sub": "in Host",
+       "section": "All results 4"
       },
       {
        "name": "staging.hosting.dev",
        "icon": "globe",
-       "sub": "Work"
+       "sub": "Work",
+       "section": "All results 4"
       },
       {
        "name": "host-deploy",
-       "sub": "Work"
+       "sub": "Work",
+       "section": "All results 4"
       }
      ]
     },

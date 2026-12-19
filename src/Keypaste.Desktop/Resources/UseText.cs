@@ -48,6 +48,9 @@ internal static class UseText
     /// <summary>The access strip's sentence when several agents hold access.</summary>
     internal static string AgentsHaveAccessUntilLock(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHaveAccessUntilLockValue, count);
 
+    /// <summary>A reused password's finding, by how many logins share it: <c>Password used by 3 logins</c>.</summary>
+    internal static string PasswordUsedBy(int logins) => string.Format(CultureInfo.CurrentCulture, Strings.PasswordUsedByLoginsValue, logins);
+
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
 

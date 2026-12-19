@@ -117,6 +117,15 @@ internal static partial class ScreenDrawing
                 ShowLog(log, sample);
             }
 
+            // The finding the list marks, once the check has found it.
+            if (shell.Content is RecommendationsViewModel security)
+            {
+                Settle(security.Checking);
+                WindowInput.Drain();
+                security.ChosenSection = security.Sections.FirstOrDefault(section => section.Finding is not null && section.Title == chosen) ?? security.ChosenSection;
+                WindowInput.Drain();
+            }
+
             Settle(Task.Delay(200));
 
             Save(window, output, id);
@@ -128,6 +137,46 @@ internal static partial class ScreenDrawing
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The items behind the findings Security's list draws, by the heading each is under: a password the drawn number of logins share, named
+    /// as its page names them; a weak password on a login named as its row; a key left in an item's notes. A kind keypaste doesn't check,
+    /// such as Old or Exposed in a breach, has none. Returns each item's key in the order written.
+    /// </summary>
+    private static List<string> AddFindings(Vault vault, DrawnSample sample)
+    {
+        List<string> written = [];
+        var weak = 0;
+
+        foreach (var row in sample.List?.Rows ?? [])
+        {
+            if (row.Section == Keypaste.Desktop.Resources.Strings.Reused && Regex.Match(row.Name, @"^Password used by (?<logins>\d+) logins$") is { Success: true } reused)
+            {
+                var logins = int.Parse(reused.Groups["logins"].Value, CultureInfo.InvariantCulture);
+                var names = row.Selected && sample.Item?.Logins is { } drawn ? drawn : [];
+
+                for (var i = 0; i < logins; i++)
+                {
+                    var title = i < names.Count ? names[i] : $"shared{i + 1}.example";
+                    vault.AddEntry(new VaultEntry { Title = title, Username = "sam", Password = "Kq-shared-v9!Qe7#Lw2@Rz5$Tn8%Xc", Url = $"https://{title}", Kind = ItemKind.Login });
+                    written.Add(ItemKey(title, null));
+                }
+            }
+            else if (row.Section == Keypaste.Desktop.Resources.Strings.Weak)
+            {
+                vault.AddEntry(new VaultEntry { Title = row.Name, Username = "sam", Password = _weakPasswords[weak++ % _weakPasswords.Length], Url = $"https://{row.Name}", Kind = ItemKind.Login });
+                written.Add(ItemKey(row.Name, null));
+            }
+            else if (row.Section == Keypaste.Desktop.Resources.Strings.KeysLeftInNotes)
+            {
+                var title = $"{row.Name.ToLowerInvariant()} notes";
+                vault.AddEntry(new VaultEntry { Title = title, Notes = $"{row.Name}=lin_api_drawn4f6a9c2e7b", Kind = ItemKind.SecureNote });
+                written.Add(ItemKey(title, null));
+            }
+        }
+
+        return written;
     }
 
     /// <summary>The log as the drawing has it: its menus' choices, by their words, and Check history's verdict once the log is read.</summary>

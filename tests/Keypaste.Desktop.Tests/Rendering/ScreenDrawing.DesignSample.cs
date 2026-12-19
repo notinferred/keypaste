@@ -974,7 +974,8 @@ internal static partial class ScreenDrawing
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
         var total = Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) ?? Count(sample.List!.Count) ?? rows.Count;
-        var findings = Count(places.FirstOrDefault(place => place.Place == "Security")?.Count) ?? 0;
+        // Security's own drawings name their findings, which the seeder writes; elsewhere its count is that many weak passwords.
+        var findings = IsSecurity(sample) ? 0 : Count(places.FirstOrDefault(place => place.Place == "Security")?.Count) ?? 0;
 
         // The open item's place, from its Details: "Projects › name" or "Folders › name".
         var location = sample.Table("Location")?.Split(" › ", 2);
@@ -1076,6 +1077,11 @@ internal static partial class ScreenDrawing
                     vault.AddEntry(new VaultEntry { Title = title, GroupPath = folder.Place, Notes = "Kept for reference.", Kind = ItemKind.SecureNote });
                     order.Add(ItemKey(title, null));
                 }
+            }
+
+            if (IsSecurity(sample))
+            {
+                order.AddRange(AddFindings(vault, sample));
             }
 
             for (var i = 1; order.Count < total; i++)

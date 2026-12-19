@@ -145,7 +145,6 @@
   <data name="DismissValue" xml:space="preserve"><value>Dismiss {0}</value></data>
   <data name="Done" xml:space="preserve"><value>Done</value></data>
   <data name="Duplicate" xml:space="preserve"><value>Duplicate</value></data>
-  <data name="EachValueBecomesAProtectedFieldNamedX966a34" xml:space="preserve"><value>Each value becomes a protected field named by its key, and its line leaves the notes, in one change to each item. The notes as they were stay in the item's history.</value></data>
   <data name="EarlierVersions" xml:space="preserve"><value>Earlier versions</value></data>
   <data name="EditFields" xml:space="preserve"><value>Edit fields</value></data>
   <data name="Empty" xml:space="preserve"><value>(empty)</value></data>
@@ -202,7 +201,6 @@
   <data name="KeypasteOpensOnlyWebAddressesStartingHttpX58cb44" xml:space="preserve"><value>keypaste opens only URLs starting http or https, so this one is text. Copy it to use it.</value></data>
   <data name="KeypasteWasAskedToOpenThisFileX50ed11" xml:space="preserve"><value>keypaste was asked to open this file. Nothing changes unless you say so.</value></data>
   <data name="KeysLeftInNotes" xml:space="preserve"><value>Keys left in notes</value></data>
-  <data name="KeysLeftInNotesPasswordsThatAreXc4a5b0" xml:space="preserve"><value>Keys left in notes, passwords that are weak, reused or past their expiry date, items about to expire or marked as needing an update, and project tags another app dropped, checked on this machine when you unlock and after each save. Nothing changes until you choose.</value></data>
   <data name="Length" xml:space="preserve"><value>Length</value></data>
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
@@ -296,8 +294,6 @@
   <data name="Replace" xml:space="preserve"><value>Replace</value></data>
   <data name="RemindMeBeforeAnItemExpires" xml:space="preserve"><value>Remind me before an item expires</value></data>
   <data name="RemindMeBeforeAnItemExpiresHelp" xml:space="preserve"><value>Lists the item in Security</value></data>
-  <data name="ReplaceAnItemBeforeItExpires" xml:space="preserve"><value>Make a new key or password at the provider, then replace it on its item in Items. keypaste changes nothing at the provider and opens its page only when you ask.</value></data>
-  <data name="ReplaceAWeakOrReusedPasswordOnX22ee0c" xml:space="preserve"><value>Replace a weak or reused password on its item in Items; a generated one is strong and used nowhere else. An expiry date is changed in KeePassXC or the app that set it.</value></data>
   <data name="ReplaceTheOtherKeypaste" xml:space="preserve"><value>Replace the other keypaste</value></data>
   <data name="ReplaceX64ca19" xml:space="preserve"><value>Replace…</value></data>
   <data name="ReportAProblem" xml:space="preserve"><value>Report a problem</value></data>
@@ -321,7 +317,6 @@
   <data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="SecondsUntilTheNextCode" xml:space="preserve"><value>Seconds until the next code</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
-  <data name="SelectValue" xml:space="preserve"><value>Select {0}</value></data>
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
   <data name="Separator" xml:space="preserve"><value>Separator</value></data>
   <data name="ServedFromAnEarlierApprovalUnderAXde6ddd" xml:space="preserve"><value>Served from an earlier approval, under a reason you never saw.</value></data>
@@ -469,7 +464,6 @@
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
   <data name="ConnectLabel" xml:space="preserve"><value>Connect…</value></data>
-  <data name="VaultsThisToolCanReach" xml:space="preserve"><value>Vaults this tool can reach</value></data>
   <data name="Vaults" xml:space="preserve"><value>Vaults</value></data>
   <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
   <data name="OnlyThese" xml:space="preserve"><value>Only these</value></data>
@@ -519,7 +513,6 @@
   <data name="SortThisList" xml:space="preserve"><value>Sort this list</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
-  <data name="LearnMoreAboutRecommendations" xml:space="preserve"><value>Learn more about findings</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
   <data name="ItemsInEachStage" xml:space="preserve"><value>Items in each stage</value></data>
@@ -623,7 +616,6 @@
   <data name="FoundOnThisMac" xml:space="preserve"><value>Found on this Mac</value></data>
   <data name="FoundOnThisPc" xml:space="preserve"><value>Found on this PC</value></data>
   <data name="ConnectedThroughValue" xml:space="preserve"><value>Connected through {0}</value></data>
-  <data name="AddItForMe" xml:space="preserve"><value>Add it for me</value></data>
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
@@ -1281,7 +1273,6 @@
   <data name="AsXAgentsDontGetY" xml:space="preserve"><value>As {0}, agents don't get {1}.</value></data>
   <data name="EveryAgentInASentence" xml:space="preserve"><value>every agent</value></data>
   <data name="X509" xml:space="preserve"><value>X.509</value></data>
-  <data name="GuessedTypesAgentsGetWithoutAsking" xml:space="preserve"><value>Guessed types agents get without asking</value></data>
   <data name="GuessedTypesAgentsGetWithoutAskingHelp" xml:space="preserve"><value>keypaste guessed these fields' types from their names and values. Their type's rule gives them to agents without asking, so confirm each type or change it on the item.</value></data>
   <data name="OpenAnItemToChangeAFieldsType" xml:space="preserve"><value>Open an item to change a field's type, such as to Secret, so agents are asked first.</value></data>
   <data name="MoreSpecificRules" xml:space="preserve"><value>More specific rules</value></data>
@@ -1499,4 +1490,15 @@
   <data name="KeypasteFoundTheseOnThisMac" xml:space="preserve"><value>keypaste found these on this Mac.</value></data>
   <data name="KeypasteFoundTheseOnThisPc" xml:space="preserve"><value>keypaste found these on this PC.</value></data>
   <data name="Found" xml:space="preserve"><value>Found</value></data>
+  <data name="Reused" xml:space="preserve"><value>Reused</value></data>
+  <data name="Weak" xml:space="preserve"><value>Weak</value></data>
+  <data name="GuessedTypes" xml:space="preserve"><value>Guessed types</value></data>
+  <data name="PasswordUsedByLoginsValue" xml:space="preserve"><value>Password used by {0} logins</value></data>
+  <data name="Ignore" xml:space="preserve"><value>Ignore</value></data>
+  <data name="LoginsThatShareIt" xml:space="preserve"><value>Logins that share it</value></data>
+  <data name="TheLogin" xml:space="preserve"><value>The login</value></data>
+  <data name="HowToFixIt" xml:space="preserve"><value>How to fix it</value></data>
+  <data name="OpenTheSiteSignInAndChangeThePasswordThere" xml:space="preserve"><value>Open the site, sign in and change the password there.</value></data>
+  <data name="GenerateANewOneHereAndSaveItToThatLoginRepeatForEach" xml:space="preserve"><value>Generate a new one here and save it to that login. Repeat for each.</value></data>
+  <data name="GenerateANewOneHereAndSaveItToThatLogin" xml:space="preserve"><value>Generate a new one here and save it to that login.</value></data>
 </root>

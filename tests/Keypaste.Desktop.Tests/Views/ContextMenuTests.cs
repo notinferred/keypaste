@@ -209,6 +209,8 @@ public sealed class ContextMenuTests
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
         var recommendations = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
         var row = recommendations.Rows.Single();
+        recommendations.ChosenSection = recommendations.Sections.Single(section => ReferenceEquals(section.Finding?.Page, row));
+        RenderedShell.Drain();
         var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, row));
 
         var menu = RightClick(shell.Window, drawn);

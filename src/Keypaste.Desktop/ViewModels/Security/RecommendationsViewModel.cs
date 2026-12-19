@@ -143,6 +143,123 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal bool ShowsVaultHeading => VaultHeading.Length > 0;
 
+    /// <summary>Whether this check's findings are listed with other vaults', each naming its vault.</summary>
+    internal bool IsListedAcross => VaultHeading.Length > 0;
+
+    /// <summary>The vault's title, as a finding listed with other vaults' names it.</summary>
+    internal string VaultTitle => VaultHeading;
+
+    partial void OnVaultHeadingChanged(string value) => ListFindings();
+
+    partial void OnAlsoShownChanging(IReadOnlyList<RecommendationsViewModel> value)
+    {
+        foreach (var other in AlsoShown)
+        {
+            other.PropertyChanged -= OnOtherListed;
+        }
+    }
+
+    partial void OnAlsoShownChanged(IReadOnlyList<RecommendationsViewModel> value)
+    {
+        foreach (var other in value)
+        {
+            other.PropertyChanged += OnOtherListed;
+        }
+
+        ListFindings();
+    }
+
+    private void OnOtherListed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(FindingRows))
+        {
+            ListFindings();
+        }
+    }
+
+    /// <summary>This vault's findings, each a row of Security's list under its kind, those to review before those dismissed (210).</summary>
+    internal IReadOnlyList<FindingRow> FindingRows { get; private set; } = [];
+
+    /// <summary>
+    /// Security's list (210, A41): each finding under its kind, this vault's and, while every vault's are listed, the others' beside them;
+    /// Findings alone where there is none; then Shared links and the activity log.
+    /// </summary>
+    internal IReadOnlyList<PlaceSection> Sections { get; private set; } = SecuritySectionChoice.All;
+
+    /// <summary>The section open in Security: a finding, or Findings where there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Chosen), nameof(ChosenPage), nameof(HasChosen))]
+    internal partial PlaceSection? ChosenSection { get; set; }
+
+    /// <summary>The finding open, or null.</summary>
+    internal FindingRow? Chosen => ChosenSection?.Finding;
+
+    /// <summary>What the open finding's page shows and acts on.</summary>
+    internal object? ChosenPage => Chosen?.Page;
+
+    internal bool HasChosen => Chosen is not null;
+
+    /// <summary>Opens a finding of Security's list, found again by its vault and key after a check.</summary>
+    internal void Open(FindingRow finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+
+        ChosenSection = Sections.FirstOrDefault(section => section.Finding is { } listed && ReferenceEquals(listed.Owner, finding.Owner) && listed.Key == finding.Key)
+            ?? ChosenSection;
+    }
+
+    /// <summary>Each password several logins share, as one finding over those logins.</summary>
+    private IReadOnlyList<ReusedPassword> Reused() =>
+    [
+        .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Reused)
+            .GroupBy(row => string.Join('\n', row.Finding.SharedWith.Select(Shown).Append(Shown(row.Finding.Entry)).Order(StringComparer.Ordinal)), StringComparer.Ordinal)
+            .Select(cluster => new ReusedPassword([.. cluster])),
+    ];
+
+    /// <summary>Lists this vault's findings, and Security's list over them and the other vaults' listed with it.</summary>
+    private void ListFindings()
+    {
+        List<FindingRow> found =
+        [
+            .. Reused()
+                .Select(reused => new FindingRow(this, Resources.Strings.Reused, reused.Title, "key", reused, "reused:" + string.Join(',', reused.Logins.Select(login => login.Finding.EntryUuid).Order(StringComparer.Ordinal))) { IsDismissed = reused.IsDismissed }),
+            .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Weak)
+                .Select(row => new FindingRow(this, Resources.Strings.Weak, row.Entry, "globe", row, "weak:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
+            .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Expired)
+                .Select(row => new FindingRow(this, Resources.Strings.Expired, row.Entry, "hourglass", row, "expired:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
+            .. Rows.Select(row => new FindingRow(this, Resources.Strings.KeysLeftInNotes, row.Heading, "sticky-note", row, "note:" + row.EntryUuid) { IsMachineName = row.HasOneKey, IsDismissed = row.IsDismissed }),
+            .. Reminders.Select(row => new FindingRow(this, ReminderRow.Heading(row.Finding.Reason), row.Entry, "clock", row, $"reminder:{row.Finding.Reason}:{row.Finding.EntryUuid}") { IsDismissed = row.IsDismissed }),
+            .. LostTags.Select(row => new FindingRow(this, Resources.Strings.ProjectTagsDropped, row.Tag, "tag", row, $"tag:{row.Finding.EntryUuid}:{row.Tag}") { IsMachineName = true, IsDismissed = row.IsDismissed }),
+            .. GuessedFields.Select(row => new FindingRow(this, Resources.Strings.GuessedTypes, $"{row.Entry} · {row.Field}", "info", row, $"guessed:{row.Finding.EntryUuid}:{row.Field}")),
+            .. ConflictedCopies.Select(row => new FindingRow(this, Resources.Strings.ChangesFromAnotherDevice, row.Name, "copy", row, "copy:" + row.Path)),
+            .. HasFragileKeyFile ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.KeyFile, "file-key", new VaultFinding(this, IsKeyFile: true), "keyfile") { IsDismissed = FragileKeyFileDismissed }] : Array.Empty<FindingRow>(),
+            .. HasWeakKeyDerivation ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.PasswordProtection, "shield", new VaultFinding(this, IsKeyFile: false), "derivation") { IsDismissed = KeyDerivationDismissed }] : Array.Empty<FindingRow>(),
+            .. HasLeftOutItems ? [new FindingRow(this, Resources.Strings.LeftOutOfChecksHeading, UseText.Items(LeftOutItems.Count.ToString(CultureInfo.CurrentCulture)), "eye-off", new LeftOutFinding(LeftOutItems), "left-out")] : Array.Empty<FindingRow>(),
+        ];
+
+        // Within each kind, those still to review first, as the check lists them.
+        FindingRows = [.. found.Select((finding, at) => (finding, at)).OrderBy(pair => pair.finding.IsDismissed).ThenBy(pair => pair.at).Select(pair => pair.finding)];
+        OnPropertyChanged(nameof(FindingRows));
+
+        var everyone = FindingRows.Concat(AlsoShown.SelectMany(other => other.FindingRows)).ToList();
+        List<PlaceSection> sections = [];
+
+        foreach (var kind in everyone.Select(finding => finding.Kind).Distinct(StringComparer.Ordinal))
+        {
+            sections.Add(PlaceSection.Heading(kind));
+            sections.AddRange(everyone.Where(finding => finding.Kind == kind).Select(PlaceSection.Of));
+        }
+
+        var open = Chosen;
+        Sections = [.. sections.Count > 0 ? sections : [SecuritySectionChoice.Findings], SecuritySectionChoice.SharedLinks, SecuritySectionChoice.ActivityLog];
+        OnPropertyChanged(nameof(Sections));
+
+        // The finding open stays open after a check, found again by its vault and key; else the first is.
+        ChosenSection = Sections.FirstOrDefault(section => section.Finding is { } listed && open is not null && ReferenceEquals(listed.Owner, open.Owner) && listed.Key == open.Key)
+            ?? Sections.FirstOrDefault(section => section.Finding is not null)
+            ?? SecuritySectionChoice.Findings;
+    }
+
     /// <summary>The other vaults' checks drawn under this one while the filter shows every vault.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShownVault))]
@@ -369,7 +486,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>How many findings still need review; the Settings row shows this.</summary>
     internal int NeedsReview =>
-        Rows.Count(row => !row.IsDismissed) + LostTags.Count(row => !row.IsDismissed) + Passwords.Count(row => !row.IsDismissed)
+        Rows.Count(row => !row.IsDismissed) + LostTags.Count(row => !row.IsDismissed)
+        + Passwords.Count(row => !row.IsDismissed && row.Finding.Problem != PasswordProblem.Reused) + Reused().Count(reused => reused.NeedsReview)
         + Reminders.Count(row => !row.IsDismissed) + (HasFragileKeyFile && !FragileKeyFileDismissed ? 1 : 0)
         + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count + GuessedFields.Count;
 
@@ -601,6 +719,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .ThenBy(row => row.Entry, StringComparer.Ordinal)];
         LeftOutItems = [.. _leftOut.Select(item => new LeftOutRow(this, item)).OrderBy(row => row.Entry, StringComparer.Ordinal)];
         GuessedFields = [.. _guessed.Select(field => new GuessedFieldRow(this, field))];
+        ListFindings();
     }
 
     /// <summary>What the last check found about one item's password, by its UUID as hex: its problems not dismissed, or that it is strong, or null when it found neither.</summary>

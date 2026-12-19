@@ -48,7 +48,7 @@
     <DataTemplate DataType="securityvm:LogViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
-                        Sections="{x:Static vm:SecuritySectionChoice.All}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static vm:SecuritySectionChoice.All}}"
                         Section="{x:Static vm:SecuritySectionChoice.ActivityLog}"
                         Screen="Log"
                         Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
@@ -79,7 +79,7 @@
     <DataTemplate DataType="securityvm:SharingViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
-                        Sections="{x:Static vm:SecuritySectionChoice.All}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static vm:SecuritySectionChoice.All}}"
                         Section="{x:Static vm:SecuritySectionChoice.SharedLinks}"
                         Screen="Sharing"
                         Subheading="{x:Static res:Strings.LinksMadeFromThisVaultOnKeypasteCom}">
@@ -96,12 +96,20 @@
     <DataTemplate DataType="securityvm:RecommendationsViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
-                        Sections="{x:Static vm:SecuritySectionChoice.All}"
-                        Section="{x:Static vm:SecuritySectionChoice.Findings}"
+                        Sections="{Binding Sections}"
+                        Section="{Binding ChosenSection, Mode=TwoWay}"
                         WarnTile="True"
                         Screen="Recommendations"
-                        Subheading="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}"
+                        Subheading="{Binding Chosen.PageSub, FallbackValue={x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}}"
                         PageScrolls="False">
+        <!-- A finding's Ignore, which dismisses it, and Review again once it is. -->
+        <views:PlaceFrame.HeaderActions>
+          <security:FindingActions />
+        </views:PlaceFrame.HeaderActions>
+        <!-- Every vault, or one, while several are open (A41). -->
+        <views:PlaceFrame.ListHead>
+          <security:FindingsScope />
+        </views:PlaceFrame.ListHead>
         <views:PlaceFrame.Page>
           <security:RecommendationsView />
         </views:PlaceFrame.Page>

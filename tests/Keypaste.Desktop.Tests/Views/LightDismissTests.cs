@@ -5,7 +5,6 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -72,12 +71,20 @@ public sealed class LightDismissTests
         Assert.False(menu.IsOpen);
     });
 
+    // A popover: Settings › This vault's Learn more about backups.
+    private static Button BackupsLearnMore(RenderedShell shell)
+    {
+        var settings = shell.Show<Keypaste.Desktop.ViewModels.Settings.SettingsViewModel>(DestinationKind.Settings);
+        settings.Section = Keypaste.Desktop.ViewModels.SettingsSectionChoice.ThisVault;
+        RenderedShell.Drain();
+        return shell.Named<Button>("LearnMoreBackups");
+    }
+
     [Fact]
     public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-activate-");
-        shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var learnMore = shell.Named<Button>("LearnMoreRecommendations");
+        var learnMore = BackupsLearnMore(shell);
         learnMore.Flyout!.ShowAt(learnMore);
         RenderedShell.Drain();
 
@@ -104,8 +111,7 @@ public sealed class LightDismissTests
     public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-");
-        shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var learnMore = shell.Named<Button>("LearnMoreRecommendations");
+        var learnMore = BackupsLearnMore(shell);
         learnMore.Flyout!.ShowAt(learnMore);
         RenderedShell.Drain();
         var popup = Popup(learnMore.Flyout);

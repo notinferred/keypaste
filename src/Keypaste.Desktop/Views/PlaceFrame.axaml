@@ -40,9 +40,12 @@
             <DataTemplate x:DataType="vm:PlaceSection">
               <StackPanel>
                 <Border Classes="list-rule" IsVisible="{Binding StartsGroup}" />
-                <Grid Classes="list-row" ColumnDefinitions="Auto,*">
+                <!-- A heading over Security's findings of one kind, which names the rows under it (210). -->
+                <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
+                <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </Grid>
               </StackPanel>
             </DataTemplate>
