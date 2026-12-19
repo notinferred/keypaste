@@ -38,6 +38,7 @@ using Keypaste.Desktop.Theme.Patterns;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Cards;

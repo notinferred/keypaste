@@ -42,7 +42,6 @@ public sealed class DrawnMaskTests
     [
         "CurrentPassword", "AccessNewPassword", "AccessConfirmPassword",
         "NewEntryPassword", "NewItemKeyValue", "NewVariableValue", "ReplacementEnvValue",
-        "SharePassphrase",
     ];
 
     /// <summary>The stored secrets edited in place, whose editor draws the value while it is edited in front and its dots otherwise.</summary>

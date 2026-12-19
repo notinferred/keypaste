@@ -118,8 +118,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Menus.Choose(menu, Menus.Item(menu, "ShareItem"));
         await Until(() => Shows(window, "CreateLink"));
 
-        Assert.True(Visible<CheckBox>(window, "ShareWholeItem").IsChecked);
-        Assert.True(Visible<CheckBox>(window, "RequirePassphrase").IsChecked);
+        Assert.True(Visible<RadioButton>(window, "ShareWholeItem").IsChecked);
+        Assert.True(shell.Share!.RequirePassphrase);
         Press(window, Visible<Button>(window, "CreateLink"));
         await Until(() => Shows(window, "SharedLink"));
 
@@ -170,7 +170,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     });
 
     [Fact]
-    public Task Revoke_in_the_sheet_takes_the_new_link_back() => HeadlessSession.On(async () =>
+    public Task The_made_link_is_revoked_from_Shared_links_not_the_sheet() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
@@ -180,11 +180,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
 
-        Press(window, Visible<Button>(window, "RevokeSharedLink"));
-        await Until(() => !shell.HasShare);
-
-        Assert.False(_server.Shares.ContainsKey(address.Id));
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Revoked. The link no longer opens.");
+        // 201 draws the made link with its copies and no Revoke; Security › Shared links revokes it (202).
+        Assert.False(Shows(window, "RevokeSharedLink"));
+        Assert.True(Shows(window, "DoneShare"));
+        Assert.True(_server.Shares.ContainsKey(address.Id));
         window.Close();
     });
 
@@ -228,7 +227,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, copies[1].CopyButton!);
         await Until(() => _clipboard.Content == "the-shared-password");
 
-        Assert.Equal("Sam's bank", Visible<TextBox>(window, "ReceivedItemTitle").Text);
+        Assert.Equal("Sam's bank", shell.Received!.Title);
         Press(window, Visible<Button>(window, "AddReceivedToVault"));
         await Until(() => !shell.HasReceived);
 
@@ -363,8 +362,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
 
-        Assert.Equal("This opens once. After you open it, the link stops working.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
-        Assert.Equal("It expires in 24 hours.", Visible<TextBlock>(window, "ReceiveExpires").Text);
+        Assert.Equal("This opens once.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
+        Assert.Equal("Expires in 24 hours.", Visible<TextBlock>(window, "ReceiveExpires").Text);
         Assert.Equal(Resources.Strings.Open, Visible<Button>(window, "OpenReceived").Content);
         Assert.Empty(_server.Opened);
 
@@ -592,36 +591,25 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
-    /// <summary>Adding one field of several leaves the sheet on the others, so the rest are not lost.</summary>
+    /// <summary>Once open, the sheet offers what 203 draws: Close, and Save to the vault in view, named for it; no form adds a value to another item.</summary>
     [Fact]
-    public Task Add_to_an_items_field_replaces_it_and_Undo_puts_the_old_value_back() => HeadlessSession.On(async () =>
+    public Task An_opened_share_offers_Close_and_Save_to_its_vault() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
         await OpenReadyAsync(shell, window, Plant(_sam));
 
-        Press(window, Visible<Button>(window, "BeginAddToItem"));
-        WindowInput.Drain();
-        var received = shell.Received!;
-        received.TargetField = received.Fields.Single(field => field.Name == "password");
-        received.TargetItem = "example";
-        WindowInput.Drain();
-        Assert.Equal("Replaces its password. The old value stays in the item's history.", Visible<TextBlock>(window, "ReceiveReplaces").Text);
+        Assert.True(Shows(window, "CloseReceived"));
+        Assert.Equal(shell.Received!.SaveLabel, Visible<Button>(window, "AddReceivedToVault").Content);
+        Assert.EndsWith(shell.Received.SaveIn!.Vault, shell.Received.SaveLabel, StringComparison.Ordinal);
+        Assert.False(Shows(window, "BeginAddToItem"));
+        Assert.False(Shows(window, "ReceivedItemTitle"));
 
-        Press(window, Visible<Button>(window, "AddReceivedToItem"));
-        await Until(() => Find("example")!.Password == "the-shared-password");
-        Assert.True(shell.HasReceived);
-        Assert.True(Shows(window, "AddReceivedToVault"));
-
-        // The other two fields went nowhere, so closing still asks.
+        // Closing what won't open again still asks.
         Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.True(Shows(window, "ReceiveLeaveQuestion"));
         Press(window, Visible<Button>(window, "LeaveReceived"));
         Assert.False(shell.HasReceived);
-
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").ActCommand.Execute(null);
-        WindowInput.Drain();
-        Assert.Equal(TempVault.ExamplePassword, Find("example")!.Password);
         window.Close();
     });
 

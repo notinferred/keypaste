@@ -100,7 +100,7 @@ public sealed class ItemPaneJourneyTests
                 _wait,
                 "Copy never put the web address on the clipboard");
 
-            // The item's menu holds commands that copy its reference and KeePass ID, and neither as text.
+            // The item's menu holds a command that copies its reference, never the reference or its KeePass ID as text.
             Assert.DoesNotContain(Names(main), name => name.StartsWith("kp://", StringComparison.Ordinal));
             Assert.DoesNotContain("Copy reference", Names(main));
             var paneMenu = Named<Button>(main, "EntryMenu");
@@ -109,7 +109,6 @@ public sealed class ItemPaneJourneyTests
             var menu = Names(TopLevel.GetTopLevel(rows.First())!);
             Assert.DoesNotContain(menu, name => name.StartsWith("kp://", StringComparison.Ordinal) || name.StartsWith("uuid ", StringComparison.Ordinal));
             Assert.Contains("Copy reference", menu);
-            Assert.Contains("Copy KeePass ID", menu);
             Assert.StartsWith("kp:///Work/pane-login", ToolTip.GetTip(rows.Single(row => row.Name == "CopyReference")) as string, StringComparison.Ordinal);
             ((MenuFlyout)paneMenu.Flyout!).Hide();
 

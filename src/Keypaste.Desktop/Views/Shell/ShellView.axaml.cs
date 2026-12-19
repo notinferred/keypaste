@@ -58,6 +58,7 @@ internal sealed partial class ShellView : UserControl
         this.FindControl<StackPanel>("Notices")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("ToastStack")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
+        this.FindControl<StackPanel>("FootStrips")!.SizeChanged += (_, _) => PlaceNotices();
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -591,12 +592,13 @@ internal sealed partial class ShellView : UserControl
         var notices = this.FindControl<StackPanel>("Notices")!;
         var toasts = this.FindControl<StackPanel>("ToastStack")!;
         var foot = WindowChrome.NoticeMargin;
-        var left = this.FindControl<Grid>("ContentColumn")!.TranslatePoint(default, this)?.X ?? 0;
         var underToasts = foot.Bottom + (notices.Bounds.Height > 0 ? notices.Bounds.Height + gap : 0);
         var taken = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
+        // Above the strips at the window's foot, which say who has access and must stay in view (DESIGN, toast: 16 above the foot).
+        var strips = this.FindControl<StackPanel>("FootStrips")!.Bounds.Height;
 
-        notices.Margin = new Thickness(left + foot.Left, foot.Top, foot.Right, foot.Bottom);
-        toasts.Margin = new Thickness(left + foot.Left, foot.Top, foot.Right, underToasts);
+        notices.Margin = new Thickness(foot.Left, foot.Top, foot.Right, foot.Bottom + strips);
+        toasts.Margin = new Thickness(foot.Left, foot.Top, foot.Right, underToasts + strips);
         this.FindControl<Border>("ContentArea")!.Margin = new Thickness(0, 0, 0, taken);
     }
 

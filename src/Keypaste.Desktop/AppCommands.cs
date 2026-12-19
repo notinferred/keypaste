@@ -163,7 +163,7 @@ internal sealed class AppCommands : IShellMenus
             {
                 // A received share that will not open again is asked about first, in its sheet.
                 void Lock() => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual);
-                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.ShareLeave.Lock, Lock) != true)
+                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.Sheets.ShareLeave.Lock, Lock) != true)
                 {
                     Lock();
                 }
@@ -383,9 +383,12 @@ internal sealed class AppCommands : IShellMenus
         var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
 
         var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, moveToFolder, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
-        // The open item's own context menu, from anywhere in its pane outside a row with its own: what its rows' clicks do, and the website's Open.
-        _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
+        // An item's right-click menu, on its list row or its pane (R-04, awaiting ratification): its copies, then exactly the ⋯ menu's rows (311).
+        var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand);
+        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditPartCommand, _ => ItemParts.Tags);
+        var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, share, historyRow, addTag, duplicate, moveToFolder, copyReference, _line, moveToTrash];
+        _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
