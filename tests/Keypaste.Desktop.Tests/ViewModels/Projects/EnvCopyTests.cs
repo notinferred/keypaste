@@ -83,7 +83,9 @@ public sealed class EnvCopyTests : IDisposable
 
         Assert.True(project.Copy.IsConfirmingCopy);
         Assert.True(project.IsFormOpen);
-        Assert.Equal("Copy prod's value? prod is protected, so agents are asked every time.", project.Copy.CopyQuestion);
+        Assert.Equal("Copy prod’s value?", project.Copy.CopyQuestion);
+        Assert.Equal("prod is protected; the clipboard clears shortly.", project.Copy.CopyNote);
+        Assert.Equal("Copy value", project.Copy.CopyAction);
         Assert.Null(_clipboard.Content);
 
         project.Copy.CancelCopyCommand.Execute(null);

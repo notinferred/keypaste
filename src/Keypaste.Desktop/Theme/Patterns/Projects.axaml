@@ -10,9 +10,10 @@
       Button.place-row.add        Add a stage under the stages, its plus and words in the dim text
       StackPanel.project-page     the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row   a variable's row, which answers a click anywhere on it
+      ctl:FieldRow.has-notes      a variable's row with a note under its name, which alone keeps the room for it
       StackPanel.variable-notes   what shows under a variable's name: which item answers, or where its value lives, 2 apart
       StackPanel.pick-line        which of several items answers, and the menu that changes it, 6 apart
-      Button.not-set              Not set, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
+      Button.not-set              Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
       DockPanel > KpIcon.same-as  the link before "Same as staging", 6 from its words
       StackPanel.edit-in-row      a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.form-row               an input or a question and its buttons, 8 apart
@@ -51,6 +52,10 @@
   <Style Selector="ctl|FieldRow.variable-row">
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- A row with nothing under its name keeps no room for it, so every row is an item's 38. -->
+  <Style Selector="ctl|FieldRow.variable-row:not(.has-notes) /template/ ContentPresenter#Detail">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <Style Selector="StackPanel.variable-notes">
     <Setter Property="Spacing" Value="2" />
     <Setter Property="Margin" Value="0,2,0,0" />
@@ -61,7 +66,7 @@
   </Style>
   <Style Selector="Button.link.not-set">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
     <Setter Property="Cursor" Value="Arrow" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />

@@ -68,8 +68,8 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
     internal string FromNote => From.Length > 0 ? UseText.FromItem(From) : string.Empty;
 
-    /// <summary>Whether anything shows under the name: where it is missing, the item it comes from, or which of several items answers.</summary>
-    internal bool HasDetail => IsFlagged || FromNote.Length > 0 || HasPicker;
+    /// <summary>Whether anything shows under the name: the item it comes from, or which of several items answers.</summary>
+    internal bool HasDetail => FromNote.Length > 0 || HasPicker;
 
     /// <summary>Whether several items hold it with different values, so the row says which answers and lets the person change it.</summary>
     internal bool HasPicker => Selected.Picked || Selected.Clashes;

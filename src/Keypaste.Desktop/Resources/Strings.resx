@@ -830,8 +830,6 @@
   <data name="CopyReferences" xml:space="preserve"><value>Copy references</value></data>
   <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
-  <data name="TheClipboardClearsItself" xml:space="preserve"><value>The clipboard clears itself after a short while, and keypaste asks other apps not to keep the copy.</value></data>
-  <data name="CopyValues" xml:space="preserve"><value>Copy values</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
   <data name="NewVariableValue" xml:space="preserve"><value>Value of the new variable</value></data>
   <data name="NewVariableNameTip" xml:space="preserve"><value>Letters become capitals and spaces become _. Paste NAME=value lines or a .env here to see them before they're saved.</value></data>
@@ -865,8 +863,11 @@
   <data name="MoveIgnoresDotEnv" xml:space="preserve"><value>Adds .env to the folder's .gitignore.</value></data>
   <data name="DotEnvIsTrackedByGit" xml:space="preserve"><value>git tracks .env, so its values are in the repository's history whatever happens to the file now. Treat them as leaked and rotate them.</value></data>
   <data name="GitCouldNotBeAsked" xml:space="preserve"><value>This folder is in a git repository, but git could not be asked whether it tracks .env.</value></data>
-  <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}'s value? {0} is protected, so agents are asked every time.</value></data>
-  <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
+  <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>
+  <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}’s {1} values?</value></data>
+  <data name="ValueIsProtectedClipboardClears" xml:space="preserve"><value>{0} is protected; the clipboard clears shortly.</value></data>
+  <data name="CopyCountValues" xml:space="preserve"><value>Copy {0} values</value></data>
+  <data name="CopyTheValue" xml:space="preserve"><value>Copy value</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
   <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder, after you allow it once per terminal. A protected stage never loads on its own.</value></data>

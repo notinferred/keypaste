@@ -47,6 +47,7 @@
 
   <!-- Projects (DESIGN DX-025, DX-026; A70 to A74), on the shell's item pane tint: with a project open from the sidebar, its stages in the list pane and the chosen stage's
        variables in the item pane; with none open, the projects to choose from. Narrow, the pane takes the list's place with a way back. -->
+  <Panel>
   <ctl:ListDetail x:Name="Split"
                   ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                   DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}">
@@ -428,18 +429,6 @@
                 </Border>
 
 
-                <!-- Copy as .env on a protected stage asks before its values leave. -->
-                <Border Name="CopyQuestion" Classes="form" IsVisible="{Binding Copy.IsConfirmingCopy}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Copy.ConfirmCopyCommand}" ctl:FormKeys.Cancel="{Binding Copy.CancelCopyCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="body primary" Text="{Binding Copy.CopyQuestion}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.TheClipboardClearsItself}" TextWrapping="Wrap" />
-                    <StackPanel Classes="form-buttons">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Copy.CancelCopyCommand}" />
-                      <Button Name="ConfirmCopy" Classes="primary" Content="{x:Static res:Strings.CopyValues}" Command="{Binding Copy.ConfirmCopyCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
-
                 <!-- A stage renamed in place: what it changes, protection included, and the folder's references, written only on Rename. -->
                 <Border Name="StageRenameForm" Classes="card filled" IsVisible="{Binding IsRenamingStage}" ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameStageCommand}">
                   <StackPanel Classes="form-body">
@@ -518,7 +507,7 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:EnvKeyRow">
-                              <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}">
+                              <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Classes.has-notes="{Binding HasDetail}" Label="{Binding DisplayKey}">
                                 <ctl:FieldRow.Detail>
                                   <StackPanel Classes="variable-notes" IsVisible="{Binding HasDetail}">
                                     <!-- Several items hold it: which one answers, picked by the person here or in a run's prompt, and a menu to change it. -->
@@ -859,5 +848,29 @@
   </ScrollViewer>
     </DockPanel>
   </ctl:ListDetail>
+
+  <!-- Copy as .env on a protected stage asks first, as a sheet over the window: how many values leave, that the stage is protected and the
+       clipboard clears, then Cancel and the copy named for its count. -->
+  <ctl:WindowSheet Name="CopySheet" IsOpen="{Binding OpenProject.Copy.IsConfirmingCopy, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Confirm="{Binding Copy.ConfirmCopyCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Copy.CancelCopyCommand, FallbackValue={x:Null}}">
+        <TextBlock Name="CopyQuestion" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Copy.CopyQuestion, FallbackValue={x:Null}}" />
+        <Border Classes="statement">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="muted" Icon="info" />
+            <TextBlock Grid.Column="1" Classes="form-text" Text="{Binding Copy.CopyNote, FallbackValue={x:Null}}" />
+          </Grid>
+        </Border>
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="1">
+            <Button Name="CancelCopy" Content="{x:Static res:Strings.Cancel}" Command="{Binding Copy.CancelCopyCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmCopy" Classes="primary" Content="{Binding Copy.CopyAction, FallbackValue={x:Null}}" Command="{Binding Copy.ConfirmCopyCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  </Panel>
 
 </UserControl>

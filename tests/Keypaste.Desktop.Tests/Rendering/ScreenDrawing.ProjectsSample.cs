@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -22,12 +24,9 @@ internal static partial class ScreenDrawing
     // an action brings up.
     private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
     {
-        ["A70-project-variables--revealed"] = "the value shown while its eye is held isn't in the sample",
-        ["A70-project-variables--copy-protected"] = "the ask comes from Copy as .env, which the sample doesn't record",
         ["A71-add-paste-variables--add-row"] = "the variable being added isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--add-value"] = "the value being typed isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--paste-preview"] = "the paste's review comes from a paste, which the sample doesn't record",
-        ["A71-add-paste-variables--replace"] = "the new value being typed isn't in the sample",
         ["A72-import-env--notice"] = "the folder holding a .env isn't in the sample",
         ["A72-import-env--review"] = "the import's review comes from a folder's .env, which the sample doesn't record",
         ["A72-import-env--tracked-by-git"] = "the import's review comes from a folder's .env, which the sample doesn't record",
@@ -55,7 +54,8 @@ internal static partial class ScreenDrawing
             return beyond;
         }
 
-        if (sample.Sheet is { Title: { } title })
+        // Copy as .env's ask is the one sheet the stage's own button opens.
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal))
         {
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
@@ -88,6 +88,11 @@ internal static partial class ScreenDrawing
                 var where = value[_notSet.Length..];
                 var stage = where.StartsWith("set in ", StringComparison.Ordinal) ? where["set in ".Length..] : stages.First(other => other != chosen);
                 held[stage].Add(new FieldWrite(field.Name, demo, Protect: true, Type: FieldType.Secret));
+            }
+            else if (field.Plain && field.Hover)
+            {
+                // A value drawn shown while its row is pointed at is a stored secret, revealed.
+                held[chosen].Add(new FieldWrite(field.Name, value, Protect: true, Type: FieldType.Secret));
             }
             else if (field.Plain)
             {
@@ -189,6 +194,41 @@ internal static partial class ScreenDrawing
 
             WindowInput.Drain();
 
+            // Copy as .env on a protected stage, whose ask the drawing shows over the window.
+            if (sample.Sheet is { Title: { } asked } && asked.StartsWith("Copy ", StringComparison.Ordinal))
+            {
+                opened.Copy.CopyDotEnvCommand.Execute(null);
+                WindowInput.Drain();
+            }
+
+            // A value being replaced: its row's editor, with as many characters typed as the drawing's dots.
+            if (sample.Fields?.FirstOrDefault(field => field.Editing) is { Value: { } typed } edited)
+            {
+                opened.BeginReplace(opened.Variables.Single(row => row.Key == edited.Name));
+
+                foreach (var character in typed)
+                {
+                    opened.ReplacementValue.Type(character == '•' ? 'x' : character);
+                }
+
+                WindowInput.Drain();
+            }
+
+            // A value shown while its row is pointed at: its row hovered and its value revealed, as holding its eye does.
+            RevealedValue? revealed = null;
+
+            if (sample.Fields?.FirstOrDefault(field => field.Hover) is { } hovered)
+            {
+                WindowInput.Hover(window, window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == hovered.Name));
+
+                if (hovered.Plain)
+                {
+                    revealed = window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow row && row.Key == hovered.Name);
+                    revealed.BeginReveal();
+                    WindowInput.Drain();
+                }
+            }
+
             // The menu the drawing shows open, opened from the window's button whose menu it is.
             List<TopLevel> over = [];
 
@@ -204,6 +244,7 @@ internal static partial class ScreenDrawing
             }
 
             Save(window, output, id, over: over);
+            revealed?.EndReveal();
             check?.Invoke(window, id);
             window.Close();
         }

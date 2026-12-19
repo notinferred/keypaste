@@ -647,6 +647,12 @@ internal static class UseText
         ? string.Format(CultureInfo.CurrentCulture, Strings.CopyOneProtectedValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.CopyProtectedValues, stage, count);
 
+    /// <summary>What the copy ask says of a protected stage: "prod is protected; the clipboard clears shortly."</summary>
+    internal static string ProtectedClipboardClears(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsProtectedClipboardClears, stage);
+
+    /// <summary>The copy ask's button: "Copy 7 values", or "Copy value" for one.</summary>
+    internal static string CopyValues(int count) => count == 1 ? Strings.CopyTheValue : string.Format(CultureInfo.CurrentCulture, Strings.CopyCountValues, count);
+
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
