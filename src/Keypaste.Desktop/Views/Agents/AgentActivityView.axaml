@@ -53,13 +53,16 @@
                 <ctl:KpIcon Icon="plus" />
               </Button>
             </Grid>
-            <!-- With several vaults open, the vault whose agents and rules the list shows: each vault keeps its own. -->
-            <ComboBox Name="AgentsVault"
-                      Classes="quiet"
-                      IsVisible="{Binding OffersVaultChoice}"
-                      AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
-                      ItemsSource="{Binding VaultChoices}"
-                      SelectedItem="{Binding ShownVault}" />
+            <!-- With several vaults open, the vault whose agents and rules the list shows: each vault keeps its own. Its label stays above it,
+                 since a field is named by a label a person sees. -->
+            <StackPanel Classes="field-stack" IsVisible="{Binding OffersVaultChoice}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.VaultLabel}" />
+              <ComboBox Name="AgentsVault"
+                        Classes="quiet"
+                        AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
+                        ItemsSource="{Binding VaultChoices}"
+                        SelectedItem="{Binding ShownVault}" />
+            </StackPanel>
           </StackPanel>
 
           <!-- Agents › Every agent: the rules every agent follows until its own page adds an exception. -->
