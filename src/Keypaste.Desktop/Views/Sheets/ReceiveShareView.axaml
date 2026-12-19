@@ -58,7 +58,7 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by its copy icon, a protected one masked until its eye is pressed. -->
           <StackPanel IsVisible="{Binding IsOpened}">
             <TextBlock x:Name="ReceivedSender" Classes="sheets-sub" Text="{Binding SenderText}"
                        IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

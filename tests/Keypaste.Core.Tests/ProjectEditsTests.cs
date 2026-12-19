@@ -39,15 +39,12 @@ public sealed class ProjectEditsTests : IDisposable
     }
 
     [Fact]
-    public void Deleting_trashes_its_own_items_untags_the_rest_and_says_so_first()
+    public void Deleting_trashes_its_own_items_and_untags_the_rest()
     {
         var deletion = ProjectDeletion.Preview(_vault, "acme");
 
         Assert.Equal([ProjectVariables.Home("acme", "dev"), ProjectVariables.Home("acme", "prod")], deletion.ToTrash.OrderBy(entry => entry.Title, StringComparer.Ordinal));
         Assert.Equal(["Stripe", "shared"], deletion.ToUntag.Select(kept => kept.Entry.Title).Order(StringComparer.Ordinal));
-        Assert.Equal(
-            ["2 items move to Trash: env/acme/variables, env/acme/variables prod.", "'Stripe' stays, untagged (env:acme, env:acme:prod).", "'shared' stays, untagged (env:acme)."],
-            deletion.Describe().OrderBy(line => line.StartsWith('2') ? 0 : line.Contains("Stripe", StringComparison.Ordinal) ? 1 : 2));
 
         Assert.True(deletion.TryApply(_vault, out var problem), problem);
 

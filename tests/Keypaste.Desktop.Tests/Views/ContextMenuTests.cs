@@ -316,7 +316,7 @@ public sealed class ContextMenuTests
         var (again, _) = shell.OpenMenu("ProjectMore");
         Choose(again, "Delete project…");
         Assert.True(screen.OpenProject.IsConfirmingDelete);
-        Assert.Contains("1 item moves to Trash: env/billing/variables.", screen.OpenProject.DeleteLines);
+        Assert.Equal("braces", screen.OpenProject.DeleteRows[0].Icon);
     });
 
     /// <summary>With nothing to warn about, the agents list's title sits in the first 44 px under the title bar, as the items list's does, with no empty notice band above it.</summary>

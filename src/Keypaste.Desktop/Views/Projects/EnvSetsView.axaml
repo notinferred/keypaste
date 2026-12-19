@@ -831,7 +831,7 @@
     </DockPanel>
   </ctl:ListDetail>
 
-  <!-- Delete project… asks first, as a sheet over the window (422a): exactly what goes to Trash and what stays, untagged; Cancel first and
+  <!-- Delete project… asks first, as a sheet over the window (422a): the stages and variables that go, then the linked folder; Cancel first and
        holding the keyboard, and Delete never answers Return. -->
   <ctl:WindowSheet Name="DeleteSheet" IsOpen="{Binding OpenProject.IsConfirmingDelete, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">

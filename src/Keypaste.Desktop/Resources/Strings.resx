@@ -24,7 +24,6 @@
   <data name="NothingSetInValueYet" xml:space="preserve"><value>Nothing set in {0} yet.</value></data>
   <data name="SetInValue" xml:space="preserve"><value>set in {0}</value></data>
   <data name="ProtectedStageAsksAgents" xml:space="preserve"><value>It’s a protected stage, so agents are asked every time.</value></data>
-  <data name="AddAttachment" xml:space="preserve"><value>Add attachment</value></data>
   <data name="AddStage" xml:space="preserve"><value>Add stage</value></data>
   <data name="AddField" xml:space="preserve"><value>Add field</value></data>
   <data name="AddItem" xml:space="preserve"><value>Add item…</value></data>
@@ -66,7 +65,6 @@
   <data name="ConfirmNewMasterPassword" xml:space="preserve"><value>Confirm new master password</value></data>
   <data name="ConfirmRemovingThePairingValue" xml:space="preserve"><value>Confirm removing the pairing {0}</value></data>
   <data name="CopyIntoValue" xml:space="preserve"><value>Copy into {0}</value></data>
-  <data name="CopyKeePassId" xml:space="preserve"><value>Copy KeePass ID</value></data>
   <data name="CopyReference" xml:space="preserve"><value>Copy reference</value></data>
   <data name="DatabasePlace" xml:space="preserve"><value>Database</value></data>
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
@@ -130,7 +128,6 @@
   <data name="Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="DeleteForGood" xml:space="preserve"><value>Delete for good</value></data>
   <data name="DeleteReport" xml:space="preserve"><value>Delete report</value></data>
-  <data name="DeleteValueNow" xml:space="preserve"><value>Delete {0} now</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted</value></data>
   <data name="DeletedFrom" xml:space="preserve"><value>Deleted from</value></data>
   <data name="DeletedItems" xml:space="preserve"><value>Deleted items</value></data>
@@ -168,7 +165,6 @@
   <data name="ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb" xml:space="preserve"><value>Forget every recent vault? The vaults themselves are not touched.</value></data>
   <data name="ForgetThemAll" xml:space="preserve"><value>Forget them all</value></data>
   <data name="FreeSoftwareUnderTheGNUAfferoGeneralXba93e5" xml:space="preserve"><value>Free software under the GNU Affero General Public License, version 3.</value></data>
-  <data name="GenerateANewPassword" xml:space="preserve"><value>Generate a new password</value></data>
   <data name="GenerateAPassword" xml:space="preserve"><value>Generate a password</value></data>
   <data name="GenerateAValue" xml:space="preserve"><value>Generate a value</value></data>
   <data name="GeneratePasswordXf22f07" xml:space="preserve"><value>Generate password…</value></data>
@@ -185,7 +181,6 @@
   <data name="ImportFromAnotherApp" xml:space="preserve"><value>Import from another app</value></data>
   <data name="ImportFromAnotherAppLabel" xml:space="preserve"><value>Import from another app…</value></data>
   <data name="Imported" xml:space="preserve"><value>Imported</value></data>
-  <data name="ItHoldsYourPasswordsUnencryptedAndKeypasteXdcf75b" xml:space="preserve"><value>It holds your passwords unencrypted, and keypaste does not delete it for you. Delete it, then empty your system's trash. Deleting does not overwrite the disk blocks it used: on an SSD, a copy-on-write file system or a volume with snapshots or backups, its contents can outlive it, as can a copy a sync service or backup made.</value></data>
   <data name="Items" xml:space="preserve"><value>Items</value></data>
   <data name="ItemsYouCanAdd" xml:space="preserve"><value>Items you can add</value></data>
   <data name="KeePassItemID" xml:space="preserve"><value>KeePass item ID</value></data>
@@ -247,7 +242,6 @@
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
   <data name="NoProjectsYet" xml:space="preserve"><value>No projects yet</value></data>
-  <data name="NoYubiKey" xml:space="preserve"><value>No YubiKey</value></data>
   <data name="None" xml:space="preserve"><value>(none)</value></data>
   <data name="NotEncrypted" xml:space="preserve"><value>Not encrypted</value></data>
   <data name="Notes" xml:space="preserve"><value>Notes</value></data>
@@ -317,7 +311,6 @@
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
-  <data name="RevokeTheLinkItStopsWorking" xml:space="preserve"><value>Revoke the link: it stops working for good.</value></data>
   <data name="ShareLink" xml:space="preserve"><value>Share link</value></data>
   <data name="OpensOnceExpiresInValue" xml:space="preserve"><value>Opens once. Expires in {0}.</value></data>
   <data name="OpensValueTimesExpiresInValue" xml:space="preserve"><value>Opens {0} times. Expires in {1}.</value></data>
@@ -395,7 +388,6 @@
   <data name="UnlockWithoutAKeyFile" xml:space="preserve"><value>Unlock without a key file</value></data>
   <data name="UnlockWithoutAYubiKey" xml:space="preserve"><value>Unlock without a YubiKey</value></data>
   <data name="Unlocking" xml:space="preserve"><value>Unlocking…</value></data>
-  <data name="UseAYubiKey" xml:space="preserve"><value>Use a YubiKey</value></data>
   <data name="UseThisVaultForAgentsAndTheXb47c9a" xml:space="preserve"><value>Use this vault for agents and the CLI</value></data>
   <data name="Username" xml:space="preserve"><value>Username</value></data>
   <data name="ValueCopied" xml:space="preserve"><value>{0} copied</value></data>
@@ -719,23 +711,14 @@
   <data name="ThisLinkNeedsItsPassphraseAfterOpen" xml:space="preserve">
     <value>This link needs the passphrase its sender gave you. Opening it used a view; typing the passphrase uses no more.</value>
   </data>
-  <data name="ThatItemIsNotInThisVaultAnyMore" xml:space="preserve">
-    <value>That item is not in this vault any more. Choose another.</value>
-  </data>
   <data name="ShareFromHostValue" xml:space="preserve">
     <value>This link was made on {0}, not keypaste.com, and keypaste fetches it from there. Open it only if you know {0}.</value>
-  </data>
-  <data name="ShareReplacesValue" xml:space="preserve">
-    <value>Replaces its {0}. The old value stays in the item's history.</value>
   </data>
   <data name="ShareAddedItemValueToValue" xml:space="preserve">
     <value>Added {0} to {1}.</value>
   </data>
   <data name="ShareAddedItemValueToValueSkipped" xml:space="preserve">
     <value>Added {0} to {1}. {2} fields keypaste does not write were left out.</value>
-  </data>
-  <data name="ShareAddedFieldValueToValue" xml:space="preserve">
-    <value>Added the {0} to {1}.</value>
   </data>
   <data name="SharedWithYou" xml:space="preserve">
     <value>Shared with you</value>
@@ -809,7 +792,6 @@
   <data name="SavedVariableInValue" xml:space="preserve"><value>Saved {0} in {1}.</value></data>
   <data name="Value" xml:space="preserve"><value>Value</value></data>
   <data name="Type" xml:space="preserve"><value>Type</value></data>
-  <data name="ImportAsVariables" xml:space="preserve"><value>Import as variables</value></data>
   <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
   <data name="SameAsValue" xml:space="preserve"><value>Same as {0}</value></data>
   <data name="NoVariablesInValueYet" xml:space="preserve"><value>No variables in {0} yet. Add one above, or paste a .env anywhere in the list.</value></data>
@@ -904,14 +886,12 @@
   <data name="RenamedProjectValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
   <data name="UpdateOneReferenceValue" xml:space="preserve"><value>Update the reference in {0}</value></data>
   <data name="UpdateReferencesValue" xml:space="preserve"><value>Update {0} references in {1}</value></data>
-  <data name="NothingIsSavedInItYet" xml:space="preserve"><value>Nothing is saved in it yet, so nothing in the vault changes.</value></data>
   <data name="ImportAndKeepTheFile" xml:space="preserve"><value>Import and keep the file</value></data>
   <data name="RenameProjectLabel" xml:space="preserve"><value>Rename project…</value></data>
   <data name="DeleteProjectLabel" xml:space="preserve"><value>Delete project…</value></data>
   <data name="RenameProject" xml:space="preserve"><value>Rename project</value></data>
   <data name="NewName" xml:space="preserve"><value>New name</value></data>
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
-  <data name="DeleteProject" xml:space="preserve"><value>Delete project</value></data>
   <data name="SearchProjects" xml:space="preserve"><value>Search projects</value></data>
   <data name="ProjectRecordUnmatchedFix" xml:space="preserve"><value>A reference that names it by its ID is refused until you rename it back in the other app or copy its reference again.</value></data>
   <data name="NoProjectMatches" xml:space="preserve"><value>No project matches.</value></data>

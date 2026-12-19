@@ -1188,11 +1188,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     ];
 
     /// <summary>Delete's button, naming the project it deletes.</summary>
-    internal string DeleteAction => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.DeleteValue, DisplayName);
-
-    /// <summary>Exactly what deleting does: the items that go to Trash and the ones that stay, untagged.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> DeleteLines { get; private set; } = [];
+    internal string DeleteAction => UseText.DeleteNamed(DisplayName);
 
     internal RelayCommand BeginDeleteCommand { get; }
 
@@ -1296,7 +1292,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CloseKeyForms();
         CancelRename();
         _deletion = ProjectDeletion.Preview(vault, Name);
-        DeleteLines = _deletion.ToTrash.Count == 0 && _deletion.ToUntag.Count == 0 ? [Strings.NothingIsSavedInItYet] : _deletion.Describe();
         OnPropertyChanged(nameof(DeleteRows));
         IsConfirmingDelete = true;
         _report(null);
@@ -1328,7 +1323,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         IsConfirmingDelete = false;
         _deletion = null;
-        DeleteLines = [];
     }
 
     /// <summary>Hands a row its value, and takes it away from whichever row had it.</summary>

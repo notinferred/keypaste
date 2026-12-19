@@ -13,7 +13,6 @@
           Classes="sheet"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelCommand}"
-          ctl:FormKeys.Draft="{Binding Draft}"
           KeyboardNavigation.TabNavigation="Cycle">
     <!-- The form scrolls under zoom; its footer and what it reports stay in reach. -->
     <Grid RowDefinitions="Auto,*,Auto">
@@ -49,7 +48,7 @@
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Link}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Link}" />
                     <SelectableTextBlock x:Name="SharedLink"
                                          Grid.Column="1"
                                          Classes="mono sheets-row-value"
@@ -68,9 +67,9 @@
                     </Button>
                   </Grid>
                 </Border>
-                <Border Classes="boxed-row next" IsVisible="{Binding HasMadePassphrase}">
+                <Border Classes="boxed-row next">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Passphrase}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Passphrase}" />
                     <ctl:RevealedValue x:Name="SharedPassphrase"
                                        Grid.Column="1"
                                        Classes="sheets-row-value"
@@ -98,7 +97,7 @@
                 </Border>
               </StackPanel>
             </Border>
-            <TextBlock Classes="fw-help" IsVisible="{Binding HasMadePassphrase}" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
+            <TextBlock Classes="fw-help" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
             <TextBlock x:Name="SharedTerms" Classes="sheets-line" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
             <TextBlock x:Name="SharedKeyNote" Classes="fw-help" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
           </StackPanel>
@@ -134,7 +133,7 @@
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Expires}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Expires}" />
                     <ComboBox x:Name="Expires" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Expires}"
                               ItemsSource="{Binding TtlChoices}" SelectedItem="{Binding Ttl}">
                       <ComboBox.ItemTemplate>
@@ -147,7 +146,7 @@
                 </Border>
                 <Border Classes="boxed-row next">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                    <TextBlock Classes="sheets-row-label" Text="{x:Static res:Strings.Views}" />
+                    <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Views}" />
                     <ComboBox x:Name="Views" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Views}"
                               ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding Views}" />
                   </Grid>
@@ -195,15 +194,10 @@
           </StackPanel>
         </Grid>
 
-        <!-- Once made: Revoke takes the link back, Done keeps it working. -->
+        <!-- Once made (201): Done; Security › Shared links revokes a link (202). -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMade}">
-          <TextBlock Text="{x:Static res:Strings.SendTheTwoSeparately}" IsVisible="{Binding HasMadePassphrase}" />
+          <TextBlock Text="{x:Static res:Strings.SendTheTwoSeparately}" />
           <StackPanel Grid.Column="1">
-            <Button x:Name="RevokeSharedLink"
-                    Classes.busy="{Binding RevokeLinkCommand.IsRunning}"
-                    Content="{x:Static res:Strings.RevokeLink}"
-                    ToolTip.Tip="{x:Static res:Strings.RevokeTheLinkItStopsWorking}"
-                    Command="{Binding RevokeLinkCommand}" />
             <Button x:Name="DoneShare"
                     Classes="primary"
                     Content="{x:Static res:Strings.Done}"

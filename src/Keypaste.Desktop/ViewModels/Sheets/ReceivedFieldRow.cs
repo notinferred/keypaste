@@ -13,7 +13,6 @@ namespace Keypaste.Desktop.ViewModels.Sheets;
 internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
 {
     private readonly ClipboardCountdown _clipboard;
-    private readonly bool _standard;
     private ShareField? _field;
 
     internal ReceivedFieldRow(ShareField field, ClipboardCountdown clipboard)
@@ -30,7 +29,6 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
             _ => EntryNameSanitizer.Sanitize(field.Name).Text,
         };
         IsMasked = field.Masked;
-        _standard = field.IsStandard;
         Shown = field.Masked ? string.Empty : DisplayTextSanitizer.Sanitize(field.Value).Text;
         CopyCommand = new AsyncRelayCommand(() => _field is { } held ? _clipboard.CopyAsync(held.Value, Label) : Task.CompletedTask);
     }
@@ -41,9 +39,6 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
     /// <summary>The field's name as a person reads it.</summary>
     internal string Label { get; }
 
-    /// <summary>The field's name inside a sentence: a standard one in lower case, a custom one as it is.</summary>
-    internal string Spoken => _standard ? Label.ToLower(System.Globalization.CultureInfo.CurrentCulture) : Label;
-
     /// <summary>Whether it is masked until revealed: every type but Text, URL, Email, Date and Checkbox.</summary>
     internal bool IsMasked { get; }
 
@@ -52,15 +47,6 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
 
     /// <summary>Copies the value, which the clipboard clears as every copy does.</summary>
     internal AsyncRelayCommand CopyCommand { get; }
-
-    /// <summary>Whether the field is still held, so it can be added to an item.</summary>
-    internal bool IsHeld => _field is not null;
-
-    /// <summary>Whether adding the field to <paramref name="item"/> would replace a value the item holds; false once dropped.</summary>
-    internal bool Replaces(Vault vault, EntryName item) => _field is { } held && ShareReceipt.Replaces(vault, item, held);
-
-    /// <summary>The write that adds the field to <paramref name="item"/>, or null once dropped.</summary>
-    internal Func<Vault, bool>? AddingTo(EntryName item) => _field is { } held ? vault => ShareReceipt.AddToField(vault, item, held) : null;
 
     /// <inheritdoc/>
     public int MaskedLength => 12;

@@ -234,10 +234,8 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
         Assert.Equal(ShareService.WholeItem, screen.Field);
-        Assert.True(screen.RequirePassphrase);
         Assert.True(screen.Passphrase.IsGenerated);
         Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
-        Assert.Null(screen.Draft());
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
         Assert.Equal([1, 3, 10], screen.ViewChoices);
         Assert.Empty(screen.Rows);
@@ -255,18 +253,15 @@ public sealed class SharingViewModelTests : IDisposable
         using var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
         screen.Views = 3;
-        screen.Recipient = "sam@acme.dev";
-        screen.RequirePassphrase = false;
 
         await screen.CreateCommand.PressAsync();
 
         Assert.Null(screen.Error);
-        Assert.False(screen.HasMadePassphrase);
         Assert.NotNull(_clipboard.Content);
         Assert.True(_clipboard.ContentWasSetAsASecret);
         Assert.True(_countdown.IsCounting);
         Assert.True(ShareLink.TryParse(_clipboard.Content, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, screen.MadePassphrase.Compose(), out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
 
         // The link stays on screen with its terms, and nothing hurries the person: no toast, no countdown of its own.
@@ -275,44 +270,17 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal(_clipboard.Content, screen.Link);
         Assert.Equal("Opens 3 times. Expires in 24 hours.", screen.MadeTerms);
         Assert.Same(screen.DoneCommand, screen.ConfirmCommand);
-        Assert.Null(screen.Draft());
 
         var row = Assert.Single(screen.Rows);
         Assert.Equal(id, row.Id);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
-        Assert.Equal("For sam@acme.dev · 3 views · 24 hours", row.Detail);
+        Assert.Equal("Anyone with the link · 3 views · 24 hours · needs a passphrase", row.Detail);
         Assert.Equal("Not opened yet", row.Status);
         Assert.Equal(ShareStatusTone.Ok, row.StatusTone);
         Assert.StartsWith("Status checked ", screen.CheckedText, StringComparison.Ordinal);
         Assert.Equal("Revoke…", row.RevokeLabel);
         Assert.DoesNotContain(key, row.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_toasts, toast => toast.Contains(key, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Create_WithAPassphrase_SealsWithIt()
-    {
-        using var screen = Screen();
-        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
-        screen.Passphrase.Clear();
-
-        await screen.CreateCommand.PressAsync();
-        Assert.NotNull(screen.Error);
-        Assert.Empty(_server.Requests);
-
-        foreach (var c in "a long enough passphrase")
-        {
-            screen.Passphrase.Type(c);
-        }
-
-        await screen.CreateCommand.PressAsync();
-
-        Assert.Null(screen.Error);
-        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, "a long enough passphrase", out _, out _));
-        Assert.EndsWith(" · needs a passphrase", Assert.Single(screen.Rows).Detail, StringComparison.Ordinal);
-        Assert.Equal("a long enough passphrase", screen.MadePassphrase.Compose());
-        Assert.True(screen.Passphrase.IsGenerated, "the next link gets a passphrase of its own");
     }
 
     [Fact]
@@ -324,7 +292,6 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.CreateCommand.PressAsync();
 
         Assert.Null(screen.Error);
-        Assert.True(screen.HasMadePassphrase);
         var passphrase = screen.ShownPassphrase.Reveal()!;
         Assert.Equal(passphrase.Length, screen.ShownPassphrase.MaskedLength);
         Assert.Equal(6, passphrase.Split('.').Length);

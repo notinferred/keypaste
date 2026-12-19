@@ -151,7 +151,7 @@
   <Style Selector="Border.boxed-row.next">
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
-  <!-- A confirmation form's statement (DESIGN, Confirmation form): neutral on the hover fill, a loosening on the warning tint. -->
+  <!-- A confirmation form's statement (DESIGN, Confirmation form): neutral on the hover fill, a loosening on the warning tint, a problem on the danger tint. -->
   <Style Selector="Border.statement">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
@@ -162,6 +162,10 @@
   <Style Selector="Border.statement.warn">
     <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
+  </Style>
+  <Style Selector="Border.statement.danger">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <!-- DESIGN's menu-box for a popover drawn by keypaste, such as Move: surface, radius 12, padding 6, ring-surface and shadow. -->

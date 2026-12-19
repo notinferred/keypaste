@@ -72,6 +72,7 @@
   </Style>
   <Style Selector="Grid.sheets-row > TextBlock.sheets-row-label">
     <Setter Property="Width" Value="{DynamicResource KpSheetsRowLabelWidth}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Grid.sheets-row > SelectableTextBlock.sheets-row-value">
@@ -94,6 +95,14 @@
   </Style>
   <Style Selector="RadioButton.sheets-choice:checked">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <!-- The keyboard on a choice: its row on the hover fill and its ring heavier, chosen or not. -->
+  <Style Selector="RadioButton.sheets-choice:focus-visible">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <Style Selector="RadioButton.sheets-choice:focus-visible /template/ Ellipse#Ring">
+    <Setter Property="StrokeThickness" Value="{DynamicResource KpSheetsFocusRingStroke}" />
+    <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Grid.sheets-option > TextBlock.count">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
@@ -238,10 +247,6 @@
     <Setter Property="Margin" Value="{DynamicResource KpSheetsLineMargin}" />
   </Style>
 
-  <Style Selector="Border.statement.danger">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
   <Style Selector="Border.statement.sheets-warning > Grid > ctl|KpIcon">
     <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
     <Setter Property="VerticalAlignment" Value="Top" />

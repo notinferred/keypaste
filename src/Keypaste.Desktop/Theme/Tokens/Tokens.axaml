@@ -947,6 +947,7 @@
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
   <Thickness x:Key="KpSheetsOptionPad">10,0</Thickness>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
+  <x:Double x:Key="KpSheetsFocusRingStroke">3</x:Double>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
 </ResourceDictionary>

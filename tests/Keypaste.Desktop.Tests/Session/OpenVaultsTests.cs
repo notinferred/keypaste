@@ -698,14 +698,14 @@ public sealed class OpenVaultsTests : IDisposable
         items.Selected = items.Rows.Single(row => row.Title == "example");
         Assert.Equal(uuid, items.Detail!.Name.Uuid, ignoreCase: true);
         shell.ShareCommand.Press(items.Detail!.Name);
-        shell.Share!.RequirePassphrase = false;
-        await shell.Share.CreateCommand.PressAsync();
+        await shell.Share!.CreateCommand.PressAsync();
 
         Assert.True(shell.Share.IsMade, shell.Share.Error);
+        var passphrase = shell.Share.MadePassphrase.Compose();
         shell.Share.DoneCommand.Execute(null);
         Assert.False(shell.HasShare);
         Assert.True(ShareLink.TryParse(clipboard.Content!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out var error), error);
+        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, passphrase, out var payload, out var error), error);
         Assert.Equal("acme-secret-5Rt8Lw2", Assert.Single(payload.Fields).Value);
         Assert.Single(new ShareStore(_acme.Session.Unlocked!).List());
         Assert.Empty(new ShareStore(_personal.Session.Unlocked!).List());

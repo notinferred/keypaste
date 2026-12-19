@@ -1340,7 +1340,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                     Vault: session)
                 : null,
             outcome == DeletionOutcome.Recycled
-                ? string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name)
+                ? UseText.MovedToTrash(name)
                 : $"Deleted {name}.");
     }
 

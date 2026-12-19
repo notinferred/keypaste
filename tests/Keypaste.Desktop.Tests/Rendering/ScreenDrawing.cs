@@ -3149,12 +3149,9 @@ internal static partial class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Entries);
         shell.ShareCommand.Press(new EntryName("Work", "aws-console"));
         var dialog = shell.Share!;
-        dialog.Recipient = "sam@acme.dev";
-        dialog.RequirePassphrase = true;
         Save(window, output, "12-items-share");
 
         shares.Answer = _ => FakeShareServer.Json(System.Net.HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
-        dialog.RequirePassphrase = false;
         var creating = new TaskCompletionSource();
         shares.Held = creating.Task;
         var created = dialog.CreateCommand.PressAsync();
