@@ -2,8 +2,11 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
@@ -193,6 +196,70 @@ public sealed class UnlockFocusTests
         Eventually.Holds(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return landed == 1; }, TimeSpan.FromSeconds(10), "Return on the empty password did not ask Touch ID");
         Assert.Equal(2, keys.Asked);
         Assert.True(session.IsUnlocked);
+    });
+
+    /// <summary>
+    /// While an unlock runs, here a YubiKey waiting for its touch, the password takes no typing: a key pressed then neither adds to what
+    /// was typed nor loses it, and the field takes the keyboard back once the wait ends.
+    /// </summary>
+    [Fact]
+    public Task The_password_takes_no_typing_while_an_unlock_runs_and_keeps_what_was_typed() => HeadlessSession.On(async () =>
+    {
+        using var home = new TempHome();
+        var secret = Convert.FromHexString("3c1d5e7f90a2b4c6d8e0f1325476980badcfe102");
+        var path = Path.Combine(home.Path, "keyed.kdbx");
+
+        using (var key = new HardwareKey(new SoftwareYubiKey(secret), 2))
+        using (var created = ClaimedVault.CreateWith(path, TempVault.Password, null, key))
+        {
+            created.Save();
+        }
+
+        var device = new SoftwareYubiKey(secret) { NeverTouched = true };
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path, hardwareKeys: device);
+        using var model = new UnlockViewModel(session, home.Path, new FakeVaultFilePicker(), () => { }, UiThread.Post);
+        Assert.True(model.Offer(path));
+        model.UseHardwareKeyCommand.Press();
+        var window = Show(model);
+        var password = Password(window);
+        window.KeyTextInput("a");
+        window.KeyTextInput("b");
+        Assert.Equal(2, model.MaskedLength);
+
+        var unlocking = model.UnlockAsync();
+        Eventually.Holds(() => { WindowInput.Drain(); return model.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
+
+        Assert.False(password.IsEffectivelyEnabled, "the password took typing while the unlock ran");
+        window.KeyTextInput("c");
+        WindowInput.Drain();
+        Assert.Equal(2, model.MaskedLength);
+
+        model.CancelTouchCommand.Press();
+        await unlocking;
+        Eventually.Holds(() => { WindowInput.Drain(); return password.IsKeyboardFocusWithin; }, TimeSpan.FromSeconds(5), "the password never took the keyboard back after the wait");
+    });
+
+    /// <summary>A refused unlock gives the password the keyboard back, which it gave up while the unlock ran, so the person types again without reaching for it.</summary>
+    [Fact]
+    public Task After_a_refused_unlock_the_password_has_the_keyboard_again() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post);
+        var window = Show(model);
+        var password = Password(window);
+        Assert.True(password.IsKeyboardFocusWithin);
+
+        window.KeyTextInput("x");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Eventually.Holds(() => { WindowInput.Drain(); return model.IsPasswordRefused && !model.Busy; }, TimeSpan.FromSeconds(10), "the wrong password was never refused");
+
+        Eventually.Holds(() => { WindowInput.Drain(); return password.IsKeyboardFocusWithin; }, TimeSpan.FromSeconds(5), "the password did not take the keyboard back after the refusal");
+        window.KeyTextInput("y");
+        Assert.Equal(1, model.MaskedLength);
     });
 
     private static MaskedInput Field(Window window, string name) =>

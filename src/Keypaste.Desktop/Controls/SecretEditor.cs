@@ -214,9 +214,9 @@ internal sealed class SecretEditor : Control
     /// <summary>Where the caret stands, from 0 to the value's length.</summary>
     internal int Caret => Math.Clamp(_caret, 0, Length);
 
-    /// <summary>Whether the caret is drawn: the editor takes typing and has the keyboard, its window is in front and no menu is open.</summary>
+    /// <summary>Whether the caret is drawn: the editor has the keyboard, its window is in front and no menu is open.</summary>
     internal bool HasCaret =>
-        IsEffectivelyEnabled && IsKeyboardFocusWithin && !_menuOpen
+        IsKeyboardFocusWithin && !_menuOpen
         && _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
 
     /// <summary>Whether the value is drawn now rather than its dots: it is not always masked and the caret is drawn.</summary>
@@ -259,10 +259,6 @@ internal sealed class SecretEditor : Control
         {
             _lengthSeen = Length;
             _caret = Length;
-            InvalidateVisual();
-        }
-        else if (change.Property == IsEffectivelyEnabledProperty)
-        {
             InvalidateVisual();
         }
         else if (change.Property == MaskedLengthProperty)
