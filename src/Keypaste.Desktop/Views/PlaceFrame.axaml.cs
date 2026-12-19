@@ -84,12 +84,8 @@ internal sealed partial class PlaceFrame : UserControl
     internal static readonly DirectProperty<PlaceFrame, string?> SectionIconProperty =
         AvaloniaProperty.RegisterDirect<PlaceFrame, string?>(nameof(SectionIcon), frame => frame.SectionIcon);
 
-    internal static readonly DirectProperty<PlaceFrame, IReadOnlyList<PlaceSection>> ListedSectionsProperty =
-        AvaloniaProperty.RegisterDirect<PlaceFrame, IReadOnlyList<PlaceSection>>(nameof(ListedSections), frame => frame.ListedSections);
-
     private readonly ListBox _sections;
     private bool _choosing;
-    private IReadOnlyList<PlaceSection> _listed = [];
 
     public PlaceFrame()
     {
@@ -99,12 +95,12 @@ internal sealed partial class PlaceFrame : UserControl
         _sections = this.FindControl<ListBox>("PlaceSections")!;
         _sections.ContainerPrepared += (_, e) =>
         {
-            // A heading names the rows under it, and a rule sets groups apart; neither can be chosen.
+            // A heading names the rows under it and cannot be chosen.
             var heading = e.Container.DataContext is PlaceSection { IsHeading: true };
             e.Container.Focusable = !heading;
             e.Container.IsEnabled = !heading;
             e.Container.Classes.Set("heading", heading);
-            e.Container.Classes.Set("rule", e.Container.DataContext is PlaceSection { IsRule: true });
+            e.Container.Classes.Set("starts-group", e.Container.DataContext is PlaceSection { StartsGroup: true });
         };
         _sections.SelectionChanged += (_, _) =>
         {
@@ -159,9 +155,6 @@ internal sealed partial class PlaceFrame : UserControl
         get => GetValue(CountProperty);
         set => SetValue(CountProperty, value);
     }
-
-    /// <summary>The list as drawn: <see cref="Sections"/> with a rule before each that starts a group.</summary>
-    internal IReadOnlyList<PlaceSection> ListedSections => _listed;
 
     internal IReadOnlyList<PlaceSection> Sections
     {
@@ -307,13 +300,6 @@ internal sealed partial class PlaceFrame : UserControl
         if (change.Property == SectionProperty || change.Property == IconProperty)
         {
             RaisePropertyChanged(SectionIconProperty, null, SectionIcon);
-        }
-
-        if (change.Property == SectionsProperty)
-        {
-            var listed = _listed;
-            _listed = PlaceSection.Listed(Sections);
-            RaisePropertyChanged(ListedSectionsProperty, listed, _listed);
         }
 
         if (change.Property == SectionsProperty && _sections is not null)

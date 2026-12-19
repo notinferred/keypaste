@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
@@ -47,7 +48,7 @@ public sealed class SecurityRowsTests
         shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Grid>()
             .First(row => row.Classes.Contains("login-row") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
 
-    /// <summary>The hairline over Shared links is the list's, between the groups: choosing Shared links fills its row and leaves the line outside it.</summary>
+    /// <summary>The hairline over Shared links sets its group apart above its row's fill: choosing Shared links fills its row and leaves the line outside it.</summary>
     [Fact]
     public Task The_line_over_Shared_links_is_outside_its_rows_selection() => HeadlessSession.On(async () =>
     {
@@ -64,15 +65,17 @@ public sealed class SecurityRowsTests
         shared = list.Items.OfType<PlaceSection>().Single(section => section.AutomationId == "SectionSharedLinks");
         var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(shared));
         Assert.True(row.IsSelected);
-        Assert.DoesNotContain(row.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
 
-        var above = list.Items.Cast<object>().ToList();
-        var rule = Assert.IsType<PlaceSection>(above[above.IndexOf(shared) - 1]);
-        Assert.True(rule.IsRule);
-        var ruleRow = Assert.IsType<ListBoxItem>(list.ContainerFromItem(rule));
-        Assert.False(ruleRow.Focusable);
-        Assert.False(ruleRow.IsSelected);
-        Assert.Contains(ruleRow.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
+        // The line is the row's frame's, above the presenter the selection fills, never inside it.
+        var rule = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_GroupRule");
+        var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(presenter => presenter.Name == "PART_ContentPresenter");
+        Assert.True(rule.IsEffectivelyVisible);
+        Assert.DoesNotContain(fill.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
+        Assert.True(fill.TranslatePoint(default, row)!.Value.Y >= rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y);
+
+        // No other row draws it.
+        Assert.All(list.Items.OfType<PlaceSection>().Where(section => !section.StartsGroup).Select(list.ContainerFromItem).OfType<ListBoxItem>(),
+            other => Assert.False(other.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_GroupRule").IsEffectivelyVisible));
     });
 
     [Fact]

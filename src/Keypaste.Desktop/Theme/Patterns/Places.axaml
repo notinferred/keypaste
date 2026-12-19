@@ -85,10 +85,6 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="{DynamicResource KpListSectionPad}" />
   </Style>
-  <!-- A rule between groups: no room of its own beyond the hairline's margins. -->
-  <Style Selector="ListBox.line-rows > ListBoxItem.rule">
-    <Setter Property="Padding" Value="0" />
-  </Style>
   <Style Selector="ListBox.line-rows > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -130,9 +126,31 @@
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
+  <!-- A place's row: the hairline that sets a group apart above the row's fill, so choosing the row never fills the line. -->
   <Style Selector="ListBox.place-sections > ListBoxItem">
     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
     <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockPanel>
+          <Border Name="PART_GroupRule" DockPanel.Dock="Top" Classes="list-rule" IsVisible="False" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            MinHeight="{TemplateBinding MinHeight}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.place-sections > ListBoxItem.starts-group /template/ Border#PART_GroupRule">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="Border.list-rule">
     <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
