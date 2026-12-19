@@ -37,8 +37,9 @@ public sealed class DesktopRunApprovalTests
             Assert.Equal("keypaste.run", Text(window, "ToolText"));
             Assert.Equal("deploy --to staging", Text(window, "CommandText"));
             Assert.False(string.IsNullOrEmpty(Text(window, "ProgramText")));
-            Assert.StartsWith("with dev variables of ", Drawn(window, "MetaText"), StringComparison.Ordinal);
-            Assert.False(string.IsNullOrEmpty(Text(window, "VariablesText")));
+            Assert.Equal("with dev variables of ci", Drawn(window, "MetaText"));
+            Assert.Equal("DEPLOY_KEY", Text(window, "VariablesText"));
+            Assert.False(window.FindControl<Control>("StartWarningLine")!.IsVisible, "a warning about how programs start showed with no such variable");
             Assert.Equal(TextWrapping.Wrap, window.FindControl<TextBlock>("CommandText")!.TextWrapping);
             Assert.Equal(TextTrimming.None, window.FindControl<TextBlock>("CommandText")!.TextTrimming);
             Assert.Equal("Run once", window.FindControl<Button>("AllowOnce")!.Content);
@@ -85,6 +86,38 @@ public sealed class DesktopRunApprovalTests
             Assert.Equal(ordinaryLayout, layout);
 
             ordinary.Close();
+            window.Close();
+        });
+
+    /// <summary>Every variable a run gets is named on its card, wrapping in the facts' box rather than cut or counted (THREATS T-35).</summary>
+    [Fact]
+    public Task Every_variable_the_run_gets_is_named_on_the_card() =>
+        HeadlessSession.On(() =>
+        {
+            string[] names = [.. Enumerable.Range(1, 12).Select(index => $"SERVICE_{index}_API_KEY")];
+            var (window, _) = Layout(Run("claude-code", "/work", "deploy") with { Variables = [.. names.Select(name => new RunPromptVariable(name, EntryPath, name))] });
+            var text = window.FindControl<TextBlock>("VariablesText")!;
+
+            Assert.Equal(string.Join(", ", names), Drawn(window, "VariablesText"));
+            Assert.Equal(TextTrimming.None, text.TextTrimming);
+            Assert.True(text.TextLayout.TextLines.Count > 1, "the names didn't wrap");
+
+            window.Close();
+        });
+
+    /// <summary>A variable that changes how programs start, such as NODE_OPTIONS, is named on a warning line of its own.</summary>
+    [Fact]
+    public Task A_variable_that_changes_how_programs_start_is_named_in_a_warning() =>
+        HeadlessSession.On(() =>
+        {
+            var (window, _) = Layout(Run("claude-code", "/work", "deploy") with
+            {
+                Variables = [new("DEPLOY_KEY", EntryPath, "DEPLOY_KEY"), new("NODE_OPTIONS", EntryPath, "NODE_OPTIONS")],
+            });
+
+            Assert.True(window.FindControl<Control>("StartWarningLine")!.IsEffectivelyVisible);
+            Assert.Equal("NODE_OPTIONS changes how programs start.", Text(window, "StartWarningText"));
+
             window.Close();
         });
 

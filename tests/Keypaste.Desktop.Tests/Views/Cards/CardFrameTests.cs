@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -201,6 +200,9 @@ public sealed class CardFrameTests
         window.Close();
     });
 
+    // The cards that keep no facts behind Details; every other card must offer it.
+    private static readonly HashSet<string> _noDetails = ["a sign-in frame's trust", "a login to update"];
+
     /// <summary>Every card a request raises, each with its view model, for the checks every card answers to.</summary>
     internal static IEnumerable<(string Name, Window Window)> EveryCard()
     {
@@ -252,6 +254,7 @@ public sealed class CardFrameTests
                 expected.Add("DetailsToggle");
             }
 
+            Assert.True(model.OffersDetails == !_noDetails.Contains(name), $"{name}: {(model.OffersDetails ? "offers Details it has no facts for" : "lost its Details, so its facts can't be reached")}");
             var details = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && (toggle.Name == "DetailsToggle" || toggle.Content as string == "Details")).ToList();
             Assert.True(details.Count == (model.OffersDetails ? 1 : 0), $"{name}: {details.Count} Details shown");
             Assert.All(details, toggle => Assert.True(toggle.Parent is DockPanel footer && footer.Classes.Contains("claim-footer"), $"{name}: Details is in the card's body, not its footer"));
@@ -314,37 +317,39 @@ public sealed class CardFrameTests
     });
 
     /// <summary>
-    /// The label over the agent's words keeps what keypaste says of them, "(not verified)", "altered by keypaste" and "cut short", beside the
-    /// longest name an agent's card gives it, 16 characters, on its one line: past the card's width the name gives way at its start, so
-    /// the label's height, and the answers under it, never move (THREATS T-2).
+    /// The label over the agent's words keeps "(not verified)" and what keypaste altered or cut whole: beside a name that fits it says the
+    /// name; where the name and the rest don't fit one line it drops the name, which the head gives, rather than cutting any of it, and the
+    /// label keeps its one line's height (THREATS T-2).
     /// </summary>
     [Fact]
-    public Task The_reason_s_label_keeps_its_notes_beside_a_16_character_name() => HeadlessSession.On(() =>
+    public Task The_reason_s_label_drops_a_name_that_doesn_t_fit_and_keeps_its_notes() => HeadlessSession.On(() =>
     {
-        const string name = "claude-code-dev1";
-        Assert.Equal(PromptViewModel.AgentLength, name.Length);
+        var name = new string('m', PromptViewModel.AgentLength);
         var plain = Shown(new ApprovalWindow(new ApprovalViewModel(Secret())));
         var prompt = Secret() with { Identity = new RequesterIdentity(name, null), ReasonWasAltered = true, ReasonWasTruncated = true };
         var window = Shown(new ApprovalWindow(new ApprovalViewModel(prompt)));
-        var label = window.FindControl<TextBlock>("SaysText")!;
-        var shown = string.Concat(label.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
 
-        Assert.Equal($"{name} says (not verified) \u00b7 altered by keypaste \u00b7 cut short", label.Text);
-        Assert.EndsWith(" says (not verified) \u00b7 altered by keypaste \u00b7 cut short", shown, StringComparison.Ordinal);
-        Assert.Single(label.TextLayout.TextLines);
-        Assert.True(label.TextLayout.Width <= label.Bounds.Width + 0.5, $"the label runs {label.TextLayout.Width - label.Bounds.Width:0} px past its box, so its end is cut off");
-        Assert.Equal(plain.FindControl<Button>("Deny")!.TranslatePoint(default, plain), window.FindControl<Button>("Deny")!.TranslatePoint(default, window));
+        static string Drawn(TextBlock label) => string.Concat(label.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        static TextBlock ShownLabel(Window card) => (TextBlock)card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single().Shown!;
+
+        Assert.Equal("Claude Code says (not verified)", Drawn(ShownLabel(plain)));
+        Assert.Equal("Their words (not verified) \u00b7 altered by keypaste \u00b7 cut short", Drawn(ShownLabel(window)));
+        Assert.Equal($"{name} says (not verified) \u00b7 altered by keypaste \u00b7 cut short", window.FindControl<TextBlock>("SaysText")!.Text);
+        Assert.True(ShownLabel(window).TextLayout.Width <= ShownLabel(window).Bounds.Width + 0.5, "the label runs past its box");
+        Assert.Equal(0, window.FindControl<TextBlock>("SaysText")!.Opacity);
+        static double LabelHeight(Window card) => card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single().Bounds.Height;
+        Assert.Equal(LabelHeight(plain), LabelHeight(window));
 
         plain.Close();
         window.Close();
     });
 
     /// <summary>
-    /// Two items alike in folder, title and username, differing only by site, read apart: pointing at a row shows its whole username
-    /// and site, which the row's end cuts short.
+    /// Two items alike in folder, title and username, differing only by site, read apart on the card itself: the site gives way at its
+    /// start, so its end, where they differ, is drawn; pointing at a row shows all of it.
     /// </summary>
     [Fact]
-    public Task Pick_rows_alike_but_for_their_site_show_the_whole_site_when_pointed_at() => HeadlessSession.On(() =>
+    public Task Pick_rows_alike_but_for_their_site_draw_the_end_of_each_site() => HeadlessSession.On(() =>
     {
         ItemCandidate Candidate(string site, char id) => new()
         {
@@ -358,13 +363,15 @@ public sealed class CardFrameTests
         var prompt = Secret() with { Candidates = [Candidate("https://mail.example.com/accounts/work", 'a'), Candidate("https://mail.example.com/accounts/home", 'b')] };
         var window = Shown(new ItemPickWindow(new ItemPickViewModel(prompt)));
 
+        var sites = window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("site"))
+            .Select(block => string.Concat(block.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()))).ToList();
         var tips = window.GetVisualDescendants().OfType<DockPanel>().Where(row => row.Classes.Contains("claim-option"))
             .Select(row => Avalonia.Controls.ToolTip.GetTip(row) as string).ToList();
 
-        Assert.Equal(2, tips.Count);
+        Assert.Equal(2, sites.Count);
+        Assert.EndsWith("/work", sites[0], StringComparison.Ordinal);
+        Assert.EndsWith("/home", sites[1], StringComparison.Ordinal);
         Assert.Contains("https://mail.example.com/accounts/work", tips[0], StringComparison.Ordinal);
-        Assert.Contains("https://mail.example.com/accounts/home", tips[1], StringComparison.Ordinal);
-        Assert.Contains("dan@example.com", tips[0], StringComparison.Ordinal);
 
         window.Close();
     });

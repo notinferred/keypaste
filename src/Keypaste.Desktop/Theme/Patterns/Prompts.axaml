@@ -458,14 +458,15 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpCardReasonPad}" />
   </Style>
-  <!-- The label keeps one line, so nothing an agent sends moves the answers (THREATS T-2); past the card's width it is cut at its start,
-       the agent's name, which the head gives whole, so "(not verified)" and what keypaste altered or cut always show. -->
-  <Style Selector="Border.claim-says > StackPanel > TextBlock.claim-label">
+  <!-- The label keeps one line, so nothing an agent sends moves the answers (THREATS T-2). Where the agent's name and the rest don't
+       fit, the label drops the name, which the head gives, so "(not verified)" and what keypaste altered or cut always show whole. -->
+  <Style Selector="Border.claim-says > StackPanel > ctl|FirstFit.claim-label">
+    <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
+  </Style>
+  <Style Selector="Border.claim-says > StackPanel > ctl|FirstFit.claim-label > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
-    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
   </Style>
   <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
        so words beyond its two lines never pass unseen (THREATS T-2). -->
@@ -696,12 +697,55 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
   </Style>
-  <!-- A clash's row tells its item apart by these words alone, so they take more of the row; an agent's value's origin is a warning. -->
-  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.ends">
-    <Setter Property="DockPanel.Dock" Value="Right" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionEndsMaxWidth}" />
+  <!-- A pick's username and site each keep a share of the row's end: the username cut at its end, the site at its start, so the end of
+       a site, where two logins of one site differ, stays drawn beside the username. -->
+  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.site">
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSiteMaxWidth}" />
   </Style>
-  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.origin">
+  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.user">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionUserMaxWidth}" />
+  </Style>
+  <!-- A clash's rows are two lines: the item's title and folder, then when it changed or who supplied its value, in the warning colour;
+       at the row's end its value masked, then its eye, the only way the value shows (THREATS T-13, T-25, T-79). -->
+  <Style Selector="ListBox.claim-options.two-line > ListBoxItem">
+    <Setter Property="MinHeight" Value="{StaticResource KpCardOptionTwoLineHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpCardOptionTwoLineHeight}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > :is(Control).claim-option-eye">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > ctl|RevealedValue.claim-option-value">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSmallMaxWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > StackPanel.claim-option-lines">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > StackPanel.claim-option-lines > TextBlock.claim-option-text">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Run.claim-option-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-small">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-small.origin">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
 

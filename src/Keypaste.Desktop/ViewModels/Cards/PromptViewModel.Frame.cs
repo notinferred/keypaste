@@ -73,17 +73,6 @@ internal abstract partial class PromptViewModel
             ? $"Always allow stops asking for {agent} and this key until the vault locks."
             : $"Always allow stops asking for {agent} and this key until you remove it in Limits.";
 
-    /// <summary>
-    /// Names as a fact shows them on one line: the first, then how many more, as DESIGN's linked secrets list them; the card's tip and
-    /// Details hold every one.
-    /// </summary>
-    internal static string FirstAndMore(IReadOnlyList<string> names) => names switch
-    {
-        [] => "none",
-        [var one] => one,
-        [var first, ..] => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{first} and {names.Count - 1} more"),
-    };
-
     partial void OnIsExpiredChanged(bool value)
     {
         OnPropertyChanged(nameof(HasAlwaysLine));

@@ -3,8 +3,8 @@ using Keypaste.Core.Approval;
 namespace Keypaste.Desktop.ViewModels.Cards;
 
 /// <summary>
-/// One item a clash card lists, as a row: its title, and at its end where its value ends and when the item changed, or the origin an
-/// agent's value records in place of the change.
+/// One item a clash card lists, as a row: its title and folder, then when the item changed, or who supplied its value; its value masked
+/// at the row's end, shown only by its eye (THREATS.md T-13, T-25, T-79). No part of the value is in the row's words or its name.
 /// </summary>
 internal sealed partial class ClashOptionRow : ObservableObject
 {
@@ -15,19 +15,8 @@ internal sealed partial class ClashOptionRow : ObservableObject
         Place = option.Place;
         Changed = option.Changed;
         Origin = option.Origin;
-        Ends = EndOf(option.Value.Text);
-        Small = string.Join(" \u00b7 ", new[] { Ends.Length > 0 ? "ends " + Ends : string.Empty, HasOrigin ? Origin : Changed }.Where(part => part.Length > 0));
+        Revealed = new PromptValueReveal(option.Value);
     }
-
-    /// <summary>The fewest characters a value has before its card shows where it ends; a shorter one shows none, so no row gives away much of it.</summary>
-    internal const int ShortestShownEnd = 16;
-
-    /// <summary>How many of a value's last characters its row shows, as a card number's last four tell cards apart.</summary>
-    internal const int EndLength = 4;
-
-    /// <summary>A value's last <see cref="EndLength"/> characters after an ellipsis, or nothing for a value shorter than <see cref="ShortestShownEnd"/>.</summary>
-    internal static string EndOf(string value) =>
-        value.Length >= ShortestShownEnd ? string.Concat("\u2026", value.AsSpan(value.Length - EndLength)) : string.Empty;
 
     /// <summary>Its place in the prompt's list, which the answer names.</summary>
     internal int Index { get; }
@@ -44,14 +33,17 @@ internal sealed partial class ClashOptionRow : ObservableObject
 
     internal bool HasChanged => Changed.Length > 0 && !HasOrigin;
 
-    /// <summary>Where its value ends, such as <c>…tter</c>, or nothing.</summary>
-    internal string Ends { get; }
+    /// <summary>The folder after the title, " · Work › Payments", or nothing for an item at the top.</summary>
+    internal string PlaceWords => Place.Length > 0 ? " \u00b7 " + Place : string.Empty;
 
-    /// <summary>The row's quieter words at its end: where the value ends, then when the item changed or who supplied its value.</summary>
-    internal string Small { get; }
+    /// <summary>The row's second line: who supplied its value when an agent did, else when the item changed.</summary>
+    internal string Detail => HasOrigin ? Origin : Changed;
 
-    /// <summary>What a screen reader says for the row: its title and its quieter words.</summary>
-    internal string Spoken => Small.Length > 0 ? $"{Title}, {Small}" : Title;
+    /// <summary>What a screen reader says for the row: its title, its folder and its second line, never its value.</summary>
+    internal string Spoken => string.Join(", ", new[] { Title, Place, Detail }.Where(part => part.Length > 0));
+
+    /// <summary>Its value as Reveal draws it.</summary>
+    internal PromptValueReveal Revealed { get; }
 
     /// <summary>Whether it is the one picked.</summary>
     [ObservableProperty]

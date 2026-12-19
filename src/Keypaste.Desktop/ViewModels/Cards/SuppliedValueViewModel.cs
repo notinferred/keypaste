@@ -92,6 +92,11 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+
+    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
+
+    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
     internal string Scrubbed { get; }

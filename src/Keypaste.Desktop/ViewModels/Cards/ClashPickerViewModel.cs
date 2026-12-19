@@ -71,6 +71,13 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, string.Empty, string.Empty);
 
+
+    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
+
+#pragma warning disable CA1822 // An instance member: a compiled binding reads the card's model, not a type's constants.
+    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(string.Empty, string.Empty);
+#pragma warning restore CA1822
+
     internal string Client => _prompt.Client;
 
     /// <summary>The item picked, read once the person answered.</summary>

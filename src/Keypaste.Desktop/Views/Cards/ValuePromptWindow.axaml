@@ -170,7 +170,10 @@
         <StackPanel Name="Says"  IsVisible="{Binding HasReason}">
 <Border Classes="claim-says">
             <StackPanel>
-              <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+              <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
+                <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
+                <TextBlock Name="SaysUnnamed" Text="{Binding SaysUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+              </ctl:FirstFit>
               <Border Classes="claim-quote">
                 <ScrollViewer>
                   <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />

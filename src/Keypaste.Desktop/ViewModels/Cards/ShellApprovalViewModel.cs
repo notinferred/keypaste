@@ -15,8 +15,7 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
         Stage = prompt.Stage;
         Keys = [.. prompt.KeyEntries.Select(named => new EnvApprovalKey(named.Key, named.Entry))];
         Entries = string.Join(", ", prompt.NamedEntries);
-        KeysShown = FirstAndMore(prompt.Keys);
-        KeysTip = string.Join(", ", prompt.Keys);
+        KeysShown = prompt.Keys.Count == 0 ? "none" : string.Join(", ", prompt.Keys);
         Meta = (prompt.Keys.Count == 1 ? "1 variable" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prompt.Keys.Count} variables"))
             + (prompt.ReleasedFrom is { } vault ? $" from {vault}" : string.Empty) + " \u00b7 loads them into this shell only";
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
@@ -42,11 +41,8 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
     /// <summary>The stage, such as dev.</summary>
     internal string Stage { get; }
 
-    /// <summary>The variables as their fact names them on one line: the first and how many more.</summary>
+    /// <summary>Every variable's name, as its fact lists them, wrapping in the facts' box (THREATS.md T-65).</summary>
     internal string KeysShown { get; }
-
-    /// <summary>Every variable's name, which pointing at the fact shows.</summary>
-    internal string KeysTip { get; }
 
     internal IReadOnlyList<EnvApprovalKey> Keys { get; }
 

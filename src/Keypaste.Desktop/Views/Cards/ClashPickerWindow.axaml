@@ -34,14 +34,21 @@
         <TextBlock Name="FactsText" Classes="claim-meta">
           <Run Text="{Binding Facts}" /><Run Text=" &#x00B7; " /><Run Classes="claim-meta-name" Text="{Binding Project}" />
         </TextBlock>
-        <ListBox Name="OptionRows" Classes="claim-options" ItemsSource="{Binding Options}" SelectedItem="{Binding Picked}"
+        <ListBox Name="OptionRows" Classes="claim-options two-line" ItemsSource="{Binding Options}" SelectedItem="{Binding Picked}"
                  AutomationProperties.Name="Items that hold this variable">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ClashOptionRow">
               <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}">
                 <ctl:KpIcon Classes="claim-option-icon" Icon="braces" />
-                <TextBlock Classes="claim-option-small ends" Classes.origin="{Binding HasOrigin}" Text="{Binding Small}" ToolTip.Tip="{Binding Small}" />
-                <TextBlock Classes="claim-option-text" Text="{Binding Title}" ToolTip.Tip="{Binding Place}" />
+                <ctl:RevealButton Classes="icon ghost sm claim-option-eye" Target="{Binding #OptionValue}" Subject="{Binding Title, StringFormat='the value in {0}'}" />
+                <ctl:RevealedValue x:Name="OptionValue" Classes="claim-option-value" Source="{Binding Revealed}" MaskedLength="7"
+                                   AutomationProperties.Name="{Binding Title, StringFormat='The value in {0}'}" />
+                <StackPanel Classes="claim-option-lines">
+                  <TextBlock Classes="claim-option-text">
+                    <Run Text="{Binding Title, Mode=OneWay}" /><Run Classes="claim-option-place" Text="{Binding PlaceWords, Mode=OneWay}" />
+                  </TextBlock>
+                  <TextBlock Classes="claim-option-small" Classes.origin="{Binding HasOrigin}" Text="{Binding Detail}" />
+                </StackPanel>
               </DockPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -52,7 +59,10 @@
         </Grid>
         <Border Name="Says" Classes="claim-says" IsVisible="{Binding HasReason}">
           <StackPanel>
-            <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" />
+            <ctl:FirstFit Classes="claim-label" Background="Transparent">
+              <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
+              <TextBlock Name="SaysUnnamed" Text="{Binding SaysUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+            </ctl:FirstFit>
             <Border Classes="claim-quote">
               <ScrollViewer>
                 <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />

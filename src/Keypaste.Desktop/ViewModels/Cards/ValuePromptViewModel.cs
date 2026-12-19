@@ -273,6 +273,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
+    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 

@@ -48,8 +48,7 @@
               </Grid>
               <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
                 <TextBlock Classes="fact" Text="Variables" />
-                <TextBlock Grid.Column="1" Name="KeysText" Classes="one-line" Text="{Binding KeysShown}"
-                           ToolTip.Tip="{Binding KeysTip}" AutomationProperties.HelpText="{Binding KeysTip}" />
+                <TextBlock Grid.Column="1" Name="KeysText" Classes="mono" Text="{Binding KeysShown}" />
               </Grid>
               <Grid Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding FileLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Classes="fact" Text="Sets" />

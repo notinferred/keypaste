@@ -34,8 +34,7 @@ internal sealed class RunApprovalViewModel : PromptViewModel
             var several => $"{string.Join(", ", several)} change how programs start.",
         };
         Named = ShortCommand(prompt.Command);
-        VariablesShown = FirstAndMore([.. Variables.Select(variable => variable.Name)]);
-        VariablesTip = string.Join(", ", Variables.Select(variable => variable.Name));
+        VariablesShown = Variables.Count == 0 ? "none" : string.Join(", ", Variables.Select(variable => variable.Name));
         Reason = prompt.Reason;
         Scrubbed = prompt.ReasonWasAltered ? "The reason is not what the agent sent: it was scrubbed." : string.Empty;
         Truncation = prompt.ReasonWasTruncated ? "Cut short: the full text is hashed in the audit log." : string.Empty;
@@ -53,11 +52,8 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     /// <summary>The project the values come from.</summary>
     internal string Project { get; }
 
-    /// <summary>The variables as their fact names them on one line: the first and how many more.</summary>
+    /// <summary>Every variable's name, as its fact lists them, wrapping in the facts' box (THREATS.md T-35).</summary>
     internal string VariablesShown { get; }
-
-    /// <summary>Every variable's name, which pointing at the fact shows.</summary>
-    internal string VariablesTip { get; }
 
     /// <summary>What the requesting client calls itself. Never proof of anything.</summary>
     internal string Client { get; }
@@ -85,6 +81,9 @@ internal sealed class RunApprovalViewModel : PromptViewModel
 
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
+
+    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
+    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
 
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);

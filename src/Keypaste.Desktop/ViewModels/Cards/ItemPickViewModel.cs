@@ -30,7 +30,11 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
         _saysLastsChanged = prompt.SaysLastsChanged;
         _agent = prompt.Label;
         _candidates = prompt.Candidates;
-        Rows = [.. _candidates.Select(candidate => new PickRow(candidate.Group.Length > 0 ? $"{candidate.Group} \u203A {candidate.Title}" : candidate.Title, Details(candidate), prompt.Field, candidate.Protected))];
+        Rows = [.. _candidates.Select(candidate => new PickRow(candidate.Group.Length > 0 ? $"{candidate.Group} \u203A {candidate.Title}" : candidate.Title, Details(candidate), prompt.Field, candidate.Protected)
+        {
+            Username = candidate.Username,
+            Site = candidate.Url,
+        })];
 
         Client = prompt.Client;
         Label = prompt.Label ?? "none configured";
@@ -112,6 +116,9 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
+
+    /// <summary>The label without the agent's name, when the whole label doesn't fit.</summary>
+    internal string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
 
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
