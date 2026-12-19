@@ -10,6 +10,7 @@
 
   <Panel>
     <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
+                      PlainTile="True"
                       Sections="{x:Static vm:SettingsSectionChoice.All}"
                       Section="{x:Static vm:SettingsSectionChoice.About}"
                       Heading="{x:Static res:Strings.Diagnostics}"

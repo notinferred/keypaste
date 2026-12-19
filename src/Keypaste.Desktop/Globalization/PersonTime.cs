@@ -46,13 +46,9 @@ internal static class PersonTime
     internal static string MonthDay(DateTimeOffset at) =>
         Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "MM-dd");
 
-    /// <summary>A day in words, with the year only where it is not this one or the culture always writes it.</summary>
-    internal static string Day(DateTime day, DateTime today)
-    {
-        var withNoCulture = day.Year == today.Year ? "dddd, MMMM d" : "MMMM d, yyyy";
-
-        return Read(day, "D", Culture.Name.Length == 0 ? withNoCulture : "yyyy-MM-dd");
-    }
+    /// <summary>The day and the month abbreviated in the culture's own order, "8 Dec" or "Dec 8"; with no culture to follow, "8 Dec", as the design writes a day.</summary>
+    internal static string DayMonth(DateTime day) =>
+        Read(day, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "d MMM");
 
     private static string Read(DateTime at, string culturePattern, string isoPattern)
     {

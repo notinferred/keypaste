@@ -15,9 +15,13 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Agents;
+using Keypaste.Desktop.Views.Security;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;

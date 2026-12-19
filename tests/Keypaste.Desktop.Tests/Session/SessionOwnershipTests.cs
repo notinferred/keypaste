@@ -10,6 +10,7 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 

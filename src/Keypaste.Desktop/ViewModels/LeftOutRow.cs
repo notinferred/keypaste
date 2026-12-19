@@ -1,5 +1,6 @@
 using Keypaste.Core.Recommendations;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels;
 

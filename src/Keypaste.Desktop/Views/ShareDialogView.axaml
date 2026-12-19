@@ -2,11 +2,12 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:settings="using:Keypaste.Desktop.Views.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.ShareDialogView"
-             x:DataType="vm:SharingViewModel">
+             x:DataType="securityvm:SharingViewModel">
 
   <UserControl.Styles>
     <Style Selector="ListBox.choice">
@@ -226,7 +227,7 @@
               <CheckBox x:Name="ShareWholeItem" MinHeight="{DynamicResource KpRadioRowHeight}" IsChecked="{Binding IsWholeItem}" Content="{x:Static res:Strings.WholeItem}" />
               <ItemsControl x:Name="ShareFields" ItemsSource="{Binding FieldChoices}" Margin="20,0,0,0">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ShareFieldChoice">
+                  <DataTemplate x:DataType="securityvm:ShareFieldChoice">
                     <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -246,7 +247,7 @@
                              SelectedItem="{Binding Ttl}">
                       <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.TtlInWords}}" />
+                          <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
                         </DataTemplate>
                       </ListBox.ItemTemplate>
                     </ListBox>

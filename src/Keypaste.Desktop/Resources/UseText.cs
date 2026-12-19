@@ -72,6 +72,9 @@ internal static class UseText
     /// <summary>What keypaste's window choosing a login says happened: <c>github.com changed a password. Pick the login it belongs to…</c>.</summary>
     internal static string SiteChangedAPassword(string site) => string.Format(CultureInfo.CurrentCulture, Strings.SiteChangedAPasswordValue, site);
 
+    /// <summary>A value an agent asks for, by its field and the item it is in: <c>VERCEL_TOKEN from .env.release</c>.</summary>
+    internal static string FieldFrom(string field, string item) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromValue, field, item);
+
     /// <summary>Who wants what, as Agents' waiting row says it.</summary>
     internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
 
@@ -80,6 +83,12 @@ internal static class UseText
 
     /// <summary>Where a tool's configuration file is, under the entry to paste into it.</summary>
     internal static string GoesIn(string path) => string.Format(CultureInfo.CurrentCulture, Strings.GoesInValue, path);
+
+    /// <summary>The line under a connected tool's name, naming the file keypaste's entry is in.</summary>
+    internal static string ConnectedThrough(string path) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectedThroughValue, path);
+
+    /// <summary>Where AI tools were found, as the sidebar names this computer: this Mac, or this PC.</summary>
+    public static string FoundHere => OperatingSystem.IsMacOS() ? Strings.FoundOnThisMac : Strings.FoundOnThisPc;
 
     /// <summary>An agent's When it asks row, naming the agent.</summary>
     internal static string WhenAsks(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhenValueAsks, agent);

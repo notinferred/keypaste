@@ -277,7 +277,6 @@
   <data name="ProjectName" xml:space="preserve"><value>Project name</value></data>
   <data name="ProjectTagsDropped" xml:space="preserve"><value>Project tags another app dropped</value></data>
   <data name="QuitKeypaste" xml:space="preserve"><value>Quit keypaste</value></data>
-  <data name="ReadTheLogAgain" xml:space="preserve"><value>Read the log again</value></data>
   <data name="RecentVaults" xml:space="preserve"><value>Recent vaults</value></data>
   <data name="Recipient" xml:space="preserve"><value>Recipient</value></data>
   <data name="Redo" xml:space="preserve"><value>Redo</value></data>
@@ -607,7 +606,7 @@
   <data name="VariesByType" xml:space="preserve"><value>Varies by type</value></data>
   <data name="UseTheDefault" xml:space="preserve"><value>Use the default</value></data>
   <data name="UseTheDefaults" xml:space="preserve"><value>Use the defaults</value></data>
-  <data name="PerTypeEllipsis" xml:space="preserve"><value>Per type…</value></data>
+  <data name="PerType" xml:space="preserve"><value>Per type</value></data>
   <data name="SetItUpByHand" xml:space="preserve"><value>Set it up by hand</value></data>
   <data name="Ask" xml:space="preserve"><value>Ask</value></data>
   <data name="Allow" xml:space="preserve"><value>Allow</value></data>
@@ -618,7 +617,9 @@
   <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about every value and no agent runs commands.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
-  <data name="FoundOnThisComputer" xml:space="preserve"><value>Found on this computer</value></data>
+  <data name="FoundOnThisMac" xml:space="preserve"><value>Found on this Mac</value></data>
+  <data name="FoundOnThisPc" xml:space="preserve"><value>Found on this PC</value></data>
+  <data name="ConnectedThroughValue" xml:space="preserve"><value>Connected through {0}</value></data>
   <data name="AddItForMe" xml:space="preserve"><value>Add it for me</value></data>
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
@@ -633,11 +634,12 @@
   <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>
   <data name="GiveItAName" xml:space="preserve"><value>Give it a name…</value></data>
   <data name="WantsValue" xml:space="preserve"><value>{0} wants {1}</value></data>
+  <data name="ValueFromValue" xml:space="preserve"><value>{0} from {1}</value></data>
   <data name="ShowPrompt" xml:space="preserve"><value>Show prompt</value></data>
   <data name="DefaultFollowsEveryAgent" xml:space="preserve"><value>Default follows Every agent.</value></data>
   <data name="ChangeForEveryAgent" xml:space="preserve"><value>Change for every agent</value></data>
   <data name="EveryAgent" xml:space="preserve"><value>Every agent</value></data>
-  <data name="EveryAgentFollowsTheseRules" xml:space="preserve"><value>Every agent follows these rules on this computer until you add an exception on its page.</value></data>
+  <data name="EveryAgentFollowsTheseRules" xml:space="preserve"><value>The rules for agents with none of their own.</value></data>
   <data name="Commands" xml:space="preserve"><value>Commands</value></data>
   <data name="LetAgentsRunCommands" xml:space="preserve"><value>Let agents run commands</value></data>
   <data name="EachRunIsStillAskedAnAgentsPageCanChangeIt" xml:space="preserve"><value>Each run is still asked. An agent's page can turn run on or off for it alone.</value></data>
@@ -1342,7 +1344,7 @@
   <data name="SetUp" xml:space="preserve"><value>Set up</value></data>
   <data name="NotSetUp" xml:space="preserve"><value>Not set up</value></data>
   <data name="CantTell" xml:space="preserve"><value>Can't tell</value></data>
-  <data name="SaidByTheAgentNotVerified" xml:space="preserve"><value>Said by the agent, not verified</value></data>
+  <data name="SaidByTheAgentNotVerified" xml:space="preserve"><value>said by the agent, not verified</value></data>
   <data name="LimitsForValue" xml:space="preserve"><value>Limits for {0}</value></data>
   <data name="RecentUse" xml:space="preserve"><value>Recent use</value></data>
   <data name="LastAskedValue" xml:space="preserve"><value>Last asked {0}</value></data>
@@ -1398,6 +1400,11 @@
   <data name="OneSavedRule" xml:space="preserve"><value>+ 1 saved rule ·</value></data>
   <data name="Review" xml:space="preserve"><value>Review</value></data>
   <data name="End" xml:space="preserve"><value>End</value></data>
+  <data name="AccessRightNow" xml:space="preserve"><value>Access right now</value></data>
+  <data name="UntilLock" xml:space="preserve"><value>until lock</value></data>
+  <data name="UsedLower" xml:space="preserve"><value>used</value></data>
+  <data name="AllowedNotUsedYet" xml:space="preserve"><value>allowed, not used yet</value></data>
+  <data name="EndValuesAccess" xml:space="preserve"><value>End {0}'s access until lock</value></data>
   <data name="AgentAccessStrip" xml:space="preserve"><value>Who has access</value></data>
   <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>

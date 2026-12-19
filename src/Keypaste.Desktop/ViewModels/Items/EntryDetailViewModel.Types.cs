@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 

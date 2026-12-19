@@ -1,0 +1,82 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.Security.SharingView"
+             x:DataType="securityvm:SharingViewModel">
+
+      <!-- The links this vault made: what, to whom and on what terms, and whether each still opens. -->
+      <StackPanel Classes="sections">
+
+        <ctl:EmptyState Text="{x:Static res:Strings.NoLinksYet}" ToolTip.Tip="{x:Static res:Strings.ChooseShareInAnItemsMenuToMakeOne}"
+                        IsVisible="{Binding IsEmpty}" />
+
+        <ctl:SkeletonRows Name="LinksLoading" Rows="4" IsVisible="{Binding IsLoading}" />
+
+        <StackPanel Classes="section" IsVisible="{Binding HasRows}">
+          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+            <TextBlock Name="CheckedText" Classes="caption table-inset" VerticalAlignment="Center" Text="{Binding CheckedText}"
+                       ToolTip.Tip="{x:Static res:Strings.LinksYouMadeFromAnItemsMenuXfaa446}" />
+            <Button Grid.Column="1"
+                    x:Name="CheckStatus"
+                    Classes="sm"
+                    Classes.busy="{Binding RefreshCommand.IsRunning}"
+                    ToolTip.Tip="{x:Static res:Strings.AskTheShareServerHowManyViewsXbaa6a2}"
+                    Command="{Binding RefreshCommand}"
+                    AutomationProperties.Name="{x:Static res:Strings.CheckStatus}">
+              <StackPanel Classes="icon-label">
+                <ctl:KpIcon Classes="small" Icon="refresh-cw" Classes.spinning="{Binding RefreshCommand.IsRunning}" />
+                <TextBlock Text="{x:Static res:Strings.CheckStatus}" IsVisible="{Binding !RefreshCommand.IsRunning}" />
+                <TextBlock Text="{x:Static res:Strings.CheckingStatus}" IsVisible="{Binding RefreshCommand.IsRunning}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <Border x:Name="Shares" Classes="group boxed" ClipToBounds="True">
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="securityvm:SharingRow">
+                  <Border Classes="share-row">
+                    <Panel VerticalAlignment="Center">
+                      <Grid Classes="share-cells confirming" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}">
+                        <TextBlock Name="RevokeQuestion" Text="{Binding ConfirmText}" Classes="form-text" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" VerticalAlignment="Center"
+                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}" />
+                        <Button Grid.Column="2" Name="ConfirmRevoke" Classes="danger sm" Content="{x:Static res:Strings.RevokeLink}" AutomationProperties.Name="{Binding What, StringFormat={x:Static res:Strings.RevokeValue}}" VerticalAlignment="Center"
+                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).ConfirmRevokeCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                      <Grid Classes="share-cells" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !IsConfirming}">
+                        <StackPanel Classes="share-lines">
+                          <TextBlock Classes="mono size-13" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
+                          <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                          <TextBlock Name="ShareReceipt" Classes="caption" Text="{Binding Receipt}" TextWrapping="Wrap"
+                                     IsVisible="{Binding Receipt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Classes="status-line" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                          <Border Classes="dot" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" />
+                          <TextBlock Classes="status label" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Name="RevokeRow"
+                                Classes="sm row-action"
+                                Classes.ghost="{Binding !Opens}"
+                                Classes.danger="{Binding Opens}"
+                                VerticalAlignment="Center"
+                                Content="{Binding RevokeLabel}"
+                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).RevokeRowCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <TextBlock x:Name="LinksNotShownAgain" Classes="caption table-inset" TextWrapping="Wrap" Text="{x:Static res:Strings.LinksCantBeShownAgain}" />
+        </StackPanel>
+      </StackPanel>
+</UserControl>

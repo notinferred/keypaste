@@ -1,0 +1,46 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.LooseningFormView"
+             x:DataType="agentsvm:LooseningForm">
+
+  <!-- DESIGN's Confirmation form for a change that gives agents more: the action asked, one warn-boxed statement of exactly what it
+       allows, what it covers, then Cancel, the default, and a button named for the action. -->
+  <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
+    <TextBlock Name="LooseningTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Title}" />
+    <Border Classes="statement warn">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="form-text"
+                   ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
+      </Grid>
+    </Border>
+    <Border Classes="boxed" IsVisible="{Binding HasFacts}">
+      <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <ctl:GroupedRows />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="agentsvm:LooseningFact">
+            <ctl:FieldRow Label="{Binding Name}">
+              <TextBlock Classes="cell" Text="{Binding Value}" />
+            </ctl:FieldRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+      <TextBlock Text="{Binding Caption}" />
+      <StackPanel Grid.Column="1">
+        <Button Name="CancelLoosening" Content="{x:Static res:Strings.Cancel}" Command="{Binding Cancel}" />
+        <Button Name="ConfirmLoosening" Classes="primary" Content="{Binding Action}" Command="{Binding Confirm}" />
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+
+</UserControl>

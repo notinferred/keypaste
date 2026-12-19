@@ -577,4 +577,75 @@
   <Thickness x:Key="KpSavedSearchAddMargin">0,2,0,0</Thickness>
   <!-- A rule's chevron 4 in from its cell's end. -->
   <Thickness x:Key="KpSavedSearchChevronMargin">0,0,4,0</Thickness>
+  <!-- Places with a list of their own, Security and Agents (Theme/Patterns/Places.axaml): a list's section heading 16 over and 6 under its
+       words; a place's header 30 down, 36 in and 18 over its first table, its tile 14 from its name; a page 36 in, its notices 20 down;
+       a row's state, its second name and its mark after the name; a note's icon and words 9 apart; the quiet menu's words and chevron 4
+       apart; a status dot 7 before its words; a value's small note 6 after it; a table's label 12 from its link. -->
+  <Thickness x:Key="KpListSectionPad">12,16,12,6</Thickness>
+  <x:Double x:Key="KpHairlineWidth">1</x:Double>
+  <Thickness x:Key="KpListEmptyMargin">0,0,0,60</Thickness>
+  <Thickness x:Key="KpListRuleMargin">0,14,0,8</Thickness>
+  <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
+  <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
+  <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>
+  <Thickness x:Key="KpTerminalLinesPad">14,10</Thickness>
+  <Thickness x:Key="KpChoiceIndent">24,0,0,0</Thickness>
+  <!-- An agent's Access right now: 14 in and 12 down, each item 8 under the one before; Recent use's rows 9 apart, their parts 10. -->
+  <Thickness x:Key="KpAccessNowPad">14,12</Thickness>
+  <Thickness x:Key="KpAccessRowMargin">0,8,0,0</Thickness>
+  <x:Double x:Key="KpRecentRowsGap">9</x:Double>
+  <x:Double x:Key="KpRecentRowGap">10</x:Double>
+  <!-- Every agent's more specific rules, each 40 high and 14 in; an answer kept for an agent, 16 in and 8 down. -->
+  <Thickness x:Key="KpRuleRowMargin">14,0</Thickness>
+  <x:Double x:Key="KpRuleRowHeight">40</x:Double>
+  <Thickness x:Key="KpRememberedPad">16,8</Thickness>
+  <!-- Findings: kinds of finding 20 apart, the page 12 down under another vault's; an item's monogram 30 square; a finding's keys 32 in;
+       a stage's menu at least 200 wide, the vault's at least 140. -->
+  <Thickness x:Key="KpFindingsUnderMargin">0,12,0,0</Thickness>
+  <x:Double x:Key="KpFindingGroupsGap">20</x:Double>
+  <x:Double x:Key="KpFindingMonogramSize">30</x:Double>
+  <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
+  <x:Double x:Key="KpFindingStageWidth">200</x:Double>
+  <x:Double x:Key="KpFindingVaultWidth">140</x:Double>
+  <!-- Shared links: a link's row 52 high at least, 14 in and 8 down, its lines 2 apart; a line beside a table 14 in. -->
+  <Thickness x:Key="KpShareRowPad">14,8</Thickness>
+  <x:Double x:Key="KpShareRowHeight">52</x:Double>
+  <x:Double x:Key="KpShareLinesGap">2</x:Double>
+  <Thickness x:Key="KpTableInset">14,0,0,0</Thickness>
+  <!-- The activity log (A40): its page 36 from the pane's sides, 12 of them inside its scroller so an edited row's tint has room; the status 8 from its icon, 18 over the verdict or the menus; the menus 6
+       apart, 10 over the rows, their words at most 220; a row 34 high under a hairline, its time 118 wide and its actor 136, 8 apart,
+       an edited row's tint 12 past its ends; a chosen row's detail 8 under it and 12 over the next. -->
+  <Thickness x:Key="KpLogPagePad">12,0,36,24</Thickness>
+  <x:Double x:Key="KpLogStatusGap">8</x:Double>
+  <Thickness x:Key="KpLogStatusMargin">0,0,0,18</Thickness>
+  <Thickness x:Key="KpLogVerdictMargin">0,0,0,14</Thickness>
+  <x:Double x:Key="KpLogFiltersGap">6</x:Double>
+  <Thickness x:Key="KpLogFiltersMargin">0,0,0,10</Thickness>
+  <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
+  <x:Double x:Key="KpLogRowHeight">34</x:Double>
+  <Thickness x:Key="KpHairlineBottom">0,0,0,1</Thickness>
+  <x:Double x:Key="KpLogTimeWidth">118</x:Double>
+  <x:Double x:Key="KpLogActorWidth">136</x:Double>
+  <x:Double x:Key="KpLogCellGap">8</x:Double>
+  <Thickness x:Key="KpLogEditedMargin">-12,0</Thickness>
+  <Thickness x:Key="KpLogEditedPad">12,0</Thickness>
+  <Thickness x:Key="KpLogDetailPad">0,8,0,12</Thickness>
+  <x:Double x:Key="KpTagIconGap">4</x:Double>
+  <x:Double x:Key="KpLogDetailGap">4</x:Double>
+  <Thickness x:Key="KpLogEmptyMargin">0,56,0,0</Thickness>
+  <Thickness x:Key="KpPlaceHeaderPad">36,30,36,18</Thickness>
+  <x:Double x:Key="KpPlaceHeaderGap">14</x:Double>
+  <Thickness x:Key="KpPlacePagePad">36,0,36,24</Thickness>
+  <Thickness x:Key="KpPlaceFixedPagePad">24,0,0,0</Thickness>
+  <x:Double x:Key="KpPlaceLabelWidth">206</x:Double>
+  <Thickness x:Key="KpPlaceNoticesPad">36,20,36,0</Thickness>
+  <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
+  <Thickness x:Key="KpRowStateMargin">8,0,0,0</Thickness>
+  <Thickness x:Key="KpRowNamedMargin">6,0,0,0</Thickness>
+  <Thickness x:Key="KpRowMarkMargin">10,0,0,0</Thickness>
+  <x:Double x:Key="KpNoteRowGap">9</x:Double>
+  <x:Double x:Key="KpQuietMenuGap">4</x:Double>
+  <x:Double x:Key="KpStatusDotGap">7</x:Double>
+  <x:Double x:Key="KpCellNoteGap">6</x:Double>
+  <x:Double x:Key="KpSectionHeadGap">12</x:Double>
 </ResourceDictionary>

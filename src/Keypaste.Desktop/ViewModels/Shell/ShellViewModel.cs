@@ -16,8 +16,10 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
@@ -460,6 +462,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The open vault's file name. The full path is a tooltip, never a heading.</summary>
     internal string VaultName => FileNameOf(ShownSession);
+
+    /// <summary>The open vault's name as the sidebar heads it, its file's name without the extension, as Security's activity log names it.</summary>
+    internal string VaultTitle => Path.GetFileNameWithoutExtension(VaultName);
 
     /// <summary>The open vault's full path, for the tooltip.</summary>
     internal string VaultPath => ShownSession.VaultPath ?? string.Empty;

@@ -1,0 +1,359 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>
+/// The drawn states of Agents: the seeder puts each AI tool the list draws on a computer of the state's own, in the state its row
+/// names (in session, recently seen, set up, not set up or unreadable), opens the row or Every agent the list marks, and the sheet the
+/// drawing has open over it.
+/// </summary>
+internal static partial class ScreenDrawing
+{
+    // What Agents' drawings show beyond their samples, which the seeder can't give yet.
+    private static readonly Dictionary<string, string> _beyondAgentsSample = new(StringComparer.Ordinal)
+    {
+        ["A50-agent-pane--looking"] = "the look for AI tools in progress isn't in the sample",
+        ["A50-agent-pane--rules-unreadable"] = "the unreadable rules file isn't in the sample",
+        ["A50-agent-pane--unavailable"] = "agents being unable to reach the vault isn't in the sample",
+        ["A50-agent-pane--per-type"] = "Per type's open rows come from pressing it, which the sample doesn't record",
+        ["A51-connect-tool-states--connecting"] = "the connection under way isn't in the sample",
+        ["A51-connect-tool-states--reaches"] = "the connection check's result comes from Check, which the sample doesn't record",
+        ["A51-connect-tool-states--unreachable"] = "the connection check's result comes from Check, which the sample doesn't record",
+        ["A51-connect-tool-states--by-hand"] = "Set it up by hand's open entry comes from pressing it, which the sample doesn't record",
+        ["A52-agent-vaults--wider-command"] = "the wider command comes from choosing All vaults, which the sample doesn't record",
+    };
+
+    // An agent row's state, in the list's words for it.
+    private const string _inSession = "In session";
+
+    private const string _recentlySeen = "Recently seen";
+
+    private const string _notSetUp = "Not set up";
+
+    private const string _cantTell = "Can’t tell";
+
+    /// <summary>Whether a state's list is Agents'.</summary>
+    private static bool IsAgents(DrawnSample? sample) => SelectedPlace(sample) == Keypaste.Desktop.Resources.Strings.Agents;
+
+    // The place the sidebar marks, by its words.
+    private static string? SelectedPlace(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected)?.Place;
+
+    /// <summary>Why the seeder can't show an Agents state from its sample, or null when it can.</summary>
+    private static string? AgentsUnseeded(string id, DrawnSample sample)
+    {
+        if (_beyondAgentsSample.TryGetValue(id, out var beyond))
+        {
+            return beyond;
+        }
+
+        if (sample.Menus is { Count: > 0 })
+        {
+            return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        return sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).FirstOrDefault(row => Tool(row.Name) is null) is { } unknown
+            ? $"its row {unknown.Name} names no AI tool keypaste knows"
+            : null;
+    }
+
+    // An AI tool keypaste knows, by the name the list draws.
+    private static McpClient? Tool(string name) => McpClientCatalog.All.FirstOrDefault(client => client.DisplayName == name);
+
+    private static void DrawAgentsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+        // The pages write the home folder as ~, read from HOME, so a tool's ~/.claude.json is this computer's own.
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
+        var tools = new FakeTools(Path.Combine(directory, "computer"));
+        Environment.SetEnvironmentVariable("HOME", tools.Home);
+
+        try
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(tools.Home, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
+            FillFromSample(path, sample);
+
+            var clock = new ManualClock(_sampleNow);
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+            var person = new AllowsOneUntilLock();
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => person);
+#pragma warning restore CA2000
+            var session = authority.Session;
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            string first;
+
+            using (var read = session.Read())
+            {
+                var entries = read.Vault!.ReadEntries();
+                first = entries[0].Title;
+                // An item with a password other than the one waiting requests ask for, which the person allows until the vault locks.
+                person.Allowed = entries.First(entry => entry.Title != first && !string.IsNullOrEmpty(entry.Password)).Title;
+            }
+
+            var rows = sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).ToList() ?? [];
+
+            foreach (var row in rows)
+            {
+                Install(tools, Tool(row.Name)!, row.Sub);
+            }
+
+            // A tool recently seen asked an hour ago; one in session holds its connection while the state is drawn.
+            foreach (var row in rows.Where(row => row.Sub == _recentlySeen))
+            {
+                Seen(directory, session, Tool(row.Name)!, clock.GetUtcNow().AddHours(-1));
+            }
+
+            using var held = new CancellationTokenSource();
+            var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+
+            // The folder an agent in session says it runs in, as its Running in row draws it before the words that say it's the agent's.
+            var folder = sample.Table(Keypaste.Desktop.Resources.Strings.RunningIn)?.Replace(Keypaste.Desktop.Resources.Strings.SaidByTheAgentNotVerified, string.Empty, StringComparison.Ordinal);
+
+            foreach (var row in rows.Where(row => row.Sub == _inSession))
+            {
+                Attach(serving, path, Tool(row.Name)!, folder, held.Token);
+            }
+
+            // "Claude Code has access until lock": the person allowed it an item until the vault locks, and it used it.
+            if (sample.Strip?.Split(" has access until lock") is [var holder, ""] && Tool(holder) is { } holding)
+            {
+                AllowUntilLock(serving, path, holding, person.Allowed);
+            }
+
+            // The vault a registration naming none reaches: the one keypaste chose, the vault in view.
+            Keypaste.Core.Settings.ChosenVault.Choose(directory, path, onlyIfNone: false);
+
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post)
+            {
+                Tools = () => tools.Connector(),
+            };
+            // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents)?.Count) ?? 0, [], first, rows.Where(row => row.Sub == _inSession).Select(row => Tool(row.Name)!.Id).FirstOrDefault());
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var window = new MainWindow { Width = width, Height = _height };
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            window.Show();
+
+            if (scaling != 1)
+            {
+                window.SetRenderScaling(scaling);
+            }
+
+            shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+            var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
+            Settle(agents.Looking);
+            agents.Refresh();
+            WindowInput.Drain();
+            ShowAgent(agents, sample);
+            ShowStrip(shell, sample);
+            WindowInput.Drain();
+
+            Save(window, output, id);
+            check?.Invoke(window, id);
+            window.Close();
+            held.Cancel();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // A tool's request for an item, which the person allows until the vault locks.
+    private static void AllowUntilLock(AuthorityStatus.Serving serving, string vault, McpClient tool, string entry)
+    {
+        var reply = Task.Run(async () =>
+        {
+            await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
+            Assert.NotNull(client);
+            Assert.True((await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(tool.Id, "1", tool.Id) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
+            return await client.RequestAsync(
+                new CredentialRequest
+                {
+                    Entry = entry,
+                    Field = "password",
+                    Reason = "run the newsletter migration",
+                    Exposure = ["**"],
+                    ClientName = tool.Id,
+                    ClientLabel = tool.Id,
+                    Vault = vault,
+                    Session = serving.Session,
+                },
+                CancellationToken.None).ConfigureAwait(false);
+        });
+
+        while (!reply.IsCompleted)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(10);
+        }
+
+        Assert.True(reply.Result?.Value is not null, $"{tool.DisplayName} was not allowed {entry}: {reply.Result?.Reason}");
+    }
+
+    /// <summary>The person, who allows one item until the vault locks and answers nothing else while a state is drawn.</summary>
+    private sealed class AllowsOneUntilLock : IApprovalChannel
+    {
+        /// <summary>The item allowed.</summary>
+        internal string Allowed { get; set; } = string.Empty;
+
+        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        {
+            if (prompt.Entry == Allowed && prompt.OffersAlways)
+            {
+                return ApprovalAnswer.AlwaysAllowed;
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return ApprovalAnswer.Denied;
+        }
+    }
+
+    /// <summary>Puts a tool on the computer: found and connected, found only, or with a settings file keypaste can't read.</summary>
+    private static void Install(FakeTools tools, McpClient tool, string? state)
+    {
+        var connected = state is not (_notSetUp or _cantTell);
+
+        // A connected tool's entry names it by its label, as Connect writes it, so its requests and its registration are one row.
+        string[] entry = ["mcp", "--client-label", tool.Id];
+
+        switch (tool.Id)
+        {
+            case McpClient.ClaudeCodeId:
+                tools.ClaudeCode(connected, entry);
+                break;
+            case "gemini-cli" when state == _cantTell:
+                tools.GeminiUnreadable();
+                break;
+            case "cursor":
+                tools.Cursor(connected, entry);
+                break;
+            default:
+                tools.Plant(tool.Executable ?? tool.Id);
+                break;
+        }
+    }
+
+    // A tool's last request, granted that long ago, as the log a recently seen tool leaves.
+    private static void Seen(string home, AppVaultSession session, McpClient tool, DateTimeOffset at)
+    {
+        Assert.True(Keypaste.Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(at), out var log, out var error), error);
+
+        using (log)
+        {
+            Assert.True(log.TryAppend(
+                new Keypaste.Core.Audit.AuditRecord
+                {
+                    Tool = "list_entry_names",
+                    Client = new Keypaste.Core.Audit.AuditClient(tool.Id, null, tool.Id),
+                    Decision = Keypaste.Core.Audit.AuditDecision.Granted,
+                    Method = Keypaste.Core.Audit.AuditMethod.Automatic,
+                    Reason = "names only",
+                    Exposure = ["**"],
+                    Vault = session.Identity!.Key,
+                },
+                out var failure), failure);
+        }
+    }
+
+    // A tool's bridge attached to the vault's session, in the folder it names, held until the state is drawn.
+    private static void Attach(AuthorityStatus.Serving serving, string vault, McpClient tool, string? folder, CancellationToken held)
+    {
+        var client = Task.Run(async () =>
+        {
+            var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), held).ConfigureAwait(false);
+            Assert.NotNull(connected);
+            Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(tool.Id, "1", tool.Id) { Folder = folder } }, held).ConfigureAwait(false))!.Attached);
+            return connected;
+        }).GetAwaiter().GetResult();
+        held.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
+    }
+
+    /// <summary>Opens the row the list marks, or Every agent, and the sheet the drawing has open over it.</summary>
+    private static void ShowAgent(AgentActivityViewModel agents, DrawnSample sample)
+    {
+        var chosen = sample.List?.Rows?.FirstOrDefault(row => row.Selected);
+
+        if (chosen?.Name == Keypaste.Desktop.Resources.Strings.EveryAgent)
+        {
+            agents.OpenEveryAgentCommand.Execute(null);
+        }
+        else if (chosen is not null)
+        {
+            agents.Open(agents.Rows.Single(row => row.Title == chosen.Name));
+        }
+
+        WindowInput.Drain();
+
+        if (sample.Sheet?.Title is not { } title)
+        {
+            return;
+        }
+
+        var row = agents.Selected;
+
+        if (title == Keypaste.Desktop.Resources.Strings.ConnectAnAITool)
+        {
+            agents.StartConnectCommand.Execute(null);
+        }
+        else if (row is not null && title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(row.Title))
+        {
+            agents.ChangeReachCommand.Execute(row);
+            Settle(agents.Opening);
+        }
+        else if (row is not null)
+        {
+            agents.ConnectCommand.Execute(row);
+            Settle(agents.Opening);
+        }
+
+        WindowInput.Drain();
+    }
+
+    // Waits for work the window's thread finishes, running that thread meanwhile.
+    private static void Settle(Task work)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+
+        while (!work.IsCompleted && DateTime.UtcNow < until)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(10);
+        }
+
+        Assert.True(work.IsCompletedSuccessfully, work.Exception?.InnerException?.Message ?? "the work never finished");
+    }
+
+    // The access strip's sentence, as the drawing words it.
+    private static void ShowStrip(ShellViewModel shell, DrawnSample sample)
+    {
+        if (sample.Strip is { } sentence)
+        {
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
+        }
+    }
+}

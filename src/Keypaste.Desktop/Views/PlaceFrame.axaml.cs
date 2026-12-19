@@ -39,6 +39,12 @@ internal sealed partial class PlaceFrame : UserControl
     internal static readonly StyledProperty<bool> HeadingIsMachineNameProperty =
         AvaloniaProperty.Register<PlaceFrame, bool>(nameof(HeadingIsMachineName));
 
+    internal static readonly StyledProperty<bool> PlainTileProperty =
+        AvaloniaProperty.Register<PlaceFrame, bool>(nameof(PlainTile));
+
+    internal static readonly StyledProperty<bool> WarnTileProperty =
+        AvaloniaProperty.Register<PlaceFrame, bool>(nameof(WarnTile));
+
     internal static readonly StyledProperty<string?> SubheadingProperty =
         AvaloniaProperty.Register<PlaceFrame, string?>(nameof(Subheading));
 
@@ -166,6 +172,20 @@ internal sealed partial class PlaceFrame : UserControl
     {
         get => GetValue(HeadingProperty);
         set => SetValue(HeadingProperty, value);
+    }
+
+    /// <summary>Whether the header's tile is the neutral one, the control fill with its icon muted, as Settings' drawings draw it.</summary>
+    internal bool PlainTile
+    {
+        get => GetValue(PlainTileProperty);
+        set => SetValue(PlainTileProperty, value);
+    }
+
+    /// <summary>Whether the header's tile is the warning one, as a finding's drawing draws it.</summary>
+    internal bool WarnTile
+    {
+        get => GetValue(WarnTileProperty);
+        set => SetValue(WarnTileProperty, value);
     }
 
     /// <summary>Whether the heading is a machine name, drawn in the monospace.</summary>

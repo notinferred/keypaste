@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels;
 

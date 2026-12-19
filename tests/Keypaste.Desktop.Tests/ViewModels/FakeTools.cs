@@ -1,7 +1,7 @@
 using System.Text;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Processes;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.Tests.ViewModels;
 
@@ -46,24 +46,14 @@ internal sealed class FakeTools
     internal FakeTools ClaudeCode(bool connected, params string[] arguments)
     {
         Plant("claude");
-        Seed(".claude.json", !connected ? _empty : arguments.Length == 0 ? Holding : new System.Text.Json.Nodes.JsonObject
-        {
-            ["mcpServers"] = new System.Text.Json.Nodes.JsonObject
-            {
-                ["keypaste"] = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["command"] = "k",
-                    ["args"] = new System.Text.Json.Nodes.JsonArray([.. arguments.Select(argument => (System.Text.Json.Nodes.JsonNode?)argument)]),
-                },
-            },
-        }.ToJsonString());
+        Seed(".claude.json", !connected ? _empty : arguments.Length == 0 ? Holding : Entry(arguments));
         return this;
     }
 
-    /// <summary>Cursor's folder, its file holding keypaste or not.</summary>
-    internal FakeTools Cursor(bool connected)
+    /// <summary>Cursor's folder, its file holding keypaste or not, started with <paramref name="arguments"/> when any are given.</summary>
+    internal FakeTools Cursor(bool connected, params string[] arguments)
     {
-        Seed(Path.Combine(".cursor", "mcp.json"), connected ? Holding : _empty);
+        Seed(Path.Combine(".cursor", "mcp.json"), !connected ? _empty : arguments.Length == 0 ? Holding : Entry(arguments));
         return this;
     }
 
@@ -95,6 +85,19 @@ internal sealed class FakeTools
         ApproverOverride: null,
         () => new McpBridgeTargetResult(new McpBridgeTarget(new McpServerCommand(Path.Combine(Bin, "keypaste"), [McpServerLocator.BridgeArgument]), Link: null, Note: null), Error: null),
         check ?? (_ => null));
+
+    // A configuration holding keypaste's entry, started with these arguments.
+    private static string Entry(string[] arguments) => new System.Text.Json.Nodes.JsonObject
+    {
+        ["mcpServers"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["keypaste"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["command"] = "k",
+                ["args"] = new System.Text.Json.Nodes.JsonArray([.. arguments.Select(argument => (System.Text.Json.Nodes.JsonNode?)argument)]),
+            },
+        },
+    }.ToJsonString();
 
     internal string Plant(string command)
     {

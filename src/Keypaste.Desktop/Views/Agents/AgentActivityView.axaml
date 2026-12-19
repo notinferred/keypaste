@@ -1,0 +1,694 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentActivityView"
+             x:DataType="agentsvm:AgentActivityViewModel">
+
+  <UserControl.Resources>
+    <!-- An entry of a When it asks menu, checked where it holds; a choice is only ever this command, never a selection the view sets. -->
+    <ControlTheme x:Key="RuleChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="agentsvm:RuleChoice">
+      <Setter Property="Header" Value="{Binding Words}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Words}" />
+      <Setter Property="Command" Value="{Binding $parent[agents:AgentActivityView].((agentsvm:AgentActivityViewModel)DataContext).Selected.Settings.ChooseRuleCommand, FallbackValue={x:Null}}" />
+      <Setter Property="CommandParameter" Value="{Binding}" />
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Classes="small" Icon="check" IsVisible="{Binding IsChosen}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+
+  <Panel>
+  <Grid>
+
+    <!-- The agents at 320 in the list pane, the chosen one in the item pane (DESIGN, app 09, final 215, 216, 426a). -->
+    <ctl:ListDetail x:Name="Split"
+                    ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                    DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
+                    ShowsDetail="{Binding ShowsDetail}"
+                    Background="{DynamicResource KpPaneItem}">
+
+      <!-- The agents connected, then the AI tools found on this computer. Names are what agents say about themselves and
+           the names their connections were given: display only (T-3, T-36). -->
+      <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Classes="list-head">
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
+              <TextBlock Name="AgentsTitle" Classes="list-title" Text="{x:Static res:Strings.Agents}" />
+              <TextBlock Grid.Column="1" Name="AgentsCount" Classes="list-count" Text="{Binding AgentCount}" />
+              <!-- An empty list offers Connect an AI tool in its middle instead (final 215). -->
+              <Button Grid.Column="3" Name="AddAnAgent" Classes="icon ghost sm"
+                      IsVisible="{Binding !ShowsEmpty}"
+                      Command="{Binding StartConnectCommand}"
+                      ToolTip.Tip="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
+                      AutomationProperties.Name="{x:Static res:Strings.ConnectAnAIToolEllipsis}">
+                <ctl:KpIcon Icon="plus" />
+              </Button>
+            </Grid>
+            <!-- With several vaults open, the vault whose agents and rules the list shows: each vault keeps its own. Its label stays above it,
+                 since a field is named by a label a person sees. -->
+            <StackPanel Classes="field-stack" IsVisible="{Binding OffersVaultChoice}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.VaultLabel}" />
+              <ComboBox Name="AgentsVault"
+                        Classes="quiet"
+                        AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
+                        ItemsSource="{Binding VaultChoices}"
+                        SelectedItem="{Binding ShownVault}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Agents › Every agent: the rules every agent follows until its own page adds an exception. -->
+          <Button DockPanel.Dock="Top" Name="OpenEveryAgent" Classes="ghost place-row"
+                  Classes.chosen="{Binding ShowsEveryAgent}"
+                  IsVisible="{Binding OffersEveryAgent}"
+                  Command="{Binding OpenEveryAgentCommand}"
+                  AutomationProperties.Name="{x:Static res:Strings.EveryAgent}">
+            <StackPanel>
+              <ctl:KpIcon Icon="users" />
+              <TextBlock Text="{x:Static res:Strings.EveryAgent}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Panel>
+          <!-- No agent yet: one line and the one link that connects a tool (final 215). -->
+          <ctl:EmptyState Name="NoAgents" Classes="list-empty" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding ShowsEmpty}">
+            <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />
+          </ctl:EmptyState>
+          <ListBox Name="AgentRows"
+                   AutomationProperties.Name="{x:Static res:Strings.Agents}"
+                   Classes="line-rows"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ItemsSource="{Binding Listed}"
+                   SelectedItem="{Binding Selected}">
+            <ListBox.DataTemplates>
+              <DataTemplate DataType="agentsvm:AgentListHeading">
+                <Panel>
+                  <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
+                  <!-- The look in progress, as a quiet last row where the tools it finds will appear. -->
+                  <Grid Classes="list-looking" ColumnDefinitions="Auto,*" IsVisible="{Binding Spins}">
+                    <ctl:KpIcon Classes="small muted" Icon="refresh-cw" Classes.spinning="{Binding Spins}" />
+                    <TextBlock Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding Title}" />
+                  </Grid>
+                </Panel>
+              </DataTemplate>
+              <DataTemplate DataType="agentsvm:AgentRow">
+                <!-- One line: the tool's icon, its name, the agent mark while it is in session, and its state at the end in the dim text: In session, Recently seen or Set up. -->
+                <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Status}"
+                      AutomationProperties.Name="{Binding Spoken}">
+                  <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
+                  <!-- Docked one after another, each takes only the room left, so a long name trims and the state keeps its place at the end. -->
+                  <DockPanel Grid.Column="1" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Left" Classes="caption mono row-named" Text="{Binding Named}" IsVisible="{Binding HasNamed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border DockPanel.Dock="Left" Classes="agent-mark" IsVisible="{Binding InSession}" />
+                  </DockPanel>
+                  <TextBlock Grid.Column="2" Name="AgentState" Classes="row-state" Text="{Binding State}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- The chosen agent: its connection, its sessions and its rules; or, narrow, the Back that replaced the list. -->
+      <DockPanel>
+        <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+          <Button Name="BackToList"
+                  Classes="ghost sm back-link"
+                  Command="{Binding CloseDetailCommand}"
+                  AutomationProperties.Name="{Binding Source={x:Static res:Strings.Agents}, StringFormat={x:Static res:Strings.BackToValue}}">
+            <StackPanel>
+              <ctl:KpIcon Classes="small" Icon="chevron-left" />
+              <TextBlock Text="{x:Static res:Strings.Agents}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+
+        <!-- What concerns every agent, at the top of the item pane: refusals, and a request waiting for the person. -->
+        <!-- Shown only with a notice, so its margin leaves no gap above the list when there is none. -->
+        <Border DockPanel.Dock="Top" Classes="place-notices">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="IsUnavailable" />
+              <Binding Path="HasAuditRefusal" />
+              <Binding Path="HasClientsProblem" />
+              <Binding Path="HasWaiting" />
+            </MultiBinding>
+          </Border.IsVisible>
+          <StackPanel>
+            <Border Classes="note-box warn" IsVisible="{Binding IsUnavailable}">
+              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Status}" />
+              </Grid>
+            </Border>
+
+            <Border Classes="note-box danger" IsVisible="{Binding HasAuditRefusal}">
+              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="small danger" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Name="AuditRefusalText" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding AuditRefusal}" Text="{Binding AuditRefusal}" />
+              </Grid>
+            </Border>
+
+            <Border Classes="note-box warn" IsVisible="{Binding HasClientsProblem}" ToolTip.Tip="{Binding ClientsProblemDetail}">
+              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Name="ClientsProblemText" Classes="note-text" ctl:Announcer.Says="{Binding ClientsProblem}" Text="{Binding ClientsProblem}"
+                           AutomationProperties.HelpText="{Binding ClientsProblemDetail}" />
+              </Grid>
+            </Border>
+
+            <!-- Only the prompt window answers (T-2): a row names what was asked, never the agent's reason, and
+                 Show prompt brings that window forward with Deny focused and its allows disarmed. -->
+            <ItemsControl ItemsSource="{Binding Waiting}" IsVisible="{Binding HasWaiting}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="agentsvm:ActivityRow">
+                  <Border Classes="note-box agent">
+                    <Grid Classes="note-row" ColumnDefinitions="Auto,*,Auto,Auto">
+                      <Border Classes="agent-mark" />
+                      <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Wants}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ctl:MachineRuns.InText="True" ToolTip.Tip="{Binding Wants}" />
+                      <TextBlock Grid.Column="2" Classes="note-text muted" Text="{Binding LeftText}" />
+                      <Button Grid.Column="3" Name="ShowPrompt" Classes="sm" Content="{x:Static res:Strings.ShowPrompt}"
+                              Command="{Binding $parent[ItemsControl].((agentsvm:AgentActivityViewModel)DataContext).ShowPromptCommand}"
+                              AutomationProperties.Name="{Binding Client, StringFormat={x:Static res:Strings.ShowThePromptFromValue}}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Panel>
+
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding !ShowsEmpty}">
+            <Panel>
+
+              <StackPanel Name="EveryAgentPage" IsVisible="{Binding ShowsEveryAgent}">
+                <Border Classes="place-header">
+                  <Grid Classes="place-head" ColumnDefinitions="Auto,*">
+                    <Border Classes="place-tile plain">
+                      <ctl:KpIcon Icon="users" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Classes="place-heading">
+                      <TextBlock Classes="place-title" Text="{x:Static res:Strings.EveryAgent}" />
+                      <TextBlock Classes="caption size-12-5 place-sub" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}" />
+                      <!-- How agents are answered while this app serves the vault, and what Settings releases to every agent unasked. -->
+                      <TextBlock Name="AgentsStatus" Classes="caption size-12-5 place-sub" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding Status}" IsVisible="{Binding IsAvailable}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Border Classes="place-page">
+                  <agents:EveryAgentView DataContext="{Binding EveryAgent}" />
+                </Border>
+              </StackPanel>
+
+              <Panel IsVisible="{Binding ShowsAgent}">
+              <StackPanel Name="AgentDetail" DataContext="{Binding Selected}" x:DataType="agentsvm:AgentRow">
+
+                <!-- The agent's header: its tile in the agent's tint, its name at the title size and where it is connected under it; Connect,
+                     Repair and Disconnect at the right. -->
+                <Border Classes="place-header">
+                  <Grid Name="AgentHeader" Classes="place-head" ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="place-tile agent">
+                      <ctl:KpIcon Icon="{Binding Icon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Classes="place-heading">
+                      <TextBlock Name="AgentTitle" Classes="place-title" Text="{Binding Title}" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption size-12-5 mono" Text="{Binding Named}" IsVisible="{Binding HasNamed}" />
+                      <TextBlock Name="AgentStateLine" Classes="caption size-12-5 place-sub" ctl:MachineRuns.InText="True" Text="{Binding Source}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Classes="place-actions">
+                      <Button Name="ConnectTool"
+                              IsVisible="{Binding OffersConnect}"
+                              Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).ConnectCommand}"
+                              CommandParameter="{Binding}"
+                              AutomationProperties.Name="{Binding ConnectLabel}">
+                        <TextBlock TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.ConnectLabel}" />
+                      </Button>
+                      <Button Name="RepairTool" Content="{x:Static res:Strings.RepairLabel}"
+                              IsVisible="{Binding OffersRepair}"
+                              Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).RepairCommand}"
+                              CommandParameter="{Binding}"
+                              AutomationProperties.Name="{Binding RepairLabel}" />
+                      <Button Name="DisconnectTool" Content="{x:Static res:Strings.DisconnectLabel}"
+                              IsVisible="{Binding OffersDisconnect}"
+                              ToolTip.ShowOnDisabled="True"
+                              ToolTip.Tip="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).ToolActionsTip}"
+                              Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).DisconnectCommand}"
+                              CommandParameter="{Binding}"
+                              AutomationProperties.Name="{Binding Title, StringFormat={x:Static res:Strings.DisconnectValue}}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <Border Classes="place-page">
+                  <StackPanel Classes="sections">
+
+                    <!-- What it may use until the vault locks: each item, the value it last used from it and when, and End, which ends them
+                         as the access strip's End does and leaves its saved rules. -->
+                    <StackPanel Name="AccessNow" Classes="section" IsVisible="{Binding HasAccessNow}">
+                      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AccessRightNow}" />
+                      <Border Classes="access-now">
+                        <StackPanel>
+                          <Grid Classes="access-who" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                            <Border Classes="agent-mark" />
+                            <TextBlock Grid.Column="1" Classes="access-name" Text="{Binding Title}" />
+                            <TextBlock Grid.Column="2" Classes="cell muted" Text="{x:Static res:Strings.UntilLock}" />
+                            <Button Grid.Column="4" Name="EndAccess" Classes="sm danger" Content="{x:Static res:Strings.End}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat={x:Static res:Strings.EndValuesAccess}}"
+                                    Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).EndAccessCommand}"
+                                    CommandParameter="{Binding}" />
+                          </Grid>
+                          <ItemsControl Name="AccessNowItems" ItemsSource="{Binding AccessNow}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="agentsvm:AccessNowRow">
+                                <Grid Classes="access-row" ColumnDefinitions="Auto,Auto,*,Auto">
+                                  <ctl:KpIcon Classes="small muted" Icon="braces" />
+                                  <TextBlock Grid.Column="1" Classes="cell mono" Text="{Binding Item}" />
+                                  <TextBlock Grid.Column="2" Classes="access-words" IsVisible="{Binding IsUsed}">
+                                    <Run Text="{x:Static res:Strings.UsedLower}" /><Run Text=" " /><Run Classes="mono" Text="{Binding Used}" />
+                                  </TextBlock>
+                                  <TextBlock Grid.Column="2" Classes="access-words" Text="{x:Static res:Strings.AllowedNotUsedYet}" IsVisible="{Binding !IsUsed}" />
+                                  <TextBlock Grid.Column="3" Classes="cell-small" Text="{Binding When}" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+
+                    <Border Classes="boxed-table">
+                      <ctl:GroupedRows>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Connection}">
+                          <StackPanel Classes="cell-lines">
+                            <!-- Its state, as its row says it; how many run and when it last asked are the tip. -->
+                            <StackPanel Classes="status-line" ToolTip.Tip="{Binding Status}" AutomationProperties.HelpText="{Binding Status}">
+                              <Border Classes="dot" Classes.ok="{Binding IsLive}" />
+                              <TextBlock Name="AgentStatus" Classes="cell" Text="{Binding State}" ToolTip.Tip="{Binding StatusDetail}" Classes.muted="{Binding !IsLive}" />
+                            </StackPanel>
+                            <WrapPanel Classes="button-row" IsVisible="{Binding OffersNaming}">
+                              <TextBlock Classes="cell-note" Text="{x:Static res:Strings.NoNameSoItUsesTheDefaults}" VerticalAlignment="Center" />
+                              <Button Name="GiveItAName" Classes="link" Content="{x:Static res:Strings.GiveItAName}"
+                                      Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).GiveNameCommand}"
+                                      CommandParameter="{Binding}" />
+                            </WrapPanel>
+                          </StackPanel>
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RunningIn}" IsVisible="{Binding HasSessions}">
+                          <StackPanel Classes="cell-lines">
+                            <ItemsControl Name="AgentSessions" ItemsSource="{Binding Sessions}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="agentsvm:AgentSession">
+                                  <!-- The folder it says it runs in, said to be the agent's word; when it last asked is the tip. -->
+                                  <WrapPanel Classes="cell-words" ToolTip.Tip="{Binding Status}">
+                                    <TextBlock Classes="cell mono" Text="{Binding Folder}" />
+                                    <TextBlock Classes="cell-small" Text="{x:Static res:Strings.SaidByTheAgentNotVerified}" />
+                                  </WrapPanel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="cell-note" Text="{x:Static res:Strings.TheseRulesApplyToEachOne}" IsVisible="{Binding SharesRules}" />
+                          </StackPanel>
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </Border>
+
+                    <!-- Its rules; what every agent gets lives in Agents › Every agent. -->
+                    <StackPanel Classes="section">
+                      <StackPanel Classes="cell-words">
+                        <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
+                        <Border Background="Transparent" ToolTip.Tip="{x:Static res:Strings.RulesPrecedence}" AutomationProperties.Name="{x:Static res:Strings.RulesPrecedence}">
+                          <ctl:KpIcon Classes="small dim" Icon="info" />
+                        </Border>
+                      </StackPanel>
+                      <Border Classes="boxed-table">
+                        <ctl:GroupedRows>
+                          <!-- Which vaults the connected tool's registration reaches; Change… saves another choice into it. -->
+                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vaults}" IsVisible="{Binding ShowsReach}">
+                            <TextBlock Name="ReachSummary" Classes="cell" Text="{Binding ReachSummary}" ToolTip.Tip="{Binding ReachSummary}" />
+                            <ctl:FieldRow.Actions>
+                              <Button Name="ChangeReach" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}"
+                                      AutomationProperties.Name="{Binding Source={x:Static res:Strings.Vaults}, StringFormat={x:Static res:Strings.ChangeValue}}"
+                                      Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).ChangeReachCommand}"
+                                      CommandParameter="{Binding}" />
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CanSee}">
+                            <TextBlock Name="CanSeeText" Classes="cell"
+                                       Text="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CanSee}" />
+                            <ctl:FieldRow.Actions>
+                              <Button Name="ChangeCanSee" Classes="link" Content="{x:Static res:Strings.ChangeForEveryAgent}"
+                                      Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).OpenEveryAgentCommand}" />
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                          <!-- One menu for every type at the row's end, under a label that names the agent in full; each type's own under Per type,
+                               which opens on types that differ; a change that releases a type unasked is confirmed below. -->
+                          <ctl:FieldRow Classes="boxed" Label="{Binding Settings.AsksLabel, FallbackValue={x:Static res:Strings.WhenItAsks}}">
+                            <TextBlock Classes="cell" Text="—" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNull}}" />
+                            <ctl:FieldRow.Actions>
+                              <Button Name="AgentAsks" Classes="quiet-menu" DataContext="{Binding Settings}" x:DataType="agentsvm:AgentSettingsViewModel"
+                                      IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      IsEnabled="{Binding HasRules}"
+                                      AutomationProperties.Name="{Binding AsksLabel}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.DefaultFollowsEveryAgent}"
+                                      ToolTip.Tip="{x:Static res:Strings.DefaultFollowsEveryAgent}">
+                                <StackPanel>
+                                  <TextBlock Text="{Binding AsksHeld}" VerticalAlignment="Center" />
+                                  <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+                                </StackPanel>
+                                <Button.Flyout>
+                                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding AskChoices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                </Button.Flyout>
+                              </Button>
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                          <!-- Each type's own menu, under Per type, which opens on types that differ. -->
+                          <Border Classes="table-expander" DataContext="{Binding Settings}" x:DataType="agentsvm:AgentSettingsViewModel"
+                                  IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Expander Name="PerKind" Header="{x:Static res:Strings.PerType}" IsExpanded="{Binding PerKindOpen, Mode=TwoWay}"
+                                      AutomationProperties.Name="{x:Static res:Strings.PerType}">
+                              <ItemsControl Name="KindRules" ItemsSource="{Binding Kinds}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <ctl:GroupedRows />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="agentsvm:KindRule">
+                                    <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                                      <ctl:FieldRow.Actions>
+                                        <Button Name="KindAsks" Classes="quiet-menu" AutomationProperties.Name="{Binding Name}">
+                                          <StackPanel>
+                                            <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
+                                            <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+                                          </StackPanel>
+                                          <Button.Flyout>
+                                            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                          </Button.Flyout>
+                                        </Button>
+                                      </ctl:FieldRow.Actions>
+                                    </ctl:FieldRow>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Expander>
+                          </Border>
+                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MayRunCommands}">
+                            <TextBlock Name="RunSummary" Classes="cell" Text="{Binding Settings.RunSummary, FallbackValue=—}" />
+                            <ctl:FieldRow.Actions>
+                              <Button Name="ChangeRun" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      AutomationProperties.Name="{Binding Source={x:Static res:Strings.MayRunCommands}, StringFormat={x:Static res:Strings.ChangeValue}}"
+                                      Command="{Binding Settings.ExpandCommand, FallbackValue={x:Null}}" CommandParameter="run" />
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlwaysAnswers}" IsVisible="{Binding Settings.HasRemembered, FallbackValue=False}">
+                            <TextBlock Name="AnswersSummary" Classes="cell" Text="{Binding Settings.RememberedCount, FallbackValue=—}" />
+                            <ctl:FieldRow.Actions>
+                              <Button Name="ChangeAnswers" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}"
+                                      AutomationProperties.Name="{Binding Source={x:Static res:Strings.AlwaysAnswers}, StringFormat={x:Static res:Strings.ChangeValue}}"
+                                      Command="{Binding Settings.ExpandCommand, FallbackValue={x:Null}}" CommandParameter="answers" />
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                        </ctl:GroupedRows>
+                      </Border>
+                    </StackPanel>
+
+                    <Panel IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <agents:AgentSettingsView DataContext="{Binding Settings}" />
+                    </Panel>
+
+                    <!-- What it did lately: when it last asked, and the log behind it under Security. -->
+                    <StackPanel Name="RecentUse" Classes="section">
+                      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.RecentUse}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Name="OpenActivity" Classes="link" Content="{x:Static res:Strings.ActivityLog}"
+                                Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).OpenActivityCommand}"
+                                AutomationProperties.Name="{x:Static res:Strings.ActivityLog}" />
+                      </Grid>
+                      <TextBlock Name="LastAsked" Classes="form-text" Text="{Binding LastAsked}" IsVisible="{Binding !HasRecent}" />
+                      <ItemsControl Name="RecentRows" Classes="recent-rows" ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="agentsvm:RecentUseRow">
+                            <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Row.Sentence}">
+                              <Border Classes="agent-mark" />
+                              <TextBlock Grid.Column="1" Classes="form-text">
+                                <Run Text="{Binding Row.Verb}" /><Run Classes="mono" Text="{Binding Row.SubjectWords}" /><Run Text="{Binding Row.PlaceJoin}" /><Run Classes="mono" Text="{Binding Row.PlaceWords}" />
+                              </TextBlock>
+                              <TextBlock Grid.Column="2" Classes="cell-small" Text="{Binding When}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              </Panel>
+            </Panel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+
+    </ctl:ListDetail>
+  </Grid>
+
+  <!-- Connect, as a sheet over the screen: the tools found, the setup prompt and, closed, the entry for a tool set up by hand; or one tool's part, Add it for me first. -->
+  <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
+    <ctl:SheetBox Classes="sheet"
+            ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Classes="sheet-body">
+
+          <Panel IsVisible="{Binding !HasConnection}">
+          <StackPanel Classes="sheet-body" DataContext="{Binding Sheet}" x:DataType="agentsvm:ConnectSheetViewModel">
+            <StackPanel Classes="place-heading">
+              <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
+              <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.ConnectSheetSub}" />
+            </StackPanel>
+
+            <StackPanel Classes="section" IsVisible="{Binding HasFound}">
+              <TextBlock Classes="section-heading" Text="{x:Static res:UseText.FoundHere}" />
+              <Border Classes="group boxed">
+                <ItemsControl Name="FoundTools" ItemsSource="{Binding Found}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <ctl:GroupedRows />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="agentsvm:AgentRow">
+                      <ctl:FieldRow Label="{Binding Title}">
+                        <TextBlock Classes="size-13 secondary" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusDetail}" />
+                        <ctl:FieldRow.Actions>
+                          <Button Name="ConnectFoundTool" Classes="sm" Content="{x:Static res:Strings.ConnectLabel}" IsVisible="{Binding OffersConnect}"
+                                  Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).ConnectCommand}"
+                                  CommandParameter="{Binding}"
+                                  AutomationProperties.Name="{Binding ConnectLabel}" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
+              <Border Classes="group padded">
+                <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
+              </Border>
+              <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
+                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
+            </StackPanel>
+
+            <!-- The entry for any MCP tool, and the name its rules are kept under, for a tool keypaste does not find. -->
+            <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+              <StackPanel Classes="section">
+                <Border Classes="group boxed">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Label="{x:Static res:Strings.Name}">
+                      <TextBox Name="ConnectName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </Border>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
+                <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
+                <Border Classes="terminal">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <SelectableTextBlock Name="ManualConfig" Classes="terminal-text" Text="{Binding Config}" />
+                    <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm terminal-copy" Content="{x:Static res:Strings.Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+                  </Grid>
+                </Border>
+                <WrapPanel Classes="button-row">
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
+                  <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
+                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+          </Panel>
+
+          <Panel IsVisible="{Binding HasConnection}">
+          <StackPanel Classes="sheet-body" DataContext="{Binding Connection}" x:DataType="agentsvm:ConnectClientViewModel">
+            <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+
+            <!-- All vaults, read each time the tool starts keypaste, or Only these with the vaults to tick; Change… heads it with its title alone. -->
+            <StackPanel Name="ConnectVaults" Classes="section" IsVisible="{Binding ChoosesVaults}">
+              <TextBlock Classes="section-heading" Text="{x:Static res:Strings.VaultsThisToolCanReach}" IsVisible="{Binding !ChangesReach}" />
+              <RadioButton Name="ReachAllVaults" Classes="size-13" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
+                           AutomationProperties.Name="{x:Static res:Strings.AllVaults}" AutomationProperties.HelpText="{x:Static res:Strings.IncludingVaultsYouAddLater}">
+                <StackPanel>
+                  <TextBlock Text="{x:Static res:Strings.AllVaults}" />
+                  <TextBlock Classes="caption" Text="{x:Static res:Strings.IncludingVaultsYouAddLater}" />
+                </StackPanel>
+              </RadioButton>
+              <TextBlock Name="AllVaultsUnavailable" Classes="caption" TextWrapping="Wrap" Text="{Binding AllVaultsUnavailable}" IsVisible="{Binding !OffersAllVaults}" />
+              <RadioButton Name="ReachOnlyThese" Classes="size-13" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
+              <ItemsControl Name="ReachVaults" Classes="choice-indent" ItemsSource="{Binding Vaults}" IsVisible="{Binding ReachesOnlyThese}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="agentsvm:ConnectVault">
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChosen}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- DESIGN's Confirmation form for Disconnect (426b): one boxed statement, exactly the lines removed and from which file, or the
+                 tool's own command, then Cancel, the default, and the action named for it. -->
+            <StackPanel Name="DisconnectForm" Classes="sheet-body" IsVisible="{Binding ConfirmsRemoval}"
+                        ctl:FormKeys.Cancel="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
+              <Border Classes="statement">
+                <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                  <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
+                             Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
+                </Grid>
+              </Border>
+              <StackPanel Classes="field-stack">
+                <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Name="RemovalPlace" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}"
+                             Text="{Binding RemovalPlace}" ctl:MachineRuns.InText="True" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+                <Border Classes="terminal" ToolTip.Tip="{Binding ActionNote}" AutomationProperties.HelpText="{Binding ActionNote}">
+                  <Panel Classes="terminal-lines">
+                    <SelectableTextBlock Name="RemovedLines" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding RemovesLines}"
+                                         Foreground="{DynamicResource KpDanger}" TextDecorations="Strikethrough" Text="{Binding RemovedLines}" />
+                    <SelectableTextBlock Name="RemovalCommand" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding !RemovesLines}"
+                                         Foreground="{DynamicResource KpInk}" Text="{Binding RemovedLines}" />
+                  </Panel>
+                </Border>
+              </StackPanel>
+              <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="1">
+                  <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
+                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                  <Button Name="ConfirmDisconnect" Classes="danger" Classes.busy="{Binding IsRunning}" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersRun}">
+              <WrapPanel Classes="button-row" IsVisible="{Binding !ChangesReach}">
+                <Button Classes.busy="{Binding IsRunning}" Name="RunConnection"
+                        Classes.primary="{Binding !Removes}"
+                        Classes.danger="{Binding Removes}"
+                        AutomationProperties.Name="{Binding ActionLabel}"
+                        Command="{Binding ConfirmCommand}">
+                  <StackPanel Classes="busy-line">
+                    <ctl:KpIcon Classes="small" Icon="refresh-cw" IsVisible="{Binding IsRunning}" Classes.spinning="{Binding IsRunning}" />
+                    <TextBlock Text="{Binding ActionLabel}" IsVisible="{Binding !IsRunning}" />
+                    <TextBlock Text="{x:Static res:Strings.Running}" IsVisible="{Binding IsRunning}" />
+                  </StackPanel>
+                </Button>
+                <!-- Cursor and VS Code add keypaste themselves from a link holding the same entry. -->
+                <Button Name="OpenInstallLink" Content="{Binding OpenInstallLinkLabel}" Command="{Binding OpenInstallLinkCommand}" IsVisible="{Binding OffersInstallLink}" />
+              </WrapPanel>
+              <TextBlock Name="ConnectNote" Classes="caption" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}"
+                         AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
+            </StackPanel>
+
+            <TextBlock Name="ConnectMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" />
+
+            <StackPanel Classes="busy-line form-buttons end" IsVisible="{Binding ChangesReach}">
+              <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
+                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+              <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
+            </StackPanel>
+            <Grid Classes="note-row" ColumnDefinitions="Auto,*" IsVisible="{Binding HasCheckMessage}">
+              <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Reaches}" />
+              <ctl:KpIcon Classes="small danger" Icon="alert-triangle" IsVisible="{Binding !Reaches}" />
+              <TextBlock Grid.Column="1" Name="CheckMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" TextWrapping="Wrap" />
+            </Grid>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
+              <Border Classes="group padded">
+                <SelectableTextBlock Name="ToolSetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{Binding SetupPrompt}" />
+              </Border>
+              <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
+                      Command="{Binding CopySetupPromptCommand}" />
+            </StackPanel>
+
+            <!-- The tool's entry to paste into its file by hand, for when Add it for me isn't wanted. -->
+            <Expander Name="ToolManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsVisible="{Binding ShowsConfig}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+              <StackPanel Classes="section">
+                <Border Classes="terminal">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <SelectableTextBlock Name="ToolConfig" Classes="terminal-text" Text="{Binding ConfigText}" />
+                    <Button Grid.Column="1" Name="CopyToolConfig" Classes="sm terminal-copy" Content="{x:Static res:Strings.Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+                  </Grid>
+                </Border>
+                <TextBlock Name="ConfigPlace" Classes="caption" Text="{Binding ConfigPlace}" IsVisible="{Binding HasConfigPlace}" ctl:MachineRuns.InText="True" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+          </Panel>
+
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <Grid.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="ShowsDone" />
+                <Binding Path="!Connection.ConfirmsRemoval" FallbackValue="True" />
+              </MultiBinding>
+            </Grid.IsVisible>
+            <StackPanel Grid.Column="1">
+              <Button Name="CloseSheet" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- A rule that gives agents more is confirmed in DESIGN's Confirmation form, as a sheet over the screen:
+       Every agent's, and the open agent's own. -->
+  <ctl:WindowSheet Name="GrantConfirmation" IsOpen="{Binding EveryAgent.IsConfirming, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <agents:LooseningFormView DataContext="{Binding EveryAgent.Form}" />
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  <ctl:WindowSheet Name="AgentAllowConfirmation" IsOpen="{Binding Selected.Settings.IsConfirming, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <agents:LooseningFormView DataContext="{Binding Selected.Settings.Form}" />
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  </Panel>
+
+</UserControl>

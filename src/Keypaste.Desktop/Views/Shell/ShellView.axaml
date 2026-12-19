@@ -7,6 +7,10 @@
              xmlns:items="using:Keypaste.Desktop.Views.Items"
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:security="using:Keypaste.Desktop.Views.Security"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
@@ -38,13 +42,13 @@
       <views:TrashView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:LogViewModel">
+    <DataTemplate DataType="securityvm:LogViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
                         Sections="{x:Static vm:SecuritySectionChoice.All}"
                         Section="{x:Static vm:SecuritySectionChoice.ActivityLog}"
                         Screen="Log"
-                        Subheading="{x:Static vm:LogViewModel.Subtitle}"
+                        Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
                         PageScrolls="False">
         <!-- DESIGN 211's Check history: the chain's verdict, under the status line. -->
         <views:PlaceFrame.HeaderActions>
@@ -56,7 +60,7 @@
           </Button>
         </views:PlaceFrame.HeaderActions>
         <views:PlaceFrame.Page>
-          <views:LogView />
+          <security:LogView />
         </views:PlaceFrame.Page>
       </views:PlaceFrame>
     </DataTemplate>
@@ -65,11 +69,11 @@
       <settings:SettingsView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:AgentActivityViewModel">
-      <views:AgentActivityView />
+    <DataTemplate DataType="agentsvm:AgentActivityViewModel">
+      <agents:AgentActivityView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:SharingViewModel">
+    <DataTemplate DataType="securityvm:SharingViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
                         Sections="{x:Static vm:SecuritySectionChoice.All}"
@@ -77,7 +81,7 @@
                         Screen="Sharing"
                         Subheading="{x:Static res:Strings.LinksMadeFromThisVaultOnKeypasteCom}">
         <views:PlaceFrame.Page>
-          <views:SharingView />
+          <security:SharingView />
         </views:PlaceFrame.Page>
       </views:PlaceFrame>
     </DataTemplate>
@@ -86,16 +90,17 @@
       <settings:DiagnosticsView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:RecommendationsViewModel">
+    <DataTemplate DataType="securityvm:RecommendationsViewModel">
       <views:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
                         Sections="{x:Static vm:SecuritySectionChoice.All}"
                         Section="{x:Static vm:SecuritySectionChoice.Findings}"
+                        WarnTile="True"
                         Screen="Recommendations"
                         Subheading="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}"
                         PageScrolls="False">
         <views:PlaceFrame.Page>
-          <views:RecommendationsView />
+          <security:RecommendationsView />
         </views:PlaceFrame.Page>
       </views:PlaceFrame>
     </DataTemplate>
@@ -107,7 +112,8 @@
   </UserControl.DataTemplates>
 
 
-  <Panel>
+  <!-- The window's panel: a place's sheets (ctl:WindowSheet) are shown over all of it, as DESIGN draws a sheet. -->
+  <Panel ctl:WindowSheet.HostsSheets="True">
 
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -537,7 +543,7 @@
           </DataTemplate>
 
           <!-- One sentence about a log file that is unreadable or unchecked; an edited one says so in the status. A log never written to is the empty state on the screen. -->
-          <DataTemplate DataType="vm:LogViewModel">
+          <DataTemplate DataType="securityvm:LogViewModel">
             <ctl:ToastBox IsVisible="{Binding HasNotice}">
               <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
                 <Panel Classes="toast-icon">

@@ -1,0 +1,201 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.Agents.EveryAgentView"
+             x:DataType="agentsvm:AgentRulesViewModel">
+
+  <!-- Agents › Every agent: what every agent can see, gets when it asks and may run, unless its own page or a more specific rule says
+       otherwise. A change that gives agents more waits on DESIGN's Confirmation form, a sheet over the Agents screen. -->
+  <StackPanel Name="AgentRulesCard" Classes="sections">
+    <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="form-text"
+                   ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
+      </Grid>
+    </Border>
+    <TextBlock Name="AgentRulesProblem" Classes="body danger" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
+
+    <StackPanel Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CanSee}" />
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.HostsAndReferences}">
+            <ToggleSwitch Name="ShowHostsAndReferences"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.Name="{x:Static res:Strings.AgentsSeeHostsAndReferences}"
+                          AutomationProperties.HelpText="{x:Static res:Strings.AgentsSeeAnItemsHostFieldAndWhichItemsItReferences}"
+                          ToolTip.Tip="{x:Static res:Strings.AgentsSeeAnItemsHostFieldAndWhichItemsItReferences}"
+                          IsChecked="{Binding ShowsLinkedHosts}" />
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhenItAsks}" />
+      <Border Classes="group">
+        <ItemsControl Name="CategoryRules" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <ctl:GroupedRows />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="agentsvm:CategoryRow">
+              <ctl:FieldRow Label="{Binding Name}">
+                <Border Classes="segmented" HorizontalAlignment="Left">
+                  <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="agentsvm:CategoryChoice">
+                        <ctl:ChoiceSegment Name="RuleChoice" Classes="segment"
+                                           IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                           Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).ChooseCommand}"
+                                           CommandParameter="{Binding}"
+                                           AutomationProperties.Name="{Binding Words}">
+                          <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
+                        </ctl:ChoiceSegment>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </ctl:FieldRow>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}" />
+
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.AlwaysAllowLasts}">
+            <Border Classes="segmented" HorizontalAlignment="Left">
+              <ItemsControl Name="AlwaysAllowLasts" ItemsSource="{Binding LastsChoices}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="agentsvm:LastsChoice">
+                    <ctl:ChoiceSegment Name="LastsChoice" Classes="segment"
+                                       IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                       Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).ChooseLastsCommand}"
+                                       CommandParameter="{Binding}"
+                                       AutomationProperties.Name="{Binding Words}">
+                      <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
+                    </ctl:ChoiceSegment>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+      <TextBlock Classes="caption" TextWrapping="Wrap"
+                 Text="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}" />
+    </StackPanel>
+
+    <!-- Rules narrower than the table above: for an agent, this vault, a project or every type. The most specific rule decides. -->
+    <StackPanel Name="ScopedRulesSection" Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.MoreSpecificRules}" />
+      <Border Classes="group" IsVisible="{Binding HasScopedRules}">
+        <ItemsControl Name="ScopedRules" ItemsSource="{Binding ScopedRules}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <ctl:GroupedRows />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="agentsvm:ScopedRuleRow">
+              <Grid Classes="rule-row" ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Classes="cell" Text="{Binding Scope}" ToolTip.Tip="{Binding Scope}" />
+                  <TextBlock Grid.Column="1" Classes="cell muted" Text="{Binding Words}" />
+                  <Button Grid.Column="2" Name="RemoveScopedRule" Classes="sm ghost" Content="{x:Static res:Strings.Remove}"
+                          AutomationProperties.Name="{Binding Scope, StringFormat='Remove the rule for {0}'}"
+                          Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.FieldType}">
+            <ComboBox Name="NewRuleType" Classes="rule-choice" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
+          </ctl:FieldRow>
+          <!-- With one answer, the agent and the project are said rather than offered: the rule's reach stays in view. -->
+          <ctl:FieldRow Label="{x:Static res:Strings.Agent}">
+            <Panel>
+              <ComboBox Name="NewRuleAgent" Classes="rule-choice" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
+              <TextBlock Name="NewRuleOnlyAgent" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewAgent.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesAgent}" />
+            </Panel>
+          </ctl:FieldRow>
+          <ctl:FieldRow Label="{x:Static res:Strings.Vault}">
+            <ComboBox Name="NewRuleVault" Classes="rule-choice" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
+          </ctl:FieldRow>
+          <ctl:FieldRow Label="{x:Static res:Strings.Project}">
+            <Panel>
+              <ComboBox Name="NewRuleProject" Classes="rule-choice" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
+              <TextBlock Name="NewRuleOnlyProject" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewProject.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesProject}" />
+            </Panel>
+          </ctl:FieldRow>
+          <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
+            <Grid Classes="section-head" ColumnDefinitions="Auto,*,Auto">
+              <Border Classes="segmented" HorizontalAlignment="Left">
+                <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="agentsvm:NewRuleChoice">
+                      <ctl:ChoiceSegment Classes="segment"
+                                         IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                         Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).ChooseNewRuleCommand}"
+                                         CommandParameter="{Binding}"
+                                         AutomationProperties.Name="{Binding Words}">
+                        <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
+                      </ctl:ChoiceSegment>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <Button Grid.Column="2" Name="AddScopedRule" Classes="sm" Content="{x:Static res:Strings.SetRule}" Command="{Binding AddRuleCommand}" />
+            </Grid>
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+      <TextBlock Name="ScopeNow" Classes="caption" TextWrapping="Wrap" Text="{Binding ScopeNow}" />
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Commands}" />
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.MayRunCommands}">
+            <ToggleSwitch Name="RunCommands"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.Name="{x:Static res:Strings.MayRunCommands}"
+                          AutomationProperties.HelpText="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}"
+                          IsChecked="{Binding RunsCommands}" />
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}" />
+
+      <TextBlock Name="AgentRulesMessage" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+    </StackPanel>
+  </StackPanel>
+
+</UserControl>

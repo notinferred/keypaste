@@ -1,3 +1,5 @@
+using Keypaste.Desktop.ViewModels.Security;
+
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>What Security's last check says about one item's password, as the item's pane shows it: its problems, or none when it rated strong.</summary>
