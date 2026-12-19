@@ -71,6 +71,8 @@
       <BoxShadows x:Key="KpRowHoverReach">-12 0 0 0 #09FFFFFF, 12 0 0 0 #09FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
+      <!-- focus drawn inside a row that fills a box clipping its edges, such as a boxed table's: the ring at the row's edge, the gap inside it. -->
+      <BoxShadows x:Key="KpFocusInset">inset 0 0 0 2 #4B93FF, inset 0 0 0 4 #03060C</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->

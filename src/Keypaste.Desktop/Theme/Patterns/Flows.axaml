@@ -437,6 +437,10 @@
     <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
+  <!-- The rows fill the box, which clips what is drawn outside them, so a row's focus ring is drawn inside its edge. -->
+  <Style Selector="ListBox.fw-files > ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
+  </Style>
   <Style Selector="ListBox.fw-files > ListBoxItem:nth-child(1)">
     <Setter Property="Height" Value="{DynamicResource KpFoundFileFirstRowHeight}" />
     <Setter Property="BorderThickness" Value="0" />
