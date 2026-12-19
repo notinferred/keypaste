@@ -510,31 +510,7 @@
     <Setter Property="MaxWidth" Value="380" />
   </Style>
 
-  <!-- Details: a quiet disclosure; open, its rows are label and value, values in the mono where they are paths or names. -->
-  <Style Selector="ToggleButton.claim-details">
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="20" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-  <Style Selector="ToggleButton.claim-details /template/ ContentPresenter#PART_ContentPresenter,
-                   ToggleButton.claim-details:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ToggleButton.claim-details:checked /template/ ContentPresenter#PART_ContentPresenter,
-                   ToggleButton.claim-details:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ToggleButton.claim-details:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="ToggleButton.claim-details ctl|KpIcon">
-    <Setter Property="RenderTransform" Value="none" />
-  </Style>
-  <Style Selector="ToggleButton.claim-details:checked ctl|KpIcon">
-    <Setter Property="RenderTransform" Value="rotate(90deg)" />
-  </Style>
+  <!-- Details' facts, open: label and value, values in the mono where they are paths or names. -->
   <!-- A fact keypaste states, as the design sets them: its label dim in a fixed column, its value in the secondary ink. -->
   <Style Selector="Grid.claim-fact, Grid.claim-facts">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
