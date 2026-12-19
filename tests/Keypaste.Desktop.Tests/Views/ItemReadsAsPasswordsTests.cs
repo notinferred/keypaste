@@ -141,7 +141,8 @@ public sealed class ItemReadsAsPasswordsTests
 
     /// <summary>The pane's own context menu holds what its rows' clicks do and the website's Open, so the website opens without a link icon.</summary>
     [Fact]
-    public Task The_panes_context_menu_copies_and_opens_the_website() => HeadlessSession.On(() =>
+    // R-04: the pane's right-click menu holds the item's copies and the ⋯ menu's rows; the website's row opens it.
+    public Task The_panes_context_menu_copies_and_holds_the_item_menus_rows() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-passwords-context-");
         var entries = Open(shell, "github");
@@ -149,10 +150,11 @@ public sealed class ItemReadsAsPasswordsTests
         var menu = Assert.IsAssignableFrom<IReadOnlyList<AppMenuEntry>>(shell.Commands.ContextMenu(entries.Detail!));
         var headers = menu.OfType<AppCommand>().Select(command => command.Header).ToList();
         Assert.Contains("Copy website", headers);
-        Assert.Contains("Open website", headers);
         Assert.Contains("Copy password", headers);
-        Assert.Contains("Edit fields…", headers);
-        Assert.All(menu.OfType<AppCommand>().Where(command => command.Header is "Copy website" or "Open website"), command => Assert.True(command.CanRun(), $"{command.Header} is off"));
+        Assert.Contains("Share…", headers);
+        Assert.Contains("Copy reference", headers);
+        Assert.DoesNotContain("Edit fields…", headers);
+        Assert.All(menu.OfType<AppCommand>().Where(command => command.Header is "Copy website" or "Copy password"), command => Assert.True(command.CanRun(), $"{command.Header} is off"));
     });
 
     /// <summary>
