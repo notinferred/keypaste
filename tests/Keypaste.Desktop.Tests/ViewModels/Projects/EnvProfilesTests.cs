@@ -12,9 +12,10 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>A project's stages on the Environments screen: the matrix, the stage edits go to, its folder, its references and its run command.</summary>
 [Trait("Level", "Process")]

@@ -3,10 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:items="using:Keypaste.Desktop.Views.Items"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:pres="using:Keypaste.Desktop.Presentation"
-             x:Class="Keypaste.Desktop.Views.EnvSetsView"
+             x:Class="Keypaste.Desktop.Views.Projects.EnvSetsView"
              x:DataType="vm:EnvSetsViewModel">
 
   <!-- A row action keeps its word as its content, for the accessibility name, and draws its icon. -->

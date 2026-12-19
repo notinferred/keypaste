@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 

@@ -3,9 +3,10 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>
 /// Storing a secret somebody already has, on both screens that take one.

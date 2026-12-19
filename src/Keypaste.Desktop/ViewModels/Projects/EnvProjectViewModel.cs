@@ -8,7 +8,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Shell;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
 /// One project's card: its name, how many variables it holds, and its masked table.
@@ -1761,13 +1761,4 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Reload();
         _projectsChanged();
     }
-}
-
-/// <summary>An entry a new key can be written on, as the add form offers it.</summary>
-/// <param name="Entry">The entry, or null for the variable's own item, not yet created.</param>
-/// <param name="Display">What the form shows.</param>
-internal sealed record EnvEntryChoice(EntryName? Entry, string Display)
-{
-    /// <inheritdoc/>
-    public override string ToString() => Display;
 }

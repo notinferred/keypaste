@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Import;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 

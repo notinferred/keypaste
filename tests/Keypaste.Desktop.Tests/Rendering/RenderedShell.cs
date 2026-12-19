@@ -18,6 +18,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;

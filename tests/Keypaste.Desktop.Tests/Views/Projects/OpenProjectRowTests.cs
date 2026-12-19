@@ -4,12 +4,12 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Projects;
 
 /// <summary>The drawn list of environments chooses the one Environments opened, and the sidebar keeps its Environments row.</summary>
 [Trait("Level", "UI")]

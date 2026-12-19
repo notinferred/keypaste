@@ -4,10 +4,10 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>
 /// Copy ▾ on a project: a stage's values leave as a <c>.env</c> only through the clipboard that clears itself and carries

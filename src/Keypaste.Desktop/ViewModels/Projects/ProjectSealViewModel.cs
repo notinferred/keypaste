@@ -5,7 +5,7 @@ using Keypaste.Core.Projects;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
 /// A project's seal on this computer: whether its folder's <c>.env.keypaste</c> holds its seal, Seal or Seal again after the person
@@ -345,16 +345,4 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
     /// <summary>Whether an allow names this project, by any of its records' IDs.</summary>
     private static bool Names(Vault vault, FolderAllowance allow, ProjectRecord record) =>
         ProjectRecords.FindById(vault, allow.ProjectId) is { } named && string.Equals(named.Id, record.Id, StringComparison.Ordinal);
-}
-
-/// <summary>One folder this computer allowed to use the project, with Remove.</summary>
-/// <param name="folder">The folder.</param>
-/// <param name="remove">Removes its allow.</param>
-internal sealed class AllowedFolderRow(string folder, Action remove)
-{
-    internal string Folder { get; } = folder;
-
-    internal string Shown => ProjectFolderViewModel.ShownPath(Folder);
-
-    internal RelayCommand RemoveCommand { get; } = new(remove);
 }

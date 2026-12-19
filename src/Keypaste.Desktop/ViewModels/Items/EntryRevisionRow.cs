@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 

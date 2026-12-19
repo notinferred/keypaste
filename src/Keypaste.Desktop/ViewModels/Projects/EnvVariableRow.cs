@@ -2,7 +2,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
 /// One row of a project's variable table: a name, a mask, and a way to see the value briefly; while it is edited in place, the

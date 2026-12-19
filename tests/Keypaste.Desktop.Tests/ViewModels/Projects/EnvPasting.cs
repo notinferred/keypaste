@@ -1,7 +1,7 @@
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>Enters a variable in a project's add row, the Name as the box gives it and the Value as MaskedInput hands it keystrokes, and saves it.</summary>
 internal static class EnvPasting
