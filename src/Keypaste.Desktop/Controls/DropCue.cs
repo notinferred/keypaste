@@ -44,6 +44,9 @@ internal sealed class DropCue : TemplatedControl
     internal static readonly StyledProperty<string?> CaptionWordsProperty =
         AvaloniaProperty.Register<DropCue, string?>(nameof(CaptionWords));
 
+    // The caption a whole window's cue writes by the pointer, measured to keep it inside the window.
+    private Control? _pointerCaption;
+
     public DropCue()
     {
         IsHitTestVisible = false;
@@ -146,13 +149,29 @@ internal sealed class DropCue : TemplatedControl
         var shift = Math.Clamp(shown.Center.X - (room / 2), -Math.Max(0, (room - CaptionRoom) / 2), Math.Max(0, (room - CaptionRoom) / 2));
         var under = over.Bounds.Height - shown.Bottom + CaptionLift;
         CaptionMargin = new Thickness(Math.Max(0, 2 * shift), 0, Math.Max(0, -2 * shift), under);
-        var by = pointer is { } point ? target.TranslatePoint(point, over) ?? point : shown.Center;
-        PointerMargin = new Thickness(Math.Clamp(by.X + PointerOffset, 0, Math.Max(0, over.Bounds.Width - CaptionRoom)), Math.Clamp(by.Y + PointerOffset, 0, over.Bounds.Height), 0, 0);
         Caption = caption;
         CaptionWords = words;
+
+        // By the pointer, as far right and down as keeps the whole caption in the window.
+        var by = pointer is { } point ? target.TranslatePoint(point, over) ?? point : shown.Center;
+        ApplyTemplate();
+        _pointerCaption?.Measure(Size.Infinity);
+        var size = _pointerCaption is { } measured ? measured.DesiredSize.Deflate(measured.Margin) : default;
+        PointerMargin = new Thickness(
+            Math.Clamp(by.X + PointerOffset, 0, Math.Max(0, over.Bounds.Width - size.Width)),
+            Math.Clamp(by.Y + PointerOffset, 0, Math.Max(0, over.Bounds.Height - size.Height)),
+            0,
+            0);
         Icon = icon;
         IsVisible = true;
     }
 
     internal void Hide() => IsVisible = false;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnApplyTemplate(e);
+        _pointerCaption = e.NameScope.Find<Control>("PointerCaption");
+    }
 }
