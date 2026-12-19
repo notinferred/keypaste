@@ -47,6 +47,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private readonly string? _narrower;
 
     private McpServerRegistration? _pendingRegistration;
+
+    // Whether the plan's edit first copies the file it changes, so the result can say a copy was kept.
+    private bool _copies;
     private McpConnectionCheck? _check;
     private bool _disposed;
     private readonly bool _composes;
@@ -99,6 +102,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Vaults = Choices(session.VaultPath, accountVaults ?? [], current);
         ReachesAll = OffersAllVaults && (current is null || current.AllVaults);
         ConfigText = ConnectSheetViewModel.ServerEntry(client.Id);
+        ByHandLines = ConnectSheetViewModel.ServerLines(client.Id);
 
         foreach (var vault in Vaults)
         {
@@ -109,6 +113,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         OpenInstallLinkCommand = new AsyncRelayCommand(OpenInstallLinkAsync, () => OffersInstallLink && _web is not null);
         CopyConfigCommand = new AsyncRelayCommand(CopyConfigAsync, () => _clipboard is not null);
         CopySetupPromptCommand = new AsyncRelayCommand(CopySetupPromptAsync, () => OffersSetupPrompt && _clipboard is not null);
+        ChooseReachCommand = new RelayCommand<ConnectVault?>(ChooseReach);
+        ConnectAgainCommand = new AsyncRelayCommand(ConnectAgainAsync, () => HasFailure);
         _composes = true;
     }
 
@@ -216,7 +222,76 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal partial string ActionTip { get; private set; } = string.Empty;
 
     /// <summary>The action's words: Add it for me, Disconnect, or Save.</summary>
-    internal string ActionLabel => Removes ? UseText.Disconnect(Client.DisplayName) : ChangesReach ? Resources.Strings.Save : Resources.Strings.AddItForMe;
+    internal string ActionLabel => Removes ? UseText.Disconnect(Client.DisplayName) : ChangesReach ? Resources.Strings.Save : UseText.ConnectTool(Client.DisplayName);
+
+    /// <summary>Whether it connects the tool, rather than disconnecting it or changing its vaults.</summary>
+    internal bool Connects => !Removes && !ChangesReach;
+
+    /// <summary>What heads the lines the plan adds: the lines keypaste adds to a file, or the tool's command it runs.</summary>
+    [ObservableProperty]
+    internal partial string AddsHeading { get; private set; } = string.Empty;
+
+    /// <summary>The file the plan edits, shortened to the home; empty for a tool's own command.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddsCommand))]
+    internal partial string AddsPlace { get; private set; } = string.Empty;
+
+    /// <summary>Exactly what the plan adds, each line marked +, or the command it runs.</summary>
+    [ObservableProperty]
+    internal partial string AddedLines { get; private set; } = string.Empty;
+
+    /// <summary>What heads the entry to paste by hand, naming the tool's settings.</summary>
+    internal string ByHandHeading => UseText.AddTheseLinesTo(Client.DisplayName);
+
+    /// <summary>The entry to paste by hand, as the lines go into the tool's servers.</summary>
+    internal string ByHandLines { get; }
+
+    /// <summary>Which vaults it will reach, as the Reaches row says it.</summary>
+    internal string ReachWords => ReachesAll ? Resources.Strings.AllVaults : string.Join(", ", Vaults.Where(vault => vault.IsChosen).Select(vault => vault.Name));
+
+    /// <summary>The Reaches row's menu while there is a choice: All vaults, then each vault, ticked while it is reached.</summary>
+    internal IReadOnlyList<AgentMenuChoice> ReachMenu =>
+    [
+        .. OffersAllVaults ? [AgentMenuChoice.Of(Resources.Strings.AllVaults, ReachesAll, ChooseReachCommand, null)] : Array.Empty<AgentMenuChoice>(),
+        .. Vaults.Select(vault => AgentMenuChoice.Of(vault.Name, !ReachesAll && vault.IsChosen, ChooseReachCommand, vault)),
+    ];
+
+    /// <summary>Whether the Reaches row offers its menu: connecting, with more than one vault to choose from.</summary>
+    internal bool ChoosesReach => Connects && ChoosesVaults;
+
+    /// <summary>Chooses All vaults, or ticks or unticks one vault, which chooses Only these.</summary>
+    internal RelayCommand<ConnectVault?> ChooseReachCommand { get; }
+
+    /// <summary>That keypaste kept the file as it was beside it, once a connection edited a file it first copied; else empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasKeptCopy))]
+    internal partial string KeptCopy { get; private set; } = string.Empty;
+
+    /// <summary>Whether the plan waits on Connect: its lines, the Reaches row, Cancel and Connect show.</summary>
+    internal bool IsReady => Connects && Registered is null && !HasFailure && !SetsUpByHand;
+
+    /// <summary>Whether connecting failed or the check found the tool can't reach keypaste, so Connect again is offered.</summary>
+    internal bool HasFailure => Connects && !IsRunning && ((Registered is null && HasMessage) || (HasCheckMessage && !Reaches));
+
+    /// <summary>Whether the Reaches row shows: connecting, before it has run or failed.</summary>
+    internal bool ShowsReach => Connects && Registered is null && !HasFailure;
+
+    /// <summary>Whether a failure says why, as a warning, rather than the line under a result.</summary>
+    internal bool HasRunFailure => HasFailure && Registered is null;
+
+    /// <summary>Whether a connection's result shows its line under the check, muted.</summary>
+    internal bool HasRunResult => Connects && Registered is not null && HasMessage;
+
+    /// <summary>Whether what connecting does is a tool's own command, drawn plain, rather than lines added to a file.</summary>
+    internal bool AddsCommand => AddsPlace.Length == 0;
+
+    internal bool HasKeptCopy => KeptCopy.Length > 0;
+
+    /// <summary>Whether what the last action did shows as a line: a connection's result under its check, or any other action's.</summary>
+    internal bool ShowsMessageLine => HasMessage && (HasRunResult || !Connects);
+
+    /// <summary>Composes the plan again and runs it, after a failure.</summary>
+    internal AsyncRelayCommand ConnectAgainCommand { get; }
 
     /// <summary>Whether Disconnect waits in DESIGN's Confirmation form: its plan is ready and has not run.</summary>
     internal bool ConfirmsRemoval => Removes && HasPlan && !HasMessage;
@@ -487,6 +562,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
 
         var registration = _pendingRegistration;
+        var copies = _copies;
         IsRunning = true;
         McpSetupResult result;
 
@@ -528,6 +604,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
 
         Registered = result.Status == McpSetupStatus.Done && !removing ? registration : null;
+        KeptCopy = Registered is not null && !ChangesReach && copies ? Resources.Strings.KeypasteKeptACopyOfTheFile : string.Empty;
         _ran?.Invoke();
 
         // A saved change needs no check: the tool was connected before, and the sheet closes on what Save said.
@@ -676,6 +753,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (plan.Steps.OfType<McpConfigEdit>().FirstOrDefault() is { } edit)
         {
             var exists = File.Exists(edit.Path);
+            AddsHeading = Resources.Strings.KeypasteAddsTheseLines;
+            AddsPlace = Shortened(edit.Path);
+            AddedLines = edit.Entry is { } entry ? Added(edit.ServersKey, entry) : string.Empty;
+            _copies = exists && edit.Backup is not null;
             ConfigPlace = Removes ? string.Empty : UseText.GoesIn(Shortened(edit.Path));
             ActionNote = exists
                 ? $"{verb} edits {Shortened(edit.Path)} and keeps a backup."
@@ -686,6 +767,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
         else
         {
+            AddsHeading = Resources.Strings.KeypasteRunsThisCommand;
+            AddsPlace = string.Empty;
+            AddedLines = plan.Display;
+            _copies = false;
             ConfigPlace = string.Empty;
             ActionNote = $"{verb} runs {Client.DisplayName}'s own command.";
         }
@@ -738,10 +823,64 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Pending = null;
         _pendingRegistration = null;
         ConfigPlace = string.Empty;
+        AddsHeading = string.Empty;
+        AddsPlace = string.Empty;
+        AddedLines = string.Empty;
         ActionNote = string.Empty;
         Preview = string.Empty;
         ActionTip = string.Empty;
         Message = string.Empty;
+    }
+
+    /// <summary>The lines an edit adds to the tool's servers, each marked +, the entry on one line as the file holds it.</summary>
+    private static string Added(string serversKey, System.Text.Json.Nodes.JsonObject entry) =>
+        string.Join('\n', [$"+ \"{serversKey}\": {{", $"+   \"{McpClientCatalog.ServerName}\": {ConnectSheetViewModel.OneLine(entry)}", "+ }"]);
+
+    private void ChooseReach(ConnectVault? vault)
+    {
+        if (vault is null)
+        {
+            ReachesAll = true;
+        }
+        else
+        {
+            vault.IsChosen = ReachesAll || !vault.IsChosen;
+            ReachesAll = false;
+        }
+
+        OnPropertyChanged(nameof(ReachWords));
+        OnPropertyChanged(nameof(ReachMenu));
+    }
+
+    private async Task ConnectAgainAsync()
+    {
+        Registered = null;
+        Said(reaches: false, string.Empty);
+        KeptCopy = string.Empty;
+        await PreviewAsync().ConfigureAwait(true);
+        await ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+
+    // What a connecting part's state rests on, so the views that show by it are told when it changes.
+    private static readonly HashSet<string> _states = new(StringComparer.Ordinal)
+    {
+        nameof(Registered), nameof(Message), nameof(CheckMessage), nameof(Reaches), nameof(SetsUpByHand), nameof(IsRunning), nameof(ReachesAll),
+    };
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is { } name && _states.Contains(name))
+        {
+            foreach (var derived in new[] { nameof(IsReady), nameof(HasFailure), nameof(ShowsReach), nameof(HasRunFailure), nameof(HasRunResult), nameof(ShowsMessageLine), nameof(ReachWords), nameof(ReachMenu) })
+            {
+                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(derived));
+            }
+
+            ConnectAgainCommand?.NotifyCanExecuteChanged();
+        }
     }
 
     public void Dispose()

@@ -473,7 +473,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.PreviewAsync();
         var shown = model.Preview;
-        Assert.Equal("Add it for me runs Claude Code's own command.", model.ActionNote);
+        Assert.Equal("Connect Claude Code runs Claude Code's own command.", model.ActionNote);
+        Assert.Equal(("keypaste runs this command", string.Empty, shown, true), (model.AddsHeading, model.AddsPlace, model.AddedLines, model.AddsCommand));
+        Assert.Equal("Connect Claude Code", model.ActionLabel);
         await model.ConfirmCommand.PressAsync();
 
         Assert.Equal(shown, string.Join('\n', _runner.Changes));
@@ -526,14 +528,21 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal(Plan("cursor", Expected("cursor")), model.Preview);
         Assert.EndsWith($"; keeps the original as {backup}", model.Preview, StringComparison.Ordinal);
         var shown = Path.Combine("~", ".cursor", "mcp.json");
-        Assert.Equal($"Add it for me edits {shown} and keeps a backup.", model.ActionNote);
+        Assert.Equal($"Connect Cursor edits {shown} and keeps a backup.", model.ActionNote);
         Assert.Equal($"Goes in {shown}", model.ConfigPlace);
+        // The sheet shows exactly the lines the edit adds to the tool's servers, each marked +, and the file they go in (A51).
+        var entry = Expected("cursor").FileEntry(typed: false);
+        Assert.Equal(("keypaste adds these lines", shown), (model.AddsHeading, model.AddsPlace));
+        Assert.Equal($"+ \"mcpServers\": {{\n+   \"keypaste\": {ConnectSheetViewModel.OneLine(entry)}\n+ }}", model.AddedLines);
+        Assert.True(model.IsReady);
         Assert.Contains($"Changes only keypaste's part of {file}, and keeps the first original as {backup}.", model.ActionTip, StringComparison.Ordinal);
         Assert.Equal(seed, File.ReadAllText(file));
 
         await model.ConfirmCommand.PressAsync();
 
         Assert.Equal("Connected Cursor to all your vaults. Restart Cursor to load it.", model.Message);
+        Assert.Equal("keypaste kept a copy of the file as it was, beside it.", model.KeptCopy);
+        Assert.False(model.IsReady);
         Assert.Equal(Expected("cursor").FileEntry(typed: false).ToJsonString(), JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["keypaste"]!.ToJsonString());
         Assert.Equal("other", (string?)JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["other"]!["command"]);
         Assert.Equal(seed, File.ReadAllText(backup));

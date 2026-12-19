@@ -48,6 +48,12 @@ internal static class UseText
     /// <summary>The access strip's sentence when several agents hold access.</summary>
     internal static string AgentsHaveAccessUntilLock(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHaveAccessUntilLockValue, count);
 
+    /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
+    internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
+
+    /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
+    internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
+
     /// <summary>A saved rule's row before its project's name, for a rule that names a type: <c>Secrets in</c>.</summary>
     internal static string TypeIn(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TypeInValue, type);
 
@@ -109,6 +115,9 @@ internal static class UseText
 
     /// <summary>The line under a connected tool's name, naming the file keypaste's entry is in.</summary>
     internal static string ConnectedThrough(string path) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectedThroughValue, path);
+
+    /// <summary>The Connect sheet's line over the tools it found, naming the computer as the sidebar does.</summary>
+    public static string FoundTheseHere => OperatingSystem.IsMacOS() ? Strings.KeypasteFoundTheseOnThisMac : Strings.KeypasteFoundTheseOnThisPc;
 
     /// <summary>Where AI tools were found, as the sidebar names this computer: this Mac, or this PC.</summary>
     public static string FoundHere => OperatingSystem.IsMacOS() ? Strings.FoundOnThisMac : Strings.FoundOnThisPc;

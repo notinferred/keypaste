@@ -49,6 +49,41 @@ public sealed class AgentRulesViewModelTests : IDisposable
         Assert.True(Choice(model, FieldType.Secret, AccessRule.Allow).IsChosen);
     }
 
+    /// <summary>When an agent asks sets every type at once: Block and Ask at once, each type's default back only once confirmed where it releases a type (A50).</summary>
+    [Fact]
+    public void When_an_agent_asks_sets_every_type_and_its_defaults_come_back_once_confirmed()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        Assert.Equal(("Each type's default", "check"), (model.AsksHeld, model.AsksMenu[0].Mark));
+
+        model.ChooseEveryTypeCommand.Press((RuleChoice)model.AsksMenu[2].Parameter!);
+        Assert.Equal((AccessRule.Block, AccessRule.Block, "Block"), (Held(FieldType.Text), Held(FieldType.Secret), model.AsksHeld));
+        Assert.True(model.PerTypeOpen);
+
+        model.ChooseEveryTypeCommand.Press((RuleChoice)model.AsksMenu[0].Parameter!);
+        Assert.True(model.IsConfirming);
+        Assert.Equal(AccessRule.Block, Held(FieldType.Text));
+        model.ConfirmGrantCommand.Press();
+
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask, "Each type's default"), (Held(FieldType.Text), Held(FieldType.Secret), model.AsksHeld));
+    }
+
+    /// <summary>Can see says whether agents see usernames, which follows text values, and its menu sets them, an Allow only once confirmed (A50).</summary>
+    [Fact]
+    public void Can_see_follows_text_values_and_its_menu_sets_them()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        Assert.Equal("Titles, groups, tags, URLs and usernames", model.CanSee);
+
+        model.ChooseCommand.Press(model.CanSeeMenu[1].Parameter);
+        Assert.Equal((AccessRule.Ask, "Titles, groups, tags and URLs; usernames when it asks"), (Held(FieldType.Text), model.CanSee));
+
+        model.ChooseCommand.Press(model.CanSeeMenu[0].Parameter);
+        Assert.True(model.IsConfirming);
+        model.ConfirmGrantCommand.Press();
+        Assert.Equal((AccessRule.Allow, "check"), (Held(FieldType.Text), model.CanSeeMenu[0].Mark));
+    }
+
     [Fact]
     public void Always_allow_lasts_until_the_vault_locks_until_the_person_chooses_until_removed_and_back()
     {

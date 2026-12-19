@@ -42,6 +42,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         ChooseNewRuleCommand = new RelayCommand<NewRuleChoice>(choice => NewRule = choice!.Rule, choice => choice is not null);
         AddRuleCommand = new RelayCommand(AddRule, () => !HasProblem);
         RemoveRuleCommand = new RelayCommand<ScopedRuleRow>(row => RemoveRule(row!), row => row is not null && !HasProblem);
+        ChooseEveryTypeCommand = new RelayCommand<RuleChoice>(choice => ChooseEveryType(choice!), choice => choice is not null && !HasProblem);
 
         Read();
     }
@@ -50,17 +51,85 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     internal IReadOnlyList<CategoryRow> Rows
     {
         get => _rows;
-        private set => SetProperty(ref _rows, value);
+        private set
+        {
+            if (SetProperty(ref _rows, value))
+            {
+                OnPropertyChanged(nameof(CanSee));
+                OnPropertyChanged(nameof(CanSeeMenu));
+                OnPropertyChanged(nameof(AsksHeld));
+                OnPropertyChanged(nameof(AsksMenu));
+            }
+        }
     }
 
     /// <summary>Until the vault locks and Until I remove it, the one holding now chosen.</summary>
     internal IReadOnlyList<LastsChoice> LastsChoices
     {
         get => _lastsChoices;
-        private set => SetProperty(ref _lastsChoices, value);
+        private set
+        {
+            if (SetProperty(ref _lastsChoices, value))
+            {
+                OnPropertyChanged(nameof(LastsHeld));
+                OnPropertyChanged(nameof(LastsMenu));
+            }
+        }
     }
 
     internal IRelayCommand<LastsChoice> ChooseLastsCommand { get; }
+
+    /// <summary>How long a new Always allow lasts, in its menu's words.</summary>
+    internal string LastsHeld => LastsChoices.FirstOrDefault(choice => choice.IsChosen)?.Words ?? "—";
+
+    /// <summary>The Always allow lasts menu.</summary>
+    internal IReadOnlyList<AgentMenuChoice> LastsMenu => [.. LastsChoices.Select(choice => AgentMenuChoice.Of(choice.Words, choice.IsChosen, ChooseLastsCommand, choice))];
+
+    /// <summary>What every agent sees of an item without asking: usernames too while text values are allowed, else when it asks.</summary>
+    internal string CanSee => SeesUsernames ? Strings.CanSeeUsernames : Strings.CanSeeUsernamesOnRequest;
+
+    /// <summary>The Can see menu: usernames seen, which allows text values, or seen only when an agent asks, which asks about them.</summary>
+    internal IReadOnlyList<AgentMenuChoice> CanSeeMenu =>
+        Rows.FirstOrDefault(row => row.Category.Type == FieldType.Text) is { } text
+            ?
+            [
+                AgentMenuChoice.Of(Strings.CanSeeUsernames, SeesUsernames, ChooseCommand, text.Choices.Single(choice => choice.Rule == AccessRule.Allow)),
+                AgentMenuChoice.Of(Strings.CanSeeUsernamesOnRequest, !SeesUsernames, ChooseCommand, text.Choices.Single(choice => choice.Rule == AccessRule.Ask)),
+            ]
+            : [];
+
+    private bool SeesUsernames => Rows.FirstOrDefault(row => row.Category.Type == FieldType.Text)?.Choices.Any(choice => choice.IsChosen && choice.Rule == AccessRule.Allow) == true;
+
+    /// <summary>What the When an agent asks menu says: each type's default, one answer every type shares, or Varies by type.</summary>
+    internal string AsksHeld => EveryTypeHeld() switch
+    {
+        (true, _) => Strings.EachTypesDefault,
+        (false, AccessRule.Ask) => Strings.AskEveryTime,
+        (false, AccessRule.Block) => Strings.Block,
+        _ => Strings.VariesByType,
+    };
+
+    /// <summary>The When an agent asks menu: each type's default, Ask every time or Block for every type at once; Allow is set per type.</summary>
+    internal IReadOnlyList<AgentMenuChoice> AsksMenu
+    {
+        get
+        {
+            var (defaults, shared) = EveryTypeHeld();
+            return
+            [
+                AgentMenuChoice.Of(Strings.EachTypesDefault, defaults, ChooseEveryTypeCommand, new RuleChoice(null, null)),
+                AgentMenuChoice.Of(Strings.AskEveryTime, !defaults && shared == AccessRule.Ask, ChooseEveryTypeCommand, new RuleChoice(null, AccessRule.Ask)),
+                AgentMenuChoice.Of(Strings.Block, !defaults && shared == AccessRule.Block, ChooseEveryTypeCommand, new RuleChoice(null, AccessRule.Block)),
+            ];
+        }
+    }
+
+    /// <summary>Whether Per type is open: closed at first, and opened whenever the rules are read with types that differ from their defaults.</summary>
+    [ObservableProperty]
+    internal partial bool PerTypeOpen { get; set; }
+
+    /// <summary>Sets every type at once: back to its default, or to Ask or Block.</summary>
+    internal IRelayCommand<RuleChoice> ChooseEveryTypeCommand { get; }
 
     /// <summary>Whether a search shows agents the host in an item's Host field and which items its fields reference.</summary>
     internal bool ShowsLinkedHosts
@@ -285,10 +354,15 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
         List<CategoryRow> rows = [.. RuledType.All.Select(type => Row(type, rules.ForTarget(type).Rule))];
 
-        // Kept when unchanged, so a refresh rebuilds no segment and the keyboard stays where it was.
+        // Kept when unchanged, so a refresh rebuilds no menu and the keyboard stays where it was.
         if (rows.Count != Rows.Count || !rows.Zip(Rows).All(pair => pair.First.Choices.SequenceEqual(pair.Second.Choices)))
         {
             Rows = rows;
+        }
+
+        if (!EveryTypeHeld().Defaults)
+        {
+            PerTypeOpen = true;
         }
 
         List<LastsChoice> lasts =
@@ -303,8 +377,11 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         }
 
         ShowScoped(rules);
+        OnPropertyChanged(nameof(AsksHeld));
+        OnPropertyChanged(nameof(AsksMenu));
         ChooseCommand.NotifyCanExecuteChanged();
         ChooseLastsCommand.NotifyCanExecuteChanged();
+        ChooseEveryTypeCommand.NotifyCanExecuteChanged();
         AddRuleCommand.NotifyCanExecuteChanged();
         RemoveRuleCommand.NotifyCanExecuteChanged();
     }
@@ -440,18 +517,86 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
                 : "A new Always allow lasts until you remove it on the agent's page. Answers already given stay as they were given.");
     }
 
-    private static CategoryRow Row(RuledType category, AccessRule held)
+    private CategoryRow Row(RuledType category, AccessRule held)
     {
         var shown = category.Shown;
+        IReadOnlyList<CategoryChoice> choices =
+        [
+            new CategoryChoice(category, AccessRule.Ask, Strings.AskEveryTime, held == AccessRule.Ask),
+            new CategoryChoice(category, AccessRule.Allow, Strings.AllowWithoutAsking, held == AccessRule.Allow),
+            new CategoryChoice(category, AccessRule.Block, Strings.Block, held == AccessRule.Block),
+        ];
 
-        return new CategoryRow(
-            category,
-            char.ToUpperInvariant(shown[0]) + shown[1..],
-            [
-                new CategoryChoice(category, AccessRule.Ask, Strings.Ask, held == AccessRule.Ask),
-                new CategoryChoice(category, AccessRule.Allow, Strings.Allow, held == AccessRule.Allow),
-                new CategoryChoice(category, AccessRule.Block, Strings.Block, held == AccessRule.Block),
-            ]);
+        return new CategoryRow(category, char.ToUpperInvariant(shown[0]) + shown[1..], choices)
+        {
+            Menu = [.. choices.Select(choice => AgentMenuChoice.Of(choice.Words, choice.IsChosen, ChooseCommand, choice))],
+        };
+    }
+
+    /// <summary>Whether every type follows its default, Every agent having no rule of its own for any, and else the one answer every type's own rule shares, or null.</summary>
+    private (bool Defaults, AccessRule? Shared) EveryTypeHeld()
+    {
+        if (_held is not { } rules)
+        {
+            return (true, null);
+        }
+
+        var owns = RuledType.All.Select(type => rules.RuleFor(type, null)).Distinct().ToList();
+        return owns switch
+        {
+            [null] => (true, null),
+            [{ } shared] => (false, shared),
+            _ => (false, null),
+        };
+    }
+
+    /// <summary>
+    /// Sets every type at once for Every agent: to Ask or Block, which a type that only a confirmed rule lets leave keeps as it is; or back to
+    /// each type's default, confirmed first where that releases a type without asking.
+    /// </summary>
+    private void ChooseEveryType(RuleChoice choice)
+    {
+        if (_held is not { } rules)
+        {
+            return;
+        }
+
+        static TypeRule Scope(RuledType type) => new(type, Agent: null, ThisVault: false, Project: null, AccessRule.Ask);
+
+        if (choice.Rule is { } rule)
+        {
+            Confirming = null;
+            Change(
+                held => RuledType.All.Aggregate(held, (each, type) => each.Setting(Scope(type), rule, confirmed: false)),
+                rule == AccessRule.Block ? "Agents are refused every kind of value without you being asked." : "You're asked before an agent gets any value.");
+            return;
+        }
+
+        var released = RuledType.All.Where(type => rules.LoosenedBy(Scope(type), null).Count > 0).ToList();
+        Func<AgentRules, AgentRules> toDefaults = held => RuledType.All.Aggregate(held, (each, type) => each.Setting(Scope(type), null, confirmed: released.Contains(type)));
+        const string made = "Every type follows its default.";
+
+        if (released.Count == 0)
+        {
+            Confirming = null;
+            Change(toDefaults, made);
+            return;
+        }
+
+        var names = released.Select(type => type.Shown).ToList();
+        var joined = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+        Message = string.Empty;
+        Confirming = new Confirmation(
+            $"Every agent will receive {joined} without asking, as each type's default gives.",
+            Strings.UseTheDefaults,
+            Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere,
+            // Made only while the defaults release exactly what the person confirmed, since the rules may have changed meanwhile.
+            held => RuledType.All.Where(type => held.LoosenedBy(Scope(type), null).Count > 0).SequenceEqual(released) ? toDefaults(held) : held,
+            $"{made} Each release is recorded in the log.")
+        {
+            Title = "Let every type follow its default?",
+            Facts = [new("Agent", "Every agent"), new("Types released", char.ToUpperInvariant(joined[0]) + joined[1..])],
+        };
     }
 
     private void Choose(CategoryChoice choice)

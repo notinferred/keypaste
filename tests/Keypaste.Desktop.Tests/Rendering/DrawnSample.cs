@@ -80,8 +80,23 @@ internal sealed record DrawnSample(
         Tables?.Select(row => row.Split(" | ", 2)).FirstOrDefault(row => row.Length == 2 && row[0] == name)?[1];
 }
 
-/// <summary>A sheet over the window: its title, its Name field and whether it is being typed in, and a saved search's conditions, each its rule and value as drawn.</summary>
-internal sealed record DrawnSheet(string? Title, string? Name, IReadOnlyList<IReadOnlyList<string>>? Conditions, bool Typing = false);
+/// <summary>
+/// A sheet over the window: its title, its Name field and whether it is being typed in, a saved search's conditions, each its rule and value
+/// as drawn; the tools a Connect sheet found; the headings over the lines it shows; its note; its foot's buttons; and whether one is busy.
+/// </summary>
+internal sealed record DrawnSheet(
+    string? Title,
+    string? Name,
+    IReadOnlyList<IReadOnlyList<string>>? Conditions,
+    bool Typing = false,
+    IReadOnlyList<DrawnTool>? Tools = null,
+    IReadOnlyList<string>? Lines = null,
+    string? Note = null,
+    IReadOnlyList<string>? Actions = null,
+    bool Busy = false);
+
+/// <summary>A tool a Connect sheet found: its name, what was found, whether it is ticked and whether it can't be.</summary>
+internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off);
 
 /// <summary>An activity log row: when, who and whether an agent, what happened with its result after a " · ", and whether it was edited outside keypaste.</summary>
 internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What, bool Edited = false);

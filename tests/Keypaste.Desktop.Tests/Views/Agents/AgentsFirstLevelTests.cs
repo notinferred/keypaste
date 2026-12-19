@@ -168,7 +168,7 @@ public sealed class AgentsFirstLevelTests
 
         Assert.Equal("gemini-cli", model.Connection!.Client.Id);
         Assert.Same(gemini, model.Selected);
-        Assert.Single(agents.Window.GetVisualDescendants().OfType<Button>(), button => button is { Name: "CloseSheet", IsEffectivelyVisible: true });
+        Assert.Single(agents.Window.GetVisualDescendants().OfType<Button>(), button => button is { Name: "RunConnection", IsEffectivelyVisible: true });
     });
 
     /// <summary>A waiting request's Show the prompt stays the same button as they count down, so a press or the focus on one is not lost at a tick.</summary>

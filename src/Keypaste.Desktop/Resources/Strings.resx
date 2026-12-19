@@ -493,13 +493,12 @@
   <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
   <data name="SetupPromptText" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. Under --tool, `keypaste setup --help` lists the id of each AI tool it connects; find yours. In a terminal, run `keypaste setup --tool &lt;id&gt; --dry-run` with that id, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool &lt;id&gt;` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
   <data name="SetupPromptForToolValue" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. In a terminal, run `keypaste setup --tool {0} --dry-run`, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool {0}` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
-  <data name="HostsAndReferences" xml:space="preserve"><value>Hosts and references</value></data>
   <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
   <data name="AgentsSeeAnItemsHostFieldAndWhichItemsItReferences" xml:space="preserve"><value>A search shows agents the host in an item's Host field and which items its fields reference, and these then reach their AI tool's provider.</value></data>
   <data name="CanSeeHostsAndReferences" xml:space="preserve"><value>Hosts in Host fields, and which items reference others.</value></data>
   <data name="Connection" xml:space="preserve"><value>Connection</value></data>
-  <data name="CanSeeUsernames" xml:space="preserve"><value>Titles, groups, tags, URLs and usernames.</value></data>
-  <data name="CanSeeUsernamesOnRequest" xml:space="preserve"><value>Titles, groups, tags and URLs. Usernames only when it asks.</value></data>
+  <data name="CanSeeUsernames" xml:space="preserve"><value>Titles, groups, tags, URLs and usernames</value></data>
+  <data name="CanSeeUsernamesOnRequest" xml:space="preserve"><value>Titles, groups, tags and URLs; usernames when it asks</value></data>
   <data name="CanSee" xml:space="preserve"><value>Can see</value></data>
   <data name="WhenItAsks" xml:space="preserve"><value>When it asks</value></data>
   <data name="KeypasteCantWriteItsAuditLog" xml:space="preserve"><value>keypaste is refusing agent requests because it can't write its audit log. Free some disk space or close the other keypaste, and the next request tries again. Agents says why.</value></data>
@@ -644,7 +643,6 @@
   <data name="ChangeForEveryAgent" xml:space="preserve"><value>Change for every agent</value></data>
   <data name="EveryAgent" xml:space="preserve"><value>Every agent</value></data>
   <data name="EveryAgentFollowsTheseRules" xml:space="preserve"><value>The rules for agents with none of their own.</value></data>
-  <data name="Commands" xml:space="preserve"><value>Commands</value></data>
   <data name="LetAgentsRunCommands" xml:space="preserve"><value>Let agents run commands</value></data>
   <data name="EachRunIsStillAskedAnAgentsPageCanChangeIt" xml:space="preserve"><value>Each run is still asked. An agent's page can turn run on or off for it alone.</value></data>
   <data name="ChangeValue" xml:space="preserve"><value>Change {0}</value></data>
@@ -1487,4 +1485,18 @@
   <data name="AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>
   <data name="SavedRule" xml:space="preserve"><value>saved rule</value></data>
   <data name="ForgetThisRule" xml:space="preserve"><value>Forget this rule</value></data>
+  <data name="ShowHostsAndReferences" xml:space="preserve"><value>Show hosts and references</value></data>
+  <data name="WhenAnAgentAsks" xml:space="preserve"><value>When an agent asks</value></data>
+  <data name="EachRunIsStillAsked" xml:space="preserve"><value>Each run is still asked</value></data>
+  <data name="DefaultWord" xml:space="preserve"><value>default</value></data>
+  <data name="ConnectToolValue" xml:space="preserve"><value>Connect {0}</value></data>
+  <data name="AddTheseLinesToValue" xml:space="preserve"><value>Add these lines to {0}’s settings</value></data>
+  <data name="KeypasteAddsTheseLines" xml:space="preserve"><value>keypaste adds these lines</value></data>
+  <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
+  <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>
+  <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="ConnectAgain" xml:space="preserve"><value>Connect again</value></data>
+  <data name="KeypasteFoundTheseOnThisMac" xml:space="preserve"><value>keypaste found these on this Mac.</value></data>
+  <data name="KeypasteFoundTheseOnThisPc" xml:space="preserve"><value>keypaste found these on this PC.</value></data>
+  <data name="Found" xml:space="preserve"><value>Found</value></data>
 </root>

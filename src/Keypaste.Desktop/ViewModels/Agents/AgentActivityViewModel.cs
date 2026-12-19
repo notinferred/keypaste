@@ -244,7 +244,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>The Connect sheet over the screen, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet))]
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(ListsFound))]
     internal partial ConnectSheetViewModel? Sheet { get; private set; }
 
     internal bool HasSheet => Sheet is not null || Connection is not null;
@@ -266,8 +266,12 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OpenSheet(string name)
     {
         CloseSheet();
-        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false), _clipboard, _toast, name, OffersSetupPrompt);
+        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name, OffersSetupPrompt);
+        Sheet.ChooseFirst();
     }
+
+    /// <summary>Whether the sheet lists the tools found over the chosen one's part, rather than one tool's part alone.</summary>
+    internal bool ListsFound => Sheet is not null;
 
     /// <summary>Whether a terminal runs this app's keypaste, read when asked; set by the shell, and false while unset.</summary>
     internal Func<bool>? TerminalRunsKeypaste { get; init; }
@@ -333,7 +337,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     internal bool HasConnection => Connection is not null;
 
     /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
-    internal bool ShowsDone => Connection is not { ChangesReach: true };
+    internal bool ShowsDone => Connection is null || Connection.Removes || (Connection.Connects && !Connection.IsReady);
 
     /// <summary>The tool's part composing its plan, or a completed task.</summary>
     internal Task Opening { get; private set; } = Task.CompletedTask;
@@ -521,7 +525,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private static string Seen(AgentRules rules)
     {
         var seen = rules.Shows(null, Core.FieldType.Text) ? Resources.Strings.CanSeeUsernames : Resources.Strings.CanSeeUsernamesOnRequest;
-        return rules.ShowsLinkedHosts ? $"{seen} {Resources.Strings.CanSeeHostsAndReferences}" : seen;
+        return rules.ShowsLinkedHosts ? $"{seen}. {Resources.Strings.CanSeeHostsAndReferences}" : seen;
     }
 
     /// <summary>
@@ -916,15 +920,23 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>Opens a tool's part of the Connect sheet, closing what is open, and composes its plan.</summary>
     /// <remarks>A tool connected already starts from the vaults it reaches, so neither Repair… nor Change… widens it unasked.</remarks>
-    private void Open(AgentRow? row, bool removes, bool changesReach = false)
+    // keepsSheet: the Connect sheet's list of tools found stays over the tool's part, as when a tool is ticked in it.
+    private void Open(AgentRow? row, bool removes, bool changesReach = false, bool keepsSheet = false)
     {
         if (row?.Tool is not { } tool || _authority is null || _connector is null || !CanConnect)
         {
             return;
         }
 
-        CloseSheet();
-        Choose(row);
+        if (keepsSheet)
+        {
+            CloseConnection();
+        }
+        else
+        {
+            CloseSheet();
+            Choose(row);
+        }
 
         var pane = new ConnectClientViewModel(
             _authority.Session,
@@ -956,7 +968,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void CloseSheet()
     {
         Sheet = null;
+        CloseConnection();
+    }
 
+    private void CloseConnection()
+    {
         if (Connection is not { } pane)
         {
             return;
@@ -973,6 +989,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         if (e.PropertyName == nameof(ConnectClientViewModel.IsBusy))
         {
             RaiseConnectCommands();
+        }
+
+        if (e.PropertyName == nameof(ConnectClientViewModel.IsReady))
+        {
+            OnPropertyChanged(nameof(ShowsDone));
         }
     }
 

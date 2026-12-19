@@ -34,10 +34,6 @@ internal static partial class ScreenDrawing
         ["A50-agent-pane--rules-unreadable"] = "the unreadable rules file isn't in the sample",
         ["A50-agent-pane--unavailable"] = "agents being unable to reach the vault isn't in the sample",
         ["A50-agent-pane--per-type"] = "Per type's open rows come from pressing it, which the sample doesn't record",
-        ["A51-connect-tool-states--connecting"] = "the connection under way isn't in the sample",
-        ["A51-connect-tool-states--reaches"] = "the connection check's result comes from Check, which the sample doesn't record",
-        ["A51-connect-tool-states--unreachable"] = "the connection check's result comes from Check, which the sample doesn't record",
-        ["A51-connect-tool-states--by-hand"] = "Set it up by hand's open entry comes from pressing it, which the sample doesn't record",
         ["A52-agent-vaults--wider-command"] = "the wider command comes from choosing All vaults, which the sample doesn't record",
     };
 
@@ -67,6 +63,11 @@ internal static partial class ScreenDrawing
         if (sample.Menus is { Count: > 0 })
         {
             return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        if (sample.Sheet?.Tools?.FirstOrDefault(found => Tool(found.Name) is null) is { } stranger)
+        {
+            return $"its sheet's {stranger.Name} names no AI tool keypaste knows";
         }
 
         return sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).FirstOrDefault(row => Tool(row.Name) is null) is { } unknown
@@ -117,6 +118,15 @@ internal static partial class ScreenDrawing
             foreach (var row in rows)
             {
                 Install(tools, Tool(row.Name)!, row.Sub);
+            }
+
+            // The tools a Connect sheet found that the list doesn't name, each found and not set up; one not installed isn't put here.
+            foreach (var found in sample.Sheet?.Tools ?? [])
+            {
+                if (found.Sub == Keypaste.Desktop.Resources.Strings.Found && Tool(found.Name) is { } tool && rows.All(row => row.Name != found.Name))
+                {
+                    Install(tools, tool, _notSetUp);
+                }
             }
 
             // A rule saved for the open agent in a project, as its row "In keypaste-services | Always allow saved rule" draws it; saved first, since a change of rules ends what is allowed until the vault locks.
@@ -346,6 +356,7 @@ internal static partial class ScreenDrawing
         if (title == Keypaste.Desktop.Resources.Strings.ConnectAnAITool)
         {
             agents.StartConnectCommand.Execute(null);
+            Settle(agents.Opening);
         }
         else if (row is not null && title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(row.Title))
         {
@@ -356,6 +367,45 @@ internal static partial class ScreenDrawing
         {
             agents.ConnectCommand.Execute(row);
             Settle(agents.Opening);
+        }
+
+        WindowInput.Drain();
+
+        if (agents.Connection is { } pane)
+        {
+            ShowConnecting(pane, sample.Sheet);
+        }
+    }
+
+    /// <summary>
+    /// A tool's part of the Connect sheet as the drawing has it: Set it up by hand open where the drawing heads its lines with them; the
+    /// connection under way, which can't be held still, drawn from the state its button reads; or, where a note says what came of it, the
+    /// connection run on this computer of the state's own and its check's sentence, since no tool's bridge answers here.
+    /// </summary>
+    private static void ShowConnecting(ConnectClientViewModel pane, DrawnSheet sheet)
+    {
+        if (sheet.Lines?.Any(heading => heading == Keypaste.Desktop.Resources.UseText.AddTheseLinesTo(pane.Client.DisplayName)) == true)
+        {
+            pane.SetsUpByHand = true;
+        }
+
+        if (sheet.Busy)
+        {
+            SetDrawnState(pane, nameof(pane.IsRunning), true);
+        }
+
+        if (sheet.Note is { } note)
+        {
+            pane.ConfirmCommand.Execute(null);
+            Settle(pane.ConfirmCommand.ExecutionTask ?? Task.CompletedTask);
+            Settle(pane.Checking);
+
+            // "Cursor can reach keypaste.": the sentence the check ends with when the tool's bridge lists what it may see.
+            if (note == $"{pane.Client.DisplayName} can reach keypaste.")
+            {
+                SetDrawnState(pane, nameof(pane.Reaches), true);
+                SetDrawnState(pane, nameof(pane.CheckMessage), note);
+            }
         }
 
         WindowInput.Drain();
