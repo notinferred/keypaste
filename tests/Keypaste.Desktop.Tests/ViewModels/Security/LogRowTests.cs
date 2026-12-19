@@ -60,7 +60,7 @@ public sealed class LogRowTests
     [InlineData("automatic", "Allowed by rule")]
     [InlineData("automatic-commands", "Allowed by rule")]
     [InlineData("always-allowed", "Always allowed")]
-    [InlineData("until-locked", "Allowed until locked")]
+    [InlineData("until-locked", "Allowed until lock")]
     [InlineData("policy", "Allowed by rule")]
     public void A_release_nobody_was_asked_about_says_so(string method, string result)
     {
@@ -68,6 +68,33 @@ public sealed class LogRowTests
 
         Assert.Equal(result, row.Result);
         Assert.Equal(LogTone.Ok, row.Tone);
+    }
+
+    /// <summary>A release the person allowed until the vault locks says so, not that it was allowed once (211).</summary>
+    [Fact]
+    public void A_release_allowed_until_the_vault_locks_says_until_lock()
+    {
+        var row = Row(Entry("request_credential", "granted", "prompt") with
+        {
+            Entry = "env/.env.newsletter",
+            Field = "DATABASE_URL",
+            Reason = "a person approved this request and allows this item's field to this agent until the vault locks",
+        });
+        var once = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL" });
+
+        Assert.Equal(("Allowed until lock", LogTone.Ok), (row.Result, row.Tone));
+        Assert.Equal("Allowed once", once.Result);
+    }
+
+    /// <summary>A value an agent had the person save reads by the field it changed, approved by the person (211).</summary>
+    [Fact]
+    public void A_value_an_agent_saved_reads_by_the_field_it_changed()
+    {
+        var saved = Row(Entry("request_save", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL", Origin = "supplied by claude-code" });
+        var offered = Row(Entry("request_save", "denied", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL", Origin = "supplied by claude-code" });
+
+        Assert.Equal(("Changed ", "DATABASE_URL", string.Empty, "Approved by you"), (saved.Verb, saved.SubjectWords, saved.PlaceWords, saved.Result));
+        Assert.Equal(("Offered a value it supplied", "Denied"), (offered.Action, offered.Result));
     }
 
     /// <summary>The end of an Allow until locked is its own muted row in Activity, never a release.</summary>

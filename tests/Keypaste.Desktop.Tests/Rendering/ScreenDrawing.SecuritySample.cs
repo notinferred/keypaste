@@ -8,6 +8,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -165,9 +166,13 @@ internal static partial class ScreenDrawing
         List<int> edited = [];
         var written = 0;
 
+        // The value a row names by its field alone is the one another row names by its field and item.
+        var named = rows.Select(row => Regex.Match(row.What, @"^Used (?<field>\S+) from (?<item>\S+)")).Where(used => used.Success)
+            .Select(used => (Field: used.Groups["field"].Value, Item: used.Groups["item"].Value)).ToList();
+
         foreach (var row in rows.Reverse())
         {
-            if (LogRecord(row, vault, LoggedAt(row.When)) is not { } record)
+            if (LogRecord(row, vault, LoggedAt(row.When), named) is not { } record)
             {
                 continue;
             }
@@ -203,24 +208,48 @@ internal static partial class ScreenDrawing
     }
 
     // The record behind a drawn row, by its sentence's form, or null for a row keypaste keeps no record of.
-    private static AuditRecord? LogRecord(DrawnLogRow row, string vault, DateTimeOffset at)
+    private static AuditRecord? LogRecord(DrawnLogRow row, string vault, DateTimeOffset at, List<(string Field, string Item)> named)
     {
         var parts = _logRow.Match(row.What);
         var what = parts.Groups["what"].Value.Trim();
         var result = parts.Groups["result"].Success ? parts.Groups["result"].Value.Trim() : string.Empty;
         var client = Tool(row.Who) is { } tool ? new AuditClient(tool.Id, null, tool.Id) : new AuditClient(row.Who, null, row.Who);
 
-        AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method) => new()
+        AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method, string reason = "drawn") => new()
         {
             Tool = "request_credential",
             Client = client,
             Args = AuditArgs.ForCredentialRequest(entry, field, "run the newsletter migration"),
             Decision = decision,
             Method = method,
-            Reason = "drawn",
+            Reason = reason,
             Exposure = ["**"],
             Vault = vault,
         };
+
+        (string Field, string Item) Named(string field) => named.FirstOrDefault(pair => pair.Field == field) is { Item.Length: > 0 } pair ? pair : (field, field);
+
+        // An agent's value the person approved saving into a field it names.
+        if (Regex.Match(what, @"^Changed (?<field>\S+)$") is { Success: true } changed && Tool(row.Who) is not null)
+        {
+            var (field, item) = Named(changed.Groups["field"].Value);
+            return RequestRecords.Save(
+                client,
+                new SaveRequest { Item = item, Field = field, Reason = "rotate the database password", Exposure = ["**"], Value = "drawn" },
+                AuditDecision.Granted,
+                AuditMethod.Prompt,
+                "drawn",
+                null,
+                vault);
+        }
+
+        // The person's Always allow until the vault locks, which keypaste records with the release it answered.
+        if (Regex.Match(what, @"^Allowed (?<agent>.+) until lock$") is { Success: true } allowed && Tool(allowed.Groups["agent"].Value) is { } holder)
+        {
+            var (field, item) = named.Count > 0 ? named[0] : ("password", "drawn");
+            client = new AuditClient(holder.Id, null, holder.Id);
+            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, "a person approved this request and allows this item's field to this agent until the vault locks");
+        }
 
         if (Regex.Match(what, @"^Used (?<field>\S+) from (?<item>\S+)$") is { Success: true } used)
         {

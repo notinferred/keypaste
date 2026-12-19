@@ -107,6 +107,7 @@ public static class Strings
     public static string AlsoChangesValue => Manager.GetString("AlsoChangesValue", CultureInfo.CurrentUICulture)!;
     public static string AlsoOnValue => Manager.GetString("AlsoOnValue", CultureInfo.CurrentUICulture)!;
     public static string Always => Manager.GetString("Always", CultureInfo.CurrentUICulture)!;
+    public static string AlwaysAllow => Manager.GetString("AlwaysAllow", CultureInfo.CurrentUICulture)!;
     public static string AlwaysAllowLasts => Manager.GetString("AlwaysAllowLasts", CultureInfo.CurrentUICulture)!;
     public static string AlwaysAllowed => Manager.GetString("AlwaysAllowed", CultureInfo.CurrentUICulture)!;
     public static string AlwaysAnswers => Manager.GetString("AlwaysAnswers", CultureInfo.CurrentUICulture)!;
@@ -455,6 +456,7 @@ public static class Strings
     public static string ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb => Manager.GetString("ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb", CultureInfo.CurrentUICulture)!;
     public static string ForgetRecentVaults => Manager.GetString("ForgetRecentVaults", CultureInfo.CurrentUICulture)!;
     public static string ForgetThemAll => Manager.GetString("ForgetThemAll", CultureInfo.CurrentUICulture)!;
+    public static string ForgetThisRule => Manager.GetString("ForgetThisRule", CultureInfo.CurrentUICulture)!;
     public static string ForgetsWhichVaultsOpenedHereNotTheVaults => Manager.GetString("ForgetsWhichVaultsOpenedHereNotTheVaults", CultureInfo.CurrentUICulture)!;
     public static string FoundDotEnvWithOneValue => Manager.GetString("FoundDotEnvWithOneValue", CultureInfo.CurrentUICulture)!;
     public static string FoundDotEnvWithValue => Manager.GetString("FoundDotEnvWithValue", CultureInfo.CurrentUICulture)!;
@@ -530,6 +532,7 @@ public static class Strings
     public static string ImportPlaintextWarning => Manager.GetString("ImportPlaintextWarning", CultureInfo.CurrentUICulture)!;
     public static string Imported => Manager.GetString("Imported", CultureInfo.CurrentUICulture)!;
     public static string ImportedKeepingFileValue => Manager.GetString("ImportedKeepingFileValue", CultureInfo.CurrentUICulture)!;
+    public static string In => Manager.GetString("In", CultureInfo.CurrentUICulture)!;
     public static string InDays => Manager.GetString("InDays", CultureInfo.CurrentUICulture)!;
     public static string InFolderValue => Manager.GetString("InFolderValue", CultureInfo.CurrentUICulture)!;
     public static string InOneDay => Manager.GetString("InOneDay", CultureInfo.CurrentUICulture)!;
@@ -1007,6 +1010,7 @@ public static class Strings
     public static string SavedInTheVaultFile => Manager.GetString("SavedInTheVaultFile", CultureInfo.CurrentUICulture)!;
     public static string SavedLoginsThatMatchThisSite => Manager.GetString("SavedLoginsThatMatchThisSite", CultureInfo.CurrentUICulture)!;
     public static string SavedOneVariableInValue => Manager.GetString("SavedOneVariableInValue", CultureInfo.CurrentUICulture)!;
+    public static string SavedRule => Manager.GetString("SavedRule", CultureInfo.CurrentUICulture)!;
     public static string SavedRulesValue => Manager.GetString("SavedRulesValue", CultureInfo.CurrentUICulture)!;
     public static string SavedSearches => Manager.GetString("SavedSearches", CultureInfo.CurrentUICulture)!;
     public static string SavedVariableInValue => Manager.GetString("SavedVariableInValue", CultureInfo.CurrentUICulture)!;
@@ -1248,6 +1252,7 @@ public static class Strings
     public static string TypeASearchToSave => Manager.GetString("TypeASearchToSave", CultureInfo.CurrentUICulture)!;
     public static string TypeAndRules => Manager.GetString("TypeAndRules", CultureInfo.CurrentUICulture)!;
     public static string TypeAndRulesMenu => Manager.GetString("TypeAndRulesMenu", CultureInfo.CurrentUICulture)!;
+    public static string TypeInValue => Manager.GetString("TypeInValue", CultureInfo.CurrentUICulture)!;
     public static string TypeItAgain => Manager.GetString("TypeItAgain", CultureInfo.CurrentUICulture)!;
     public static string TypeOfXIsY => Manager.GetString("TypeOfXIsY", CultureInfo.CurrentUICulture)!;
     public static string TypeOrGenerateOne => Manager.GetString("TypeOrGenerateOne", CultureInfo.CurrentUICulture)!;

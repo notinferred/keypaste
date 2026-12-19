@@ -2,20 +2,28 @@ using Keypaste.Core.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>One entry of a When it asks menu, the one that holds checked; kept for the menu's life, since a menu shows the entries it first opened with.</summary>
+/// <summary>
+/// One entry of a When it asks menu or of a saved rule's menu, the one that holds checked; kept for the menu's life, since a menu shows the
+/// entries it first opened with.
+/// </summary>
 internal sealed partial class RuleChoice : ObservableObject
 {
     /// <param name="kind">The type it sets, or null for every type at once.</param>
     /// <param name="rule">The agent's own rule, or null for the default Every agent sets.</param>
-    internal RuleChoice(RuledType? kind, AccessRule? rule)
+    /// <param name="scope">The saved rule it changes, whose null <paramref name="rule"/> forgets it; null for an entry of a When it asks menu.</param>
+    internal RuleChoice(RuledType? kind, AccessRule? rule, TypeRule? scope = null)
     {
         Kind = kind;
         Rule = rule;
+        Scope = scope;
     }
 
     internal RuledType? Kind { get; }
 
     internal AccessRule? Rule { get; }
+
+    /// <summary>The saved rule it changes, or null.</summary>
+    internal TypeRule? Scope { get; }
 
     /// <summary>What the menu says.</summary>
     [ObservableProperty]

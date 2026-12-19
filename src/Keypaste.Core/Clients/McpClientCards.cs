@@ -122,7 +122,7 @@ public static class McpClientCards
             var draft = Card(key, Nonempty(client.Label), client.Name);
             draft.Connections++;
             draft.Sessions.Add(new McpClientSession(
-                client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.Sanitize(folder, AttachClient.MaximumLength).Text : null,
+                client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
                 client.LastRequestAt));
 
             draft.Seen(client.LastRequestAt);

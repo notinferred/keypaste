@@ -27,6 +27,7 @@
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
       Grid.section-head           a table's label with a link at its end
+      TextBlock.label-words       a boxed row's label set in runs, a project's name in mono, as the row's label reads
       Border.access-now           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
                                   name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
       ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
@@ -279,6 +280,11 @@
   </Style>
   <Style Selector="Grid.recent-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.label-words">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="Grid.section-head">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />

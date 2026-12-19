@@ -1482,4 +1482,9 @@
   <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
   <data name="AnEncryptedCopy" xml:space="preserve"><value>An encrypted copy</value></data>
   <data name="LearnMoreAboutBackups" xml:space="preserve"><value>Learn more about backups</value></data>
+  <data name="In" xml:space="preserve"><value>In</value></data>
+  <data name="TypeInValue" xml:space="preserve"><value>{0} in</value></data>
+  <data name="AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>
+  <data name="SavedRule" xml:space="preserve"><value>saved rule</value></data>
+  <data name="ForgetThisRule" xml:space="preserve"><value>Forget this rule</value></data>
 </root>

@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -117,6 +119,12 @@ internal static partial class ScreenDrawing
                 Install(tools, Tool(row.Name)!, row.Sub);
             }
 
+            // A rule saved for the open agent in a project, as its row "In keypaste-services | Always allow saved rule" draws it; saved first, since a change of rules ends what is allowed until the vault locks.
+            if (sample.List?.Rows?.FirstOrDefault(row => row.Selected) is { } open && Tool(open.Name) is { } owner)
+            {
+                SaveProjectRules(authority, owner.Id, sample.Tables ?? []);
+            }
+
             // A tool recently seen asked an hour ago; one in session holds its connection while the state is drawn.
             foreach (var row in rows.Where(row => row.Sub == _recentlySeen))
             {
@@ -178,6 +186,27 @@ internal static partial class ScreenDrawing
         {
             Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // Each table row "In <project> | <answer> saved rule", saved for the agent as the rules file keeps it.
+    private static void SaveProjectRules(AppAuthority authority, string agent, IReadOnlyList<string> tables)
+    {
+        foreach (var row in tables)
+        {
+            if (Regex.Match(row, $@"^{Keypaste.Desktop.Resources.Strings.In} (?<project>\S+) \| (?<answer>.+?) ?{Keypaste.Desktop.Resources.Strings.SavedRule}$") is not { Success: true } saved)
+            {
+                continue;
+            }
+
+            var answer = saved.Groups["answer"].Value.Trim() switch
+            {
+                var words when words == Keypaste.Desktop.Resources.Strings.AlwaysAllow => AccessRule.Allow,
+                var words when words == Keypaste.Desktop.Resources.Strings.Block => AccessRule.Block,
+                _ => AccessRule.Ask,
+            };
+            var scope = new TypeRule(null, agent, ThisVault: false, saved.Groups["project"].Value, answer);
+            Assert.True(authority.ChangeRules(agent, rules => rules.Setting(scope, answer, confirmed: true)).Changed, $"the rule for {agent} in {scope.Project} was not saved");
         }
     }
 

@@ -403,6 +403,36 @@
                               </ItemsControl>
                             </Expander>
                           </Border>
+                          <!-- Each rule saved for the agent in a project, a row of its own with its answer's menu (A50). -->
+                          <ItemsControl Name="SavedRules" ItemsSource="{Binding Settings.SavedRules, FallbackValue={x:Null}}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <ctl:GroupedRows />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="agentsvm:SavedRuleRow">
+                                <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                                  <ctl:FieldRow.LabelContent>
+                                    <TextBlock Classes="label-words"><Run Text="{Binding Before}" /><Run Text=" " /><Run Classes="mono" Text="{Binding Project}" /></TextBlock>
+                                  </ctl:FieldRow.LabelContent>
+                                  <ctl:FieldRow.Actions>
+                                    <Button Name="SavedRuleAsks" Classes="quiet-menu" AutomationProperties.Name="{Binding Name}"
+                                            IsEnabled="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).Selected.Settings.HasRules, FallbackValue=False}">
+                                      <StackPanel>
+                                        <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
+                                        <TextBlock Classes="cell-small" Text="{x:Static res:Strings.SavedRule}" />
+                                        <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+                                      </StackPanel>
+                                      <Button.Flyout>
+                                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                      </Button.Flyout>
+                                    </Button>
+                                  </ctl:FieldRow.Actions>
+                                </ctl:FieldRow>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
                           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MayRunCommands}">
                             <TextBlock Name="RunSummary" Classes="cell" Text="{Binding Settings.RunSummary, FallbackValue=—}" />
                             <ctl:FieldRow.Actions>
