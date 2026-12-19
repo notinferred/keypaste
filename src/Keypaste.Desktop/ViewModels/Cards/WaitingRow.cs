@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
@@ -64,7 +63,7 @@ internal sealed partial class WaitingRow : ObservableObject
     internal string Wants => IsAgent ? Resources.Strings.AsksFor : Resources.Strings.AsksTo;
 
     /// <summary>The request in one sentence, as the unlock card says it: "Chrome asked to fill a login on northwind.dev."</summary>
-    internal string CardSentence => string.Format(CultureInfo.CurrentCulture, IsAgent ? Resources.Strings.AskedForValue : Resources.Strings.AskedToValue, Requester, Asked);
+    internal string CardSentence => Resources.UseText.Asked(IsAgent, Requester, Asked);
 
     /// <summary>The time left in seconds, as <c>42 s</c>; a request waits less than a minute.</summary>
     [ObservableProperty]
@@ -86,7 +85,7 @@ internal sealed partial class WaitingRow : ObservableObject
         }
 
         var seconds = (int)Math.Ceiling(left.TotalSeconds);
-        TimeLeft = string.Format(CultureInfo.CurrentCulture, Resources.Strings.SecondsShortValue, seconds);
+        TimeLeft = Resources.UseText.SecondsShort(seconds);
         Left = Math.Clamp(100 * left / WaitingToUnlock.Expiry, 0, 100);
     }
 }
