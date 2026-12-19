@@ -2,6 +2,8 @@ using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.HardwareKeys;
@@ -111,7 +113,7 @@ public sealed class UnlockFormTests
     private static Color? Ink(Button button) =>
         (button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter").Foreground as ISolidColorBrush)?.Color;
 
-    /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, as A04 draws it; a sound copy can.</summary>
+    /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, from the open list or by the arrow keys on the closed one; the form says why.</summary>
     [Fact]
     public Task A_damaged_backup_is_listed_but_cannot_be_chosen() => HeadlessSession.On(() =>
     {
@@ -122,18 +124,38 @@ public sealed class UnlockFormTests
         File.Copy(fixture.Path_, Path.Combine(backups, $"{name}.20261216T194700Z.kdbx"));
         File.WriteAllText(Path.Combine(backups, $"{name}.20261202T101400Z.kdbx"), "damaged");
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post);
         var window = Show(model);
 
         model.StartRestoreCommand.Press();
         WindowInput.Drain();
         var list = Named<ComboBox>(window, "BackupList");
-        list.IsDropDownOpen = true;
-        WindowInput.Drain();
-
         var rows = model.Restore!.Rows;
         Assert.Contains(rows, row => row.IsDamaged);
         Assert.Contains(rows, row => !row.IsDamaged);
+
+        // The list never opened has no items to disable, so the arrow keys reach the damaged copy: it is refused there too, and said why.
+        var chosen = model.Restore.Selected;
+        Assert.False(chosen!.IsDamaged);
+        list.Focus();
+        WindowInput.Drain();
+
+        for (var press = 0; press < rows.Count; press++)
+        {
+            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            WindowInput.Drain();
+        }
+
+        Assert.False(list.IsDropDownOpen, "the arrow keys opened the list");
+        Assert.Same(chosen, model.Restore.Selected);
+        Assert.Same(chosen, list.SelectedItem);
+        var said = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("form-message") && text.IsEffectivelyVisible);
+        Assert.Equal("That copy is damaged, so it can't be restored.", said.Text);
+
+        // Opened, the damaged copy's item takes no press.
+        list.IsDropDownOpen = true;
+        WindowInput.Drain();
 
         foreach (var row in rows)
         {

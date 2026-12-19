@@ -54,6 +54,8 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
 
     private const string _refused = "Wrong password, or the backup is damaged.";
 
+    private const string _damaged = "That copy is damaged, so it can't be restored.";
+
     private const string _refusedWithKeyfile = "That password and key file don't open this backup, or the backup is damaged.";
 
     private const string _expired = "That was left waiting a while, so the password was cleared. Nothing was changed. Type it again.";
@@ -142,6 +144,14 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         get => _selected;
         set
         {
+            // A damaged copy is never chosen, however it is picked, the arrow keys on the closed list included: the choice stays, and the form says why.
+            if (value is { IsDamaged: true })
+            {
+                Message = _damaged;
+                _post(ShowKeptChoice);
+                return;
+            }
+
             if (SetProperty(ref _selected, value))
             {
                 CheckCommand.NotifyCanExecuteChanged();
@@ -152,6 +162,17 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     }
 
     internal int MaskedLength => _password.Length;
+
+    // Puts the list back on the copy kept, once its own change has ended: a binding passes on only a value that differs from the last it read,
+    // and that was the kept copy, so the list hears none first.
+    private void ShowKeptChoice()
+    {
+        var kept = _selected;
+        _selected = null;
+        OnPropertyChanged(nameof(Selected));
+        _selected = kept;
+        OnPropertyChanged(nameof(Selected));
+    }
 
     /// <summary>What the password's eye shows: what was typed, read only while shown.</summary>
     internal TypedReveal Revealed => _revealed ??= new(this, nameof(MaskedLength), () => _password);
