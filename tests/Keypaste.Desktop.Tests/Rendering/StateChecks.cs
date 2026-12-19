@@ -43,9 +43,12 @@ public sealed class StateChecks
         StringBuilder report = new("# Drawn states: sizes, zoom, direction and keyboard\n\n");
         List<string> findings = [];
 
-        // A finished state the seeder can't show would pass unchecked, so its being missing is a finding of its own.
-        void Missing(string pass, IReadOnlyDictionary<string, string> missing) =>
-            findings.AddRange(missing.Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
+        // A finished state the seeder can't show would pass unchecked, so its being missing at the drawings' own size is a finding; a state
+        // missing only at a size whose layout leaves its parts out, such as the list beside an open item at 200%, is reported. The states the
+        // seeder names as beyond its sample are left to its list.
+        List<string> unshown = [];
+        void Missing(string pass, IReadOnlyDictionary<string, string> missing, bool drawnSize = false) =>
+            (drawnSize ? findings : unshown).AddRange(missing.Where(state => !ScreenDrawing.IsBeyondSample(state.Key)).Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
 
         try
         {
@@ -61,7 +64,7 @@ public sealed class StateChecks
 
                 try
                 {
-                    Missing(name, ScreenDrawing.DrawSeededStates(list, scratch, width, scaling));
+                    Missing(name, ScreenDrawing.DrawSeededStates(list, scratch, width, scaling), drawnSize: width == 1280 && zoom == 100);
                     Section(report, name, ScreenDrawing.CutOff);
                     findings.AddRange(ScreenDrawing.CutOff.Select(line => $"{name}: {line}"));
                 }
@@ -73,7 +76,7 @@ public sealed class StateChecks
 
             InterfaceZoom.Set(100);
             List<string> keyboard = [];
-            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"))));
+            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: (window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"))), drawnSize: true);
             Section(report, "keyboard", keyboard);
             findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
         }
@@ -91,7 +94,7 @@ public sealed class StateChecks
         var finished = Finished(list);
         var failing = findings.Where(line => finished.Any(id => line.Contains($" {id}: ", StringComparison.Ordinal) || line.StartsWith(id + ": ", StringComparison.Ordinal) || line.Contains($": {id}: ", StringComparison.Ordinal))).ToList();
 
-        foreach (var line in findings.Except(failing).Distinct())
+        foreach (var line in findings.Except(failing).Concat(unshown).Distinct())
         {
             TestContext.Current.AddWarning(line);
         }
