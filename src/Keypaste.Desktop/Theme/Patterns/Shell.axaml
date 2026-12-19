@@ -169,6 +169,21 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{DynamicResource KpToastIconMargin}" />
   </Style>
+  <!-- When the clipboard clears: the clock and its words in dim, 7 apart (424). -->
+  <Style Selector="StackPanel.toast-clears">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpStatusDotGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.toast-clears > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.toast-clears > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="StackPanel.toast-actions">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpToastActionsSpacing}" />

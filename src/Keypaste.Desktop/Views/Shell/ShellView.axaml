@@ -432,10 +432,11 @@
           </Grid>
         </Border>
       </StackPanel>
-    </Grid>
 
-    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130): the vault's own, then the screen's, with the toasts just above them. -->
+    <!-- Every notice in one place, centred at the foot of the window's body over the content, so none pushes what is under it down (F.130)
+         and none covers the strips under it: the vault's own, then the screen's, with the toasts just above them. -->
     <StackPanel Name="Notices"
+                Grid.Row="1"
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
@@ -483,11 +484,15 @@
               <!-- What the last change did, and the way back while nothing has been written since. -->
               <ctl:ToastBox IsVisible="{Binding HasNotice}">
                 <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-                  <ctl:KpIcon Classes="ok" Icon="circle-check" />
+                  <!-- A deletion is marked with the trash in muted (313, 423), any other change with the check. -->
+                  <Panel Classes="toast-icon">
+                    <ctl:KpIcon Classes="muted" Icon="trash" IsVisible="{Binding NoticeIsDeletion}" />
+                    <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding !NoticeIsDeletion}" />
+                  </Panel>
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <!-- Its one action and the key that does the same (DESIGN, Toast: Undo ⌘Z). -->
                   <StackPanel Grid.Column="2" Classes="toast-actions" IsVisible="{Binding CanUndo}">
-                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
+                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <ctl:KeyHint x:Name="UndoKeyHint" IsVisible="{Binding OffersUndoKey}">
                       <TextBlock Text="{x:Static plat:ShortcutText.UndoKey}" />
@@ -772,18 +777,19 @@
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
+      <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}">
         <StackPanel Classes="toast-list">
           <StackPanel Classes="toast-actions">
-            <ctl:KpIcon Classes="ok" Icon="clipboard-check" />
             <TextBlock VerticalAlignment="Center"
+                       ctl:MachineRuns.InText="True"
                        IsVisible="{Binding Clipboard.ShowsLabel}"
                        ctl:Announcer.Says="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}"
                        Text="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}" />
-            <TextBlock VerticalAlignment="Center"
-                       Classes="muted"
-                       IsVisible="{Binding Clipboard.IsCounting}"
-                       Text="{Binding Clipboard.SecondsLeft, StringFormat={x:Static res:Strings.ClearsInValueS}}" />
+            <StackPanel Classes="toast-clears" IsVisible="{Binding Clipboard.IsCounting}">
+              <ctl:KpIcon Icon="clock" />
+              <TextBlock Text="{Binding Clipboard.SecondsLeft, StringFormat={x:Static res:Strings.ClearsInValueS}}" />
+            </StackPanel>
             <TextBlock VerticalAlignment="Center"
                        TextWrapping="Wrap"
                        Classes="secondary wraps"
@@ -795,11 +801,6 @@
                     IsVisible="{Binding Clipboard.IsCounting}"
                     Command="{Binding Clipboard.ClearNowCommand}" />
           </StackPanel>
-          <ProgressBar Classes="thin"
-                       Minimum="0"
-                       Maximum="1"
-                       Value="{Binding Clipboard.Fraction}"
-                       IsVisible="{Binding Clipboard.IsCounting}" />
         </StackPanel>
       </ctl:ToastBox>
 
@@ -850,6 +851,7 @@
       </ItemsControl>
 
     </StackPanel>
+    </Grid>
 
     <!-- Help › Uninstall keypaste…, as a dialog on the modal backdrop over the window. -->
     <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">

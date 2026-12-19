@@ -58,7 +58,7 @@
   <data name="ClearMenu" xml:space="preserve"><value>Clear menu</value></data>
   <data name="ClearNow" xml:space="preserve"><value>Clear now</value></data>
   <data name="ClearSearch" xml:space="preserve"><value>Clear search</value></data>
-  <data name="ClearsInValueS" xml:space="preserve"><value>Clears in {0}s</value></data>
+  <data name="ClearsInValueS" xml:space="preserve"><value>Clears in {0} s</value></data>
   <data name="Close" xml:space="preserve"><value>Close</value></data>
   <data name="CloseThisMessage" xml:space="preserve"><value>Close this message</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close window</value></data>
@@ -399,7 +399,7 @@
   <data name="UseAYubiKey" xml:space="preserve"><value>Use a YubiKey</value></data>
   <data name="UseThisVaultForAgentsAndTheXb47c9a" xml:space="preserve"><value>Use this vault for agents and the CLI</value></data>
   <data name="Username" xml:space="preserve"><value>Username</value></data>
-  <data name="ValueCopied" xml:space="preserve"><value>{0} copied.</value></data>
+  <data name="ValueCopied" xml:space="preserve"><value>{0} copied</value></data>
   <data name="Vault" xml:space="preserve"><value>Vault</value></data>
   <data name="Version" xml:space="preserve"><value>Version</value></data>
   <data name="Views" xml:space="preserve"><value>Views</value></data>
@@ -1302,7 +1302,7 @@
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
   <data name="EditDiscardedAtLock" xml:space="preserve"><value>Your edit to {0} on {1} was not saved: keypaste locked while it was open.</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
-  <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>Deleted {0}. It stays in the item's history.</value></data>
+  <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="ClickNameOrValueToEdit" xml:space="preserve"><value>Click a name or value to edit</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
@@ -1509,4 +1509,5 @@
   <data name="ExportDeleteValueNow" xml:space="preserve"><value>Delete {0} now.</value></data>
   <data name="ExportHoldsYourPasswords" xml:space="preserve"><value>It holds your passwords unencrypted. Empty the trash too.</value></data>
   <data name="ExportBackupsMayHoldACopy" xml:space="preserve"><value>Backups and snapshots may still hold a copy.</value></data>
+  <data name="ValueMovedToTrash" xml:space="preserve"><value>{0} moved to Trash</value></data>
 </root>

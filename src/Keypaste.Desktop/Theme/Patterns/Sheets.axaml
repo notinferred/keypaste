@@ -101,8 +101,15 @@
   <Style Selector=":is(Control).sheets-spaced">
     <Setter Property="Margin" Value="{DynamicResource KpSheetsSpacedMargin}" />
   </Style>
-  <Style Selector="ToggleButton.sheets-disclosure">
+  <Style Selector=":is(Button).sheets-disclosure">
     <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector=":is(Button).sheets-disclosure > StackPanel.icon-label">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSheetsStateGap}" />
+  </Style>
+  <Style Selector=":is(Button).sheets-disclosure > StackPanel.icon-label > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Panel.sheets-file-frame">

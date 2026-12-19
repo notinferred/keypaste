@@ -189,7 +189,10 @@
             <ItemsControl x:Name="ShareFields" Classes="sheets-fields" ItemsSource="{Binding FieldChoices}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="securityvm:ShareFieldChoice">
-                  <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}" />
+                  <!-- The name as words, since a field's underscores are no access keys. -->
+                  <CheckBox IsChecked="{Binding IsChecked}">
+                    <TextBlock Text="{Binding Label}" />
+                  </CheckBox>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

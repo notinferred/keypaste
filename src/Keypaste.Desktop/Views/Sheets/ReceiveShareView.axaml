@@ -34,29 +34,19 @@
                     Content="{Binding OpenLabel}"
                     Command="{Binding OpenCommand}" />
             <!-- The sign-in expired: the sheet sends the sign-in link in place of Open, then sends it again. -->
-            <Button x:Name="ReceiveSendSignInLink"
-                    Classes="primary"
-                    Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
-                    Content="{x:Static res:Strings.SendSignInLink}"
-                    Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}">
-              <Button.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="NeedsSignIn" />
-                  <Binding Path="SignIn.IsAsking" FallbackValue="False" />
-                </MultiBinding>
-              </Button.IsVisible>
-            </Button>
-            <Button x:Name="ReceiveSendSignInAgain"
-                    Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
-                    Content="{x:Static res:Strings.SendAgain}"
-                    Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}">
-              <Button.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="NeedsSignIn" />
-                  <Binding Path="SignIn.IsWaiting" FallbackValue="False" />
-                </MultiBinding>
-              </Button.IsVisible>
-            </Button>
+            <Panel IsVisible="{Binding NeedsSignIn}">
+              <Button x:Name="ReceiveSendSignInLink"
+                      Classes="primary"
+                      Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
+                      IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}"
+                      Content="{x:Static res:Strings.SendSignInLink}"
+                      Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="ReceiveSendSignInAgain"
+                      Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
+                      IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}"
+                      Content="{x:Static res:Strings.SendAgain}"
+                      Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
+            </Panel>
           </StackPanel>
         </Grid>
 
