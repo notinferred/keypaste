@@ -5,15 +5,15 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Cards;
 
-/// <summary>A prompt's time bar is full and named with the whole time from its first tick, drains to empty, and shows the second a key waits to press an allow only while that allow waits for nothing else.</summary>
+/// <summary>A prompt's time left is whole and named with the whole time from its first tick and drains to empty; a prompt is arming until it arms, and again once disarmed, only while its allow waits for nothing else.</summary>
 [Trait("Level", "Unit")]
-public sealed class PromptTimeBarTests
+public sealed class PromptTimeAndArmingTests
 {
     private static ApprovalPrompt Request() =>
         ApprovalPrompt.For("claude-code", new EntryName("services", "Mail"), "password", "send the report", "mail-bot");
 
     [Fact]
-    public void The_bar_starts_full_named_with_the_whole_time_and_drains_to_empty()
+    public void The_time_left_starts_whole_named_with_the_whole_time_and_drains_to_empty()
     {
         var prompt = new ApprovalViewModel(Request());
 
@@ -28,7 +28,7 @@ public sealed class PromptTimeBarTests
     }
 
     [Fact]
-    public void Arming_shows_until_the_prompt_arms_and_again_when_it_is_disarmed()
+    public void A_prompt_is_arming_until_it_arms_and_again_when_it_is_disarmed()
     {
         var prompt = new ApprovalViewModel(Request());
 

@@ -19,7 +19,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 /// <remarks>
 /// It draws the states in <c>drawn-states.json</c> beside this file, the drawings with public sample names, or the list KEYPASTE_STATES
-/// names. A finding fails the run for a state whose drawing page the list names as <c>finished</c>; for the rest it is a warning, so an
+/// names. A finding fails the run for a state the list names as <c>finished</c>, by its ID; for the rest it is a warning, so an
 /// area's findings are listed until it is rebuilt. With KEYPASTE_STATES_OUT set it also writes every finding to <c>checks.md</c> there.
 /// The copy is refreshed from design/states.json's entries for its pages, the main window's and the item pane's, when one of them changes.
 /// </remarks>
@@ -101,12 +101,14 @@ public sealed class StateChecks
         Assert.True(failing.Count == 0, "findings in finished areas:\n" + string.Join('\n', failing.Distinct()));
     });
 
-    // The states of the pages the list names as finished.
+    // The states the list names as finished, by their IDs, each of which it holds.
     private static List<string> Finished(string list)
     {
         using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(list));
-        var pages = document.RootElement.TryGetProperty("finished", out var named) ? named.EnumerateArray().Select(page => page.GetString()!).ToHashSet(StringComparer.Ordinal) : [];
-        return [.. DrawnSample.Read(list).Where(state => pages.Contains(state.File)).Select(state => state.Id)];
+        var named = document.RootElement.TryGetProperty("finished", out var finished) ? finished.EnumerateArray().Select(state => state.GetString()!).ToList() : [];
+        var listed = DrawnSample.Read(list).Select(state => state.Id).ToHashSet(StringComparer.Ordinal);
+        Assert.True(named.All(listed.Contains), "finished names states the list doesn't hold: " + string.Join(", ", named.Where(id => !listed.Contains(id))));
+        return named;
     }
 
     private static string Committed()

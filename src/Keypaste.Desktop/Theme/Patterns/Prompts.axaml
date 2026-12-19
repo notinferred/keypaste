@@ -327,8 +327,8 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- Words that tell the person something stay in the readable muted grey, where the drawings set them dim (decision of
-       2026-12-16, helper lines readable at 4.5:1). The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
+  <!-- Words that tell the person something stay in the readable muted grey, 4.5:1 on the card, where the drawings set them
+       dim. The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
   <Style Selector="StackPanel.claim-foot > Border.claim-expired, StackPanel.claim-foot > ProgressBar.claim-time,
                    StackPanel.claim-foot > Border.claim-rule, StackPanel.claim-foot > DockPanel.claim-footer">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
@@ -451,7 +451,14 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
   </Style>
-  <Style Selector="Border.claim-says > StackPanel > Border.claim-quote > ScrollViewer > TextBlock">
+  <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
+       so words beyond its two lines never pass unseen (THREATS T-2). -->
+  <Style Selector="Border.claim-quote > ScrollViewer">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="TextBlock.claim-reason">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="FontWeight" Value="Normal" />
@@ -571,7 +578,7 @@
     <Setter Property="DockPanel.Dock" Value="Left" />
     <Setter Property="Margin" Value="{StaticResource KpCardOptionIconMargin}" />
   </Style>
-  <Style Selector="ListBoxItem:selected DockPanel.claim-option > ctl|KpIcon.claim-option-icon">
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > ctl|KpIcon.claim-option-icon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="DockPanel.claim-option > TextBlock">
@@ -583,10 +590,12 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <Style Selector="ListBoxItem:selected DockPanel.claim-option > TextBlock.claim-option-text">
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > TextBlock.claim-option-text">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <!-- The quieter words are capped, so a long site never takes the row from the folder and title that tell same-named items apart. -->
   <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSmallMaxWidth}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />

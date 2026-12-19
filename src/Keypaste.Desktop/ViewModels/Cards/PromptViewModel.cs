@@ -161,7 +161,7 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private double _answerSeconds;
 
-    /// <summary>Whether a key on an allow waits only for the prompt to arm, which the time bar shows.</summary>
+    /// <summary>Whether an allow waits only for the card to arm, so the card keeps its allows' look while they take nothing.</summary>
     internal bool IsArming => !IsArmed && CanAllow && !IsAnswered;
 
     /// <summary>The person's answer, or a denial for every way the prompt went away without one.</summary>

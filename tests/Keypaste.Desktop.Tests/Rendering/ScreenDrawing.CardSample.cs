@@ -144,6 +144,12 @@ internal static partial class ScreenDrawing
 
             Save(desk, output, id, over: [.. cards.Select(card => (TopLevel)card.Window)]);
 
+            // Where each card stands in the frame and how large it is drawn, which the gate scores beside the drawing's boxes.
+            if (CutOff is null)
+            {
+                File.WriteAllText(Path.Combine(output, id + ".boxes"), System.Text.Json.JsonSerializer.Serialize(cards.Select(card => CardBox(desk, card.Window, scaling))));
+            }
+
             foreach (var (window, _) in cards)
             {
                 CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{id}: {problem}"));
@@ -167,6 +173,13 @@ internal static partial class ScreenDrawing
 
             desk.Close();
         }
+    }
+
+    // The card inside its window's shadow band, in the frame's pixels: left, top, width and height.
+    private static double[] CardBox(Window desk, Window card, double scaling)
+    {
+        var at = OffsetIn(desk, card);
+        return [.. new[] { at.X + CardShadow, at.Y + CardShadow, card.Bounds.Width - (2 * CardShadow), card.Bounds.Height - (2 * CardShadow) }.Select(value => Math.Round(value * scaling))];
     }
 
     // Its place in the line, how much of its time is left, and whether it is armed or expired, as drawn.

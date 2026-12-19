@@ -1,16 +1,33 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), and the request cards' (301, 304, 420, A53), which StateChecks draws in every run. 'finished' names the drawing pages whose states must pass every check; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), and the request cards' (301, 304, 420, A53), which StateChecks draws in every run. 'finished' names the states that must pass every check, each by its ID, so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
-  "app-additions-2026-12-17/screens/A14-search-filter.html",
-  "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
-  "final-2026-12-13/screens/310-menu-new.html",
-  "final-2026-12-13/screens/412-all-kinds-menu.html",
-  "app-additions-2026-12-17/screens/A12-list-sections.html",
-  "app-additions-2026-12-17/screens/A19-title-file-status.html",
-  "app-additions-2026-12-17/screens/A22-hardware-key-save.html",
-  "final-2026-12-13/screens/304-cards-shell-terminal.html",
-  "final-2026-12-13/screens/420-card-linked-set.html",
-  "app-additions-2026-12-17/screens/A53-card-arming.html"
+  "A13-search--focused",
+  "A13-search--typing",
+  "A13-search--results",
+  "A13-search--terms",
+  "A14-search-filter--rest",
+  "A14-search-filter--more",
+  "A15-saved-search-editor--new",
+  "A15-saved-search-editor--edit",
+  "A15-saved-search-editor--rule-menu",
+  "310-menu-new",
+  "412-all-kinds-menu",
+  "A12-list-sections--grouped-by-folder",
+  "A12-list-sections--section-folded",
+  "A12-list-sections--group-menu",
+  "A12-list-sections--search-hides-chosen",
+  "A19-title-file-status--updated",
+  "A19-title-file-status--merging",
+  "A19-title-file-status--idle-countdown",
+  "A19-title-file-status--changed-on-disk",
+  "A19-title-file-status--merge-refused",
+  "A19-title-file-status--file-unreadable",
+  "A22-hardware-key-save--waiting",
+  "304-cards-shell-terminal",
+  "420-card-linked-set",
+  "A53-card-arming--arming",
+  "A53-card-arming--focused",
+  "A53-card-arming--next-in-line"
  ],
  "states": [
   {
@@ -10846,7 +10863,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "2"
+    }
    }
   },
   {
@@ -10946,7 +10972,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "2"
+    }
    }
   },
   {
@@ -11007,7 +11042,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
    }
   },
   {
@@ -11058,7 +11102,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
    }
   },
   {
@@ -11153,7 +11206,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "1"
+    }
    }
   },
   {
@@ -11205,7 +11267,16 @@
        "Details"
       ]
      }
-    ]
+    ],
+    "tray": {
+     "box": [
+      1136,
+      0,
+      24,
+      22
+     ],
+     "count": "3"
+    }
    }
   }
  ]

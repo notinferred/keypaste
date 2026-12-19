@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -195,6 +196,75 @@ public sealed class CardFrameTests
         Tap(window, Avalonia.Input.PhysicalKey.Space);
         Assert.True(model.DetailsOpen);
         Assert.True(window.FindControl<TextBlock>("ToolText")!.IsEffectivelyVisible, "Details opened no facts");
+
+        window.Close();
+    });
+
+    /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2).</summary>
+    [Fact]
+    public Task A_headline_past_48_characters_is_cut_to_48() => HeadlessSession.On(() =>
+    {
+        var field = new string('K', 60);
+        var model = new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("keypaste-services", ".env.newsletter"), field, "deploy", "claude-code") with { Identity = _agent });
+        var window = Shown(new ApprovalWindow(model));
+
+        Assert.Equal(PromptViewModel.HeadlineLength, 48);
+        Assert.Equal(new string('K', 47) + "\u2026", model.HeadlineShown);
+        Assert.Equal(model.HeadlineShown, window.FindControl<TextBlock>("TitleText")!.Text);
+
+        window.Close();
+    });
+
+    /// <summary>
+    /// The agent's words wrap in their fixed box and scroll past it, and the scroll bar stays in view while they run past it, so words
+    /// beyond the box's two lines never pass unseen; the box keeps its height whatever the words (THREATS T-2).
+    /// </summary>
+    [Fact]
+    public Task A_long_reason_wraps_in_its_fixed_box_and_shows_it_runs_on() => HeadlessSession.On(() =>
+    {
+        var reason = string.Join(' ', Enumerable.Repeat("Apply migration 0042 to the newsletter database before the launch.", 6));
+        var shortWindow = Shown(new ApprovalWindow(new ApprovalViewModel(Secret())));
+        var window = Shown(new ApprovalWindow(new ApprovalViewModel(Secret() with { Reason = reason })));
+        var text = window.FindControl<TextBlock>("ReasonText")!;
+        var scroller = text.FindAncestorOfType<ScrollViewer>()!;
+
+        Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
+        Assert.True(text.TextLayout.TextLines.Count > 2, "the reason did not wrap onto more lines than the box shows");
+        Assert.True(scroller.Extent.Height > scroller.Viewport.Height + 1, "the reason's box grew with its words, or showed them all");
+        Assert.False(scroller.AllowAutoHide, "the scroll bar hides, so nothing shows the words run on");
+        Assert.True(scroller.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Any(bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical && bar.IsEffectivelyVisible),
+            "no scroll bar shows the words run past the box");
+        Assert.Equal(shortWindow.FindControl<TextBlock>("ReasonText")!.FindAncestorOfType<Border>()!.Bounds.Height, text.FindAncestorOfType<Border>()!.Bounds.Height);
+
+        shortWindow.Close();
+        window.Close();
+    });
+
+    /// <summary>
+    /// A pick's rows tell same-named items apart by their folder and title, whole, however long the username and site at their end;
+    /// two items alike but for their folder read apart.
+    /// </summary>
+    [Fact]
+    public Task A_pick_row_keeps_its_folder_and_title_whole_beside_a_long_site() => HeadlessSession.On(() =>
+    {
+        const string site = "https://mail.example.com/accounts/very/long/path/to/the/login/page?x=1";
+        ItemCandidate Candidate(string folder, char id) => new()
+        {
+            Name = new EntryName(folder, "Mail"),
+            Item = new string(id, 32),
+            Title = "Mail",
+            Group = folder,
+            Username = "dan@example.com",
+            Url = site,
+        };
+        var prompt = Secret() with { Candidates = [Candidate("work", 'a'), Candidate("home", 'b')] };
+        var window = Shown(new ItemPickWindow(new ItemPickViewModel(prompt)));
+
+        var titles = window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("claim-option-text"))
+            .Select(block => string.Concat(block.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())))
+            .ToList();
+
+        Assert.Equal(["work \u203A Mail", "home \u203A Mail"], titles);
 
         window.Close();
     });

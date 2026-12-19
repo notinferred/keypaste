@@ -59,7 +59,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>The longest item title a question holds.</summary>
     internal const int TitleLength = 32;
 
-
     /// <inheritdoc/>
     internal override bool OffersAlways => _offersAlways;
 

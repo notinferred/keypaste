@@ -73,8 +73,8 @@
             <StackPanel>
               <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
               <Border Classes="claim-quote">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                  <TextBlock Name="ReasonText" Text="{Binding Said}" />
+                <ScrollViewer>
+                  <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />
                 </ScrollViewer>
               </Border>
             </StackPanel>

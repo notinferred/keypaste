@@ -229,6 +229,8 @@
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
   <Thickness x:Key="KpCardOptionIconMargin">0,0,10,0</Thickness>
   <Thickness x:Key="KpCardOptionSmallMargin">10,0,0,0</Thickness>
+  <!-- A choice's quieter words at its end, such as a username and site, give the choice's own name the rest of the row. -->
+  <x:Double x:Key="KpCardOptionSmallMaxWidth">120</x:Double>
   <x:Double x:Key="KpIconSizeCard">14</x:Double>
   <x:Double x:Key="KpIconSizeCardStep">12</x:Double>
   <x:Double x:Key="KpBarPad">16</x:Double>
