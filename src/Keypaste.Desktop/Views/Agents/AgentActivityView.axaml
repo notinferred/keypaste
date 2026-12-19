@@ -517,7 +517,7 @@
                     <CheckBox Name="ConnectFoundTool" Content="{Binding Title}" IsChecked="{Binding IsChosen, Mode=OneWay}" IsEnabled="{Binding CanChoose}"
                               Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).ConnectCommand}"
                               CommandParameter="{Binding Row}"
-                              AutomationProperties.Name="{Binding Row.ConnectLabel}" />
+                              AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Status}" />
                     <TextBlock Grid.Column="1" Text="{Binding Status}" ToolTip.Tip="{Binding Row.StatusDetail}" />
                   </Grid>
                 </DataTemplate>

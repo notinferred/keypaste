@@ -335,7 +335,9 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{DynamicResource KpDiffPad}" />
   </Style>
+  <!-- Lines to read or copy, which Copy and the selection reach, not a stop of the keyboard's of their own. -->
   <Style Selector="SelectableTextBlock.diff-lines">
+    <Setter Property="IsTabStop" Value="False" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="LineHeight" Value="{DynamicResource KpDiffLineHeight}" />

@@ -108,7 +108,8 @@ internal static partial class ScreenDrawing
             using (var read = session.Read())
             {
                 var entries = read.Vault!.ReadEntries();
-                first = entries[0].Title;
+                // A waiting request asks for a login's password, which no rule saved for a project the drawing names answers unasked.
+                first = entries.First(entry => !string.IsNullOrEmpty(entry.Password)).Title;
                 // An item with a password other than the one waiting requests ask for, which the person allows until the vault locks.
                 person.Allowed = entries.First(entry => entry.Title != first && !string.IsNullOrEmpty(entry.Password)).Title;
             }

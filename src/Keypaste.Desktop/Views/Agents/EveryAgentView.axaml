@@ -165,7 +165,7 @@
             </Panel>
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
-            <Grid Classes="section-head" ColumnDefinitions="Auto,*,Auto">
+            <WrapPanel Classes="button-row">
               <Border Classes="segmented" HorizontalAlignment="Left">
                 <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
                   <ItemsControl.ItemsPanel>
@@ -186,8 +186,8 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Border>
-              <Button Grid.Column="2" Name="AddScopedRule" Classes="sm" Content="{x:Static res:Strings.SetRule}" Command="{Binding AddRuleCommand}" />
-            </Grid>
+              <Button Name="AddScopedRule" Classes="sm" Content="{x:Static res:Strings.SetRule}" Command="{Binding AddRuleCommand}" />
+            </WrapPanel>
           </ctl:FieldRow>
         </ctl:GroupedRows>
       </Border>
