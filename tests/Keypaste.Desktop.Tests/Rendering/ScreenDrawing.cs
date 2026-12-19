@@ -3572,8 +3572,11 @@ internal static partial class ScreenDrawing
 
                 if (drawn is not null)
                 {
+                    // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow { Classes: var classes } && !classes.Contains("opaque") ? CardShadow * scale : 0;
                     var at = OffsetIn(window, menu) * scale;
-                    context.DrawImage(drawn, new Rect(new Point(at.X, at.Y), drawn.Size));
+                    var card = new Rect(drawn.Size).Deflate(band);
+                    context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));
                 }
             }
         }

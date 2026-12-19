@@ -166,4 +166,36 @@ public sealed class CardFrameTests
 
         window.Close();
     });
+
+    /// <summary>
+    /// A secret's card opens with nothing focused; the first Tab lands on Deny, then Allow once and Always allow, and Details, at the
+    /// footer's end, comes last; opening it shows the facts keypaste keeps behind it, and each stop says its name (A53).
+    /// </summary>
+    [Fact]
+    public Task Tab_walks_a_secret_s_card_from_Deny_to_Details_and_Details_opens_its_facts() => HeadlessSession.On(() =>
+    {
+        var model = new ApprovalViewModel(Secret());
+        var window = Shown(new ApprovalWindow(model));
+        window.Activate();
+        WindowInput.Drain();
+        model.Arm();
+
+        AssertNothingFocused(window, "the card opened with a control focused");
+        List<string?> stops = [];
+
+        for (var stop = 0; stop < 4; stop++)
+        {
+            Tap(window, Avalonia.Input.PhysicalKey.Tab);
+            var focused = window.FocusManager?.GetFocusedElement() as Control;
+            stops.Add(focused is null ? null : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string);
+        }
+
+        Assert.Equal(["Deny", "Allow once", "Always allow", "Details"], stops);
+        Assert.False(window.FindControl<TextBlock>("ToolText")!.IsEffectivelyVisible, "the facts behind Details showed before it opened");
+        Tap(window, Avalonia.Input.PhysicalKey.Space);
+        Assert.True(model.DetailsOpen);
+        Assert.True(window.FindControl<TextBlock>("ToolText")!.IsEffectivelyVisible, "Details opened no facts");
+
+        window.Close();
+    });
 }

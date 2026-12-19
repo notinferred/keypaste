@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core.Approval;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
@@ -93,6 +94,9 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     /// <summary>The name every candidate shares, with the vault, as the card names it.</summary>
     internal string Item => InVault(_itemTitle);
+
+    /// <summary>The meta line: the name, and how many items answer to it.</summary>
+    internal string Matches => string.Create(CultureInfo.InvariantCulture, $"{Item} \u00B7 {Rows.Count} items match");
 
     /// <summary>The question after the agent: a standard field in words with the name the items share.</summary>
     internal string Asked => ApprovalViewModel.FieldWords(Field) is { } words ? $" {words} {ApprovalViewModel.Titled(_itemTitle)}" : " ";

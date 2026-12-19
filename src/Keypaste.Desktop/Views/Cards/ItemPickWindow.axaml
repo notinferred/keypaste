@@ -31,7 +31,7 @@
       <StackPanel Classes="claim-body">
         <views:PromptHead />
         <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-        <TextBlock Name="ItemText" Classes="claim-meta" Text="{Binding Item}" />
+        <TextBlock Name="ItemText" Classes="claim-meta" Text="{Binding Matches}" />
         <ListBox Name="Candidates" Classes="claim-options" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}"
                  AutomationProperties.Name="Items that answer to this name">
           <ListBox.ItemTemplate>

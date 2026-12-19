@@ -26,8 +26,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </remarks>
 internal static partial class ScreenDrawing
 {
-    // A card window's shadow band around the card, which the drawing's box leaves out.
-    private const int _cardShadow = 24;
+    /// <summary>A card window's shadow band around the card, which the drawing's box leaves out.</summary>
+    internal const int CardShadow = 24;
 
     // How long a card waits for its answer, which the drawn timer shows a part of.
     private static readonly TimeSpan _cardLifetime = TimeSpan.FromSeconds(45);
@@ -125,7 +125,7 @@ internal static partial class ScreenDrawing
                 var (window, card) = CardWindow(drawn);
 
                 // Where the drawing places the card, on the desk's ground: a headless window's shadow band would otherwise be drawn on nothing.
-                var at = new PixelPoint((int)((drawn.Box[0] - _cardShadow) * scaling), (int)((drawn.Box[1] - _cardShadow) * scaling));
+                var at = new PixelPoint((int)((drawn.Box[0] - CardShadow) * scaling), (int)((drawn.Box[1] - CardShadow) * scaling));
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Background = desk.Background;
                 window.Position = at;
@@ -147,7 +147,14 @@ internal static partial class ScreenDrawing
             foreach (var (window, _) in cards)
             {
                 CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{id}: {problem}"));
-                check?.Invoke(window, id);
+
+                if (check is not null)
+                {
+                    // The walk's keys go to the card in front, as a person's do.
+                    window.Activate();
+                    WindowInput.Drain();
+                    check(window, id);
+                }
             }
         }
         finally
