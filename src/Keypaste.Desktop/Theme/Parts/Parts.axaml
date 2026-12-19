@@ -261,6 +261,34 @@
     </Style>
   </ControlTheme>
 
+  <!-- What a drag would land on (ctl:DropCue, A21): the target framed 6 inside by a 2 px accent ring on the selection's tint, the table radius, and a
+       toast low in the frame, centred on it as the window's width allows (the cue sets where), with the drop's icon in the accent before what
+       dropping does. -->
+  <ControlTheme x:Key="{x:Type ctl:DropCue}" TargetType="ctl:DropCue">
+    <Setter Property="CaptionRoom" Value="{DynamicResource KpDropCaptionRoom}" />
+    <Setter Property="CaptionLift" Value="{DynamicResource KpDropCaptionLift}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Panel Margin="{TemplateBinding FrameMargin}" Width="{TemplateBinding FrameWidth}" Height="{TemplateBinding FrameHeight}"
+                 HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Border Name="DropFrame" Margin="{DynamicResource KpDropFrameInset}" CornerRadius="{DynamicResource KpRadiusTable}" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
+          </Panel>
+          <ctl:ToastBox HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource KpDropCaptionSpacing}">
+              <ctl:KpIcon Icon="{TemplateBinding Icon}" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpAccent}" VerticalAlignment="Center" />
+              <TextBlock Name="DropCaption" Text="{TemplateBinding Caption}" TextWrapping="Wrap" MaxWidth="{DynamicResource KpDropCaptionWidth}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ctl:ToastBox>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <!-- Over a whole vault screen (A01): the window's fainter wash. -->
+    <Style Selector="^.window /template/ Border#DropFrame">
+      <Setter Property="Background" Value="{DynamicResource KpDropWindowFill}" />
+    </Style>
+  </ControlTheme>
+
   <!-- DESIGN's toast (ctl:ToastBox): the surface with its ring and shadow, the card radius, at least toast-height, 14 by 6 in. -->
   <ControlTheme x:Key="{x:Type ctl:ToastBox}" TargetType="ctl:ToastBox">
     <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->

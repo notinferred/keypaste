@@ -22,10 +22,6 @@ ViewModels/FolderAllowViewModel.cs
 ViewModels/FolderPrompt.cs
 ViewModels/FormSecret.cs
 ViewModels/FrameTrustViewModel.cs
-ViewModels/GeneratedPasswordRow.cs
-ViewModels/GeneratorHistoryViewModel.cs
-ViewModels/GeneratorPopoverViewModel.cs
-ViewModels/GeneratorViewModel.cs
 ViewModels/GuessedFieldRow.cs
 ViewModels/IHoldsDraft.cs
 ViewModels/IOpensItem.cs
@@ -90,9 +86,6 @@ Views/ExportImportView.axaml
 Views/ExportImportView.axaml.cs
 Views/ExportSheetView.axaml
 Views/ExportSheetView.axaml.cs
-Views/FieldTypeFlyout.cs
-Views/FieldTypeMenuView.axaml
-Views/FieldTypeMenuView.axaml.cs
 Views/FileDragData.cs
 Views/FileSealWindow.axaml
 Views/FileSealWindow.axaml.cs
@@ -103,10 +96,6 @@ Views/FolderAllowWindow.axaml
 Views/FolderAllowWindow.axaml.cs
 Views/FrameTrustWindow.axaml
 Views/FrameTrustWindow.axaml.cs
-Views/GeneratorHistoryView.axaml
-Views/GeneratorHistoryView.axaml.cs
-Views/GeneratorPopover.axaml
-Views/GeneratorPopover.axaml.cs
 Views/ImportSheetView.axaml
 Views/ImportSheetView.axaml.cs
 Views/InterfaceZoom.cs
@@ -124,8 +113,6 @@ Views/MacDotEnvPanel.cs
 Views/MigrationSummaryWindow.axaml
 Views/MigrationSummaryWindow.axaml.cs
 Views/NewItemMenu.cs
-Views/NewItemSheet.axaml
-Views/NewItemSheet.axaml.cs
 Views/OpenerProcess.cs
 Views/PairingWindow.axaml
 Views/PairingWindow.axaml.cs

@@ -42,6 +42,31 @@ public sealed class ToastHitTests
         Assert.Empty(shell.Shell.Toasts.Shown);
     });
 
+    /// <summary>A merge of another program's save is said in the foot's strip, not a toast; any other notice is a toast whose first line leads; each closes with its named ×.</summary>
+    [Fact]
+    public Task A_merge_notice_is_the_foot_strip_and_another_notice_a_toast_each_closed_by_its_x() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-notices-");
+        var say = typeof(ShellViewModel).GetMethod("Say", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        say.Invoke(shell.Shell, ["Another program saved billing.kdbx, and keypaste merged it with your changes and saved.", true, true]);
+        RenderedShell.Drain();
+        Assert.True(shell.Named<Border>("MergeStrip").IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == "Notice" && text.IsEffectivelyVisible);
+        var dismiss = shell.Named<Button>("DismissMerge");
+        Assert.Equal("Close this message", AutomationProperties.GetName(dismiss));
+        dismiss.Command!.Execute(null);
+        RenderedShell.Drain();
+        Assert.False(shell.Shell.HasMergeNotice);
+
+        say.Invoke(shell.Shell, ["keypaste upgraded this vault.\n14 fields got a type; check the guesses.", true, false]);
+        RenderedShell.Drain();
+        Assert.False(shell.Shell.HasMergeNotice);
+        Assert.Equal("keypaste upgraded this vault.", shell.Named<TextBlock>("Notice").Text);
+        Assert.Equal("14 fields got a type; check the guesses.", shell.Named<TextBlock>("NoticeDetails").Text);
+        Assert.Equal("Close this message", AutomationProperties.GetName(shell.Named<Button>("DismissNotice")));
+    });
+
     [Fact]
     public Task A_toasts_offer_takes_the_press_does_what_it_offers_and_closes_the_toast() => HeadlessSession.On(() =>
     {

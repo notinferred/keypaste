@@ -10,12 +10,13 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Generator;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Generator;
 
 /// <summary>
 /// A password generated where it goes, or on its own: the popover's Use puts it in the field it is for, a filled one
@@ -758,7 +759,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         var history = shell.GeneratorHistory!;
 
         Assert.Equal(3, history.Rows.Count);
-        Assert.All(history.Rows, row => Assert.Equal("For no item", row.Item));
+        Assert.All(history.Rows, row => Assert.Equal("Generated password", row.Item));
 
         var window = new Window { Content = new GeneratorHistoryView { DataContext = history } };
         window.Show();

@@ -24,13 +24,13 @@ internal sealed partial class ShellViewModel
 
         if (KdbxImport.TryProbe(path, out _, out _) || Core.Import.ExportImport.Recognize(path, Core.Import.ExportImport.Readers) is not null)
         {
-            return new FileDrop($"Import {name}", () => OpenImport(path), OnItem: false);
+            return new FileDrop($"Import {name}", () => OpenImport(path), OnItem: false, Icon: "download");
         }
 
         if (IsDotEnv(name))
         {
             return ((Content as EnvSetsViewModel)?.OpenProject?.Name ?? (_projects.Count > 0 ? _projects[0].Name : null)) is { } project
-                ? new FileDrop($"Import {name} into {Shown(project)}", () => PreviewDotEnv(project, path), OnItem: false)
+                ? new FileDrop($"Import {name} into {Shown(project)}", () => PreviewDotEnv(project, path), OnItem: false, Icon: "braces")
                 : null;
         }
 

@@ -3,7 +3,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
 /// The generator's popover: a live preview with its strength, the settings it is made by, and Use, which puts it in the

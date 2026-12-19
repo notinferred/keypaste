@@ -2,33 +2,17 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Items;
 
-/// <summary>New item's sheet over the window: its grid of templates takes the keyboard on its first tile.</summary>
+/// <summary>New item's form in the item pane, its title holding the keyboard as it opens.</summary>
 internal sealed partial class NewItemSheet : UserControl
 {
     public NewItemSheet()
     {
         AvaloniaXamlLoader.Load(this);
-        this.FindControl<Control>("TemplateSheet")!.PropertyChanged += (sender, change) =>
-        {
-            if (change.Property == IsVisibleProperty && change.NewValue is true)
-            {
-                Dispatcher.UIThread.Post(FocusFirstTile, DispatcherPriority.Loaded);
-            }
-        };
-
-        // The form opens with its title holding the keyboard, whether a template was named or chosen from the tiles.
-        this.FindControl<Control>("NewItemRows")!.PropertyChanged += (_, change) =>
-        {
-            if (change.Property == IsVisibleProperty && change.NewValue is true)
-            {
-                Dispatcher.UIThread.Post(FocusTitle, DispatcherPriority.Loaded);
-            }
-        };
+        // The form opens with its title holding the keyboard.
         PropertyChanged += (_, change) =>
         {
             if (change.Property == IsVisibleProperty && change.NewValue is true)
@@ -59,14 +43,6 @@ internal sealed partial class NewItemSheet : UserControl
         if (this.FindControl<TextBox>("NewItemTitle") is { IsEffectivelyVisible: true } title)
         {
             title.Focus(NavigationMethod.Tab);
-        }
-    }
-
-    private void FocusFirstTile()
-    {
-        if (this.FindControl<Panel>("TemplateTiles")?.GetVisualDescendants().OfType<Button>().FirstOrDefault(tile => tile.IsEffectivelyVisible) is { } first)
-        {
-            first.Focus(NavigationMethod.Tab);
         }
     }
 }

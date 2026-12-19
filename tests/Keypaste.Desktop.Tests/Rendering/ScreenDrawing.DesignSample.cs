@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -14,6 +15,8 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -49,6 +52,17 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A14-search-filter.html",
         "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
         "final-2026-12-13/screens/403-search-no-results.html",
+        "final-2026-12-13/screens/209-generator.html",
+        "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
+        "app-additions-2026-12-17/screens/A17-generator-history.html",
+        "app-additions-2026-12-17/screens/A18-new-item-suggestions.html",
+        "final-2026-12-13/screens/310-menu-new.html",
+        "final-2026-12-13/screens/412-all-kinds-menu.html",
+        "app-additions-2026-12-17/screens/A12-list-sections.html",
+        "app-additions-2026-12-17/screens/A19-title-file-status.html",
+        "app-additions-2026-12-17/screens/A22-hardware-key-save.html",
+        "app-additions-2026-12-17/screens/A21-drop-targets.html",
+        "app-additions-2026-12-17/screens/A20-notices-after-event.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -67,7 +81,12 @@ internal static partial class ScreenDrawing
         ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
         ["A11-same-name--moved-to-trash"] = "the Trash toast comes from a delete, which the sample doesn't record",
+        ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
+        ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
     };
+
+    /// <summary>Whether the seeder names <paramref name="id"/> as a state beyond its sample, which it lists as missing with its reason.</summary>
+    internal static bool IsBeyondSample(string id) => _beyondSample.ContainsKey(id);
 
     // The Details rows the seeder writes: where the item is, the agents that used it, its projects and its times.
     private static readonly HashSet<string> _seededTables = new(StringComparer.Ordinal) { "Location", "Agents", "Projects", "Created", "Changed" };
@@ -118,6 +137,10 @@ internal static partial class ScreenDrawing
                         DrawSeeded(id, sample!, output, width, scaling, check);
                     }
                 }
+                catch (UnseededException unseeded)
+                {
+                    missing[id] = unseeded.Message;
+                }
                 catch (Exception failure) when (failure is not OutOfMemoryException)
                 {
                     throw new InvalidOperationException($"{id}: {failure.Message}", failure);
@@ -166,7 +189,9 @@ internal static partial class ScreenDrawing
             return $"the seeder opens All items, and this state's list is {place.Place}";
         }
 
-        if (!rows.Any(row => row.Selected || Title(row) == item.Title))
+        var adding = NewItemOf(sample) is not null;
+
+        if (!adding && !rows.Any(row => row.Selected || Title(row) == item.Title))
         {
             return "its open item isn't in the list, as a new item's isn't";
         }
@@ -176,13 +201,7 @@ internal static partial class ScreenDrawing
             return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
         }
 
-        // The menus the seeder opens: the search field's, while it holds the keyboard, and a saved search's rule.
-        if (sample.Menus is { Count: > 0 } && !sample.SearchFocus && sample.Sheet?.Conditions is null)
-        {
-            return "it draws an open menu, which the seeder doesn't open";
-        }
-
-        if (sample.Sheet is { Conditions: null } sheet)
+        if (sample.Sheet is { Conditions: null } sheet && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
         {
             return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
         }
@@ -192,14 +211,71 @@ internal static partial class ScreenDrawing
             return "its Generated passwords come from the generator's history, which the sample doesn't record";
         }
 
-        if (sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name)) is { } table)
+        // A row whose first cell is the fixed dots is a kept value in the generator history's sheet, seeded from the sample's kept values.
+        if (sample.Tables?.Select(row => row.Split(" | ", 2)[0]).FirstOrDefault(name => !_seededTables.Contains(name) && !name.All(character => character == '•')) is { } table)
         {
             return $"its Details row \"{table}\" isn't one the seeder writes";
         }
 
-        return sample.Fields?.FirstOrDefault(field => _specialFields.Contains(field.Name)) is { } special
+        // A new item's rows are its form's, which take no stored value.
+        return !adding && sample.Fields?.FirstOrDefault(field => _specialFields.Contains(field.Name)) is { } special
             ? $"its {special.Name} field needs a value of that type, which the sample doesn't give"
             : null;
+    }
+
+    // The kind of item a state draws being made in place, by its header's Cancel and Save and the kind's name under its title; else null.
+    private static ItemTemplate? NewItemOf(DrawnSample? sample) =>
+        sample?.Item is { Actions: [var cancel, var save], Sub: { } kind } && cancel == Keypaste.Desktop.Resources.Strings.Cancel && save == Keypaste.Desktop.Resources.Strings.Save
+            ? TemplateChoice.All.FirstOrDefault(choice => choice.Label == kind)?.Template
+            : null;
+
+    /// <summary>
+    /// Fills a new item's form with the values its drawing shows: each row's value by the app's own name for the row, skipping a row that shows
+    /// only its placeholder or the words a row says in a value's place (Add setup key…, Built from the fields above.); a hidden one takes a
+    /// value of its own, and a connection string drawn in the clear is pasted, as a person fills it.
+    /// </summary>
+    private static void FillNewItem(NewItemViewModel form, DrawnSample sample, FakeClipboard clipboard)
+    {
+        foreach (var field in sample.Fields ?? [])
+        {
+            // A row being typed is typed once the window shows it, so its suggestions open as a person's typing opens them.
+            if (field.Editing || field.Placeholder || field.Value is not { Length: > 0 } value || value == Keypaste.Desktop.Resources.Strings.AddSetupKey || value == Keypaste.Desktop.Resources.Strings.BuiltFromTheFields)
+            {
+                continue;
+            }
+
+            switch (field.Name)
+            {
+                case var name when name == form.SelectedTemplate?.UsernameLabel:
+                    form.Username = value;
+                    break;
+                case "Password":
+                    form.Password.Load($"demo-password-{value.Length}");
+                    break;
+                case "Website":
+                    form.Url = value;
+                    break;
+                case "Notes":
+                    form.Notes = value;
+                    break;
+                case "Host":
+                    form.Host = value;
+                    break;
+                case "Engine":
+                    form.Engine = Keypaste.Core.DatabaseEngines.All.First(engine => engine.ToString() == value);
+                    break;
+                case "Connection string" when field.Hidden:
+                    form.ConnectionString.Load("demo-connection-string");
+                    break;
+                case "Connection string":
+                    clipboard.Plant(value);
+                    form.ConnectionString.Paste().Finish();
+                    break;
+                default:
+                    form.CustomFields.First(custom => custom.Name == field.Name).Value = value;
+                    break;
+            }
+        }
     }
 
     // A row's item title: a row drawn with a second line holds it after the name, as the list tells same-named items apart.
@@ -230,7 +306,9 @@ internal static partial class ScreenDrawing
 
     // The path an agent names a row's item by: the open item's folder from its Details, every other row at the top.
     private static string EntryPath(DrawnSample sample, DrawnRow row) =>
-        row == OpenRow(sample) && OpenFolder(sample) is { Length: > 0 } folder ? folder + "/" + Title(row) : Title(row);
+        row.Section is { } section && sample.Sidebar?.Any(place => place.Section == "Folders" && place.Place == section) == true
+            ? section + "/" + Title(row)
+            : row == OpenRow(sample) && OpenFolder(sample) is { Length: > 0 } folder ? folder + "/" + Title(row) : Title(row);
 
     // An item by its title and, where two share it, its username.
     private static string ItemKey(string title, string? username) => username is { Length: > 0 } ? title + "\n" + username : title;
@@ -283,7 +361,8 @@ internal static partial class ScreenDrawing
                 }
             }
 
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
+            var clipboard = new FakeClipboard();
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock);
             // A waiting request marks the row it asks for, so requests wait only where the drawing marks a row.
             var asking = sample.List!.Rows!.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
             using var waiting = RequestsWaiting(authority, path, asking, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => EntryPath(sample, row))], EntryPath(sample, sample.List.Rows!.First(row => sample.List.Rows!.Count(other => Title(other) == Title(row)) == 1)));
@@ -302,10 +381,29 @@ internal static partial class ScreenDrawing
 
             shell.Current = Destinations.Of(DestinationKind.Entries);
             var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-            var chosen = OpenRow(sample);
-            // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
-            var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
-            entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (UsernameOf(chosen) is not { } named || row.Username == named)).ElementAt(UsernameOf(chosen) is null ? sameTitled.IndexOf(chosen) : 0);
+            if (NewItemOf(sample) is { } template)
+            {
+                entries.BeginAddOfKindCommand.Execute(template);
+                FillNewItem(entries.NewItem!, sample, clipboard);
+            }
+            else
+            {
+                var chosen = OpenRow(sample);
+                // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
+                var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
+                entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (UsernameOf(chosen) is not { } named || row.Username == named)).ElementAt(UsernameOf(chosen) is null ? sameTitled.IndexOf(chosen) : 0);
+            }
+
+            // A grouped list: by folder, its folded sections folded.
+            if (sample.List?.Sections is { Count: > 0 } sections)
+            {
+                entries.Grouping = ListGrouping.Folder;
+
+                foreach (var folded in sections.Where(section => section.Folded))
+                {
+                    entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().First(section => section.Title == folded.Title));
+                }
+            }
 
             if (sample.Strip is { } sentence)
             {
@@ -314,20 +412,73 @@ internal static partial class ScreenDrawing
                 SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
             }
 
-            if (sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
+            if (NewItemOf(sample) is null && sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
             {
                 entries.Detail!.EditPartCommand.Press(Part(edited.Name));
             }
 
             ShowSearch(window, shell, sample);
+            ShowGenerator(shell, entries, sample);
+            ShowFileStatus(shell, sample);
+
+            if (!ShowNotice(shell, sample, out var unshown))
+            {
+                window.Close();
+                throw new UnseededException(unshown!);
+            }
+
             WindowInput.Drain();
 
-            if (sample.Fields?.FirstOrDefault(field => field.Hover) is { } hovered)
+            if (sample.Kept?.FirstOrDefault(kept => kept.Hover) is { } pointed)
+            {
+                WindowInput.Hover(window, window.GetVisualDescendants().OfType<Border>().First(row => row.Classes.Contains("generator-history-row") && row.DataContext is GeneratedPasswordRow { } kept && kept.Item == pointed.Item));
+            }
+
+            // A new item's field being typed holds the keyboard, its words typed into it, as its suggestions open under it.
+            if (NewItemOf(sample) is not null && sample.Fields?.FirstOrDefault(field => field.Editing) is { Value: { } typed } typing)
+            {
+                // By its place among the form's rows, as drawn, so the row is found in any language.
+                var rows = window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible && row.Classes.Contains("draft")).ToList();
+                if (rows.ElementAtOrDefault(sample.Fields!.ToList().IndexOf(typing))?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.IsEffectivelyVisible) is not { } input)
+                {
+                    window.Close();
+                    throw new UnseededException($"the new item shows no row {typing.Name} to type in");
+                }
+
+                input.Focus(Avalonia.Input.NavigationMethod.Pointer);
+                WindowInput.Type(window, typed);
+                WindowInput.Drain();
+            }
+
+            if (NewItemOf(sample) is null && sample.Fields?.FirstOrDefault(field => field.Hover) is { } hovered)
             {
                 WindowInput.Hover(window, window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == hovered.Name));
             }
 
-            Save(window, output, id);
+            // A file dragged over the window, named as drawn, cued as the window cues it while it is dragged.
+            if (sample.Drop is { } dragged)
+            {
+                var file = Path.Combine(directory, dragged.File);
+                File.WriteAllText(file, Path.GetExtension(file) == ".env" ? "PORT=8080\n" : "demo");
+                Assert.True(window.GetVisualDescendants().OfType<ShellView>().First().CueFile(file), $"the window takes no drop of {dragged.File}");
+                WindowInput.Drain();
+            }
+
+            // The menu the drawing shows open, opened from the window's button whose menu it is, and drawn over the window as the screen shows it.
+            List<TopLevel> over = [];
+
+            if (DrawnMenu(sample) is { } lines)
+            {
+                if (OpenMenuOf(window, lines) is not { } opened)
+                {
+                    window.Close();
+                    throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");
+                }
+
+                over.Add(opened);
+            }
+
+            Save(window, output, id, over: over);
             check?.Invoke(window, id);
             window.Close();
         }
@@ -335,6 +486,50 @@ internal static partial class ScreenDrawing
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>A state the seeder found it can't show once it drew its window, with the reason.</summary>
+    private sealed class UnseededException(string reason) : Exception(reason);
+
+    // The menu a state draws open that a button opens: neither the search field's, which ShowSearch opens, nor a saved search rule's.
+    private static IReadOnlyList<string>? DrawnMenu(DrawnSample sample) =>
+        sample.Menus is [var lines, ..] && !sample.SearchFocus && sample.Sheet?.Conditions is null ? lines : null;
+
+    /// <summary>
+    /// Opens the window's menu the drawing shows: of the buttons on screen whose menu is a list of rows, the one whose rows' words most of the
+    /// drawn lines begin with, at least two; the window that menu is drawn in, or null when no button's menu matches.
+    /// </summary>
+    private static TopLevel? OpenMenuOf(Window window, IReadOnlyList<string> lines)
+    {
+        // A row's words: its header, or the text its template draws.
+        static IEnumerable<string> Words(MenuFlyout menu) => menu.Items.OfType<MenuItem>().Concat(Menus.Rows(menu))
+            .Select(row => row.Header as string ?? string.Join(' ', row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)))
+            .Where(words => words.Length > 0);
+
+        int Matches(Button button)
+        {
+            var (menu, _) = Menus.Open(button);
+            var words = Words(menu).ToList();
+            menu.Hide();
+            Menus.WaitOutTheExit(menu);
+            return lines.Count(line => words.Any(row => line == row || line.StartsWith(row + " ", StringComparison.Ordinal)));
+        }
+
+        var found = window.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.Flyout is MenuFlyout)
+            .ToList()
+            .Select(button => (Button: button, Matches: Matches(button)))
+            .ToList();
+        var best = found.OrderByDescending(candidate => candidate.Matches).FirstOrDefault();
+
+        if (best.Button is null || best.Matches < 2)
+        {
+            return null;
+        }
+
+        var (_, drawn) = Menus.Open(best.Button);
+        Menus.WaitOutTheEntrance();
+        return drawn;
     }
 
     /// <summary>
@@ -407,6 +602,189 @@ internal static partial class ScreenDrawing
         }
 
         WaitOutTheDropdown(window);
+    }
+
+    /// <summary>
+    /// What the sample shows of the generator: the popover open at the field being edited, or on its own with none, set to the choices,
+    /// rows and Advanced it draws; or the generator history's sheet, asking before it clears where the sample says so.
+    /// </summary>
+    private static void ShowGenerator(ShellViewModel shell, EntriesViewModel entries, DrawnSample sample)
+    {
+        if (sample.Generator is { } drawn)
+        {
+            if (sample.Fields?.Any(field => field.Editing) == true)
+            {
+                entries.Detail!.OpenGeneratorCommand.Press();
+            }
+            else
+            {
+                shell.OpenGeneratorCommand.Press();
+            }
+
+            var generator = (shell.GeneratorPopover ?? entries.Detail!.GeneratorPopover)!.Generator;
+
+            foreach (var (words, on) in (drawn.On ?? []).Select(words => (words, true)).Concat((drawn.Off ?? []).Select(words => (words, false))))
+            {
+                Choose(generator, words, on);
+            }
+
+            foreach (var row in drawn.Rows ?? [])
+            {
+                Set(generator, row[0], row[1]);
+            }
+
+            generator.IsAdvancedOpen = drawn.Advanced;
+        }
+
+        if (sample.Sheet?.Title == Keypaste.Desktop.Resources.Strings.GeneratorHistory)
+        {
+            shell.OpenGeneratorHistoryCommand.Press();
+
+            if (sample.Clearing)
+            {
+                shell.GeneratorHistory!.ClearCommand.Press();
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the title bar says of the vault file, as the app reaches each: a save another program made taken in at the drawn time, a merge under
+    /// way, the idle lock's countdown, or a file changed on disk or unreadable; and the danger strip the app shows for a change it didn't merge.
+    /// </summary>
+    private static void ShowFileStatus(ShellViewModel shell, DrawnSample sample)
+    {
+        var shellType = typeof(ShellViewModel);
+        const BindingFlags inside = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        switch (sample.Status)
+        {
+            case { Kind: "clock" } clock:
+                SetDrawnState(shell, nameof(ShellViewModel.Countdown), Keypaste.Desktop.Resources.UseText.LockingIn(int.Parse(System.Text.RegularExpressions.Regex.Match(clock.Words, @"\d+").Value, CultureInfo.InvariantCulture)));
+                break;
+            case { Kind: "busy" }:
+                shellType.GetMethod("ShowMerging", inside)!.Invoke(shell, null);
+                break;
+            case { Kind: "ok" } updated when updated.Words.Split(' ') is [_, var at]:
+                var today = TimeZoneInfo.ConvertTime(_sampleNow, TimeZoneInfo.Local);
+                var local = new DateTimeOffset(today.Date + TimeSpan.Parse(at, CultureInfo.InvariantCulture), today.Offset);
+                var updates = (Dictionary<AppVaultSession, DateTimeOffset>)shellType.GetField("_updatedAt", inside)!.GetValue(shell)!;
+                updates[(AppVaultSession)shellType.GetProperty("ShownSession", inside)!.GetValue(shell)!] = local.ToUniversalTime();
+                shellType.GetMethod("ReadVaultStatus", inside)!.Invoke(shell, null);
+                break;
+            case { Kind: "danger" } danger:
+                // The app's own words for a file it can't hold, as its save state says them.
+                Assert.Contains(danger.Words, new[] { "changed on disk", "file unreadable" });
+                SetDrawnState(shell, nameof(ShellViewModel.VaultStatusTone), StatusTone.Danger);
+                SetDrawnState(shell, nameof(ShellViewModel.VaultSaveWords), danger.Words);
+                break;
+        }
+
+        // A save waiting on the vault's YubiKey: its touch sheet over the window.
+        if (sample.Sheet?.Title == Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
+        {
+            SetDrawnState(shell, nameof(ShellViewModel.IsWaitingForTouch), true);
+        }
+
+        if (sample.Notice is not null)
+        {
+            SetDrawnState(shell, nameof(ShellViewModel.VaultChanged), Keypaste.Desktop.Resources.UseText.ChangedElsewhere(shell.VaultName));
+        }
+    }
+
+    /// <summary>
+    /// A notice after an event, in the app's own words for it: a merge naming the open item both copies changed, an upgrade's report from the
+    /// counts its lines give, or an import's done toast; false, with why, for one the app says only as part of another notice.
+    /// </summary>
+    private static bool ShowNotice(ShellViewModel shell, DrawnSample sample, out string? unshown)
+    {
+        unshown = null;
+        var say = typeof(ShellViewModel).GetMethod("Say", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        if (sample.Merged is not null)
+        {
+            var item = new EntryName(string.Empty, sample.Item?.Title ?? string.Empty);
+            var report = new VaultMergeReport(true, [new MergeConflict(item, OpenCopyCurrent: false)], [], []);
+            var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, _sampleNow);
+            say.Invoke(shell, [Keypaste.Desktop.ViewModels.MergeNotice.Saved(shell.VaultName, merged), true, true]);
+        }
+
+        switch (sample.Toast)
+        {
+            case { Icon: "info", Lines: { Count: 3 } lines }:
+                int Count(int line) => int.Parse(System.Text.RegularExpressions.Regex.Match(lines[line], @"\d+").Value, CultureInfo.InvariantCulture);
+                var kept = new VaultBackup(Path.Combine("~", "vaults", "Personal.kdbx.backups", "Personal.kept.kdbx"), _sampleNow) { KeptApart = true };
+                var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), rulesReset: Count(2))!;
+                SetDrawnState(shell, nameof(ShellViewModel.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
+                shell.UpgradeBackup = upgraded.Backup;
+                break;
+            case { Icon: "check" } done:
+                shell.ShowDone(done.Words);
+                break;
+            case { Icon: "agent" }:
+                unshown = "the app says an agent no longer sees an item only in the toast of the move that caused it, with Show and Undo";
+                return false;
+        }
+
+        return true;
+    }
+
+    // A choice the generator draws on or off, by the app's own words for it.
+    private static void Choose(GeneratorViewModel generator, string words, bool on)
+    {
+        Dictionary<string, Action<bool>> choices = new(StringComparer.Ordinal)
+        {
+            [Keypaste.Desktop.Resources.Strings.Password] = chosen => generator.UseWords = !chosen,
+            [Keypaste.Desktop.Resources.Strings.Passphrase] = chosen => generator.UseWords = chosen,
+            [Keypaste.Desktop.Resources.Strings.UppercaseRange] = chosen => generator.Uppercase = chosen,
+            [Keypaste.Desktop.Resources.Strings.LowercaseRange] = chosen => generator.Lowercase = chosen,
+            [Keypaste.Desktop.Resources.Strings.DigitsRange] = chosen => generator.Digits = chosen,
+            [Keypaste.Desktop.Resources.Strings.SymbolsRange] = chosen => generator.Symbols = chosen,
+            [Keypaste.Desktop.Resources.Strings.Capitalise] = chosen => generator.Capitalize = chosen,
+            [Keypaste.Desktop.Resources.Strings.AddANumber] = chosen => generator.AddNumber = chosen,
+        };
+
+        if (!choices.TryGetValue(words, out var choose))
+        {
+            throw new InvalidOperationException($"the generator has no choice \"{words}\"");
+        }
+
+        choose(on);
+    }
+
+    // A setting's row by the app's own label for it: a slider's number, a typed setting, or At least's two numbers.
+    private static void Set(GeneratorViewModel generator, string label, string value)
+    {
+        int Number(string text) => int.Parse(text, CultureInfo.InvariantCulture);
+
+        if (label == Keypaste.Desktop.Resources.Strings.Length)
+        {
+            generator.Length = Number(value);
+        }
+        else if (label == Keypaste.Desktop.Resources.Strings.Words)
+        {
+            generator.WordCount = Number(value);
+        }
+        else if (label == Keypaste.Desktop.Resources.Strings.Separator)
+        {
+            generator.Separator = value;
+        }
+        else if (label == Keypaste.Desktop.Resources.Strings.Symbols)
+        {
+            generator.SymbolSet = value;
+        }
+        else if (label == Keypaste.Desktop.Resources.Strings.LeaveOut)
+        {
+            generator.LeaveOut = value;
+        }
+        else if (label == Keypaste.Desktop.Resources.Strings.AtLeast && value.Split(' ') is [var digits, var symbols])
+        {
+            generator.MinimumDigits = Number(digits);
+            generator.MinimumSymbols = Number(symbols);
+        }
+        else
+        {
+            throw new InvalidOperationException($"the generator has no setting \"{label}\"");
+        }
     }
 
     /// <summary>The lines under one of the search menu's headings, up to the next heading.</summary>
@@ -574,7 +952,8 @@ internal static partial class ScreenDrawing
     {
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools and Security's its findings, not items.
-        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) ? sample.List!.Rows! : [];
+        // A new item's row stands for the item being made, which the vault doesn't hold yet.
+        IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
@@ -601,7 +980,7 @@ internal static partial class ScreenDrawing
                 Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, folder.Place, out _));
             }
 
-            var openRow = rows.Count > 0 ? OpenRow(sample) : null;
+            var openRow = rows.Count > 0 && NewItemOf(sample) is null ? OpenRow(sample) : null;
 
             foreach (var row in rows)
             {
@@ -609,7 +988,12 @@ internal static partial class ScreenDrawing
                 var title = Title(row);
                 var kind = KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
-                var groupPath = open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders);
+                // A row drawn under a folder's section is in that folder, as a list grouped by folder sections it; a project's rows stay where
+                // its items are, tagged into it.
+                var groupPath = row.Section is { } section && folders.Any(folder => folder.Place == section)
+                    ? section
+                    : open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders);
+
                 order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : UsernameOf(row)));
 
                 if (kind == EntryKind.Project)
@@ -687,8 +1071,20 @@ internal static partial class ScreenDrawing
             }
 
             vault.WriteSmartGroups(SavedSearches(sample));
+
+            // The generator history's kept values, oldest first, each for the listed item of its name or, where none has it, for none.
+            foreach (var (kept, index) in (sample.Kept ?? []).Reverse().Select((kept, index) => (kept, index)))
+            {
+                using var value = new SecretBuffer();
+                value.Append("Kq7-generated-" + index.ToString(CultureInfo.InvariantCulture));
+                vault.KeepGenerated(value, vault.ReadEntries().FirstOrDefault(entry => entry.Title == kept.Item)?.Uuid);
+            }
+
             vault.Save();
         }
+
+        // When each kept value was kept, oldest first, as the sheet says it by the design's clock in this computer's time zone.
+        var keptAt = (sample.Kept ?? []).Reverse().Select(kept => KeptAt(kept.When)).ToList();
 
         // Newest first in the sample's order, as the list's Recent sort reads it: the open item changed and was last used when its Details
         // say, each row after it a minute older.
@@ -713,7 +1109,15 @@ internal static partial class ScreenDrawing
                 database.RootGroup.GetGroups(true).First(group => group.Name == folder).AddEntry(moved, true);
             }
 
-            foreach (var entry in database.RootGroup.GetEntries(true))
+            var generated = database.RootGroup.GetEntries(true).Where(entry => entry.ParentGroup?.Name == "generated" && entry.ParentGroup.ParentGroup?.Name == ReservedGroups.Root).ToList();
+
+            foreach (var (entry, at) in generated.Zip(keptAt))
+            {
+                entry.CreationTime = at;
+                entry.LastModificationTime = at;
+            }
+
+            foreach (var entry in database.RootGroup.GetEntries(true).Except(generated))
             {
                 var title = entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField);
                 var at = changed.AddMinutes(-Place(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField)), ItemKey(title, null)));
@@ -724,6 +1128,18 @@ internal static partial class ScreenDrawing
                 entry.LocationChanged = at;
             }
         });
+    }
+
+    // A kept value's time as the generator history says it, "Today, 08:02", "Yesterday, 09:41" or "11 Dec 2026, 18:20", in this computer's
+    // time zone, the one the sheet reads it in.
+    private static DateTime KeptAt(string when)
+    {
+        var today = TimeZoneInfo.ConvertTime(_sampleNow, TimeZoneInfo.Local).Date;
+        var (day, clock) = when.Split(", ", 2) is [var d, var c] ? (d, TimeSpan.Parse(c, CultureInfo.InvariantCulture)) : throw new InvalidOperationException($"\"{when}\" is no day and time");
+        var date = day == Keypaste.Desktop.Resources.Strings.Today ? today
+            : day == Keypaste.Desktop.Resources.Strings.Yesterday ? today.AddDays(-1)
+            : DateTime.ParseExact(day, "d MMM yyyy", CultureInfo.InvariantCulture);
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(date + clock, DateTimeKind.Unspecified), TimeZoneInfo.Local);
     }
 
     // The open item: its standard fields by their drawn names, the rest as fields of their own, its tags from Tags.

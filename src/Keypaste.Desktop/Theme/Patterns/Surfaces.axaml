@@ -73,19 +73,33 @@
           <ctl:KpIcon Icon="{ReflectionBinding Mark}" Size="14" />
         </Template>
       </Setter>
+      <!-- Its headings, the rows no command follows: a group's label at the label size in dim, as A12 draws Sort by and Group by. -->
+      <Style Selector="^:disabled">
+        <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeadingHeight}" />
+        <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      </Style>
     </ControlTheme>
-    <!-- A menu row that is one of a radio group, with its own icon: the All kinds menu's kinds (KindChoice). -->
+    <!-- A menu row that is one of a group, with its own icon: the All kinds menu's kinds (KindChoice), the one in force on the selection fill
+         in the ink, its icon in the accent (final 412). -->
     <ControlTheme x:Key="RadioChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
       <Setter Property="Header" Value="{ReflectionBinding Title}" />
       <Setter Property="Command" Value="{ReflectionBinding Command}" />
       <Setter Property="CommandParameter" Value="{ReflectionBinding Kind}" />
-      <Setter Property="ToggleType" Value="Radio" />
       <Setter Property="IsChecked" Value="{ReflectionBinding IsChosen, Mode=OneWay}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
       <Setter Property="Icon">
         <Template>
           <ctl:KpIcon Icon="{ReflectionBinding Icon}" Size="14" />
         </Template>
       </Setter>
+      <Style Selector="^:checked">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^:checked /template/ ContentPresenter#PART_IconPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      </Style>
     </ControlTheme>
   </Styles.Resources>
 

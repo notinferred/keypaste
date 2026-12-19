@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Globalization;
 
@@ -41,6 +42,19 @@ internal static class PersonTime
 
     /// <summary>The day of the week in full, as the culture writes it.</summary>
     internal static string WeekdayName(DateTimeOffset at) => Read(at.DateTime, "dddd", "dddd");
+
+    /// <summary>The day and the time to the minute: "Today, 14:02", "Yesterday, 09:41", or "12 Dec 2026, 18:20" for an earlier day.</summary>
+    internal static string DayAndClock(DateTimeOffset at, DateTimeOffset now)
+    {
+        var day = (now.Date - at.Date).Days switch
+        {
+            0 => Strings.Today,
+            1 => Strings.Yesterday,
+            _ => DayMonthYear(at),
+        };
+
+        return UseText.DayAndClock(day, Clock(at));
+    }
 
     /// <summary>The month and the day, the month abbreviated, in the culture's order.</summary>
     internal static string MonthDay(DateTimeOffset at) =>

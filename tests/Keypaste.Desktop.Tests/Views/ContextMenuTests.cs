@@ -69,7 +69,8 @@ public sealed class ContextMenuTests
         var menu = RightClick(shell.Window, row);
         var kinds = Item(menu, "Change kind").Items.OfType<MenuItem>().ToList();
 
-        Assert.Equal(["Login", "API key", "Card", "Note", "Identity", "SSH key", "Server", "Database", "Wi-Fi"], kinds.Select(item => item.Header as string));
+        // In New's order (310): the common kinds first, then the rest.
+        Assert.Equal(["Login", "Note", "Database", "Card", "API key", "Identity", "SSH key", "Server", "Wi-Fi"], kinds.Select(item => item.Header as string));
         kinds.Single(item => item.Header as string == "API key").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         shell.Settle();

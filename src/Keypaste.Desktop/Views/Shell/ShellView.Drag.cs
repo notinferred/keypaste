@@ -23,18 +23,29 @@ internal sealed partial class ShellView
         }
 
         var path = FileDragData.SinglePath(e.DataTransfer);
-        var drop = path is null || _shell is not { } shell ? null : _judged.Of(path, shell.OfferFile);
 
-        if (drop is null)
+        if (path is null || !CueFile(path))
         {
-            Cue.Hide();
             var unnamed = path is null && !FileDragData.HasMany(e.DataTransfer) && e.DataTransfer.Contains(DataFormat.File);
             e.DragEffects = unnamed ? DragDropEffects.Copy : DragDropEffects.None;
             return;
         }
 
-        Cue.Show(drop.OnItem ? this.FindControl<Control>("ContentArea")!.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(pane => pane.Name == "EntryPane" && pane.IsEffectivelyVisible) ?? this : this.FindControl<Control>("ContentArea")!, drop.Caption);
         e.DragEffects = DragDropEffects.Copy;
+    }
+
+    /// <summary>Frames where a file dragged over the window would land and says what dropping it does; false, cueing nothing, for a file the window takes no way.</summary>
+    internal bool CueFile(string path)
+    {
+        if (_shell is not { } shell || _judged.Of(path, shell.OfferFile) is not { } drop)
+        {
+            Cue.Hide();
+            return false;
+        }
+
+        var area = this.FindControl<Control>("ContentArea")!;
+        Cue.Show(drop.OnItem ? area.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(pane => pane.Name == "EntryPane" && pane.IsEffectivelyVisible) ?? this : area, drop.Caption, drop.Icon);
+        return true;
     }
 
     /// <summary>Items dragged from the list: a folder of their vault under the pointer is framed with what dropping does.</summary>

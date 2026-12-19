@@ -57,7 +57,7 @@
         </StackPanel>
       </ctl:VaultScreen.Foot>
     </ctl:VaultScreen>
-    <ctl:DropCue Name="Cue" />
+    <ctl:DropCue Name="Cue" Classes="window" />
 
     <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
     <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">

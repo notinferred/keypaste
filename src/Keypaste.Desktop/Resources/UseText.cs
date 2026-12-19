@@ -20,7 +20,26 @@ internal static class UseText
         return use.State == EntryUseState.InUse ? Strings.TimeInUse : use.LastUsed is { } at ? Ago(at, now) : Strings.TimeNever;
     }
 
-    /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
+    /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
+    internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
+
+    /// <summary>The idle lock's countdown in the title bar: "Locking in 28 seconds" (A19).</summary>
+    internal static string LockingIn(int seconds) =>
+        seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);
+
+    /// <summary>Why the generator makes no password: "The minimums need 12 characters."</summary>
+    internal static string MinimumsNeed(int length) => string.Format(CultureInfo.CurrentCulture, Strings.MinimumsNeedCharacters, length);
+
+    /// <summary>What Clear history asks: "Delete all 4? Backups keep them until they roll over."</summary>
+    internal static string DeleteAllGenerated(int count) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteAllGeneratedQuestion, count);
+
+    /// <summary>A day and a time to the minute, "Today, 14:02".</summary>
+    internal static string DayAndClock(string day, string clock) => string.Format(CultureInfo.CurrentCulture, Strings.DayAndClock, day, clock);
+
+    /// <summary>The list's row for an item being made: "New login", "New API key", the kind's name lowered where it is a word.</summary>
+    internal static string NewOfKind(string kind) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.NewOfKindValue, kind.Length > 1 && char.IsLower(kind[1]) ? char.ToLower(kind[0], CultureInfo.CurrentCulture) + kind[1..] : kind);
+
     internal static string NoResultsFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.NoResultsForValue, query);
 
     /// <summary>The access strip's sentence for one agent: <c>Claude Code has access until lock</c>.</summary>
@@ -55,6 +74,7 @@ internal static class UseText
 
     internal static string YubiKeySlot(int slot) => string.Format(CultureInfo.CurrentCulture, Strings.YubiKeySlotValue, slot);
 
+    /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
 
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>

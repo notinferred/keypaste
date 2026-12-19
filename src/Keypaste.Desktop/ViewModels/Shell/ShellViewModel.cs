@@ -17,6 +17,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
@@ -200,10 +201,24 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// replaced file was kept, was already kept, or was never there.
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotice), nameof(ShowsUpgradeBackup))]
+    [NotifyPropertyChangedFor(nameof(HasNotice), nameof(ShowsUpgradeBackup), nameof(HasToastNotice), nameof(HasMergeNotice), nameof(NoticeHeadline), nameof(NoticeDetails))]
     internal partial string? Notice { get; private set; }
 
     internal bool HasNotice => Notice is not null;
+
+    /// <summary>Whether the notice tells a merge of another program's save, which the foot's strip says above the access strip (A20).</summary>
+    internal bool HasMergeNotice => HasNotice && _noticeIsMerge;
+
+    /// <summary>Whether the notice is a toast at the window's foot: anything but a merge.</summary>
+    internal bool HasToastNotice => HasNotice && !_noticeIsMerge;
+
+    /// <summary>The notice's first line, said in the ink: the upgrade's "keypaste upgraded this vault; …".</summary>
+    internal string? NoticeHeadline => Notice?.Split('\n', 2)[0];
+
+    /// <summary>The notice's lines after its first, in muted under it, such as what an upgrade changed; null for a notice of one line.</summary>
+    internal string? NoticeDetails => Notice?.Split('\n', 2) is [_, var details] ? details : null;
+
+    private bool _noticeIsMerge;
 
     /// <summary>How each table was sorted and sized, which outlives the screens drawing them and is kept with the window.</summary>
     internal TableStates Tables { get; }
@@ -247,7 +262,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether a save is waiting for the vault's YubiKey to be touched.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelTouchCommand))]
+    [NotifyPropertyChangedFor(nameof(TouchKeyLabel))]
     internal partial bool IsWaitingForTouch { get; private set; }
+
+    /// <summary>The key a save waits on, as its sheet names it: "YubiKey · slot 2".</summary>
+    internal string TouchKeyLabel => UseText.HardwareKey(_session.HardwareKeySlot);
 
     /// <summary>Stops waiting for the YubiKey, so the save fails and writes nothing.</summary>
     internal RelayCommand CancelTouchCommand { get; }
@@ -471,11 +490,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The titlebar's status line: whether the file holds what is open.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
     internal partial string VaultSaveWords { get; private set; } = string.Empty;
 
     /// <summary>The colour of the titlebar's dot.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VaultStatusOk), nameof(VaultStatusPending), nameof(VaultStatusDanger))]
+    [NotifyPropertyChangedFor(nameof(VaultStatusOk), nameof(VaultStatusPending), nameof(VaultStatusDanger), nameof(ShowsVaultStatus))]
     internal partial StatusTone VaultStatusTone { get; private set; }
 
     internal bool VaultStatusOk => VaultStatusTone == StatusTone.Ok;
@@ -483,6 +503,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal bool VaultStatusPending => VaultStatusTone == StatusTone.Pending;
 
     internal bool VaultStatusDanger => VaultStatusTone == StatusTone.Danger;
+
+    /// <summary>Whether the title bar says the vault file's state: while it doesn't hold what is open, and once another program's save was taken in.</summary>
+    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || VaultSaveWords.StartsWith("updated ", StringComparison.Ordinal);
 
     /// <summary>The titlebar's tooltip: when the file was saved, and where it is.</summary>
     [ObservableProperty]
@@ -2080,7 +2103,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     said = $"{said} {Vault.UnflushedText}";
                 }
 
-                Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed);
+                Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true);
             }
 
             Count();
@@ -2119,6 +2142,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void DismissNotice()
     {
+        _noticeIsMerge = false;
         Notice = null;
         UpgradeBackup = null;
         _noticeStays = false;
@@ -2206,8 +2230,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     /// <summary>Shows <paramref name="said"/>, after a standing notice that must stay until dismissed rather than in its place.</summary>
-    private void Say(string said, bool stays)
+    /// <param name="said">What to say.</param>
+    /// <param name="stays">Whether it stays until dismissed, so a later notice follows it rather than replacing it.</param>
+    /// <param name="merge">Whether it tells a merge of another program's save, which the foot's strip says rather than a toast.</param>
+    private void Say(string said, bool stays, bool merge = false)
     {
+        _noticeIsMerge = merge || (_noticeStays && _noticeIsMerge && Notice is not null);
         Notice = _noticeStays && Notice is { } standing ? $"{standing} {said}" : said;
         _noticeStays |= stays;
     }
@@ -2474,10 +2502,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var seconds = (int)Math.Ceiling(left.TotalSeconds);
-        Countdown = seconds == 1
-            ? "Locking in 1 second."
-            : string.Create(CultureInfo.InvariantCulture, $"Locking in {seconds} seconds.");
+        Countdown = UseText.LockingIn((int)Math.Ceiling(left.TotalSeconds));
     }
 
     public void Dispose()
@@ -2540,6 +2565,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ExportImport = null;
         ImportSheet = null;
         ExportSheet = null;
+        _noticeIsMerge = false;
         Notice = null;
         Projects = [];
         (Content as IDisposable)?.Dispose();

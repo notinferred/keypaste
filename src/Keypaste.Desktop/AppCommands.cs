@@ -176,11 +176,11 @@ internal sealed class AppCommands : IShellMenus
         var file = new AppMenuGroup(Strings.FileMenu,
         [
             new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is not null, NewHere),
-            new AppCommand(Strings.NewItemFromTemplateLabel, Chord(Key.N, KeyModifiers.Shift), () => Unmodal() is not null, () => OnItems(items => items.ChooseTemplateCommand.Press())),
             Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => OnItems(items => items.BeginAddOfKindCommand.Press(kind.Template))))]),
             newProject,
             Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
-            new AppCommand(GenerateHeader, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
+            // ⌥⌘G on macOS, as New's menu and the tray name it; elsewhere none, since Windows reports AltGr as Ctrl+Alt.
+            new AppCommand(GenerateHeader, Mac ? Chord(Key.G, KeyModifiers.Alt) : [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
             new AppCommand(Strings.GeneratorHistoryMenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorHistoryCommand.Press()),
             _line,
             _openVault,

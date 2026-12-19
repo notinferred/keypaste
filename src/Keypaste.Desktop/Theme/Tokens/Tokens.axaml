@@ -95,6 +95,8 @@
       <SolidColorBrush x:Key="KpSettingWordLine" Color="{StaticResource KpWhiteA35}" />
       <SolidColorBrush x:Key="KpShareOptionRing" Color="{StaticResource KpBlue65A50}" />
       <SolidColorBrush x:Key="KpShareOptionFill" Color="{StaticResource KpBlue65A6}" />
+      <!-- A file dragged over a vault screen: the window's wash, fainter than a target's selection tint (A01). -->
+      <SolidColorBrush x:Key="KpDropWindowFill" Color="{StaticResource KpBlue65A6}" />
 
       <!-- Today's parts. -->
       <SolidColorBrush x:Key="KpBgPanel" Color="{StaticResource KpWhiteA2}" />
@@ -182,6 +184,7 @@
   <x:Double x:Key="KpButtonHeight">30</x:Double>
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
+  <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
   <x:Double x:Key="KpTileSize">36</x:Double>
   <x:Double x:Key="KpTileIconSize">18</x:Double>
   <x:Double x:Key="KpIconSize">16</x:Double>
@@ -189,6 +192,7 @@
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <GridLength x:Key="KpNameColumnLength">220</GridLength>
   <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
   <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
   <x:Double x:Key="KpSearchWidth">360</x:Double>
@@ -389,6 +393,80 @@
   <x:Double x:Key="KpSheetTop">84</x:Double>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">340</x:Double>
+  <!-- The grouped type menu (Theme/Patterns/ItemPane.axaml; final 1101a): 440 wide in two columns 8 apart; a group's label 10 in, 8 over its
+       rows; a row 10 in, its icon 10 from its words; the legend 10 under Special's rows, its icon 6 from its words. -->
+  <x:Double x:Key="KpTypeMenuWidth">440</x:Double>
+  <x:Double x:Key="KpTypeMenuColumnSpacing">8</x:Double>
+  <Thickness x:Key="KpTypeMenuMargin">2</Thickness>
+  <Thickness x:Key="KpTypeGroupMargin">10,6,0,4</Thickness>
+  <Thickness x:Key="KpTypeOptionPadding">10,0</Thickness>
+  <x:Double x:Key="KpTypeOptionSpacing">10</x:Double>
+  <x:Double x:Key="KpTypeLegendSpacing">6</x:Double>
+  <Thickness x:Key="KpTypeLegendMargin">10,10,0,0</Thickness>
+  <!-- A drop (ctl:DropCue): its frame 6 inside the target, its caption's icon 9 from its words, which wrap past 400. -->
+  <Thickness x:Key="KpDropFrameInset">6</Thickness>
+  <x:Double x:Key="KpDropCaptionSpacing">9</x:Double>
+  <x:Double x:Key="KpDropCaptionWidth">400</x:Double>
+  <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2. -->
+  <x:Double x:Key="KpDropCaptionRoom">460</x:Double>
+  <x:Double x:Key="KpDropCaptionLift">22</x:Double>
+  <Thickness x:Key="KpDropFrameStroke">2</Thickness>
+  <!-- The YubiKey touch sheet (Theme/Patterns/Shell.axaml): 440 wide, its key's note 16 under the sub line, the icon 9 from the words. -->
+  <x:Double x:Key="KpTouchSheetWidth">440</x:Double>
+  <Thickness x:Key="KpTouchKeyMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpTouchKeySpacing">9</x:Double>
+  <!-- New item in place (Theme/Patterns/NewItem.axaml): the title's edit line up to 420 wide; a line under a row set in to the value's start, 6 under
+       it; a row's quiet button 26 high; a choice's words 8 in; the templates' five tiles a row in 465, each 4 apart and 12 down its face, its icon 44
+       square holding a 26 drawing, 8 over its name, its ring's corners 16. -->
+  <x:Double x:Key="KpNewItemTitleWidth">420</x:Double>
+  <GridLength x:Key="KpNewItemTitleGrow">1000*</GridLength>
+  <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
+  <x:Double x:Key="KpSaveInWidth">240</x:Double>
+  <Thickness x:Key="KpNewItemRowsMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
+  <Thickness x:Key="KpRowHelpMargin">0,6,0,4</Thickness>
+  <x:Double x:Key="KpRowActionHeight">26</x:Double>
+  <Thickness x:Key="KpCellInset">8,0</Thickness>
+  <!-- The generator (Theme/Patterns/Generator.axaml), as the kit's .gen draws it: 14 in; the value 15 px with 12 under it to its hairline; rows
+       36 high and 4 in, their label in a 64 column 10 from the control; chips 24 high, 9 in, 4 apart; typed settings 26 high, a number 34 wide;
+       Advanced 30 high with its 12 px chevron 6 from its words; the error 4 in; Copy and Use 6 apart, 10 under the rows and 4 over the edge. -->
+  <Thickness x:Key="KpGeneratorPad">14</Thickness>
+  <Thickness x:Key="KpGeneratorValuePadding">4,2,4,12</Thickness>
+  <x:Double x:Key="KpGeneratorValueFontSize">15</x:Double>
+  <x:Double x:Key="KpGeneratorValueSpacing">2</x:Double>
+  <x:Double x:Key="KpGeneratorValueButtonSize">24</x:Double>
+  <x:Double x:Key="KpGeneratorValueIconSize">15</x:Double>
+  <Thickness x:Key="KpGeneratorModeMargin">4,6,4,0</Thickness>
+  <x:Double x:Key="KpGeneratorRowHeight">36</x:Double>
+  <Thickness x:Key="KpGeneratorRowMargin">4,0</Thickness>
+  <x:Double x:Key="KpGeneratorColumnSpacing">10</x:Double>
+  <x:Double x:Key="KpGeneratorLabelWidth">64</x:Double>
+  <x:Double x:Key="KpGeneratorChipHeight">24</x:Double>
+  <Thickness x:Key="KpGeneratorChipPadding">9,0</Thickness>
+  <x:Double x:Key="KpGeneratorChipSpacing">4</x:Double>
+  <x:Double x:Key="KpGeneratorNumberWidth">22</x:Double>
+  <x:Double x:Key="KpGeneratorInputHeight">26</x:Double>
+  <x:Double x:Key="KpGeneratorInputNumberWidth">34</x:Double>
+  <x:Double x:Key="KpGeneratorDisclosureHeight">30</x:Double>
+  <x:Double x:Key="KpGeneratorDisclosureIconSize">12</x:Double>
+  <x:Double x:Key="KpGeneratorDisclosureSpacing">6</x:Double>
+  <Thickness x:Key="KpGeneratorErrorPadding">4,4,4,0</Thickness>
+  <x:Double x:Key="KpGeneratorFootSpacing">6</x:Double>
+  <Thickness x:Key="KpGeneratorFootMargin">0,10,0,4</Thickness>
+  <x:Double x:Key="KpGeneratorButtonIconSize">14</x:Double>
+  <!-- The generator history (A17): a 560 sheet, its sub line 8 under the title and the table 18 under that (the kit's 6 and 16 under its
+       taller lines), rows 44 high and 14 in (12 at the end), their columns 8 apart and their buttons 26 square and 2 apart; an empty history's
+       line 18 under the sub line; the foot 20 under the table. -->
+  <x:Double x:Key="KpGeneratorHistoryWidth">560</x:Double>
+  <Thickness x:Key="KpGeneratorHistorySubMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpGeneratorHistoryTableMargin">0,18,0,0</Thickness>
+  <x:Double x:Key="KpGeneratorHistoryColumnSpacing">8</x:Double>
+  <Thickness x:Key="KpGeneratorHistoryEmptyMargin">0,18,0,0</Thickness>
+  <Thickness x:Key="KpGeneratorHistoryFootMargin">0,20,0,0</Thickness>
+  <x:Double x:Key="KpGeneratorHistoryRowHeight">44</x:Double>
+  <Thickness x:Key="KpGeneratorHistoryRowPadding">14,0,12,0</Thickness>
+  <x:Double x:Key="KpGeneratorHistoryActsSpacing">2</x:Double>
+  <x:Double x:Key="KpGeneratorHistoryButtonHeight">26</x:Double>
   <x:Double x:Key="KpAnswerButtonHeight">32</x:Double>
 
   <!-- Projects. Column sets are a grid's ColumnDefinitions. -->
@@ -462,7 +540,9 @@
   <x:Double x:Key="KpStripColumnSpacing">12</x:Double>
   <x:Double x:Key="KpStripLinksSpacing">12</x:Double>
   <x:Double x:Key="KpToastsSpacing">8</x:Double>
-  <x:Double x:Key="KpToastsMaxWidth">560</x:Double>
+  <!-- The notices: as wide as the upgrade's report draws (A20), 700, its lines up to 520 before the link. -->
+  <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
+  <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
   <x:Double x:Key="KpToastsMaxWidth2">420</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
   <x:Double x:Key="KpToastRowColumnSpacing">8</x:Double>

@@ -19,12 +19,12 @@
       <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="{StaticResource KpWhiteA9}" />
       <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="{StaticResource KpWhiteA9}" />
       <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="{StaticResource KpWhiteA9}" />
-      <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource KpWhite}" />
       <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="SliderTrackFill" Color="{StaticResource KpWhiteA10}" />
       <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="{StaticResource KpWhiteA10}" />
-      <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource KpBlue65}" />
       <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="SystemRegionBrush" Color="{StaticResource KpNight29}" />

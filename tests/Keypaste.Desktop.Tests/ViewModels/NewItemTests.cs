@@ -93,6 +93,9 @@ public sealed class NewItemTests : IDisposable
     public void A_login_is_its_username_password_and_web_address()
     {
         var form = NewItemForm.Open(_entries, "gitlab");
+        // The password starts empty; Generate fills it.
+        Assert.False(form.Password.HasValue);
+        form.GenerateCommand.Execute(null);
         form.Username = "me";
         form.Url = "https://gitlab.com";
         form.Notes = "the work account";
@@ -167,6 +170,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField, NewItemViewModel.AccessField], form.TrailCustomFields.Select(field => field.Name));
         Assert.True(form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).IsMultiline);
 
+        form.GenerateCommand.Execute(null);
         form.Host = "db.acme.internal";
         form.Username = "app_rw";
         form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField).Value = "billing";
@@ -290,7 +294,7 @@ public sealed class NewItemTests : IDisposable
         Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
         Assert.True(form.ConnectionString.HasValue);
         Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
-        Assert.True(form.GeneratePassword);
+        Assert.False(form.GeneratePassword);
         _entries.ConfirmAddCommand.Press();
 
         Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
@@ -333,17 +337,18 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries);
 
-        Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && !form.ShowsNotes);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Field is NewItemField.Username or NewItemField.Password or NewItemField.Url);
-        Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Notes);
+        // A login starts with its username, password, website, one-time code and notes (final 1105).
+        Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && form.ShowsNotes);
+        Assert.DoesNotContain(form.FieldOptions, option => option.Field is NewItemField.Username or NewItemField.Password or NewItemField.Url or NewItemField.Notes);
+        Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Tags);
 
         form.RemoveFieldCommand.Execute(NewItemField.Url);
-        form.AddFieldCommand.Execute(NewItemField.Notes);
+        form.AddFieldCommand.Execute(NewItemField.Tags);
 
         Assert.False(form.ShowsUrl);
-        Assert.True(form.ShowsNotes);
+        Assert.True(form.ShowsTags);
         Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Url);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.Notes);
+        Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.Tags);
     }
 
     [Fact]
@@ -415,6 +420,7 @@ public sealed class NewItemTests : IDisposable
     public void The_generator_starts_from_the_password_and_changes_it_only_on_Apply()
     {
         var form = NewItemForm.Open(_entries);
+        form.GenerateCommand.Execute(null);
         var before = form.Password.Compose();
         form.OpenGeneratorCommand.Execute(null);
 
@@ -559,6 +565,7 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsEngine),
             nameof(NewItemViewModel.ShowsKey),
             nameof(NewItemViewModel.ShowsConnectionString),
+            nameof(NewItemViewModel.ShowsConnectionStringHelp),
             nameof(NewItemViewModel.ShowsNotes),
             nameof(NewItemViewModel.ShowsTags),
             nameof(NewItemViewModel.FillsInBrowser),
@@ -579,26 +586,18 @@ public sealed class NewItemTests : IDisposable
         Assert.True(form.HasTagProblem);
     }
 
+    // New item opens as the kind it was asked for, with no grid of kinds first (310): untitled, holding no draft, offering no Passkey kind.
     [Fact]
-    public void The_grid_comes_first_and_a_tile_opens_its_form_untitled_and_holding_no_draft()
+    public void A_kind_opens_its_form_untitled_and_holding_no_draft()
     {
-        _entries.ChooseTemplateCommand.Press();
+        _entries.BeginAddOfKindCommand.Press(ItemTemplate.Card);
         var form = _entries.NewItem!;
 
-        Assert.True(form.IsChoosingTemplate);
-        Assert.Null(form.Template);
-        Assert.Equal(TemplateChoice.All.Select(choice => choice.Label), form.Templates.Select(choice => choice.Label));
-        Assert.DoesNotContain(form.Templates, choice => choice.Label.Contains("Passkey", StringComparison.Ordinal));
-        Assert.Null(form.CreateAsync().Finish());
-
-        form.ChooseTemplateCommand.Press(ItemTemplate.Card);
-
-        Assert.False(form.IsChoosingTemplate);
         Assert.Equal(ItemTemplate.Card, form.Template);
+        Assert.DoesNotContain(TemplateChoice.All, choice => choice.Label.Contains("Passkey", StringComparison.Ordinal));
         Assert.Equal(string.Empty, form.Title);
         Assert.False(form.HasTitleProblem, "an untouched title is refused before Save");
         Assert.Null(form.UnsavedDraft);
-        Assert.False(form.ChooseTemplateCommand.CanExecute(ItemTemplate.Login));
     }
 
     /// <summary>A project's variable is an ordinary item tagged into it, so New item, its menus and Change kind never offer the Project kind; an item that kept it still lays out as one.</summary>
@@ -945,6 +944,7 @@ public sealed class NewItemTests : IDisposable
     public void Switching_kind_keeps_a_card_number_masked_and_a_generated_password_follows_the_kind()
     {
         var form = NewItemForm.Open(_entries, "visa", ItemTemplate.Card);
+        form.GenerateCommand.Execute(null);
         form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Fill("4111111111111111");
         Assert.Contains(form.Tags, chip => chip.Tag == ItemKinds.CardTag);
 

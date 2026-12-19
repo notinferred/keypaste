@@ -1,0 +1,178 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    New item in place (DESIGN, New item; final 1105, app additions A18; Views/Items/NewItemSheet): the item pane's own parts (ItemPane.axaml) in
+    edit mode, and what only a new item draws. Values are the kit's .ih, .f, .addf, .help2 and .errline as 1105 and A18 draw them.
+    Classes:
+      Border.new-item            the pane, on the item pane's ground
+      Button.item-tile           the header's tile as Border.item-tile draws it, a button that switches the kind
+      FieldCell.new-title        the title on its edit line, up to 420 wide, its words in the sans
+      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
+      Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
+      TextBlock.value.built      a value built from the other fields, said in words in muted
+      ComboBox.field-pick        a choice in a row: its value in ink and a 12 px chevron in muted, no box
+      Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
+      Grid.save-in               Save in, with another vault open: its label and the vault
+  -->
+
+  <Style Selector="Border.new-item">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+  </Style>
+
+  <!-- Every icon a new item's buttons and notes draw at the small size. -->
+  <Style Selector=":is(Button) > ctl|KpIcon.small, StackPanel.icon-label > ctl|KpIcon.small, Grid.note-line > ctl|KpIcon.small, DockPanel > ctl|KpIcon.small">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+  </Style>
+
+  <!-- The kind's tile, a button: as Border.item-tile, with the ring the buttons take from the keyboard. -->
+  <Style Selector="Button.item-tile">
+    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.item-tile /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.item-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.item-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Button.item-tile > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
+  </Style>
+
+  <!-- The title being named: the sans, on the edit line, no wider than the drawing's 420. -->
+  <Style Selector="Grid.new-title > ctl|FieldCell.new-title">
+    <Setter Property="Margin" Value="{DynamicResource KpCellOutdent}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare /template/ ctl|SecretEditor, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare /template/ ctl|SecretEditor">
+    <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.new-title /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- A row holding the keyboard draws the edit line across it, as a row edited in place does. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.draft.error /template/ Border#Surface">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.draft:pointerover">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- A placeholder reads as an empty row's words do, in dim. -->
+  <Style Selector="ctl|FieldCell.in-place > TextBox.bare, ctl|FieldCell.in-place > Panel > TextBox.bare, ctl|FieldCell.new-title > TextBox.item-title">
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- A row's link, such as Add setup key…, at the value's size. -->
+  <Style Selector="ctl|FieldCell > Button.link">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+  </Style>
+  <!-- The rows stand 3 lower under the header than an item's, under the empty line the hint leaves (A18). -->
+  <Style Selector="Border.new-item StackPanel.fields-block">
+    <Setter Property="Margin" Value="{DynamicResource KpNewItemRowsMargin}" />
+  </Style>
+  <!-- A new item's value takes its cell's width: its buttons are the row's, so the cell keeps no slot for icons. -->
+  <Style Selector="ctl|FieldCell.no-slot /template/ ContentPresenter#Slot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- A bare secret field keeps room at its end for its eye, which reaches past its words. -->
+  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare">
+    <Setter Property="Padding" Value="{DynamicResource KpEyeRoom}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.in-place > TextBox.lines">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <!-- A × shows only while its row is pointed at or holds the keyboard. -->
+  <Style Selector="Button.remove-row">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ctl|FieldRow:pointerover Button.remove-row, ctl|FieldRow:focus-within Button.remove-row">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- A line under a row, its words past the name column, where the value's start. -->
+  <Style Selector="Grid.row-help">
+    <Setter Property="Margin" Value="{DynamicResource KpRowHelpMargin}" />
+  </Style>
+  <Style Selector="Grid.row-help > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.row-help.problem > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector=":is(TextBlock).value.built">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <!-- A choice in a row, no box: its value and a small chevron. -->
+  <Style Selector="ComboBox.field-pick">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="{DynamicResource KpCellInset}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="ComboBox.field-pick /template/ Border#Background, ComboBox.field-pick:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ComboBox.field-pick /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Width" Value="{DynamicResource KpIconSizeChevron}" />
+    <Setter Property="Height" Value="{DynamicResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <!-- A row's buttons at its end: the × and, for the password, Generate. -->
+  <Style Selector="StackPanel.row-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Generate in the password's row: quiet, 26 high, the wand before its word. -->
+  <Style Selector="Button.row-action">
+    <Setter Property="Height" Value="{DynamicResource KpRowActionHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+
+  <!-- Save in, with another vault open: its label and choice, 8 apart. -->
+  <Style Selector="Grid.save-in">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSheetFooterGap}" />
+  </Style>
+  <Style Selector="Grid.save-in > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.save-in > ComboBox">
+    <Setter Property="MaxWidth" Value="{DynamicResource KpSaveInWidth}" />
+  </Style>
+  <Style Selector="StackPanel.icon-label > ctl|KpIcon, StackPanel.icon-label > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The tags being added: the chips, then the box and Add tag. -->
+  <Style Selector="StackPanel.new-tags">
+    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="WrapPanel.tag-chips">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="ItemSpacing" Value="{DynamicResource KpTagSpacing}" />
+    <Setter Property="LineSpacing" Value="{DynamicResource KpTagSpacing}" />
+  </Style>
+  <Style Selector="Grid.new-tag">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSheetFooterGap}" />
+  </Style>
+</Styles>

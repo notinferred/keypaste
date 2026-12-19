@@ -27,6 +27,7 @@ public sealed class SidebarAddTests
     private const string _lockName = "LockButton";
 
     [Fact]
+    // New's menu lists the kinds themselves (310): choosing one opens new item as that kind, with no grid of templates between.
     public Task New_in_the_title_bar_opens_new_items_templates() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sidebar-new-");
@@ -34,10 +35,11 @@ public sealed class SidebarAddTests
         Assert.Equal(Strings.NewLabel, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(_newName)));
 
         var (menu, _) = shell.OpenMenu(_newName);
-        Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
+        Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(row => row.IsVisible && Equals(row.CommandParameter, ItemTemplate.Card)));
         RenderedShell.Drain();
 
-        Assert.True(Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem?.IsChoosingTemplate);
+        var form = Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem;
+        Assert.Equal(ItemTemplate.Card, form?.Template);
     });
 
     /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them, or as far left of it as the design draws it on macOS.</summary>
@@ -134,7 +136,7 @@ public sealed class SidebarAddTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         (menu, _) = shell.OpenMenu(_newName);
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "ImportEnv");
-        Assert.Contains(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "MoreTemplates");
+        Assert.Contains(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "Generate");
         menu.Hide();
         RenderedShell.Drain();
     });

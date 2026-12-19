@@ -121,8 +121,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-dialog-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.ChooseTemplateCommand.Press();
-        entries.NewItem!.ChooseTemplateCommand.Press(Keypaste.Desktop.ViewModels.ItemTemplate.Login);
+        entries.BeginAddOfKindCommand.Press(Keypaste.Desktop.ViewModels.ItemTemplate.Login);
         RenderedShell.Drain();
         var (menu, _) = shell.OpenMenu("AddFieldMenu");
 

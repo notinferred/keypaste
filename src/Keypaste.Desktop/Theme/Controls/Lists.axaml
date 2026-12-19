@@ -106,7 +106,7 @@
     </ControlTheme>
 
     <!-- Items' row (DESIGN DX-025): one line 30 high, inset 6 from the pane's edges with rounded corners, no hairlines, in the secondary
-         text; chosen on the selection fill in the ink. A section's heading (heading) sits on the panel's fill, a same-site row (site)
+         text; chosen on the selection fill in the ink. A section's heading (heading) takes no fill (A12), a same-site row (site)
          draws its own button edge to edge, and a row under one (under-site) stands in from it. What it holds is styled in ItemList.axaml. -->
     <ControlTheme x:Key="ItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
@@ -127,10 +127,10 @@
       </Style>
       <Style Selector="^.heading">
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+        <Setter Property="Background" Value="Transparent" />
       </Style>
       <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^.heading:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+        <Setter Property="Background" Value="Transparent" />
       </Style>
     </ControlTheme>
 

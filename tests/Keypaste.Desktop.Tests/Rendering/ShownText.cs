@@ -21,8 +21,11 @@ internal static class ShownText
 
     /// <summary>The frame's text file: each run, then after tabs its font size and where it starts in the window, in pixels.</summary>
     /// <param name="window">The drawn window.</param>
-    internal static IEnumerable<string> Lines(TopLevel window) =>
-        Sized(window).Select(run => string.Join('\t', run.Text, Number(run.Size), Number(Math.Round(run.At.X)), Number(Math.Round(run.At.Y))));
+    /// <param name="over">Menus open over the window, each in a window of its own, whose runs are placed where the menu stands.</param>
+    internal static IEnumerable<string> Lines(TopLevel window, IReadOnlyList<TopLevel>? over = null) =>
+        Sized(window)
+            .Concat((over ?? []).SelectMany(menu => Sized(menu).Select(run => (run.Text, run.Size, At: run.At + ScreenDrawing.OffsetIn(window, menu)))))
+            .Select(run => string.Join('\t', run.Text, Number(run.Size), Number(Math.Round(run.At.X)), Number(Math.Round(run.At.Y))));
 
     private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -51,10 +54,13 @@ internal static class ShownText
 
         var run = visual switch
         {
+            // An empty secret field shows its placeholder, words the app wrote and never a value.
+            MaskedInput { MaskedLength: 0 } input => input.PlaceholderText,
             MaskedInput input => new string('•', input.MaskedLength),
             RevealedValue { IsRevealed: false } value => value.Rendered,
             RevealedValue => null,
-            SecretEditor editor => new string('•', editor.Sink?.Length ?? 0),
+            SecretEditor { Sink: null or { Length: 0 } } editor => editor.PlaceholderText,
+            SecretEditor editor => new string('•', editor.Sink.Length),
             TextBlock { Text: null } => null,
             TextBlock block => block.Text,
             TextPresenter { PasswordChar: not '\0' } presenter => new string(presenter.PasswordChar, presenter.Text?.Length ?? 0),

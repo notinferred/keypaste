@@ -34,7 +34,6 @@
   <data name="ChangeAccess" xml:space="preserve"><value>Change access</value></data>
   <data name="ChangePasswordLabel" xml:space="preserve"><value>Change password…</value></data>
   <data name="Changing" xml:space="preserve"><value>Changing…</value></data>
-  <data name="Characters" xml:space="preserve"><value>Characters</value></data>
   <data name="CheckedOnThisComputerNothingChangesUntilYouChoose" xml:space="preserve"><value>Checked on this computer. Nothing changes until you choose.</value></data>
   <data name="CheckStatus" xml:space="preserve"><value>Check status</value></data>
   <data name="CheckThisBackup" xml:space="preserve"><value>Check this backup</value></data>
@@ -75,7 +74,7 @@
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
   <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
-  <data name="ValueChangedElsewhere" xml:space="preserve"><value>{0} changed elsewhere. Agents are refused until you reload it.</value></data>
+  <data name="ValueChangedElsewhere" xml:space="preserve"><value>Another program saved {0}; agents are refused until you reload.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
   <data name="NoFavoritesYet" xml:space="preserve"><value>Star an item to keep it here</value></data>
@@ -234,10 +233,7 @@
   <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
   <data name="NewItemByKind" xml:space="preserve"><value>New item by kind</value></data>
-  <data name="NewItemFromTemplateLabel" xml:space="preserve"><value>New item from template…</value></data>
-  <data name="MoreTemplatesLabel" xml:space="preserve"><value>More templates…</value></data>
   <data name="SaveIn" xml:space="preserve"><value>Save in</value></data>
-  <data name="FillsInYourBrowser" xml:space="preserve"><value>Fills in your browser on this website.</value></data>
   <data name="Cards" xml:space="preserve"><value>Cards</value></data>
   <data name="ChangeKind" xml:space="preserve"><value>Change kind</value></data>
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
@@ -349,6 +345,8 @@
   <data name="StopWaitingForTheYubiKey" xml:space="preserve"><value>Stop waiting for the YubiKey</value></data>
   <data name="Symbols" xml:space="preserve"><value>Symbols</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="DayAndClock" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="TOTP" xml:space="preserve"><value>One-time code</value></data>
   <data name="TagAnItemFromYourVaultIntoX85a64e" xml:space="preserve"><value>Tag an item from your vault into this stage</value></data>
   <data name="Tags" xml:space="preserve"><value>Tags</value></data>
@@ -367,7 +365,7 @@
   <data name="ThePassword" xml:space="preserve"><value>The password</value></data>
   <data name="ThePasswordAsAnObject" xml:space="preserve"><value>the password</value></data>
   <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
-  <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>The vault is saved once the key answers. Cancel leaves the change unsaved.</value></data>
+  <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>Saves once the key answers.</value></data>
   <data name="ThroughAnAgentAProdStageIsAskedAboutLive" xml:space="preserve"><value>Through an agent, a prod stage is asked about live every time, whatever is always allowed.</value></data>
   <data name="TimeDaysAgoShort" xml:space="preserve"><value>{0}d ago</value></data>
   <data name="TimeHoursAgoShort" xml:space="preserve"><value>{0}h ago</value></data>
@@ -458,8 +456,6 @@
   <data name="TakeOutOfThisStage" xml:space="preserve"><value>Take out of this stage</value></data>
   <data name="ViewMenu" xml:space="preserve"><value>View</value></data>
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
-  <data name="ExampleUsername" xml:space="preserve"><value>user</value></data>
-  <data name="ExampleWebAddress" xml:space="preserve"><value>https://example.com</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
@@ -813,8 +809,8 @@
     <value>Unlock a vault to finish signing in.</value>
   </data>
   <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
-  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the engine, host, port, user, password and database. keypaste keeps the string as you pasted it too.</value></data>
-  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string, so it keeps it as pasted and fills in nothing. Fill in the fields below.</value></data>
+  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the fields.</value></data>
+  <data name="ConnectionStringNotRead" xml:space="preserve"><value>Not a connection string keypaste reads. Kept as pasted.</value></data>
   <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
   <data name="StrongPassword" xml:space="preserve"><value>Strong password</value></data>
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
@@ -984,7 +980,7 @@
   <data name="AddAnotherUser" xml:space="preserve"><value>Add another user…</value></data>
   <data name="AddAnotherUserTip" xml:space="preserve"><value>A new Database item with this server's connection, its user and password left blank</value></data>
   <data name="ChooseAnEngineToBuildIt" xml:space="preserve"><value>Choose an engine to build it.</value></data>
-  <data name="BuiltFromTheFields" xml:space="preserve"><value>Built from the fields above when it leaves keypaste. Remove it if you don't want it.</value></data>
+  <data name="BuiltFromTheFields" xml:space="preserve"><value>Built from the fields above.</value></data>
   <data name="RemoveEngine" xml:space="preserve"><value>Remove engine</value></data>
   <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
   <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
@@ -1044,9 +1040,12 @@
   <data name="UppercaseRange" xml:space="preserve"><value>A–Z</value></data>
   <data name="LowercaseRange" xml:space="preserve"><value>a–z</value></data>
   <data name="DigitsRange" xml:space="preserve"><value>0–9</value></data>
+  <data name="SymbolsRange" xml:space="preserve"><value>!@#</value></data>
+  <data name="MinimumsNeedCharacters" xml:space="preserve"><value>The minimums need {0} characters.</value></data>
+  <data name="GeneratedPasswordsYouUsedOrCopied" xml:space="preserve"><value>Generated passwords you used or copied.</value></data>
+  <data name="DeleteAllGeneratedQuestion" xml:space="preserve"><value>Delete all {0}? Backups keep them until they roll over.</value></data>
   <data name="SymbolSet" xml:space="preserve"><value>Symbol set</value></data>
   <data name="LeaveOut" xml:space="preserve"><value>Leave out</value></data>
-  <data name="LeaveOutExample" xml:space="preserve"><value>e.g. 0O1lI</value></data>
   <data name="AtLeast" xml:space="preserve"><value>At least</value></data>
   <data name="MinimumDigits" xml:space="preserve"><value>Fewest digits</value></data>
   <data name="MinimumSymbols" xml:space="preserve"><value>Fewest symbols</value></data>
@@ -1057,11 +1056,8 @@
   <data name="CopyTheGeneratedValue" xml:space="preserve"><value>Copy the generated value</value></data>
   <data name="GeneratedPasswords" xml:space="preserve"><value>Generated passwords</value></data>
   <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
-  <data name="GeneratorHistoryNote" xml:space="preserve"><value>Every password keypaste generated and you used or copied, newest first, kept in this vault and nowhere else.</value></data>
   <data name="GeneratorHistoryEmpty" xml:space="preserve"><value>Nothing generated yet.</value></data>
   <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
-  <data name="ClearGeneratorHistoryQuestion" xml:space="preserve"><value>Delete every generated password in this history? Backups and synced copies keep them until they roll over.</value></data>
-  <data name="ForNoItem" xml:space="preserve"><value>For no item</value></data>
   <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
   <data name="Options" xml:space="preserve"><value>Options</value></data>
@@ -1315,6 +1311,20 @@
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
   <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
   <data name="TypeOrGenerateOne" xml:space="preserve"><value>Type, or generate one</value></data>
+  <data name="WebsitePlaceholder" xml:space="preserve"><value>https://</value></data>
+  <data name="AddSetupKey" xml:space="preserve"><value>Add setup key…</value></data>
+  <data name="NewOfKindValue" xml:space="preserve"><value>New {0}</value></data>
+  <data name="Chosen" xml:space="preserve"><value>Chosen</value></data>
+  <data name="YubiKeyAndSlotValue" xml:space="preserve"><value>YubiKey · slot {0}</value></data>
+  <data name="LockingInOneSecond" xml:space="preserve"><value>Locking in 1 second</value></data>
+  <data name="LockingInSeconds" xml:space="preserve"><value>Locking in {0} seconds</value></data>
+  <data name="NewMenuProject" xml:space="preserve"><value>Project…</value></data>
+  <data name="NewMenuFolder" xml:space="preserve"><value>Folder…</value></data>
+  <data name="NewMenuImport" xml:space="preserve"><value>Import…</value></data>
+  <data name="GeneratePassword" xml:space="preserve"><value>Generate password</value></data>
+  <data name="PasteAConnectionString" xml:space="preserve"><value>Paste a connection string</value></data>
+  <data name="DatabaseName" xml:space="preserve"><value>Database name</value></data>
+  <data name="Generate" xml:space="preserve"><value>Generate</value></data>
   <data name="LockingAndPrivacy" xml:space="preserve"><value>Locking and privacy</value></data>
   <data name="About" xml:space="preserve"><value>About</value></data>
   <data name="Findings" xml:space="preserve"><value>Findings</value></data>

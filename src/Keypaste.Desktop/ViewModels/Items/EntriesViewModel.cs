@@ -83,7 +83,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         BeginAddOfKindCommand = new RelayCommand<ItemTemplate>(BeginAddOfKind, _ => !IsAdding);
-        ChooseTemplateCommand = new RelayCommand(ChooseTemplate, () => !IsAdding);
         DeleteCommand = new AsyncRelayCommand(
             DeleteOrAskAsync,
             () => Selected is not null && !IsConfirmingDelete);
@@ -598,15 +597,17 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                     value.PropertyChanged += OnNewItemChanged;
                 }
 
+                _newRow = null;
                 OnPropertyChanged(nameof(IsAdding));
                 OnPropertyChanged(nameof(Selected));
+                OnPropertyChanged(nameof(ListedRows));
+                OnPropertyChanged(nameof(ListSelection));
                 OnPropertyChanged(nameof(CopyPasswordIsPrimary));
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
                 OnPropertyChanged(nameof(DeletePrompt));
                 BeginAddCommand.NotifyCanExecuteChanged();
                 BeginAddOfKindCommand.NotifyCanExecuteChanged();
-                ChooseTemplateCommand.NotifyCanExecuteChanged();
                 CancelAddCommand.NotifyCanExecuteChanged();
                 ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
@@ -630,6 +631,32 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             CancelAddCommand.NotifyCanExecuteChanged();
         }
+
+        // The list's row names the kind being made, which a kind switch changes.
+        if (e.PropertyName == nameof(NewItemViewModel.SelectedTemplate))
+        {
+            _newRow = null;
+            OnPropertyChanged(nameof(ListedRows));
+            OnPropertyChanged(nameof(ListSelection));
+        }
+    }
+
+    private NewItemRow? _newRow;
+
+    /// <summary>The list's row for the item being made, at the top of the list while its form is open, or null.</summary>
+    internal NewItemRow? NewRow => _newItem?.SelectedTemplate is { } kind ? _newRow ??= new NewItemRow(UseText.NewOfKind(kind.Label), kind.Icon) : null;
+
+    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row; choosing a row chooses it.</summary>
+    internal object? ListSelection
+    {
+        get => (object?)NewRow ?? Selected;
+        set
+        {
+            if (value is EntryRow row)
+            {
+                Selected = row;
+            }
+        }
     }
 
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -651,10 +678,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Opens the form of the template it is given.</summary>
     internal RelayCommand<ItemTemplate> BeginAddOfKindCommand { get; }
-
-    /// <summary>New's More templates… and ⇧⌘N: the grid of templates.</summary>
-    internal RelayCommand ChooseTemplateCommand { get; }
-
 
     /// <summary>Goes to Activity, where each agent's use of the item is told in full; the shell's.</summary>
     internal Action? ShowActivity { get; init; }
@@ -1177,10 +1200,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
     internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
 
-    private void ChooseTemplate() => Open(null);
-
-    /// <summary>Opens New item in the vault in view: the template's form, or the grid when none is given.</summary>
-    private void Open(ItemTemplate? template)
+    /// <summary>Opens New item in the vault in view, as the template's form.</summary>
+    private void Open(ItemTemplate template)
     {
         if (_session.Unlocked is null)
         {

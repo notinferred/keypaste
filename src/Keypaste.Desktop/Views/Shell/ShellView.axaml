@@ -15,6 +15,7 @@
              xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
              xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:gen="using:Keypaste.Desktop.Views.Generator"
              xmlns:searchviews="using:Keypaste.Desktop.Views.Search"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:plat="using:Keypaste.Desktop.Platform"
@@ -151,27 +152,24 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Name="TitleEnd" Classes="title-end">
-              <TextBlock Name="TitleCountdown"
-                         Classes="muted size-12-5"
-                         Text="{Binding Countdown}"
-                         IsVisible="{Binding HasCountdown}"
-                         VerticalAlignment="Center" />
-              <!-- The vault's save state, said only while the file does not hold what is open; its file and the time it was saved are the tooltip. -->
+              <!-- The idle lock's countdown, its clock before it (A19). -->
+              <StackPanel Classes="save-state" IsVisible="{Binding HasCountdown}">
+                <ctl:KpIcon Classes="small" Icon="clock" />
+                <TextBlock Name="TitleCountdown" Text="{Binding Countdown}" />
+              </StackPanel>
+              <!-- The vault's save state (A19): said while the file does not hold what is open, and after another program's save was taken in
+                   ("updated 14:32"); a spinner while it saves or merges, the danger dot and words while the file can't be read or changed on disk.
+                   Its file and the time it was saved are the tooltip. -->
               <StackPanel Name="VaultFoot"
                           Classes="save-state"
+                          Classes.danger="{Binding VaultStatusDanger}"
                           Background="Transparent"
-                          IsVisible="{Binding !VaultStatusOk}"
+                          IsVisible="{Binding ShowsVaultStatus}"
                           ToolTip.Tip="{Binding VaultStatusDetail}"
                           WindowDecorationProperties.ElementRole="User">
-                <Border Classes="dot"
-                        VerticalAlignment="Center"
-                        Classes.ok="{Binding VaultStatusOk}"
-                        Classes.idle="{Binding VaultStatusPending}"
-                        Classes.danger="{Binding VaultStatusDanger}" />
-                <TextBlock Name="VaultSaveState"
-                           Classes="muted size-12-5"
-                           Text="{Binding VaultSaveWords}"
-                           VerticalAlignment="Center" />
+                <ctl:Spinner IsVisible="{Binding VaultStatusPending}" />
+                <Border Classes="dot danger" IsVisible="{Binding VaultStatusDanger}" />
+                <TextBlock Name="VaultSaveState" Text="{Binding VaultSaveWords}" />
               </StackPanel>
             </StackPanel>
           </Grid>
@@ -368,6 +366,26 @@
       <!-- DESIGN's notice strip: the window's one foot slot, 34 px on the sidebar's ground under a hairline, one sentence and its
            links. Another program's save keypaste did not merge, in danger, above the app's update. -->
       <StackPanel Grid.Row="2" Name="FootStrips">
+        <!-- Another program's save keypaste merged (A20): what it carried and named, with ×. -->
+        <Border Name="MergeStrip" Classes="strip" IsVisible="{Binding HasMergeNotice}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Classes="small muted" Icon="refresh-cw" VerticalAlignment="Center" />
+            <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                       Name="MergeNotice"
+                       ctl:Announcer.Says="{Binding Notice}"
+                       Text="{Binding Notice}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    Name="DismissMerge"
+                    Classes="icon ghost sm"
+                    Command="{Binding DismissNoticeCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Close}"
+                    AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+              <ctl:KpIcon Classes="small" Icon="x" />
+            </Button>
+          </Grid>
+        </Border>
         <Border Name="VaultChangedStrip" Classes="strip danger" IsVisible="{Binding HasVaultChanged}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Classes="small" Icon="alert-triangle" VerticalAlignment="Center" />
@@ -410,26 +428,38 @@
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
-      <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
-      <ctl:ToastBox IsVisible="{Binding HasNotice}">
-        <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Classes="info" Icon="info" />
-          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                     Name="Notice"
-                     ctl:Announcer.Says="{Binding Notice}"
-                     Text="{Binding Notice}"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Center" />
-          <StackPanel Grid.Column="2" Classes="toast-actions">
-            <Button Name="ShowBackup"
-                    Classes="ghost sm"
-                    Content="{x:Static res:Strings.ShowBackup}"
-                    Command="{Binding ShowBackupCommand}"
-                    IsVisible="{Binding ShowsUpgradeBackup}" />
-            <Button Classes="ghost sm"
-                    Content="{x:Static res:Strings.Dismiss}"
-                    Command="{Binding DismissNoticeCommand}" />
+      <!-- What a restore did, that this vault was just chosen, or what an upgrade did (A20): its first line in the ink, the rest in muted
+           under it, Show backup as a link, and ×. Quiet. -->
+      <ctl:ToastBox IsVisible="{Binding HasToastNotice}">
+        <Grid Classes="toast-row notice" ColumnDefinitions="Auto,*,Auto,Auto">
+          <ctl:KpIcon Classes="muted" Icon="info" />
+          <StackPanel Grid.Column="1" Classes="toast-body">
+            <TextBlock ctl:MachineRuns.InText="True"
+                       Name="Notice"
+                       ctl:Announcer.Says="{Binding Notice}"
+                       Text="{Binding NoticeHeadline}"
+                       TextWrapping="Wrap" />
+            <TextBlock ctl:MachineRuns.InText="True"
+                       Name="NoticeDetails"
+                       Classes="muted"
+                       Text="{Binding NoticeDetails}"
+                       IsVisible="{Binding NoticeDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       TextWrapping="Wrap" />
           </StackPanel>
+          <Button Grid.Column="2"
+                  Name="ShowBackup"
+                  Classes="link"
+                  Content="{x:Static res:Strings.ShowBackup}"
+                  Command="{Binding ShowBackupCommand}"
+                  IsVisible="{Binding ShowsUpgradeBackup}" />
+          <Button Grid.Column="3"
+                  Name="DismissNotice"
+                  Classes="icon ghost sm"
+                  Command="{Binding DismissNoticeCommand}"
+                  ToolTip.Tip="{x:Static res:Strings.Close}"
+                  AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+            <ctl:KpIcon Classes="small" Icon="x" />
+          </Button>
         </Grid>
       </ctl:ToastBox>
 
@@ -594,20 +624,20 @@
 
     <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
-    <views:GeneratorPopover>
-      <views:GeneratorPopover.DataContext>
+    <gen:GeneratorPopover>
+      <gen:GeneratorPopover.DataContext>
         <MultiBinding Converter="{x:Static views:FirstOpen.Generator}">
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
         </MultiBinding>
-      </views:GeneratorPopover.DataContext>
-    </views:GeneratorPopover>
+      </gen:GeneratorPopover.DataContext>
+    </gen:GeneratorPopover>
 
     <!-- Generate ▾ › History…: the vault's generator history, modal over the whole window. -->
     <Border Classes="backdrop" IsVisible="{Binding HasGeneratorHistory}">
-      <views:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
+      <gen:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
     </Border>
 
     <!-- The import and export sheets, which come before the import dialogs and the save dialog. -->
@@ -629,15 +659,18 @@
 
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}">
-      <!-- Undrawn, built from DESIGN's sheet: title, one sub line, the footer. -->
-      <ctl:SheetBox Name="TouchDialog" Classes="sheet">
+      <!-- The wait while the vault's YubiKey confirms a save (A22): the title, one sub line, the key and its slot with the spinner, and Cancel. -->
+      <ctl:SheetBox Name="TouchDialog" Classes="sheet touch">
         <StackPanel Classes="sheet-body">
-          <StackPanel Classes="sheet-title-row">
-            <Border Classes="dot waiting" />
-            <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" VerticalAlignment="Center" />
-          </StackPanel>
-          <TextBlock Classes="sheet-sub"
-                     Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
+          <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" />
+          <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
+          <Border Classes="note-box touch-key">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctl:KpIcon Classes="small muted" Icon="usb" />
+              <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding TouchKeyLabel}" />
+              <ctl:Spinner Grid.Column="2" />
+            </Grid>
+          </Border>
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="1">
               <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />

@@ -17,8 +17,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// The title bar's New is the one add control: it opens a menu naming the vault, the common kinds, the kinds made last in that vault and More
-/// templates… (⇧⌘N), then Project…, Folder…, Import… and Generate password; ⌘N makes the kind the list shows, else a login.
+/// The title bar's New is the one add control: it opens a menu of the common kinds and the kinds made last in the vault, then Project…, Folder…,
+/// Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N makes the kind the list shows, else a login.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
@@ -50,7 +50,7 @@ public sealed class ItemAddMenuTests
     });
 
     [Fact]
-    public Task The_menu_heads_with_the_vault_then_lists_the_common_kinds_with_icons_then_more_templates() => HeadlessSession.On(() =>
+    public Task The_menu_lists_the_common_kinds_with_icons_then_the_vaults_other_ways_in_and_names_no_vault_with_one_open() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-add-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -58,28 +58,30 @@ public sealed class ItemAddMenuTests
         var (menu, _) = shell.OpenMenu("NewButton");
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
 
-        // A heading, not a command: drawn as one and never dimmed as a disabled row is, and the keyboard passes over it.
-        var heading = rows[0];
-        Assert.Equal($"New in {items.VaultTitle}", heading.Header);
+        // With one vault unlocked the menu names none: the item can go nowhere else.
+        var heading = menu.Items.OfType<MenuItem>().Single(row => row.Name == "NewItemHeading");
+        Assert.False(heading.IsVisible);
         Assert.Contains("heading", heading.Classes);
-        Assert.True(heading.IsEnabled);
         Assert.False(heading.Focusable);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Text, Avalonia.Automation.AutomationProperties.GetControlTypeOverride(heading));
 
-        string[] rest = [Strings.NewProjectLabel, Strings.NewFolderLabel, Strings.ImportFromAnotherAppLabel, Strings.GeneratePasswordXf22f07];
-        Assert.Equal(TemplateChoice.Common.Select(kind => kind.MenuLabel).Append(Strings.MoreTemplatesLabel).Concat(rest), rows.Skip(1).Select(row => row.Header));
-        Assert.All(rows.Skip(1), row => Assert.IsType<KpIcon>(row.Icon));
+        string[] rest = [Strings.NewMenuProject, Strings.NewMenuFolder, Strings.NewMenuImport, Strings.GeneratePassword];
+        Assert.Equal(["Login", "Password", "Note", "Database", "Card"], TemplateChoice.Common.Select(kind => kind.Label));
+        Assert.Equal(TemplateChoice.Common.Select(kind => kind.Label).Concat(rest), rows.Select(row => row.Header));
+        Assert.All(rows, row => Assert.IsType<KpIcon>(row.Icon));
         Assert.Equal(rows.Select(row => row.Header), Menus.Rows(menu).Where(row => row.IsVisible).Select(row => row.Header));
 
-        // In All items ⌘N makes a login, so the login's row carries it; More templates… carries ⇧⌘N.
-        var templates = rows.Skip(1).SkipLast(rest.Length).ToList();
-        Assert.Equal(new KeyGesture(Key.N, _command), templates[0].InputGesture);
-        Assert.All(templates.Skip(1).SkipLast(1), row => Assert.Null(row.InputGesture));
-        Assert.Equal(new KeyGesture(Key.N, _command | KeyModifiers.Shift), templates[^1].InputGesture);
+        // In All items ⌘N makes a login, so the login's row carries it; Generate password carries ⌥⌘G, as the app's command does.
+        var kinds = rows.SkipLast(rest.Length).ToList();
+        Assert.Equal(new KeyGesture(Key.N, _command), kinds[0].InputGesture);
+        Assert.All(kinds.Skip(1), row => Assert.Null(row.InputGesture));
+        Assert.Equal(OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, _command | KeyModifiers.Alt) : null, rows[^1].InputGesture);
+        var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
+        Assert.Equal(rows[^1].InputGesture, file.OfType<AppCommand>().Single(command => command.Header == AppCommands.GenerateHeader).Keys is [var generate, ..] ? generate : null);
 
-        Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
-
-        Assert.True(shell.Named<Panel>("TemplateSheet").IsEffectivelyVisible);
+        // The other templates stay a click away, in File's New item by kind.
+        Menus.Choose(menu, rows[1]);
+        Assert.Equal(ItemTemplate.Password, items.NewItem!.Template);
         Assert.False(menu.IsOpen);
     });
 
@@ -98,9 +100,9 @@ public sealed class ItemAddMenuTests
         }
 
         var (menu, _) = shell.OpenMenu("NewButton");
-        var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).Skip(1).ToList();
+        var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
 
-        string[] expected = [.. TemplateChoice.Common.Select(kind => kind.MenuLabel), TemplateChoice.Of(ItemTemplate.Wifi).MenuLabel, TemplateChoice.Of(ItemTemplate.SshKey).MenuLabel, Strings.MoreTemplatesLabel, Strings.NewProjectLabel, Strings.NewFolderLabel, Strings.ImportFromAnotherAppLabel, Strings.GeneratePasswordXf22f07];
+        string[] expected = [.. TemplateChoice.Common.Select(kind => kind.Label), TemplateChoice.Of(ItemTemplate.Wifi).Label, TemplateChoice.Of(ItemTemplate.SshKey).Label, Strings.NewMenuProject, Strings.NewMenuFolder, Strings.NewMenuImport, Strings.GeneratePassword];
         Assert.Equal(expected, rows.Select(row => row.Header));
         Assert.Equal(expected, Menus.Rows(menu).Where(row => row.IsVisible && !row.Classes.Contains("heading")).Select(row => row.Header));
         Assert.Equal(["Login", "Wifi", "SshKey"], shell.Shell.Preferences.Current.KindsUsedIn(shell.Session.VaultPath!).Take(3));
