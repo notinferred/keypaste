@@ -19,10 +19,12 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -68,8 +70,10 @@ public sealed class FinishThePolishTests
 
         shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         Assert.Equal("Projects - keypaste", shell.Window.Title);
+        // The projects' own list, which shows while no project is open, is called Projects too.
         Assert.Equal("Projects", shell.Named<TextBlock>("EnvironmentsTitle").Text);
         Assert.Equal("Projects", AutomationProperties.GetName(shell.Named<ListBox>("EnvironmentRows")));
+        Assert.Equal("billing", shell.Named<TextBlock>("ProjectTitle").Text);
 
         var drawn = shell.Window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty);
         Assert.DoesNotContain(drawn, text => text.Contains("Environment", StringComparison.OrdinalIgnoreCase));
@@ -315,14 +319,15 @@ public sealed class FinishThePolishTests
         Assert.True(overprints.Count == 0, string.Join(Environment.NewLine, overprints));
 
         var root = (Visual)ShellViewOf(shell);
-        var stages = BoundsIn(root, shell.Named<ItemsControl>("StageSegments")).Union(BoundsIn(root, Named("Add stage")));
-        foreach (var action in new[] { Named("More actions"), Named("Copy menu") })
+        // The stage's name and project in its header keep clear of its actions.
+        var heading = BoundsIn(root, shell.Named<TextBlock>("StageTitle")).Union(BoundsIn(root, shell.Named<TextBlock>("StageSubtitle")));
+        foreach (var action in new[] { Named("More actions"), Named("Copy as .env") })
         {
             var actionBounds = BoundsIn(root, action);
-            Assert.False(stages.Intersects(actionBounds), $"The stages at {stages} overlap {AutomationProperties.GetName(action)} at {actionBounds} at {width}");
+            Assert.False(heading.Intersects(actionBounds), $"The stage's heading at {heading} overlaps {AutomationProperties.GetName(action)} at {actionBounds} at {width}");
         }
 
-        // The toolbar over Projects has its own More actions, so look only inside the screen's header row.
+        // The toolbar over Projects has its own More actions, so look only inside the screen's stage header.
         Button Named(string name) => shell.Window.GetVisualDescendants().OfType<EnvSetsView>().Single().GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
     });

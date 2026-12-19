@@ -20,6 +20,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
@@ -129,11 +130,10 @@ public sealed class FourPlacesJourneyTests
             AccentElements.AssertOne(main, null, "Items, an item open");
 
             // A project's variables, from Projects; the vault's All items returns to the items.
-            PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
-            PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
+            PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-            Assert.True(Named<Button>(main, "CopyMenu").IsEffectivelyEnabled);
+            Assert.True(Named<Button>(main, "CopyAsDotEnv").IsEffectivelyEnabled);
             AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
             Assert.False(shell.HasBack);
             PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false });

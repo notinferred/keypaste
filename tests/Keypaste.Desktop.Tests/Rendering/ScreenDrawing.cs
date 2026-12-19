@@ -42,6 +42,7 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
@@ -2944,7 +2945,6 @@ internal static partial class ScreenDrawing
         window.Width = _width;
         project.Paste.CancelCommand.Press();
 
-        SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
         SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
         SaveMenu(window, "NewButton", output, "41l-env-new-menu");
 

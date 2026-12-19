@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 

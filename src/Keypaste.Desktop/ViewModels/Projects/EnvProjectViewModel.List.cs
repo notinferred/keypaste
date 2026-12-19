@@ -1,0 +1,72 @@
+using System.ComponentModel;
+using Keypaste.Core;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.ViewModels.Projects;
+
+/// <summary>The project as its place lists it: its stages in the list pane, and the chosen stage's header over its variables.</summary>
+internal sealed partial class EnvProjectViewModel
+{
+    /// <summary>The list pane's rows: the Stages heading, then each stage.</summary>
+    internal IReadOnlyList<object> StageRows => [ProjectListHeading.Stages, .. Columns];
+
+    /// <summary>The chosen stage's row; choosing another row shows that stage.</summary>
+    internal object? SelectedStageRow
+    {
+        get => Columns.FirstOrDefault(column => column.IsSelected);
+        set
+        {
+            if (value is EnvProfileColumn { IsSelected: false } column)
+            {
+                column.Select.Execute(null);
+            }
+        }
+    }
+
+    /// <summary>The chosen stage's name, as its header draws it.</summary>
+    internal string StageTitle => EntryNameSanitizer.Sanitize(SelectedProfile).Text;
+
+    /// <summary>The line under the stage's name: the project, and that the stage is protected.</summary>
+    internal string StageSubtitle => SelectedIsProtected ? UseText.ProtectedStageOf(DisplayName) : DisplayName;
+
+    /// <summary>The stage's tile: a lock for a protected stage, braces for any other.</summary>
+    internal string StageIcon => SelectedIsProtected ? "lock" : "braces";
+
+    /// <summary>Whether the chosen stage holds none of the project's variables yet, as a stage just added doesn't.</summary>
+    internal bool NothingSet => Rows.Count > 0 && Rows.All(row => row.IsMissingHere);
+
+    /// <summary>The variables' label: Variables, or "Nothing set in qa yet." while the stage holds none of them.</summary>
+    internal string VariablesLabel => NothingSet ? UseText.NothingSetIn(StageTitle) : Strings.ProjectVariables;
+
+    /// <summary>Add an item to the chosen stage…, from the stage's menu, as Items in each stage's Add item does.</summary>
+    internal RelayCommand BeginAddEntryToStageCommand => _beginAddEntryToStage ??= new RelayCommand(() => BeginAddEntry(SelectedProfile));
+
+    /// <summary>"Add an item to dev…", the stage's menu's words for it.</summary>
+    internal string AddEntryToStageLabel => UseText.AddAnItemTo(StageTitle);
+
+    private RelayCommand? _beginAddEntryToStage;
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName == nameof(Rows))
+        {
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(NothingSet)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(VariablesLabel)));
+        }
+        else if (e.PropertyName == nameof(Columns))
+        {
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageRows)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(SelectedStageRow)));
+        }
+        else if (e.PropertyName == nameof(SelectedProfile))
+        {
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageTitle)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageSubtitle)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageIcon)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(AddEntryToStageLabel)));
+        }
+    }
+}

@@ -1,0 +1,275 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>
+/// The drawn states of a project chosen in the sidebar: the seeder writes each stage the list names as an item tagged into it, holding the
+/// variables the sample draws for the chosen stage and those a "set in" note puts in another, opens the project, and shows the stage the list
+/// marks.
+/// </summary>
+internal static partial class ScreenDrawing
+{
+    // What a project's drawing shows beyond its sample, which the seeder can't give yet: an ask, a form, a menu's search or a note that only
+    // an action brings up.
+    private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
+    {
+        ["A71-add-paste-variables--add-row"] = "the variable being added isn't in the sample, which lists it as a stored one",
+        ["A71-add-paste-variables--add-value"] = "the value being typed isn't in the sample, which lists it as a stored one",
+        ["A71-add-paste-variables--paste-preview"] = "the paste's review comes from a paste, which the sample doesn't record",
+        ["A72-import-env--notice"] = "the folder holding a .env isn't in the sample",
+        ["A72-import-env--review"] = "the import's review comes from a folder's .env, which the sample doesn't record",
+        ["A72-import-env--tracked-by-git"] = "the import's review comes from a folder's .env, which the sample doesn't record",
+        ["A72-import-env--new-stage"] = "the import's review comes from a folder's .env, which the sample doesn't record",
+        ["A73-stage-rename--renaming"] = "the name being typed isn't in the sample",
+        ["A73-stage-rename--taken"] = "the name being typed isn't in the sample",
+        ["A73-stage-rename--drops-protection"] = "the rename's ask comes from a typed name, which the sample doesn't record",
+        ["A74-items-in-stage--add-item"] = "the item search typed in the add menu isn't in the sample",
+        ["A74-items-in-stage--item-menu"] = "a variable's row in the stage's page has no ⋯ menu; Take out of this stage is only in Items in each stage",
+        ["A74-items-in-stage--taken-out"] = "its toast follows taking an item out of the stage from its row, an action the stage's page doesn't offer",
+        ["A74-items-in-stage--ignored-tag"] = "the stage tag no stage reads isn't in the sample",
+    };
+
+    // A variable the chosen stage lacks, as the sample draws its value: "Not set", and "set in prod" where another stage holds it.
+    private const string _notSet = "Not set";
+
+    // The pages whose states the seeder shows a project's stage for: the app additions' Projects pages. The final pass's project pages
+    // (404, 421, 422, 1110 to 1117, 315) stay with Projects' own screens.
+    private static readonly HashSet<string> _projectPages = new(StringComparer.Ordinal)
+    {
+        "app-additions-2026-12-17/screens/A70-project-variables.html",
+        "app-additions-2026-12-17/screens/A71-add-paste-variables.html",
+        "app-additions-2026-12-17/screens/A72-import-env.html",
+        "app-additions-2026-12-17/screens/A73-stage-rename.html",
+        "app-additions-2026-12-17/screens/A74-items-in-stage.html",
+    };
+
+    /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list, on a page the seeder shows.</summary>
+    private static bool IsProjects(string file, DrawnSample? sample) => _projectPages.Contains(file) && ChoosesProject(sample);
+
+    /// <summary>Whether a sample's sidebar has a project chosen, whose list is its stages rather than items.</summary>
+    private static bool ChoosesProject(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected) is { Section: "Projects" };
+
+    /// <summary>Why the seeder can't show a project's state from its sample, or null when it can.</summary>
+    private static string? ProjectsUnseeded(string id, DrawnSample sample)
+    {
+        if (_beyondProjectsSample.TryGetValue(id, out var beyond))
+        {
+            return beyond;
+        }
+
+        // Copy as .env's ask is the one sheet the stage's own button opens.
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal))
+        {
+            return $"its sheet \"{title}\" isn't one the seeder opens";
+        }
+
+        if (sample.Item is null || sample.List?.Rows is not { Count: > 0 })
+        {
+            return "its sample has no stage to show";
+        }
+
+        return StagesOf(sample).Contains(sample.Item.Title) ? null : $"its open item, {sample.Item.Title}, isn't one of the project's stages";
+    }
+
+    /// <summary>The stages the list names: the rows before Add a stage.</summary>
+    private static IReadOnlyList<string> StagesOf(DrawnSample sample) =>
+        [.. sample.List!.Rows!.TakeWhile(row => row.Name != Keypaste.Desktop.Resources.Strings.AddAStage).Select(row => row.Name)];
+
+    /// <summary>
+    /// Each stage's item to write, titled ".env.&lt;stage&gt;" and tagged into it: the chosen stage's holds the variables the sample draws set, a secret
+    /// behind the dots and a text or an email in the clear; the stage a "set in" note names holds that variable; a variable set nowhere is
+    /// held by the first other stage, so the chosen stage lists it as not set.
+    /// </summary>
+    private static List<(VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags)> FillProjectFromSample(DrawnSample sample, string project)
+    {
+        var stages = StagesOf(sample);
+        var chosen = sample.Item!.Title;
+        Dictionary<string, List<FieldWrite>> held = stages.ToDictionary(stage => stage, _ => new List<FieldWrite>(), StringComparer.Ordinal);
+
+        foreach (var (field, index) in (sample.Fields ?? []).Select((field, index) => (field, index)))
+        {
+            var value = field.Value ?? string.Empty;
+            var demo = "demo-value-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            if (value.StartsWith(_notSet, StringComparison.Ordinal))
+            {
+                var where = value[_notSet.Length..];
+                var stage = where.StartsWith("set in ", StringComparison.Ordinal) ? where["set in ".Length..] : stages.First(other => other != chosen);
+                held[stage].Add(new FieldWrite(field.Name, demo, Protect: true, Type: FieldType.Secret));
+            }
+            else if (field.Plain && field.Hover)
+            {
+                // A value drawn shown while its row is pointed at is a stored secret, revealed.
+                held[chosen].Add(new FieldWrite(field.Name, value, Protect: true, Type: FieldType.Secret));
+            }
+            else if (field.Plain)
+            {
+                held[chosen].Add(new FieldWrite(field.Name, value, Protect: false, Type: value.Contains('@', StringComparison.Ordinal) ? FieldType.Email : FieldType.Text));
+            }
+            else
+            {
+                held[chosen].Add(new FieldWrite(field.Name, demo, Protect: true, Type: FieldType.Secret));
+            }
+        }
+
+        List<(VaultEntry, List<FieldWrite>, List<string>)> items = [];
+
+        foreach (var (stage, fields) in held)
+        {
+            // A stage is a stage once an item is tagged into it; one the chosen row adds holds nothing yet.
+            if (fields.Count == 0 && stage == chosen)
+            {
+                continue;
+            }
+
+            Assert.True(ProjectTag.TryFor(project, stage, out var tag, out var invalid), invalid);
+            items.Add((new VaultEntry { Title = $".env.{stage}" }, fields, [tag]));
+        }
+
+        return items;
+    }
+
+    private static void DrawProjectsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+
+        try
+        {
+            var project = sample.Sidebar!.First(place => place.Selected).Place;
+            var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
+            // The sidebar's folders and counts as any place's are, less the stages' items the project's own filler makes.
+            var stageItems = FillProjectFromSample(sample, project);
+            FillFromSample(path, sample with
+            {
+                Sidebar = [.. sample.Sidebar!.Select(place => place.Section == "Projects" ? place with { Count = null }
+                    : place.Place == "All items" && Count(place.Count) is { } all ? place with { Count = (all - stageItems.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) }
+                    : place)],
+            });
+
+            using (var vault = ClaimedVault.Open(path, _master))
+            {
+                foreach (var (entry, fields, tags) in stageItems)
+                {
+                    vault.CreateEntry(entry, fields, tags);
+                }
+
+                vault.Save();
+            }
+
+            var clock = new ManualClock(_sampleNow);
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+#pragma warning restore CA2000
+            var session = authority.Session;
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            AgentsActed(directory, session, sample, clock);
+
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
+            string first;
+
+            using (var read = session.Read())
+            {
+                first = read.Vault!.ReadEntries()[0].Title;
+            }
+
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var window = new MainWindow { Width = width, Height = _height };
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            window.Show();
+
+            if (scaling != 1)
+            {
+                window.SetRenderScaling(scaling);
+            }
+
+            shell.SelectedSidebarRow = shell.SidebarRows.OfType<ProjectRow>().First(row => row.Name == project);
+            var opened = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+            opened.SelectedProfile = sample.Item!.Title;
+
+            if (sample.Strip is { } sentence)
+            {
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
+            }
+
+            WindowInput.Drain();
+
+            // Copy as .env on a protected stage, whose ask the drawing shows over the window.
+            if (sample.Sheet is { Title: { } asked } && asked.StartsWith("Copy ", StringComparison.Ordinal))
+            {
+                opened.Copy.CopyDotEnvCommand.Execute(null);
+                WindowInput.Drain();
+            }
+
+            // A value being replaced: its row's editor, with as many characters typed as the drawing's dots.
+            if (sample.Fields?.FirstOrDefault(field => field.Editing) is { Value: { } typed } edited)
+            {
+                opened.BeginReplace(opened.Variables.Single(row => row.Key == edited.Name));
+
+                foreach (var character in typed)
+                {
+                    opened.ReplacementValue.Type(character == '•' ? 'x' : character);
+                }
+
+                WindowInput.Drain();
+            }
+
+            // A value shown while its row is pointed at: its row hovered and its value revealed, as holding its eye does.
+            RevealedValue? revealed = null;
+
+            if (sample.Fields?.FirstOrDefault(field => field.Hover) is { } hovered)
+            {
+                WindowInput.Hover(window, window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == hovered.Name));
+
+                if (hovered.Plain)
+                {
+                    revealed = window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow row && row.Key == hovered.Name);
+                    revealed.BeginReveal();
+                    WindowInput.Drain();
+                }
+            }
+
+            // The menu the drawing shows open, opened from the window's button whose menu it is.
+            List<TopLevel> over = [];
+
+            if (DrawnMenu(sample) is { } lines)
+            {
+                if (OpenMenuOf(window, lines) is not { } menu)
+                {
+                    window.Close();
+                    throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");
+                }
+
+                over.Add(menu);
+            }
+
+            Save(window, output, id, over: over);
+            revealed?.EndReveal();
+            check?.Invoke(window, id);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}

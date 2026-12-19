@@ -5,7 +5,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
 /// Copy ▾ on a project: the selected stage as a <c>.env</c> of values, its <c>kp://</c> references, or the run command
@@ -80,12 +80,18 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     /// <summary>Whether Copy as .env waits for the person to confirm a protected stage.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CopyQuestion))]
+    [NotifyPropertyChangedFor(nameof(CopyQuestion), nameof(CopyNote), nameof(CopyAction))]
     [NotifyCanExecuteChangedFor(nameof(CopyDotEnvCommand), nameof(ConfirmCopyCommand), nameof(CancelCopyCommand))]
     internal partial bool IsConfirmingCopy { get; private set; }
 
     /// <summary>What the confirmation asks, naming the stage and how many values leave.</summary>
     internal string CopyQuestion => UseText.CopyProtected(EntryNameSanitizer.Sanitize(_stage()).Text, _referenceKeys.Count);
+
+    /// <summary>The note under the question: the stage is protected, and the clipboard clears.</summary>
+    internal string CopyNote => UseText.ProtectedClipboardClears(EntryNameSanitizer.Sanitize(_stage()).Text);
+
+    /// <summary>The button that copies, naming how many values leave.</summary>
+    internal string CopyAction => UseText.CopyValues(_referenceKeys.Count);
 
     private string Project { get; }
 

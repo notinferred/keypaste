@@ -532,6 +532,18 @@ internal static class UseText
     /// <summary>"Missing in prod", under a variable some stages lack.</summary>
     internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Sentence(stages));
 
+    /// <summary>The line under a protected stage's name: "keypaste-services · protected".</summary>
+    internal static string ProtectedStageOf(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ValueProtected, project);
+
+    /// <summary>The variables' label while a stage holds none of them: "Nothing set in qa yet."</summary>
+    internal static string NothingSetIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.NothingSetInValueYet, stage);
+
+    /// <summary>The stage's menu's way to tag an item into it: "Add an item to dev…".</summary>
+    internal static string AddAnItemTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.AddAnItemToValue, stage);
+
+    /// <summary>Beside Not set, the stages that hold the variable: "set in prod", "set in staging and prod".</summary>
+    internal static string SetIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SetInValue, Sentence(stages));
+
     /// <summary>"Same as staging", where a value repeats other stages'.</summary>
     internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Sentence(stages));
 
@@ -637,6 +649,12 @@ internal static class UseText
     internal static string CopyProtected(string stage, int count) => count == 1
         ? string.Format(CultureInfo.CurrentCulture, Strings.CopyOneProtectedValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.CopyProtectedValues, stage, count);
+
+    /// <summary>What the copy ask says of a protected stage: "prod is protected; the clipboard clears shortly."</summary>
+    internal static string ProtectedClipboardClears(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsProtectedClipboardClears, stage);
+
+    /// <summary>The copy ask's button: "Copy 7 values", or "Copy value" for one.</summary>
+    internal static string CopyValues(int count) => count == 1 ? Strings.CopyTheValue : string.Format(CultureInfo.CurrentCulture, Strings.CopyCountValues, count);
 
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);

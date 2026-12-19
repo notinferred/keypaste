@@ -4,10 +4,10 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>
 /// Copy ▾ on a project: a stage's values leave as a <c>.env</c> only through the clipboard that clears itself and carries
@@ -83,7 +83,9 @@ public sealed class EnvCopyTests : IDisposable
 
         Assert.True(project.Copy.IsConfirmingCopy);
         Assert.True(project.IsFormOpen);
-        Assert.Equal("Copy prod's value? prod is protected, so agents are asked every time.", project.Copy.CopyQuestion);
+        Assert.Equal("Copy prod’s value?", project.Copy.CopyQuestion);
+        Assert.Equal("prod is protected; the clipboard clears shortly.", project.Copy.CopyNote);
+        Assert.Equal("Copy value", project.Copy.CopyAction);
         Assert.Null(_clipboard.Content);
 
         project.Copy.CancelCopyCommand.Execute(null);
@@ -179,12 +181,12 @@ public sealed class EnvCopyTests : IDisposable
         Assert.False(project.Copy.CopyReferencesCommand.CanExecute(null));
     }
 
-    /// <summary>Copy ▾ opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
+    /// <summary>The stage's ⋯ menu, which holds the copies other than Copy as .env, opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
     [Theory]
     [InlineData(1280, 100)]
     [InlineData(720, 100)]
     [InlineData(1280, 200)]
-    public Task The_Copy_menu_opens_under_its_button(double width, int percent) => HeadlessSession.On(() =>
+    public Task The_stage_menu_opens_under_its_button(double width, int percent) => HeadlessSession.On(() =>
     {
         Keypaste.Desktop.Views.InterfaceZoom.Set(percent);
 
@@ -194,10 +196,10 @@ public sealed class EnvCopyTests : IDisposable
             shell.OpenProject();
             shell.Window.Width = width * Keypaste.Desktop.Views.InterfaceZoom.Factor;
             Rendering.RenderedShell.Drain();
-            var button = shell.Named<Avalonia.Controls.Button>("CopyMenu");
+            var button = shell.Named<Avalonia.Controls.Button>("ProjectMore");
             var zoom = Keypaste.Desktop.Views.InterfaceZoom.Factor;
 
-            var (menu, _) = shell.OpenMenu("CopyMenu");
+            var (menu, _) = shell.OpenMenu("ProjectMore");
             var drawn = Rendering.Menus.Presenter(menu);
             var buttonCorner = button.PointToScreen(new Point(button.Bounds.Width, button.Bounds.Height));
             var menuTopLeft = drawn.PointToScreen(default);

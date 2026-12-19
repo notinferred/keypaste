@@ -14,6 +14,16 @@
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
   <data name="AddAField" xml:space="preserve"><value>Add a field</value></data>
   <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
+  <data name="AddAStage" xml:space="preserve"><value>Add a stage</value></data>
+  <data name="AddAVariable" xml:space="preserve"><value>Add a variable</value></data>
+  <data name="AddAnItemToValue" xml:space="preserve"><value>Add an item to {0}…</value></data>
+  <data name="ProjectVariables" xml:space="preserve"><value>Variables</value></data>
+  <data name="ProtectedWord" xml:space="preserve"><value>protected</value></data>
+  <data name="ValueProtected" xml:space="preserve"><value>{0} · protected</value></data>
+  <data name="NotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="NothingSetInValueYet" xml:space="preserve"><value>Nothing set in {0} yet.</value></data>
+  <data name="SetInValue" xml:space="preserve"><value>set in {0}</value></data>
+  <data name="ProtectedStageAsksAgents" xml:space="preserve"><value>It’s a protected stage, so agents are asked every time.</value></data>
   <data name="AddAttachment" xml:space="preserve"><value>Add attachment</value></data>
   <data name="AddStage" xml:space="preserve"><value>Add stage</value></data>
   <data name="AddField" xml:space="preserve"><value>Add field</value></data>
@@ -366,7 +376,6 @@
   <data name="ThePasswordAsAnObject" xml:space="preserve"><value>the password</value></data>
   <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
   <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>Saves once the key answers.</value></data>
-  <data name="ThroughAnAgentAProdStageIsAskedAboutLive" xml:space="preserve"><value>Through an agent, a prod stage is asked about live every time, whatever is always allowed.</value></data>
   <data name="TimeDaysAgoShort" xml:space="preserve"><value>{0}d ago</value></data>
   <data name="TimeHoursAgoShort" xml:space="preserve"><value>{0}h ago</value></data>
   <data name="TimeInUse" xml:space="preserve"><value>in use</value></data>
@@ -514,7 +523,6 @@
   <data name="LearnMoreAboutRecommendations" xml:space="preserve"><value>Learn more about findings</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
-  <data name="SetValue" xml:space="preserve"><value>Set value</value></data>
   <data name="ItemsInEachStage" xml:space="preserve"><value>Items in each stage</value></data>
   <data name="ItemsInEachStageLabel" xml:space="preserve"><value>Items in each stage…</value></data>
   <data name="SetAValueForValue" xml:space="preserve"><value>Set a value for {0}</value></data>
@@ -819,13 +827,10 @@
   <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
   <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
   <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
-  <data name="CopyMenu" xml:space="preserve"><value>Copy menu</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>
   <data name="CopyReferences" xml:space="preserve"><value>Copy references</value></data>
   <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
-  <data name="TheClipboardClearsItself" xml:space="preserve"><value>The clipboard clears itself after a short while, and keypaste asks other apps not to keep the copy.</value></data>
-  <data name="CopyValues" xml:space="preserve"><value>Copy values</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
   <data name="NewVariableValue" xml:space="preserve"><value>Value of the new variable</value></data>
   <data name="NewVariableNameTip" xml:space="preserve"><value>Letters become capitals and spaces become _. Paste NAME=value lines or a .env here to see them before they're saved.</value></data>
@@ -859,8 +864,11 @@
   <data name="MoveIgnoresDotEnv" xml:space="preserve"><value>Adds .env to the folder's .gitignore.</value></data>
   <data name="DotEnvIsTrackedByGit" xml:space="preserve"><value>git tracks .env, so its values are in the repository's history whatever happens to the file now. Treat them as leaked and rotate them.</value></data>
   <data name="GitCouldNotBeAsked" xml:space="preserve"><value>This folder is in a git repository, but git could not be asked whether it tracks .env.</value></data>
-  <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}'s value? {0} is protected, so agents are asked every time.</value></data>
-  <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
+  <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>
+  <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}’s {1} values?</value></data>
+  <data name="ValueIsProtectedClipboardClears" xml:space="preserve"><value>{0} is protected; the clipboard clears shortly.</value></data>
+  <data name="CopyCountValues" xml:space="preserve"><value>Copy {0} values</value></data>
+  <data name="CopyTheValue" xml:space="preserve"><value>Copy value</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
   <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder, after you allow it once per terminal. A protected stage never loads on its own.</value></data>

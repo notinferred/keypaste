@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -79,7 +79,9 @@ public sealed partial class AccessibleDriveTests
         Select(shell, "Projects");
         Select(shell, "billing");
 
-        // The add row's Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Save by name.
+        // Add variable opens the add row by name; its Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Save by name.
+        Named<IInvokeProvider>(shell, "Add variable", AutomationControlType.Button).Invoke();
+        shell.Settle();
         Named<IValueProvider>(shell, "Name of the new variable", AutomationControlType.Edit).SetValue("app added");
         Find(shell, "Value of the new variable", AutomationControlType.Custom).SetFocus();
         RenderedShell.Drain();

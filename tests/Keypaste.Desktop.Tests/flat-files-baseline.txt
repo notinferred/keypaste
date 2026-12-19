@@ -4,12 +4,6 @@ ViewModels/ComputerRemovalViewModel.cs
 ViewModels/ConflictedCopyRow.cs
 ViewModels/CopiedRunCommand.cs
 ViewModels/EntryTagChip.cs
-ViewModels/EnvCopyMenu.cs
-ViewModels/EnvPasteViewModel.cs
-ViewModels/EnvProfileMatrix.cs
-ViewModels/EnvProjectViewModel.cs
-ViewModels/EnvSetsViewModel.cs
-ViewModels/EnvVariableRow.cs
 ViewModels/ExportImportViewModel.cs
 ViewModels/ExportSheetViewModel.cs
 ViewModels/FieldTypeMenu.cs
@@ -27,9 +21,6 @@ ViewModels/MergeNotice.cs
 ViewModels/MigrationSummaryViewModel.cs
 ViewModels/NewItemViewModel.cs
 ViewModels/PlaceSection.cs
-ViewModels/ProjectEntries.cs
-ViewModels/ProjectFolderViewModel.cs
-ViewModels/ProjectSealViewModel.cs
 ViewModels/ReceiveShareViewModel.cs
 ViewModels/RestoreBackupViewModel.cs
 ViewModels/SameNameTells.cs
@@ -52,8 +43,6 @@ Views/ComputerRemovalDialog.axaml
 Views/ComputerRemovalDialog.axaml.cs
 Views/ComputerRemovalForms.axaml
 Views/ComputerRemovalForms.axaml.cs
-Views/EnvSetsView.axaml
-Views/EnvSetsView.axaml.cs
 Views/ExportImportView.axaml
 Views/ExportImportView.axaml.cs
 Views/ExportSheetView.axaml
@@ -69,7 +58,6 @@ Views/KdbxImportView.axaml
 Views/KdbxImportView.axaml.cs
 Views/LockedVaultView.axaml
 Views/LockedVaultView.axaml.cs
-Views/MacDotEnvPanel.cs
 Views/MigrationSummaryWindow.axaml
 Views/MigrationSummaryWindow.axaml.cs
 Views/NewItemMenu.cs

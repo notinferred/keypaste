@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Projects;
 
 /// <summary>
 /// macOS's open panel for a <c>.env</c>, showing hidden files: every <c>.env</c> is a dot-file, which the panel Avalonia opens

@@ -44,6 +44,35 @@ public sealed partial class ThemeLiteralsTests
         Assert.Equal(["Background", "Padding"], found.Select(match => match.Groups[1].Value));
     }
 
+    // A pattern's setter giving a property the same literal value a view's attribute would.
+    [GeneratedRegex(@"<Setter Property=""(Foreground|Background|BorderBrush|Fill|Stroke|FontSize|FontWeight|FontFamily|LetterSpacing|LineHeight|Padding|Margin|CornerRadius|Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Spacing|RowSpacing|ColumnSpacing|ItemSpacing|LineSpacing|BoxShadow|BorderThickness|Opacity|StrokeThickness|Size)"" Value=""(?!\{)(?!Transparent"")(?!0"")(?!0,0,0,0"")([^""]*)""")]
+    private static partial Regex SetterLiteral();
+
+    // The pattern files whose sizes and spacing are all tokens; a file joins once it holds no literal, and never leaves.
+    private static readonly string[] _tokenizedPatterns = ["Projects.axaml"];
+
+    /// <summary>
+    /// A pattern file that sizes its parts only through the semantic tokens (ARCHITECTURE, Desktop UI) keeps doing so: a literal colour, size or
+    /// spacing in one of its setters fails, as in a view.
+    /// </summary>
+    [Fact]
+    public void Tokenized_patterns_hold_no_literal_values()
+    {
+        var patterns = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Theme", "Patterns");
+        var found = _tokenizedPatterns
+            .SelectMany(file => SetterLiteral().Matches(File.ReadAllText(Path.Combine(patterns, file))).Select(match => $"{file}: {match.Groups[1].Value}={match.Groups[2].Value}"))
+            .ToList();
+
+        Assert.True(found.Count == 0, "pattern setters that hold a value a token should; add a Kp token in Tokens.axaml:\n" + string.Join('\n', found));
+    }
+
+    [Fact]
+    public void A_patterns_literal_setter_is_found_and_a_token_or_a_state_is_not()
+    {
+        var found = SetterLiteral().Matches("""<Setter Property="Margin" Value="14,8" /><Setter Property="Opacity" Value="0" /><Setter Property="Spacing" Value="{DynamicResource KpGap}" />""");
+        Assert.Equal(["Margin"], found.Select(match => match.Groups[1].Value));
+    }
+
     private static Dictionary<(string File, string Property), int> Counts(string root)
     {
         var views = Path.Combine(root, "src", "Keypaste.Desktop", "Views");

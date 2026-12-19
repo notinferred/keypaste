@@ -12,6 +12,8 @@
              xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:projectsvm="using:Keypaste.Desktop.ViewModels.Projects"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
              xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
              xmlns:views="using:Keypaste.Desktop.Views"
@@ -35,8 +37,8 @@
       <items:EntriesView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:EnvSetsViewModel">
-      <views:EnvSetsView />
+    <DataTemplate DataType="projectsvm:EnvSetsViewModel">
+      <projects:EnvSetsView />
     </DataTemplate>
 
     <DataTemplate DataType="vm:TrashViewModel">
@@ -495,7 +497,7 @@
             </StackPanel>
           </DataTemplate>
 
-          <DataTemplate DataType="vm:EnvSetsViewModel">
+          <DataTemplate DataType="projectsvm:EnvSetsViewModel">
             <StackPanel Classes="toast-list">
               <ctl:ToastBox IsVisible="{Binding HasError}">
                 <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
@@ -519,7 +521,7 @@
                   </MultiBinding>
                 </ContentControl.IsVisible>
                 <ContentControl.DataTemplates>
-                  <DataTemplate DataType="vm:EnvProjectViewModel">
+                  <DataTemplate DataType="projectsvm:EnvProjectViewModel">
                     <StackPanel Classes="toast-list">
                       <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
                       <ctl:ToastBox Name="MoveBanner">

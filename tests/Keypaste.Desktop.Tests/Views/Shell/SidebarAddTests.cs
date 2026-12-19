@@ -9,6 +9,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;

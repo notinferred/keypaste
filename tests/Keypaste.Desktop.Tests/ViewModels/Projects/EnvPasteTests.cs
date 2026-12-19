@@ -8,10 +8,10 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>
 /// The last row of a stage's variables: a Name typed in capitals, a masked Value and a Type, added at once as the variable's own item, and a
@@ -554,6 +554,10 @@ public sealed class EnvPasteTests : IDisposable
     {
         using var shell = new RenderedShell("keypaste-paste-row-");
         var project = shell.OpenProject();
+        // Add a variable opens the add row in place of itself.
+        WindowInput.Press(shell.Window, () => shell.Named<Avalonia.Controls.Button>("AddVariable"));
+        WindowInput.Release(shell.Window, shell.Named<Avalonia.Controls.Button>("AddVariable"));
+        RenderedShell.Drain();
         var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
         var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
 
