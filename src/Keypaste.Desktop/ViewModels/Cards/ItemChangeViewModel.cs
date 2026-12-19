@@ -71,6 +71,9 @@ internal sealed class ItemChangeViewModel : PromptViewModel
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
@@ -85,6 +88,9 @@ internal sealed class ItemChangeViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override string Asks => Question;
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
     internal override string Wants => "wants to change an item";

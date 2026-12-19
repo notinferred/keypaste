@@ -20,75 +20,50 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A claim card for a folder's first use on this computer: the folder is the question, the seal and the stage are facts, and
-       a file copied from a folder already allowed says so in their place (THREATS.md T-76). Escape denies; Return allows only once armed. -->
+  <!-- A folder's first use on this computer: the folder as the headline and the project it names; the seal and the stage it loads as
+       facts, or, for a file copied from a folder already allowed, a warning in their place (THREATS.md T-31, T-76). The Yes releases
+       no value; every run and the hook still ask. Escape denies; Return allows only once armed. -->
 
   <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
-    <StackPanel>
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="claim-body">
-        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
-
-        <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          </StackPanel>
-        </StackPanel>
-
-        <Border Classes="claim-block" IsVisible="{Binding ShowsFacts}">
-          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <ctl:KpIcon Classes="claim-muted" Icon="file-key" Size="14" VerticalAlignment="Center" />
-              <TextBlock Classes="mono size-13" Text=".env.keypaste" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Grid.Column="1" Name="SealText" Classes="size-13" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <Run Text="Sealed" Foreground="{DynamicResource KpSuccess}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{DynamicResource KpMuted}" /><Run Text="{Binding SealFact}" Foreground="{DynamicResource KpText2}" />
-            </TextBlock>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
-              <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-              <TextBlock Classes="size-13" Text="Stage" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Grid.Row="1" Grid.Column="1" Name="StageText" Classes="claim-line size-13" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <Run Text="{Binding Stage}" /><Run Text=", unless " /><Run Classes="claim-name" Text="keypaste stage" /><Run Text=" picks another" />
-            </TextBlock>
-          </Grid>
-        </Border>
-
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding IsCopied}">
-          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
-          <TextBlock Grid.Column="1" Name="CopiedText" Classes="claim-line size-13">
-            <Run Text="This file's seal is good, but this computer allowed it in " /><Run Classes="claim-name" Text="{Binding AllowedElsewhere}" /><Run Text=", not here. A copied file asks again in each folder." />
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="ProjectText" Classes="claim-meta">
+          <Run Text="to project " /><Run Classes="claim-meta-name" Text="{Binding Project}" /><Run Text="{Binding VaultWords}" />
+        </TextBlock>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowsFacts}">
+          <TextBlock Classes="fact" Text="Seal" />
+          <TextBlock Grid.Column="1" Name="SealText">
+            <Run Classes="claim-sealed" Text="Sealed" /><Run Text=" &#x00B7; " /><Run Text="{Binding SealFact}" />
+          </TextBlock>
+          <TextBlock Grid.Row="1" Classes="fact" Text="Loads" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="StageText">
+            <Run Text="{Binding Stage}" /><Run Text=", unless " /><Run Classes="claim-meta-name" Text="keypaste stage" /><Run Text=" picks another" />
           </TextBlock>
         </Grid>
-
-        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
-
-        <StackPanel Spacing="8">
-          <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
-              <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
-                ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
-            <TextBlock Grid.Row="0" Classes="fact" Text="Seal key" />
-            <TextBlock Grid.Row="0" Grid.Column="1" Name="KeyIdText" Classes="mono" Text="{Binding KeyId}" />
-            <TextBlock Grid.Row="1" Classes="fact" Text="Asked by" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Name="RequesterText" Text="{Binding RequesterAgent}" />
-            <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
-          </Grid>
-        </StackPanel>
+        <Grid Name="CopiedLine" Classes="claim-warning" ColumnDefinitions="Auto,*" IsVisible="{Binding IsCopied}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
+          <TextBlock Name="CopiedText" Classes="claim-line">
+            <Run Text="This file's seal is good, but this computer allowed it in " /><Run Classes="claim-meta-name" Text="{Binding AllowedElsewhere}" /><Run Text=", not here. A copied file asks again in each folder." />
+          </TextBlock>
+        </Grid>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Seal key" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Name="KeyIdText" Classes="mono" Text="{Binding KeyId}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Asked by" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="RequesterText" Text="{Binding RequesterAgent}" />
+          <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+        </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="Allow this folder" Command="{Binding AllowOnceCommand}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>
-    </StackPanel>
+    </Panel>
   </Border>
 
 </views:PromptWindow>

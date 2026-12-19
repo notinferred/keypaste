@@ -46,5 +46,11 @@ internal sealed class TerminalEditViewModel : PromptViewModel
     internal override string Wants => "wants to change a value";
 
     /// <inheritdoc/>
+    internal override string Who => "Terminal";
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Headline => Item;
 }

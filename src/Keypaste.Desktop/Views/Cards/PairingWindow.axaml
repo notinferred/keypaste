@@ -48,19 +48,10 @@
                      ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <StackPanel Spacing="8">
-          <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
-              <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="20,0,0,0"
-                IsVisible="{Binding #DetailsToggle.IsChecked}">
-            <TextBlock Classes="fact" Text="Extension" />
-            <TextBlock Grid.Column="1" Name="IdentityText" Text="{Binding Identity}" />
-          </Grid>
-        </StackPanel>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Classes="fact" Text="Extension" />
+          <TextBlock Grid.Column="1" Name="IdentityText" Text="{Binding Identity}" />
+        </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
           <Button Name="Allow" Classes="claim primary" Content="Pair" Command="{Binding AllowOnceCommand}" />

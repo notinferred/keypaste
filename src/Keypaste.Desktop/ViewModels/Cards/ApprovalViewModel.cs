@@ -38,6 +38,10 @@ internal sealed class ApprovalViewModel : PromptViewModel
     internal static string Says(string agent, string scrubbed, string truncation) =>
         $"{agent} says (not verified){(scrubbed.Length > 0 ? " \u00b7 altered by keypaste" : string.Empty)}{(truncation.Length > 0 ? " \u00b7 cut short" : string.Empty)}";
 
+    /// <summary>The label without the agent's name, for when the name and the rest don't fit one line: the notes always show.</summary>
+    internal static string UnnamedSays(string scrubbed, string truncation) =>
+        $"Their words (not verified){(scrubbed.Length > 0 ? " \u00b7 altered by keypaste" : string.Empty)}{(truncation.Length > 0 ? " \u00b7 cut short" : string.Empty)}";
+
     /// <summary>What pointing at a quote's label says when keypaste altered or cut it, or null when it did neither.</summary>
     internal static string? NoteOn(string scrubbed, string truncation) =>
         string.Join(" ", new[] { scrubbed, truncation }.Where(note => note.Length > 0)) is { Length: > 0 } note ? note : null;
@@ -128,6 +132,9 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => Says(Agent, Scrubbed, Truncation);
 
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => NoteOn(Scrubbed, Truncation);
 
@@ -136,6 +143,9 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>What allowing gives, as the card's first fact.</summary>
     internal override string Gives => $"the value: {Agent} can pass it on";
+
+    /// <inheritdoc/>
+    internal override string GivesUnnamed => "the value: the agent can pass it on";
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;

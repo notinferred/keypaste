@@ -47,20 +47,22 @@ internal sealed class StageReuseViewModel : PromptViewModel
     /// <summary>The question.</summary>
     internal string Title => $"{Variable} is saved for {FromStage}. Use the same value for {Stage}?";
 
-    /// <summary>The facts line: project, stage, and where the other stage's value is.</summary>
-    internal string Facts => $"{_offer.Asked.Project} · {Stage} · from {InVault(_offer.FromItem)}";
+    /// <summary>The project the stage belongs to.</summary>
+    internal string Project => _offer.Asked.Project;
+
+    /// <summary>Where the other stage's value is: the stage, then its item and the vault it is in.</summary>
+    internal string From => $"{FromStage} \u00b7 {InVault(_offer.FromItem)}";
 
     /// <summary>The reuse button's label.</summary>
     internal string ReuseLabel => $"Use for {Stage}";
 
-    /// <summary>What each answer does.</summary>
-    internal string Consequence =>
-        $"Use for {Stage} saves {FromStage}'s value as {Stage}'s {Variable}; changing one later doesn't change the other. Enter another value opens the value prompt.";
-
-    /// <summary>A run's command or the hook's folder, in its fixed box; empty for an agent.</summary>
-    internal string Box => _offer.Asked.Command.Length > 0 ? $"$ {_offer.Asked.Command}"
-        : _offer.Asked.Requester == ValueRequester.Hook ? $"entering {_offer.Asked.Directory}"
+    /// <summary>A run's command or the folder the hook is entering, as a fact; empty for an agent.</summary>
+    internal string Box => _offer.Asked.Command.Length > 0 ? _offer.Asked.Command
+        : _offer.Asked.Requester == ValueRequester.Hook ? _offer.Asked.Directory
         : string.Empty;
+
+    /// <summary>The fact's label: the run's command, or the folder the hook is entering.</summary>
+    internal string BoxLabel => _offer.Asked.Command.Length > 0 ? "Command" : "Folder";
 
     internal bool HasBox => Box.Length > 0;
 
@@ -70,6 +72,12 @@ internal sealed class StageReuseViewModel : PromptViewModel
     internal string Said => _offer.Asked.Reason;
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
+
+
+    /// <inheritdoc/>
+
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
 
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
@@ -89,6 +97,9 @@ internal sealed class StageReuseViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override void OnAllowsChanged() => ReuseCommand.NotifyCanExecuteChanged();
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
     internal override string Wants => "wants a value for a stage";

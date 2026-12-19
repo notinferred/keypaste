@@ -36,11 +36,12 @@
                  AutomationProperties.Name="Items that answer to this name">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PickRow">
-              <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}">
+              <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Spoken}">
                 <ctl:KpIcon Classes="claim-option-icon" Icon="key" />
                 <ctl:KpIcon DockPanel.Dock="Right" Classes="claim-muted" Icon="lock"
                             IsVisible="{Binding Protected}" ToolTip.Tip="Protected &#x00B7; asked every time" />
-                <TextBlock DockPanel.Dock="Right" Classes="claim-option-small" Text="{Binding Details}" />
+                <TextBlock DockPanel.Dock="Right" Classes="claim-option-small site" Text="{Binding Site}" IsVisible="{Binding Site, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock DockPanel.Dock="Right" Classes="claim-option-small user" Text="{Binding Username}" IsVisible="{Binding Username, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Classes="claim-option-text" Text="{Binding Title}" />
               </DockPanel>
             </DataTemplate>
@@ -48,7 +49,10 @@
         </ListBox>
         <Grid Name="GivesLine" Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasGives}">
           <TextBlock Classes="fact" Text="Gives" />
-          <TextBlock Name="ConsequenceText" Grid.Column="1" Text="{Binding Gives}" />
+          <ctl:FirstFit Grid.Column="1">
+            <TextBlock Name="ConsequenceText" Text="{Binding Gives}" />
+            <TextBlock Name="ConsequenceUnnamed" Text="{Binding GivesUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+          </ctl:FirstFit>
         </Grid>
         <!-- Held open while any item is protected, so picking one moves nothing. -->
         <Panel Classes="claim-note-slot" IsVisible="{Binding AnyProtected}">
@@ -63,7 +67,10 @@
         </StackPanel>
         <Border Classes="claim-says">
           <StackPanel>
-            <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+            <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
+              <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
+              <TextBlock Name="SaysUnnamed" Text="{Binding SaysUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+            </ctl:FirstFit>
             <Border Classes="claim-quote">
               <ScrollViewer>
                 <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />

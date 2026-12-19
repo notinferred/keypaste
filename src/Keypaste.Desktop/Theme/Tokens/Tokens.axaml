@@ -224,6 +224,21 @@
   <x:Double x:Key="KpCardFactGap">8</x:Double>
   <x:Double x:Key="KpCardFactRowGap">5</x:Double>
   <x:Double x:Key="KpCardFactLabelWidth">72</x:Double>
+  <!-- A box of facts is as tall as its rows as drawn, each fact one line; a longer command, folder or file line wraps and scrolls
+       inside it: a run's four facts, a shell's three. -->
+  <x:Double x:Key="KpCardFactLineHeight">18</x:Double>
+  <x:Double x:Key="KpCardRunFactsHeight">87</x:Double>
+  <x:Double x:Key="KpCardShellFactsHeight">64</x:Double>
+  <!-- An edit's changes: two lines at the diff's 1.6 line height inside its padding and line. -->
+  <x:Double x:Key="KpCardChangeLineHeight">20</x:Double>
+  <Thickness x:Key="KpCardChangesPad">10,8</Thickness>
+  <x:Double x:Key="KpCardChangesHeight">58</x:Double>
+  <!-- A table of names, such as a linked set's at most four fields: four rows of 26 inside its padding and line. -->
+  <x:Double x:Key="KpCardTableRowHeight">26</x:Double>
+  <Thickness x:Key="KpCardTablePad">10,6</Thickness>
+  <x:Double x:Key="KpCardTableHeight">118</x:Double>
+  <x:Double x:Key="KpCardTableNameMaxWidth">200</x:Double>
+  <x:Double x:Key="KpCardWarningGap">6</x:Double>
   <x:Double x:Key="KpCardOptionHeight">34</x:Double>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
@@ -231,6 +246,11 @@
   <Thickness x:Key="KpCardOptionSmallMargin">10,0,0,0</Thickness>
   <!-- A choice's quieter words at its end, such as a username and site, give the choice's own name the rest of the row. -->
   <x:Double x:Key="KpCardOptionSmallMaxWidth">120</x:Double>
+  <!-- A pick's username and site share the row's end, leaving the folder and title the rest. -->
+  <x:Double x:Key="KpCardOptionUserMaxWidth">80</x:Double>
+  <x:Double x:Key="KpCardOptionSiteMaxWidth">100</x:Double>
+  <!-- A choice of two lines, a clash's item and when it changed. -->
+  <x:Double x:Key="KpCardOptionTwoLineHeight">44</x:Double>
   <x:Double x:Key="KpIconSizeCard">14</x:Double>
   <x:Double x:Key="KpIconSizeCardStep">12</x:Double>
   <x:Double x:Key="KpBarPad">16</x:Double>

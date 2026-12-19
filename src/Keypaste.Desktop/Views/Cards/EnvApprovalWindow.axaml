@@ -86,23 +86,14 @@
           <TextBlock Grid.Column="1" Name="WarningText" Classes="claim-line size-13" Text="{Binding Warning}" />
         </Grid>
 
-          <StackPanel Spacing="8">
-            <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
-                <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
-              </StackPanel>
-            </ToggleButton>
-            <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
-                  ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
-              <TextBlock Grid.Row="0" Classes="fact" Text="Items" />
-              <TextBlock Grid.Row="0" Grid.Column="1" Name="EntriesText" Classes="mono" Text="{Binding Entries}" />
-              <TextBlock Grid.Row="1" Classes="fact" Text="Asked by" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Name="RequesterText" Text="{Binding AskedBy}" />
-              <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
-            </Grid>
-          </StackPanel>
+          <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+            <TextBlock Grid.Row="0" Classes="fact" Text="Items" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Name="EntriesText" Classes="mono" Text="{Binding Entries}" />
+            <TextBlock Grid.Row="1" Classes="fact" Text="Asked by" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="RequesterText" Text="{Binding AskedBy}" />
+            <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />

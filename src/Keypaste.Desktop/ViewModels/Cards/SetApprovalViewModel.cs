@@ -52,6 +52,9 @@ internal sealed class SetApprovalViewModel : PromptViewModel
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
@@ -62,11 +65,11 @@ internal sealed class SetApprovalViewModel : PromptViewModel
 
     internal string Truncation { get; }
 
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"{Agent} gets all {Count} and can pass them on.";
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
-    internal override string Wants => "wants linked secrets";
+    internal override string Wants => $"wants {Count} secrets together";
 
     /// <inheritdoc/>
     internal override string Headline => Fields.Count > 0 ? (Fields.Count > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Fields[0].Field} and {Fields.Count - 1} more") : Fields[0].Field) : Count;

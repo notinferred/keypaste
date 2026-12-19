@@ -6,6 +6,8 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -58,9 +60,10 @@ public sealed class DesktopShellApprovalTests
             var reply = LoadAsync(app);
             var window = Assert.IsType<ShellApprovalWindow>(await app.PromptAsync());
 
-            Assert.Equal("ci", Text(window, "ProjectText"));
-            Assert.Equal("dev", Text(window, "StageText"));
-            Assert.Equal(["DEPLOY_KEY"], DesktopEnvApprovalTests.KeyNameBlocks(window).Select(block => block.Text));
+            Assert.Equal("ci \u00b7 dev", Text(window, "TitleText"));
+            Assert.Equal("1 variable \u00b7 loads them into this shell only", Text(window, "MetaText"));
+            Assert.Equal("DEPLOY_KEY", Text(window, "KeysText"));
+            Assert.False(window.FindControl<Control>("WarningLine")!.IsVisible, "the editor's warning showed in an ordinary terminal");
             Assert.EndsWith("work", Text(window, "DirectoryText"), StringComparison.Ordinal);
             Assert.Equal("zsh (pid 300) in Terminal", Text(window, "ShellText"));
             Assert.Equal(["Deny", "Allow in this terminal"], Buttons(window).Select(button => button.Content as string));
@@ -138,6 +141,8 @@ public sealed class DesktopShellApprovalTests
             var window = Assert.IsType<ShellApprovalWindow>(await app.PromptAsync());
 
             Assert.Equal("zsh (pid 300) in Cursor", Text(window, "ShellText"));
+            Assert.True(window.FindControl<Control>("WarningLine")!.IsEffectivelyVisible, "nothing said the editor can run agents in its terminal");
+            Assert.Equal("Cursor can run agents in its terminal. Allow only if you opened this terminal yourself.", Text(window, "WarningText"));
             var allow = window.FindControl<Button>("AllowOnce")!;
             Assert.DoesNotContain("primary", allow.Classes);
 
@@ -148,6 +153,25 @@ public sealed class DesktopShellApprovalTests
 
             Assert.Equal(EnvOutcome.Declined, answered?.Set.Outcome);
             Assert.Empty(answered!.Set.Variables);
+        });
+
+    /// <summary>Every variable a load brings is named on its card, wrapping in the facts' box rather than cut or counted (THREATS T-65).</summary>
+    [Fact]
+    public Task Every_variable_the_load_brings_is_named_on_the_card() =>
+        HeadlessSession.On(() =>
+        {
+            string[] names = [.. Enumerable.Range(1, 12).Select(index => $"SERVICE_{index}_API_KEY")];
+            var window = new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(new EnvPreview("ci", names), "/work", "zsh (pid 300)", "Terminal")));
+            window.Show();
+            WindowInput.Drain();
+            DrawnFrame.Capture(window);
+            var text = window.FindControl<TextBlock>("KeysText")!;
+
+            Assert.Equal(string.Join(", ", names), Drawn(window, "KeysText"));
+            Assert.Equal(Avalonia.Media.TextTrimming.None, text.TextTrimming);
+            Assert.True(text.TextLayout.TextLines.Count > 1, "the names didn't wrap");
+
+            window.Close();
         });
 
     /// <summary>The lock ends the terminal's grant: after the next unlock the same shell is asked again.</summary>

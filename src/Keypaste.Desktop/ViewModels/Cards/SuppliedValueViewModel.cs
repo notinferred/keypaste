@@ -92,6 +92,12 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+
+    /// <inheritdoc/>
+
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
     internal string Scrubbed { get; }
@@ -113,6 +119,9 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override bool CanAllow => Chosen is not null && (!Chosen.Replaces || ConfirmsReplace);
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
     internal override string Wants => "wants you to save a value";

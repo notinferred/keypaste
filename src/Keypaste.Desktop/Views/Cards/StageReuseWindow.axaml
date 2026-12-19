@@ -20,60 +20,48 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- Another stage's value, offered and never assumed: Enter another value is the primary and answers Return once armed; Use for
-       the stage, a lasting choice, is a click alone at the left. Never shown for a protected stage (THREATS.md T-78). -->
+  <!-- Another stage's value, offered and never assumed: the variable as the headline, the stage and project that lack it; the question,
+       and where the other stage's value is, as a fact; a run's command or the hook's folder as a fact, the agent's words apart in their
+       fixed box. Enter another value is the primary and answers Return once armed; Use for the stage, a lasting choice, is a click
+       alone. Never shown for a protected stage (THREATS.md T-78). -->
 
   <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
-    <StackPanel>
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="claim-body">
-        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
-
-        <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <TextBlock Name="QuestionText" Classes="claim-line size-13" Text="{Binding Title}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="FactsText" Classes="claim-muted size-13" Text="{Binding Facts}" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="FactsText" Classes="claim-meta">
+          <Run Text="for " /><Run Classes="claim-meta-name" Text="{Binding Stage}" /><Run Text=" in " /><Run Classes="claim-meta-name" Text="{Binding Project}" />
+        </TextBlock>
+        <TextBlock Name="QuestionText" Classes="claim-line" Text="{Binding Title}" />
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+          <TextBlock Classes="fact" Text="Saved in" />
+          <TextBlock Grid.Column="1" Name="FromText" Classes="one-line" Text="{Binding From}" ToolTip.Tip="{Binding From}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="{Binding BoxLabel}" IsVisible="{Binding HasBox}" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="BoxText" Classes="mono one-line" Text="{Binding Box}" ToolTip.Tip="{Binding Box}" IsVisible="{Binding HasBox}" />
+        </Grid>
+        <Border Name="Says" Classes="claim-says" IsVisible="{Binding HasReason}">
+          <StackPanel>
+            <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
+              <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
+              <TextBlock Name="SaysUnnamed" Text="{Binding SaysUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+            </ctl:FirstFit>
+            <Border Classes="claim-quote">
+              <ScrollViewer>
+                <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />
+              </ScrollViewer>
+            </Border>
           </StackPanel>
-        </StackPanel>
-
-        <Border Classes="claim-block" IsVisible="{Binding HasBox}">
-          <TextBlock Name="BoxText" Classes="mono size-13" Text="{Binding Box}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </Border>
-
-        <StackPanel  IsVisible="{Binding HasReason}">
-<Border Classes="claim-says">
-            <StackPanel>
-              <TextBlock Name="SaysText" Classes="claim-label" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
-              <Border Classes="claim-quote">
-                <ScrollViewer>
-                  <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />
-                </ScrollViewer>
-              </Border>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" TextWrapping="Wrap" />
-
-        <StackPanel Spacing="8">
-          <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
-              <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
-                ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
-            <TextBlock Grid.Row="0" Classes="fact" Text="Label" />
-            <TextBlock Grid.Row="0" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
-            <TextBlock Grid.Row="1" Classes="fact" Text="Calls itself" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
-            <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
-          </Grid>
-        </StackPanel>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Label" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Calls itself" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
+          <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+        </Grid>
         <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="Enter another value" Command="{Binding AllowOnceCommand}" />
@@ -81,7 +69,7 @@
         </StackPanel>
         <views:PromptFoot />
       </StackPanel>
-    </StackPanel>
+    </Panel>
   </Border>
 
 </views:PromptWindow>

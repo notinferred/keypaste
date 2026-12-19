@@ -50,19 +50,17 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     /// <summary>The question.</summary>
     internal string Title => $"Which {_prompt.Variable} should {_prompt.Project} · {_prompt.Stage} use?";
 
-    /// <summary>The line under it.</summary>
-    internal string Facts => Options.Count == 2 ? "Two items hold it with different values" : $"{Options.Count} items hold it with different values";
+    /// <summary>The meta line's words before the project: how many items hold the variable.</summary>
+    internal string Facts => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Options.Count} items hold different values");
+
+    /// <summary>The project the variable belongs to, named after the count in the mono.</summary>
+    internal string Project => _prompt.Project;
 
     /// <summary>The primary's label.</summary>
     internal string PrimaryLabel => Picked is { } picked ? $"Use {picked.Title}" : "Use";
 
-    /// <summary>What picking does.</summary>
-    internal string Consequence =>
-        $"The one you pick answers for {_prompt.Project} · {_prompt.Stage} until you change it in Projects; {(Options.Count == 2 ? "the other keeps its value" : "the others keep their values")}."
-        + (_prompt.Command.Length > 0 ? $" {_prompt.Command} gets it once." : string.Empty);
-
     /// <summary>A run's command when no agent's words are shown; empty otherwise.</summary>
-    internal string Box => _prompt.Requester == ValueRequester.Agent ? string.Empty : _prompt.Command.Length > 0 ? $"$ {_prompt.Command}" : string.Empty;
+    internal string Box => _prompt.Requester == ValueRequester.Agent ? string.Empty : _prompt.Command;
 
     internal bool HasBox => Box.Length > 0;
 
@@ -91,7 +89,10 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     protected override void OnAllowsChanged() => PickCommand.NotifyCanExecuteChanged();
 
     /// <inheritdoc/>
-    internal override string Wants => "wants a value two items hold";
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a secret";
 
     /// <inheritdoc/>
     internal override string Headline => _prompt.Variable;

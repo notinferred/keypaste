@@ -12,6 +12,7 @@ internal sealed class RunApprovalViewModel : PromptViewModel
 
         Title = $"Let {Agent} run this command?";
         Profile = prompt.Profile;
+        Project = prompt.Project;
         Client = prompt.Client;
         Label = prompt.Label ?? "none configured";
         Program = prompt.Program;
@@ -33,7 +34,7 @@ internal sealed class RunApprovalViewModel : PromptViewModel
             var several => $"{string.Join(", ", several)} change how programs start.",
         };
         Named = ShortCommand(prompt.Command);
-        Values = CountOfValues(Variables.Count);
+        VariablesShown = Variables.Count == 0 ? "none" : string.Join(", ", Variables.Select(variable => variable.Name));
         Reason = prompt.Reason;
         Scrubbed = prompt.ReasonWasAltered ? "The reason is not what the agent sent: it was scrubbed." : string.Empty;
         Truncation = prompt.ReasonWasTruncated ? "Cut short: the full text is hashed in the audit log." : string.Empty;
@@ -47,6 +48,12 @@ internal sealed class RunApprovalViewModel : PromptViewModel
 
     /// <summary>The stage the values come from, such as dev or prod.</summary>
     internal string Profile { get; }
+
+    /// <summary>The project the values come from.</summary>
+    internal string Project { get; }
+
+    /// <summary>Every variable's name, as its fact lists them, wrapping in the facts' box (THREATS.md T-35).</summary>
+    internal string VariablesShown { get; }
 
     /// <summary>What the requesting client calls itself. Never proof of anything.</summary>
     internal string Client { get; }
@@ -75,6 +82,9 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
@@ -85,17 +95,8 @@ internal sealed class RunApprovalViewModel : PromptViewModel
 
     internal string Truncation { get; }
 
-    /// <summary>The command as the consequence names it, cut so it never wraps a line; the block holds all of it.</summary>
+    /// <summary>The command as the question names it, cut so it never wraps a line; the facts hold all of it.</summary>
     internal string Named { get; }
-
-    /// <summary>How many values the command gets, in words.</summary>
-    internal string Values { get; }
-
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"{Named} gets {Values} in its environment; keypaste removes {(Variables.Count == 1 ? "it" : "them")} from its output.";
-
-    /// <summary>What the person checks before allowing, on its own line.</summary>
-    internal string Warning { get; } = "Allow only a command you would run yourself.";
 
     /// <summary>The longest command a question or consequence names.</summary>
     internal const int CommandLength = 24;
@@ -113,8 +114,11 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     };
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants to run a command";
 
     /// <inheritdoc/>
-    internal override string Headline => Named;
+    internal override string Headline => Command;
 }

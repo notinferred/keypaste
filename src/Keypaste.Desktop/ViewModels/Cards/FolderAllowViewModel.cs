@@ -30,8 +30,8 @@ internal sealed class FolderAllowViewModel : PromptViewModel
 
     internal string Project { get; }
 
-    /// <summary>The project, and the vault it is in when the card names one: the vault it is released from when that is not the vault asked.</summary>
-    internal string ProjectLine => ReleasedFrom is { } from ? $"{Project} \u00b7 in {from}" : InVault(Project);
+    /// <summary>The vault after the project on the meta line, " · in work", when the card names one: the vault it is released from when that is not the vault asked.</summary>
+    internal string VaultWords => ReleasedFrom is { } from ? $" \u00b7 in {from}" : InVault(Project)[Project.Length..];
 
     /// <summary>The vault the project is in when it is not the vault the request named, else null.</summary>
     internal string? ReleasedFrom { get; }
@@ -53,8 +53,9 @@ internal sealed class FolderAllowViewModel : PromptViewModel
     /// <summary>Whether the card shows the seal and stage as facts.</summary>
     internal bool ShowsFacts => !IsCopied;
 
-    /// <summary>What allowing does, in one plain line.</summary>
-    internal string Consequence => $"Runs and the shell hook in this folder can then ask for {Project}'s values. Kept on this computer until you remove it in Projects.";
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
     internal override string Wants => "wants to use a project in this folder";

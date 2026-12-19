@@ -7,7 +7,12 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
@@ -38,6 +43,9 @@ internal static partial class ScreenDrawing
     [GeneratedRegex(@"^(?<count>\d+) secrets together$")]
     private static partial Regex LinkedSecrets();
 
+    [GeneratedRegex(@"^(?<who>\S+) asked to (?<what>[^.]+)\.")]
+    private static partial Regex AskedToUnlock();
+
     /// <summary>Whether a state draws request cards over the desk rather than a window.</summary>
     private static bool IsCards(DrawnSample? sample) => sample?.Cards is { Count: > 0 };
 
@@ -47,7 +55,6 @@ internal static partial class ScreenDrawing
 
     private static string? CardUnseeded(DrawnCard card) => Kind(card) switch
     {
-        CardKind.None when card.Who == "Unlock keypaste" => "the unlock card is drawn from a request waiting on a locked vault, which the seeder doesn't make yet",
         CardKind.None => $"no card of the app's says \"{card.Who}\"",
         CardKind.ItemEdit => "an agent's edit of an item's values, drawn as a diff, is a card the app doesn't show: it asks for a change to an item's expiry or its deletion",
         CardKind.Fill => "a browser's fill is a card the app doesn't show: a paired browser fills without a card",
@@ -57,6 +64,7 @@ internal static partial class ScreenDrawing
     private enum CardKind
     {
         None,
+        Unlock,
         Secret,
         Pick,
         Clash,
@@ -75,6 +83,11 @@ internal static partial class ScreenDrawing
     // The kind of request a card asks, by the words of its head.
     private static CardKind Kind(DrawnCard card)
     {
+        if (card.Who == "Unlock keypaste")
+        {
+            return CardKind.Unlock;
+        }
+
         if (CardHead().Match(card.Who) is not { Success: true } head)
         {
             return CardKind.None;
@@ -111,7 +124,8 @@ internal static partial class ScreenDrawing
             WindowDecorations = Avalonia.Controls.WindowDecorations.None,
         };
         desk.Show();
-        List<(PromptWindow Window, PromptViewModel Card)> cards = [];
+        List<(PromptWindow Window, PromptViewModel? Card)> cards = [];
+        List<IDisposable> owned = [];
 
         try
         {
@@ -122,14 +136,18 @@ internal static partial class ScreenDrawing
 
             foreach (var drawn in sample.Cards!)
             {
-                var (window, card) = CardWindow(drawn);
+                var (window, card) = CardWindow(drawn, owned);
 
                 // Where the drawing places the card, on the desk's ground: a headless window's shadow band would otherwise be drawn on nothing.
                 var at = new PixelPoint((int)((drawn.Box[0] - CardShadow) * scaling), (int)((drawn.Box[1] - CardShadow) * scaling));
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Background = desk.Background;
                 window.Position = at;
-                Hold(card, drawn);
+                if (card is not null)
+                {
+                    Hold(card, drawn);
+                }
+
                 window.Show();
                 window.Position = at;
 
@@ -172,6 +190,11 @@ internal static partial class ScreenDrawing
             }
 
             desk.Close();
+
+            foreach (var thing in Enumerable.Reverse(owned))
+            {
+                thing.Dispose();
+            }
         }
     }
 
@@ -243,10 +266,51 @@ internal static partial class ScreenDrawing
     private static string? ItemOf(DrawnCard card) =>
         NameAfter(card, "from ") ?? (card.MetaNames is [var first, _, ..] && card.Meta!.StartsWith(first, StringComparison.Ordinal) ? first : null);
 
+    [GeneratedRegex(@"^(?<first>\S+) and (?<more>\d+) more$")]
+    private static partial Regex AndMore();
+
+    // The variables a card's Variables fact names: the first by its name, and as many more as it counts, each named after it.
+    private static List<string> Variables(DrawnCard card) =>
+        (Fact(card, "Variables") ?? "DATABASE_URL") is var shown && AndMore().Match(shown) is { Success: true } more
+            ? [more.Groups["first"].Value, .. Enumerable.Range(2, int.Parse(more.Groups["more"].Value, CultureInfo.InvariantCulture)).Select(index => $"VARIABLE_{index}")]
+            : [shown.Split(' ')[0]];
+
     private static string? Fact(DrawnCard card, string name) => card.Facts?.FirstOrDefault(fact => fact is [var key, _] && key == name)?[1];
 
+    // The unlock card over a locked vault Touch ID can open, holding the request the drawing's words name, "Chrome asked to fill a login on
+    // northwind.dev", waiting for the vault: its requester and what it asked.
+    private static UnlockCardWindow UnlockCard(DrawnCard card, List<IDisposable> owned)
+    {
+        if (AskedToUnlock().Match(card.Body ?? string.Empty) is not { Success: true } asked)
+        {
+            throw new UnseededException($"its words \"{card.Body}\" don't say who asked to do what");
+        }
+
+        var demo = new DemoVault();
+        owned.Add(demo);
+        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
+        var clock = new ManualClock(AppClock.Start);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
+        owned.Add(session);
+
+        using (var master = TempVault.Secret(_master))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
+        }
+
+        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        session.Lock(VaultLockReason.Manual);
+        var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
+        owned.Add(unlock);
+        var waiting = new WaitingToUnlock(clock);
+        var kind = asked.Groups["who"].Value is "Chrome" or "Firefox" or "Safari" or "Edge" ? UnlockWaitKind.Browser : UnlockWaitKind.Agent;
+        waiting.TryAdd(kind, asked.Groups["who"].Value, VaultIdentity.Of(demo.Home, demo.Path), asked.Groups["what"].Value, out _);
+        unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
+        return new UnlockCardWindow(unlock, clock);
+    }
+
     // The card window the app shows for the drawn card's kind of request, with the drawing's names and words.
-    private static (PromptWindow Window, PromptViewModel Card) CardWindow(DrawnCard card)
+    private static (PromptWindow Window, PromptViewModel? Card) CardWindow(DrawnCard card, List<IDisposable> owned)
     {
         var identity = new RequesterIdentity(Requester(card), null);
         var reason = card.Why ?? string.Empty;
@@ -254,6 +318,9 @@ internal static partial class ScreenDrawing
 
         switch (Kind(card))
         {
+            case CardKind.Unlock:
+                return (UnlockCard(card, owned), null);
+
             case CardKind.Secret:
                 {
                     var prompt = ApprovalPrompt.For(Client(card), new EntryName(project, ItemOf(card) ?? card.What!), card.What!, reason, Client(card)) with
@@ -283,7 +350,10 @@ internal static partial class ScreenDrawing
 
             case CardKind.Clash:
                 {
-                    var options = card.Options!.Select((option, index) => new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
+                    // A row's quieter words are "ends <where its value ends> · <when its item changed>": the value is made to end there.
+                    var options = card.Options!.Select((option, index) => (option.Small ?? string.Empty).Split(" \u00b7 ", 2) is [var ends, var changed] && ends.StartsWith("ends ", StringComparison.Ordinal)
+                        ? new ClashOption(option.Text, string.Empty, changed, string.Empty, new RevealableValue("postgres://db.example.com" + ends[5..]), DateTimeOffset.UnixEpoch.AddDays(index))
+                        : new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
                     var prompt = ClashPrompt.For(ValueRequester.Agent, identity, project, "dev", card.What!, options, reason, string.Empty) with
                     {
                         Preselected = Math.Max(0, card.Options!.ToList().FindIndex(option => option.Selected)),
@@ -294,8 +364,9 @@ internal static partial class ScreenDrawing
 
             case CardKind.Linked:
                 {
-                    var fields = (card.Body ?? string.Empty).Split(' ').Where(word => word.Length > 1 && word.All(character => char.IsUpper(character) || character == '_')).Distinct()
-                        .Select(name => (new EntryName(project, name), name)).ToList();
+                    // Each drawn row is a name, then the item › field it comes from; the row that counts the rest isn't a field.
+                    var fields = (card.Diff ?? []).Select(line => line.Text.Split(' ', 2)).Where(row => row is [var name, _] && name.All(character => char.IsUpper(character) || character == '_'))
+                        .Select(row => (new EntryName(project, row[1].Split(" \u203A ")[0]), row[0])).ToList();
                     var model = new SetApprovalViewModel(SetPrompt.For(Client(card), Client(card), fields, reason) with { Identity = identity });
                     return (new SetApprovalWindow(model), model);
                 }
@@ -303,7 +374,6 @@ internal static partial class ScreenDrawing
             case CardKind.Run:
                 {
                     var stage = NameAfter(card, "with ") ?? "dev";
-                    var named = (Fact(card, "Variables") ?? "DATABASE_URL").Split(' ')[0];
                     var model = new RunApprovalViewModel(new RunPrompt
                     {
                         Client = Client(card),
@@ -317,15 +387,15 @@ internal static partial class ScreenDrawing
                         Directory = Fact(card, "Folder") ?? "~/code/" + project,
                         Project = project,
                         Profile = stage,
-                        Variables = [new(named, $"env/{project}/.env", named)],
+                        Variables = [.. Variables(card).Select(named => new RunPromptVariable(named, $"env/{project}/.env", named))],
                     });
                     return (new RunApprovalWindow(model), model);
                 }
 
             case CardKind.Shell:
                 {
-                    var named = (Fact(card, "Variables") ?? "DATABASE_URL").Split(' ')[0];
-                    var preview = new EnvPreview(project, [named]) { Sources = [new EnvSource(named, new EntryName("env/" + project, ".env"), named)] };
+                    var named = Variables(card);
+                    var preview = new EnvPreview(project, named) { Sources = [.. named.Select(name => new EnvSource(name, new EntryName("env/" + project, ".env"), name))] };
                     var model = new ShellApprovalViewModel(ShellLoadPrompt.For(preview with { Profile = card.What?.Split(" · ") is [_, var stage] ? stage : "dev" }, Fact(card, "Folder") ?? "~/code/" + project, "zsh", "Terminal"));
                     return (new ShellApprovalWindow(model), model);
                 }
@@ -345,7 +415,9 @@ internal static partial class ScreenDrawing
 
             case CardKind.Stage:
                 {
-                    var asked = ValuePrompt.ForAgent(Client(card), Client(card), project, card.What!, "VALUE", string.Empty, reason) with { Identity = identity };
+                    // A terminal's run asks for a stage the variable has no value in; the drawn command is the run's, after its "--".
+                    var command = (Fact(card, "Command") ?? "npm start").Replace("placeholder shape", string.Empty, StringComparison.Ordinal).Split(" -- ")[^1];
+                    var asked = ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"), project, card.What!, "DATABASE_URL", command, "~/code/" + project);
                     var model = new StageReuseViewModel(StageReuseOffer.For(asked, "dev", project));
                     return (new StageReuseWindow(model), model);
                 }

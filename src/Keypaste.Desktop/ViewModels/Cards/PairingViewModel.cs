@@ -74,6 +74,9 @@ internal sealed class PairingViewModel : PromptViewModel
     internal bool HasNameProblem => NameProblem is not null;
 
     /// <inheritdoc/>
+    internal override bool HasDetails => true;
+
+    /// <inheritdoc/>
     internal override string Wants => "wants to pair";
 
     /// <inheritdoc/>

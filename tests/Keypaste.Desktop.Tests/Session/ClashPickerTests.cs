@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
@@ -74,8 +75,7 @@ public sealed class ClashPickerTests
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("STRIPE_KEY", Text(window, "TitleText"));
-            Assert.Equal("Two items hold it with different values", Text(window, "FactsText"));
-            Assert.Equal("The one you pick answers for myapp · dev until you change it in Projects; the other keeps its value. npm run seed gets it once.", Text(window, "ConsequenceText"));
+            Assert.Equal("2 items hold different values \u00b7 myapp", Drawn(window, "FactsText"));
             Assert.True(prompt.Options[1].HasOrigin);
             Assert.Equal(0, prompt.Pick);
             Assert.True(prompt.Options[0].IsPicked, "the item changed most recently was not chosen to start");
@@ -142,11 +142,61 @@ public sealed class ClashPickerTests
             await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("$ npm run seed", Text(window, "BoxText"));
-            Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
+            Assert.Equal("npm run seed", Text(window, "BoxText"));
+            Assert.False(window.FindControl<Control>("Says")!.IsVisible);
             Click(window, "Deny");
 
             Assert.Equal(new ClashAnswer(ApprovalAnswer.Denied, null), await asking.WaitAsync(_wait, Token));
+        });
+
+    /// <summary>
+    /// Two items alike in title read apart by their folder, on the row and in its name; no part of either value reaches the row's words,
+    /// its tips or any name a screen reader is given, and each value shows as the fixed mask until its eye is pressed (THREATS T-13, T-25).
+    /// </summary>
+    [Fact]
+    public Task Rows_tell_same_titled_items_apart_by_folder_and_carry_no_part_of_a_value() =>
+        HeadlessSession.On(() =>
+        {
+            string[] values = ["postgres://maya:zq9Xr7tW2k@db.acme.dev/nlqvz", "postgres://maya:Lp4vN8cY3h@db.acme.dev/kpwjy"];
+            ClashOption Option(string place, int index) =>
+                new(".env", place, "item changed 3 Dec 2026", string.Empty, new RevealableValue(values[index]), new DateTimeOffset(2026, 12, 3 - index, 10, 0, 0, TimeSpan.Zero));
+            var prompt = ClashPrompt.For(ValueRequester.Agent, new RequesterIdentity("claude-code", null), "myapp", "dev", "DATABASE_URL",
+                [Option("Work › Newsletter", 0), Option("Work › Keypaste", 1)], "Running the migration.", string.Empty);
+            var window = new ClashPickerWindow(new ClashPickerViewModel(prompt));
+            window.Show();
+            WindowInput.Drain();
+            DrawnFrame.Capture(window);
+
+            var rows = window.GetVisualDescendants().OfType<DockPanel>().Where(row => row.Classes.Contains("claim-option")).ToList();
+            Assert.Equal(2, rows.Count);
+            Assert.Equal([".env, Work › Newsletter, item changed 3 Dec 2026", ".env, Work › Keypaste, item changed 3 Dec 2026"],
+                rows.Select(row => Avalonia.Automation.AutomationProperties.GetName(row)));
+            Assert.Equal([".env · Work › Newsletter", ".env · Work › Keypaste"], rows.Select(row =>
+                string.Concat(row.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("claim-option-text")).TextLayout.TextLines
+                    .SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()))));
+
+            var said = window.GetVisualDescendants().OfType<Control>().SelectMany(control => new[]
+            {
+                (control as TextBlock)?.Text,
+                control is TextBlock block ? string.Concat(block.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())) : null,
+                Avalonia.Controls.ToolTip.GetTip(control) as string,
+                Avalonia.Automation.AutomationProperties.GetName(control),
+                Avalonia.Automation.AutomationProperties.GetHelpText(control),
+            }).Where(text => !string.IsNullOrEmpty(text)).ToList();
+
+            foreach (var value in values)
+            {
+                var secret = value[(value.IndexOf(':', 11) + 1)..value.IndexOf('@', StringComparison.Ordinal)];
+                var tail = value[(value.LastIndexOf('/') + 1)..];
+
+                foreach (var part in new[] { secret, tail, value[^4..] })
+                {
+                    Assert.DoesNotContain(said, text => text!.Contains(part, StringComparison.Ordinal));
+                }
+            }
+
+            Assert.All(window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.RevealedValue>(), shown => Assert.False(shown.IsRevealed, "a value showed before its eye was pressed"));
+            window.Close();
         });
 
     private readonly ManualClock _clock = new(AppClock.Start);

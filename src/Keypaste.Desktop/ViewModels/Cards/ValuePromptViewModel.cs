@@ -273,6 +273,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
 
+    /// <inheritdoc/>
+    internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);
+
     /// <summary>What keypaste altered or cut in the quote, or null.</summary>
     internal string? QuoteNote => ApprovalViewModel.NoteOn(Scrubbed, Truncation);
 
@@ -343,6 +346,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         Value.Dispose();
         _clipboard.Dispose();
     }
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => true;
 
     /// <inheritdoc/>
     internal override string Wants => "wants a value";

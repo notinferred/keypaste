@@ -8,6 +8,12 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <param name="Protected">Whether it belongs to a protected environment, asked every time.</param>
 internal sealed record PickRow(string Title, string Details, string Field, bool Protected)
 {
+    /// <summary>Its username, drawn at the row's end before its site, cut at its end.</summary>
+    internal string Username { get; init; } = string.Empty;
+
+    /// <summary>Its site, drawn at the row's end, cut at its start so the end, where two logins of one site differ, stays.</summary>
+    internal string Site { get; init; } = string.Empty;
+
     /// <summary>What a screen reader says of the row: its names, never a value.</summary>
     internal string Spoken => string.Join(", ", new[] { Title, Details, Protected ? "protected" : string.Empty }.Where(part => part.Length > 0));
 }

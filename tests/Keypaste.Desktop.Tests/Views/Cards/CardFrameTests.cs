@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -200,6 +201,80 @@ public sealed class CardFrameTests
         window.Close();
     });
 
+    // The cards that keep no facts behind Details; every other card must offer it.
+    private static readonly HashSet<string> _noDetails = ["a sign-in frame's trust", "a login to update"];
+
+    /// <summary>Every card a request raises, each with its view model, for the checks every card answers to.</summary>
+    internal static IEnumerable<(string Name, Window Window)> EveryCard()
+    {
+        foreach (var card in Session.PlainWordsTests.Prompts())
+        {
+            yield return card;
+        }
+
+#pragma warning disable CA2000 // Each window disposes of its view model as it closes.
+        yield return ("a clash", new ClashPickerWindow(new ClashPickerViewModel(Session.ClashPickerTests.AgentPrompt())));
+        yield return ("a run's clash", new ClashPickerWindow(new ClashPickerViewModel(Session.ClashPickerTests.RunPrompt())));
+        yield return ("a value the vault lacks", new ValuePromptWindow(new ValuePromptViewModel(Session.ValuePromptTests.AgentPrompt(), Keypaste.Desktop.Clipboard.NoClipboard.Instance, new Keypaste.Core.Tests.ManualClock(AppClock.Start))));
+        yield return ("another stage's value", new StageReuseWindow(new StageReuseViewModel(Session.ValuePromptTests.Offer())));
+        yield return ("a supplied value", new SuppliedValueWindow(new SuppliedValueViewModel(Session.SuppliedValuePromptTests.Prompt())));
+        yield return ("a value to save", new SaveValueWindow(new SaveValueViewModel(
+            SavePrompt.For("Claude Code", "claude-code", "work/stripe", "STRIPE_KEY", "the new key") with { Creates = true }, Keypaste.Desktop.Clipboard.NoClipboard.Instance, new Keypaste.Core.Tests.ManualClock(AppClock.Start))));
+        yield return ("a login to update", new LoginChoiceWindow(new LoginChoiceViewModel(new LoginChoicePrompt
+        {
+            Identity = Core.Browser.BrowserIdentity.ChromeWebStore,
+            Site = "github.com",
+            Username = "dana",
+            Logins = [new LoginChoice("0123456789abcdef0123456789abcdef", "GitHub", "dana", null, "Work"), new LoginChoice("fedcba9876543210fedcba9876543210", "GitHub personal", string.Empty, null, string.Empty)],
+        })));
+#pragma warning restore CA2000
+    }
+
+    /// <summary>
+    /// On every card, Tab from nothing focused goes to Deny, or first to the value field and its own controls where the card has one,
+    /// then the answers in their row, then Details, in the footer where the card keeps facts behind it.
+    /// </summary>
+    [Fact]
+    public Task Every_card_s_Tab_reaches_Deny_then_its_answers_then_Details() => HeadlessSession.On(() =>
+    {
+        foreach (var (name, window) in EveryCard())
+        {
+            var model = (PromptViewModel)window.DataContext!;
+            Shown(window);
+            window.Activate();
+            WindowInput.Drain();
+            model.Arm();
+            WindowInput.Drain();
+
+            var answers = window.GetVisualDescendants().OfType<Panel>().First(panel => panel.Classes.Contains("claim-answers") || panel.Classes.Contains("claim-answers-natural"))
+                .Children.OfType<Button>().Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled).Select(button => button.Name).ToList();
+            List<string?> expected = [.. answers];
+
+            if (model.OffersDetails)
+            {
+                expected.Add("DetailsToggle");
+            }
+
+            Assert.True(model.OffersDetails == !_noDetails.Contains(name), $"{name}: {(model.OffersDetails ? "offers Details it has no facts for" : "lost its Details, so its facts can't be reached")}");
+            var details = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && (toggle.Name == "DetailsToggle" || toggle.Content as string == "Details")).ToList();
+            Assert.True(details.Count == (model.OffersDetails ? 1 : 0), $"{name}: {details.Count} Details shown");
+            Assert.All(details, toggle => Assert.True(toggle.Parent is DockPanel footer && footer.Classes.Contains("claim-footer"), $"{name}: Details is in the card's body, not its footer"));
+            List<string?> stops = [];
+
+            for (var stop = 0; stop < 12 && !stops.Contains(expected[^1]); stop++)
+            {
+                Tap(window, Avalonia.Input.PhysicalKey.Tab);
+                stops.Add((window.FocusManager?.GetFocusedElement() as Control)?.Name);
+            }
+
+            // Before Deny come only a value card's field and its own controls; from Deny on, the answers and then Details.
+            var deny = stops.IndexOf("Deny");
+            Assert.True(deny >= 0 && stops.Skip(deny).Take(expected.Count).SequenceEqual(expected), $"{name}: Tab went {string.Join(", ", stops)}, not {string.Join(", ", expected)}");
+            Assert.True(deny == 0 || window.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true }, $"{name}: Tab reached {stops[0]} before Deny");
+            window.Close();
+        }
+    });
+
     /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2).</summary>
     [Fact]
     public Task A_headline_past_48_characters_is_cut_to_48() => HeadlessSession.On(() =>
@@ -232,11 +307,108 @@ public sealed class CardFrameTests
         Assert.True(text.TextLayout.TextLines.Count > 2, "the reason did not wrap onto more lines than the box shows");
         Assert.True(scroller.Extent.Height > scroller.Viewport.Height + 1, "the reason's box grew with its words, or showed them all");
         Assert.False(scroller.AllowAutoHide, "the scroll bar hides, so nothing shows the words run on");
+        Assert.All(scroller.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>(),
+            bar => Assert.False(bar.AllowAutoHide, "the reason's own scroll bar hides itself, whatever its scroll viewer says"));
         Assert.True(scroller.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Any(bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical && bar.IsEffectivelyVisible),
             "no scroll bar shows the words run past the box");
         Assert.Equal(shortWindow.FindControl<TextBlock>("ReasonText")!.FindAncestorOfType<Border>()!.Bounds.Height, text.FindAncestorOfType<Border>()!.Bounds.Height);
 
         shortWindow.Close();
+        window.Close();
+    });
+
+    /// <summary>
+    /// The label over the agent's words keeps "(not verified)" and what keypaste altered or cut whole: beside a name that fits it says the
+    /// name; where the name and the rest don't fit one line it drops the name, which the head gives, rather than cutting any of it, and the
+    /// label keeps its one line's height (THREATS T-2).
+    /// </summary>
+    [Fact]
+    public Task The_reason_s_label_drops_a_name_that_doesn_t_fit_and_keeps_its_notes() => HeadlessSession.On(() =>
+    {
+        var name = new string('m', PromptViewModel.AgentLength);
+        var plain = Shown(new ApprovalWindow(new ApprovalViewModel(Secret())));
+        var prompt = Secret() with { Identity = new RequesterIdentity(name, null), ReasonWasAltered = true, ReasonWasTruncated = true };
+        var window = Shown(new ApprovalWindow(new ApprovalViewModel(prompt)));
+
+        static string Drawn(TextBlock label) => string.Concat(label.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        static TextBlock ShownLabel(Window card) => (TextBlock)card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single(fit => fit.Classes.Contains("claim-label")).Shown!;
+
+        Assert.Equal("Claude Code says (not verified)", Drawn(ShownLabel(plain)));
+        Assert.Equal("Their words (not verified) \u00b7 altered by keypaste \u00b7 cut short", Drawn(ShownLabel(window)));
+        Assert.Equal($"{name} says (not verified) \u00b7 altered by keypaste \u00b7 cut short", window.FindControl<TextBlock>("SaysText")!.Text);
+        Assert.True(ShownLabel(window).TextLayout.Width <= ShownLabel(window).Bounds.Width + 0.5, "the label runs past its box");
+        Assert.Equal(0, window.FindControl<TextBlock>("SaysText")!.Opacity);
+        static double LabelHeight(Window card) => card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single(fit => fit.Classes.Contains("claim-label")).Bounds.Height;
+        Assert.Equal(LabelHeight(plain), LabelHeight(window));
+
+        plain.Close();
+        window.Close();
+    });
+
+    /// <summary>
+    /// The longest name an agent's card gives it, 16 of the widest letters, moves nothing: on a secret's card and a pick's, what an allow
+    /// gives keeps one line, saying "can pass it on" whole and leaving out a name that doesn't fit, so the answers stand where they do
+    /// beside a short name (THREATS T-2).
+    /// </summary>
+    [Fact]
+    public Task A_16_character_agent_name_leaves_the_answers_where_they_are() => HeadlessSession.On(() =>
+    {
+        var wide = new RequesterIdentity(new string('W', PromptViewModel.AgentLength), null);
+        var plain = Secret() with { Identity = new RequesterIdentity("cc", null) };
+        ItemCandidate Candidate(string folder, char id) => new() { Name = new EntryName(folder, "Mail"), Item = new string(id, 32), Title = "Mail", Group = folder, Username = string.Empty, Url = string.Empty };
+        var picks = new[] { Candidate("work", 'a'), Candidate("home", 'b') };
+
+        static List<string> Answers(Window card) =>
+            [.. card.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Parent is Avalonia.Controls.Primitives.UniformGrid answers && answers.Classes.Contains("claim-answers"))
+                .Select(button => $"{button.Name} {button.TranslatePoint(default, card)}")];
+
+        static string Gives(Window card) => string.Concat(card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>()
+            .Select(fit => fit.Shown).OfType<TextBlock>().Where(text => text.Name is "ConsequenceText" or "ConsequenceUnnamed")
+            .SelectMany(text => text.TextLayout.TextLines).SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+
+        foreach (var (shortCard, wideCard) in new (Window, Window)[]
+        {
+            (Shown(new ApprovalWindow(new ApprovalViewModel(plain))), Shown(new ApprovalWindow(new ApprovalViewModel(plain with { Identity = wide })))),
+            (Shown(new ItemPickWindow(new ItemPickViewModel(plain with { Candidates = picks }))), Shown(new ItemPickWindow(new ItemPickViewModel(plain with { Identity = wide, Candidates = picks })))),
+        })
+        {
+            Assert.Single(wideCard.FindControl<TextBlock>("ConsequenceText")!.TextLayout.TextLines);
+            Assert.Equal(Answers(shortCard), Answers(wideCard));
+            Assert.EndsWith("can pass it on", Gives(wideCard), StringComparison.Ordinal);
+            shortCard.Close();
+            wideCard.Close();
+        }
+    });
+
+    /// <summary>
+    /// Two items alike in folder, title and username, differing only by site, read apart on the card itself: the site gives way at its
+    /// start, so its end, where they differ, is drawn; pointing at a row shows all of it.
+    /// </summary>
+    [Fact]
+    public Task Pick_rows_alike_but_for_their_site_draw_the_end_of_each_site() => HeadlessSession.On(() =>
+    {
+        ItemCandidate Candidate(string site, char id) => new()
+        {
+            Name = new EntryName("services", "Mail"),
+            Item = new string(id, 32),
+            Title = "Mail",
+            Group = "services",
+            Username = "dan@example.com",
+            Url = site,
+        };
+        var prompt = Secret() with { Candidates = [Candidate("https://mail.example.com/accounts/work", 'a'), Candidate("https://mail.example.com/accounts/home", 'b')] };
+        var window = Shown(new ItemPickWindow(new ItemPickViewModel(prompt)));
+
+        var sites = window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("site"))
+            .Select(block => string.Concat(block.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()))).ToList();
+        var tips = window.GetVisualDescendants().OfType<DockPanel>().Where(row => row.Classes.Contains("claim-option"))
+            .Select(row => Avalonia.Controls.ToolTip.GetTip(row) as string).ToList();
+
+        Assert.Equal(2, sites.Count);
+        Assert.EndsWith("/work", sites[0], StringComparison.Ordinal);
+        Assert.EndsWith("/home", sites[1], StringComparison.Ordinal);
+        Assert.Contains("https://mail.example.com/accounts/work", tips[0], StringComparison.Ordinal);
+
         window.Close();
     });
 
