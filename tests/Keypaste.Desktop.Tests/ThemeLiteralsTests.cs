@@ -49,7 +49,7 @@ public sealed partial class ThemeLiteralsTests
     private static partial Regex SetterLiteral();
 
     // The pattern files whose sizes and spacing are all tokens; a file joins once it holds no literal, and never leaves.
-    private static readonly string[] _tokenizedPatterns = ["Projects.axaml"];
+    private static readonly string[] _tokenizedPatterns = ["Flows.axaml", "Projects.axaml"];
 
     /// <summary>
     /// A pattern file that sizes its parts only through the semantic tokens (ARCHITECTURE, Desktop UI) keeps doing so: a literal colour, size or

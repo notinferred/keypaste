@@ -264,7 +264,7 @@ The desktop app's look is built in layers, each depending only on the ones below
 **Held by tests** (`Level=Rules`):
 
 - `UiLayersTests`: a raw colour appears only in the palette (`Primitives.axaml`, `ServiceIcons.axaml`), and `Tokens.axaml` and `Fluent.axaml` write one only in a shadow; only those two read the palette's keys; a `ControlTheme` lives in `Theme/` or, for a menu item container bound to a view's own choices, in that view; views may hold no more style blocks and control themes than `ui-layers-baseline.txt` allows.
-- `ThemeLiteralsTests`: views may hold no more literal colours, fonts, sizes or spacings than `theme-literals-baseline.txt` allows, and a pattern file whose values are all tokens (`Projects.axaml`) holds none in its setters.
+- `ThemeLiteralsTests`: views may hold no more literal colours, fonts, sizes or spacings than `theme-literals-baseline.txt` allows, and a pattern file whose values are all tokens (`Flows.axaml`, `Projects.axaml`) holds none in its setters.
 - `FolderLayoutTests`: Theme holds only its layer folders; Views/, ViewModels/ and their tests hold the same feature folders, each an agreed feature; each namespace matches its folder; a file in a feature folder holds one type named as the file; and no view or view model joins the files still directly in `Views/` and `ViewModels/` (`flat-files-baseline.txt`).
 - `ComponentTaxonomyTests`: each part of the component sheet names the design taxonomy's values (DX IDs) it draws, or why it has none yet.
 

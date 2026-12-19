@@ -570,6 +570,60 @@
   <Thickness x:Key="KpMenuDetailMargin">9,0,0,0</Thickness>
   <!-- A full-window field's caret, 14 high on its line, as the kit draws it. -->
   <x:Double x:Key="KpCaretHeight">14</x:Double>
+  <!-- The vault screens' column (Theme/Patterns/Flows.axaml; the final kit's .col, .lk, .fld, .wide, .acts2 and .usekey). A heading's line 8 under
+       its title; in the lock's centred head, the title 14 under the tile and the line 4 under the title. -->
+  <Thickness x:Key="KpFlowSubMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpLockTitleMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpLockSubMargin">0,4,0,0</Thickness>
+  <!-- A field's label 4 over its field: 14 under what precedes it, 24 under a heading, 22 opening a section, 6 over a section's table. -->
+  <Thickness x:Key="KpFlowLabelMargin">0,14,0,4</Thickness>
+  <Thickness x:Key="KpFlowLeadLabelMargin">0,24,0,4</Thickness>
+  <Thickness x:Key="KpFlowSectionLabelMargin">0,22,0,4</Thickness>
+  <Thickness x:Key="KpFlowTableLabelMargin">0,22,0,6</Thickness>
+  <!-- A helper line 4 under its field, a quieter one 6 under; a line under a table 10 under it. -->
+  <Thickness x:Key="KpFlowHelpMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpFlowQuietHelpMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpFlowUnderTableMargin">0,10,0,0</Thickness>
+  <!-- A part kept at full strength where a state would fade it, as a busy field keeps its hairline. -->
+  <x:Double x:Key="KpOpacityRest">1</x:Double>
+  <!-- A row that reads as a field: its parts 8 apart, its × icon 4 in from the row's end. -->
+  <x:Double x:Key="KpFlowRowGap">8</x:Double>
+  <Thickness x:Key="KpFlowRowIconEnd">0,0,4,0</Thickness>
+  <!-- Use a key: 10 under the field, the ghost's 8 kept at its end, its chevron 2 nearer its words. -->
+  <Thickness x:Key="KpUseKeyMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpUseKeyPadding">0,0,8,0</Thickness>
+  <Thickness x:Key="KpUseKeyChevronMargin">-2,0,0,0</Thickness>
+  <!-- A boxed table's rows: a row of words 14 in and 10 down; a row of a fixed height 14 in and 12 from its end; its columns 12 apart, an icon 10
+       from its words, a name and its value 8 apart in a 110 name column. -->
+  <Thickness x:Key="KpFlowBoxRowPad">14,10</Thickness>
+  <Thickness x:Key="KpBoxedRowInset">14,0,12,0</Thickness>
+  <x:Double x:Key="KpFlowBoxColumnGap">12</x:Double>
+  <x:Double x:Key="KpFlowMarkGap">10</x:Double>
+  <x:Double x:Key="KpFlowPairGap">8</x:Double>
+  <x:Double x:Key="KpFlowPairNameWidth">110</x:Double>
+  <!-- A wide button 24 under what precedes it, 14 under a table; a centred line 24 under; a section 22 under; a step's foot 28 under, its
+       buttons 8 apart; the waiting requests' heading 28 under Unlock and 6 over their table; the reassurance line 18 under the field; a note's
+       box 14 under; the strength meter 12 under its field. -->
+  <Thickness x:Key="KpFlowWideMargin">0,24,0,0</Thickness>
+  <Thickness x:Key="KpFlowWideUnderTableMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpFlowCentredMargin">0,24,0,0</Thickness>
+  <Thickness x:Key="KpFlowSectionMargin">0,22,0,0</Thickness>
+  <Thickness x:Key="KpFlowFootMargin">0,28,0,0</Thickness>
+  <x:Double x:Key="KpFlowActionsSpacing">8</x:Double>
+  <Thickness x:Key="KpWaitingHeadMargin">0,28,0,6</Thickness>
+  <Thickness x:Key="KpReassureMargin">0,18,0,0</Thickness>
+  <Thickness x:Key="KpFlowNoteBoxMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpMeterMargin">0,12,0,0</Thickness>
+  <!-- A statement's icon 9 from its words. -->
+  <x:Double x:Key="KpStatementIconGap">9</x:Double>
+  <!-- A foot link's words at the foot of its 20 px target. -->
+  <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
+  <!-- The ways to unlock, 14 apart in a line and 4 between lines. -->
+  <x:Double x:Key="KpFactorsItemSpacing">14</x:Double>
+  <x:Double x:Key="KpFactorsLineSpacing">4</x:Double>
+  <!-- The tour's page dots, 6 round. -->
+  <x:Double x:Key="KpTourDotSize">6</x:Double>
+  <CornerRadius x:Key="KpTourDotRadius">4</CornerRadius>
 
   <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
   <SolidColorBrush x:Key="KpMonogram1" Color="{StaticResource KpBlue53}" />
