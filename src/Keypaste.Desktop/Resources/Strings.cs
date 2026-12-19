@@ -983,7 +983,6 @@ public static class Strings
     public static string Revision => Manager.GetString("Revision", CultureInfo.CurrentUICulture)!;
     public static string RevokeEllipsis => Manager.GetString("RevokeEllipsis", CultureInfo.CurrentUICulture)!;
     public static string RevokeLink => Manager.GetString("RevokeLink", CultureInfo.CurrentUICulture)!;
-    public static string RevokeTheLinkItStopsWorking => Manager.GetString("RevokeTheLinkItStopsWorking", CultureInfo.CurrentUICulture)!;
     public static string RevokeValue => Manager.GetString("RevokeValue", CultureInfo.CurrentUICulture)!;
     public static string Rotate => Manager.GetString("Rotate", CultureInfo.CurrentUICulture)!;
     public static string RotateSealKey => Manager.GetString("RotateSealKey", CultureInfo.CurrentUICulture)!;

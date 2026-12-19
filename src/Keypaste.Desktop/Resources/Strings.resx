@@ -318,7 +318,6 @@
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
-  <data name="RevokeTheLinkItStopsWorking" xml:space="preserve"><value>Revoke the link: it stops working for good.</value></data>
   <data name="ShareLink" xml:space="preserve"><value>Share link</value></data>
   <data name="OpensOnceExpiresInValue" xml:space="preserve"><value>Opens once. Expires in {0}.</value></data>
   <data name="OpensValueTimesExpiresInValue" xml:space="preserve"><value>Opens {0} times. Expires in {1}.</value></data>

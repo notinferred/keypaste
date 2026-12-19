@@ -195,15 +195,10 @@
           </StackPanel>
         </Grid>
 
-        <!-- Once made: Revoke takes the link back, Done keeps it working. -->
+        <!-- Once made (201): Done; Security › Shared links revokes a link (202). -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMade}">
           <TextBlock Text="{x:Static res:Strings.SendTheTwoSeparately}" IsVisible="{Binding HasMadePassphrase}" />
           <StackPanel Grid.Column="1">
-            <Button x:Name="RevokeSharedLink"
-                    Classes.busy="{Binding RevokeLinkCommand.IsRunning}"
-                    Content="{x:Static res:Strings.RevokeLink}"
-                    ToolTip.Tip="{x:Static res:Strings.RevokeTheLinkItStopsWorking}"
-                    Command="{Binding RevokeLinkCommand}" />
             <Button x:Name="DoneShare"
                     Classes="primary"
                     Content="{x:Static res:Strings.Done}"

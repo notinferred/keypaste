@@ -170,7 +170,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     });
 
     [Fact]
-    public Task Revoke_in_the_sheet_takes_the_new_link_back() => HeadlessSession.On(async () =>
+    public Task The_made_link_is_revoked_from_Shared_links_not_the_sheet() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
@@ -180,11 +180,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
 
-        Press(window, Visible<Button>(window, "RevokeSharedLink"));
-        await Until(() => !shell.HasShare);
-
-        Assert.False(_server.Shares.ContainsKey(address.Id));
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Revoked. The link no longer opens.");
+        // 201 draws the made link with its copies and no Revoke; Security › Shared links revokes it (202).
+        Assert.False(Shows(window, "RevokeSharedLink"));
+        Assert.True(Shows(window, "DoneShare"));
+        Assert.True(_server.Shares.ContainsKey(address.Id));
         window.Close();
     });
 
