@@ -21,9 +21,6 @@ internal sealed partial class ShellViewModel
     private bool _rebuildingSidebar;
     private string _lockStates = string.Empty;
     private (VaultSection Vault, string Path)? _creating;
-
-    // Whether the open project was chosen by its own row, which the sidebar then marks; Projects chosen marks its label, whichever project opens first.
-    private bool _projectFromSidebar;
     private string? _folder;
     private SmartGroup? _smartGroup;
 
@@ -187,8 +184,7 @@ internal sealed partial class ShellViewModel
             switch (_current.Kind)
             {
                 case DestinationKind.EnvSets:
-                    return (_projectFromSidebar ? SidebarRows.OfType<ProjectRow>().FirstOrDefault(row => string.Equals(row.Name, _openProject, StringComparison.Ordinal)) : null)
-                        ?? (object?)SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace);
+                    return SidebarRows.OfType<ProjectRow>().FirstOrDefault(row => string.Equals(row.Name, _openProject, StringComparison.Ordinal));
                 case DestinationKind.Trash:
                     return PlaceRowOf(_itemsVault, ItemPlace.Trash);
             }
@@ -230,7 +226,6 @@ internal sealed partial class ShellViewModel
                     ShowPlace(_itemsVault, top.Place, top, allAccounts: true);
                     break;
                 case SectionRow { IsPlace: true }:
-                    _projectFromSidebar = false;
                     ShowVaultScreen(_itemsVault, DestinationKind.EnvSets);
                     break;
                 case PlaceRow { Place: ItemPlace.Trash, Vault: { } vault }:
@@ -240,7 +235,6 @@ internal sealed partial class ShellViewModel
                     ShowPlace(vault, place.Place, place);
                     break;
                 case ProjectRow project:
-                    _projectFromSidebar = true;
                     OpenProject(project.Name);
                     break;
                 case FolderRow folder:
@@ -256,12 +250,13 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The rail's row for <see cref="SelectedSidebarRow"/>: a project's or folder's group, whose label stands for it on the rail.</summary>
+    /// <summary>The rail's row for <see cref="SelectedSidebarRow"/>: a project's or folder's group, whose label stands for it on the rail, and Projects with none open.</summary>
     internal object? SelectedRailRow
     {
         get => SelectedSidebarRow switch
         {
             ProjectRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            null when _current.Kind == DestinationKind.EnvSets && ShowsItemsPlace => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
             FolderRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
             var row => row,
         };

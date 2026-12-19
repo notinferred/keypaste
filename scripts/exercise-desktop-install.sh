@@ -367,13 +367,13 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # Projects opens the vault's first project, its only one here, whose row then holds the sidebar's selection.
+  # The project opens from its own row under the sidebar's Projects label, and that row holds the sidebar's selection.
   # Its variables' last row takes a Name and a masked Value, each typed into its own field; a new name on the stage's
   # home item saves at once.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
-  act open-project go PlaceEnvironments \
+  act open-project go "Project:$PROJECT" \
     && act begin-variable drive focus id:NewVariableName \
     && act variable-name drive type "$VARIABLE" \
     && act value-focus drive focus id:NewVariableValue \

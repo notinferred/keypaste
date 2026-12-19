@@ -190,13 +190,13 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
     internal IShellMenus? Commands { get; init; }
 
-    /// <summary>Folders' label names the folders under it and cannot be chosen; Projects' opens the Projects place.</summary>
+    /// <summary>Projects' and Folders' labels name the rows under them and cannot be chosen, as the kit draws both (A70).</summary>
     private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        var heading = e.Container.DataContext is SectionRow { IsPlace: false };
+        var heading = e.Container.DataContext is SectionRow;
         e.Container.Focusable = !heading;
         e.Container.Classes.Set("heading", heading);
-        e.Container.Classes.Set("section", e.Container.DataContext is SectionRow);
+        e.Container.Classes.Set("section", heading);
     }
 
     /// <summary>The rail draws a place's icon only: the projects and folders under their labels give way to the labels, and each label starts a group.</summary>
@@ -210,7 +210,7 @@ internal sealed partial class ShellView : UserControl
     /// <summary>A label cannot be chosen, so a press on it selects nothing.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow { IsPlace: false } })
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow })
         {
             e.Handled = true;
         }
