@@ -6,7 +6,7 @@
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
-             x:Class="Keypaste.Desktop.Views.ShareDialogView"
+             x:Class="Keypaste.Desktop.Views.Sheets.ShareDialogView"
              x:DataType="securityvm:SharingViewModel">
 
   <UserControl.Styles>

@@ -2,9 +2,9 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 /// <summary>A share link opened in keypaste, over the screen it arrived on.</summary>
 internal sealed partial class ReceiveShareView : UserControl

@@ -5,9 +5,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 internal sealed partial class ExportImportView : UserControl
 {

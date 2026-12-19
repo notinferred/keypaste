@@ -4,9 +4,10 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Sheets;
 
 /// <summary>
 /// Importing a KeePass file that also needs a YubiKey: the dialog asks the key as the unlock screen does, once,

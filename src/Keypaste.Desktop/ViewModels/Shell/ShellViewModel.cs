@@ -1,3 +1,4 @@
+using Keypaste.Desktop.ViewModels.Sheets;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Clients;

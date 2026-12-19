@@ -1,12 +1,13 @@
-<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
              xmlns:settings="using:Keypaste.Desktop.Views.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
-             x:Class="Keypaste.Desktop.Views.ReceiveShareView"
-             x:DataType="vm:ReceiveShareViewModel">
+             x:Class="Keypaste.Desktop.Views.Sheets.ReceiveShareView"
+             x:DataType="sheetsvm:ReceiveShareViewModel">
 
   <!-- A share link opened in keypaste: how often it opens, before a view is spent; then its fields, each copied by a press,
        and the two ways to keep them. Closing drops them, and asks first while the link would not open again. -->
@@ -141,7 +142,7 @@
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ReceivedFieldRow">
+                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
                     <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
                     <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
@@ -184,7 +185,7 @@
               <ComboBox x:Name="ReceiveField" AutomationProperties.Name="{x:Static res:Strings.FieldToAdd}" HorizontalAlignment="Stretch"
                         ItemsSource="{Binding Fields}" SelectedItem="{Binding TargetField}">
                 <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ReceivedFieldRow">
+                  <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
                     <TextBlock Text="{Binding Label}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>

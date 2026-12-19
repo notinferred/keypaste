@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Settings;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 /// <summary>Share…, from an item's ⋯ menu: the form that makes one link, then that link until Done, over the screen it was opened from.</summary>
 internal sealed partial class ShareDialogView : UserControl

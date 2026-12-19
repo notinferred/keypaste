@@ -113,7 +113,7 @@ internal static partial class ScreenDrawing
         if (last == Strings.SendAgain)
         {
             // The address the link went to, as the sheet's words name it.
-            var address = sample.Text.FirstOrDefault(run => Regex.IsMatch(run, @"^[^@\s]+@[^@\s]+\.[a-z]+$")) ?? throw new UnseededException("its sheet names no address the link went to");
+            var address = sample.Text.LastOrDefault(run => Regex.IsMatch(run, @"^[^@\s]+@[^@\s]+\.[a-z]+$")) ?? throw new UnseededException("its sheet names no address the link went to");
             share.SignIn!.Email = address;
             Wait(share.SignIn.SendCommand.PressAsync());
             return;
@@ -153,7 +153,7 @@ internal static partial class ScreenDrawing
     private static void ShowReceived(ShellViewModel shell, DrawnSample sample, FakeShareServer shares)
     {
         var sheet = sample.Sheet!;
-        var sender = sample.Text.Select(run => Regex.Match(run, @"[^@\s]+@[^@\s.]+\.[a-z]+")).FirstOrDefault(found => found.Success)?.Value
+        var sender = sample.Text.Select(run => Regex.Match(run, @"^From ([^@\s]+@[^@\s.]+\.[a-z]+)")).FirstOrDefault(found => found.Success)?.Groups[1].Value
             ?? throw new UnseededException("its sheet names no sender");
         var (title, fields) = SharedItem(sample);
 
@@ -221,7 +221,8 @@ internal static partial class ScreenDrawing
     {
         var sheet = sample.Sheet!;
         var file = sample.Text.FirstOrDefault(run => run.EndsWith(".kdbx", StringComparison.Ordinal)) ?? throw new UnseededException("its sheet names no KeePass file");
-        var path = Path.Combine(home, file);
+        // Apart from the vault's own file, which a file of the same name beside it would be on a disk that ignores case.
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(home, "import")).FullName, file);
         var last = sheet.Actions is [.., var final] ? final : string.Empty;
 
         if (last == Strings.ChooseAnotherFile)
@@ -347,7 +348,6 @@ internal static partial class ScreenDrawing
             ?? throw new UnseededException("its sheet names no export file");
         var imported = sample.Text.Select(run => Regex.Match(run, @"^Imported (\d+) items? into")).FirstOrDefault(found => found.Success) is { } done ? Number(done.Groups[1].Value) : 1;
         var left = sample.Text.Select(run => Regex.Match(run, @"\((\d+)\)$")).FirstOrDefault(found => found.Success) is { } notImported ? Number(notImported.Groups[1].Value) : 0;
-        var into = sample.Text.SkipWhile(run => !run.StartsWith("Imported ", StringComparison.Ordinal) || !run.EndsWith(" into", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
 
         var items = Enumerable.Range(1, imported).Select(at => $$"""{ "id": "item-{{at}}", "type": 1, "name": "login {{at}}", "login": { "username": "demo", "password": "demo-bw-{{at}}" } }""")
             .Concat(Enumerable.Range(1, left).Select(at => $$"""{ "id": "other-{{at}}", "type": 9, "name": "other {{at}}" }"""));
@@ -357,11 +357,6 @@ internal static partial class ScreenDrawing
         shell.OpenImport(path);
         var export = shell.ExportImport ?? throw new UnseededException($"{file} opened no export's import");
         Wait(export.ReadAsync());
-
-        if (into is { Length: > 0 })
-        {
-            export.Into = into;
-        }
 
         export.ConfirmCommand.Press();
         Assert.True(export.IsImported, export.Message);

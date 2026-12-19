@@ -1,10 +1,11 @@
-<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             x:Class="Keypaste.Desktop.Views.ExportImportView"
-             x:DataType="vm:ExportImportViewModel">
+             x:Class="Keypaste.Desktop.Views.Sheets.ExportImportView"
+             x:DataType="sheetsvm:ExportImportViewModel">
 
   <!-- The export import dialog, drawn over the shell on the modal backdrop as the KeePass database's is: the file,
        where each item lands and what does not, the choice for names the vault already has, and after the import what
@@ -114,7 +115,7 @@
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ExportPreviewRow">
+                    <DataTemplate x:DataType="sheetsvm:ExportPreviewRow">
                       <Border Classes="map-row">
                         <Grid ColumnDefinitions="*,20,*" RowDefinitions="Auto,Auto">
                           <TextBlock Grid.Column="0"
@@ -189,7 +190,7 @@
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ExportLossRow">
+                  <DataTemplate x:DataType="sheetsvm:ExportLossRow">
                     <Border Classes="map-row">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="mono secondary size-12"

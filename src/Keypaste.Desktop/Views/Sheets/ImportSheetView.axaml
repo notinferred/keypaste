@@ -1,10 +1,11 @@
-<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             x:Class="Keypaste.Desktop.Views.ImportSheetView"
-             x:DataType="vm:ImportSheetViewModel">
+             x:Class="Keypaste.Desktop.Views.Sheets.ImportSheetView"
+             x:DataType="sheetsvm:ImportSheetViewModel">
 
   <UserControl.Styles>
     <!-- DESIGN 204's option rows: a radio, the kind in words, its files' extensions in mono at the right; the chosen row on sel. -->

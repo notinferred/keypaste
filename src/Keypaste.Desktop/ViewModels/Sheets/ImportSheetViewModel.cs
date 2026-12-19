@@ -1,7 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The import sheet (DESIGN 204): what kind of file comes in and which file, before the KeePass dialog or the export's review opens.

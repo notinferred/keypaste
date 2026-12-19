@@ -1,10 +1,11 @@
-<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             x:Class="Keypaste.Desktop.Views.ExportSheetView"
-             x:DataType="vm:ExportSheetViewModel">
+             x:Class="Keypaste.Desktop.Views.Sheets.ExportSheetView"
+             x:DataType="sheetsvm:ExportSheetViewModel">
 
   <!-- DESIGN 206: the vault and its count, the KeePass file it is exported as, then Cancel and Export…, which opens the save dialog. -->
   <ctl:SheetBox Name="ExportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
