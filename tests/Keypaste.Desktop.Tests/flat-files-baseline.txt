@@ -35,7 +35,6 @@ ViewModels/UnlockViewModel.Column.cs
 ViewModels/UnlockViewModel.cs
 ViewModels/VaultChoice.cs
 ViewModels/VaultHue.cs
-ViewModels/VaultPlace.cs
 ViewModels/WindowThread.cs
 Views/AboutWindow.axaml
 Views/AboutWindow.axaml.cs

@@ -71,10 +71,10 @@ public sealed class WaitingListTests
         {
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
-            Assert.Equal(("claude-code", "a value", "0:45"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
+            Assert.Equal(("claude-code", "a value", "45 s"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
 
             clock.Advance(TimeSpan.FromSeconds(5));
-            await Until(() => screen.Waiting[0].TimeLeft == "0:40");
+            await Until(() => screen.Waiting[0].TimeLeft == "40 s");
 
             waiting.Unlocked(vault);
             await Until(() => screen.Waiting.Count == 0);

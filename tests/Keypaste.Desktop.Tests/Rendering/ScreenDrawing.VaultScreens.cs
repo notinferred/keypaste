@@ -195,9 +195,13 @@ internal static partial class ScreenDrawing
             var clock = VaultScreenClock();
             var waiting = new WaitingToUnlock(clock);
             var vault = VaultIdentity.Of(files.Home, files.Personal);
+            // Asked 33, 14 and 7 seconds ago, so 12, 31 and 38 seconds are left, the drawing's times in the order they were asked.
             waiting.TryAdd(UnlockWaitKind.Agent, "Claude Code", vault, "DATABASE_URL", out _);
+            clock.Advance(TimeSpan.FromSeconds(19));
             waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", vault, "fill github.com", out _);
+            clock.Advance(TimeSpan.FromSeconds(7));
             waiting.TryAdd(UnlockWaitKind.Terminal, "Terminal", vault, "run in keypaste-services", out _);
+            clock.Advance(TimeSpan.FromSeconds(7));
             unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
             unlock.Sleep();
             Save(window, output, "113-lock-waiting");
@@ -275,7 +279,7 @@ internal static partial class ScreenDrawing
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
         {
             var window = ShowInFront(new UnlockView { DataContext = unlock });
-            TypeInto(unlock, 11);
+            TypeInto(unlock, 12);
             var unlocking = unlock.UnlockAsync();
             Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
             Save(window, output, "112-lock-keys");
@@ -297,7 +301,8 @@ internal static partial class ScreenDrawing
 
         using (var dragged = WindowDrag.Files(files.Work))
         {
-            WindowDrag.Over(window, WindowDrag.Centre(window, view), dragged);
+            // Where the drawing's pointer stands: its caption starts 12 right of and under it, at 700, 600.
+            WindowDrag.Over(window, new Avalonia.Point(688, 588), dragged);
             Save(window, output, "A01-unlock-password--file-dragged");
         }
 

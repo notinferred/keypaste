@@ -40,6 +40,9 @@ internal sealed partial class UnlockViewModel
     internal IReadOnlyList<RecentVaultItem> OtherVaults =>
         [.. Recent.Where(row => _selectedPath is null || !string.Equals(row.Path, _selectedPath, PathIdentity.Comparison))];
 
+    /// <summary>What the unlock card's field says while empty: under Touch ID or Windows Hello it is the other way in.</summary>
+    internal string CardPlaceholder => OffersQuickUnlock ? Strings.OrTypeTheVaultPassword : Strings.TypeTheVaultPassword;
+
     /// <summary>The Touch ID or Windows Hello button's words.</summary>
     internal string QuickUnlockButtonLabel => QuickUnlockName == MachineQuickUnlock.TouchIdName ? Strings.UseTouchId : Strings.UseWindowsHello;
 

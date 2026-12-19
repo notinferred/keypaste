@@ -25,8 +25,16 @@ internal sealed partial class NavItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasBadge), nameof(RailName))]
     internal partial string Count { get; set; } = string.Empty;
 
-    /// <summary>Whether the row draws a status dot: Agents does, for whether agents can reach this vault.</summary>
+    /// <summary>Whether the row has a status dot: Agents does, for whether agents can reach this vault.</summary>
     internal bool HasDot { get; init; }
+
+    /// <summary>Whether its dot is held back: while the vault in view is locked, its lock screen says what agents get (app additions A05).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsDot), nameof(DotWords), nameof(RailName), nameof(RailTip))]
+    internal partial bool DotHidden { get; set; }
+
+    /// <summary>Whether the row draws its status dot now.</summary>
+    internal bool ShowsDot => HasDot && !DotHidden;
 
     /// <summary>Whether the mark is a green dot: this app is answering agents for the vault.</summary>
     [ObservableProperty]
@@ -50,7 +58,7 @@ internal sealed partial class NavItem : ObservableObject
     internal bool HasBadge => Count.Length > 0;
 
     /// <summary>The dot's state in words, which the accessible name and the tooltip both say.</summary>
-    internal string DotWords => !HasDot ? string.Empty : DotDanger ? "Refusing agents" : DotLive ? "Answering agents" : "Not answering agents";
+    internal string DotWords => !ShowsDot ? string.Empty : DotDanger ? "Refusing agents" : DotLive ? "Answering agents" : "Not answering agents";
 
     /// <summary>What the row adds to its state, as its tooltip and automation help text, or null.</summary>
     [ObservableProperty]

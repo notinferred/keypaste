@@ -74,6 +74,8 @@ internal static class ShownText
             var size = visual switch
             {
                 RevealedValue value => value.FontSize,
+                MaskedInput { MaskedLength: 0, Editor.PlaceholderFontSize: var placeholder } when !double.IsNaN(placeholder) => placeholder,
+                SecretEditor { Sink: null or { Length: 0 }, PlaceholderFontSize: var placeholder } when !double.IsNaN(placeholder) => placeholder,
                 SecretEditor editor => editor.FontSize,
                 _ => visual.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty),
             };

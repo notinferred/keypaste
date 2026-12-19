@@ -35,6 +35,15 @@ internal sealed class DropCue : TemplatedControl
     internal static readonly StyledProperty<double> CaptionLiftProperty =
         AvaloniaProperty.Register<DropCue, double>(nameof(CaptionLift));
 
+    internal static readonly StyledProperty<Thickness> PointerMarginProperty =
+        AvaloniaProperty.Register<DropCue, Thickness>(nameof(PointerMargin));
+
+    internal static readonly StyledProperty<double> PointerOffsetProperty =
+        AvaloniaProperty.Register<DropCue, double>(nameof(PointerOffset));
+
+    internal static readonly StyledProperty<string?> CaptionWordsProperty =
+        AvaloniaProperty.Register<DropCue, string?>(nameof(CaptionWords));
+
     public DropCue()
     {
         IsHitTestVisible = false;
@@ -95,8 +104,32 @@ internal sealed class DropCue : TemplatedControl
         set => SetValue(CaptionLiftProperty, value);
     }
 
-    /// <summary>Frames <paramref name="target"/> and says what dropping on it does.</summary>
-    internal void Show(Control target, string caption, string icon = "file")
+    /// <summary>Where the pointer stands in the cue, which a whole window's cue writes its caption by (A01).</summary>
+    internal Thickness PointerMargin
+    {
+        get => GetValue(PointerMarginProperty);
+        private set => SetValue(PointerMarginProperty, value);
+    }
+
+    /// <summary>How far right of and under the pointer a caption by it stands; the theme's.</summary>
+    internal double PointerOffset
+    {
+        get => GetValue(PointerOffsetProperty);
+        set => SetValue(PointerOffsetProperty, value);
+    }
+
+    /// <summary>The caption's machine words, such as the file's name, set in the monospace; null for none.</summary>
+    internal string? CaptionWords
+    {
+        get => GetValue(CaptionWordsProperty);
+        private set => SetValue(CaptionWordsProperty, value);
+    }
+
+    /// <summary>
+    /// Frames <paramref name="target"/> and says what dropping on it does; with <paramref name="pointer"/>, where the pointer stands on the target,
+    /// a whole window's cue says it there.
+    /// </summary>
+    internal void Show(Control target, string caption, string icon = "file", Point? pointer = null, string? words = null)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -113,7 +146,10 @@ internal sealed class DropCue : TemplatedControl
         var shift = Math.Clamp(shown.Center.X - (room / 2), -Math.Max(0, (room - CaptionRoom) / 2), Math.Max(0, (room - CaptionRoom) / 2));
         var under = over.Bounds.Height - shown.Bottom + CaptionLift;
         CaptionMargin = new Thickness(Math.Max(0, 2 * shift), 0, Math.Max(0, -2 * shift), under);
+        var by = pointer is { } point ? target.TranslatePoint(point, over) ?? point : shown.Center;
+        PointerMargin = new Thickness(Math.Clamp(by.X + PointerOffset, 0, Math.Max(0, over.Bounds.Width - CaptionRoom)), Math.Clamp(by.Y + PointerOffset, 0, over.Bounds.Height), 0, 0);
         Caption = caption;
+        CaptionWords = words;
         Icon = icon;
         IsVisible = true;
     }

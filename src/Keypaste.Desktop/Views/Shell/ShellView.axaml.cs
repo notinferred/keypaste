@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -270,10 +269,9 @@ internal sealed partial class ShellView : UserControl
 
         foreach (var vault in shell.VaultMenuRows)
         {
-            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16, MinWidth = 220 };
-            header.Children.Add(new TextBlock { Text = vault.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-            var state = new TextBlock { Text = vault.State, VerticalAlignment = VerticalAlignment.Center };
-            state.Classes.Add("dim");
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Classes = { "vault-choice-row" } };
+            header.Children.Add(new TextBlock { Text = vault.Title, TextTrimming = TextTrimming.CharacterEllipsis });
+            var state = new TextBlock { Text = vault.State, Classes = { "state" } };
             Grid.SetColumn(state, 1);
             header.Children.Add(state);
             var item = new MenuItem
@@ -281,6 +279,8 @@ internal sealed partial class ShellView : UserControl
                 Name = "VaultChoice",
                 Header = header,
                 Icon = vault.IsInView ? new KpIcon { Icon = "check", Size = 14 } : null,
+                IsChecked = vault.IsInView,
+                Classes = { "vault-choice" },
                 Command = shell.ShowVaultFromMenuCommand,
                 CommandParameter = vault,
                 DataContext = vault,

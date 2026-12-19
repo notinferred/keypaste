@@ -56,8 +56,8 @@ internal sealed class KeePassXcDatabaseItem(string path)
 
     internal string Location { get; } = DisplayTextSanitizer.Escaped(path);
 
-    /// <summary>The file's name and its folder, under the title.</summary>
-    internal string Place { get; } = VaultPlace.Of(path);
+    /// <summary>The folder it is in, the home folder written as ~, under its name.</summary>
+    internal string Folder { get; } = System.IO.Path.GetDirectoryName(path) is { } folder ? DisplayTextSanitizer.Sanitize(UnlockViewModel.HomeShort(folder)).Text : string.Empty;
 
     /// <summary>What picks the database's tile's hue: its name, as the vault's once it is listed here.</summary>
     internal Guid Hue { get; } = VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(path));
@@ -209,7 +209,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private static readonly string[] _columnShows =
     [
         nameof(ShowsUnlockButton), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
-        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile),
+        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile), nameof(CardPlaceholder),
     ];
 
     // What decides where Return goes, so both answers are raised whenever one of these changes.
@@ -854,7 +854,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     // The confirmation is not required to be non-empty here: an empty one that does not match is
     // VaultCreation's refusal to make, not a reason to grey out the button and explain nothing.
-    private bool CanCreate => !Busy && IsCreating && NewVaultPath is not null && _new.Length > 0;
+    // Create vault waits for both passwords, as A03 draws it: with one typed there is nothing yet to compare.
+    private bool CanCreate => !Busy && IsCreating && NewVaultPath is not null && _new.Length > 0 && _confirm.Length > 0;
 
     /// <summary>Where the master password is typed, behind its field's caret.</summary>
     internal FormSecret MasterInput => _masterInput ??= new(() => _master, EditMaster, PasteIntoAsync, () => MasterRevealed);
@@ -1018,7 +1019,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     }
 
     /// <summary>What the drop's caption says.</summary>
-    internal static string DropCaption(string path) => $"Open {Shown(System.IO.Path.GetFileName(path))}";
+    internal static string DropCaption(string path) => $"Open {DropName(path)}";
+
+    /// <summary>The file's name as the drop's caption shows it, set in the monospace there.</summary>
+    internal static string DropName(string path) => Shown(System.IO.Path.GetFileName(path));
 
     /// <summary>Selects a file the person dropped here; a password typed for another vault is not carried over to it.</summary>
     /// <returns><see langword="true"/> when it is a vault and is now selected.</returns>
