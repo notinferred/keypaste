@@ -432,11 +432,10 @@
           </Grid>
         </Border>
       </StackPanel>
+    </Grid>
 
-    <!-- Every notice in one place, centred at the foot of the window's body over the content, so none pushes what is under it down (F.130)
-         and none covers the strips under it: the vault's own, then the screen's, with the toasts just above them. -->
+    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130): the vault's own, then the screen's, with the toasts just above them. -->
     <StackPanel Name="Notices"
-                Grid.Row="1"
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
@@ -851,7 +850,6 @@
       </ItemsControl>
 
     </StackPanel>
-    </Grid>
 
     <!-- Help › Uninstall keypaste…, as a dialog on the modal backdrop over the window. -->
     <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">

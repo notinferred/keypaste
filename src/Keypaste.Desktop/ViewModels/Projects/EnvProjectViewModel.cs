@@ -1180,6 +1180,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The question Delete… asks, naming the environment.</summary>
     internal string DeleteQuestion => UseText.DeleteEnvironment(DisplayName);
 
+    /// <summary>Delete's button, naming the project it deletes.</summary>
+    internal string DeleteAction => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.DeleteValue, DisplayName);
+
     /// <summary>Exactly what deleting does: the items that go to Trash and the ones that stay, untagged.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> DeleteLines { get; private set; } = [];

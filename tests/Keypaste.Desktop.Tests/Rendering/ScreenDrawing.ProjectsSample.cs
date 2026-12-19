@@ -24,6 +24,10 @@ internal static partial class ScreenDrawing
     // an action brings up.
     private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
     {
+        ["421-stage-unset-missing"] = "its values are links to other items' fields, one to a deleted item with Link and Restore, which the seeder doesn't write and the stage's page doesn't offer",
+        ["422b-remove-stage"] = "Remove stage… and its ask are none the stage's ⋯ menu offers",
+        ["422c-rename-project"] = "the project's name is being renamed in place in the sidebar, which the sidebar doesn't offer; Rename project… asks in the stage's page",
+        ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
         ["A71-add-paste-variables--add-row"] = "the variable being added isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--add-value"] = "the value being typed isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--paste-preview"] = "the paste's review comes from a paste, which the sample doesn't record",
@@ -73,8 +77,8 @@ internal static partial class ScreenDrawing
             return beyond;
         }
 
-        // Copy as .env's ask is the one sheet the stage's own button opens.
-        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal))
+        // Copy as .env's ask, which the stage's own button opens, and Delete project's, which its ⋯ menu does, are the sheets the seeder opens.
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample))
         {
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
@@ -86,6 +90,11 @@ internal static partial class ScreenDrawing
 
         return StagesOf(sample).Contains(sample.Item.Title) ? null : $"its open item, {sample.Item.Title}, isn't one of the project's stages";
     }
+
+    /// <summary>Whether the sheet a project's sample draws is Delete project's ask, by its title naming the chosen project.</summary>
+    private static bool IsDeleteProject(DrawnSample sample) =>
+        sample.Sheet?.Title is { } title && sample.Sidebar?.FirstOrDefault(place => place.Selected) is { } project
+        && title == Keypaste.Desktop.Resources.UseText.DeleteEnvironment(project.Place);
 
     /// <summary>The stages the list names: the rows before Add a stage.</summary>
     private static IReadOnlyList<string> StagesOf(DrawnSample sample) =>
@@ -222,6 +231,13 @@ internal static partial class ScreenDrawing
             if (sample.Sheet is { Title: { } asked } && asked.StartsWith("Copy ", StringComparison.Ordinal))
             {
                 opened.Copy.CopyDotEnvCommand.Execute(null);
+                WindowInput.Drain();
+            }
+
+            // Delete project…, whose ask the drawing shows over the window.
+            if (IsDeleteProject(sample))
+            {
+                opened.BeginDeleteCommand.Execute(null);
                 WindowInput.Drain();
             }
 

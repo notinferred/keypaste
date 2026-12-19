@@ -918,7 +918,7 @@
   <data name="OneStage" xml:space="preserve"><value>1 stage</value></data>
   <data name="StagesValue" xml:space="preserve"><value>{0} stages</value></data>
   <data name="ImportedKeepingFileValue" xml:space="preserve"><value>Imported {0}. The file is as it was.</value></data>
-  <data name="DeleteProjectValue" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="DeleteProjectValue" xml:space="preserve"><value>Delete the project {0}?</value></data>
   <data name="DeletedProjectValue" xml:space="preserve"><value>Deleted {0}.</value></data>
   <data name="RenamedProjectValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
   <data name="UpdateOneReferenceValue" xml:space="preserve"><value>Update the reference in {0}</value></data>
@@ -1510,4 +1510,5 @@
   <data name="ExportHoldsYourPasswords" xml:space="preserve"><value>It holds your passwords unencrypted. Empty the trash too.</value></data>
   <data name="ExportBackupsMayHoldACopy" xml:space="preserve"><value>Backups and snapshots may still hold a copy.</value></data>
   <data name="ValueMovedToTrash" xml:space="preserve"><value>{0} moved to Trash</value></data>
+  <data name="EscCancels" xml:space="preserve"><value>Esc cancels</value></data>
 </root>
