@@ -1,4 +1,3 @@
-using Keypaste.Desktop.ViewModels.Sheets;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
@@ -24,6 +23,7 @@ using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
