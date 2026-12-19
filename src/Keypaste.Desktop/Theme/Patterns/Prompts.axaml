@@ -434,14 +434,7 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
-  <!-- The question: a heading, wrapping, whose field or item name is in the mono a step down. -->
-  <Style Selector="TextBlock.claim-title">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-0.16" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
+  <!-- A field, item or folder name in a card's line, in the mono. -->
   <Style Selector="Run.claim-name">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -767,27 +760,13 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
-  <!-- The footer's buttons: 28 tall, each with the key that answers it after its label, quieter than the label, where a key does. -->
+  <!-- A card's answers: 32 tall, 12 in. -->
   <Style Selector="Button.claim">
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.claim.keyed">
-    <Setter Property="ContentTemplate">
-      <DataTemplate x:DataType="x:String">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-          <TextBlock Classes="claim-key size-11" Text="{ReflectionBinding $parent[Button].Tag}" VerticalAlignment="Center" />
-        </StackPanel>
-      </DataTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button.claim TextBlock.claim-key">
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
        more, as a picker's does for a pick, is greyed as any disabled button is. -->
@@ -803,10 +782,6 @@
   <Style Selector="Border.claim.arming Button.claim.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector="Border.claim.arming Button.claim.primary:disabled TextBlock.claim-key">
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-    <Setter Property="Opacity" Value="0.75" />
   </Style>
 
   <!-- After this sheet's own rules, so a size named on an element holds over them here as it does elsewhere. -->
