@@ -219,9 +219,13 @@ internal static partial class ScreenDrawing
             var clock = VaultScreenClock();
             var waiting = new WaitingToUnlock(clock);
             var vault = VaultIdentity.Of(files.Home, files.Personal);
+            // Oldest first, as the list shows them: asked 33, 14 and 7 seconds ago, so 12, 31 and 38 seconds are left, as 113 draws.
             waiting.TryAdd(UnlockWaitKind.Agent, "Claude Code", vault, "DATABASE_URL", out _);
+            clock.Advance(TimeSpan.FromSeconds(19));
             waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", vault, "fill github.com", out _);
+            clock.Advance(TimeSpan.FromSeconds(7));
             waiting.TryAdd(UnlockWaitKind.Terminal, "Terminal", vault, "run in keypaste-services", out _);
+            clock.Advance(TimeSpan.FromSeconds(7));
             unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
             unlock.Sleep();
             SaveState(window, output, "113-lock-waiting");
