@@ -278,6 +278,7 @@ The baselines only shrink: a test fails when a view holds less than its line all
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
 - A list's rows: an item container theme in `Theme/Controls/Lists.axaml`, set by the list's class, its content's parts as classes in `Theme/Patterns/`.
+- A sheet over a place: a `ctl:WindowSheet` holding a `ctl:SheetBox.sheet`, so it shows over the whole window, in the panel the shell marks `WindowSheet.HostsSheets`, whatever part of the window the view fills; a binding inside it reaches the view by name (`#Name`).
 - In a view: use the part and bind it; set no colour, font, size or spacing.
 - Then draw it on the component sheet (`tests/…/Rendering/ComponentSheet.cs`) under the ID its drawing has, with its DX IDs.
 
