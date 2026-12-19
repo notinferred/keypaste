@@ -348,7 +348,7 @@ public sealed class CardFrameTests
     /// <summary>
     /// The longest name an agent's card gives it, 16 of the widest letters, moves nothing: on a secret's card and a pick's, what an allow
     /// gives keeps one line, saying "can pass it on" whole and leaving out a name that doesn't fit, so the answers stand where they do
-    /// beside a short name (THREATS T-2).
+    /// beside a short name (THREATS T-2). What is checked is what the card draws: one line, whole, inside the card and cut by nothing.
     /// </summary>
     [Fact]
     public Task A_16_character_agent_name_leaves_the_answers_where_they_are() => HeadlessSession.On(() =>
@@ -362,9 +362,27 @@ public sealed class CardFrameTests
             [.. card.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Parent is Avalonia.Controls.Primitives.UniformGrid answers && answers.Classes.Contains("claim-answers"))
                 .Select(button => $"{button.Name} {button.TranslatePoint(default, card)}")];
 
-        static string Gives(Window card) => string.Concat(card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>()
-            .Select(fit => fit.Shown).OfType<TextBlock>().Where(text => text.Name is "ConsequenceText" or "ConsequenceUnnamed")
-            .SelectMany(text => text.TextLayout.TextLines).SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        // The words the card draws for what an allow gives: the one alternative drawn, on one line, every character of it laid out, inside
+        // its own box, the card's frame and every ancestor that clips, so a line cut short or drawn past the card's edge fails.
+        static string Gives(Window card)
+        {
+            var frame = card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("claim"));
+            var fit = card.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FirstFit>().Single(panel => panel.Children.Any(child => child.Name == "ConsequenceText"));
+            var drawn = Assert.Single(fit.Children.OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Opacity > 0);
+            var line = Assert.Single(drawn.TextLayout.TextLines);
+            var words = string.Concat(line.TextRuns.Select(run => run.Text.ToString()));
+            Assert.Equal(drawn.Text, words);
+            Assert.True(line.Width <= drawn.Bounds.Width + 0.5, $"\"{words}\" is {line.Width:0.#} wide in a box of {drawn.Bounds.Width:0.#}");
+
+            var box = new Rect(drawn.TranslatePoint(default, frame)!.Value, new Size(line.Width, line.Height));
+            foreach (var clip in drawn.GetVisualAncestors().OfType<Visual>().TakeWhile(ancestor => !ReferenceEquals(ancestor, frame)).Where(ancestor => ancestor.ClipToBounds).Append(frame))
+            {
+                var room = new Rect(clip.TranslatePoint(default, frame)!.Value, clip.Bounds.Size);
+                Assert.True(room.Contains(box), $"\"{words}\" at {box} is cut by {clip.GetType().Name} at {room}");
+            }
+
+            return words;
+        }
 
         foreach (var (shortCard, wideCard) in new (Window, Window)[]
         {
