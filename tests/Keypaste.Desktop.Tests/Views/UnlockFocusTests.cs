@@ -199,8 +199,9 @@ public sealed class UnlockFocusTests
     });
 
     /// <summary>
-    /// While an unlock runs, here a YubiKey waiting for its touch, the password takes no typing: a key pressed then neither adds to what
-    /// was typed nor loses it, and the field takes the keyboard back once the wait ends.
+    /// While an unlock runs, here a YubiKey waiting for its touch, the password takes no typing: its field is disabled, so its editor gives
+    /// up the keyboard and draws no caret, a key pressed then neither adds to what was typed nor loses it, and the field takes the keyboard
+    /// back once the wait ends.
     /// </summary>
     [Fact]
     public Task The_password_takes_no_typing_while_an_unlock_runs_and_keeps_what_was_typed() => HeadlessSession.On(async () =>
@@ -221,15 +222,22 @@ public sealed class UnlockFocusTests
         Assert.True(model.Offer(path));
         model.UseHardwareKeyCommand.Press();
         var window = Show(model);
+        window.Activate();
+        WindowInput.Drain();
         var password = Password(window);
         window.KeyTextInput("a");
         window.KeyTextInput("b");
         Assert.Equal(2, model.MaskedLength);
+        Assert.True(password.Editor!.HasCaret, "the password drew no caret while it took typing");
 
         var unlocking = model.UnlockAsync();
         Eventually.Holds(() => { WindowInput.Drain(); return model.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
 
+        // The field around the editor is what goes disabled, as the form binds it; the editor gives up the keyboard with it and draws its dots alone.
         Assert.False(password.IsEffectivelyEnabled, "the password took typing while the unlock ran");
+        Assert.False(password.Editor.IsKeyboardFocusWithin, "the editor kept the keyboard inside its disabled field");
+        Assert.False(password.Editor.HasCaret, "the editor drew its caret inside its disabled field");
+        Assert.Equal("••", password.Editor.Drawn);
         window.KeyTextInput("c");
         WindowInput.Drain();
         Assert.Equal(2, model.MaskedLength);
