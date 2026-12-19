@@ -534,7 +534,7 @@
                         AutomationProperties.Name="{x:Static res:Strings.MoreActions}">
                   <ctl:KpIcon Icon="ellipsis" />
                   <Button.Flyout>
-                    <!-- The item's menu as 311 draws it: Share…, History, Add tag, Duplicate, Move to… and Copy reference, then Move to Trash. -->
+                    <!-- The item's menu as 311 draws it: Share…, History, Duplicate, Move to… and Copy reference, then Move to Trash. -->
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                       <MenuItem x:Name="ShareItem" Header="{x:Static res:Strings.Share}"
                                 Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShareCommand, FallbackValue={x:Null}}"
@@ -544,9 +544,6 @@
                       </MenuItem>
                       <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditPartCommand}" CommandParameter="tags">
-                        <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
@@ -559,11 +556,6 @@
                       <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
                       </MenuItem>
-                      <!-- Undrawn, kept until the design places them: Import as variables (a decided word and capability), and the two marks
-                           KeePassXC reads too, QualityCheck in its reports and BrowserHideEntry in its browser extension, which nothing else sets. -->
-                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariables}" IsVisible="{Binding HoldsDotEnv}" Command="{Binding ImportVariablesCommand}" />
-                      <MenuItem x:Name="ToggleChecks" Header="{Binding ChecksLabel}" Command="{Binding ToggleChecksCommand}" />
-                      <MenuItem x:Name="ToggleBrowserFill" Header="{Binding BrowserFillLabel}" Command="{Binding ToggleBrowserFillCommand}" />
                       <Separator />
                       <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
