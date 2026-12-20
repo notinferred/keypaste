@@ -756,7 +756,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
-                _projectFromSidebar = false;
             }
 
             Show(destination);
@@ -1638,7 +1637,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void NewProject() => Leave(() =>
     {
-        _projectFromSidebar = false;
         MoveTo(Destinations.Of(DestinationKind.EnvSets));
 
         if (Content is EnvSetsViewModel env)

@@ -157,16 +157,14 @@ internal sealed partial class EntriesView : UserControl
         (_rows.ContainerFromIndex(index) ?? _rows).Focus(NavigationMethod.Tab);
     }
 
-    /// <summary>A section's heading and a same-site row fold rows and cannot be chosen; a row under a same-site row draws indented.</summary>
+    /// <summary>A section's heading folds its rows and cannot be chosen.</summary>
     private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
         var item = e.Container.DataContext;
         e.Container.Classes.Set("heading", item is ListSection);
-        e.Container.Classes.Set("site", item is SiteRow);
-        e.Container.Classes.Set("under-site", item is EntryRow row && _entries?.IsUnderSite(row) == true);
 
         // A container is reused for another row, so a heading's spoken fold is set or cleared each time.
-        if (item is ListSection or SiteRow)
+        if (item is ListSection)
         {
             AutomationProperties.SetName(e.Container, item.ToString());
         }
@@ -279,7 +277,7 @@ internal sealed partial class EntriesView : UserControl
 
     /// <summary>
     /// The arrows walk the rows as drawn, headings included, and choose an item as they reach it, or only move the keyboard where the detail would replace
-    /// the list; on a heading or a same-site row, Return, Space and Left or Right fold it.
+    /// the list; on a heading, Return, Space and Left or Right fold it.
     /// </summary>
     private void OnRowsKeyDown(object? sender, KeyEventArgs e)
     {
@@ -310,11 +308,6 @@ internal sealed partial class EntriesView : UserControl
             case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is ListSection section && Folds(e.Key, !section.IsCollapsed):
                 _entries.ToggleSectionCommand.Execute(section);
                 FocusAfterFold(row => row is ListSection folded && folded.Key == section.Key);
-                e.Handled = true;
-                break;
-            case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is SiteRow site && Folds(e.Key, site.IsExpanded):
-                _entries.ToggleSiteCommand.Execute(site);
-                FocusAfterFold(row => row is SiteRow folded && folded.Key == site.Key);
                 e.Handled = true;
                 break;
             case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:

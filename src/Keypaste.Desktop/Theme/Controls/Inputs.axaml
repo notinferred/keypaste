@@ -80,6 +80,14 @@
         <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
         <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
       </Style>
+      <!-- Every choice's list is DESIGN's menu (DX-030), as the restore's Backups draws it (A04): the menu-box, at least 200 wide, 8 under the
+           field. Its surface, ring, radius and padding are Fluent's keys the template reads (Tokens/Fluent.axaml); its rows are ComboBoxItem's below. -->
+      <Style Selector="^ /template/ Popup#PART_Popup">
+        <Setter Property="VerticalOffset" Value="{DynamicResource KpSelectMenuGap}" />
+      </Style>
+      <Style Selector="^ /template/ Border#PopupBorder">
+        <Setter Property="MinWidth" Value="{DynamicResource KpMenuBoxMinWidth}" />
+      </Style>
       <!-- quiet: a boxed table's choice, its value in ink and a small chevron after it, with no box until pointed at (DESIGN, Boxed table). -->
       <Style Selector="^.quiet">
         <Setter Property="MinHeight" Value="{DynamicResource KpQuietSelectHeight}" />
@@ -102,6 +110,50 @@
       <Style Selector="^.quiet /template/ PathIcon#DropDownGlyph">
         <Setter Property="Width" Value="{DynamicResource KpQuietSelectGlyph}" />
         <Setter Property="Height" Value="{DynamicResource KpQuietSelectGlyph}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A choice's row in its list, as a menu row (DX-030): menu-height, 10 in, radius r-small, in text2; pointed at, holding the keyboard or
+         chosen, the selection fill in the ink; the chosen row's check in the accent in a column of its own, 9 before its words; one that
+         can't be chosen in dim. Its own theme, not Fluent's, whose row has no room for the check. -->
+    <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+      <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
+      <Setter Property="Padding" Value="{DynamicResource KpMenuRowPadding}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="PART_Row"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource KpMenuRowGap}">
+              <Panel Width="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center">
+                <ctl:KpIcon Name="PART_Check" Icon="check" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpAccent}" IsVisible="False" />
+              </Panel>
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Grid.Column="1"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover, ^:focus-visible, ^:selected">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^:selected /template/ ctl|KpIcon#PART_Check">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
       </Style>
     </ControlTheme>

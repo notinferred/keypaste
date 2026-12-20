@@ -82,6 +82,60 @@ public sealed class SavesOffTheWindowTests : IDisposable
         Assert.Equal("The vault is locked. Unlock it, then try again.", _entries.Error);
     }
 
+    /// <summary>The star and the item's marks show their new state the moment they are pressed, while the save runs behind them, and stay once it lands.</summary>
+    [Fact]
+    public async Task The_star_and_the_marks_change_at_once_and_their_saves_land()
+    {
+        _entries.Selected = _entries.Rows.Single();
+        var detail = _entries.Detail!;
+        var name = detail.Name;
+        Assert.False(detail.IsFavorite);
+        var holding = HoldTheQueue();
+
+        var starring = detail.ToggleFavoriteCommand.ExecuteAsync(null);
+        Assert.True(detail.IsFavorite, "the star waited for its save");
+        Assert.False(_session.Read(vault => Favorites.AreFavorite(vault.Tags(name) ?? []), true), "the star's save landed before the queue let it");
+
+        _release.Set();
+        await holding;
+        await starring;
+        Assert.True(detail.IsFavorite);
+        Assert.True(_session.Read(vault => Favorites.AreFavorite(vault.Tags(name) ?? []), false));
+
+        _release.Reset();
+        holding = HoldTheQueue();
+        var leaving = detail.ToggleChecksCommand.ExecuteAsync(null);
+        Assert.True(detail.Exclusions.LeftOutOfChecks, "the mark waited for its save");
+        _release.Set();
+        await holding;
+        await leaving;
+        Assert.True(_session.Read(vault => vault.ReadExclusions(name)?.LeftOutOfChecks, false));
+    }
+
+    /// <summary>A star or a mark whose save fails goes back to what the item holds, and the pane says why.</summary>
+    [Fact]
+    public async Task A_star_or_a_mark_whose_save_fails_goes_back_and_says_why()
+    {
+        _entries.Selected = _entries.Rows.Single();
+        var detail = _entries.Detail!;
+        var holding = HoldTheQueue();
+
+        var starring = detail.ToggleFavoriteCommand.ExecuteAsync(null);
+        var hiding = detail.ToggleChecksCommand.ExecuteAsync(null);
+        Assert.True(detail.IsFavorite);
+        Assert.True(detail.Exclusions.LeftOutOfChecks);
+
+        _session.Lock(VaultLockReason.Manual);
+        _release.Set();
+        await holding;
+        await starring;
+        await hiding;
+
+        Assert.False(detail.IsFavorite, "the star stayed on after its save failed");
+        Assert.False(detail.Exclusions.LeftOutOfChecks, "the mark stayed on after its save failed");
+        Assert.Equal("The vault is locked. Unlock it, then try again.", _entries.Error);
+    }
+
     [Fact]
     public async Task An_edit_being_saved_asks_nothing_about_leaving_and_lands()
     {

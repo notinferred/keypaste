@@ -7,8 +7,9 @@ using Avalonia.Platform;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// The window's backdrop under the panes: the owner's banner at <c>KpBackdropWidth</c>, placed at <c>KpBackdropAlignX</c> and
-/// <c>KpBackdropAlignY</c> of the room by which it overhangs the window, as CSS's background-position places it.
+/// The window's backdrop under the panes: the owner's banner at <c>KpBackdropWidth</c>, or larger where the window is, so it always covers
+/// the whole window, placed at <c>KpBackdropAlignX</c> and <c>KpBackdropAlignY</c> of the room by which it overhangs it, as CSS's
+/// background-position places it.
 /// </summary>
 internal sealed class WindowBackdrop : Control
 {
@@ -20,10 +21,12 @@ internal sealed class WindowBackdrop : Control
         Focusable = false;
     }
 
-    /// <summary>Where the banner is drawn in a room of <paramref name="room"/>, for an image of <paramref name="image"/> pixels.</summary>
+    /// <summary>Where the banner is drawn in a room of <paramref name="room"/>, for an image of <paramref name="image"/> pixels: <paramref name="width"/> wide, or wider to cover the room.</summary>
     internal static Rect Placement(Size room, PixelSize image, double width, double alignX, double alignY)
     {
-        var height = width * image.Height / image.Width;
+        var aspect = (double)image.Height / image.Width;
+        width = Math.Max(width, Math.Max(room.Width, room.Height / aspect));
+        var height = width * aspect;
         return new Rect((room.Width - width) * alignX, (room.Height - height) * alignY, width, height);
     }
 

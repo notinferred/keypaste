@@ -346,7 +346,8 @@ public sealed class ShellImportTests : IDisposable
         shell.ExportCommand.Execute(null);
         var sheet = Assert.IsType<ExportSheetViewModel>(shell.ExportSheet);
         Assert.Equal($"Export {Path.GetFileNameWithoutExtension(_vault.Path_)} vault", sheet.Title);
-        Assert.EndsWith(" items", sheet.Sub, StringComparison.Ordinal);
+        // The vault holds one item, counted as one.
+        Assert.Equal("1 item", sheet.Sub);
         Assert.False(shell.ImportCommand.CanExecute(null));
 
         sheet.CancelCommand.Execute(null);

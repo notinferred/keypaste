@@ -14,11 +14,18 @@ internal sealed class SameNameTells
     /// <summary>Reads the tells of every item another item shares a name with.</summary>
     /// <param name="entries">The vault's items.</param>
     /// <returns>The tells.</returns>
-    internal static SameNameTells Of(IReadOnlyCollection<VaultEntry> entries)
+    internal static SameNameTells Of(IReadOnlyCollection<VaultEntry> entries) => Grouped(entries, EntryName.Of);
+
+    /// <summary>Reads the tells of every item another item shares a title with, in any folder, as a list of the whole vault shows them side by side.</summary>
+    /// <param name="entries">The vault's items.</param>
+    /// <returns>The tells, read by each item's name as <see cref="Of(EntryName)"/> reads them.</returns>
+    internal static SameNameTells OfTitles(IReadOnlyCollection<VaultEntry> entries) => Grouped(entries, entry => entry.Title);
+
+    private static SameNameTells Grouped<TKey>(IReadOnlyCollection<VaultEntry> entries, Func<VaultEntry, TKey> alike)
     {
         SameNameTells tells = new();
 
-        foreach (var named in entries.GroupBy(EntryName.Of).Where(named => named.Count() > 1))
+        foreach (var named in entries.GroupBy(alike).Where(named => named.Count() > 1))
         {
             var usernames = CountsOf(named, item => item.Username);
             var urls = CountsOf(named, item => item.Url);
@@ -26,7 +33,7 @@ internal sealed class SameNameTells
             foreach (var entry in named)
             {
                 var tell = OnlyThisOne(usernames, entry.Username) ?? OnlyThisOne(urls, entry.Url) ?? string.Empty;
-                tells._tells[(entry.Uuid!, named.Key)] = DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text;
+                tells._tells[(entry.Uuid!, EntryName.Of(entry))] = DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text;
             }
         }
 

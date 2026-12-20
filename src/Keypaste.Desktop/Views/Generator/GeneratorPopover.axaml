@@ -13,14 +13,17 @@
     <ctl:SheetBox Name="GeneratorCard" Classes="generator">
       <StackPanel Name="GeneratorBody" KeyboardNavigation.TabNavigation="Cycle">
 
-        <!-- The value, in the clear as it opens: drawn by the control itself, never published to the accessibility tree (THREATS T-25). -->
-        <Border Classes="generator-value">
+        <!-- The value, in the clear as it opens: drawn by the control itself, never published to the accessibility tree (THREATS T-25),
+             in a box of fixed height that a long value scrolls inside. -->
+        <Border Classes="generator-value" Classes.words="{Binding Generator.UseWords}">
           <Grid ColumnDefinitions="*,Auto,Auto">
-            <ctl:RevealedValue Name="GeneratedValue"
-                               Source="{Binding}"
-                               MaskedLength="{Binding MaskedLength}"
-                               AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
-                               WrapsShownValue="True" />
+            <ScrollViewer Name="GeneratedValueBox">
+              <ctl:RevealedValue Name="GeneratedValue"
+                                 Source="{Binding}"
+                                 MaskedLength="{Binding MaskedLength}"
+                                 AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
+                                 WrapsShownValue="True" />
+            </ScrollViewer>
             <ctl:RevealButton Grid.Column="1"
                               Name="RevealGenerated"
                               Classes="icon ghost sm"

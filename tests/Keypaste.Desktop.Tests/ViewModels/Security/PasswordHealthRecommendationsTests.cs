@@ -142,6 +142,9 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
             Assert.DoesNotContain(shell.Recommendations.Passwords, row => row.Finding.Entry == _mail);
             Assert.Equal("Mail", Assert.Single(shell.Recommendations.LeftOutItems).Entry);
             Assert.True(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
+
+            // Its row counts one item as one.
+            Assert.Equal("1 item", shell.Recommendations.FindingRows.Single(row => row.Key == "left-out").Title);
         }
 
         Assert.False(File.Exists(KeypasteHome.RecommendationsPath(_fixture.Home)));

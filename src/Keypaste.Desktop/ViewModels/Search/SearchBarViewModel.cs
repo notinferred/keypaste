@@ -387,7 +387,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     }
 
     /// <summary>The scope menu closes the dropdown while it is open, and the dropdown comes back as it closes while the field holds the keyboard.</summary>
-    partial void OnIsScopeMenuOpenChanged(bool value) => IsDropdownOpen = IsFocused && !IsFilterOpen && !value;
+    partial void OnIsScopeMenuOpenChanged(bool value) => IsDropdownOpen = DropsDown;
+
+    /// <summary>Whether the dropdown shows: while the field holds the keyboard with nothing over it, and only with a row to list, since an empty one is a bare box under the field.</summary>
+    private bool DropsDown => IsFocused && !IsFilterOpen && !IsScopeMenuOpen && Suggestions.Count > 0;
 
     partial void OnIsFocusedChanged(bool value)
     {
@@ -471,7 +474,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Announcement = first.ToString();
         }
 
-        IsDropdownOpen = IsFocused && !IsFilterOpen && !IsScopeMenuOpen;
+        IsDropdownOpen = DropsDown;
     }
 
     /// <summary>

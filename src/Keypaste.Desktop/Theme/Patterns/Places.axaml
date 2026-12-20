@@ -126,10 +126,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
-  <Style Selector="ListBox.place-sections > ListBoxItem">
-    <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
-    <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
-  </Style>
   <Style Selector="Border.list-rule">
     <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
     <Setter Property="Margin" Value="{DynamicResource KpListRuleMargin}" />

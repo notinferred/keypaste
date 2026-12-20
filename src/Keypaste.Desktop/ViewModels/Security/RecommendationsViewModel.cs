@@ -235,7 +235,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .. ConflictedCopies.Select(row => new FindingRow(this, Resources.Strings.ChangesFromAnotherDevice, row.Name, "copy", row, "copy:" + row.Path)),
             .. HasFragileKeyFile ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.KeyFile, "file-key", new VaultFinding(this, IsKeyFile: true), "keyfile") { IsDismissed = FragileKeyFileDismissed }] : Array.Empty<FindingRow>(),
             .. HasWeakKeyDerivation ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.PasswordProtection, "shield", new VaultFinding(this, IsKeyFile: false), "derivation") { IsDismissed = KeyDerivationDismissed }] : Array.Empty<FindingRow>(),
-            .. HasLeftOutItems ? [new FindingRow(this, Resources.Strings.LeftOutOfChecksHeading, UseText.Items(LeftOutItems.Count.ToString(CultureInfo.CurrentCulture)), "eye-off", new LeftOutFinding(LeftOutItems), "left-out")] : Array.Empty<FindingRow>(),
+            .. HasLeftOutItems ? [new FindingRow(this, Resources.Strings.LeftOutOfChecksHeading, UseText.Items(LeftOutItems.Count), "eye-off", new LeftOutFinding(LeftOutItems), "left-out")] : Array.Empty<FindingRow>(),
         ];
 
         // Within each kind, those still to review first, as the check lists them.

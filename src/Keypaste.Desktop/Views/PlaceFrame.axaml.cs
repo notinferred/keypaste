@@ -100,6 +100,7 @@ internal sealed partial class PlaceFrame : UserControl
             e.Container.Focusable = !heading;
             e.Container.IsEnabled = !heading;
             e.Container.Classes.Set("heading", heading);
+            e.Container.Classes.Set("starts-group", e.Container.DataContext is PlaceSection { StartsGroup: true });
         };
         _sections.SelectionChanged += (_, _) =>
         {

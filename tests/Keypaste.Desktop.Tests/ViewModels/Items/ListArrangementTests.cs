@@ -2,13 +2,14 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// How Items' list is arranged: one list, or a section a folder, each folding away; and accounts on one site folded into one row. Each only
-/// shows: nothing here moves an item or reads a value.
+/// How Items' list is arranged: one list, or a section a folder, each folding away, and each account its own row (A11). Each only shows:
+/// nothing here moves an item or reads a value.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ListArrangementTests : IDisposable
@@ -49,44 +50,22 @@ public sealed class ListArrangementTests : IDisposable
         .. entries.ListedRows.Select(row => row switch
         {
             ListSection section => section.IsProject ? $"[{UseText.ProjectSection(section.Title)}]" : $"[{section.Title}]",
-            SiteRow site => $"<{site.Site} {site.Rows.Count}>",
-            EntryRow entry => entries.IsUnderSite(entry) ? $"  {entry.Title}" : entry.Title,
+            EntryRow entry => entry.Title,
             _ => throw new InvalidOperationException(row.GetType().Name),
         }),
     ];
 
+    /// <summary>Two accounts on one website are two rows, as A11 draws them, each with its own name and username, never folded into one.</summary>
     [Fact]
-    public void The_list_starts_as_one_list_with_accounts_on_one_site_folded_into_one_row()
+    public void The_list_starts_as_one_list_with_each_account_on_one_site_its_own_row()
     {
         using var screens = New();
         var entries = screens.Entries;
 
         Assert.Equal(ListGrouping.None, entries.Grouping);
-        var drawn = Drawn(entries);
-        Assert.DoesNotContain(entries.ListedRows, row => row is ListSection);
-        Assert.Contains("<google.com 2>", drawn);
-        Assert.DoesNotContain("gmail", drawn);
-        Assert.Contains("aws", drawn);
+        Assert.All(entries.ListedRows, row => Assert.IsType<EntryRow>(row));
+        Assert.Equal(["aws", "gmail", "google work", "wiki"], Drawn(entries).Order(StringComparer.Ordinal));
         Assert.Equal(4, entries.Rows.Count);
-    }
-
-    [Fact]
-    public void A_same_site_row_unfolds_to_list_each_account_under_it_and_folds_back()
-    {
-        using var screens = New();
-        var entries = screens.Entries;
-        var site = entries.ListedRows.OfType<SiteRow>().Single();
-        Assert.False(site.IsExpanded);
-        Assert.Equal("maya@acme.dev, maya@gmail.com", string.Join(", ", site.Accounts.Split(", ").Order(StringComparer.Ordinal)));
-
-        entries.ToggleSiteCommand.Execute(site);
-
-        var drawn = Drawn(entries);
-        var at = drawn.IndexOf("<google.com 2>");
-        Assert.Equal(["  gmail", "  google work"], drawn.Skip(at + 1).Take(2).Order(StringComparer.Ordinal));
-
-        entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single());
-        Assert.DoesNotContain("  gmail", Drawn(entries));
     }
 
     [Fact]
@@ -140,7 +119,7 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Equal("wiki", entries.Rows[0].Title);
     }
 
-    /// <summary>Grouping again keeps the chosen item in view: one that lands in a folded same-site row opens it.</summary>
+    /// <summary>Grouping again keeps the chosen item in view.</summary>
     [Fact]
     public void Grouping_again_keeps_the_chosen_item_in_view()
     {
@@ -165,6 +144,25 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Equal(["[Personal]", "gmail", "[Work]", "google work", "[Work / AWS]", "aws", "[No folder]", "wiki"], Drawn(entries));
     }
 
+    /// <summary>A folder's list holds that folder alone, so grouping it by folder has one answer: the menu leaves Group by out, and a grouping chosen elsewhere draws no section in it.</summary>
+    [Fact]
+    public void Inside_a_folder_Group_by_is_not_offered_and_draws_no_section()
+    {
+        using var screens = New();
+        var entries = screens.Entries;
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+
+        entries.Show(ItemPlace.Folder, "Work");
+
+        Assert.DoesNotContain(entries.OrderChoices, choice => choice.Name is "Group by" or "Folder" or "None");
+        Assert.DoesNotContain(entries.ListedRows, row => row is ListSection);
+        Assert.Equal(["google work"], Drawn(entries));
+
+        entries.Show(ItemPlace.All);
+        Assert.Contains(entries.OrderChoices, choice => choice.Name == "Group by");
+        Assert.Contains(entries.ListedRows, row => row is ListSection);
+    }
+
     [Fact]
     public void Group_by_none_after_folder_draws_no_section()
     {
@@ -176,7 +174,7 @@ public sealed class ListArrangementTests : IDisposable
 
         entries.GroupByCommand.Execute(ListGrouping.None);
         Assert.DoesNotContain(entries.ListedRows, row => row is ListSection);
-        Assert.Contains("<google.com 2>", Drawn(entries));
+        Assert.Equal(4, Drawn(entries).Count);
     }
 
     [Fact]
@@ -204,7 +202,7 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Equal(["Recent", "Ascending", "Folder"], entries.OrderChoices.Where(choice => choice.Mark == "check").Select(choice => choice.Name));
     }
 
-    /// <summary>Return chooses the first item the list draws and the arrows walk the drawn order, sections and same-site rows included, not the sort's flat order.</summary>
+    /// <summary>Return chooses the first item the list draws and the arrows walk the drawn order, sections included, not the sort's flat order.</summary>
     [Fact]
     public void Return_and_the_arrows_choose_in_the_order_the_list_draws()
     {
@@ -246,16 +244,15 @@ public sealed class ListArrangementTests : IDisposable
         }
 
         Assert.NotEmpty(entries.Arrangement.Collapsed);
-        Assert.Empty(entries.Arrangement.Expanded);
 
         entries.Search = string.Empty;
 
         Assert.Equal(folded, Drawn(entries));
     }
 
-    /// <summary>A heading and a same-site row say whether they are folded, since a screen reader reads a row by its name.</summary>
+    /// <summary>A heading says whether it is folded, since a screen reader reads a row by its name.</summary>
     [Fact]
-    public void A_heading_and_a_same_site_row_say_whether_they_are_folded()
+    public void A_heading_says_whether_it_is_folded()
     {
         using (var vault = ClaimedVault.Open(_vaultPath, _master))
         {
@@ -269,7 +266,6 @@ public sealed class ListArrangementTests : IDisposable
         var personal = entries.ListedRows.OfType<ListSection>().First();
 
         Assert.Equal("Personal, 2 items, open", personal.ToString());
-        Assert.Equal("google.com, 2 accounts, folded", entries.ListedRows.OfType<SiteRow>().Single().ToString());
 
         entries.ToggleSectionCommand.Execute(personal);
         Assert.Equal("Personal, 2 items, folded", entries.ListedRows.OfType<ListSection>().First().ToString());

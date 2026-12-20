@@ -141,6 +141,41 @@ public sealed class OneGeneratorTests
         AssertWhole(shell, "WordsNumber");
     });
 
+    /// <remarks>
+    /// The value keeps one box however long it is, so dragging Length or Words never moves the slider under the pointer, and the
+    /// card keeps its size: a password's box is one line (209), a passphrase's two (A16), and a longer value scrolls inside it.
+    /// </remarks>
+    [Fact]
+    public Task The_sliders_stay_put_however_long_the_value_grows() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-one-generator-long-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        RenderedShell.Drain();
+        var generator = shell.Shell.GeneratorPopover!.Generator;
+
+        var shortest = Placed(shell, generator, () => generator.Length = 8, "LengthSlider");
+        var longest = Placed(shell, generator, () => generator.Length = 128, "LengthSlider");
+        Assert.Equal(shortest, longest);
+
+        generator.UseWords = true;
+        var fewest = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MinimumWords, "WordsSlider");
+        var most = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MaximumWords, "WordsSlider");
+        Assert.Equal(fewest, most);
+    });
+
+    // The slider's top and the card's height once the value is set and drawn, with the value shown in the clear.
+    private static (double SliderTop, double CardHeight) Placed(RenderedShell shell, GeneratorViewModel generator, Action set, string slider)
+    {
+        set();
+        RenderedShell.Drain();
+        shell.Frame();
+        Assert.True(shell.Named<RevealedValue>("GeneratedValue").IsRevealed, "the value is not shown");
+        Assert.Null(generator.Error);
+        var placed = shell.Named<Slider>(slider);
+        var top = placed.TranslatePoint(default, shell.Window)!.Value.Y;
+        return (top, shell.Named<SheetBox>("GeneratorCard").Bounds.Height);
+    }
+
     // The slider's number at the row's end, its largest drawn whole.
     private static void AssertWhole(RenderedShell shell, string number)
     {

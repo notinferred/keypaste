@@ -108,44 +108,33 @@
                         </StackPanel>
                       </Button>
                     </DataTemplate>
-                    <!-- Accounts on one website, folded into one row that unfolds to list each: its first account's tile, the site, how many, and their usernames. -->
-                    <DataTemplate DataType="itemsvm:SiteRow">
-                      <Button Classes="site-fold"
-                              Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSiteCommand, FallbackValue={x:Null}}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding FoldLabel}"
-                              AutomationProperties.Name="{Binding}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="1" Classes="site-lines">
-                            <StackPanel Classes="site-head">
-                              <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" VerticalAlignment="Center" />
-                              <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              <ctl:TagChip VerticalAlignment="Center">
-                                <TextBlock Classes="size-11" Text="{Binding CountText}" />
-                              </ctl:TagChip>
-                            </StackPanel>
-                            <TextBlock Classes="caption" Text="{Binding Accounts}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <Border Grid.Column="2" Classes="dot attention site-dot" IsVisible="{Binding NeedsAttention}" />
-                        </Grid>
-                      </Button>
-                    </DataTemplate>
                     <DataTemplate DataType="itemsvm:EntryRow">
-                      <!-- One line: the kind's icon, the name, in the monospace for a machine name, then only what says why the row is here or
-                           tells it from another of its name; when it last changed is the row's tooltip, and the pane's Modified line. -->
-                      <Grid Classes="item-row" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Background="Transparent"
-                            ToolTip.Tip="{Binding ChangedTip}">
-                        <Panel Name="KindMark" Background="Transparent" VerticalAlignment="Center" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
+                      <!-- The kind's icon, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
+                           or what tells it from another of its title on a line under its name (A11); when it last changed is the row's tooltip, and the
+                           pane's Modified line. -->
+                      <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="*,Auto"
+                            Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
+                        <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
                           <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                         </Panel>
                         <!-- A search's match is marked in the title and the detail. -->
-                        <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <!-- Why it is in a result, or what tells it from another of its title; never a password or a field's value. -->
+                        <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" />
+                        <!-- What tells it from another item of its title, under its name; never a password or a field's value. -->
+                        <ctl:MatchText Name="RowTell"
+                                       Grid.Row="1"
+                                       Grid.Column="1"
+                                       Grid.ColumnSpan="3"
+                                       Classes="caption row-tell" TextWrapping="NoWrap"
+                                       IsVisible="{Binding TellsBelow}"
+                                       Whole="{Binding SecondLine}"
+                                       Spans="{Binding SecondLineMarks}"
+                                       ToolTip.Tip="{Binding SecondLine}"
+                                       TextTrimming="CharacterEllipsis" />
+                        <!-- Why it is in a result; never a password or a field's value. -->
                         <ctl:MatchText Name="RowSecondLine"
                                        Grid.Column="3"
                                        Classes="caption" TextWrapping="NoWrap"
-                                       IsVisible="{Binding ShowsDetail}"
+                                       IsVisible="{Binding ShowsDetailAtEnd}"
                                        Whole="{Binding SecondLine}"
                                        Spans="{Binding SecondLineMarks}"
                                        ToolTip.Tip="{Binding SecondLine}"
@@ -155,7 +144,7 @@
                         <Border Grid.Column="2" Name="RowAgentMark" Classes="agent-mark" IsVisible="{Binding HasAgentMark}"
                                 ToolTip.Tip="{Binding AgentMarkWords}" AutomationProperties.Name="{Binding AgentMarkWords}" />
                         <!-- The accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
-                        <StackPanel Grid.Column="4" Classes="row-marks">
+                        <StackPanel Grid.Column="4" Grid.RowSpan="2" Classes="row-marks">
                           <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                           <Border Name="RowTrail"
                                   Classes="trail"

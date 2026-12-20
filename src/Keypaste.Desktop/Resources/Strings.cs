@@ -556,6 +556,7 @@ public static class Strings
     public static string ItInstallsWhenYouQuitKeypasteTomorrowFromValue => Manager.GetString("ItInstallsWhenYouQuitKeypasteTomorrowFromValue", CultureInfo.CurrentUICulture)!;
     public static string ItLoadedStageValue => Manager.GetString("ItLoadedStageValue", CultureInfo.CurrentUICulture)!;
     public static string ItemCount => Manager.GetString("ItemCount", CultureInfo.CurrentUICulture)!;
+    public static string ItemCountOne => Manager.GetString("ItemCountOne", CultureInfo.CurrentUICulture)!;
     public static string ItemMenu => Manager.GetString("ItemMenu", CultureInfo.CurrentUICulture)!;
     public static string Items => Manager.GetString("Items", CultureInfo.CurrentUICulture)!;
     public static string ItemsCameIntoValue => Manager.GetString("ItemsCameIntoValue", CultureInfo.CurrentUICulture)!;
@@ -1127,7 +1128,6 @@ public static class Strings
     public static string SignedInAsValue => Manager.GetString("SignedInAsValue", CultureInfo.CurrentUICulture)!;
     public static string SignedOut => Manager.GetString("SignedOut", CultureInfo.CurrentUICulture)!;
     public static string SignedOutOfEveryComputer => Manager.GetString("SignedOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
-    public static string SiteAccounts => Manager.GetString("SiteAccounts", CultureInfo.CurrentUICulture)!;
     public static string SiteChangedAPasswordValue => Manager.GetString("SiteChangedAPasswordValue", CultureInfo.CurrentUICulture)!;
     public static string SixtyDays => Manager.GetString("SixtyDays", CultureInfo.CurrentUICulture)!;
     public static string SkipThem => Manager.GetString("SkipThem", CultureInfo.CurrentUICulture)!;

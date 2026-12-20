@@ -916,10 +916,10 @@
   <data name="NoFolder" xml:space="preserve"><value>No folder</value></data>
   <data name="Details" xml:space="preserve"><value>Details</value></data>
   <data name="GroupAndSortThisList" xml:space="preserve"><value>Group and sort this list</value></data>
-  <data name="SiteAccounts" xml:space="preserve"><value>{0} accounts</value></data>
   <data name="HideValue" xml:space="preserve"><value>Hide {0}</value></data>
   <data name="ShowValue" xml:space="preserve"><value>Show {0}</value></data>
   <data name="ItemCount" xml:space="preserve"><value>{0} items</value></data>
+  <data name="ItemCountOne" xml:space="preserve"><value>{0} item</value></data>
   <data name="FoldedSpoken" xml:space="preserve"><value>{0}, {1}, folded</value></data>
   <data name="OpenSpoken" xml:space="preserve"><value>{0}, {1}, open</value></data>
   <data name="GroupBySpoken" xml:space="preserve"><value>Group by {0}</value></data>

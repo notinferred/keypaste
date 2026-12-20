@@ -32,14 +32,15 @@
         <ContentPresenter DockPanel.Dock="Bottom" Content="{Binding $parent[views:PlaceFrame].ListFoot}" />
         <ListBox x:Name="PlaceSections"
                  Classes="line-rows place-sections"
+                 ItemContainerTheme="{StaticResource PlaceRow}"
                  AutomationProperties.Name="{Binding $parent[views:PlaceFrame].Title}"
                  ItemsSource="{Binding $parent[views:PlaceFrame].Sections}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PlaceSection">
               <StackPanel>
-                <Border Classes="list-rule" IsVisible="{Binding StartsGroup}" />
-                <!-- A heading over Security's findings of one kind, which names the rows under it (210). -->
+                <!-- A heading over Security's findings of one kind, which names the rows under it (210). The hairline over a row that starts a
+                     group is the row's frame's, above its fill (Places.axaml). -->
                 <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" AutomationProperties.HeadingLevel="3" />
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />

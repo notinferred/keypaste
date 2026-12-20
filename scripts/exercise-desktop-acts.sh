@@ -547,8 +547,8 @@ unlock_with() { drive focus id:Password && drive type "$1" && drive key Return &
 # The vault the app chose for agents and the CLI: app.toml's vault, whose line ends in a comment and whose value holds
 # no quote or backslash (TomlWriter).
 chosen_vault() { sed -n 's/^vault = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1; }
-# The project's page: Projects opens the vault's first project, its only one here.
-open_project() { go PlaceEnvironments && drive wait id:ProjectTitle 30; }
+# The project's page, from its own row under the sidebar's Projects label.
+open_project() { go "Project:$PROJECT" && drive wait id:ProjectTitle 30; }
 
 # clear_secret <length>: empties the secret field being edited, whose caret starts after its stored value; the editor has
 # no selection, so Home and then Delete once for each character.

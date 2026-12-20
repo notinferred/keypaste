@@ -40,7 +40,7 @@ public sealed class TokenContrastTests
     /// <summary>Text, measured on every ground.</summary>
     private static readonly string[] _textTokens =
     [
-        "KpInk", "KpText2", "KpMuted", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
+        "KpInk", "KpText2", "KpMuted", "KpDim", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
         "KpInfo", "KpOnMatch", "KpRevealDigit", "KpRevealSymbol", "TextControlPlaceholderForeground",
     ];
 
@@ -54,8 +54,8 @@ public sealed class TokenContrastTests
     /// <summary>The accent as a ring or a mark, which reads at 3:1.</summary>
     private static readonly string[] _focusTokens = ["KpAccent", "TextControlBorderBrushFocused", "SystemControlFocusVisualPrimaryBrush"];
 
-    /// <summary>Disabled text, which WCAG 1.4.3 exempts.</summary>
-    private static readonly string[] _disabledTokens = ["KpDim", "TextControlForegroundDisabled", "ButtonForegroundDisabled"];
+    /// <summary>Disabled text, which WCAG 1.4.3 exempts; dim, which disabled text takes, reads as text too, since labels and counts are set in it.</summary>
+    private static readonly string[] _disabledTokens = ["TextControlForegroundDisabled", "ButtonForegroundDisabled"];
 
     /// <summary>Grounds, tints and marks, which nothing is measured against this table for: a ground is measured from the other side.</summary>
     private static readonly HashSet<string> _notTextOrEdge =
@@ -134,6 +134,19 @@ public sealed class TokenContrastTests
         var measured = _textTokens.Concat(_edgeTokens).Concat(_focusTokens).Concat(_disabledTokens).ToHashSet();
         var unmeasured = keys.Distinct().Where(key => !measured.Contains(key) && !_notTextOrEdge.Contains(key)).ToList();
         Assert.True(unmeasured.Count == 0, string.Join(", ", unmeasured));
+    });
+
+    /// <summary>Fluent's disabled text and its scroll bar thumb under the pointer take dim itself, so they follow it wherever dim changes.</summary>
+    [Theory]
+    [InlineData("TextControlForegroundDisabled")]
+    [InlineData("ButtonForegroundDisabled")]
+    [InlineData("ComboBoxForegroundDisabled")]
+    [InlineData("ScrollBarThumbFillPointerOver")]
+    [InlineData("ScrollBarThumbFillPressed")]
+    public Task Fluents_copies_of_dim_are_dim(string key) => HeadlessSession.On(() =>
+    {
+        Assert.Equal(Colour("KpDim"), Colour(key));
+        Assert.Equal(Color.Parse("#788495"), Colour("KpDim"));
     });
 
     [Fact]

@@ -147,6 +147,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _smartGroup = smartGroup;
         ReadSmartMatches();
         OnPropertyChanged(nameof(Place));
+        OnPropertyChanged(nameof(OrderChoices));
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersImport));
@@ -770,6 +771,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var tells = SameNameTells.Of(entries);
+        var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
         var vaultName = ListsSeveralVaults ? _titleOf(session) : string.Empty;
 
@@ -781,6 +783,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 VaultName = vaultName,
                 SharesItsUuid = heldTwice.Contains(entry.Uuid!),
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
+                SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
                 Username = entry.Username,
                 Url = entry.Url,

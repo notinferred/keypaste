@@ -101,7 +101,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.False(shell.HasBack);
         Assert.Equal(["billing"], Assert.IsType<EnvSetsViewModel>(shell.Content).Rows.Select(row => row.Name));
-        Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
+        Assert.Equal(shell.ProjectRowNamed("billing"), shell.SelectedSidebarRow);
         Assert.Contains(shell.SidebarRows, row => row is ProjectRow { Name: "billing" });
     }
 
@@ -367,7 +367,7 @@ public sealed class ShellViewModelTests : IDisposable
 
     /// <summary>
     /// Environments lists every environment in its own column, as All items lists items, and choosing a row opens it, with one
-    /// environment or several; the sidebar keeps Environments chosen.
+    /// environment or several; the sidebar marks the open one's row.
     /// </summary>
     [Fact]
     public void Environments_lists_its_environments_and_choosing_one_switches_to_it()
@@ -382,10 +382,11 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(["billing", "shop"], env.Rows.Select(row => row.Name));
         Assert.Equal(["1 stage", "1 stage"], env.Rows.Select(row => row.Subtitle));
         Assert.Equal("billing", env.SelectedRow?.Name);
-        Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
+        Assert.Equal(shell.ProjectRowNamed("billing"), shell.SelectedSidebarRow);
 
         env.SelectedRow = env.Rows[1];
         Assert.Equal("shop", env.OpenProject?.Name);
+        Assert.Equal(shell.ProjectRowNamed("shop"), shell.SelectedSidebarRow);
         Assert.Equal(["SHOP_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
 
         env.SelectedRow = env.Rows[0];
@@ -463,7 +464,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(["billing", "second"], env.Projects);
         Assert.Equal(["billing", "second"], shell.Projects.Select(project => project.Name));
         Assert.Equal("second", env.SelectedRow?.Name);
-        Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
+        Assert.Equal(shell.ProjectRowNamed("second"), shell.SelectedSidebarRow);
     }
 
     [Fact]

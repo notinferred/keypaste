@@ -2,27 +2,21 @@ using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>How Items' list is arranged: its sections and their folds, accounts on one site folded together, and the dot on items needing attention.</summary>
+/// <summary>How Items' list is arranged: its sections and their folds, and the dot on items needing attention.</summary>
 internal sealed partial class EntriesViewModel
 {
     private readonly List<RecommendationsViewModel> _attentionChecks = [];
     private Func<AppVaultSession, RecommendationsViewModel>? _securityChecks;
 
-    // Filled as the rows are listed: each row drawn inside an unfolded same-site row.
-    private readonly HashSet<EntryRow> _underSite = new(ReferenceEqualityComparer.Instance);
-
-    // The section and same-site row the chosen item is in, open for as long as it is chosen, whatever the person folded.
+    // The section the chosen item is in, open for as long as it is chosen, whatever the person folded.
     private string? _revealedSection;
-    private string? _revealedSite;
 
-    /// <summary>Accounts on one website, as one section folds them, before any fold is applied.</summary>
-    private sealed record SiteFold(string Key, string Site, IReadOnlyList<EntryRow> Accounts);
-
-    /// <summary>One section as arranged before any fold is applied: its rows and same-site folds in drawn order.</summary>
-    private sealed record ArrangedSection(string Key, string Title, int Count, IReadOnlyList<object> Parts);
+    /// <summary>One section as arranged before any fold is applied: its rows in drawn order.</summary>
+    private sealed record ArrangedSection(string Key, string Title, IReadOnlyList<EntryRow> Rows);
 
     /// <summary>The grouping and folds the person chose, the shell's so they outlive this screen.</summary>
     internal ListArrangement Arrangement { get; init; } = new();
@@ -51,7 +45,7 @@ internal sealed partial class EntriesViewModel
 
             Arrangement.Grouping = value;
 
-            // The chosen item stays in view under the new sections, its section or same-site row opened if it lands in a folded one.
+            // The chosen item stays in view under the new sections, its section opened if it lands in a folded one.
             RevealSelected();
             OnPropertyChanged();
             OnPropertyChanged(nameof(ListedRows));
@@ -65,9 +59,14 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// The header's Recent menu (DESIGN, List header; A12): Sort by and its sorts, a line, Ascending and Descending, a line, then Group by,
-    /// None and Folder, the ones in force marked.
+    /// None and Folder, the ones in force marked; inside a folder, Group by is left out, since its list holds one folder.
     /// </summary>
-    internal IReadOnlyList<ListOrderChoice> OrderChoices =>
+    internal IReadOnlyList<ListOrderChoice> OrderChoices => OffersGrouping ? [.. SortingChoices, .. GroupingChoices] : SortingChoices;
+
+    /// <summary>Whether grouping can split the list: not inside a folder, whose list holds that folder alone.</summary>
+    private bool OffersGrouping => Place != ItemPlace.Folder;
+
+    private IReadOnlyList<ListOrderChoice> SortingChoices =>
     [
         new(Strings.SortBy, Strings.SortBy, null, null, null),
         .. SortChoices.Select(sort => new ListOrderChoice(sort.Name, sort.Spoken, sort.Arrow is null ? null : "check", SortByCommand, sort.Column)),
@@ -79,6 +78,10 @@ internal sealed partial class EntriesViewModel
                 Table.Order?.Descending == way.Item1 ? "check" : null,
                 RunSortCommand,
                 way.Item1)),
+    ];
+
+    private IReadOnlyList<ListOrderChoice> GroupingChoices =>
+    [
         ListOrderChoice.Line,
         new(Strings.GroupBy, Strings.GroupBy, null, null, null),
         .. new[] { (ListGrouping.None, Strings.GroupByNone), (ListGrouping.Folder, Strings.Folder) }
@@ -90,12 +93,11 @@ internal sealed partial class EntriesViewModel
                 way.Item1)),
     ];
 
-    /// <summary>The list as drawn: a heading over each section, its rows unless folded, and accounts on one site folded into one row unless unfolded.</summary>
+    /// <summary>The list as drawn: a heading over each section and its rows unless folded, each account its own row (A11).</summary>
     internal IReadOnlyList<object> ListedRows
     {
         get
         {
-            _underSite.Clear();
             List<object> listed = [];
 
             if (NewRow is { } making)
@@ -109,30 +111,12 @@ internal sealed partial class EntriesViewModel
 
                 if (section.Title.Length > 0)
                 {
-                    listed.Add(new ListSection(section.Key, section.Title, section.Count, collapsed, IsProjectSection(section.Key)));
+                    listed.Add(new ListSection(section.Key, section.Title, section.Rows.Count, collapsed, IsProjectSection(section.Key)));
                 }
 
-                if (collapsed)
+                if (!collapsed)
                 {
-                    continue;
-                }
-
-                foreach (var part in section.Parts)
-                {
-                    if (part is not SiteFold site)
-                    {
-                        listed.Add(part);
-                        continue;
-                    }
-
-                    var expanded = IsExpanded(site.Key);
-                    listed.Add(new SiteRow(site.Key, site.Site, site.Accounts, expanded));
-
-                    if (expanded)
-                    {
-                        _underSite.UnionWith(site.Accounts);
-                        listed.AddRange(site.Accounts);
-                    }
+                    listed.AddRange(section.Rows);
                 }
             }
 
@@ -141,19 +125,13 @@ internal sealed partial class EntriesViewModel
     }
 
     /// <summary>Every row in the order the list draws it with every fold open, which the search's arrows and Return walk.</summary>
-    private IEnumerable<EntryRow> InDrawnOrder() =>
-        Arranged().SelectMany(section => section.Parts).SelectMany(part => part is SiteFold site ? site.Accounts : [(EntryRow)part]);
+    private IEnumerable<EntryRow> InDrawnOrder() => Arranged().SelectMany(section => section.Rows);
 
     private bool IsCollapsed(string section) => Arrangement.Collapsed.Contains(section) && section != _revealedSection;
 
-    private bool IsExpanded(string site) => Arrangement.Expanded.Contains(site) || site == _revealedSite;
-
-    /// <summary>The sections with their rows and same-site folds, before any fold is applied.</summary>
+    /// <summary>The sections with their rows, before any fold is applied.</summary>
     private List<ArrangedSection> Arranged() =>
-        [.. Sections().Select(section => new ArrangedSection(section.Key, section.Title, section.Rows.Count, Fold(section.Key, section.Rows)))];
-
-    /// <summary>Whether a row is listed under an unfolded same-site row, which draws it indented.</summary>
-    internal bool IsUnderSite(EntryRow row) => _underSite.Contains(row);
+        [.. Sections().Select(section => new ArrangedSection(section.Key, section.Title, section.Rows))];
 
     /// <summary>A section's heading pressed: folds its rows away, or back.</summary>
     [RelayCommand]
@@ -172,26 +150,10 @@ internal sealed partial class EntriesViewModel
         OnPropertyChanged(nameof(ListedRows));
     }
 
-    /// <summary>A same-site row pressed: shows each account under it, or folds them back.</summary>
-    [RelayCommand]
-    private void ToggleSite(SiteRow site)
-    {
-        if (site.Key == _revealedSite && !Arrangement.Expanded.Contains(site.Key))
-        {
-            _revealedSite = null;
-        }
-        else if (!Arrangement.Expanded.Remove(site.Key))
-        {
-            Arrangement.Expanded.Add(site.Key);
-        }
-
-        OnPropertyChanged(nameof(ListedRows));
-    }
-
     /// <summary>The rows in sections, each with its key and title; one untitled section where the list has none.</summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> Sections()
     {
-        var grouping = Grouping;
+        var grouping = OffersGrouping ? Grouping : ListGrouping.None;
 
         if (IsSearching && Rows.Count > 0)
         {
@@ -225,42 +187,18 @@ internal sealed partial class EntriesViewModel
     // A section keyed by a project's own group, whose heading draws its name as a project's.
     private static bool IsProjectSection(string key) => key.StartsWith("folder:", StringComparison.Ordinal) && EnvConvention.ProjectOf(key["folder:".Length..]) is not null;
 
-    /// <summary>A section's rows in order, two or more accounts on one website folded together where the first of them stands.</summary>
-    private static List<object> Fold(string section, IReadOnlyList<EntryRow> rows)
-    {
-        var bySite = rows.Where(row => row.Site.Length > 0).GroupBy(row => row.Site, StringComparer.Ordinal).Where(site => site.Count() > 1).ToDictionary(site => site.Key, site => (IReadOnlyList<EntryRow>)[.. site], StringComparer.Ordinal);
-        HashSet<string> placed = new(StringComparer.Ordinal);
-        List<object> parts = [];
-
-        foreach (var row in rows)
-        {
-            if (!bySite.TryGetValue(row.Site, out var accounts))
-            {
-                parts.Add(row);
-            }
-            else if (placed.Add(row.Site))
-            {
-                parts.Add(new SiteFold($"{section}|{row.Site}", row.Site, accounts));
-            }
-        }
-
-        return parts;
-    }
-
-    /// <summary>The chosen item comes into view: the section and same-site row it is in open while it stays chosen, and the person's own folds are kept.</summary>
+    /// <summary>The chosen item comes into view: the section it is in opens while it stays chosen, and the person's own folds are kept.</summary>
     private void RevealSelected()
     {
-        var (section, site) = (_revealedSection, _revealedSite);
+        var section = _revealedSection;
         _revealedSection = null;
-        _revealedSite = null;
 
-        if (Selected is { } row && Arranged().FirstOrDefault(arranged => arranged.Parts.Any(part => ReferenceEquals(part, row) || part is SiteFold fold && fold.Accounts.Contains(row, ReferenceEqualityComparer.Instance))) is { } holding)
+        if (Selected is { } row && Arranged().FirstOrDefault(arranged => arranged.Rows.Contains(row, ReferenceEqualityComparer.Instance)) is { } holding)
         {
             _revealedSection = Arrangement.Collapsed.Contains(holding.Key) ? holding.Key : null;
-            _revealedSite = holding.Parts.OfType<SiteFold>().FirstOrDefault(fold => fold.Accounts.Contains(row, ReferenceEqualityComparer.Instance)) is { } folded && !Arrangement.Expanded.Contains(folded.Key) ? folded.Key : null;
         }
 
-        if (section != _revealedSection || site != _revealedSite)
+        if (section != _revealedSection)
         {
             OnPropertyChanged(nameof(ListedRows));
         }
@@ -269,13 +207,12 @@ internal sealed partial class EntriesViewModel
     /// <summary>The search cleared: what it opened to show a choice folds again as the person left it.</summary>
     private void ForgetReveals()
     {
-        if (_revealedSection is null && _revealedSite is null)
+        if (_revealedSection is null)
         {
             return;
         }
 
         _revealedSection = null;
-        _revealedSite = null;
         OnPropertyChanged(nameof(ListedRows));
     }
 
@@ -352,19 +289,9 @@ internal sealed partial class EntriesViewModel
             flagged[vault] = [.. _securityChecks(vault).Passwords.Where(row => !row.IsDismissed).Select(row => row.Finding.EntryUuid)];
         }
 
-        var changed = false;
-
         foreach (var row in _all.Concat(Rows))
         {
-            var needs = flagged.TryGetValue(SessionOf(row), out var uuids) && uuids.Contains(row.Uuid);
-            changed |= row.NeedsAttention != needs;
-            row.NeedsAttention = needs;
-        }
-
-        // A same-site row's dot is read as the row is made, so a changed finding makes the rows again.
-        if (changed)
-        {
-            OnPropertyChanged(nameof(ListedRows));
+            row.NeedsAttention = flagged.TryGetValue(SessionOf(row), out var uuids) && uuids.Contains(row.Uuid);
         }
     }
 

@@ -32,10 +32,10 @@ public sealed class SearchBarTests
 
     private static void Seed(Vault vault)
     {
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "workday", Username = "dan@acme.dev", Password = "w-secret", Url = "https://acme.workday.com" });
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "work vpn", Username = "dan.ochoa", Password = "v-secret" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "workday", Username = "sam@acme.test", Password = "w-secret", Url = "https://acme.workday.com" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "work vpn", Username = "sam.rivera", Password = "v-secret" });
         vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "wordpress admin", Username = "editor@acme.dev", Password = "p-secret" });
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "gitlab", Username = "dan", Password = "g-secret" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "gitlab", Username = "sam", Password = "g-secret" });
         vault.AddEntry(new VaultEntry { Title = "netflix", Username = "family", Password = "n-secret" });
         Assert.True(vault.AddTag(new EntryName("Work", "gitlab"), "work"));
         Assert.True(vault.AddTag(new EntryName(string.Empty, "netflix"), Favorites.Tag));
@@ -362,6 +362,34 @@ public sealed class SearchBarTests
         Key(shell, PhysicalKey.Escape);
         Assert.False(shell.Named<TextBox>("TitleSearch").IsFocused);
         Assert.False(bar.IsDropdownOpen);
+    });
+
+    /// <summary>With nothing typed, no recent search and no saved one, the field takes the keyboard with no dropdown: an empty one is a bare box under it.</summary>
+    [Fact]
+    public Task A_focused_search_with_nothing_to_suggest_opens_no_dropdown() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-empty-", vault =>
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                vault.AddEntry(new VaultEntry { Title = "item " + i, Password = "p" });
+            }
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        Find(shell);
+
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
+        Assert.Empty(bar.Suggestions);
+        Assert.False(bar.IsDropdownOpen);
+        Assert.False(shell.Named<Popup>("DropdownPopup").IsOpen);
+
+        // Typing gives it rows, and it opens.
+        bar.Text = "item";
+        RenderedShell.Drain();
+        Assert.NotEmpty(bar.Suggestions);
+        Assert.True(shell.Named<Popup>("DropdownPopup").IsOpen);
     });
 
     [Fact]
@@ -764,7 +792,7 @@ public sealed class SearchBarTests
         using var shell = new RenderedShell("keypaste-bar-results-", vault =>
         {
             Seed(vault);
-            vault.AddEntry(new VaultEntry { Title = "work", Username = "dan", Password = "k-secret" });
+            vault.AddEntry(new VaultEntry { Title = "work", Username = "sam", Password = "k-secret" });
         });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
@@ -905,7 +933,12 @@ public sealed class SearchBarTests
         Menus.Choose(menu, rows.Single(row => Equals(row.Header, "This folder")));
         RenderedShell.Drain();
         Assert.Equal(SearchScope.ThisFolder, bar.Scope);
-        Assert.True(field.IsFocused && bar.IsDropdownOpen, "the dropdown did not come back as the scope menu closed");
+        // The field keeps the keyboard, and the dropdown comes back once it has a row to list; This folder suggests nothing until typed into.
+        Assert.True(field.IsFocused, "the field lost the keyboard as the scope menu closed");
+        Assert.Equal(bar.Suggestions.Count > 0, bar.IsDropdownOpen);
+        bar.Text = "git";
+        RenderedShell.Drain();
+        Assert.True(bar.IsDropdownOpen, "the dropdown did not come back with something to suggest");
     });
 
     [Fact]
@@ -914,8 +947,8 @@ public sealed class SearchBarTests
         using var shell = new RenderedShell("keypaste-bar-subfolders-", vault =>
         {
             Seed(vault);
-            vault.AddEntry(new VaultEntry { GroupPath = "Work/AWS", Title = "aws console", Username = "dan", Password = "a-secret" });
-            vault.AddEntry(new VaultEntry { GroupPath = "Workshop", Title = "aws workshop", Username = "dan", Password = "s-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work/AWS", Title = "aws console", Username = "sam", Password = "a-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Workshop", Title = "aws workshop", Username = "sam", Password = "s-secret" });
         });
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
@@ -971,7 +1004,7 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
         // An item's second line gives its username, why else it matched, then where it is.
         var gitlab = bar.Suggestions.Single(row => row.Text == "gitlab");
-        Assert.Equal("dan · tag work · in Work", gitlab.Detail);
+        Assert.Equal("sam · tag work · in Work", gitlab.Detail);
         Assert.Equal([new TextSpan(10, 4)], gitlab.DetailMarks);
         Assert.True(gitlab.StartsGroup || bar.Suggestions[0] == gitlab, "the items begin no group of their own");
 

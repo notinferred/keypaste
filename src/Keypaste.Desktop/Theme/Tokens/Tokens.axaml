@@ -25,7 +25,8 @@
       <SolidColorBrush x:Key="KpInk" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="KpText2" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="KpMuted" Color="{StaticResource KpSlate60}" />
-      <SolidColorBrush x:Key="KpDim" Color="{StaticResource KpSlate42}" />
+      <!-- dim reads 5.0:1 on the surface, as text at its sizes must (DESIGN, Colour). -->
+      <SolidColorBrush x:Key="KpDim" Color="{StaticResource KpSlate53}" />
       <SolidColorBrush x:Key="KpAccent" Color="{StaticResource KpBlue65}" />
       <SolidColorBrush x:Key="KpAccentText" Color="{StaticResource KpBlue78}" />
       <SolidColorBrush x:Key="KpAgent" Color="{StaticResource KpViolet82}" />
@@ -144,6 +145,7 @@
   <!-- The design sets text 1.4 times its size high; these are a meta line's and a label's, a label's to the whole pixel, since layout rounds a height up and 16.1 would take 17. -->
   <x:Double x:Key="KpLineHeightMeta">17.5</x:Double>
   <x:Double x:Key="KpLineHeightLabel">16</x:Double>
+  <x:Double x:Key="KpLineHeightSmall">16.8</x:Double>
   <x:Double x:Key="KpFontSizeLaterTag">10</x:Double>
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
@@ -489,6 +491,9 @@
   <Thickness x:Key="KpGeneratorPad">14</Thickness>
   <Thickness x:Key="KpGeneratorValuePadding">4,2,4,12</Thickness>
   <x:Double x:Key="KpGeneratorValueFontSize">15</x:Double>
+  <!-- The value's fixed box, in lines of its 15 px JetBrains Mono (1.32 em each): one for a password (209), two for a passphrase (A16). -->
+  <x:Double x:Key="KpGeneratorValueHeight">19.8</x:Double>
+  <x:Double x:Key="KpGeneratorValueWordsHeight">39.6</x:Double>
   <x:Double x:Key="KpGeneratorValueSpacing">2</x:Double>
   <x:Double x:Key="KpGeneratorValueButtonSize">24</x:Double>
   <x:Double x:Key="KpGeneratorValueIconSize">15</x:Double>
@@ -693,6 +698,10 @@
   <x:Double x:Key="KpKindsMenuHeight">36</x:Double>
   <Thickness x:Key="KpKindsMenuPadding">0,0,8,0</Thickness>
   <x:Double x:Key="KpItemRowColumnSpacing">10</x:Double>
+  <!-- A row on two lines (A11's same-named items): 6 over and under its words, its icon 1 down. The kit's 1 px between the lines is the
+       pixel layout adds rounding each line up, so none is set. -->
+  <Thickness x:Key="KpItemRowTwoMargin">0,6</Thickness>
+  <Thickness x:Key="KpItemRowTwoIconMargin">0,1,0,0</Thickness>
   <x:Double x:Key="KpRowMarksSpacing">6</x:Double>
   <Thickness x:Key="KpTrailBorderThickness">1</Thickness>
   <CornerRadius x:Key="KpTrailCornerRadius">4</CornerRadius>
@@ -701,12 +710,6 @@
   <x:Double x:Key="KpSectionFoldMinHeight">26</x:Double>
   <Thickness x:Key="KpSectionFoldPadding">12,0</Thickness>
   <x:Double x:Key="KpSectionFoldSpacing">6</x:Double>
-  <x:Double x:Key="KpSiteFoldMinHeight">44</x:Double>
-  <Thickness x:Key="KpSiteFoldPadding">10,6,12,6</Thickness>
-  <x:Double x:Key="KpSiteFoldColumnSpacing">12</x:Double>
-  <x:Double x:Key="KpSiteLinesSpacing">2</x:Double>
-  <x:Double x:Key="KpSiteHeadSpacing">6</x:Double>
-  <Thickness x:Key="KpSiteDotMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpRowPadding">12,6</Thickness>
   <Thickness x:Key="KpListItemMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpSidebarRowPadding">12,0</Thickness>
@@ -718,7 +721,6 @@
   <Thickness x:Key="KpRailRowGapMargin">0,12,0,2</Thickness>
   <Thickness x:Key="KpItemRowMargin">6,0</Thickness>
   <Thickness x:Key="KpItemRowPadding">12,0</Thickness>
-  <Thickness x:Key="KpItemRowUnderSitePadding">32,6,12,6</Thickness>
   <Thickness x:Key="KpItemRowSegmentedPadding">2</Thickness>
   <Thickness x:Key="KpPlaceIconMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
@@ -733,7 +735,6 @@
   <Thickness x:Key="KpLineRowsMargin">6,0</Thickness>
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
-  <x:Double x:Key="KpSiteMonogramSize">30</x:Double>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
        The field is search-width, 28 high, 10 in at each side, drawn 4 inside its control for the focus ring's room; its scope pill is 20 high on the control fill. -->
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>
