@@ -41,17 +41,15 @@
 # A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
 # re-run. --wait polls the workflow's push runs at the tag until each has finished, and refuses when none
-# of them succeeded, when none appeared, or when one is still going after the last poll; the guard calls it
-# before either question below.
+# of them succeeded, when none appeared, or when one is still going after the last poll. The guard waits
+# before it checks every required gate and takes the run ID.
 #
 # Usage:
 #   require-green-gates.sh <sha> <tag-ref>                   # every required workflow's run at the tag is green and whole
-#   require-green-gates.sh --run-id <workflow> <sha> <tag-ref>   # prints run_id=<n> for that workflow's run at the tag
+#   require-green-gates.sh --run-id <workflow> <sha> <tag-ref>   # checks all gates and prints run_id=<n> for the named required workflow
 #   require-green-gates.sh --wait <workflow> <sha> <tag-ref>     # returns once that workflow's run at the tag finished green
 #
-# <tag-ref> is refs/tags/v<version>. --run-id answers a second question off the same reply: WHICH run built the
-# commit being released, so release.yml takes that run's packages rather than rebuilding them. It is the run the
-# first form judged, found by the same filter.
+# <tag-ref> is refs/tags/v<version>. --run-id writes only the verified run ID to the workflow's output file.
 #
 # Environment:
 #   GITHUB_REPOSITORY        owner/name to ask about        (required)
@@ -163,7 +161,7 @@ fi
 
 runs="$(runs_for_sha '&status=success')" || exit 1
 
-# The one successful run of workflow $1 at the tag, as "run_id=<n>"; otherwise an error, and status 1.
+# The one successful run of workflow $1 at the tag.
 tag_run_id() {
   local ids id n=0
   ids="$(at_the_tag "$runs" "$1" '.id')" || exit 1
@@ -179,13 +177,8 @@ tag_run_id() {
     echo "::error::$n successful $1 runs at $TAG for $SHA; a release must not choose between them" >&2
     return 1
   fi
-  echo "run_id=$ids"
+  echo "$id"
 }
-
-if [ "$MODE" = run-id ]; then
-  tag_run_id "$WANT_WORKFLOW" || exit 1
-  exit 0
-fi
 
 # Whether ci run $1 is whole, as the header says; each missing part is named, and an unreadable reply refuses.
 ci_run_is_whole() {
@@ -213,16 +206,22 @@ ci_run_is_whole() {
 
 required="$(required_workflows | tr '\n' ' ')"
 missing=0
+verified_id=''
 for wf in $required; do
   if ! id="$(tag_run_id "$wf")"; then missing=1; continue; fi
-  id="${id#run_id=}"
   # One line, so the second negative control in verify-green-gates.sh can delete it and get the shape before the run's jobs were read.
   if [ "$wf" = ci ] && ! ci_run_is_whole "$id"; then missing=1; continue; fi
-  echo "  ok  $wf: run $id at $TAG is green for $SHA"
+  if [ "$wf" = "$WANT_WORKFLOW" ]; then verified_id="$id"; fi
+  echo "  ok  $wf: run $id at $TAG is green for $SHA" >&2
 done
 
 if [ "$missing" -ne 0 ]; then
   echo "::error::if a runner failed the tag's run, re-run its failed jobs and then this release's; if a check failed, fix it on main and cut a new tag" >&2
   die "refusing to release $SHA"
 fi
-echo "every required gate is green at $TAG for $SHA: $required"
+if [ "$MODE" = run-id ]; then
+  [ -n "$verified_id" ] || die "$WANT_WORKFLOW is not a required gate for this release"
+  echo "run_id=$verified_id"
+else
+  echo "every required gate is green at $TAG for $SHA: $required"
+fi

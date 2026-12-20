@@ -16,6 +16,7 @@
 #     where any other blocking job failed or was skipped refuses; a failed advisory job does not;
 #   - the required set is read from release-targets.json, so a component with its own gate is
 #     required at the tag without an edit here, and the release workflow never requires itself;
+#   - --run-id emits only the checked run ID after every required gate passes, using the same list of runs;
 #   - --wait waits for the tag's own run: one still going that then succeeds is accepted, and one still going
 #     at the last poll, one that never appears and one that failed each refuse;
 #   - an empty or malformed reply, about the runs or about a run's jobs, refuses rather than counting as
@@ -124,12 +125,21 @@ run_case() {
     export KEYPASTE_GATES_WAIT_SECONDS=0
     if [ -n "${KEYPASTE_RELEASE_DEFINITION:-}" ]; then export KEYPASTE_RELEASE_DEFINITION; else unset KEYPASTE_RELEASE_DEFINITION; fi
     bash "$subject" "${args[@]}"
-  ) >"$OUT" 2>&1 || rc=$?
+  ) >"$WORK/stdout" 2>"$OUT" || rc=$?
+  # release.yml sends stdout straight to GITHUB_OUTPUT, so even one extra line can change the result.
+  if [ "${args[0]}" = --run-id ]; then
+    if [ "$rc" -eq 0 ]; then
+      [ "$(<"$WORK/stdout")" = "$want_text" ] || die "$name: expected only '$want_text' on stdout"
+      [ "$(<"$WORK/calls-$cases_run")" = 1 ] || die "$name: expected one lookup of the tag's runs"
+    elif [ -s "$WORK/stdout" ]; then
+      die "$name: a refused release wrote to the workflow output"
+    fi
+  fi
   [ "$rc" -eq 0 ] && accepted=$((accepted + 1))
   [ "$rc" -eq "$want_rc" ] \
-    || { sed -n '1,20p' "$OUT" >&2; die "$name: exit $rc, expected $want_rc"; }
-  grep -qF "$want_text" "$OUT" \
-    || { sed -n '1,20p' "$OUT" >&2; die "$name: exited $rc but never said '$want_text'"; }
+    || { sed -n '1,20p' "$OUT" "$WORK/stdout" >&2; die "$name: exit $rc, expected $want_rc"; }
+  grep -qF "$want_text" "$OUT" "$WORK/stdout" \
+    || { sed -n '1,20p' "$OUT" "$WORK/stdout" >&2; die "$name: exited $rc but never said '$want_text'"; }
   printf '  %-14s %-16s exit %s\n' "$( [ "$rc" -eq 0 ] && echo accepted || echo refused )" "$name" "$rc"
 }
 
@@ -264,6 +274,14 @@ run_case "run-id-not-at-the-tag" ok "$MAIN_ONLY" "$SUBJECT" 1 "a release cannot 
 run_case "run-id-dispatch-at-the-tag" ok "$DISPATCH_AT_THE_TAG" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
 run_case "run-id-ambiguous"      ok "$TAG_TWICE" "$SUBJECT" 1 "must not choose between them" --run-id ci "$SHA" "$REF"
 run_case "run-id-from-a-pr"      ok "$TAG_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
+run_case "run-id-not-required"   ok "$EXTRA_GREEN" "$SUBJECT" 1 "extra is not a required gate" --run-id extra "$SHA" "$REF"
+JOBS="$TOOLS_SKIPPED"
+run_case "run-id-tools-skipped"  ok "$GREEN" "$SUBJECT" 1 "its tools jobs did not all run and pass" --run-id ci "$SHA" "$REF"
+JOBS="$WHOLE_RUN"
+KEYPASTE_RELEASE_DEFINITION="$EXTRA_DEFINITION"
+run_case "run-id-extra-absent"   ok "$GREEN" "$SUBJECT" 1 "no successful extra run" --run-id ci "$SHA" "$REF"
+run_case "run-id-among-required" ok "$EXTRA_GREEN" "$SUBJECT" 0 "run_id=22" --run-id ci "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION=''
 
 echo "== the tag's own run is waited for, three polls apart here"
 PENDING=2
@@ -308,8 +326,8 @@ echo "  the widened copy accepts a green dispatch with no tag run, so taking onl
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 10 ] \
-  || die "$accepted cases were accepted, expected exactly 10 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose push-run was skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
+[ "$accepted" -eq 11 ] \
+  || die "$accepted cases were accepted, expected exactly 11 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose push-run was skipped, the tag run whose advisory jobs failed, the ci run ID with and without an extra required workflow, the wait that ended green, and the three weakened controls)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - each required workflow's own push run

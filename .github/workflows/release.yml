@@ -88,11 +88,7 @@ jobs:
           # The tag's ci run started with this one, so its verdict is waited for rather than read while it runs.
           scripts/require-green-gates.sh --wait ci "$GITHUB_SHA" "$GITHUB_REF"
 
-          # That run alone is the evidence: no dispatch, schedule or branch run at the commit stands in for it.
-          scripts/require-green-gates.sh "$GITHUB_SHA" "$GITHUB_REF"
-
-          # The same run built this commit's packages. They are what the publish job takes, so a release
-          # never republishes bytes a second build made.
+          # Take the package run ID from the gate check so a later lookup cannot select a different run.
           scripts/require-green-gates.sh --run-id ci "$GITHUB_SHA" "$GITHUB_REF" >> "$GITHUB_OUTPUT"
 
       - name: Verify one release definition answers for every target
