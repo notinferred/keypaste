@@ -44,7 +44,7 @@ internal static class RunnerNode
         return string.Empty;
     }
 
-    // The first start of node on a fresh Windows runner takes 16 to 60 seconds, which no launch timed by Timeout should pay.
+    // --version exits before JavaScript starts, leaving its first startup cost to a timed launch on Windows.
     private static void StartOnce(string node)
     {
         lock (_gate)
@@ -54,8 +54,9 @@ internal static class RunnerNode
                 return;
             }
 
-            var version = new SystemProcessRunner().Run(node, ["--version"], stdin: null, new UTF8Encoding(false), _firstStart);
-            Assert.True(version.Succeeded, $"{node} --version: exit {version.ExitCode}: {version.StandardError}");
+            var startup = new SystemProcessRunner().Run(node, ["-e", "process.stdout.write('ready')"], stdin: null, new UTF8Encoding(false), _firstStart);
+            Assert.True(startup.Succeeded, $"Node failed to start JavaScript (exit {startup.ExitCode}).");
+            Assert.True(startup.StandardOutput == "ready", "Node did not write the JavaScript startup marker.");
             _started = node;
         }
     }
