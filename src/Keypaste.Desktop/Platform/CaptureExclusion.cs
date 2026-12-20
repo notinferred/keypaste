@@ -33,6 +33,7 @@ internal sealed class CaptureExclusion : IDisposable
     private readonly Action<TopLevel, bool> _exclude;
     private readonly HashSet<WindowBase> _windows = [];
     private readonly IDisposable _watch;
+    private bool _leftOutNow;
 
     /// <summary>Follows every window keypaste shows from now on, applying the setting <paramref name="preferences"/> holds.</summary>
     /// <param name="preferences">Where the setting is read, and changes are heard.</param>
@@ -44,6 +45,7 @@ internal sealed class CaptureExclusion : IDisposable
 
         _preferences = preferences;
         _exclude = exclude;
+        _leftOutNow = preferences.HidesFromCapture;
         _watch = Visual.IsVisibleProperty.Changed.AddClassHandler<WindowBase>(OnVisibleChanged);
         _preferences.Changed += OnPreferencesChanged;
     }
@@ -104,7 +106,7 @@ internal sealed class CaptureExclusion : IDisposable
 
         window.Closed += OnClosed;
 
-        if (_preferences.HidesFromCapture)
+        if (_leftOutNow)
         {
             _exclude(window, true);
         }
@@ -120,11 +122,17 @@ internal sealed class CaptureExclusion : IDisposable
 
     private void OnPreferencesChanged(object? sender, EventArgs e)
     {
-        var leftOut = _preferences.HidesFromCapture;
+        // Every preference saved raises this; only a change of this one reaches the windows.
+        if (_preferences.HidesFromCapture == _leftOutNow)
+        {
+            return;
+        }
+
+        _leftOutNow = !_leftOutNow;
 
         foreach (var window in _windows)
         {
-            _exclude(window, leftOut);
+            _exclude(window, _leftOutNow);
         }
     }
 
