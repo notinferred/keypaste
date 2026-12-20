@@ -72,7 +72,9 @@ public sealed class FoldersInTheWindowTests
         var popover = shell.Named<Avalonia.Controls.Primitives.Popup>("MovePopover");
         Assert.True(popover.IsOpen, "Move to… opened no popover");
         var drawn = ((Control)popover.Child!).GetVisualDescendants().ToList();
-        Assert.True(drawn.OfType<TextBox>().Single(box => box.Name == "MoveQuery").IsFocused, "the popover's query did not take the keyboard");
+        var query = drawn.OfType<Keypaste.Desktop.Controls.SearchField>().Single(box => box.Name == "MoveQuery");
+        Assert.True(query.IsFocused, "the popover's query did not take the keyboard");
+        Assert.DoesNotContain(":keyboard", query.Classes);
         Assert.Equal("Move github to…", entries.MoveTitle);
         Assert.Equal([Strings.NoFolder, "Work", "Work / AWS"], entries.MoveMatches.Select(choice => choice.Name));
         Assert.Equal([Strings.NoFolder], entries.MoveMatches.Where(choice => choice.IsCurrent).Select(choice => choice.Name));
