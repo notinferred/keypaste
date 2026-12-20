@@ -277,7 +277,7 @@ internal sealed partial class EntriesView : UserControl
 
     /// <summary>
     /// The arrows walk the rows as drawn, headings included, and choose an item as they reach it, or only move the keyboard where the detail would replace
-    /// the list; on a heading or a same-site row, Return, Space and Left or Right fold it.
+    /// the list; on a heading, Return, Space and Left or Right fold it.
     /// </summary>
     private void OnRowsKeyDown(object? sender, KeyEventArgs e)
     {

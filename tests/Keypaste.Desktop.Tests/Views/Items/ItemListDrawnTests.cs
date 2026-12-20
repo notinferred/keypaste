@@ -106,7 +106,7 @@ public sealed class ItemListDrawnTests
         Assert.False(shell.Named<Border>("ItemFields").IsEffectivelyVisible, "the fields stayed beside the history");
     });
 
-    /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading or a same-site row.</summary>
+    /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>
     [Fact]
     public Task Shift_arrows_and_type_ahead_never_choose_a_heading() => HeadlessSession.On(() =>
     {

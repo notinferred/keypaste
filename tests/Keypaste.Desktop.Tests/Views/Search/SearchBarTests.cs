@@ -32,10 +32,10 @@ public sealed class SearchBarTests
 
     private static void Seed(Vault vault)
     {
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "workday", Username = "dan@acme.dev", Password = "w-secret", Url = "https://acme.workday.com" });
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "work vpn", Username = "dan.ochoa", Password = "v-secret" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "workday", Username = "sam@acme.test", Password = "w-secret", Url = "https://acme.workday.com" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "work vpn", Username = "sam.rivera", Password = "v-secret" });
         vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "wordpress admin", Username = "editor@acme.dev", Password = "p-secret" });
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "gitlab", Username = "dan", Password = "g-secret" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "gitlab", Username = "sam", Password = "g-secret" });
         vault.AddEntry(new VaultEntry { Title = "netflix", Username = "family", Password = "n-secret" });
         Assert.True(vault.AddTag(new EntryName("Work", "gitlab"), "work"));
         Assert.True(vault.AddTag(new EntryName(string.Empty, "netflix"), Favorites.Tag));
@@ -792,7 +792,7 @@ public sealed class SearchBarTests
         using var shell = new RenderedShell("keypaste-bar-results-", vault =>
         {
             Seed(vault);
-            vault.AddEntry(new VaultEntry { Title = "work", Username = "dan", Password = "k-secret" });
+            vault.AddEntry(new VaultEntry { Title = "work", Username = "sam", Password = "k-secret" });
         });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
@@ -947,8 +947,8 @@ public sealed class SearchBarTests
         using var shell = new RenderedShell("keypaste-bar-subfolders-", vault =>
         {
             Seed(vault);
-            vault.AddEntry(new VaultEntry { GroupPath = "Work/AWS", Title = "aws console", Username = "dan", Password = "a-secret" });
-            vault.AddEntry(new VaultEntry { GroupPath = "Workshop", Title = "aws workshop", Username = "dan", Password = "s-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work/AWS", Title = "aws console", Username = "sam", Password = "a-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Workshop", Title = "aws workshop", Username = "sam", Password = "s-secret" });
         });
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
@@ -1004,7 +1004,7 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
         // An item's second line gives its username, why else it matched, then where it is.
         var gitlab = bar.Suggestions.Single(row => row.Text == "gitlab");
-        Assert.Equal("dan · tag work · in Work", gitlab.Detail);
+        Assert.Equal("sam · tag work · in Work", gitlab.Detail);
         Assert.Equal([new TextSpan(10, 4)], gitlab.DetailMarks);
         Assert.True(gitlab.StartsGroup || bar.Suggestions[0] == gitlab, "the items begin no group of their own");
 

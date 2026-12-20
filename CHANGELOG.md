@@ -152,6 +152,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Removed
 
+- **Accounts on one website folded into one row:** Each account is its own row; items sharing a title show their username under the name.
 - **Share's extra choices:** Share makes a link of the whole item or one field, no longer of several chosen fields, always with a passphrase of six generated words; Recipient and Require a passphrase are gone from the app, and `keypaste share` still takes `--passphrase` and `--no-passphrase`. Revoke link left the sheet that makes a link; Security › Shared links revokes it. A link shared with you is saved as a new item with Save, which names the vault it saves to; Add to an item's field and the title box are gone.
 - **The item's ⋯ menu's extra rows:** Rotate, Generate a new password…, the one-time code's rows, Add field…, Add attachment…, Copy KeePass ID, Import as variables, Leave out of Security's checks and Hide from browser fill left the ⋯ menu. Rotate, Generate a new password…, the one-time code's rows, Add field… and Add attachment… stay in the app menu's Item menu; Security's findings still leave a password out of checks, and KeePassXC's own settings still hide an item from browser fill.
 - **Move's No folder:** Move's popover lists the vault's folders and New folder….
