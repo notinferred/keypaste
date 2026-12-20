@@ -21,13 +21,32 @@ function OwnerId([IntPtr]$handle) {
   return $ownerId
 }
 
+function Refuse([string]$reason) {
+  throw "$reason. Refusing desktop input."
+}
+
+# UI Automation can expose both hidden and visible elements with the same name.
+function RequireVisibleHeading($headings) {
+  if ($headings.Count -eq 0) { Refuse 'The exact privacy heading was not found' }
+  $onScreen = 0
+  foreach ($heading in $headings) {
+    $current = $heading.Current
+    if ($current.IsOffscreen) { continue }
+    $onScreen++
+    $bounds = $current.BoundingRectangle
+    if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return }
+  }
+  if ($onScreen -eq 0) { Refuse 'All matching privacy headings are offscreen' }
+  Refuse 'No onscreen privacy heading has positive width and height'
+}
+
 $handle = [Keypaste.Setup]::GetForegroundWindow()
 if ($handle -eq [IntPtr]::Zero) { return }
 $auto = [System.Windows.Automation.AutomationElement]
 $window = $auto::FromHandle($handle)
 $heading = New-Object System.Windows.Automation.PropertyCondition($auto::NameProperty, 'Choose privacy settings for your device')
-$prompt = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $heading)
-if (-not $prompt -and $window.Current.Name -cne 'Microsoft account') { return }
+$prompts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $heading)
+if ($prompts.Count -eq 0 -and $window.Current.Name -cne 'Microsoft account') { return }
 
 $owner = Get-Process -Id (OwnerId $handle)
 $cloud = "$env:SystemRoot\SystemApps\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy"
@@ -37,27 +56,25 @@ $hosts = @(
   "$cloud\CloudExperienceHostBroker.exe"
   "$cloud\CloudExperienceHost.exe"
 )
-$detail = "process $($owner.Id) ($($owner.Path)), class $($window.Current.ClassName)"
-if ($owner.SessionId -ne (Get-Process -Id $PID).SessionId -or $owner.Path -notin $hosts -or
-    $window.Current.ProcessId -ne $owner.Id -or $window.Current.Name -cne 'Microsoft account' -or
-    -not $prompt -or $prompt.Current.IsOffscreen -or
-    $prompt.Current.BoundingRectangle.Width -le 0 -or $prompt.Current.BoundingRectangle.Height -le 0) {
-  throw "Cannot verify Windows privacy setup in $detail. Refusing desktop input."
-}
+if ($owner.SessionId -ne (Get-Process -Id $PID).SessionId) { Refuse 'The setup window belongs to another session' }
+if ($owner.Path -notin $hosts) { Refuse 'The window owner is not an expected Windows setup host' }
+if ($window.Current.ProcessId -ne $owner.Id) { Refuse 'UI Automation and Windows disagree on the window owner' }
+if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
+RequireVisibleHeading $prompts
 
 # The foreground might have changed while UI Automation read the screen.
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {
-  throw "The setup window changed in $detail. Refusing desktop input."
+  Refuse 'The setup window or its owner changed'
 }
 if (-not [Keypaste.Setup]::ShowWindowAsync($handle, 0)) {
-  throw "Could not hide Windows privacy setup in $detail. Refusing desktop input."
+  Refuse 'Could not hide Windows privacy setup'
 }
 $deadline = [DateTime]::UtcNow.AddSeconds(5)
 do {
   if (-not [Keypaste.Setup]::IsWindowVisible($handle) -and [Keypaste.Setup]::GetForegroundWindow() -ne $handle) {
-    Write-Output "Hid Windows privacy setup in $detail without answering it."
+    Write-Output 'Hid Windows privacy setup without answering it.'
     return
   }
   Start-Sleep -Milliseconds 100
 } while ([DateTime]::UtcNow -lt $deadline)
-throw "Windows privacy setup still covers the desktop in $detail. Refusing desktop input."
+Refuse 'Windows privacy setup still covers the desktop'

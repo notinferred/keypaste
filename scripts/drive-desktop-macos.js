@@ -484,11 +484,24 @@ function act(pid, action, args) {
       press(found.node, args[0]);
       return `${action === 'invoke' ? 'invoked' : 'toggled'} '${args[0]}'`;
     }
+    case 'toggle-state':
     case 'check': {
+      const read = action === 'toggle-state';
       const want = { on: '1', off: '0' }[args[1]];
-      if (!want) throw new Refused(`check takes on or off, not '${args[1]}'`);
-      const found = located(pid, args[0], node => TOGGLES.test(node.role) && /^[01]$/.test(node.attribute('AXValue')));
+      if (!read && !want) throw new Refused(`check takes on or off, not '${args[1]}'`);
+      const toggle = node => TOGGLES.test(node.role) && /^[01]$/.test(node.attribute('AXValue'));
+      const found = located(pid, args[0], toggle, 30, read && !!args[1]);
       if (!found) throw new Refused(`no check box or switch '${args[0]}'`);
+      // Read the switch and its optional note together without pressing it.
+      if (read) {
+        if (found.node.attribute('AXValue') === '0') return 'off';
+        if (!args[1]) return 'on';
+        if (found.all.some(locate(args[1]).matches)) return 'on with note';
+        if (found.all.length >= LIMIT || found.all.some(node => node.depth >= DEPTH)) {
+          throw new Refused(`the accessibility tree was cut short before ruling out '${args[1]}'`);
+        }
+        return 'on';
+      }
       if (found.node.attribute('AXValue') !== want) {
         press(found.node, args[0]);
         if (!until(5, () => (ax.text(found.node.element, 'AXValue') === want ? true : null))) {

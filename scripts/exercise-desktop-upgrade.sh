@@ -20,12 +20,12 @@
 # beside the old image: the lower app links keypaste from Settings, a start of the higher image while the lower
 # app runs hands off to it and still re-points the link, the higher app then starts on its own, a later
 # start of the lower one leaves the link, and the person then deletes the lower image. Removing the image
-# leaves the link naming a missing file, which is recorded as a known limit, not checked. On macOS the lower
-# app's Settings links keypaste at /usr/local/bin, made with sudo while Link is offered as a runner has nobody
-# to answer the administrator dialog, and turns on Open at login. The upgrade quits the app, has Finder move the
-# old keypaste.app to the Trash and copies the new one from its DMG to the same path, so the link and the
-# LaunchAgent, which name that path, must come through unchanged with the five files; the upgraded app must
-# then unlock the vault. Uninstalling moves the bundle to the Trash and leaves the link and the LaunchAgent.
+# leaves the link naming a missing file, which is recorded as a known limit, not checked.
+# On macOS the runner uses sudo for the link because nobody can answer the administrator dialog.
+# The lower app's Settings confirms the link and turns on Open at login before the app quits.
+# Finder moves the old keypaste.app to the Trash and copies the new one from its DMG to the same path.
+# The upgraded app must unlock the vault and show the same login item status without another press.
+# Moving the bundle to the Trash must leave the files and link intact without creating a legacy LaunchAgent.
 #
 # A rehearsal makes the data with a CLI/MCP built from this commit instead. The candidates are never
 # attested either way, so no check changes; the run is never release evidence.
@@ -114,12 +114,13 @@ usage() {
 # --- classification -------------------------------------------------------------------------------
 
 classify() {
-  local dir="$1" check result why record status detail blocked='' platform made
+  local dir="$1" check result why record status detail blocked='' platform made login=''
   if [ "$(fact_of "$dir" finished)" != true ]; then
     for check in "${CHECKS[@]}"; do verdict "$check" harness-failure 'the run left no finished record'; done
     return
   fi
   platform="$(fact_of "$dir" platform)"
+  if [ "$platform" = macos ]; then login="$(fact_of "$dir" login_item_lower)"; fi
 
   judge() {
     local action="$1"
@@ -195,6 +196,8 @@ classify() {
       && terminal_runs fixture "$LOWER"; }; then :
     elif [ "$platform" = macos ] && ! { judge window && judge unlocked && judge settings && judge link-offered && judge link-made \
       && judge link-cli && judge linked && judge open-at-login && judge login-item && terminal_runs fixture "$LOWER"; }; then :
+    elif [ "$platform" = macos ] && [ "$login" != enabled ] && [ "$login" != 'awaiting approval' ]; then
+      result=contradiction; why="Open at login did not register the lower app (${login:-no status})"
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
     elif [ "$platform" != windows ] && [ "$(fact_of "$dir" fixture_maker)" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != sealed ]; then
       result=contradiction; why="the lower app's first unlock left 1.0.0's project folders as: $(fact_of "$dir" projects_after_unlock)"
@@ -202,7 +205,7 @@ classify() {
     else
       result=pass; why="$made"
       if [ "$platform" = linux ]; then why="$why; Settings linked keypaste and a new terminal runs $LOWER through it, the login shell reading $(fact_of "$dir" shell_profile)"; fi
-      if [ "$platform" = macos ]; then why="$why; the runner made the link with sudo while Settings offered Link, whose Link then found this copy linked, Open at login was turned on, and a new terminal runs $LOWER through the link"; fi
+      if [ "$platform" = macos ]; then why="$why. The runner made the link with sudo while Settings offered Link. Settings recognized it and a new terminal runs $LOWER through it. Open at login was $login."; fi
       if [ "$(fact_of "$dir" projects_after_unlock)" = sealed ]; then why="$why; its first unlock sealed 1.0.0's three project folders and kept projects.json as projects.json.1.0.0"; fi
       if [ "$(fact_of "$dir" rehearsal)" = true ]; then why="$why; the CLI/MCP that made the data is a branch build of this commit, not a published release"; fi
     fi
@@ -236,10 +239,12 @@ classify() {
     elif [ "$(fact_of "$dir" token_after_upgrade)" != "${VALUES[2]}" ]; then result=contradiction; why="the vault reads $(fact_of "$dir" token_after_upgrade) for $VARIABLE, not ${VALUES[2]}"
     elif [ "$(fact_of "$dir" log_verify_after_upgrade)" != pass ]; then result=contradiction; why="keypaste log verify says $(fact_of "$dir" log_verify_after_upgrade)"
     elif [ "$(fact_of "$dir" keepassxc_after_upgrade)" != "$HISTORY_TITLES" ]; then result=contradiction; why="KeePassXC reads $(fact_of "$dir" keepassxc_after_upgrade) revisions for $VARIABLE, not $HISTORY_TITLES"
-    elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-locked; }; then :
+    elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-settings && judge upgraded-login-item && judge upgraded-locked; }; then :
+    elif [ "$platform" = macos ] && [ "$(fact_of "$dir" login_item_upgraded)" != "$login" ]; then
+      result=contradiction; why="Open at login changed from $login to '$(fact_of "$dir" login_item_upgraded)' after upgrade"
     elif [ "$platform" = macos ] && ! unlock_changes_valid; then
       result=contradiction; why="after unlock and lock, settings were $(fact_of "$dir" unlock_settings), audit was $(fact_of "$dir" unlock_audit) and these files changed: $(fact_of "$dir" unlock_changed)"
-    elif [ "$platform" = macos ]; then result=pass; why="the vault, its history, the settings, the ceilings, the audit, the link and the LaunchAgent came through the upgrade unchanged, then the upgraded app unlocked and locked the vault with its audit verified"
+    elif [ "$platform" = macos ]; then result=pass; why="the vault, its history, the settings, the ceilings, the audit and the link came through unchanged. Open at login stayed $login. The upgraded app unlocked and locked the vault with its audit verified."
     else result=pass; why="the vault, its history, the settings, the ceilings and the audit came through the upgrade unchanged"
     fi
   fi
@@ -302,7 +307,7 @@ classify() {
       result=contradiction; why="the uninstall left %LOCALAPPDATA%\\keypaste: $(fact_of "$dir" data_folder_after_uninstall)"
     elif [ "$platform" = windows ]; then result=pass; why='the app, its user Path entry, its terminal keypaste, its Run value, its Open With entry, keypaste in an AI tool, browser fill and %LOCALAPPDATA%\keypaste are gone, and the vault, settings, ceilings, audit and ~/.keypaste are untouched'
     elif [ "$platform" = macos ]; then
-      result=pass; why="Finder moved the app to the Trash and the vault, settings, ceilings and audit are untouched; the link and the LaunchAgent are left, and a new terminal now says: $(fact_of "$dir" terminal_after_uninstall)"
+      result=pass; why="Finder moved the app to the Trash. The vault, settings, ceilings, audit and link are untouched. No legacy LaunchAgent appeared. A new terminal reports $(fact_of "$dir" terminal_after_uninstall)"
     else result=pass; why="the app is gone and the vault, settings, ceilings and audit are untouched; the link Settings made is left, and a new terminal now says: $(fact_of "$dir" terminal_after_uninstall)"
     fi
   fi
@@ -322,11 +327,9 @@ candidate() { # candidate <version>
 
 # --- the data whose survival is the point ---------------------------------------------------------
 
-# The files a user would lose: the vault, the app's two settings files, this computer's agent rules and the audit;
-# on macOS also Open at login's LaunchAgent. The rules are the vault's file in agents/, or the shared agents.toml
-# where the CLI that made the data is a release from before each vault kept its own. A release whose rules were a
-# hand-written policy.toml leaves them out: what becomes of them is recorded (policy_file), not checked, while what
-# 1.0.0 does with them is undecided.
+# The vault, the app's two settings files, this computer's agent rules and the audit must survive.
+# The vault's file in agents/ replaced the shared agents.toml that older releases wrote.
+# For handwritten policy.toml, policy_file only records what happened while 1.0.0's handling remains undecided.
 rules_file() {
   local file
   for file in "$HOME_DIR/agents.toml" "$HOME_DIR"/agents/*.toml; do
@@ -337,7 +340,6 @@ rules_file() {
 data_files() {
   printf '%s\n' "$VAULT" "$HOME_DIR/app.toml" "$HOME_DIR/recent.toml" "$HOME_DIR/audit.jsonl"
   if [ "$MAKER" = current ]; then rules_file; echo; fi
-  if [ "$PLATFORM" = macos ]; then printf '%s\n' "$LAUNCH_AGENT"; fi
 }
 
 snapshot() { # snapshot <file>
@@ -348,8 +350,14 @@ snapshot() { # snapshot <file>
     else printf 'absent  %s\n' "$(basename "$path")" >> "$1"
     fi
   done < <(data_files)
-  # The link names the bundle's fixed path, which an upgrade replaces in place (MacCliLink.KeepCurrent).
-  if [ "$PLATFORM" = macos ]; then printf '%s  link\n' "$(readlink "$MAC_CLI_LINK" || echo absent)" >> "$1"; fi
+  if [ "$PLATFORM" = macos ]; then
+    # The link names the bundle's fixed path, which an upgrade replaces in place (MacCliLink.KeepCurrent).
+    printf '%s  link\n' "$(readlink "$MAC_CLI_LINK" || echo absent)" >> "$1"
+    # SMAppService registers the bundle without writing the earlier LaunchAgent.
+    if [ -e "$LAUNCH_AGENT" ] || [ -L "$LAUNCH_AGENT" ]; then
+      printf 'unexpected  %s\n' "$(basename "$LAUNCH_AGENT")" >> "$1"
+    fi
+  fi
 }
 
 # Records this transition's before and after, and says identical or what differs.
@@ -540,7 +548,8 @@ baseline() {
   [ "$revisions" = "$HISTORY_TITLES" ] || { echo "KeePassXC reads $revisions revisions of $ENV_TITLE before the upgrade"; return 1; }
   audit_record || { echo 'no audit record was written'; return 1; }
   snapshot "$OUT/hashes-baseline.txt"
-  if grep -q '^absent' "$OUT/hashes-baseline.txt"; then fact baseline "$(grep '^absent' "$OUT/hashes-baseline.txt" | tr -d "$CR" | tr '\n' ' ')"
+  if grep -Eq '^(absent|unexpected)' "$OUT/hashes-baseline.txt"; then
+    fact baseline "$(grep -E '^(absent|unexpected)' "$OUT/hashes-baseline.txt" | tr -d "$CR" | tr '\n' ' ')"
   else fact baseline complete
   fi
   echo "vault $VAULT_NATIVE, $(wc -l < "$OUT/hashes-baseline.txt" | tr -d ' ') files, made by $("$KP" --version | tr -d "$CR")"
@@ -729,18 +738,31 @@ link_lower() {
   start_app "$APP" lower || true
   { act window drive window 120 && agree_and_unlock "$MASTER" "$conversion" \
     && { [ "$MAKER" != current ] || await_projects_moved; } && link_from_settings "$APP" \
-    && { [ "$PLATFORM" != macos ] || { act open-at-login drive toggle id:OpenAtLogin && act login-item login_item; }; }; } || true
+    && { [ "$PLATFORM" != macos ] || { act open-at-login enable_login_item && act login-item login_item lower; }; }; } || true
   app_stop
   LIVE_TITLE="$VARIABLE"
   probe fixture
 }
 
+enable_login_item() {
+  local state
+  state="$(drive toggle-state id:OpenAtLogin)" || { echo "$state"; return 1; }
+  [ "$state" = off ] || { echo "Open at login was already $state on a fresh profile"; return 1; }
+  drive check id:OpenAtLogin on
+}
+
+# Settings reads SMAppService for this bundle. A pending request keeps the switch on and shows a note.
 login_item() {
-  for _ in $(seq 1 40); do [ -f "$LAUNCH_AGENT" ] && break; sleep 0.25; done
-  [ -f "$LAUNCH_AGENT" ] || { echo "Open at login wrote no $LAUNCH_AGENT"; return 1; }
-  grep -qF "<string>$APP/Contents/MacOS/keypaste-app</string>" "$LAUNCH_AGENT" \
-    || { echo "$LAUNCH_AGENT starts another program: $(tr -d '\n' < "$LAUNCH_AGENT")"; return 1; }
-  echo "$LAUNCH_AGENT starts $APP/Contents/MacOS/keypaste-app"
+  local state
+  state="$(drive toggle-state id:OpenAtLogin id:OpenAtLoginNote)" || { echo "$state"; return 1; }
+  case "$state" in
+    on) state=enabled ;;
+    'on with note') state='awaiting approval' ;;
+    off) ;;
+    *) echo "Unknown Open at login state '$state'"; return 1 ;;
+  esac
+  fact "login_item_$1" "$state"
+  echo "Open at login is $state"
 }
 
 # Only the installed CLI has the same audit vocabulary as the upgraded app. No raw audit lines go into the evidence.
@@ -806,9 +828,11 @@ unlock_upgraded() {
   local before size pid="$APP_PID" audit
   size="$(wc -c < "$HOME_DIR/audit.jsonl" | tr -d ' ')" || size=''
   before="$(audit_report)" || before=''
-  { act upgraded-password-focus drive focus id:Password && act upgraded-typed drive type "$MASTER" && act upgraded-unlocked-enter drive key Return \
-    && act upgraded-unlocked drive find id:LockButton && act upgraded-lock drive invoke id:LockButton \
-    && act upgraded-locked drive find id:Unlock; } || true
+  if act upgraded-password-focus drive focus id:Password && act upgraded-typed drive type "$MASTER" && act upgraded-unlocked-enter drive key Return \
+    && act upgraded-unlocked drive find id:LockButton; then
+    { act upgraded-settings go RailSettings && act upgraded-login-item login_item upgraded; } || true
+    { act upgraded-lock drive invoke id:LockButton && act upgraded-locked drive find id:Unlock; } || true
+  fi
   app_stop
   mv "$OUT/hashes-baseline.txt" "$OUT/hashes-baseline-before-unlock.txt"
   snapshot "$OUT/hashes-baseline.txt"
@@ -1407,13 +1431,17 @@ FIXTURE_CLI
       '{"action":"link-made","status":"ok","detail":"/usr/local/bin/keypaste -> /Applications/keypaste.app/Contents/MacOS/keypaste"}' \
       '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
       '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /usr/local/bin/keypaste."}' \
-      '{"action":"open-at-login","status":"ok","detail":"toggled id:OpenAtLogin"}' \
-      '{"action":"login-item","status":"ok","detail":"com.keypaste.app.plist starts /Applications/keypaste.app/Contents/MacOS/keypaste-app"}' \
+      '{"action":"open-at-login","status":"ok","detail":"id:OpenAtLogin is on"}' \
+      '{"action":"login-item","status":"ok","detail":"Open at login is enabled"}' \
       '{"action":"upgraded-typed","status":"ok","detail":"typed 21 characters"}' \
       '{"action":"upgraded-unlocked-enter","status":"ok","detail":"sent Return"}' \
       '{"action":"upgraded-unlocked","status":"ok","detail":"found id:LockButton"}' \
+      '{"action":"upgraded-settings","status":"ok","detail":"clicked id:RailSettings"}' \
+      '{"action":"upgraded-login-item","status":"ok","detail":"Open at login is enabled"}' \
       '{"action":"upgraded-locked","status":"ok","detail":"found id:Unlock"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform macos
+    set_fact "$1" login_item_lower enabled
+    set_fact "$1" login_item_upgraded enabled
     set_fact "$1" terminal_expected "$mac_link"
     set_fact "$1" terminal_after_fixture "$mac_link"$'\t'"$LOWER"$'\t'"$bridge"
     set_fact "$1" terminal_after_upgrade "$mac_link"$'\t'"$HIGHER"$'\t'"$bridge"
@@ -1661,8 +1689,20 @@ VERIFY
   refuse_action macos-not-linked link-made '/usr/local/bin/keypaste already exists'
   set_fact macos-not-linked baseline 'absent  link'
   passing_macos macos-no-login-item
-  refuse_action macos-no-login-item login-item 'Open at login wrote no com.keypaste.app.plist'
-  set_fact macos-no-login-item baseline 'absent  com.keypaste.app.plist'
+  refuse_action macos-no-login-item open-at-login 'Open at login remained off'
+  passing_macos macos-login-off
+  set_fact macos-login-off login_item_lower off
+  passing_macos macos-login-lost
+  set_fact macos-login-lost login_item_upgraded off
+  passing_macos macos-login-unread
+  drop_action macos-login-unread upgraded-login-item
+  passing_macos macos-login-pending
+  set_fact macos-login-pending login_item_lower 'awaiting approval'
+  set_fact macos-login-pending login_item_upgraded 'awaiting approval'
+  passing_macos macos-login-needs-approval
+  set_fact macos-login-needs-approval login_item_upgraded 'awaiting approval'
+  passing_macos macos-legacy-agent
+  set_fact macos-legacy-agent baseline 'unexpected  com.keypaste.app.plist'
   passing_macos macos-unlock-wrote-the-vault
   set_fact macos-unlock-wrote-the-vault unlock_changed 'upgrade-check.kdbx app.toml audit.jsonl '
   passing_macos macos-folders-sealed
@@ -1686,7 +1726,7 @@ VERIFY
   passing_macos macos-upgraded-locked
   refuse_action macos-upgraded-locked upgraded-unlocked "nothing named 'Lock now' appeared"
   passing_macos macos-agent-changed
-  set_fact macos-agent-changed data_after_upgrade '< 1f2e  com.keypaste.app.plist > 9a8b  com.keypaste.app.plist'
+  set_fact macos-agent-changed data_after_upgrade '> unexpected  com.keypaste.app.plist'
   passing_macos macos-link-runs-the-lower
   set_fact macos-link-runs-the-lower terminal_after_upgrade "$mac_link"$'\t'"$LOWER"$'\t'"$bridge"
   passing_macos macos-interrupt-attached
@@ -1787,6 +1827,12 @@ VERIFY
   expect macos-not-linked fixture unreached
   expect macos-no-login-item fixture unreached
   expect macos-no-login-item upgrade unreached
+  expect macos-login-off fixture contradiction
+  expect macos-login-lost data-after-upgrade contradiction
+  expect macos-login-unread data-after-upgrade unreached
+  expect macos-login-pending data-after-upgrade pass
+  expect macos-login-needs-approval data-after-upgrade contradiction
+  expect macos-legacy-agent fixture contradiction
   expect macos-link-unread fixture contradiction
   expect macos-folders-sealed fixture pass
   expect macos-summary-refused fixture unreached

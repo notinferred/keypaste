@@ -272,9 +272,19 @@ FAKE
   asked_gh rehearsal-asks-for-its-run yes
   rows desktop "$current"
   rows linux "$both"
-  expect accept rehearsal-one "version=" -- bash "$SELF" install true false '' 42 ubuntu-24.04-arm
-  rows desktop linux-arm64
-  rows linux linux-arm64
+  expect accept rehearsal-all "version=" -- bash "$SELF" install true false '' 42 all
+  rows desktop "$current"
+  rows linux "$both"
+  local targets rid
+  targets="$(jq -r '.components.app.targets[] | [.runner, .rid] | @tsv' "$work/targets.json" | tr -d "$CR")"
+  while read -r runner rid; do
+    expect accept "rehearsal-$runner" "version=" -- bash "$SELF" install true false '' 42 "$runner"
+    rows desktop "$rid"
+    case "$rid" in
+      linux-*) rows linux "$rid" ;;
+      *) rows linux '' ;;
+    esac
+  done <<< "$targets"
   expect accept rehearsal-captures "version=" -- bash "$SELF" install true true '' 500 windows-and-linux
   rows desktop 'linux-x64 win-x64'
   rows linux linux-x64
