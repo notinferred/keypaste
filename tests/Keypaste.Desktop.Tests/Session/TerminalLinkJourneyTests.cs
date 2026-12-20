@@ -215,15 +215,16 @@ public sealed class TerminalLinkJourneyTests
             Assert.False(terminal.IsChecked);
             Assert.Contains("Use keypaste from the terminal", AutomationNames(main));
 
+            // The switch turns at the press and is disabled while the link is written on another thread, so it is read once enabled again.
             Press(main, terminal);
-            await Until(() => terminal.IsChecked == true, () => link.Links.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            await Until(() => terminal.IsEnabled && terminal.IsChecked == true, () => link.Links.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             Assert.Equal(1, link.Links);
             Assert.Equal(link.LinkPath, Named<TextBlock>(main, "CliLinkPath").Text);
 
             // Turned off, the switch takes the link away again.
             Press(main, terminal);
-            await Until(() => terminal.IsChecked == false, () => link.Unlinks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            await Until(() => terminal.IsEnabled && terminal.IsChecked == false, () => link.Unlinks.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(1, link.Unlinks);
 
             Chord(main, PhysicalKey.L);
