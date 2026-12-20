@@ -1,6 +1,7 @@
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -85,7 +86,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     internal partial int SecondsLeft { get; private set; }
 
     /// <summary>The time left in words, as the ring is read and its tip says.</summary>
-    internal string Countdown => Resources.UseText.NextCodeIn(SecondsLeft);
+    internal string Countdown => UseText.NextCodeIn(UseText.SecondsShort(SecondsLeft));
 
     /// <summary>How much of the code's period is left, from 1 to 0, for its ring.</summary>
     internal double Left => _period.TotalSeconds <= 0 ? 0 : Math.Clamp(SecondsLeft / _period.TotalSeconds, 0, 1);

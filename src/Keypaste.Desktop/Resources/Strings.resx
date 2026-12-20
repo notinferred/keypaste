@@ -301,7 +301,7 @@
   <data name="SaveACopyToAFile" xml:space="preserve"><value>Save a copy to a file</value></data>
   <data name="SaveANewKeyFile" xml:space="preserve"><value>Save a new key file</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
-  <data name="NextCodeInValue" xml:space="preserve"><value>Next code in {0} s</value></data>
+  <data name="NextCodeInValue" xml:space="preserve"><value>Next code in {0}</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
   <data name="Separator" xml:space="preserve"><value>Separator</value></data>
