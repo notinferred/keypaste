@@ -69,7 +69,7 @@ public sealed class EntriesViewLayoutTests
 
             // History's header holds only Back to fields (208). A hidden button keeps the size it last had, so its place says nothing; each
             // button is measured where it shows and asserted away where it doesn't.
-            string[] buttons = ["FavoriteItem", "EntryMenu"];
+            string[] buttons = ["EditItem", "ShareItem", "FavoriteItem", "EntryMenu"];
             if (comparing)
             {
                 Assert.All(buttons, name => Assert.False(shell.Named<Button>(name).IsEffectivelyVisible, $"{name} shows over the history at {at}"));
@@ -77,6 +77,8 @@ public sealed class EntriesViewLayoutTests
             }
             else
             {
+                controls["Edit"] = Bounds(shell, shell.Named<Button>("EditItem"));
+                controls["Share"] = Bounds(shell, shell.Named<Button>("ShareItem"));
                 controls["the favourite button"] = Bounds(shell, shell.Named<Button>("FavoriteItem"));
                 controls["the entry's menu"] = Bounds(shell, shell.Named<Button>("EntryMenu"));
                 controls["the password"] = Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"));
