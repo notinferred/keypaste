@@ -69,13 +69,58 @@ internal sealed record DrawnSample(
         return Read(document.RootElement);
     }
 
-    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(JsonElement list) =>
-        [
-            .. list.GetProperty("states").EnumerateArray().Select(state => (
-                state.GetProperty("id").GetString()!,
-                state.GetProperty("file").GetString()!,
-                state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) is { } read ? read with { Text = TextOf(state) } : null : null)),
-        ];
+    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(JsonElement list)
+    {
+        var states = list.GetProperty("states");
+        return [.. states.EnumerateArray().Select(state => (state.GetProperty("id").GetString()!, state.GetProperty("file").GetString()!, ReadSample(state, states)))];
+    }
+
+    [JsonIgnore]
+    internal (int Width, int Height)? Window { get; init; }
+
+    private static DrawnSample? ReadSample(JsonElement state, JsonElement states)
+    {
+        if (!state.TryGetProperty("sample", out var source) || source.Deserialize<DrawnSample>(_json) is not { } sample)
+        {
+            return null;
+        }
+
+        sample = sample with { Text = TextOf(state) };
+        if (!state.TryGetProperty("window", out var window))
+        {
+            return sample;
+        }
+
+        sample = sample with { Window = (window[0].GetInt32(), window[1].GetInt32()) };
+        if (sample.Vault is not null || sample.Sidebar is not { Count: > 0 } rail || rail.Any(place => !string.IsNullOrEmpty(place.Place)))
+        {
+            return sample;
+        }
+
+        // An icon rail hides its vault and place names. Only an otherwise identical state of the same page can supply them.
+        JsonElement? named = null;
+        foreach (var other in states.EnumerateArray())
+        {
+            if (other.GetProperty("file").GetString() != state.GetProperty("file").GetString() || !other.TryGetProperty("sample", out var candidate)
+                || !candidate.TryGetProperty("vault", out _) || !candidate.TryGetProperty("sidebar", out _)
+                || !SamePane(source, candidate) || !SamePane(candidate, source))
+            {
+                continue;
+            }
+
+            if (named is { } earlier && !JsonElement.DeepEquals(earlier, candidate))
+            {
+                return sample;
+            }
+
+            named = candidate;
+        }
+
+        return named is { } full ? sample with { Vault = full.GetProperty("vault").GetString(), Sidebar = full.GetProperty("sidebar").Deserialize<DrawnPlace[]>(_json) } : sample;
+
+        static bool SamePane(JsonElement from, JsonElement to) => from.EnumerateObject().All(field =>
+            field.Name is "vault" or "sidebar" || (to.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value)));
+    }
 
     /// <summary>The words the drawing shows, one run a line, as the list gives them under <c>text</c>; a sheet's lines the sample doesn't name are read from them.</summary>
     [JsonIgnore]

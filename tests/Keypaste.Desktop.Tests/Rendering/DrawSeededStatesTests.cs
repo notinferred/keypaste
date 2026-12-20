@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -10,6 +11,31 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "UI")]
 public sealed class DrawSeededStatesTests
 {
+    [Fact]
+    public void A_rail_uses_only_an_unambiguous_sidebar_of_the_same_page_and_sample()
+    {
+        using var list = JsonDocument.Parse("""
+            {"states": [
+              {"id":"rail","file":"items","window":[860,800],"text":["Rail"],"sample":{"sidebar":[{"selected":true}],"item":{"title":"One"}}},
+              {"id":"wide","file":"items","sample":{"vault":"Work","sidebar":[{"place":"All items","selected":true}],"item":{"title":"One"}}},
+              {"id":"other","file":"other","sample":{"vault":"Home","sidebar":[{"place":"Favorites"}],"item":{"title":"One"}}},
+              {"id":"different","file":"items","sample":{"vault":"Other","sidebar":[{"place":"Favorites"}],"item":{"title":"One"},"search":"query"}},
+              {"id":"unclear","file":"items","window":[850,720],"sample":{"sidebar":[{"selected":true}],"item":{"title":"Two"}}},
+              {"id":"first","file":"items","sample":{"vault":"Work","sidebar":[{"place":"All items"}],"item":{"title":"Two"}}},
+              {"id":"second","file":"items","sample":{"vault":"Work","sidebar":[{"place":"Favorites"}],"item":{"title":"Two"}}}
+            ]}
+            """);
+
+        var states = DrawnSample.Read(list.RootElement);
+        var rail = states.Single(state => state.Id == "rail").Sample!;
+        Assert.Equal((860, 800), rail.Window.GetValueOrDefault());
+        Assert.Equal("Work", rail.Vault);
+        Assert.Equal("All items", Assert.Single(rail.Sidebar!).Place);
+        Assert.Equal("Rail", Assert.Single(rail.Text));
+        Assert.Null(states.Single(state => state.Id == "wide").Sample!.Window);
+        Assert.Null(states.Single(state => state.Id == "unclear").Sample!.Vault);
+    }
+
     [Fact]
     public Task A_selected_rail_row_with_no_place_is_listed_missing_not_thrown() => HeadlessSession.On(() =>
     {

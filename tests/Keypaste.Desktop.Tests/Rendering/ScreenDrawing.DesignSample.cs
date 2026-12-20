@@ -105,8 +105,6 @@ internal static partial class ScreenDrawing
         ["A11-same-name--moved-to-trash"] = "the Trash toast comes from a delete, which the sample doesn't record",
         ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
-        ["A82-search-field--filled-1100"] = "its window is drawn 1100 wide inside the 1280 page, a width and box the list doesn't give",
-        ["A82-search-field--filled-860"] = "its window is drawn 860 wide inside the 1280 page, a width and box the list doesn't give",
     };
 
     // The Details rows the seeder writes: where the item is, its marks, the agents that used it, its projects and its times.
@@ -245,7 +243,7 @@ internal static partial class ScreenDrawing
 
         if (sample.Sidebar?.FirstOrDefault(place => place.Selected) is { Place: not "All items" } place)
         {
-            return $"the seeder opens All items, and this state's list is {place.Place}";
+            return string.IsNullOrEmpty(place.Place) ? "the icon rail has no matching named sidebar" : $"the seeder opens All items, and this state's list is {place.Place}";
         }
 
         var adding = NewItemOf(sample) is not null;
@@ -513,7 +511,8 @@ internal static partial class ScreenDrawing
             // The shell reads the agents' state on its status tick.
             clock.Advance(_shownAfter);
             shell.EntryActivity?.Refresh();
-            var window = new MainWindow { Width = width, Height = _height };
+            // StateChecks can request an explicit width independently of the drawing's own window.
+            var window = new MainWindow { Width = width == _width ? sample.Window?.Width ?? width : width, Height = sample.Window?.Height ?? _height };
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
             window.Show();
 

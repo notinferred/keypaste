@@ -48,7 +48,8 @@ request cards over a desk, is scored only inside them: the app draws the cards a
 (the desk, the menu bar, other apps' windows, a specimen's caption) is taken from the drawing, and only the runs that start
 inside a box are the drawing's words. When the built frame has <id>.boxes beside it, the boxes the app's cards take in the frame
 as a JSON list of [left, top, width, height], those are scored too, so a card drawn larger than its box, or elsewhere, is a real
-region rather than taken from the drawing. Needs Pillow and numpy.
+region rather than taken from the drawing. A single "window" inside a larger page is compared at its own size, with masks and
+text positions measured from its top left. Needs Pillow and numpy.
 """
 
 from __future__ import annotations
@@ -319,8 +320,18 @@ def classify(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: 
 
 def score(shot: str, reference_path: Path, built_path: Path, out: Path, tolerance: int,
           masked: list[tuple[int, int, int, int]] = (), drawn_text: list[str] | None = None,
-          drawn_runs: list | None = None, app: list[tuple[int, int, int, int]] = ()) -> Score:
+          drawn_runs: list | None = None, app: list[tuple[int, int, int, int]] = (), window: tuple[int, int] | None = None) -> Score:
     reference, built = load(reference_path), load(built_path)
+    if window:
+        if len(app) != 1 or app[0][2:] != window:
+            raise ValueError(f"{shot}: the window needs one app box of its own size")
+        left, top, width, height = app[0]
+        if min(left, top) < 0 or min(width, height) <= 0 or left + width > reference.shape[1] or top + height > reference.shape[0]:
+            raise ValueError(f"{shot}: the window lies outside the drawing")
+        reference = reference[top:top + height, left:left + width]
+        app = [(0, 0, width, height)]
+        if drawn_runs is not None:
+            drawn_runs = [[text, size, x - left, y - top] for text, size, x, y in drawn_runs]
     size = "" if reference.shape == built.shape else f"{built.shape[1]}x{built.shape[0]}"
     reference, built = common(reference, built)
     # What the operating system draws over the window, never the app, is taken from the drawing, so it counts as no difference.
@@ -477,6 +488,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     drawn_text = {state["id"]: state["text"] for state in listed if isinstance(state.get("text"), list)}
     drawn_runs = {state["id"]: state["runs"] for state in listed if isinstance(state.get("runs"), list)}
     app = {state["id"]: [tuple(box) for box in state["app"]] for state in listed if state.get("app")}
+    sizes = {state["id"]: tuple(state["window"]) for state in listed if state.get("window")}
     names = sorted(path.stem for path in reference.glob("*.png") if (built / path.name).exists())
     if shots:
         names = [name for name in names if name in shots]
@@ -484,7 +496,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
         print("no ID has both a reference and a built frame", file=sys.stderr)
         return 2
     scores = [score(name, reference / f"{name}.png", built / f"{name}.png", out, tolerance, masked if name in windows else [],
-                    drawn_text.get(name), drawn_runs.get(name), app.get(name, []) + built_boxes(built, name) if name in app else ())
+                    drawn_text.get(name), drawn_runs.get(name), app[name] + built_boxes(built, name) if name in app else (), sizes.get(name))
               for name in names]
     before = read_scores(baseline) if baseline else {}
     regressions = []
@@ -650,6 +662,25 @@ def selftest() -> int:
         check(read_scores(later / "scores.csv")["apart"].real == 3, "a masked box counts as no difference on its platform")
         run(reference, built, later, DEFAULT_TOLERANCE, None, ["apart"], masked, platform="windows")
         check(read_scores(later / "scores.csv")["apart"].real == 4, "a mask applies only on its own platform")
+
+        # The app draws just the window. Its system buttons and text positions are relative to that window.
+        narrow = root / "narrow.json"
+        narrow.write_text(json.dumps({"masks": {"buttons": {"mac": [[0, 0, 12, 12]]}},
+                                      "states": [{"id": "narrow", "window": [70, 50], "app": [[30, 15, 70, 50]],
+                                                  "text": ["Heading", "Desk"], "runs": [["Heading", 13, 45, 30], ["Desk", 13, 4, 6]]}]}))
+        frame = canvas[15:65, 30:100].copy()
+        frame[:12, :12] = 255
+        pair("narrow", canvas, frame)
+        (built / "narrow.text").write_text("Heading\t13\t15\t15\n", encoding="utf-8")
+        check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["narrow"], narrow) == 0, "the mask follows the window")
+        (built / "narrow.text").write_text("Heading\t14\t15\t15\n", encoding="utf-8")
+        run(reference, built, later, DEFAULT_TOLERANCE, None, ["narrow"], narrow, platform="windows")
+        measured = read_scores(later / "scores.csv")["narrow"]
+        check(measured.real > 0 and measured.words == 1, "an unmasked control and a changed text size both count")
+        (built / "narrow.text").write_text("Heading\t13\t15\t15\n", encoding="utf-8")
+        pair("narrow", canvas, frame[:, :-1])
+        check(run(reference, built, later, DEFAULT_TOLERANCE, None, ["narrow"], narrow) == 1, "a wrong window size fails")
+        check(read_scores(later / "scores.csv")["narrow"].size == "69x50", "the wrong window size is reported")
 
         # A state the app draws only boxes of: the scene around them is the drawing's, pixels and words alike.
         carded = root / "carded.json"
