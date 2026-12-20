@@ -107,14 +107,14 @@
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
   <!-- A path or name inside a sentence, in the monospace as a whole line would be. -->
   <Style Selector="Run.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
 
   <!-- An item's title is words, so sans: in its pane at heading size, in a list at row size.
@@ -155,33 +155,33 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium (DX-022). -->
+  <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium. -->
   <Style Selector=":is(TextBlock).item-title">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="{DynamicResource KpWeightTitle}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingTitle}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector=":is(TextBlock).item-title.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMonoTitle}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
   </Style>
   <!-- A key beside a hover button's word, such as ⌘R, dim and small. -->
   <Style Selector=":is(TextBlock).key-hint">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
   </Style>
   <!-- Return as a key beside a hover button's word: the library's return icon, dim, at the key's size. -->
   <Style Selector="ctl|KpIcon.key-hint">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Size" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="Size" Value="{StaticResource KpFontSizeSmall}" />
   </Style>
   <!-- A quiet helper line with something to know, such as how to edit; muted, since dim does not read at 4.5:1. -->
   <Style Selector=":is(TextBlock).hint">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
   </Style>
 
 </Styles>

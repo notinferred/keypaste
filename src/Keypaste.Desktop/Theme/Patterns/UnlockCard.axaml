@@ -27,7 +27,7 @@
   <Style Selector="StackPanel.unlock-live > Button.unlock-wide">
     <Setter Property="Height" Value="{StaticResource KpAnswerButtonHeight}" />
     <Setter Property="MinHeight" Value="{StaticResource KpAnswerButtonHeight}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>

@@ -35,7 +35,7 @@
 
   <Style Selector="Border.group">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>
@@ -49,7 +49,7 @@
   </Style>
   <!-- Every field's label, one style everywhere: the body size, regular, in the secondary text. -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
@@ -86,7 +86,7 @@
   <!-- An agent was released the field within the recent window: the agent mark 8 after its label, as the list marks an item (DESIGN, Agent mark). -->
   <Style Selector="ctl|FieldRow:agent /template/ Border#AgentMark">
     <Setter Property="IsVisible" Value="True" />
-    <Setter Property="Margin" Value="{DynamicResource KpAgentMarkAfter}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentMarkAfter}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#PART_ContentPresenter, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
@@ -113,8 +113,8 @@
   </Style>
   <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector=":is(TextBlock).section-heading">
@@ -131,7 +131,7 @@
 
   <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
        so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when
-       they light, when a value is revealed or copied, or when the item is edited (DESIGN Information 4, Interaction 9, 18 and 19). -->
+       they light, when a value is revealed or copied, or when the item is edited. -->
   <!-- A value being typed: the control edge and the card's ground round the same cell, its bare input inside it. -->
   <Style Selector="ctl|FieldCell.input /template/ Border#Cell">
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
@@ -236,7 +236,7 @@
        symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingValue}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -244,25 +244,25 @@
   </Style>
   <!-- A mask drawn as text, such as a literal in a file's comparison: the mask's size, spacing and colour. -->
   <Style Selector="TextBlock.mask">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMask}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- What is typed in a secret's editor is masked as a stored value is: its dots the mask's spacing apart. -->
   <Style Selector="ctl|SecretEditor">
-    <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
+    <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
   </Style>
   <Style Selector="ctl|RevealedValue">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
-    <Setter Property="MaskSpacing" Value="{DynamicResource KpLetterSpacingMask}" />
+    <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
   </Style>
   <Style Selector="ctl|FieldCell ctl|RevealedValue">
     <Setter Property="KeepsMaskRoom" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -297,7 +297,7 @@
   <Style Selector="Border.row-tile">
     <Setter Property="Width" Value="30" />
     <Setter Property="Height" Value="30" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
@@ -307,10 +307,10 @@
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
   </Style>
   <Style Selector="Border.group.boxed ctl|FieldRow">
-    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
   </Style>
   <Style Selector="Border.group.boxed ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="FontSize" Value="13" />
@@ -321,27 +321,27 @@
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
   </Style>
   <Style Selector="views|PlaceFrame StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Spacing" Value="{DynamicResource KpSectionGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
   </Style>
   <Style Selector="views|PlaceFrame StackPanel.section">
-    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!-- A table's label above it, Unlock methods or Limits for an agent: the label size in the dim text. -->
   <Style Selector="views|PlaceFrame TextBlock.section-heading, StackPanel#AgentDetail TextBlock.section-heading">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-    <Setter Property="LineHeight" Value="{DynamicResource KpLineHeightLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="Margin" Value="0" />
   </Style>
 
   <!--
-    A place's boxed table (DESIGN, Boxed table, DX-026), as Settings draws it: rows 38 high whose words sit 14 in and 12 from the end,
+    A place's boxed table, as Settings draws it: rows 38 high whose words sit 14 in and 12 from the end,
     the name column the design's 220 in the muted text, then the value, then the row's control at the end.
       Border.boxed-table      the table: its fill in a hairline ring, radius 10, giving its rows the name column
       ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line
@@ -351,47 +351,47 @@
   <Style Selector="Border.boxed-table">
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpNameColumnWidth}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpNameColumnWidth}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed">
     <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed /template/ Grid#Columns">
-    <Setter Property="Margin" Value="{DynamicResource KpTableRowPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed.tall /template/ Grid#Columns">
-    <Setter Property="Margin" Value="{DynamicResource KpTableTallRowPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpTableTallRowPad}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- A boxed table round a form, its words 14 in, 14 down and 12 up from its foot. -->
   <Style Selector="Border.boxed-table.padded">
-    <Setter Property="Padding" Value="{DynamicResource KpTableFormPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpTableFormPad}" />
   </Style>
   <!-- A form's buttons at its end, and a row of a section's buttons, 8 apart. -->
   <Style Selector="StackPanel.form-buttons.end">
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
   <Style Selector="WrapPanel.button-row">
-    <Setter Property="ItemSpacing" Value="{DynamicResource KpFormSpacing}" />
-    <Setter Property="LineSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <!-- A form's fields 14 apart, each its label over its input 6 apart, and the line that says a change is under way. -->
   <Style Selector="StackPanel.form-fields">
-    <Setter Property="Spacing" Value="{DynamicResource KpFormFieldsGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
   </Style>
   <Style Selector="StackPanel.field-stack">
-    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <Style Selector="StackPanel.busy-line">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <!-- What the last action did, on the panel under a hairline at the section's foot, its words 32 in and 12 down. -->
   <Style Selector="Border.message-bar">
@@ -408,25 +408,25 @@
   </Style>
   <!-- A flyout's words, wrapped at 320. -->
   <Style Selector=":is(TextBlock).flyout-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="{DynamicResource KpFlyoutTextWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpFlyoutTextWidth}" />
   </Style>
   <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
   <Style Selector="StackPanel.choice-row">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpChoiceGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpChoiceGap}" />
   </Style>
   <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
   <Style Selector="ScrollViewer.sheet-scroll">
-    <Setter Property="MaxHeight" Value="{DynamicResource KpSheetScrollHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpSheetScrollHeight}" />
   </Style>
   <!-- A row named by what it lists, a crash report's day, in ink. -->
   <Style Selector="ctl|FieldRow.boxed.ink-label /template/ TextBlock#Label">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector=":is(TextBlock).cell">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -445,35 +445,35 @@
   </Style>
   <Style Selector=":is(TextBlock).cell.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
-    <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
   <!-- A value's lines, 4 apart, and a note under it in the label size and the muted text. -->
   <Style Selector="StackPanel.cell-lines">
-    <Setter Property="Spacing" Value="{DynamicResource KpCellLinesGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpCellLinesGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).cell-note">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector=":is(TextBlock).table-note">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="{DynamicResource KpTableNoteMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
   </Style>
   <!-- A row's name with its icon 9 before it, as a paired browser's globe. -->
   <Style Selector="StackPanel.icon-name">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpIconNameGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpIconNameGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A boxed row's own button, 26 high; on-hover shows only while the row is pointed at or holds the keyboard, and the row takes the hover fill then. -->
   <Style Selector="Button.row">
-    <Setter Property="MinHeight" Value="{DynamicResource KpRowButtonHeight}" />
-    <Setter Property="Height" Value="{DynamicResource KpRowButtonHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpRowButtonHeight}" />
   </Style>
   <Style Selector="ctl|FieldRow.reveals-actions Button.on-hover">
     <Setter Property="Opacity" Value="0" />
@@ -487,32 +487,32 @@
   <!-- A row's controls at its end, Change… and a switch, 4 apart. -->
   <Style Selector="StackPanel.cell-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpCellActionGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpCellActionGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A note under a table (DESIGN, Form field, switch, checkbox, radio, note): note-box.warn on the warning tint in its line, its icon 9 before the words. -->
   <Style Selector="Border.note-box">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{DynamicResource KpNotePad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
   <Style Selector="Border.note-box.warn">
     <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
   </Style>
   <Style Selector="Border.note-box > DockPanel > ctl|KpIcon">
-    <Setter Property="Margin" Value="{DynamicResource KpNoteIconGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector=":is(TextBlock).note-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <!-- A form's sentence: the body size in ink. -->
   <Style Selector=":is(TextBlock).form-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

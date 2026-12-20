@@ -3,7 +3,7 @@
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!--
-    Places with a list of their own, Security and Agents (DESIGN DX-025 and DX-026, final 210, 211, 215 and 216, A40 to A52): the list's
+    Places with a list of their own, Security and Agents: the list's
     headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
     Classes:
       ListBoxItem.heading         a heading among the list's rows, Connected or Found on this Mac, which nothing chooses
@@ -67,7 +67,7 @@
       TextBlock.table-inset       a line beside or under a table, 14 in as its rows' words
       Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's and Settings' (the kit's .ico.n)
       Border.place-tile.warn      a place's tile on the warning tint, its icon in the warning tone, as a finding's (.ico.warn)
-    The activity log (A40, 211):
+    The activity log:
       Grid.log-page               the log's page, 36 from the pane's end
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
       Border.log-verdict          Check history's verdict, a boxed note over the menus
@@ -83,35 +83,35 @@
 
   <Style Selector="ListBox.line-rows > ListBoxItem.heading">
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{DynamicResource KpListSectionPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpListSectionPad}" />
   </Style>
   <Style Selector="ListBox.line-rows > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector=":is(TextBlock).list-section">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <!-- An empty list's line and link, a little over its middle. -->
   <Style Selector="ctl|EmptyState.list-empty">
-    <Setter Property="Margin" Value="{DynamicResource KpListEmptyMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
   </Style>
   <Style Selector="Grid.list-looking">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
   </Style>
 
   <Style Selector="Button.place-row">
-    <Setter Property="Height" Value="{DynamicResource KpRowHeight}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLineRowsMargin}" />
-    <Setter Property="Padding" Value="{DynamicResource KpLineRowsPadding}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpLineRowsMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.place-row > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpItemRowColumnSpacing}" />
   </Style>
   <Style Selector="Button.place-row > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
@@ -127,77 +127,77 @@
   </Style>
 
   <Style Selector="Border.list-rule">
-    <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
-    <Setter Property="Margin" Value="{DynamicResource KpListRuleMargin}" />
+    <Setter Property="Height" Value="{StaticResource KpHairlineWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpListRuleMargin}" />
     <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="Grid.list-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpItemRowColumnSpacing}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
   </Style>
   <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
-    <Setter Property="Margin" Value="{DynamicResource KpRowMarkMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpRowMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).row-named">
-    <Setter Property="Margin" Value="{DynamicResource KpRowNamedMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpRowNamedMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).row-state">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Margin" Value="{DynamicResource KpRowStateMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpRowStateMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Border.place-header">
-    <Setter Property="Padding" Value="{DynamicResource KpPlaceHeaderPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpPlaceHeaderPad}" />
   </Style>
   <Style Selector="Grid.place-head">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpPlaceHeaderGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpPlaceHeaderGap}" />
   </Style>
   <Style Selector="StackPanel.place-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.place-page">
-    <Setter Property="Padding" Value="{DynamicResource KpPlacePagePad}" />
+    <Setter Property="Padding" Value="{StaticResource KpPlacePagePad}" />
   </Style>
   <Style Selector="Border.place-page > StackPanel.sections, Border.place-page > :is(UserControl) > StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Spacing" Value="{DynamicResource KpSectionGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
   </Style>
   <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section, Border.place-page > :is(UserControl) > StackPanel.sections > StackPanel.section">
-    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->
   <Style Selector="Panel.place-pages">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpPlaceLabelWidth}" />
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpPlaceLabelWidth}" />
   </Style>
   <Style Selector="ContentPresenter.place-page">
-    <Setter Property="Margin" Value="{DynamicResource KpPlacePagePad}" />
+    <Setter Property="Margin" Value="{StaticResource KpPlacePagePad}" />
   </Style>
   <Style Selector="ContentPresenter.place-fixed-page">
-    <Setter Property="Margin" Value="{DynamicResource KpPlaceFixedPagePad}" />
+    <Setter Property="Margin" Value="{StaticResource KpPlaceFixedPagePad}" />
   </Style>
   <Style Selector="Border.place-notices">
-    <Setter Property="Padding" Value="{DynamicResource KpPlaceNoticesPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpPlaceNoticesPad}" />
   </Style>
   <Style Selector="Border.place-notices > StackPanel">
-    <Setter Property="Spacing" Value="{DynamicResource KpPlaceNoticesGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpPlaceNoticesGap}" />
   </Style>
 
   <Style Selector="Border.note-box.agent">
     <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
   </Style>
   <Style Selector="Border.note-box.danger">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
   </Style>
   <Style Selector="Grid.note-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpNoteRowGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
   </Style>
   <Style Selector="Grid.note-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -214,7 +214,7 @@
   </Style>
   <Style Selector="Button.quiet-menu > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpQuietMenuGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpQuietMenuGap}" />
   </Style>
   <Style Selector="Button.quiet-menu > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -225,52 +225,52 @@
 
   <Style Selector="StackPanel.status-line">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpStatusDotGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
   </Style>
   <Style Selector="StackPanel.status-line > Border.dot">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.cell-words">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpCellNoteGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpCellNoteGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="WrapPanel.cell-words">
-    <Setter Property="ItemSpacing" Value="{DynamicResource KpCellNoteGap}" />
+    <Setter Property="ItemSpacing" Value="{StaticResource KpCellNoteGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).cell-small">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.access-now">
     <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{DynamicResource KpAccessNowPad}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{StaticResource KpAccessNowPad}" />
   </Style>
   <Style Selector="Grid.access-who">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpNoteRowGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
   </Style>
   <Style Selector="Grid.access-who > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).access-name">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Grid.access-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpRecentRowGap}" />
-    <Setter Property="Margin" Value="{DynamicResource KpAccessRowMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpRecentRowGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpAccessRowMargin}" />
   </Style>
   <Style Selector="Grid.access-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).access-words">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
@@ -282,61 +282,61 @@
     </Setter>
   </Style>
   <Style Selector="Grid.recent-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpRecentRowGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpRecentRowGap}" />
   </Style>
   <Style Selector="Grid.recent-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.label-words">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="Grid.section-head">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
 
   <Style Selector=":is(TextBlock).terminal-text">
-    <Setter Property="Margin" Value="{DynamicResource KpTerminalTextPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpTerminalTextPad}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.terminal-copy">
-    <Setter Property="Margin" Value="{DynamicResource KpTerminalCopyMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Panel.terminal-lines">
-    <Setter Property="Margin" Value="{DynamicResource KpTerminalLinesPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpTerminalLinesPad}" />
   </Style>
   <Style Selector="Grid.lines-label">
-    <Setter Property="Margin" Value="{DynamicResource KpLinesLabelMargin}" />
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpLinesLabelMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
   <Style Selector="Grid.lines-label > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="Grid.lines-label > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="Border.diff">
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="Padding" Value="{DynamicResource KpDiffPad}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{StaticResource KpDiffPad}" />
   </Style>
   <!-- Lines to read or copy, which Copy and the selection reach, not a stop of the keyboard's of their own. -->
   <Style Selector="SelectableTextBlock.diff-lines">
     <Setter Property="IsTabStop" Value="False" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
-    <Setter Property="LineHeight" Value="{DynamicResource KpDiffLineHeight}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpDiffLineHeight}" />
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -344,120 +344,120 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="StackPanel.list-scope">
-    <Setter Property="Margin" Value="{DynamicResource KpListScopeMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpListScopeMargin}" />
   </Style>
   <Style Selector="StackPanel.finding-page">
-    <Setter Property="Spacing" Value="{DynamicResource KpFindingPageGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />
   </Style>
   <Style Selector="Grid.login-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLoginRowGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLoginRowGap}" />
   </Style>
   <Style Selector="Grid.login-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.fix-steps">
-    <Setter Property="Spacing" Value="{DynamicResource KpFixStepsGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFixStepsGap}" />
   </Style>
   <Style Selector="Grid.fix-step">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFixStepGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFixStepGap}" />
   </Style>
   <Style Selector="Grid.fix-step > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.step-number">
-    <Setter Property="Width" Value="{DynamicResource KpStepNumberSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpStepNumberSize}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpStepNumberRadius}" />
+    <Setter Property="Width" Value="{StaticResource KpStepNumberSize}" />
+    <Setter Property="Height" Value="{StaticResource KpStepNumberSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpStepNumberRadius}" />
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Border.step-number > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.boxed-table.in-sheet">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{DynamicResource KpSheetLabelWidth}" />
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />
   </Style>
   <Style Selector="Grid.found-row">
-    <Setter Property="MinHeight" Value="{DynamicResource KpFoundRowHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
   </Style>
   <Style Selector="Grid.found-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.found-row > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="ItemsControl.choice-indent">
-    <Setter Property="Margin" Value="{DynamicResource KpChoiceIndent}" />
+    <Setter Property="Margin" Value="{StaticResource KpChoiceIndent}" />
   </Style>
   <Style Selector="Border.table-expander">
-    <Setter Property="Padding" Value="{DynamicResource KpTableRowPad}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
   </Style>
   <Style Selector="Grid.rule-row">
-    <Setter Property="Margin" Value="{DynamicResource KpRuleRowMargin}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpRuleRowHeight}" />
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpRuleRowMargin}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpRuleRowHeight}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
   <Style Selector="Grid.rule-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ComboBox.rule-choice">
-    <Setter Property="MinWidth" Value="{DynamicResource KpNameColumnWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpNameColumnWidth}" />
   </Style>
   <Style Selector="Border.remembered">
-    <Setter Property="Padding" Value="{DynamicResource KpRememberedPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpRememberedPad}" />
   </Style>
   <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="StackPanel.findings-page">
-    <Setter Property="Margin" Value="{DynamicResource KpLogPagePad}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
   </Style>
   <Style Selector="StackPanel.findings-page.under">
-    <Setter Property="Margin" Value="{DynamicResource KpFindingsUnderMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpFindingsUnderMargin}" />
   </Style>
   <Style Selector="StackPanel.finding-groups">
-    <Setter Property="Spacing" Value="{DynamicResource KpFindingGroupsGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFindingGroupsGap}" />
   </Style>
   <Style Selector="StackPanel.finding-stack">
-    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="StackPanel.finding-line">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.finding-lines">
-    <Setter Property="Spacing" Value="{DynamicResource KpShareLinesGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpShareLinesGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.finding-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
   <Style Selector="Grid.finding-row.tight">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="ctl|Monogram.finding-mono">
-    <Setter Property="Size" Value="{DynamicResource KpFindingMonogramSize}" />
+    <Setter Property="Size" Value="{StaticResource KpFindingMonogramSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ItemsControl.finding-keys">
-    <Setter Property="Margin" Value="{DynamicResource KpFindingKeysIndent}" />
+    <Setter Property="Margin" Value="{StaticResource KpFindingKeysIndent}" />
   </Style>
   <Style Selector="ComboBox.finding-stage">
-    <Setter Property="MinWidth" Value="{DynamicResource KpFindingStageWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpFindingStageWidth}" />
   </Style>
   <Style Selector="ComboBox.finding-vault">
-    <Setter Property="MinWidth" Value="{DynamicResource KpFindingVaultWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpFindingVaultWidth}" />
   </Style>
   <Style Selector="ctl|FieldRow.wide /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />
@@ -473,15 +473,15 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="StackPanel.flyout-stack">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpFlyoutTextWidth}" />
-    <Setter Property="Spacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpFlyoutTextWidth}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="Border.share-row">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="{DynamicResource KpShareRowPad}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpShareRowHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpShareRowPad}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpShareRowHeight}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineBottom}" />
   </Style>
   <Style Selector="Border.share-row Button.row-action.ghost">
     <Setter Property="Opacity" Value="0" />
@@ -490,16 +490,16 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="Grid.share-cells">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSectionHeadGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
   <Style Selector="Grid.share-cells.confirming">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="Grid.share-cells > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.share-lines">
-    <Setter Property="Spacing" Value="{DynamicResource KpShareLinesGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpShareLinesGap}" />
   </Style>
   <Style Selector="TextBlock.status">
     <Setter Property="FontWeight" Value="Normal" />
@@ -512,7 +512,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
   </Style>
   <Style Selector=":is(TextBlock).table-inset">
-    <Setter Property="Margin" Value="{DynamicResource KpTableInset}" />
+    <Setter Property="Margin" Value="{StaticResource KpTableInset}" />
   </Style>
   <Style Selector="Border.place-tile.plain">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
@@ -531,11 +531,11 @@
   </Style>
 
   <Style Selector="Grid.log-page">
-    <Setter Property="Margin" Value="{DynamicResource KpLogPagePad}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
   </Style>
   <Style Selector="Grid.log-status">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogStatusGap}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogStatusMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLogStatusGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogStatusMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).log-text.wraps">
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -547,22 +547,22 @@
   <Style Selector="Border.log-verdict">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{DynamicResource KpNotePad}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogVerdictMargin}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogVerdictMargin}" />
   </Style>
   <Style Selector="WrapPanel.log-filters">
-    <Setter Property="ItemSpacing" Value="{DynamicResource KpLogFiltersGap}" />
-    <Setter Property="LineSpacing" Value="{DynamicResource KpLogFiltersGap}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogFiltersMargin}" />
+    <Setter Property="ItemSpacing" Value="{StaticResource KpLogFiltersGap}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpLogFiltersGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogFiltersMargin}" />
   </Style>
   <Style Selector="Button.filter-menu > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpLogFiltersGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpLogFiltersGap}" />
   </Style>
   <Style Selector="Button.filter-menu > StackPanel > TextBlock">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpLogFilterWordsWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpLogFilterWordsWidth}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -572,7 +572,7 @@
   <!-- The rows reach 12 past the page each side, so an edited row's tint can; every other row keeps to the page. -->
   <Style Selector="ListBox.log-rows">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogEditedMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedMargin}" />
   </Style>
   <Style Selector="ListBox.log-rows > ListBoxItem">
     <Setter Property="Padding" Value="0" />
@@ -581,9 +581,9 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Border.log-row">
-    <Setter Property="MinHeight" Value="{DynamicResource KpLogRowHeight}" />
-    <Setter Property="Margin" Value="{DynamicResource KpLogEditedPad}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineBottom}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpLogRowHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedPad}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineBottom}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -593,13 +593,13 @@
   <Style Selector="Border.log-row.edited">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="Padding" Value="{DynamicResource KpLogEditedPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpLogEditedPad}" />
   </Style>
   <!-- A word on a row, Edited: the label size on its tone's tint, 20 high, its icon 4 before it. -->
   <Style Selector="Border.tag">
-    <Setter Property="Height" Value="{DynamicResource KpTagHeight}" />
-    <Setter Property="Padding" Value="{DynamicResource KpTagPadding}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+    <Setter Property="Height" Value="{StaticResource KpTagHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTagPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
   </Style>
   <Style Selector="Border.tag.danger">
@@ -607,47 +607,47 @@
   </Style>
   <Style Selector="Border.tag > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpTagIconGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTagIconGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.tag > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
   </Style>
   <Style Selector="Border.tag.danger > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Border.tag > StackPanel > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
   </Style>
   <Style Selector="Grid.log-cells">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpLogCellGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLogCellGap}" />
   </Style>
   <Style Selector="Grid.log-cells > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).log-time">
-    <Setter Property="Width" Value="{DynamicResource KpLogTimeWidth}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Width" Value="{StaticResource KpLogTimeWidth}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="StackPanel.log-actor">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpLogCellGap}" />
-    <Setter Property="Width" Value="{DynamicResource KpLogActorWidth}" />
+    <Setter Property="Spacing" Value="{StaticResource KpLogCellGap}" />
+    <Setter Property="Width" Value="{StaticResource KpLogActorWidth}" />
   </Style>
   <Style Selector="StackPanel.log-actor > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="MaxWidth" Value="{DynamicResource KpLogActorWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpLogActorWidth}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Panel.mark-slot">
-    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="Width" Value="{StaticResource KpAgentMarkSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(TextBlock).log-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
@@ -673,13 +673,13 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
   </Style>
   <Style Selector="Border.log-detail">
-    <Setter Property="Padding" Value="{DynamicResource KpLogDetailPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpLogDetailPad}" />
   </Style>
   <Style Selector="Border.log-detail > StackPanel">
-    <Setter Property="Spacing" Value="{DynamicResource KpLogDetailGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpLogDetailGap}" />
   </Style>
   <Style Selector="ctl|EmptyState.log-empty">
-    <Setter Property="Margin" Value="{DynamicResource KpLogEmptyMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEmptyMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
 </Styles>
