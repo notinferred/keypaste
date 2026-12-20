@@ -1,3 +1,4 @@
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -33,6 +34,52 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "UI")]
 public sealed class HeadlessSessionTests
 {
+    [Fact]
+    public async Task A_window_that_refuses_to_close_lasts_until_the_async_body_finishes()
+    {
+        var requests = 0;
+        var closed = 0;
+        await HeadlessSession.On(async () =>
+        {
+            var window = new MainWindow();
+            window.Closing += (_, e) =>
+            {
+                requests++;
+                e.Cancel = true;
+            };
+            window.Closed += (_, _) => closed++;
+            window.Show();
+            window.Close();
+            await Task.Yield();
+            Assert.True(window.IsVisible);
+            Assert.Equal(0, closed);
+        });
+
+        Assert.Equal(1, requests);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public async Task Teardown_releases_a_never_shown_window_and_leaves_a_closed_one_alone()
+    {
+        var neverShown = 0;
+        var closed = 0;
+        await HeadlessSession.On(() =>
+        {
+            var hidden = new MainWindow();
+            hidden.Closed += (_, _) => neverShown++;
+            var shown = new MainWindow();
+            shown.Closed += (_, _) => closed++;
+            shown.Show();
+            shown.Close();
+            Assert.Equal(0, neverShown);
+            Assert.Equal(1, closed);
+        });
+
+        Assert.Equal(1, neverShown);
+        Assert.Equal(1, closed);
+    }
+
     [Fact]
     public async Task The_returned_task_does_not_complete_while_the_body_is_still_running()
     {

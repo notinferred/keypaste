@@ -1,9 +1,11 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -59,6 +61,7 @@ internal static class HeadlessSession
         Instance.Dispatch(
             () =>
             {
+                using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Views.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
 
@@ -94,6 +97,7 @@ internal static class HeadlessSession
             async () =>
             {
                 ArgumentNullException.ThrowIfNull(body);
+                using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Views.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
 
@@ -110,6 +114,33 @@ internal static class HeadlessSession
                 return true;
             },
             CancellationToken.None);
+
+    // A first-close prompt or a tray can keep a window and all its static event handlers alive across tests.
+    private sealed class MainWindows : IDisposable
+    {
+        private readonly HashSet<MainWindow> _windows = [];
+        private readonly IDisposable _created;
+        private readonly IDisposable _closed;
+
+        internal MainWindows()
+        {
+            // MainWindow builds its content and subscribes to zoom even when a test never shows it.
+            _created = ContentControl.ContentProperty.Changed.AddClassHandler<MainWindow>((window, _) => _windows.Add(window));
+            _closed = Window.WindowClosedEvent.AddClassHandler<MainWindow>((window, _) => _windows.Remove(window));
+        }
+
+        public void Dispose()
+        {
+            _created.Dispose();
+            _closed.Dispose();
+
+            // Release the headless platform window after the test, without asking the app to close a second time.
+            foreach (var window in _windows)
+            {
+                window.PlatformImpl?.Dispose();
+            }
+        }
+    }
 
     // RevealedValue.Shown is static and the session one, so what a test leaves there the next test finds.
     private static void AssertNothingLeftShown() =>
