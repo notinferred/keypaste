@@ -62,7 +62,7 @@ public sealed class EntryAttachmentsTests : IDisposable
 
         Assert.Equal(1, _picker.AttachmentCalls);
         Assert.Null(context.Entries.Error);
-        Assert.Null(attachments.Note);
+        Assert.Empty(context.Notices);
         Assert.Equal(["deploy-key.pem", "statement.txt"], attachments.Rows.Select(row => row.Name));
         Assert.Equal(revisions + 1, Revisions());
         Assert.Equal(bytes, Saved(_checking, "deploy-key.pem"));
@@ -121,7 +121,7 @@ public sealed class EntryAttachmentsTests : IDisposable
         await attachments.Rows[0].ReplaceCommand.PressAsync();
 
         Assert.Null(context.Entries.Error);
-        Assert.Null(attachments.Note);
+        Assert.Empty(context.Notices);
         Assert.Equal(["statement.txt"], attachments.Rows.Select(row => row.Name));
         Assert.Equal(["17 bytes"], attachments.Rows.Select(row => row.SizeText));
         Assert.Equal(revisions + 1, Revisions());
@@ -159,7 +159,7 @@ public sealed class EntryAttachmentsTests : IDisposable
     }
 
     [Fact]
-    public async Task Saving_writes_a_copy_where_the_person_chose_and_says_it_is_not_encrypted()
+    public async Task Saving_writes_a_copy_where_the_person_chose_and_a_floating_notice_says_it_is_not_encrypted()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, picker: _picker);
         var attachments = context.Open(_checking).Attachments;
@@ -173,8 +173,9 @@ public sealed class EntryAttachmentsTests : IDisposable
         Assert.Null(context.Entries.Error);
         Assert.Equal(_statement, File.ReadAllBytes(destination));
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
-        Assert.StartsWith($"Saved statement.txt to {destination}. The file isn't encrypted, and ", attachments.Note, StringComparison.Ordinal);
-        Assert.EndsWith("Delete it when you're done: keypaste can't take it back.", attachments.Note, StringComparison.Ordinal);
+        var said = Assert.Single(context.Notices);
+        Assert.StartsWith($"Saved statement.txt to {destination}. The file isn't encrypted, and ", said, StringComparison.Ordinal);
+        Assert.EndsWith("Delete it when you're done: keypaste can't take it back.", said, StringComparison.Ordinal);
 
         if (!OperatingSystem.IsWindows())
         {
@@ -194,10 +195,10 @@ public sealed class EntryAttachmentsTests : IDisposable
 
         Assert.Equal("keep me", File.ReadAllText(occupied));
         Assert.Equal("There's already a file there, and keypaste won't replace it. Save again and choose a name that isn't taken.", context.Entries.Error);
-        Assert.Null(attachments.Note);
+        Assert.Empty(context.Notices);
     }
 
-    /// <summary>With a 5 MiB and a 2 MiB attachment, the item as it was is over the vault's 6 MiB history size, so history drops it and the pane says so.</summary>
+    /// <summary>With a 5 MiB and a 2 MiB attachment, the item as it was is over the vault's 6 MiB history size, so history drops it and the floating notice says so.</summary>
     [Fact]
     public void An_edit_history_cannot_keep_says_what_is_gone()
     {
@@ -219,7 +220,7 @@ public sealed class EntryAttachmentsTests : IDisposable
         Assert.Null(context.Entries.Error);
         Assert.Equal(
             "a.bin is removed for good: the item as it was is larger than this vault's history size limit, so history doesn't keep it.",
-            attachments.Note);
+            Assert.Single(context.Notices));
         Assert.Equal(["b.bin", "statement.txt"], attachments.Rows.Select(row => row.Name));
     }
 

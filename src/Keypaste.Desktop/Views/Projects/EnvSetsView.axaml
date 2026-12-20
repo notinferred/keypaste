@@ -747,7 +747,6 @@
                       </ctl:GroupedRows>
                     </Border>
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNewProblem}" Text="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
-                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNote}" Text="{Binding Paste.Note}" ctl:Announcer.Says="{Binding Paste.Note}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
                                Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"

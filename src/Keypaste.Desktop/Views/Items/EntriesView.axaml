@@ -1396,11 +1396,6 @@
                   </StackPanel>
                   <!-- The pane's smaller forms: an attachment's removal, a project tag change, a field's removal and the one-time code's setup and removal. -->
                   <StackPanel Classes="pane-forms">
-                    <TextBlock x:Name="AttachmentNote"
-                               Classes="secondary size-13"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding Attachments.HasNote}"
-                               Text="{Binding Attachments.Note}" />
                     <Border Classes="form danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
                       <StackPanel Classes="form-body">
                         <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />

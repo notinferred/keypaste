@@ -171,7 +171,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
 
-        Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, History.Refresh);
+        Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, said => Tell?.Invoke(said), History.Refresh);
         _picker = picker;
         ReadGeneratedPasswords();
 
@@ -1382,6 +1382,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Where a failure goes. Owned by the entries screen, which draws the banner.</summary>
     internal Action<string?> Report { get; }
+
+    /// <summary>Where what happened goes that the person should know, such as where a saved copy is: the window's floating notice.</summary>
+    internal Action<string>? Tell { get; init; }
 
     /// <summary>The entry's title, which Edit changes.</summary>
     internal string Title => _title;
