@@ -21,35 +21,35 @@
   <Style Selector="Border.title-bar">
     <Setter Property="Background" Value="{DynamicResource KpTitleBarPanes}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpTitleBarBorderThickness}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTitleBarBorderThickness}" />
   </Style>
   <Style Selector="StackPanel.title-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpTitleActionsSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTitleActionsSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.title-end">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpTitleEndSpacing}" />
-    <Setter Property="Margin" Value="{DynamicResource KpTitleEndMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTitleEndSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpTitleEndMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- The vault's save state and the idle lock's countdown (A19): an icon, spinner or dot before its words at the meta size in muted; the
+  <!-- The vault's save state and the idle lock's countdown: an icon, spinner or dot before its words at the meta size in muted; the
        danger colour while the file can't be read or changed on disk. -->
   <Style Selector="StackPanel.save-state">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpSaveStateSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSaveStateSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.save-state > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.save-state > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.save-state > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.save-state.danger > TextBlock">
@@ -59,17 +59,17 @@
   <Style Selector="Button.bar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Height" Value="{DynamicResource KpButtonHeight}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpButtonHeight}" />
-    <Setter Property="Padding" Value="{DynamicResource KpBarPadding}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpBarPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.bar > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpBarSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpBarSpacing}" />
   </Style>
   <Style Selector="Button.bar ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
@@ -82,22 +82,22 @@
   <Style Selector="Border.side-pane">
     <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpSidePaneBorderThickness}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpSidePaneBorderThickness}" />
   </Style>
   <Style Selector="Border.side-pane > DockPanel">
-    <Setter Property="Margin" Value="{DynamicResource KpSidePaneMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpSidePaneMargin}" />
   </Style>
   <Style Selector="Border.side-pane.rail > DockPanel">
-    <Setter Property="Margin" Value="{DynamicResource KpRailMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpRailMargin}" />
   </Style>
 
   <Style Selector="Button.vault-heading">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="{DynamicResource KpVaultHeadingPadding}" />
-    <Setter Property="Margin" Value="{DynamicResource KpVaultHeadingMargin}" />
-    <Setter Property="Height" Value="{DynamicResource KpVaultHeadingHeight}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpVaultHeadingMinHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpVaultHeadingPadding}" />
+    <Setter Property="Margin" Value="{StaticResource KpVaultHeadingMargin}" />
+    <Setter Property="Height" Value="{StaticResource KpVaultHeadingHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpVaultHeadingMinHeight}" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -105,17 +105,17 @@
   </Style>
   <Style Selector="Button.vault-heading > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpVaultHeadingSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpVaultHeadingSpacing}" />
   </Style>
   <Style Selector="Button.vault-heading TextBlock">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpVaultHeadingMaxWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpVaultHeadingMaxWidth}" />
   </Style>
   <Style Selector="Button.vault-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <!-- The vault menu's rows (A05): each open vault's name, then its count or that it is locked at the small size in muted, 18 after; the vault in
+  <!-- The vault menu's rows: each open vault's name, then its count or that it is locked at the small size in muted, 18 after; the vault in
        view on the selection fill in the ink, its check in the accent, as the kit's current choice. -->
   <Style Selector="MenuItem.vault-choice:checked">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
@@ -125,14 +125,14 @@
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Grid.vault-choice-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuDetailGap}" />
-    <Setter Property="MinWidth" Value="{DynamicResource KpVaultChoiceMinWidth}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpMenuDetailGap}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpVaultChoiceMinWidth}" />
   </Style>
   <Style Selector="Grid.vault-choice-row > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.vault-choice-row > TextBlock.state">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
@@ -144,28 +144,28 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Border.content.padded">
-    <Setter Property="Padding" Value="{DynamicResource KpPaddedPadding}" />
+    <Setter Property="Padding" Value="{StaticResource KpPaddedPadding}" />
   </Style>
   <!-- A screen under a place goes back up to it from its top left; the shell's title for a screen that draws none. -->
   <Style Selector="Button.back-link">
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Margin" Value="{DynamicResource KpBackLinkMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpBackLinkMargin}" />
   </Style>
   <Style Selector="Button.back-link > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpBackLinkSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpBackLinkSpacing}" />
   </Style>
   <Style Selector="TextBlock.shell-title">
-    <Setter Property="Margin" Value="{DynamicResource KpShellTitleMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpShellTitleMargin}" />
   </Style>
 
   <!-- A strip's row (Surfaces.axaml, Border.strip): its mark or icon, one sentence, and its links 12 apart. -->
   <Style Selector="Border.strip > Grid">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpStripColumnSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpStripColumnSpacing}" />
   </Style>
   <Style Selector="StackPanel.strip-links">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpStripLinksSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpStripLinksSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
@@ -173,31 +173,31 @@
   <Style Selector="StackPanel.notices, StackPanel.toasts">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
-    <Setter Property="Spacing" Value="{DynamicResource KpToastsSpacing}" />
-    <Setter Property="MaxWidth" Value="{DynamicResource KpToastsMaxWidth}" />
+    <Setter Property="Spacing" Value="{StaticResource KpToastsSpacing}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
   </Style>
   <Style Selector="StackPanel.toasts">
     <Setter Property="MaxWidth" Value="{DynamicResource KpToastsMaxWidth2}" />
   </Style>
   <Style Selector="StackPanel.toast-list">
-    <Setter Property="Spacing" Value="{DynamicResource KpToastListSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpToastListSpacing}" />
   </Style>
   <Style Selector="Grid.toast-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpToastRowColumnSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpToastRowColumnSpacing}" />
   </Style>
   <!-- The icon sits on the sentence's first line. -->
   <Style Selector="Grid.toast-row > ctl|KpIcon, Grid.toast-row > Panel.toast-icon">
     <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Margin" Value="{DynamicResource KpToastIconMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpToastIconMargin}" />
   </Style>
   <!-- When the clipboard clears: the clock and its words in dim, 7 apart (424). -->
   <Style Selector="StackPanel.toast-clears">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpStatusDotGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.toast-clears > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -207,54 +207,54 @@
   </Style>
   <Style Selector="StackPanel.toast-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpToastActionsSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpToastActionsSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.toast-body">
-    <Setter Property="Spacing" Value="{DynamicResource KpToastBodySpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpToastBodySpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.toast-body > TextBlock, StackPanel.toast-actions > TextBlock.wraps">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpWrapsMaxWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpWrapsMaxWidth}" />
   </Style>
   <Style Selector="Grid.toast-row.notice > StackPanel.toast-body > TextBlock">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpNoticeTextWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpNoticeTextWidth}" />
   </Style>
   <Style Selector="StackPanel.toast-links">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpToastLinksSpacing}" />
   </Style>
   <Style Selector="ctl|ToastBox ctl|HeaderRow">
-    <Setter Property="Spacing" Value="{DynamicResource KpRowSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpRowSpacing}" />
   </Style>
 
   <!-- A dialog the shell asks itself, on DESIGN's sheet: its parts 12 apart, the title row's mark 8 before it, a field's label 4 above it. -->
   <Style Selector="StackPanel.sheet-body">
-    <Setter Property="Spacing" Value="{DynamicResource KpSheetBodySpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetBodySpacing}" />
   </Style>
   <Style Selector="StackPanel.sheet-title-row">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpSheetTitleRowSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetTitleRowSpacing}" />
   </Style>
   <Style Selector="StackPanel.labelled">
-    <Setter Property="Spacing" Value="{DynamicResource KpLabelledSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpLabelledSpacing}" />
   </Style>
-  <!-- The sheet a save waits on while the vault's YubiKey is touched (A22): 440 wide; the key and its slot in a note 16 under the sub line,
+  <!-- The sheet a save waits on while the vault's YubiKey is touched: 440 wide; the key and its slot in a note 16 under the sub line,
        its icon 9 before the words and the spinner at the end. -->
   <Style Selector="ctl|SheetBox.touch">
-    <Setter Property="Width" Value="{DynamicResource KpTouchSheetWidth}" />
-    <Setter Property="MaxWidth" Value="{DynamicResource KpTouchSheetWidth}" />
+    <Setter Property="Width" Value="{StaticResource KpTouchSheetWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpTouchSheetWidth}" />
   </Style>
   <Style Selector="Border.touch-key">
-    <Setter Property="Margin" Value="{DynamicResource KpTouchKeyMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpTouchKeyMargin}" />
   </Style>
   <Style Selector="Border.touch-key > Grid">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpTouchKeySpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTouchKeySpacing}" />
   </Style>
   <Style Selector="Border.touch-key > Grid > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.touch-key > Grid > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 </Styles>

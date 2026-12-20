@@ -257,7 +257,7 @@ The desktop app's look is built in layers, each depending only on the ones below
 | Views | Windows and user controls that lay out parts and bind them, and style nothing | `Desktop/Views/<Feature>/` |
 | View models | State and commands, with no visual type | `Desktop/ViewModels/<Feature>/` |
 
-`App.axaml` merges the palette, then the semantic tokens, then the control themes and styles, in that order. Only semantic tokens are referenced above the token files.
+`App.axaml` merges the palette, then the semantic tokens, then the control themes and styles, in that order. Only semantic tokens are referenced above the token files. A pattern can resolve a fixed size, inset, radius or font weight once with `StaticResource`. Keep theme variants and values that can change at runtime on `DynamicResource` so existing controls follow changes.
 
 **Folders.** Theme holds one folder per layer: `Tokens/`, `Controls/`, `Parts/`, `Icons/` and `Patterns/`. Views and view models sit in one folder per feature, the same in both layers and in their tests: `Shell` (the window, title bar, sidebar, strips and notices), `Vault` (lock, unlock, create, restore), `Items` (the list, the item pane, fields, new item and field types), `Search`, `Generator`, `Settings`, `Security`, `Agents`, `Cards` (prompt and approval windows, tray), `Sheets` (import, export and share) and `Projects`. Each namespace matches its folder, as `Keypaste.Desktop.Views.Items`, and a file in a feature folder holds one type named as the file; partial classes split by concern keep the type's name first (`ShellViewModel.Sidebar.cs`). A feature moves into its folders as its area is rebuilt.
 

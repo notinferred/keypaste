@@ -3,7 +3,7 @@
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!--
-    Projects' place (DESIGN DX-025, DX-026; A70 to A74, Views/Projects/EnvSetsView): the project's stages in the list pane, the chosen stage's
+    Projects' place (Views/Projects/EnvSetsView): the project's stages in the list pane, the chosen stage's
     variables under an item's header, and the forms that ask before a project changes. The list's rows and the header are the places' and the
     item pane's own patterns; what only Projects draws is here, its sizes and spacing in the Kp… tokens named for the part they size.
     Classes:
@@ -40,7 +40,7 @@
   -->
 
   <Style Selector="Button.place-row.add">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Button.place-row.add > StackPanel > ctl|KpIcon">
@@ -48,7 +48,7 @@
   </Style>
 
   <Style Selector="StackPanel.project-page">
-    <Setter Property="Spacing" Value="{DynamicResource KpItemColumnSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
   <Style Selector="ctl|FieldRow.variable-row">
@@ -59,108 +59,108 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="StackPanel.variable-notes">
-    <Setter Property="Spacing" Value="{DynamicResource KpVariableNotesSpacing}" />
-    <Setter Property="Margin" Value="{DynamicResource KpVariableNotesMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpVariableNotesSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpVariableNotesMargin}" />
   </Style>
   <Style Selector="StackPanel.pick-line">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpPickLineSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpPickLineSpacing}" />
   </Style>
   <Style Selector="Button.link.not-set">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpValueCellHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
     <Setter Property="Cursor" Value="Arrow" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.link.not-set > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpNotSetSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpNotSetSpacing}" />
   </Style>
   <Style Selector="Button.link.not-set > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.link.not-set > StackPanel > TextBlock.set-elsewhere">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="DockPanel > ctl|KpIcon.projects-same-as">
-    <Setter Property="Margin" Value="{DynamicResource KpSameAsIconMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpSameAsIconMargin}" />
   </Style>
   <Style Selector="StackPanel.edit-in-row">
-    <Setter Property="Spacing" Value="{DynamicResource KpEditInRowSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />
   </Style>
   <Style Selector="Grid.projects-form-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="ctl|TightRow.variable-add">
-    <Setter Property="Margin" Value="{DynamicResource KpVariableAddMargin}" />
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpVariableAddSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpVariableAddMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpVariableAddSpacing}" />
   </Style>
   <Style Selector="ctl|TightRow.variable-add > :is(Control).in-row">
-    <Setter Property="MinWidth" Value="{DynamicResource KpVariableAddInputMinWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpVariableAddInputMinWidth}" />
   </Style>
   <Style Selector="TextBlock.table-label.nothing-set">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.projects-protected-note">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
   <Style Selector="TextBlock.projects-form-line">
-    <Setter Property="Margin" Value="{DynamicResource KpSaveLineMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpSaveLineMargin}" />
   </Style>
   <Style Selector="WrapPanel.projects-form-wrap">
-    <Setter Property="ItemSpacing" Value="{DynamicResource KpFormSpacing}" />
-    <Setter Property="LineSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="WrapPanel.projects-form-wrap.wide">
-    <Setter Property="ItemSpacing" Value="{DynamicResource KpProjectFormWrapWideSpacing}" />
+    <Setter Property="ItemSpacing" Value="{StaticResource KpProjectFormWrapWideSpacing}" />
   </Style>
   <Style Selector="ComboBox.review-choice, TextBox.review-choice">
-    <Setter Property="MinWidth" Value="{DynamicResource KpReviewChoiceMinWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpReviewChoiceMinWidth}" />
   </Style>
   <Style Selector="TextBox.projects-new-name">
     <Setter Property="Width" Value="{DynamicResource KpNewProjectNameWidth}" />
   </Style>
   <Style Selector="TextBox.stage-input">
-    <Setter Property="Width" Value="{DynamicResource KpNewStageNameWidth}" />
+    <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />
   </Style>
   <Style Selector="TextBox.rename-input">
-    <Setter Property="MinWidth" Value="{DynamicResource KpProjectRenameMinWidth}" />
-    <Setter Property="MaxWidth" Value="{DynamicResource KpProjectRenameMaxWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpProjectRenameMinWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpProjectRenameMaxWidth}" />
   </Style>
   <Style Selector="StackPanel.folder-list">
-    <Setter Property="Spacing" Value="{DynamicResource KpFolderListSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpFolderListSpacing}" />
   </Style>
   <Style Selector="TextBlock.folder-path">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpFolderPathMaxWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpFolderPathMaxWidth}" />
   </Style>
   <Style Selector="Grid.tag-problem">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFormSpacing}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
 
   <Style Selector="Grid.paste-row">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpPasteRowSpacing}" />
-    <Setter Property="Margin" Value="{DynamicResource KpPasteRowMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpPasteRowSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpPasteRowMargin}" />
   </Style>
   <Style Selector="StackPanel.paste-lines">
-    <Setter Property="Spacing" Value="{DynamicResource KpPasteLinesSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpPasteLinesSpacing}" />
   </Style>
   <Style Selector="TextBlock.paste-destination">
-    <Setter Property="Margin" Value="{DynamicResource KpPasteDestinationMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpPasteDestinationMargin}" />
   </Style>
   <Style Selector="TextBlock.paste-change">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpPasteChangeMaxWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpPasteChangeMaxWidth}" />
   </Style>
 
   <Style Selector="ctl|HeaderRow.project-head">
-    <Setter Property="Spacing" Value="{DynamicResource KpProjectHeadSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpProjectHeadSpacing}" />
   </Style>
   <Style Selector="StackPanel.stage-items">
-    <Setter Property="Spacing" Value="{DynamicResource KpTableLabelGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <Style Selector="Grid.stage-items-head">
     <Setter Property="Margin" Value="{DynamicResource KpStageItemsHeadMargin}" />
@@ -172,26 +172,26 @@
     <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Border.member-rule">
-    <Setter Property="Height" Value="{DynamicResource KpHairlineWidth}" />
+    <Setter Property="Height" Value="{StaticResource KpHairlineWidth}" />
     <Setter Property="Margin" Value="{DynamicResource KpMemberRuleMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="Grid.member-cells">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMemberCellsSpacing}" />
-    <Setter Property="Margin" Value="{DynamicResource KpMemberCellsMargin}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpMemberCellsMinHeight}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpMemberCellsSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpMemberCellsMargin}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpMemberCellsMinHeight}" />
   </Style>
   <Style Selector="StackPanel.member-lines">
-    <Setter Property="Spacing" Value="{DynamicResource KpMemberLinesSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpMemberLinesSpacing}" />
   </Style>
   <Style Selector="TextBlock.member-empty">
-    <Setter Property="Margin" Value="{DynamicResource KpMemberEmptyMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpMemberEmptyMargin}" />
   </Style>
   <Style Selector="TextBox.entry-find, ListBox.entry-find">
     <Setter Property="MaxWidth" Value="{DynamicResource KpEntryFindMaxWidth}" />
   </Style>
   <Style Selector="ListBox.entry-find">
-    <Setter Property="MaxHeight" Value="{DynamicResource KpEntryCandidatesMaxHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpEntryCandidatesMaxHeight}" />
   </Style>
 </Styles>
