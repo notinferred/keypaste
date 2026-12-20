@@ -279,6 +279,7 @@ The baselines only shrink: a test fails when a view holds less than its line all
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
 - A list's rows: an item container theme in `Theme/Controls/Lists.axaml`, set by the list's class, its content's parts as classes in `Theme/Patterns/`.
 - A sheet over a place: a `ctl:WindowSheet` holding a `ctl:SheetBox.sheet`, so it shows over the whole window, in the panel the shell marks `WindowSheet.HostsSheets`, whatever part of the window the view fills; a binding inside it reaches the view by name (`#Name`).
+- A sheet hosted directly in the shell can use a `ctl:SheetBackdrop` with the `backdrop` class. Its view is built on first open so closed sheets cost no view setup at unlock. The view stays attached and its binding follows the current sheet, including when it closes.
 - In a view: use the part and bind it; set no colour, font, size or spacing.
 - Then draw it on the component sheet (`tests/…/Rendering/ComponentSheet.cs`) under the ID its drawing has, with its DX IDs.
 

@@ -54,7 +54,7 @@
                         Screen="Log"
                         Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
                         PageScrolls="False">
-        <!-- DESIGN 211's Check history: the chain's verdict, under the status line. -->
+        <!-- Show the result of Check history below the status so it stays with the log. -->
         <views:PlaceFrame.HeaderActions>
           <Button Name="CheckHistory" Command="{Binding VerifyCommand}" AutomationProperties.Name="{x:Static res:Strings.CheckHistory}">
             <StackPanel Classes="icon-label">
@@ -107,7 +107,7 @@
         <views:PlaceFrame.HeaderActions>
           <security:FindingActions />
         </views:PlaceFrame.HeaderActions>
-        <!-- Every vault, or one, while several are open (A41). -->
+        <!-- Offer a choice of vaults only while several are open. -->
         <views:PlaceFrame.ListHead>
           <security:FindingsScope />
         </views:PlaceFrame.ListHead>
@@ -124,7 +124,7 @@
   </UserControl.DataTemplates>
 
 
-  <!-- The window's panel: a place's sheets (ctl:WindowSheet) are shown over all of it, as DESIGN draws a sheet. -->
+  <!-- The host covers the whole window so sheets can block input to every pane. -->
   <Panel ctl:WindowSheet.HostsSheets="True">
 
     <Grid RowDefinitions="Auto,*,Auto">
@@ -163,14 +163,12 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Name="TitleEnd" Classes="title-end">
-              <!-- The idle lock's countdown, its clock before it (A19). -->
+              <!-- The clock identifies the countdown to idle lock. -->
               <StackPanel Classes="save-state" IsVisible="{Binding HasCountdown}">
                 <ctl:KpIcon Classes="small" Icon="clock" />
                 <TextBlock Name="TitleCountdown" Text="{Binding Countdown}" />
               </StackPanel>
-              <!-- The vault's save state (A19): said while the file does not hold what is open, and after another program's save was taken in
-                   ("updated 14:32"); a spinner while it saves or merges, the danger dot and words while the file can't be read or changed on disk.
-                   Its file and the time it was saved are the tooltip. -->
+              <!-- Keep the file and save time in the tooltip so the title bar has room for pending changes and errors. -->
               <StackPanel Name="VaultFoot"
                           Classes="save-state"
                           Classes.danger="{Binding VaultStatusDanger}"
@@ -374,10 +372,9 @@
 
         </Grid>
       </Grid>
-      <!-- DESIGN's notice strip: the window's one foot slot, 34 px on the sidebar's ground under a hairline, one sentence and its
-           links. Another program's save keypaste did not merge, in danger, above the app's update. -->
+      <!-- A save that could not be merged takes precedence over the update notice. -->
       <StackPanel Grid.Row="2" Name="FootStrips">
-        <!-- Another program's save keypaste merged (A20): what it carried and named, with ×. -->
+        <!-- The merge notice names the changes kept from the other save. -->
         <Border Name="MergeStrip" Classes="strip" IsVisible="{Binding HasMergeNotice}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Classes="small muted" Icon="refresh-cw" VerticalAlignment="Center" />
@@ -416,8 +413,7 @@
         <Panel IsVisible="{Binding ShowsUpdateNotice}">
           <views:UpdateNoticeView DataContext="{Binding Updates}" />
         </Panel>
-        <!-- DESIGN's access strip, under any notice: an agent holding an Always allow until the vault locks, with Review and End. End ends
-             only those; saved rules outlast the lock, so they are counted beside Review and removed on the agent's page. -->
+        <!-- End affects only grants that expire on lock. Saved rules can be reviewed separately. -->
         <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
                 x:DataType="shellvm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
           <Grid ColumnDefinitions="Auto,*,Auto">
@@ -434,13 +430,12 @@
       </StackPanel>
     </Grid>
 
-    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130): the vault's own, then the screen's, with the toasts just above them. -->
+    <!-- Float notices over the content so a new notice never shifts a control under the pointer. -->
     <StackPanel Name="Notices"
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
-      <!-- What a restore did, that this vault was just chosen, or what an upgrade did (A20): its first line in the ink, the rest in muted
-           under it, Show backup as a link, and ×. Quiet. -->
+      <!-- Keep restore and upgrade details below the summary so the backup link stays in view. -->
       <ctl:ToastBox IsVisible="{Binding HasToastNotice}">
         <Grid Classes="toast-row notice" ColumnDefinitions="Auto,*,Auto,Auto">
           <ctl:KpIcon Classes="muted" Icon="info" />
@@ -489,7 +484,7 @@
                     <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding !NoticeIsDeletion}" />
                   </Panel>
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  <!-- Its one action and the key that does the same (DESIGN, Toast: Undo ⌘Z). -->
+                  <!-- Show the shortcut beside the action it invokes. -->
                   <StackPanel Grid.Column="2" Classes="toast-actions" IsVisible="{Binding CanUndo}">
                     <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                     <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
@@ -628,14 +623,18 @@
     </StackPanel>
 
     <!-- Share…, from an item's ⋯ menu, modal over the whole window. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasShare}">
-      <sheetsv:ShareDialogView DataContext="{Binding Share}" />
-    </Border>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasShare}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ShareDialogView DataContext="{Binding Share}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
 
     <!-- A share link opened in keypaste, from its page or File › Open share link…, modal over the whole window. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasReceived}">
-      <sheetsv:ReceiveShareView DataContext="{Binding Received}" />
-    </Border>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasReceived}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ReceiveShareView DataContext="{Binding Received}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
 
     <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
@@ -656,25 +655,33 @@
     </Border>
 
     <!-- The import and export sheets, which come before the import dialogs and the save dialog. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasImportSheet}">
-      <sheetsv:ImportSheetView DataContext="{Binding ImportSheet}" />
-    </Border>
-    <Border Classes="backdrop" IsVisible="{Binding HasExportSheet}">
-      <sheetsv:ExportSheetView DataContext="{Binding ExportSheet}" />
-    </Border>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasImportSheet}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ImportSheetView DataContext="{Binding ImportSheet}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasExportSheet}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ExportSheetView DataContext="{Binding ExportSheet}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
 
     <!-- The import dialogs, modal over the whole window: a KeePass database's, or another app's export's. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasKdbxImport}">
-      <sheetsv:KdbxImportView DataContext="{Binding Import}" />
-    </Border>
-    <Border Classes="backdrop" IsVisible="{Binding HasExportImport}">
-      <sheetsv:ExportImportView DataContext="{Binding ExportImport}" />
-    </Border>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasKdbxImport}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:KdbxImportView DataContext="{Binding Import}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasExportImport}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ExportImportView DataContext="{Binding ExportImport}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
 
 
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}">
-      <!-- The wait while the vault's YubiKey confirms a save (A22): the title, one sub line, the key and its slot with the spinner, and Cancel. -->
+      <!-- Keep Cancel available while the hardware key confirms the save. -->
       <ctl:SheetBox Name="TouchDialog" Classes="sheet touch">
         <StackPanel Classes="sheet-body">
           <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" />
@@ -697,7 +704,7 @@
 
     <!-- Asked before a place change or an Escape loses what was typed. Above every other dialog, since Share's Escape asks too. -->
     <Border Classes="backdrop" IsVisible="{Binding HasDiscardPrompt}">
-      <!-- DESIGN's confirmation form: the action as the title, the statement, Cancel first and the action named for it. -->
+      <!-- The heading and confirmation button name the same action. -->
       <ctl:SheetBox Name="DiscardDialog"
               Classes="sheet"
               KeyboardNavigation.TabNavigation="Cycle">
@@ -744,9 +751,11 @@
     </Border>
 
     <!-- The smart group editor: a name, conditions every listed item meets, and the count of what meets them now. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasSmartGroupEditor}">
-      <searchviews:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
-    </Border>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasSmartGroupEditor}">
+      <ctl:SheetBackdrop.View>
+        <searchviews:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
 
     <!-- A file or an item being dragged: what it would land on, and what it would do. -->
     <ctl:DropCue Name="Cue" />
@@ -770,7 +779,7 @@
       </ctl:SheetBox>
     </Border>
 
-    <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130); the content keeps its height and its scrollers let their last row scroll clear of both (ToastClearance). The clipboard countdown is one; Toasts says anything else. -->
+    <!-- ToastClearance lets the last row scroll clear of both notices and toasts without resizing the content. -->
     <StackPanel Name="ToastStack"
                 Classes="toasts"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">

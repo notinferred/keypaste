@@ -27,7 +27,8 @@ internal sealed partial class ReceiveShareView : UserControl
         if (_shown is not null)
         {
             _shown.PropertyChanged += OnShownChanged;
-            FocusFirst("ReceiveLink", "OpenReceived", "CloseReceive");
+            // The link may already need a passphrase by the time the sheet is built.
+            FocusFirst("ReceiveLink", "ReceivePassphrase", "OpenReceived", "CloseReceive");
         }
     }
 
