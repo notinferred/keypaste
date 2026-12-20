@@ -65,8 +65,10 @@ internal sealed class ToastClearance : AvaloniaObject
 
         // Only a scroller drawn inside what carries the clearance, never a menu's popup that inherits it; and of those, only the outermost
         // that scrolls up and down, since an inner one moves with it. The window's zoom frame holds the content and is not under them.
+        // A text box's own scroller scrolls its text, not rows, so room under it would only make the box taller.
         var ancestors = viewer.GetVisualAncestors().ToList();
-        var outermost = viewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled
+        var outermost = viewer.TemplatedParent is not TextBox
+            && viewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled
             && ancestors.Any(holder => holder.IsSet(FootProperty))
             && !ancestors.OfType<ScrollViewer>().Any(outer => outer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled && GetFoot(outer) > 0);
 
