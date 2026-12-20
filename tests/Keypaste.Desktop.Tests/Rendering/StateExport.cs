@@ -28,7 +28,7 @@ public sealed class StateExport
         InterfaceZoom.Set(100);
         PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
 
-        foreach (var (_, draw) in DrawnStates.Groups)
+        foreach (var (_, _, draw) in DrawnStates.Groups)
         {
             draw(output);
         }
