@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
-using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Xunit;
@@ -147,14 +145,52 @@ internal sealed class DrawnFrame
     /// </remarks>
     internal static DrawnFrame Capture(TopLevel window)
     {
-        using var bitmap = window.CaptureRenderedFrame();
-        Assert.True(bitmap is not null, "the session drew no frame; it must render with Skia");
-
+        using var bitmap = Render(window);
         var (luminance, width, height) = ReadLuminance(bitmap);
-        var frame = new DrawnFrame(luminance, width, height, window.RenderScaling);
-        Assert.True(frame.IsDrawn, "the captured frame is one flat colour");
-        return frame;
+        var first = luminance[0];
+        Assert.True(luminance.Any(value => Different(value, first)), "the captured frame is one flat colour");
+        return new DrawnFrame(luminance, width, height, window.RenderScaling);
     }
+
+    /// <summary>Checks the same frame when the caller needs no pixels for later comparisons.</summary>
+    internal static void AssertDrawn(TopLevel window)
+    {
+        using var bitmap = Render(window);
+        Assert.True(HasContrast(bitmap), "the captured frame is one flat colour");
+    }
+
+    private static WriteableBitmap Render(TopLevel window)
+    {
+        var bitmap = window.CaptureRenderedFrame();
+        Assert.True(bitmap is not null, "the session drew no frame; it must render with Skia");
+        return bitmap;
+    }
+
+    internal static bool HasContrast(Bitmap bitmap) => FramePixels.Read(bitmap, pixels =>
+    {
+        var first = 0f;
+        var height = bitmap.PixelSize.Height;
+        for (var y = 0; y < height; y++)
+        {
+            var row = pixels.Row(y);
+            if (y == 0)
+            {
+                first = Luminance(row, 0);
+            }
+
+            for (var at = 0; at < row.Length; at += 4)
+            {
+                if (Different(Luminance(row, at), first))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    });
+
+    private static bool Different(float value, float first) => Math.Abs(value - first) > 0.05f;
 
     /// <summary>The pixels <paramref name="control"/> occupies in this frame, with a small margin.</summary>
     /// <remarks>Asserts the control is on screen, since a check of an off-screen control proves nothing.</remarks>
@@ -228,15 +264,6 @@ internal sealed class DrawnFrame
         return bestCoarse < _coarseThreshold ? bestCoarse : best;
     }
 
-    private bool IsDrawn
-    {
-        get
-        {
-            var first = _luminance[0];
-            return _luminance.Any(value => Math.Abs(value - first) > 0.05f);
-        }
-    }
-
     /// <summary>Absolute normalized cross-correlation of the reference against the frame at one offset.</summary>
     private double Correlate(Reference reference, int left, int top, int[] indices)
     {
@@ -270,30 +297,29 @@ internal sealed class DrawnFrame
     private static (float[] Luminance, int Width, int Height) ReadLuminance(Bitmap bitmap)
     {
         var size = bitmap.PixelSize;
-        using var copy = new WriteableBitmap(size, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var buffer = copy.Lock();
-
-        bitmap.CopyPixels(buffer);
-
-        var bytes = new byte[buffer.RowBytes * size.Height];
-        Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
-
-        var luminance = new float[size.Width * size.Height];
-
-        for (var y = 0; y < size.Height; y++)
+        return FramePixels.Read(bitmap, pixels =>
         {
-            for (var x = 0; x < size.Width; x++)
+            var luminance = new float[size.Width * size.Height];
+
+            for (var y = 0; y < size.Height; y++)
             {
-                var at = (y * buffer.RowBytes) + (x * 4);
-
-                // Composited over white, so a transparent pixel reads as background rather than ink.
-                var alpha = bytes[at + 3] / 255f;
-                var average = (bytes[at] + bytes[at + 1] + bytes[at + 2]) / (3 * 255f);
-                luminance[(y * size.Width) + x] = average + (1 - alpha);
+                var row = pixels.Row(y);
+                for (var x = 0; x < size.Width; x++)
+                {
+                    luminance[(y * size.Width) + x] = Luminance(row, x * 4);
+                }
             }
-        }
 
-        return (luminance, size.Width, size.Height);
+            return (luminance, size.Width, size.Height);
+        });
+    }
+
+    // Composited over white, so a transparent pixel reads as background rather than ink.
+    private static float Luminance(ReadOnlySpan<byte> row, int at)
+    {
+        var alpha = row[at + 3] / 255f;
+        var average = (row[at] + row[at + 1] + row[at + 2]) / (3 * 255f);
+        return average + (1 - alpha);
     }
 
     /// <summary>A text drawn alone, black on white, cropped to its ink.</summary>

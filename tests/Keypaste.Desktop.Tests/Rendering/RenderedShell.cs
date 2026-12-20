@@ -276,7 +276,7 @@ internal sealed class RenderedShell : IDisposable
     internal void TapOutside()
     {
         var corner = new Point(2, Window.Bounds.Height - 2);
-        DrawnFrame.Capture(Window);
+        DrawnFrame.AssertDrawn(Window);
         Window.MouseDown(corner, MouseButton.Left);
         Window.MouseUp(corner, MouseButton.Left);
         Settle();
