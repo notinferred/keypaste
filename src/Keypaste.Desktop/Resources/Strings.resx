@@ -1130,7 +1130,7 @@
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
   <data name="StopAllowing" xml:space="preserve"><value>Stop allowing</value></data>
   <data name="StopAllowingEllipsis" xml:space="preserve"><value>Stop allowing…</value></data>
-  <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Confirm no longer allowing sign-in from {0}</value></data>
+  <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}</value></data>
   <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
   <data name="RemoveTrustValue" xml:space="preserve"><value>Stop allowing sign-in from {0}</value></data>
   <data name="RemoveKeypasteFromThisComputerHelp" xml:space="preserve"><value>Removes keypaste from your AI tools and removes browser fill, the keypaste command's link and Open at login, then quits. Installing keypaste later sets browser fill up again.</value></data>
