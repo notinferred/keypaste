@@ -202,6 +202,42 @@
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
   </ControlTheme>
 
+  <!-- An item's icon (DESIGN, List row and Item header): the vault's stored icon in its own colours, else its kind's icon in the inherited
+       foreground. As the header's tile, 36 on the selection fill with the kind's icon in the accent, or the stored icon at 20 on the
+       plain control fill, no accent behind it. -->
+  <ControlTheme x:Key="{x:Type ctl:ItemIcon}" TargetType="ctl:ItemIcon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ctl:KpIcon Name="PART_Kind" Icon="{TemplateBinding Icon}" Size="{TemplateBinding Size}" />
+            <Image Name="PART_Picture" Source="{TemplateBinding Picture}" Width="{TemplateBinding Size}" Height="{TemplateBinding Size}" IsVisible="False" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:stored /template/ ctl|KpIcon#PART_Kind">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:stored /template/ Image#PART_Picture">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^.tile">
+      <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
+    </Style>
+    <Style Selector="^.tile:stored">
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileStoredIconSize}" />
+    </Style>
+  </ControlTheme>
+
   <!-- An interface icon at the design's icon size; small for a hover button's or a strip's icon, chevron for a menu's ⌄. -->
   <ControlTheme x:Key="{x:Type ctl:KpIcon}" TargetType="ctl:KpIcon">
     <Setter Property="VerticalAlignment" Value="Center" />

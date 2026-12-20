@@ -90,7 +90,7 @@
                     <!-- The item being made in place, chosen at the list's top while its form is open: its kind's icon and "New login". -->
                     <DataTemplate DataType="itemsvm:NewItemRow">
                       <Grid Classes="item-row" ColumnDefinitions="Auto,*">
-                        <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" VerticalAlignment="Center" />
+                        <ctl:ItemIcon Classes="row-kind" Icon="{Binding Icon}" />
                         <TextBlock Grid.Column="1" Classes="row-title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </Grid>
                     </DataTemplate>
@@ -109,13 +109,13 @@
                       </Button>
                     </DataTemplate>
                     <DataTemplate DataType="itemsvm:EntryRow">
-                      <!-- The kind's icon, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
+                      <!-- The icon the vault stores for it, else its kind's, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
                            or what tells it from another of its title on a line under its name (A11); when it last changed is the row's tooltip, and the
                            pane's Modified line. -->
                       <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
-                          <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
+                          <ctl:ItemIcon Classes="row-kind" Icon="{Binding Icon}" Stored="{Binding StoredIcon}" />
                         </Panel>
                         <!-- A search's match is marked in the title and the detail; an unnamed item shows its site or username, muted. -->
                         <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Classes.unnamed="{Binding IsUnnamed}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" />

@@ -180,9 +180,7 @@
           <DataTemplate DataType="vm:EnvProjectViewModel">
             <Border x:Name="StageHeader" Classes="item-header">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border x:Name="StageTile" Classes="item-tile" VerticalAlignment="Center">
-                  <ctl:KpIcon Icon="{Binding StageIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <ctl:ItemIcon x:Name="StageTile" Classes="tile" Icon="{Binding StageIcon}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
                   <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" />
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />

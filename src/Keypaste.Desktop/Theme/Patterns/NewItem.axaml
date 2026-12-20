@@ -7,7 +7,7 @@
     edit mode, and what only a new item draws.
     Classes:
       Border.new-item            the pane, on the item pane's ground
-      Button.item-tile           the header's tile as Border.item-tile draws it, a button that switches the kind
+      Button.item-tile           the header's tile as ItemIcon.tile draws it, a button that switches the kind
       FieldCell.new-title        the title on its edit line, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
@@ -26,7 +26,7 @@
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 
-  <!-- The kind's tile, a button: as Border.item-tile, with the ring the buttons take from the keyboard. -->
+  <!-- The kind's tile, a button: as ItemIcon.tile, with the ring the buttons take from the keyboard. -->
   <Style Selector="Button.item-tile">
     <Setter Property="Width" Value="{StaticResource KpTileSize}" />
     <Setter Property="Height" Value="{StaticResource KpTileSize}" />

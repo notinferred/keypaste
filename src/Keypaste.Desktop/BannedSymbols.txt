@@ -22,3 +22,12 @@ M:Keypaste.Core.Vault.RemoveAttachment(Keypaste.Core.EntryName,System.String,Sys
 M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Core.EntryName,System.String,System.String,System.String@);only the item pane's attachment files reach an attachment
 T:Keypaste.Core.EntryAttachment;only the item pane's attachment files reach an attachment
 T:Keypaste.Core.AttachmentSaveOutcome;only the item pane's attachment files reach an attachment
+
+// A vault's icons are untrusted image data: StoredIconPicture alone decodes bytes from outside the app, letting only a PNG within its caps reach a decoder.
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.String);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+N:SkiaSharp;the app draws through Avalonia, and only StoredIconPicture decodes image bytes from outside the app

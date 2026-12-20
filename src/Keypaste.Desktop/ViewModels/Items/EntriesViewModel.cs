@@ -743,10 +743,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         HashSet<(string, string)> favorites;
         HashSet<(string, string)> shared;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
+        IReadOnlyDictionary<string, StoredIcon> icons;
 
         try
         {
             entries = vault.ReadEntries();
+            icons = vault.ReadStoredIcons();
             modified = vault.ReadModifiedTimes();
             used = vault.ReadUses();
             tags = TagsByName(vault);
@@ -774,6 +776,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
+                StoredIcon = icons.GetValueOrDefault(entry.Uuid!),
                 Username = entry.Username,
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,

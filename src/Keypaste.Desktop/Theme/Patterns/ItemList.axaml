@@ -91,10 +91,10 @@
   <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
   </Style>
-  <Style Selector="Grid.item-row ctl|KpIcon.row-kind">
+  <Style Selector="Grid.item-row ctl|ItemIcon.row-kind">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="ListBoxItem:selected Grid.item-row ctl|KpIcon.row-kind">
+  <Style Selector="ListBoxItem:selected Grid.item-row ctl|ItemIcon.row-kind">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Grid.item-row :is(TextBlock).row-title">

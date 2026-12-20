@@ -5,7 +5,6 @@
   <!--
     Items' item pane (Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
     Classes:
-      Border.item-tile         the header's tile: 36 on the selection fill, its kind's icon in the accent
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
       ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
@@ -94,16 +93,6 @@
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpItemLabelColumnWidth}" />
   </Style>
 
-  <!-- The item header's tile: 36 on the selection fill, its kind's icon in the accent. -->
-  <Style Selector="Border.item-tile">
-    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="Border.item-tile > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
   <!-- The line under the title: the meta size in the muted text; a project's name in the monospace. -->
   <Style Selector="TextBlock.item-sub">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
