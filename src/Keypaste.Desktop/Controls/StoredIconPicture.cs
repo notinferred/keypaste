@@ -15,7 +15,8 @@ namespace Keypaste.Desktop.Controls;
 /// Whoever can write the vault decides the bytes, and Skia, which draws the app, carries decoders for several formats and picks one
 /// from the bytes. So before anything decodes them, the bytes are checked for their length, the PNG signature and the width and
 /// height the PNG's header declares: anything else is refused, no other decoder is ever reached, and a small file declaring a huge
-/// image never gets its pixels allocated. Only then does Skia's PNG codec decode it whole, within the pixel cap, and the picture is
+/// image never gets its pixels allocated. Only the chunks the picture needs are passed on, so no colour profile or other data in the
+/// file reaches Skia. Then Skia's PNG codec decodes it whole, within the pixel cap, and the picture is
 /// scaled down to the size it is drawn at. The project's banned symbols keep every other decode out of the app.
 /// </remarks>
 internal static class StoredIconPicture
@@ -49,6 +50,44 @@ internal static class StoredIconPicture
         return width is >= 1 and <= MaxSide && height is >= 1 and <= MaxSide ? new PixelSize((int)width, (int)height) : null;
     }
 
+    /// <summary>
+    /// The PNG rebuilt from only the chunks its picture needs, each whole so its checksum still holds, or null when its chunks don't
+    /// fit inside it or it has no end: a colour profile, text and every other chunk are dropped, since keypaste applies none of them,
+    /// so Skia's colour-profile parser and anything else that reads them never see the vault's bytes.
+    /// </summary>
+    internal static byte[]? ImageChunks(ReadOnlySpan<byte> png)
+    {
+        using var kept = new MemoryStream(png.Length);
+        kept.Write(Signature);
+
+        for (var at = Signature.Length; at + 12 <= png.Length;)
+        {
+            var length = BinaryPrimitives.ReadUInt32BigEndian(png[at..]);
+
+            if (length > (uint)(png.Length - at - 12))
+            {
+                return null;
+            }
+
+            var chunk = png.Slice(at, 12 + (int)length);
+            var type = chunk[4..8];
+
+            if (type.SequenceEqual("IHDR"u8) || type.SequenceEqual("PLTE"u8) || type.SequenceEqual("tRNS"u8) || type.SequenceEqual("IDAT"u8) || type.SequenceEqual("IEND"u8))
+            {
+                kept.Write(chunk);
+            }
+
+            if (type.SequenceEqual("IEND"u8))
+            {
+                return kept.ToArray();
+            }
+
+            at += chunk.Length;
+        }
+
+        return null;
+    }
+
     /// <summary>The icon as a picture whose longer side is at most <paramref name="pixels"/>, or null when it is refused or doesn't decode whole.</summary>
     /// <param name="icon">The icon the vault stores.</param>
     /// <param name="pixels">The longer side it is drawn at, in device pixels.</param>
@@ -62,8 +101,13 @@ internal static class StoredIconPicture
             return null;
         }
 
+        if (ImageChunks(icon.Data.Span) is not { } image)
+        {
+            return null;
+        }
+
 #pragma warning disable RS0030 // The one decode of bytes from outside the app, reached only by a PNG within the caps.
-        using var data = SKData.CreateCopy(icon.Data.Span);
+        using var data = SKData.CreateCopy(image);
         using var codec = SKCodec.Create(data);
 
         // Skia's PNG codec, which reads through libpng, and only for a picture of the size its header declared.

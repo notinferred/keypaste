@@ -117,6 +117,45 @@ public sealed class StoredIconPictureTests
         Assert.Null(StoredIconPicture.Decode(Icon(bytes), 32));
     });
 
+    /// <summary>A PNG carrying a colour profile decodes, and Skia is handed it without the profile, so its profile parser never reads vault bytes.</summary>
+    [Fact]
+    public Task A_PNG_reaches_Skia_without_its_colour_profile() => HeadlessSession.On(() =>
+    {
+        using var p3 = SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
+        using var bitmap = new SKBitmap(new SKImageInfo(16, 16, SKColorType.Rgba8888, SKAlphaType.Premul, p3));
+        bitmap.Erase(SKColors.SeaGreen);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+        var png = encoded.ToArray();
+        using (var carried = SKCodec.Create(SKData.CreateCopy(png)))
+        {
+            Assert.True(carried.Info.ColorSpace is { IsSrgb: false }, "the PNG carries a profile Skia reads");
+        }
+
+        var passed = StoredIconPicture.ImageChunks(png)!;
+
+        Assert.DoesNotContain("iCCP", System.Text.Encoding.Latin1.GetString(passed), StringComparison.Ordinal);
+        using (var handed = SKCodec.Create(SKData.CreateCopy(passed)))
+        {
+            Assert.True(handed.Info.ColorSpace is null or { IsSrgb: true }, "Skia is handed no profile");
+        }
+
+        Assert.NotNull(StoredIconPicture.Decode(Icon(png), 16));
+    });
+
+    /// <summary>A chunk whose length runs past the file's end, or a file with no end chunk, is refused before Skia sees it.</summary>
+    [Fact]
+    public void A_PNG_whose_chunks_do_not_fit_is_refused()
+    {
+        var png = Png(16, 16, SKColors.SeaGreen);
+        var overrun = png.ToArray();
+        BinaryPrimitives.WriteInt32BigEndian(overrun.AsSpan(33), int.MaxValue);
+
+        Assert.NotNull(StoredIconPicture.ImageChunks(png));
+        Assert.Null(StoredIconPicture.ImageChunks(overrun));
+        Assert.Null(StoredIconPicture.ImageChunks(png.AsSpan(0, png.Length - 12)));
+    }
+
     private static StoredIcon Icon(byte[] data) => new("00112233445566778899AABBCCDDEEFF", data);
 
     internal static byte[] Png(int width, int height, SKColor colour)

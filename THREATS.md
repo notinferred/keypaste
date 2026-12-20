@@ -673,9 +673,9 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Threat.** Another KeePass app, a received share or an imported file puts any image in the vault as an item's icon: a picture made to attack the decoder in the app that holds the unlocked vaults, one too large to draw, or one copying another site's look so the item passes for that site's.
 
-**Mitigation.** Only an icon stored in the vault is drawn, and a site's icon is never fetched. The app reads a stored icon only if it is a PNG of at most 256 KiB, checks the width and height its header declares, each at most 256 pixels, before any decoder sees it, refuses every other format and anything larger, and decodes it with the libpng bundled with keypaste, through Skia, never the system's decoders. It draws the picture no larger than its tile, and the item's name and website stay beside it.
+**Mitigation.** Only an icon stored in the vault is drawn, and a site's icon is never fetched. The app reads a stored icon only if it is a PNG of at most 256 KiB, checks the width and height its header declares, each at most 256 pixels, before any decoder sees it, and refuses every other format and anything larger. Only the image's own chunks reach the decoder: any colour profile or other data in the file is dropped first. It decodes them with the libpng bundled with keypaste, through Skia, never the system's decoders. It draws the picture no larger than its tile, and the item's name and website stay beside it.
 
-**Limit.** A flaw in that decoder, or in Skia's own reading of a colour profile the PNG carries, is reached by any PNG the vault holds, inside the process that holds the unlocked vaults, and only a keypaste update fixes it; a system update does not. A stored icon can still copy another site's look; only the name and website beside it tell the item apart.
+**Limit.** A flaw in that decoder is reached by any PNG the vault holds, inside the process that holds the unlocked vaults, and only a keypaste update fixes it; a system update does not. A stored icon can still copy another site's look; only the name and website beside it tell the item apart.
 
 **Status.** Unreleased.
 
