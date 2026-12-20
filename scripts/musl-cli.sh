@@ -40,22 +40,19 @@ mkdir -p "$packages"
 container=(--rm -v "$PWD:$PWD" -w "$PWD" -v "$packages:$packages"
   -e KEYPASTE_RID="$RID" -e KEYPASTE_RELEASE_VERSION -e CI -e GITHUB_ACTIONS -e NUGET_PACKAGES="$packages" -e OWNER="$owner")
 
-# Runs as root, so apk can install, and hands what it wrote back on the way out.
-in_container() {
-  local image="$1" script
-  script="$(cat)"
-  docker run "${container[@]}" "$image" sh -euc \
-    "trap 'chown -R \"\$OWNER\" artifacts \"\$NUGET_PACKAGES\" 2>/dev/null || true' EXIT; $script"
-}
+# Both containers run as root for apk and hand what they wrote back to the runner on exit.
+cleanup="trap 'chown -R \"\$OWNER\" artifacts \"\$NUGET_PACKAGES\" 2>/dev/null || true' EXIT"
 
 case "$1" in
   publish)
     container+=(-e TOOLS="$TOOLS" -e BUILD="$BUILD")
-    in_container "$SDK_IMAGE" <<'BUILD'
+    script="$(cat <<'BUILD'
       apk add --no-cache $TOOLS $BUILD >/dev/null
       git config --global --add safe.directory "$PWD"
       bash scripts/verify.sh aot --prepare-only
 BUILD
+)"
+    docker run "${container[@]}" "$SDK_IMAGE" sh -euc "$cleanup; $script"
     ;;
   check)
     if [ "$#" -eq 2 ]; then
@@ -68,7 +65,7 @@ BUILD
     fi
     [ -f "$archive" ] && [ -f "$archive.sha256" ] || die "missing archive or checksum for $archive"
     container+=(-e ARCHIVE="$archive" -e TOOLS="$TOOLS")
-    in_container "$FLOOR_IMAGE" <<'CHECK'
+    script="$(cat <<'CHECK'
       # Use only Alpine base until the installed binary proves it runs on the floor.
       bin="$HOME/.local/bin/keypaste"
       mkdir -p "$HOME/.local/bin" /tmp/unpack
@@ -86,5 +83,7 @@ BUILD
       export KPXC_CLI
       bash scripts/verify.sh aot --test-only
 CHECK
+)"
+    docker run "${container[@]}" "$FLOOR_IMAGE" sh -euc "$cleanup; $script"
     ;;
 esac
