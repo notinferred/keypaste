@@ -27,7 +27,7 @@ public sealed class SameNameItemsTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alice", Password = "alice-password", GroupPath = "services" });
         vault.AddEntry(new VaultEntry { Title = "Mail", Username = "bob", Password = "bob-password", GroupPath = "services" });
         vault.AddEntry(new VaultEntry { Title = "Forum", Username = "carol", Password = "carol-password", GroupPath = "services" });
-        vault.AddEntry(new VaultEntry { Title = "Mail", Username = "dan", Password = "dan-password", GroupPath = "archive" });
+        vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alex", Password = "alex-password", GroupPath = "archive" });
         vault.AddEntry(new VaultEntry { Title = "Note", Username = "erin", Password = "erin-password", GroupPath = "other" });
         vault.Save();
     }
@@ -414,7 +414,7 @@ public sealed class SameNameItemsTests : IDisposable
 
         Assert.Null(OpenByUsername(context, "alice").Reference);
         Assert.False(context.Entries.Detail!.HasReference);
-        Assert.NotNull(OpenByUsername(context, "dan").Reference);
+        Assert.NotNull(OpenByUsername(context, "alex").Reference);
     }
 
     [Fact]
@@ -437,11 +437,11 @@ public sealed class SameNameItemsTests : IDisposable
     public void A_second_item_of_one_name_arriving_leaves_the_open_pane_on_its_own()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
-        var detail = OpenByUsername(context, "dan");
+        var detail = OpenByUsername(context, "alex");
 
         context.Session.Unlocked!.AddEntry(new VaultEntry { Title = "Mail", Username = "eve", Password = "eve-password", GroupPath = "archive" });
 
-        Assert.Equal("dan-password", detail.Reveal());
+        Assert.Equal("alex-password", detail.Reveal());
     }
 
     [Theory]

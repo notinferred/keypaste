@@ -334,7 +334,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
 
-        var reply = await client.EditAsync(Edit(new SetDetails(new EntryName("work", "new"), "dan", null, null, NewSecret.Of(_sentinel))), Token);
+        var reply = await client.EditAsync(Edit(new SetDetails(new EntryName("work", "new"), "alex", null, null, NewSecret.Of(_sentinel))), Token);
 
         Assert.Equal(EditOutcome.Created, reply!.Done!.Outcome);
         var line = Assert.Single(_log.Lines());

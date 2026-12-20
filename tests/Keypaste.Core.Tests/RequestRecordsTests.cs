@@ -374,7 +374,7 @@ public sealed class RequestRecordsTests : IDisposable
         var client = new AuditClient("keypaste set", CoreInfo.Version, null);
         var name = new EntryName("work", "github");
         var password = new SetPassword(name, NewSecret.Of(_value));
-        var details = new SetDetails(name, "dan", null, null, NewSecret.Of(_value));
+        var details = new SetDetails(name, "alex", null, null, NewSecret.Of(_value));
 
         string Reason(TerminalEdit edit, bool created) =>
             RequestRecords.Edit(client, edit, AuditDecision.Granted, AuditMethod.Prompt, _session, _vault, created).Reason;

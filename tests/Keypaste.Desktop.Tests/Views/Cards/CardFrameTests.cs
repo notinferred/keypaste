@@ -411,7 +411,7 @@ public sealed class CardFrameTests
             Item = new string(id, 32),
             Title = "Mail",
             Group = "services",
-            Username = "dan@example.com",
+            Username = "alex@example.com",
             Url = site,
         };
         var prompt = Secret() with { Candidates = [Candidate("https://mail.example.com/accounts/work", 'a'), Candidate("https://mail.example.com/accounts/home", 'b')] };
@@ -444,7 +444,7 @@ public sealed class CardFrameTests
             Item = new string(id, 32),
             Title = "Mail",
             Group = folder,
-            Username = "dan@example.com",
+            Username = "alex@example.com",
             Url = site,
         };
         var prompt = Secret() with { Candidates = [Candidate("work", 'a'), Candidate("home", 'b')] };

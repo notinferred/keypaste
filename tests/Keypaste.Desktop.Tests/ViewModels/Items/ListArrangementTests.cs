@@ -25,7 +25,7 @@ public sealed class ListArrangementTests : IDisposable
         _vaultPath = Path.Combine(_directory, "vault.kdbx");
 
         using var vault = ClaimedVault.Create(_vaultPath, _master);
-        vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@gmail.com", Password = "a", Url = "https://mail.google.com", GroupPath = "Personal" });
+        vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@example.com", Password = "a", Url = "https://mail.google.com", GroupPath = "Personal" });
         vault.AddEntry(new VaultEntry { Title = "google work", Username = "maya@acme.dev", Password = "b", Url = "https://accounts.google.com", GroupPath = "Work" });
         vault.AddEntry(new VaultEntry { Title = "aws", Username = "maya", Password = "c", Url = "https://console.aws.amazon.com", GroupPath = "Work/AWS" });
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me" });
@@ -256,7 +256,7 @@ public sealed class ListArrangementTests : IDisposable
     {
         using (var vault = ClaimedVault.Open(_vaultPath, _master))
         {
-            vault.AddEntry(new VaultEntry { Title = "gmail old", Username = "maya.old@gmail.com", Password = "e", Url = "https://mail.google.com", GroupPath = "Personal" });
+            vault.AddEntry(new VaultEntry { Title = "gmail old", Username = "maya.old@example.com", Password = "e", Url = "https://mail.google.com", GroupPath = "Personal" });
             vault.Save();
         }
 
