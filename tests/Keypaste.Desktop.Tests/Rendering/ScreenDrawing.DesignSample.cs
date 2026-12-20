@@ -504,9 +504,12 @@ internal static partial class ScreenDrawing
             using var shares = SharesFor(sample, directory);
             var picker = SheetOf(sample) is SeededSheet.KeePassImport ? new FakeVaultFilePicker() : null;
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares };
-            // A waiting request marks the row it asks for, so requests wait only where the drawing marks a row.
-            var asking = sample.List!.Rows!.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
-            using var waiting = RequestsWaiting(authority, path, asking, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => EntryPath(sample, row))], EntryPath(sample, sample.List.Rows!.First(row => sample.List.Rows!.Count(other => Title(other) == Title(row)) == 1)));
+            // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
+            var listed = sample.List!.Rows!;
+            var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && !listed[0].Agent;
+            var asking = !marksAreRecent && listed.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
+            using var waiting = RequestsWaiting(authority, path, asking, [.. listed.Where(row => row.Agent).Select(row => EntryPath(sample, row))],
+                EntryPath(sample, listed.First(row => listed.Count(other => Title(other) == Title(row)) == 1)));
 
             // The shell reads the agents' state on its status tick.
             clock.Advance(_shownAfter);
@@ -574,6 +577,21 @@ internal static partial class ScreenDrawing
 
             if (act?.Invoke(shell, entries) == true)
             {
+                if (sample.Toast?.Action == Keypaste.Desktop.Resources.Strings.ClearNow)
+                {
+                    // Advance the real countdown only to a time the drawing names and the copy can reach.
+                    var remaining = shell.Clipboard.SecondsLeft;
+                    var format = System.Text.CompositeFormat.Parse(Keypaste.Desktop.Resources.Strings.ClearsInValueS);
+                    var times = Enumerable.Range(1, remaining)
+                        .Where(seconds => sample.Text.Contains(string.Format(CultureInfo.CurrentCulture, format, seconds)))
+                        .ToList();
+
+                    if (times is [var shown] && shown < remaining)
+                    {
+                        clock.Advance(TimeSpan.FromSeconds(remaining - shown));
+                    }
+                }
+
                 // The action chose another row; the list stands at its top again, as the drawing shows it.
                 WindowInput.Drain();
                 window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(list => list.Name == "Rows")?.ScrollIntoView(0);
