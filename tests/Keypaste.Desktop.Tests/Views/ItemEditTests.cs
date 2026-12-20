@@ -152,6 +152,20 @@ public sealed class ItemEditTests
 
         Assert.False(entries.Detail!.IsEditing, "a click started an edit");
         Assert.False(shell.Named<RevealedValue>("CurrentPassword").IsRevealed, "a click on a masked value showed it");
+
+        // A double-click selects a word of a plain value; on a masked one a double- or triple-click does nothing.
+        var username = shell.Named<SelectableValueText>("UsernameText");
+        WindowInput.Tap(shell.Window, username);
+        WindowInput.Tap(shell.Window, username);
+        Assert.False(string.IsNullOrEmpty(username.SelectedText), "a double-click selected no word of a plain value");
+        var password = shell.Named<RevealedValue>("CurrentPassword");
+        WindowInput.Tap(shell.Window, password);
+        WindowInput.Tap(shell.Window, password);
+        WindowInput.Tap(shell.Window, password);
+        RenderedShell.Drain();
+        Assert.False(password.IsRevealed, "a triple-click on a masked value showed it");
+        Assert.False(entries.Detail!.IsEditing, "a triple-click on a masked value started an edit");
+        Assert.Null(shell.Clipboard.Content);
         Assert.IsNotType<SelectableTextBlock>(shell.Named<RevealedValue>("CurrentPassword"), exactMatch: false);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<SelectableTextBlock>(), text => (text.Text ?? string.Empty).Contains(RenderedShell.Current, StringComparison.Ordinal));
     });
@@ -234,6 +248,8 @@ public sealed class ItemEditTests
         Assert.Equal(new string('•', 12), token.Drawn);
         Assert.False(shell.Named<TextBox>("DraftNotes").IsEffectivelyVisible, "the notes stayed in a text control while masked");
         Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
 
         shell.Window.WindowState = WindowState.Normal;
         shell.Window.Show();
