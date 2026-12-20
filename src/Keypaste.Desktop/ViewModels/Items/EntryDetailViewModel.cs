@@ -299,25 +299,56 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal RelayCommand CancelRemoveTotpCommand { get; }
 
-    /// <summary>Whether the item carries the favorite tag, in any case, which lists it in Favorites.</summary>
-    internal bool IsFavorite => Favorites.AreFavorite(Tags.Select(chip => chip.Tag));
+    // The star as pressed while its save runs, so it changes at once; null once the save is done and the tags say.
+    private bool? _favoriteShown;
+
+    /// <summary>Whether the item carries the favorite tag, in any case, which lists it in Favorites; while the star's save runs, what it was pressed to.</summary>
+    internal bool IsFavorite => _favoriteShown ?? Favorites.AreFavorite(Tags.Select(chip => chip.Tag));
 
     /// <summary>What the star does: add the item to Favorites or take it out.</summary>
     internal string FavoriteLabel => IsFavorite ? Resources.Strings.RemoveFromFavorites : Resources.Strings.AddToFavorites;
 
     /// <summary>The star on the item's header and in its menu: the favorite tag added or removed, as a tag is.</summary>
     /// <remarks>Taking it out removes the tag in whatever case it was written, since another app may have written <c>Favorite</c>.</remarks>
+    /// <remarks>
+    /// The star shows the new state at once and the save runs behind it, every save still read back before it lands (SECURITY law 12); a save
+    /// that fails puts the star back as the item's tags say, with the save's own error.
+    /// </remarks>
     [RelayCommand]
     private async Task ToggleFavoriteAsync()
     {
-        if (IsFavorite)
+        var adding = !IsFavorite;
+        string[] favorites = [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)];
+        ShowFavorite(adding);
+
+        try
         {
-            string[] favorites = [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)];
-            await WriteAsync((vault, name) => vault.RemoveTags(name, favorites), "That tag is no longer on this item.").ConfigureAwait(true);
+            _ = adding
+                ? await WriteAsync((vault, name) => vault.AddTag(name, Favorites.Tag), "This item already has that tag.").ConfigureAwait(true)
+                : await WriteAsync((vault, name) => vault.RemoveTags(name, favorites), "That tag is no longer on this item.").ConfigureAwait(true);
         }
-        else
+        finally
         {
-            await WriteTagAsync(Favorites.Tag, adding: true).ConfigureAwait(true);
+            ShowFavorite(null);
+        }
+    }
+
+    private void ShowFavorite(bool? shown)
+    {
+        _favoriteShown = shown;
+        OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(FavoriteLabel));
+    }
+
+    /// <summary>A quick toggle of the item's marks: shown at once while its save runs, and put back as it was if the save fails, with its error.</summary>
+    private async Task ToggleExclusionAsync(ItemExclusions shown, Func<Vault, EntryName, bool> change)
+    {
+        var before = Exclusions;
+        Exclusions = shown;
+
+        if (!await WriteAsync(change, null).ConfigureAwait(true) && !_disposed)
+        {
+            Exclusions = before;
         }
     }
 
@@ -342,7 +373,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private async Task ToggleChecksAsync()
     {
         var leftOut = !Exclusions.LeftOutOfChecks;
-        await WriteAsync((vault, name) => vault.SetLeftOutOfChecks(name, leftOut), null).ConfigureAwait(true);
+        await ToggleExclusionAsync(Exclusions with { LeftOutOfChecks = leftOut }, (vault, name) => vault.SetLeftOutOfChecks(name, leftOut)).ConfigureAwait(true);
     }
 
     /// <summary>Hides the item from browser fill, as KeePassXC's <c>BrowserHideEntry</c>, or offers it again.</summary>
@@ -350,7 +381,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private async Task ToggleBrowserFillAsync()
     {
         var hidden = !Exclusions.HiddenFromBrowsers;
-        await WriteAsync((vault, name) => vault.SetHiddenFromBrowsers(name, hidden), null).ConfigureAwait(true);
+        await ToggleExclusionAsync(Exclusions with { HiddenFromBrowsers = hidden }, (vault, name) => vault.SetHiddenFromBrowsers(name, hidden)).ConfigureAwait(true);
     }
 
     /// <summary>The entry's own tags, never its group's.</summary>
