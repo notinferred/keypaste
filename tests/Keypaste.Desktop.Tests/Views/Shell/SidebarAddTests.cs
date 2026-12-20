@@ -43,7 +43,35 @@ public sealed class SidebarAddTests
         Assert.Equal(ItemTemplate.Card, form?.Template);
     });
 
-    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them, or as far left of it as the design draws it on macOS.</summary>
+    /// <summary>The search keeps its width at the window's centre as the window narrows to the breakpoints, where macOS's title bar leaves it room.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    [InlineData(860)]
+    public Task The_search_stays_centred_on_the_window_as_it_narrows(int width) => HeadlessSession.On(() =>
+    {
+        var was = WindowChrome.System;
+        WindowChrome.System = TitleBarSystem.MacOS;
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-title-bar-narrow-");
+            shell.Window.Width = width;
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+            shell.Frame();
+
+            var field = shell.Named<SearchField>("TitleSearch");
+            var left = field.TranslatePoint(default, shell.Window)!.Value.X;
+            Assert.Equal(WindowChrome.SearchWidth, field.Bounds.Width, 0.5);
+            Assert.Equal(width / 2.0, left + (field.Bounds.Width / 2), 0.5);
+        }
+        finally
+        {
+            WindowChrome.System = was;
+        }
+    });
+
+    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them.</summary>
     [Fact]
     public Task The_title_bar_holds_New_and_Lock_beside_the_centred_search() => HeadlessSession.On(() =>
     {
