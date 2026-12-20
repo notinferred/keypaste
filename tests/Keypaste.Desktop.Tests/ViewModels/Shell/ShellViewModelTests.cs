@@ -613,7 +613,7 @@ public sealed class ShellViewModelTests : IDisposable
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);
         await (settings.LinkCliCommand.ExecutionTask ?? Task.CompletedTask);
         Assert.Equal(1, link.Links);
-        Assert.Empty(shell.Toasts.Shown);
+        Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste.", Assert.Single(shell.Toasts.Shown).Message);
     }
 
     [Fact]
