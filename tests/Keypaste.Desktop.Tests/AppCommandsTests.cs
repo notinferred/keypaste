@@ -351,13 +351,16 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Single(items.Rows);
     });
 
-    [Fact]
-    public Task Add_tag_in_the_item_menu_opens_Edit_at_the_tag_box() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Add_tag_from_the_row_or_pane_context_menu_opens_Edit_at_the_tag_box(bool fromPane) => HeadlessSession.On(() =>
     {
         using var shell = NewShell();
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.Selected = items.Rows.Single();
-        var addTag = Find(Commands(shell), "Add tag");
+        var menu = Commands(shell).ContextMenu(fromPane ? items.Detail! : items.Selected!);
+        var addTag = Assert.Single(menu!.OfType<AppCommand>(), command => command.Header == "Add tag");
 
         Assert.True(addTag.CanRun());
         addTag.Run();

@@ -154,7 +154,8 @@ public sealed class CurrentStateTests : IDisposable
         await using var agent = await Agent.AttachAsync(this);
         Assert.Equal((AuditMethod.Prompt, "v1"), await agent.RequestAsync(_token));
 
-        using (var access = new VaultAccessViewModel(_session, _fixture.Home, new FakeVaultFilePicker()))
+        var notices = new SaidNotices();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, new FakeVaultFilePicker()) { Toast = notices.Tell })
         {
             foreach (var c in TempVault.Password)
             {
@@ -171,7 +172,10 @@ public sealed class CurrentStateTests : IDisposable
 
             access.ReviewCommand.Press();
             await access.ChangeAsync();
-            Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+            var notice = Assert.Single(notices.All);
+            Assert.Equal(ToastTone.Success, notice.Tone);
+            Assert.StartsWith("Changed.", notice.Text, StringComparison.Ordinal);
+            Assert.Empty(access.Message);
         }
 
         Assert.True(_session.IsUnlocked);
