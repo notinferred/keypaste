@@ -63,7 +63,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.ShowsTotpProblem);
         Assert.Equal(8, totp.MaskedLength);
         Assert.Equal(1, totp.SecondsLeft);
-        Assert.Equal("1 s", totp.Countdown);
+        Assert.Equal("Next code in 1 s", totp.Countdown);
         Assert.Equal(EntryTotpRow.Grouped(_codeAt09), totp.Code);
 
         Assert.All(Strings(detail).Concat(Strings(totp)), text => Assert.DoesNotContain(_seed, text, StringComparison.Ordinal));
@@ -86,7 +86,7 @@ public sealed class EntryTotpTests : IDisposable
         context.Clock.Advance(TimeSpan.FromSeconds(2));
 
         Assert.Equal(29, totp.SecondsLeft);
-        Assert.Equal("29 s", totp.Countdown);
+        Assert.Equal("Next code in 29 s", totp.Countdown);
         Assert.Equal(EntryTotpRow.Grouped(_codeAt11), totp.Code);
         Assert.Contains(nameof(EntryTotpRow.Countdown), raised);
         Assert.Equal(_codeAt11, totp.Reveal());
