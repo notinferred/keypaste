@@ -120,12 +120,16 @@ internal static class WindowInput
         Drain();
     }
 
-    // A key whose press closed its window, as Return unlocking a card does, has no window left to release into.
+    // A key whose press closed its window, as Return unlocking a card does, has no window left to release into. The release runs the window's
+    // queued work before it delivers the key, so a close the press started on another thread can land there, after any check made first.
     private static void ReleaseUnlessClosed(TopLevel window, PhysicalKey key)
     {
-        if (window.PlatformImpl is not null)
+        try
         {
             window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        }
+        catch (ObjectDisposedException) when (window.PlatformImpl is null)
+        {
         }
     }
 
