@@ -149,7 +149,7 @@ public sealed class ShellViewModelTests : IDisposable
         var github = new EntryName("Work", "github");
         var detail = entries.Detail!;
         Assert.Equal(("Checked", "Offered"), (detail.ChecksChoice.Value, detail.BrowserFillChoice.Value));
-        Assert.Equal(["Checked", "Left out of Security's checks"], detail.ChecksChoices.Select(choice => choice.Words));
+        Assert.Equal(["Checked", "Left out of Security’s checks"], detail.ChecksChoices.Select(choice => choice.Words));
         Assert.Equal(["Offered", "Hidden from browser fill"], detail.BrowserFillChoices.Select(choice => choice.Words));
 
         Choose(() => detail.ChecksChoice = detail.ChecksChoices[1], detail.ToggleChecksCommand);

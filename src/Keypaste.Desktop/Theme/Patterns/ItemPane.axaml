@@ -283,7 +283,16 @@
   <!-- An item's mark in Details: its value where the values start and the chevron just after it, a choice in place (A78). -->
   <Style Selector="Border.details ctl|FieldRow ComboBox.mark">
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Padding" Value="{DynamicResource KpQuietSelectWidePad}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <!-- Its two choices open under it, their box from 8 before the value, as a menu under its words. -->
+  <Style Selector="Border.details ctl|FieldRow ComboBox.mark /template/ Popup#PART_Popup">
+    <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+    <Setter Property="HorizontalOffset" Value="{DynamicResource KpMarkChoiceMenuOffset}" />
+  </Style>
+  <Style Selector="Border.details ctl|FieldRow ComboBox.mark /template/ PathIcon#DropDownGlyph">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="{DynamicResource KpMarkChoiceGlyphMargin}" />
   </Style>
   <Style Selector="DockPanel.agent-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -492,6 +501,9 @@
   <Style Selector="Border.move-box Button.menu-row > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpMenuIconSpacing}" />
+  </Style>
+  <Style Selector="Border.move-box Button.menu-row">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Border.move-box Button.menu-row > Grid">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuIconSpacing}" />

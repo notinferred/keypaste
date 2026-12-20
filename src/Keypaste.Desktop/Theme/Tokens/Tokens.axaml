@@ -327,6 +327,9 @@
   <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>
   <x:Double x:Key="KpQuietSelectGlyph">12</x:Double>
   <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
+  <!-- An item's mark in Details: its chevron 6 after its value. -->
+  <Thickness x:Key="KpMarkChoiceGlyphMargin">6,0,0,0</Thickness>
+  <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
   <x:Double x:Key="KpHealthHeight">18</x:Double>

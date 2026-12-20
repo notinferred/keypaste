@@ -1158,11 +1158,11 @@
   <data name="PutBack" xml:space="preserve"><value>Put back</value></data>
   <data name="PutBackValue" xml:space="preserve"><value>Put {0} back in Security's checks</value></data>
   <data name="MovedWeakDismissalsValue" xml:space="preserve"><value>Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: {0}. Put any of them back under Left out of checks.</value></data>
-  <data name="SecurityChecks" xml:space="preserve"><value>Security's checks</value></data>
+  <data name="SecurityChecks" xml:space="preserve"><value>Security’s checks</value></data>
   <data name="BrowserFill" xml:space="preserve"><value>Browser fill</value></data>
   <data name="Checked" xml:space="preserve"><value>Checked</value></data>
   <data name="LeftOut" xml:space="preserve"><value>Left out</value></data>
-  <data name="LeftOutOfSecurityChecks" xml:space="preserve"><value>Left out of Security's checks</value></data>
+  <data name="LeftOutOfSecurityChecks" xml:space="preserve"><value>Left out of Security’s checks</value></data>
   <data name="Offered" xml:space="preserve"><value>Offered</value></data>
   <data name="Hidden" xml:space="preserve"><value>Hidden</value></data>
   <data name="HiddenFromBrowserFill" xml:space="preserve"><value>Hidden from browser fill</value></data>

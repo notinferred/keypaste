@@ -172,7 +172,7 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
-  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write, Copy code), shown only while the row is pointed at
+  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write), shown only while the row is pointed at
        or holds the keyboard; the slot takes their width, so they never lie over the value. -->
   <Style Selector="ctl|FieldCell.words /template/ ContentPresenter#Slot">
     <Setter Property="Width" Value="NaN" />
@@ -202,7 +202,11 @@
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <!-- Copied reads in success, its word as its check; the presenter's own colour above would hold the word in text2. -->
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
 

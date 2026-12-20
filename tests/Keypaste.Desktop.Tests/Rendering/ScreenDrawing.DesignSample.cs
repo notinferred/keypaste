@@ -39,6 +39,9 @@ internal static partial class ScreenDrawing
     // The design's clock, a Sunday morning, and the day items were created unless a Details row says otherwise.
     private static readonly DateTimeOffset _sampleNow = new(2026, 12, 13, 9, 41, 0, TimeSpan.Zero);
 
+    // How long after the design's clock the window is drawn: the shell reads the agents' state on its status tick.
+    private static readonly TimeSpan _shownAfter = TimeSpan.FromSeconds(1);
+
     private static readonly DateTime _sampleCreated = new(2026, 11, 3, 10, 0, 0, DateTimeKind.Utc);
 
     // The pages whose states the seeder shows from their samples: the main window, and the item pane's pages, its login item, same-named
@@ -76,6 +79,10 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A61-receive-share-warnings.html",
         "app-additions-2026-12-17/screens/A62-import-keepass.html",
         "app-additions-2026-12-19/screens/A76-item-edit.html",
+        "app-additions-2026-12-19/screens/A77-item-more-menu.html",
+        "app-additions-2026-12-19/screens/A78-details-marks.html",
+        "app-additions-2026-12-19/screens/A79-move-no-folder.html",
+        "app-additions-2026-12-19/screens/A81-one-time-code-copied.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -98,8 +105,11 @@ internal static partial class ScreenDrawing
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
     };
 
-    // The Details rows the seeder writes: where the item is, the agents that used it, its projects and its times.
-    private static readonly HashSet<string> _seededTables = new(StringComparer.Ordinal) { "Location", "Agents", "Projects", "Created", "Changed" };
+    // The Details rows the seeder writes: where the item is, its marks, the agents that used it, its projects and its times.
+    private static readonly HashSet<string> _seededTables = new(StringComparer.Ordinal)
+    {
+        "Location", Keypaste.Desktop.Resources.Strings.SecurityChecks, Keypaste.Desktop.Resources.Strings.BrowserFill, "Agents", "Projects", "Created", "Changed",
+    };
 
     // The field types whose values the sample can't give, by the app's own name for each: a key, a certificate, a code's setup or a passkey.
     private static readonly HashSet<string> _specialFields = new(StringComparer.Ordinal) { "Private key", "Certificate", "One-time code", "Passkey" };
@@ -254,10 +264,67 @@ internal static partial class ScreenDrawing
             return $"its Details row \"{table}\" isn't one the seeder writes";
         }
 
-        // A new item's rows are its form's, which take no stored value.
-        return !adding && sample.Fields?.FirstOrDefault(field => _specialFields.Contains(field.Name)) is { } special
+        // A new item's rows are its form's, which take no stored value. The item's own one-time code drawn as its code is seeded with a setup key
+        // that gives that code.
+        return !adding && sample.Fields?.FirstOrDefault(field => _specialFields.Contains(field.Name) && !IsDrawnCode(field)) is { } special
             ? $"its {special.Name} field needs a value of that type, which the sample doesn't give"
             : null;
+    }
+
+    // The item's own one-time code, drawn as the code it shows.
+    private static bool IsDrawnCode(DrawnField field) =>
+        field.Name == Keypaste.Desktop.Resources.Strings.TOTP && field.Value is { } code && Keypaste.Core.Totp.TotpSetup.LooksLikeACode(code.Replace(" ", string.Empty, StringComparison.Ordinal));
+
+    /// <summary>
+    /// A setup key whose code at the design's clock, as the window first shows it, is <paramref name="code"/>: keys tried in turn, since no key
+    /// can be worked back from a code, about a million for six digits.
+    /// </summary>
+    private static string SetupGiving(string code)
+    {
+        var digits = code.Replace(" ", string.Empty, StringComparison.Ordinal);
+        var wanted = int.Parse(digits, CultureInfo.InvariantCulture);
+        var modulus = (int)Math.Pow(10, digits.Length);
+        Span<byte> step = stackalloc byte[8];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(step, (_sampleNow + _shownAfter).ToUnixTimeSeconds() / 30);
+        var key = new byte[10];
+        Span<byte> hash = stackalloc byte[20];
+
+        for (long tried = 0; ; tried++)
+        {
+            System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(key, tried);
+#pragma warning disable CA5350 // RFC 6238's default, which the drawn code is computed with; this is test data, not protection.
+            System.Security.Cryptography.HMACSHA1.HashData(key, step, hash);
+#pragma warning restore CA5350
+            var offset = hash[19] & 0x0F;
+            var value = ((hash[offset] & 0x7F) << 24 | hash[offset + 1] << 16 | hash[offset + 2] << 8 | hash[offset + 3]) % modulus;
+
+            if (value == wanted)
+            {
+                return Base32(key);
+            }
+        }
+    }
+
+    // RFC 4648's base32, as a setup key is written.
+    private static string Base32(byte[] bytes)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var text = new System.Text.StringBuilder();
+        int buffer = 0, bits = 0;
+
+        foreach (var octet in bytes)
+        {
+            buffer = (buffer << 8) | octet;
+            bits += 8;
+
+            while (bits >= 5)
+            {
+                text.Append(alphabet[(buffer >> (bits - 5)) & 31]);
+                bits -= 5;
+            }
+        }
+
+        return bits > 0 ? text.Append(alphabet[(buffer << (5 - bits)) & 31]).ToString() : text.ToString();
     }
 
     // The kind of item a state draws being made in place, by its header's Cancel and Save and the kind's name under its title; else null.
@@ -431,7 +498,7 @@ internal static partial class ScreenDrawing
             using var waiting = RequestsWaiting(authority, path, asking, [.. sample.List!.Rows!.Where(row => row.Agent).Select(row => EntryPath(sample, row))], EntryPath(sample, sample.List.Rows!.First(row => sample.List.Rows!.Count(other => Title(other) == Title(row)) == 1)));
 
             // The shell reads the agents' state on its status tick.
-            clock.Advance(TimeSpan.FromSeconds(1));
+            clock.Advance(_shownAfter);
             shell.EntryActivity?.Refresh();
             var window = new MainWindow { Width = width, Height = _height };
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
@@ -567,7 +634,7 @@ internal static partial class ScreenDrawing
 
             if (DrawnMenu(sample) is { } lines)
             {
-                if ((OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines)) is not { } opened)
+                if ((OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines) ?? OpenChoiceOf(window, lines)) is not { } opened)
                 {
                     window.Close();
                     throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");
@@ -1134,6 +1201,11 @@ internal static partial class ScreenDrawing
                     var alike = !open && groupPath.Length > 0;
                     vault.CreateEntry(entry.Entry with { GroupPath = alike ? string.Empty : groupPath }, entry.Fields, entry.Tags);
 
+                    if (open)
+                    {
+                        MarkOpenEntry(vault, new EntryName(groupPath, title), sample);
+                    }
+
                     if (alike)
                     {
                         intoFolder.Add((title, groupPath));
@@ -1254,6 +1326,25 @@ internal static partial class ScreenDrawing
         return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(date + clock, DateTimeKind.Unspecified), TimeZoneInfo.Local);
     }
 
+    // The open item's marks as its Details draw them, Left out and Hidden by the app's own words, and its one-time code as drawn.
+    private static void MarkOpenEntry(Vault vault, EntryName name, DrawnSample sample)
+    {
+        if (sample.Table(Keypaste.Desktop.Resources.Strings.SecurityChecks) == Keypaste.Desktop.Resources.Strings.LeftOut)
+        {
+            Assert.True(vault.SetLeftOutOfChecks(name, leftOut: true));
+        }
+
+        if (sample.Table(Keypaste.Desktop.Resources.Strings.BrowserFill) == Keypaste.Desktop.Resources.Strings.Hidden)
+        {
+            Assert.True(vault.SetHiddenFromBrowsers(name, hidden: true));
+        }
+
+        if (sample.Fields?.FirstOrDefault(IsDrawnCode) is { Value: { } code })
+        {
+            Assert.True(vault.SetTotp(name, SetupGiving(code)));
+        }
+    }
+
     // The open item: its standard fields by their drawn names, the rest as fields of their own, its tags from Tags.
     private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) OpenEntry(string title, EntryKind kind, string groupPath, IReadOnlyList<DrawnField> drawn)
     {
@@ -1269,7 +1360,7 @@ internal static partial class ScreenDrawing
             Url = Value("Website"),
             Notes = Value("Notes"),
         };
-        var fields = drawn.Where(field => !standard.Contains(field.Name)).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden)).ToList();
+        var fields = drawn.Where(field => !standard.Contains(field.Name) && !IsDrawnCode(field)).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden)).ToList();
         var tags = Value("Tags").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         return (entry, fields, tags);
     }
