@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.Controls;
 /// while it shows the stored one, which <c>Classes="tile"</c> draws on the plain control fill in place of the kind's tint.
 /// </summary>
 /// <remarks>
-/// Only a stored icon <see cref="StoredIconPicture"/> accepts and decodes is drawn, at no more than <see cref="Size"/>; any other
+/// Only a stored icon <see cref="StoredIconPicture"/> accepts and decodes is drawn, at no more than <see cref="PictureSize"/>; any other
 /// leaves the kind's icon. Nothing is ever fetched.
 /// </remarks>
 internal sealed class ItemIcon : TemplatedControl
@@ -24,9 +24,13 @@ internal sealed class ItemIcon : TemplatedControl
     internal static readonly StyledProperty<StoredIcon?> StoredProperty =
         AvaloniaProperty.Register<ItemIcon, StoredIcon?>(nameof(Stored));
 
-    /// <summary>The drawn edge length of either icon, in pixels.</summary>
+    /// <summary>The drawn edge length of the kind's icon, in pixels.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<ItemIcon, double>(nameof(Size), 16d);
+
+    /// <summary>The drawn edge length of the stored icon, in pixels, set apart from <see cref="Size"/> so showing it never decodes it twice.</summary>
+    internal static readonly StyledProperty<double> PictureSizeProperty =
+        AvaloniaProperty.Register<ItemIcon, double>(nameof(PictureSize), 16d);
 
     /// <summary>The stored icon as decoded, or null while the kind's icon shows.</summary>
     internal static readonly DirectProperty<ItemIcon, Bitmap?> PictureProperty =
@@ -52,6 +56,12 @@ internal sealed class ItemIcon : TemplatedControl
         set => SetValue(SizeProperty, value);
     }
 
+    internal double PictureSize
+    {
+        get => GetValue(PictureSizeProperty);
+        set => SetValue(PictureSizeProperty, value);
+    }
+
     internal Bitmap? Picture
     {
         get => _picture;
@@ -66,7 +76,7 @@ internal sealed class ItemIcon : TemplatedControl
     {
         base.OnPropertyChanged(change);
 
-        if ((change.Property == StoredProperty || change.Property == SizeProperty) && VisualRoot is not null)
+        if ((change.Property == StoredProperty || change.Property == PictureSizeProperty) && VisualRoot is not null)
         {
             Draw();
         }
@@ -78,10 +88,10 @@ internal sealed class ItemIcon : TemplatedControl
         Draw();
     }
 
-    // Decoded for the screen's pixels where the icon stands, so it is sharp at 2× and never decoded larger than it is drawn.
+    // For the screen's pixels where the icon stands, so it is sharp at 2× and never larger than it is drawn; decoded once per icon and size.
     private void Draw()
     {
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        Picture = Stored is { } stored && Size > 0 ? StoredIconPicture.Decode(stored, (int)Math.Ceiling(Size * scaling)) : null;
+        Picture = Stored is { } stored && PictureSize > 0 ? StoredIconPictures.For(stored, (int)Math.Ceiling(PictureSize * scaling)) : null;
     }
 }

@@ -31,6 +31,7 @@ public sealed class ItemIconTests
         var shown = (icon.Classes.Contains(":stored"), kind.IsEffectivelyVisible, picture.IsEffectivelyVisible, picture.Bounds.Size, tile);
 
         window.Close();
+        window.Content = null;
         return shown;
     }
 
@@ -57,6 +58,39 @@ public sealed class ItemIconTests
         Assert.True(kindShown);
         Assert.False(pictureShown);
         Assert.Equal("KpSel", tile);
+    });
+
+    /// <summary>A PNG within the caps whose image data doesn't inflate gets past every check before the decoder and still leaves the kind's icon.</summary>
+    [Fact]
+    public Task A_stored_icon_the_decoder_fails_on_leaves_the_kinds() => HeadlessSession.On(() =>
+    {
+        var (stored, kindShown, pictureShown, _, tile) = Shown(new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = Icon(StoredIconPictureTests.CorruptImageData(StoredIconPictureTests.Png(32, 32, SKColors.SeaGreen))) });
+
+        Assert.False(stored);
+        Assert.True(kindShown);
+        Assert.False(pictureShown);
+        Assert.Equal("KpSel", tile);
+    });
+
+    /// <summary>Rows sharing an icon, or drawing it again after scrolling back, draw the one picture decoded for that icon and size.</summary>
+    [Fact]
+    public Task An_icon_is_decoded_once_per_size_and_shared() => HeadlessSession.On(() =>
+    {
+        var icon = Icon(StoredIconPictureTests.Png(64, 64, SKColors.SeaGreen));
+        var one = new ItemIcon { Icon = "globe", Stored = icon };
+        var other = new ItemIcon { Icon = "globe", Stored = icon };
+        var tile = new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = icon };
+        Shown(one);
+        Shown(other);
+        Shown(tile);
+        var first = one.Picture;
+        Shown(one);
+
+        Assert.NotNull(first);
+        Assert.Same(first, one.Picture);
+        Assert.Same(first, other.Picture);
+        Assert.NotSame(first, tile.Picture);
+        Assert.Equal(new PixelSize(20, 20), tile.Picture!.PixelSize);
     });
 
     [Fact]

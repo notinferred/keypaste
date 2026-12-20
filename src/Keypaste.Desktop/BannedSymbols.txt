@@ -30,4 +30,16 @@ M:Avalonia.Media.Imaging.Bitmap.DecodeToWidth(System.IO.Stream,System.Int32,Aval
 M:Avalonia.Media.Imaging.Bitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
 M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
 M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.String);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.String);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.String);only StoredIconPicture decodes image bytes from outside the app
+T:Avalonia.Platform.IPlatformIconLoader;only StoredIconPicture decodes image bytes from outside the app
+N:Avalonia.Skia;the app draws through Avalonia's own types, and only StoredIconPicture decodes image bytes from outside the app
 N:SkiaSharp;the app draws through Avalonia, and only StoredIconPicture decodes image bytes from outside the app

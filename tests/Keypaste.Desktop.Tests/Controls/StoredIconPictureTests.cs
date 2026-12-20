@@ -101,6 +101,7 @@ public sealed class StoredIconPictureTests
     [InlineData("truncated")]
     [InlineData("header only")]
     [InlineData("scrambled")]
+    [InlineData("image data corrupt, every chunk whole")]
     public Task A_broken_PNG_is_refused_without_throwing(string broken) => HeadlessSession.On(() =>
     {
         var png = Png(32, 32, SKColors.SeaGreen);
@@ -108,7 +109,8 @@ public sealed class StoredIconPictureTests
         {
             "truncated" => png[..(png.Length / 2)],
             "header only" => png[..33],
-            _ => [.. png[..33], .. Enumerable.Range(0, png.Length - 33).Select(i => (byte)(i * 37))],
+            "scrambled" => [.. png[..33], .. Enumerable.Range(0, png.Length - 33).Select(i => (byte)(i * 37))],
+            _ => CorruptImageData(png),
         };
 
         Assert.NotNull(StoredIconPicture.DeclaredSize(bytes));
@@ -156,6 +158,46 @@ public sealed class StoredIconPictureTests
         bmp[55] = 0x8A;
         bmp[56] = 0x2E;
         return bmp;
+    }
+
+    /// <summary>The PNG with its image data's compressed stream overwritten past its first bytes, each chunk's checksum made right again, so only inflating it fails.</summary>
+    internal static byte[] CorruptImageData(byte[] png)
+    {
+        var corrupt = png.ToArray();
+        var at = 8;
+
+        while (at < corrupt.Length)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(corrupt.AsSpan(at));
+
+            if (corrupt.AsSpan(at + 4, 4).SequenceEqual("IDAT"u8))
+            {
+                corrupt.AsSpan(at + 8 + 2, length - 2).Fill(0xFF);
+                BinaryPrimitives.WriteUInt32BigEndian(corrupt.AsSpan(at + 8 + length), Crc32(corrupt.AsSpan(at + 4, length + 4)));
+                return corrupt;
+            }
+
+            at += 12 + length;
+        }
+
+        throw new InvalidOperationException("The PNG holds no image data.");
+    }
+
+    private static uint Crc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = 0xFFFFFFFFu;
+
+        foreach (var b in bytes)
+        {
+            crc ^= b;
+
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+        }
+
+        return ~crc;
     }
 
     // The same PNG with its header's width and height replaced; its pixel data stays that of the real 16 px picture.

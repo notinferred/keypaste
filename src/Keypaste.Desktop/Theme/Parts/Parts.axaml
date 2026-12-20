@@ -209,12 +209,13 @@
   <ControlTheme x:Key="{x:Type ctl:ItemIcon}" TargetType="ctl:ItemIcon">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Setter Property="PictureSize" Value="{DynamicResource KpIconSize}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
           <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
             <ctl:KpIcon Name="PART_Kind" Icon="{TemplateBinding Icon}" Size="{TemplateBinding Size}" />
-            <Image Name="PART_Picture" Source="{TemplateBinding Picture}" Width="{TemplateBinding Size}" Height="{TemplateBinding Size}" IsVisible="False" />
+            <Image Name="PART_Picture" Source="{TemplateBinding Picture}" Width="{TemplateBinding PictureSize}" Height="{TemplateBinding PictureSize}" IsVisible="False" />
           </Panel>
         </Border>
       </ControlTemplate>
@@ -232,10 +233,10 @@
       <Setter Property="Background" Value="{DynamicResource KpSel}" />
       <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
       <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
+      <Setter Property="PictureSize" Value="{DynamicResource KpTileStoredIconSize}" />
     </Style>
     <Style Selector="^.tile:stored">
       <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-      <Setter Property="Size" Value="{DynamicResource KpTileStoredIconSize}" />
     </Style>
   </ControlTheme>
 
