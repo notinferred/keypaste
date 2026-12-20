@@ -88,6 +88,7 @@ A class gets a `[Trait("Needs", …)]` only where a script must treat it differe
 |---|---|
 | `Alone` | In Core.Tests only, runs in a process of its own, as `SaveTimingTests` does for holding the process's one save gate |
 | `CultureFree` | Reads no culture, so the culture runs skip it |
+| `LinuxOnly` | Only Linux's desktop job runs it ([CI](#ci)) |
 | `Stress` | Scales its repetitions with `KEYPASTE_TEST_SCALE`; the scaled runs select it |
 
 `TestLabelRulesTests` fails a test class with no `Level`, with a value outside these tables, or that calls `TestScale.Of` without `Needs=Stress`.
@@ -190,6 +191,7 @@ The workflow files own the exact triggers.
 - **Cancellation.** Runs on `main` and tags are never cancelled, and each commit and event there has its own concurrency group. On any other branch a newer run cancels the one before it.
 - **Required checks.** `ci ok` aggregates every job and fails unless each succeeded or was skipped, so a job no runner acquired fails it; an advisory job runs with `continue-on-error`, so its failure reads as success there and is labelled a warning, but any job cancelled in the run, advisory or not, fails it. It runs on a cancelled run too and fails it, since a skipped required check would pass a commit nothing finished checking. When it fails, [ci-verdict.sh](scripts/ci-verdict.sh) labels each failed job, and the labels never change the verdict: cancelled, when a newer push or a person stopped it, with the rerun command; timed out, when its time limit ended it (a hang in a test, or a slow runner), with both commands; infra, when it ran no step, stopped with no failed step, or failed in a step that sets up, installs, downloads or uploads while the change touched nothing such a step reads ([the plan](#the-plan)'s `setup`), with the rerun command; otherwise regression, with the failed step's command to reproduce it, `bash scripts/verify.sh <profile>` for most. `main`'s ruleset requires `ci ok` alone, for a push and a pull request alike, and organization admins can bypass it.
 - **Fork pull requests** wait for approval before their workflows run.
+- **Linux-only checks.** A desktop test marked `Needs=LinuxOnly`, such as `StateChecks`, runs in Linux's desktop job alone, since it draws headless and sees the same frames on every system.
 - **Desktop exercises** drive the app's controls by automation ID, a control's `x:Name` or a generated row's AutomationId, through `scripts/lib/desktop-drive.sh`.
 
 ### The plan

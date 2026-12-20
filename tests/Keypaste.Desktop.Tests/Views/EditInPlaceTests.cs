@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -49,6 +50,62 @@ public sealed class EditInPlaceTests
         Assert.Equal("maya", file.Find(_github)!.Username);
         Assert.Equal(RenderedShell.Current, file.Find(_github)!.Password);
         Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Add_tag_keeps_the_editor_when_the_closing_menu_returns_focus_to_its_button(bool beforeClose) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tag-menu-focus-");
+        var entries = OpenGithub(shell);
+        var button = shell.Named<Button>("EntryMenu");
+        var (menu, _) = shell.OpenMenu("EntryMenu");
+
+        var item = Menus.Item(menu, "AddTagFromPane");
+        if (beforeClose)
+        {
+            Assert.True(item.Focus());
+            item.Command!.Execute(item.CommandParameter);
+            Assert.True(item.IsFocused);
+            Assert.True(menu.IsOpen);
+        }
+        else
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+        }
+
+        // Return focus before the queued layout pass has given the tag box a chance to take it.
+        Assert.True(entries.Detail!.IsEditingTags);
+        Assert.True(button.Focus());
+        Assert.True(button.IsFocused);
+        Assert.True(shell.Window.IsActive);
+        if (beforeClose)
+        {
+            menu.Hide();
+        }
+
+        shell.Settle();
+
+        Assert.False(menu.IsOpen);
+        Assert.True(entries.Detail.IsEditingTags, "Returning focus to the menu button ended the tag edit.");
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
+
+        WindowInput.Type(shell.Window, "work");
+        WindowInput.Enter(shell.Window);
+        if (beforeClose)
+        {
+            shell.Window.FocusManager!.Focus(null);
+            Assert.Null(shell.Window.FocusManager.GetFocusedElement());
+        }
+
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditingPart);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Contains("work", file.Tags(_github)!);
     });
 
     /// <summary>An item with no tags shows no Tags row, as drawn (A11); the item menu's Add tag opens the row to type the first.</summary>

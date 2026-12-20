@@ -381,6 +381,12 @@ switch ($Action) {
     if (-not (Until 5 { if ("$($toggle.Current.ToggleState)" -eq $want) { $true } })) { Fail "'$First' is $($toggle.Current.ToggleState), not $Second" }
     Write-Output "'$First' is $Second"
   }
+  'checked' {
+    $element = Until 30 { Named $First $Toggleable }
+    if (-not $element) { Missing "no check box or switch '$First'" }
+    $state = $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+    if ("$state" -eq 'On') { Write-Output 'on' } else { Write-Output 'off' }
+  }
   'click' {
     $element = Until 30 { Named $First $Any }
     if (-not $element) { Missing "nothing named '$First' to click" }

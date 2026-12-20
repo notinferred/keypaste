@@ -367,14 +367,14 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # The project opens from its own row under the sidebar's Projects label, and that row holds the sidebar's selection.
-  # Its variables' last row takes a Name and a masked Value, each typed into its own field; a new name on the stage's
-  # home item saves at once.
+  # Add variable under its stage's variables opens a row that takes a Name and a masked Value, each typed into its own
+  # field; a new name on the stage's home item saves at once.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
-  act open-project go "Project:$PROJECT" \
-    && act begin-variable drive focus id:NewVariableName \
+  act open-project open_project "$PROJECT" \
+    && act begin-variable drive invoke id:AddVariable \
+    && act name-focus drive focus id:NewVariableName \
     && act variable-name drive type "$VARIABLE" \
     && act value-focus drive focus id:NewVariableValue \
     && act variable-value drive type "$VARIABLE_VALUE" \
@@ -545,8 +545,8 @@ selftest() {
     passing "$1"
     printf '%s\n' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /home/runner/.local/bin/keypaste."}' >> "$work/$1/driver.jsonl"
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform linux
     set_fact "$1" installed_app /home/runner/work/keypaste/install-desktop/app/keypaste-app-0.5.0-rc.1-linux-x64-internal-unsigned.AppImage
     set_fact "$1" terminal_expected /home/runner/.local/bin/keypaste
@@ -644,7 +644,7 @@ selftest() {
   set_fact terminal-absent terminal absent
   passing_linux linux-pass
   passing_linux linux-not-linked
-  refuse_action linux-not-linked link-cli "no button 'Link the keypaste command'"
+  refuse_action linux-not-linked link-cli "no check box or switch 'id:LinkCli'"
   passing_linux linux-not-unlocked
   refuse_action linux-not-unlocked unlocked "nothing named 'Lock now' appeared"
   passing_linux linux-absent
@@ -766,6 +766,27 @@ selftest() {
   verdicts rehearsal-unmarked
   drop_fact rehearsal-unmarked rehearsal
   expect_run rehearsal-unmarked refused
+
+  # Only the sidebar offers individual projects. The rail can open a different project.
+  project_page() (
+    local list="$1" first="$2" page=''
+    drive() {
+      case "$*" in
+        'wait id:Nav 0') [ "$list" = Nav ] ;;
+        'click id:Project:install') [ "$list" = Nav ] && page=install ;;
+        'click id:PlaceEnvironments') [ "$list" = RailNav ] && page="$first" ;;
+        'wait id:ProjectTitle 30') [ -n "$page" ] ;;
+        'read id:ProjectTitle') printf '%s\r\n' "$page" ;;
+        *) return 1 ;;
+      esac
+    }
+    open_project install
+  )
+  cases=$((cases + 1))
+  if ! project_page Nav other || ! project_page RailNav install || project_page RailNav other >/dev/null; then
+    echo '::error::selftest project navigation must open the requested project or refuse' >&2
+    failures=$((failures + 1))
+  fi
 
   if [ "$failures" -gt 0 ]; then
     die "exercise-desktop-install selftest: $failures of $cases cases failed"

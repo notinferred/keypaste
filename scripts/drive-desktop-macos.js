@@ -493,6 +493,11 @@ function act(pid, action, args) {
       }
       return `'${args[0]}' is ${args[1]}`;
     }
+    case 'checked': {
+      const found = located(pid, args[0], node => TOGGLES.test(node.role) && /^[01]$/.test(node.attribute('AXValue')));
+      if (!found) throw new Refused(`no check box or switch '${args[0]}'`);
+      return ax.text(found.node.element, 'AXValue') === '1' ? 'on' : 'off';
+    }
     case 'click':
     case 'right-click': {
       const found = located(pid, args[0]);

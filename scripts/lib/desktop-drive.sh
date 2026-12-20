@@ -31,6 +31,7 @@
 #   invoke <locator>               performs its default action, a button's press; prints invoked '<locator>'
 #   toggle <locator>               flips a toggle button or check box; prints toggled '<locator>'
 #   check <locator> <on|off>       sets a check box or switch; prints '<locator>' is <on|off>
+#   checked <locator>              waits up to 30 s for a check box or switch; prints on or off, without changing it
 #   click <locator>                a real pointer click at its centre; prints clicked '<locator>' at <x>,<y>
 #   right-click <locator>          the same with the secondary button; prints right-clicked '<locator>' at <x>,<y>
 #   raw-click <locator>            the same as click, its window not brought forward first; Linux and Windows only;
@@ -93,6 +94,22 @@ sha256_of() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else sh
 # go <id>: a click on the rail's place or the sidebar's row, as a person reaches a screen: RailEntries, RailAgentActivity,
 # RailRecommendations and RailSettings on the rail; Place<place> and Project:<name> in the sidebar.
 go() { drive click "id:$1"; }
+
+# The rail omits project rows and opens the first project, so check the title before editing.
+open_project() {
+  local title
+  if drive wait id:Nav 0 >/dev/null 2>&1; then
+    go "Project:$1" || return 1
+  else
+    go PlaceEnvironments || return 1
+  fi
+  drive wait id:ProjectTitle 30 || return 1
+  title="$(drive read id:ProjectTitle | tr -d '\r')" || return 1
+  if [ "$title" != "$1" ]; then
+    echo 'The open project does not match the requested project.'
+    return 1
+  fi
+}
 
 # says <locator> <prefix>: waits up to 30 s until the element's text starts with <prefix>, and prints it.
 says() {

@@ -27,6 +27,7 @@ internal sealed partial class EntriesView : UserControl
     private EntriesViewModel? _entries;
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
+    private bool _openingTags;
 
     public EntriesView()
     {
@@ -65,6 +66,13 @@ internal sealed partial class EntriesView : UserControl
 
     private void OnFocusedAway(object? sender, FocusChangedEventArgs e)
     {
+        // Add tag can return focus to its menu button before the tag box gets the keyboard at layout.
+        if (_openingTags && e.Source is Button { Name: "EntryMenu" })
+        {
+            return;
+        }
+
+        _openingTags = false;
         if (_entries?.Detail is { IsEditingPart: true } detail && !EditInPlace.IsInEditor(e.Source as Visual) && !detail.HasGeneratorPopover
             && TopLevel.GetTopLevel(this) is Window { IsActive: true })
         {
@@ -358,17 +366,18 @@ internal sealed partial class EntriesView : UserControl
             _detail.FieldRebuilt -= FocusField;
             _detail.EditedFieldAdded -= FocusEditedFieldName;
             _detail.EditedFieldMoved -= FocusMovedField;
-            _detail.PropertyChanged -= OnTypeAndRulesChanged;
+            _detail.PropertyChanged -= OnDetailChanged;
         }
 
         _detail = _entries?.Detail;
+        _openingTags = false;
 
         if (_detail is not null)
         {
             _detail.FieldRebuilt += FocusField;
             _detail.EditedFieldAdded += FocusEditedFieldName;
             _detail.EditedFieldMoved += FocusMovedField;
-            _detail.PropertyChanged += OnTypeAndRulesChanged;
+            _detail.PropertyChanged += OnDetailChanged;
         }
     }
 
@@ -440,10 +449,14 @@ internal sealed partial class EntriesView : UserControl
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _rows.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
     }
 
-    // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
-    /// <summary>Type and rules opens under the field it was opened for.</summary>
-    private void OnTypeAndRulesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsEditingTags))
+        {
+            _openingTags = _detail?.IsEditingTags == true;
+            return;
+        }
+
         // The popup sits in the pane's template, a name scope of its own.
         if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
             || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)

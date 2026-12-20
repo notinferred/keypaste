@@ -75,7 +75,7 @@ public sealed class CliAppTests
         Assert.Equal(GroupedHelp, redirected.ToString());
         Assert.DoesNotContain(ConsoleStyleTests.Escape, redirected.ToString(), StringComparison.Ordinal);
         Assert.Contains("  \u001b[38;5;111mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
-        Assert.Contains("\u001b[38;5;60mITEMS" + Styling.SystemConsoleStyle.Reset, terminal.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\u001b[38;5;102mITEMS" + Styling.SystemConsoleStyle.Reset, terminal.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

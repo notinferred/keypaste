@@ -5,7 +5,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Platform;
 using Keypaste.Desktop.Views;
 using Xunit;
 
@@ -20,11 +19,14 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <remarks>
 /// It draws the states in <c>drawn-states.json</c> beside this file, the drawings with public sample names, or the list KEYPASTE_STATES
 /// names, and every group <see cref="DrawnStates"/> draws by hand, such as the vault screens. A finding fails the run for a state the list names as <c>finished</c>, by its ID; for the rest it is a warning, so an
-/// area's findings are listed until it is rebuilt. With KEYPASTE_STATES_OUT set it also writes every finding to <c>checks.md</c> there.
+/// area's findings are listed until it is rebuilt. Each state, or group drawn by hand, is its own case for each pass, since the session has one UI
+/// thread: one case drawing them all held it longer than the run's hang timeout, and every other UI test of the run waited behind it.
+/// With KEYPASTE_STATES_OUT set each case also writes its findings to <c>checks/&lt;state&gt; &lt;pass&gt;.md</c> there.
 /// The copy is refreshed from design/states.json's entries for its pages, the main window's and the item pane's, when one of them changes.
 /// </remarks>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
+[Trait("Needs", "LinuxOnly")]
 public sealed class StateChecks
 {
     // More stops than any drawn state has controls, so a walk that never comes back says so rather than running on.
@@ -33,29 +35,63 @@ public sealed class StateChecks
     // A focus ring changes at least this many pixels of its control's box; a caret alone changes fewer.
     private const int _leastFocusPixels = 12;
 
-    [Fact]
-    public Task The_drawn_states_hold_at_every_size_and_from_the_keyboard() => HeadlessSession.On(() =>
+    // Each way a state is checked: a size, zoom or direction it is drawn at, or the keyboard walk at the drawings' own size.
+    private static readonly (string Name, int Width, double Scaling, int Zoom, bool RightToLeft)[] _passes =
+    [
+        ("2x", 1280, 2, 100, false), ("1100 px", 1100, 1, 100, false), ("860 px", 860, 1, 100, false),
+        ("200% zoom", 1280, 1, 200, false), ("right to left", 1280, 1, 100, true), ("keyboard", 1280, 1, 100, false),
+    ];
+
+    /// <summary>Each state the list holds and each group drawn by hand, with each pass, so each case holds the UI thread for one drawing's checks.</summary>
+    public static TheoryData<string, string> StatesAndPasses()
     {
-        var list = Environment.GetEnvironmentVariable("KEYPASTE_STATES") is { Length: > 0 } named ? named : Committed();
+        var states = DrawnSample.Read(List()).Select(state => state.Id).Concat(DrawnStates.Groups.Select(group => group.Name));
+        return [.. from state in states from pass in _passes select (state, pass.Name)];
+    }
+
+    [Fact]
+    public void The_finished_list_names_only_states_it_or_a_group_drawn_by_hand_holds() => Finished(List());
+
+    [Theory]
+    [MemberData(nameof(StatesAndPasses))]
+    public Task Each_drawn_state_holds_at_every_size_and_from_the_keyboard(string state, string pass) => HeadlessSession.On(() =>
+    {
+        var list = List();
         var root = Environment.GetEnvironmentVariable("KEYPASTE_STATES_OUT");
         var scratch = Directory.CreateTempSubdirectory("keypaste-state-checks-").FullName;
-        PlatformTheme.Set(PlatformThemeVariant.Dark);
-        StringBuilder report = new("# Drawn states: sizes, zoom, direction and keyboard\n\n");
+        var (name, width, scaling, zoom, rightToLeft) = _passes.Single(each => each.Name == pass);
+        var group = DrawnStates.Groups.SingleOrDefault(each => each.Name == state);
+        StringBuilder report = new($"# {state}: {pass}\n\n");
         List<string> findings = [];
 
         // A finished state the seeder can't show would pass unchecked, so its being missing at the drawings' own size is a finding, whatever the
         // reason; a state missing only at a size whose layout leaves its parts out, such as the list beside an open item at 200%, is reported.
         List<string> unshown = [];
-        void Missing(string pass, IReadOnlyDictionary<string, string> missing, bool drawnSize = false) =>
-            (drawnSize ? findings : unshown).AddRange(missing.Select(state => $"{pass}: {state.Key}: not drawn: {state.Value}"));
+        var drawnSize = width == 1280 && zoom == 100;
+
+        void Draw(Action<Window, string>? check)
+        {
+            if (group.Draw is { } draw)
+            {
+                draw(scratch, width, scaling, check);
+            }
+            else
+            {
+                (drawnSize ? findings : unshown).AddRange(ScreenDrawing.DrawSeededStates(list, scratch, width, scaling, check, only: state)
+                    .Select(missing => $"{name}: {missing.Key}: not drawn: {missing.Value}"));
+            }
+        }
 
         try
         {
-            foreach (var (name, width, scaling, zoom, rightToLeft) in new (string, int, double, int, bool)[]
+            if (name == "keyboard")
             {
-                ("2x", 1280, 2, 100, false), ("1100 px", 1100, 1, 100, false), ("860 px", 860, 1, 100, false),
-                ("200% zoom", 1280, 1, 200, false), ("right to left", 1280, 1, 100, true),
-            })
+                List<string> keyboard = [];
+                Draw((window, id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}")));
+                Section(report, name, keyboard);
+                findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
+            }
+            else
             {
                 InterfaceZoom.Set(zoom);
                 using var direction = rightToLeft ? PseudoLocale.RightToLeft() : null;
@@ -63,13 +99,7 @@ public sealed class StateChecks
 
                 try
                 {
-                    Missing(name, ScreenDrawing.DrawSeededStates(list, scratch, width, scaling), drawnSize: width == 1280 && zoom == 100);
-
-                    foreach (var (_, draw) in DrawnStates.Groups)
-                    {
-                        draw(scratch, width, scaling);
-                    }
-
+                    Draw(check: null);
                     Section(report, name, ScreenDrawing.CutOff);
                     findings.AddRange(ScreenDrawing.CutOff.Select(line => $"{name}: {line}"));
                 }
@@ -78,19 +108,6 @@ public sealed class StateChecks
                     ScreenDrawing.CutOff = null;
                 }
             }
-
-            InterfaceZoom.Set(100);
-            List<string> keyboard = [];
-            void WalkState(Window window, string id) => keyboard.AddRange(Walk(window).Select(line => $"{id}: {line}"));
-            Missing("keyboard", ScreenDrawing.DrawSeededStates(list, scratch, check: WalkState), drawnSize: true);
-
-            foreach (var (_, draw) in DrawnStates.Groups)
-            {
-                draw(scratch, check: WalkState);
-            }
-
-            Section(report, "keyboard", keyboard);
-            findings.AddRange(keyboard.Where(line => !line.Contains(": order: ", StringComparison.Ordinal)).Select(line => $"keyboard: {line}"));
         }
         finally
         {
@@ -100,7 +117,7 @@ public sealed class StateChecks
 
         if (root is { Length: > 0 })
         {
-            File.WriteAllText(Path.Combine(Directory.CreateDirectory(root).FullName, "checks.md"), report.ToString());
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "checks")).FullName, $"{state} {pass}.md"), report.ToString());
         }
 
         var finished = Finished(list);
@@ -113,6 +130,9 @@ public sealed class StateChecks
 
         Assert.True(failing.Count == 0, "findings in finished areas:\n" + string.Join('\n', failing.Distinct()));
     });
+
+    // The list of drawn states: the one KEYPASTE_STATES names, or the committed copy beside this file.
+    private static string List() => Environment.GetEnvironmentVariable("KEYPASTE_STATES") is { Length: > 0 } named ? named : Committed();
 
     // The states the list names as finished, by their IDs, each of which it or a group drawn by hand holds.
     private static List<string> Finished(string list)
