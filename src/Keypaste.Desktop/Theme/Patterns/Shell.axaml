@@ -176,9 +176,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpToastsSpacing}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
   </Style>
-  <Style Selector="StackPanel.toasts">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpToastsMaxWidth2}" />
-  </Style>
   <Style Selector="StackPanel.toast-list">
     <Setter Property="Spacing" Value="{StaticResource KpToastListSpacing}" />
   </Style>
@@ -223,6 +220,26 @@
   <Style Selector="StackPanel.toast-links">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{DynamicResource KpToastLinksSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A floating notice (DESIGN, Toast): its icon, its sentence in text2 on one line, wrapping only past a notice's width, its actions and ×, 14 apart. -->
+  <Style Selector="Grid.toast-row.floating">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFloatingNoticeSpacing}" />
+  </Style>
+  <Style Selector="Grid.toast-row.floating > Panel.toast-icon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Grid.toast-row.floating > Panel.toast-icon > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+  </Style>
+  <Style Selector="Grid.toast-row.floating > Panel.toast-icon > ctl|KpIcon.info">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Grid.toast-row > TextBlock.toast-sentence">
+    <Setter Property="MaxWidth" Value="{DynamicResource KpNoticeTextWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ctl|ToastBox ctl|HeaderRow">
     <Setter Property="Spacing" Value="{StaticResource KpRowSpacing}" />

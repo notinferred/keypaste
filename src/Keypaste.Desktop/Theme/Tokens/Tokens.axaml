@@ -677,9 +677,9 @@
   <!-- The notices: as wide as the upgrade's report draws (A20), 700, its lines up to 520 before the link. -->
   <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
   <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
-  <x:Double x:Key="KpToastsMaxWidth2">420</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
   <x:Double x:Key="KpToastRowColumnSpacing">8</x:Double>
+  <x:Double x:Key="KpFloatingNoticeSpacing">14</x:Double>
   <Thickness x:Key="KpToastIconMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpToastActionsSpacing">8</x:Double>
   <x:Double x:Key="KpToastBodySpacing">4</x:Double>

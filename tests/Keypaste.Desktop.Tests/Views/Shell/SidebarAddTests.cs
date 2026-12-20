@@ -201,9 +201,9 @@ public sealed class SidebarAddTests
         Assert.Contains(shell.Commands.NewProject, file);
     });
 
-    /// <summary>Share acts on one item, so it is in the open item's ⋯ menu, with the star beside it in the header, and never in the sidebar.</summary>
+    /// <summary>Share acts on one item, so it is a button in the open item's header, beside the star, and never in the sidebar.</summary>
     [Fact]
-    public Task Share_is_in_the_open_items_menu_and_not_the_sidebar() => HeadlessSession.On(() =>
+    public Task Share_is_in_the_open_items_header_and_not_the_sidebar() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-header-share-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -215,14 +215,13 @@ public sealed class SidebarAddTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        // The header's buttons at the pane's top right: the star, then ⋯.
+        // The header's buttons at the pane's top right: Edit, Share, the star, then ⋯.
         double X(string name) => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X;
-        Assert.True(X("FavoriteItem") < X("EntryMenu"));
+        Assert.True(X("EditItem") < X("ShareItem") && X("ShareItem") < X("FavoriteItem") && X("FavoriteItem") < X("EntryMenu"));
 
-        var (menu, _) = shell.OpenMenu("EntryMenu");
-        var share = Menus.Item(menu, "ShareItem");
-        Assert.Equal(Strings.Share, share.Header);
-        Menus.Choose(menu, share);
+        var share = shell.Named<Button>("ShareItem");
+        Assert.Equal(Strings.Share, ToolTip.GetTip(share));
+        shell.Tap(share);
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasShare);

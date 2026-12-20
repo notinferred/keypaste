@@ -821,32 +821,29 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="shellvm:Toast">
             <ctl:ToastBox PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
-              <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
+              <!-- One line, as DESIGN's floating notice: the icon, what happened, its actions beside it, and ×. -->
+              <Grid Classes="toast-row floating" ColumnDefinitions="Auto,*,Auto,Auto">
                 <Panel Classes="toast-icon">
                   <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding IsSuccess}" />
                   <ctl:KpIcon Classes="info" Icon="info" IsVisible="{Binding IsInformation}" />
                   <ctl:KpIcon Classes="accent" Icon="alert-triangle" IsVisible="{Binding IsWarning}" />
                 </Panel>
-                <StackPanel Grid.Column="1" Classes="toast-body">
-                  <TextBlock ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" TextWrapping="Wrap" />
-                  <StackPanel Classes="toast-links">
-                    <Button Name="ToastOffer"
-                            Classes="link"
-                            HorizontalAlignment="Left"
-                            IsVisible="{Binding HasOffer}"
-                            Content="{Binding OfferLabel}"
-                            Command="{Binding ActCommand}" />
-                    <Button Name="ToastSecondOffer"
-                            Classes="link"
-                            HorizontalAlignment="Left"
-                            IsVisible="{Binding HasSecondOffer}"
-                            Content="{Binding SecondOfferLabel}"
-                            Command="{Binding ActSecondCommand}" />
-                  </StackPanel>
+                <TextBlock Grid.Column="1" Classes="toast-sentence" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" TextWrapping="Wrap" />
+                <StackPanel Grid.Column="2" Classes="toast-links">
+                  <Button Name="ToastOffer"
+                          Classes="link"
+                          IsVisible="{Binding HasOffer}"
+                          Content="{Binding OfferLabel}"
+                          Command="{Binding ActCommand}" />
+                  <Button Name="ToastSecondOffer"
+                          Classes="link"
+                          IsVisible="{Binding HasSecondOffer}"
+                          Content="{Binding SecondOfferLabel}"
+                          Command="{Binding ActSecondCommand}" />
                 </StackPanel>
-                <Button Grid.Column="2"
+                <Button Grid.Column="3"
                         Classes="icon ghost sm"
-                        VerticalAlignment="Top"
+                        VerticalAlignment="Center"
                         Command="{Binding CloseCommand}"
                         ToolTip.Tip="{x:Static res:Strings.Close}"
                         AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
