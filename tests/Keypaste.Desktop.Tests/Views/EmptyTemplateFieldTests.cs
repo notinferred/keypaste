@@ -35,17 +35,18 @@ public sealed class EmptyTemplateFieldTests
         Assert.Contains(detail.EmptyTemplateRows, row => row.Name == KindFieldNames.Number);
         var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(each => each.IsEffectivelyVisible && each.DataContext is EmptyTemplateRow { Name: KindFieldNames.Number });
 
-        shell.Tap(row);
-        Assert.Equal(ItemParts.Field(KindFieldNames.Number), detail.EditingPart);
-        var editor = shell.Window.GetVisualDescendants().OfType<SecretEditor>().SingleOrDefault(each => each.IsEffectivelyVisible);
-        var text = shell.Window.GetVisualDescendants().OfType<TextBox>().SingleOrDefault(each => each.Name == "TemplateFieldText" && each.IsEffectivelyVisible);
-        Assert.True(editor?.IsFocused == true || text?.IsFocused == true, "the empty row's editor did not take the keyboard");
+        row.Focus();
+        Assert.True(RowKeys.Begin(row));
+        shell.Settle();
+        Assert.True(detail.IsEditing);
+        var focused = shell.Window.FocusManager?.GetFocusedElement() as Control;
+        Assert.True(focused is { Name: "TemplateFieldValue" or "TemplateFieldText", DataContext: EditedFieldRow { Preset.Name: KindFieldNames.Number } }, "the empty row's editor did not take the keyboard");
 
         WindowInput.Type(shell.Window, "4111111111111111");
         WindowInput.Enter(shell.Window);
         shell.Settle();
 
-        Assert.False(detail.IsEditingPart, entries.Error);
+        Assert.False(detail.IsEditing, entries.Error);
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("4111111111111111", file.ReadField(_card, KindFieldNames.Number));
         Assert.DoesNotContain(entries.Detail!.EmptyTemplateRows, each => each.Name == KindFieldNames.Number);

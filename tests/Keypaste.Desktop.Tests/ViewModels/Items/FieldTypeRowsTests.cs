@@ -239,8 +239,8 @@ public sealed class FieldTypeRowsTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditPartCommand.Press(ItemParts.NewField);
-        var added = detail.EditingRow!;
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
 
         Assert.Equal(FieldType.Secret, added.Type);
         added.Name = "Deploy hook";
@@ -256,7 +256,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.True(added.TakesSecret, "a new field made hidden kept its value in a text box");
         Assert.True(added.Value.Holds("https://hooks.acme.dev/deploy"));
 
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
     }
@@ -296,8 +296,8 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditPartCommand.Press(ItemParts.NewField);
-        var added = detail.EditingRow!;
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
         added.Name = "GH_TOKEN";
         added.Text = "@git";
 
@@ -310,7 +310,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(FieldType.Reference, added.Type);
         Assert.Equal("Work/github › GITHUB_TOKEN", added.Linked);
         Assert.False(added.IsPicking);
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "GH_TOKEN", Type: FieldType.Reference });
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
@@ -356,11 +356,11 @@ public sealed class FieldTypeRowsTests : IDisposable
         var detail = context.Open(_item);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditPartCommand.Press(ItemParts.Field("SSH key"));
+        detail.EditCommand.Press();
         var key = detail.EditedFields.Single(row => row.OpenedName == "SSH key");
         var text = key.TypeChooser.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.NotNull(detail.Loosening);
         Assert.True(detail.IsEditing);
@@ -374,7 +374,7 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         if (detail.IsEditing)
         {
-            await detail.KeepCommand.PressAsync();
+            await detail.SaveCommand.PressAsync();
         }
 
         Assert.False(detail.IsEditing);

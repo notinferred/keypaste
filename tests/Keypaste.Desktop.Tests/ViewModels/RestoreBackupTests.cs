@@ -685,7 +685,7 @@ public sealed class RestoreBackupTests : IDisposable
         entries.Selected = entries.Rows.Single(row => row.Path == _entry);
         var detail = entries.Detail!;
 
-        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.EditCommand.Press();
         detail.NewPassword.Clear();
 
         foreach (var c in password)
@@ -693,7 +693,7 @@ public sealed class RestoreBackupTests : IDisposable
             detail.NewPassword.Type(c);
         }
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         session.Lock(VaultLockReason.Manual);
 

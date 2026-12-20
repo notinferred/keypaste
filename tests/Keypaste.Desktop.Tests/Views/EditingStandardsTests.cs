@@ -28,15 +28,8 @@ public sealed class EditingStandardsTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        var part = name switch
-        {
-            "DraftTitle" => ItemParts.Title,
-            "DraftUsername" => ItemParts.Username,
-            "DraftUrl" => ItemParts.Url,
-            "DraftNotes" => ItemParts.Notes,
-            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such text field on an item"),
-        };
-        entries.Detail!.EditPartCommand.Press(part);
+        Assert.Contains(name, new[] { "DraftTitle", "DraftUsername", "DraftUrl", "DraftNotes" });
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
         return (shell, entries.Detail);
     }

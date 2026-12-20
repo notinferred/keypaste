@@ -81,8 +81,8 @@ public sealed class SearchByTheListTests
         var title = shell.Named<TextBlock>("ListTitle");
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.CancelCommand.Press();
         RenderedShell.Drain();
 
         Assert.Equal("All items", title.Text);
@@ -263,8 +263,8 @@ public sealed class SearchByTheListTests
     });
 
     /// <summary>
-    /// A group or a search keeps a field edited in place, as clicking away does; a form's draft it would lose, such as a one-time code being set
-    /// up, asks first, Keep holding it and Discard rebuilding the list.
+    /// A group or a search asks first about an Edit's changes or a form's draft it would lose, such as a one-time code being set up, Keep
+    /// holding it and Discard rebuilding the list.
     /// </summary>
     [Fact]
     public Task A_search_or_a_group_asks_before_it_loses_a_draft_in_the_pane() => HeadlessSession.On(() =>
@@ -272,14 +272,16 @@ public sealed class SearchByTheListTests
         using var shell = new RenderedShell("keypaste-search-draft-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
         shell.Named<ListBox>("Nav").SelectedItem = shell.Shell.Place(ItemPlace.Trash);
         shell.Settle();
-        Assert.False(shell.Shell.HasDiscardPrompt, "a group asked about an edit that leaving keeps");
-        Assert.Equal("half typed", shell.Session.Unlocked!.Find(new EntryName("servers", "box"))!.Username);
+        Assert.True(shell.Shell.HasDiscardPrompt, "a group left an Edit's changes without asking");
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
+        Assert.NotEqual("half typed", shell.Session.Unlocked!.Find(new EntryName("servers", "box"))!.Username);
 
         entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
@@ -330,7 +332,7 @@ public sealed class SearchByTheListTests
         shell.Shell.Search = "ops";
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
 
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "nobody";
         entries.Detail.SaveCommand.Press();
         RenderedShell.Drain();
@@ -382,7 +384,7 @@ public sealed class SearchByTheListTests
         RenderedShell.Drain();
         shell.Frame();
         // As Passwords draws an item, its actions are quiet: no filled button competes with the values.
-        Assert.DoesNotContain(shell.Named<StackPanel>("ItemToolbar").GetVisualDescendants().OfType<Button>(), button => button.Classes.Contains("primary"));
+        Assert.DoesNotContain(shell.Named<StackPanel>("ItemToolbar").GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && button.Classes.Contains("primary"));
         AccentElements.AssertOne(shell.Window, null, "an open item");
         Assert.DoesNotContain("primary", add.Classes);
     });

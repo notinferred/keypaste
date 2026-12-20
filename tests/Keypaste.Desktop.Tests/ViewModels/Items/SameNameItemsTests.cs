@@ -92,16 +92,16 @@ public sealed class SameNameItemsTests : IDisposable
             var detail = OpenByUsername(context, username);
 
             // One field at a time, each kept as it is left.
-            detail.EditPartCommand.Press(ItemParts.Notes);
+            detail.EditCommand.Press();
             detail.DraftNotes = "edited";
-            detail.KeepCommand.Press();
-            detail.EditPartCommand.Press(ItemParts.Url);
+            detail.SaveCommand.Press();
+            detail.EditCommand.Press();
             detail.DraftUrl = "https://edited.test";
-            detail.KeepCommand.Press();
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.SaveCommand.Press();
+            detail.EditCommand.Press();
             detail.NewPassword.Clear();
             Type(detail.NewPassword, "replaced");
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
             Assert.Equal("edited", OpenByUsername(context, username).DisplayNotes);
@@ -145,7 +145,7 @@ public sealed class SameNameItemsTests : IDisposable
             detail.BeginAddFieldCommand.Press();
             detail.EditedFields[^1].Name = "PIN";
             Type(detail.EditedFields[^1].Value, "1234");
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
             detail.DraftTag = "personal";
             detail.AddTagCommand.Press();
 
@@ -195,10 +195,10 @@ public sealed class SameNameItemsTests : IDisposable
         {
             var detail = OpenByUsername(context, username);
 
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.EditCommand.Press();
             detail.NewPassword.Clear();
             Type(detail.NewPassword, "replaced");
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
             detail = OpenByUsername(context, username);
 
             detail.History.ToggleCommand.Press();
@@ -604,7 +604,7 @@ public sealed class SameNameItemsTests : IDisposable
         var detail = context.Entries.Detail!;
 
         Assert.True(detail.NothingTellsItApart);
-        Assert.True(detail.EditPartCommand.CanExecute(ItemParts.Title));
+        Assert.True(detail.EditCommand.CanExecute(null));
 
         context.Entries.DeleteCommand.Press();
         Assert.Equal("Delete Pair for good?", context.Entries.DeletePrompt);
@@ -778,8 +778,8 @@ public sealed class SameNameItemsTests : IDisposable
     private static void Retitle(UnlockedScreens context, string title)
     {
         var detail = context.Entries.Detail!;
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
         detail.DraftTitle = title;
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
     }
 }

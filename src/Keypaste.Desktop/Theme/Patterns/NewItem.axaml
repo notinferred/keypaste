@@ -91,7 +91,7 @@
   <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare">
     <Setter Property="Padding" Value="{StaticResource KpEyeRoom}" />
   </Style>
-  <Style Selector="ctl|FieldCell.in-place > TextBox.lines">
+  <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>

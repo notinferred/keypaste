@@ -239,13 +239,17 @@ internal sealed class RenderedShell : IDisposable
         Control row = name switch
         {
             "ReplacementPassword" => Named<FieldRow>("PasswordRow"),
-            "EditedFieldValue" => Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(this, "API_TOKEN"),
+            "EditedFieldValue" => Keypaste.Desktop.Tests.Views.ItemEditTests.FieldRowOf(this, "API_TOKEN"),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such secret editor in the shell"),
         };
 
-        Assert.True(EditInPlace.Begin(row), $"{name}'s row did not start an edit");
+        row.Focus();
+        Assert.True(RowKeys.Begin(row), $"{name}'s row did not open Edit");
         Drain();
-        var editor = Named<SecretEditor>(name);
+        // In Edit every secret is open, so a field's editor is the one for that field.
+        var editor = name == "EditedFieldValue"
+            ? Window.GetVisualDescendants().OfType<SecretEditor>().Single(found => found.Name == name && found.IsEffectivelyVisible && found.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
+            : Named<SecretEditor>(name);
         Assert.True(editor.IsFocused, $"{name} did not take the keyboard");
         return editor;
     }
@@ -422,7 +426,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>The one line the app says after the unlock about an edit the last lock dropped, read as the app reads it before the shell goes.</summary>
-    internal string? EditDroppedByLock { get; private set; }
+    internal DroppedEdit? EditDroppedByLock { get; private set; }
 
     private void OnLocked(object? sender, VaultLockReason reason) =>
         UiThread.Post(() =>

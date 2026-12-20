@@ -10,7 +10,7 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// The one editor for a secret: a stored secret edited in place in its row, and the text of every <see cref="MaskedInput"/>, such as a
+/// The one editor for a secret: a stored secret in its row while its item is in Edit, and the text of every <see cref="MaskedInput"/>, such as a
 /// master password. It draws the value or its dots with a caret while the person edits it, and keeps its characters only in the sink behind it.
 /// </summary>
 /// <remarks>
@@ -29,8 +29,10 @@ namespace Keypaste.Desktop.Controls;
 /// <para>
 /// <b>When it masks.</b> With <see cref="AlwaysMasked"/>, as every form's password field is, it draws one dot per character and the caret
 /// among them. Otherwise, while its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
-/// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. A lock ends the
-/// edit, and its sink with it.
+/// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. With
+/// <see cref="ShowsWhileInFront"/>, as every secret of an item in Edit, the value shows whenever the window is in front and
+/// <see cref="Masked"/> is off, the keyboard elsewhere or not, and masked the editors without the keyboard draw a stored value's 12 dots.
+/// A lock ends the edit, and its sink with it.
 /// </para>
 /// <para>
 /// <b>The honest limit.</b> Drawing text takes a <c>string</c>, so each frame drawn while the value shows makes one, as a reveal does, and
@@ -85,17 +87,31 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> AlwaysMaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AlwaysMasked));
 
+    /// <summary>
+    /// Whether the value shows whenever its window is in front, the keyboard elsewhere or not, as every secret of an item in Edit does; masked,
+    /// the editor that has the keyboard draws one dot per character and the others a stored value's 12.
+    /// </summary>
+    internal static readonly StyledProperty<bool> ShowsWhileInFrontProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(ShowsWhileInFront));
+
+    /// <summary>Whether the value is masked whatever else holds, as an item's Edit is once a menu opened or it sat untouched.</summary>
+    internal static readonly StyledProperty<bool> MaskedProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(Masked));
+
     private const double _caretWidth = 1.5;
 
     private int _caret;
     private int _lengthSeen;
     private bool _menuOpen;
+
+    // Whether this editor held the keyboard when its window last stopped being in front, so its value is still the one being typed.
+    private bool _typing;
     private Window? _window;
 
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
-        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty);
+        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty, ShowsWhileInFrontProperty, MaskedProperty);
         AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty);
     }
 
@@ -211,6 +227,18 @@ internal sealed class SecretEditor : Control
         set => SetValue(AlwaysMaskedProperty, value);
     }
 
+    internal bool ShowsWhileInFront
+    {
+        get => GetValue(ShowsWhileInFrontProperty);
+        set => SetValue(ShowsWhileInFrontProperty, value);
+    }
+
+    internal bool Masked
+    {
+        get => GetValue(MaskedProperty);
+        set => SetValue(MaskedProperty, value);
+    }
+
     /// <summary>Where the caret stands, from 0 to the value's length.</summary>
     internal int Caret => Math.Clamp(_caret, 0, Length);
 
@@ -219,14 +247,22 @@ internal sealed class SecretEditor : Control
         IsKeyboardFocusWithin && !_menuOpen
         && _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
 
-    /// <summary>Whether the value is drawn now rather than its dots: it is not always masked and the caret is drawn.</summary>
-    internal bool ShowsValue => !AlwaysMasked && HasCaret;
+    /// <summary>
+    /// Whether the value is drawn now rather than its dots: it is not masked, and the caret is drawn or, with <see cref="ShowsWhileInFront"/>,
+    /// its window is in front; a menu masks it until <see cref="Masked"/> lets it show again.
+    /// </summary>
+    internal bool ShowsValue => !AlwaysMasked && !Masked && (ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
+
+    private bool InFront => _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
+
+    /// <summary>How many dots the mask draws: one per character where the keyboard is, a stored value's 12 for Edit's other secrets.</summary>
+    private int DotCount => ShowsWhileInFront && !IsKeyboardFocusWithin && !_typing && Length > 0 ? Mask.StoredDots : Length;
 
     /// <summary>Whether the paste gesture or the Edit menu's Paste would paste here.</summary>
     internal bool CanPaste => Sink is not null;
 
     /// <summary>What the frame draws, for a test: the dots, or a marker that the value is drawn, never the value itself.</summary>
-    internal string Drawn => ShowsValue ? "(value)" : new string('•', Length);
+    internal string Drawn => ShowsValue ? "(value)" : new string('•', DotCount);
 
     private int Length => Sink?.Length ?? 0;
 
@@ -321,12 +357,20 @@ internal sealed class SecretEditor : Control
     {
         base.OnGotFocus(e);
         _menuOpen = false;
+        _typing = true;
         InvalidateVisual();
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+
+        // The window hiding or minimizing takes the keyboard with it, and the value is still the one being typed; the keyboard moving on in front ends that.
+        if (InFront)
+        {
+            _typing = false;
+        }
+
         InvalidateVisual();
     }
 
@@ -547,7 +591,7 @@ internal sealed class SecretEditor : Control
                 // The dots of what is typed, each a step apart, as a stored value's mask spaces them.
                 var step = dot.WidthIncludingTrailingWhitespace + MaskSpacing;
 
-                for (var i = 0; i < length; i++)
+                for (var i = 0; i < DotCount; i++)
                 {
                     context.DrawText(dot, new Point(offset + (i * step), top));
                 }

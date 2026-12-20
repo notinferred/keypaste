@@ -366,11 +366,18 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry, username);
 
-            // One field at a time, as the pane edits them in place: each is kept, and saved, before the next starts. The password is
-            // typed over only when KEYPASTE_DRIVER_NEW_PASSWORD gives one, since an empty one would remove the item's password.
-            if (!EditInPlace(entries, detail, ItemParts.Notes, () => detail.DraftNotes = notes)
-                || !EditInPlace(entries, detail, ItemParts.Url, () => detail.DraftUrl = url)
-                || (_newPassword.Length > 0 && !EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, _newPassword))))
+            // Every field in one Edit and one Save, as the pane does. The password is typed over only when KEYPASTE_DRIVER_NEW_PASSWORD
+            // gives one, since an empty one would remove the item's password.
+            if (!Edit(entries, detail, () =>
+                {
+                    detail.DraftNotes = notes;
+                    detail.DraftUrl = url;
+
+                    if (_newPassword.Length > 0)
+                    {
+                        TypeOver(detail.NewPassword, _newPassword);
+                    }
+                }))
             {
                 return Refused(entries.Error);
             }
@@ -716,30 +723,30 @@ internal sealed class Driver(string home)
     {
         var detail = Select(entries, entry);
 
-        return EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, password ?? _newPassword))
+        return Edit(entries, detail, () => TypeOver(detail.NewPassword, password ?? _newPassword))
             ? Did($"saved {entry}")
             : Refused(entries.Error);
     }
 
-    /// <summary>Edits one part of the item in place, as a click on its row does, changes it, and keeps it as Return does.</summary>
-    /// <returns>Whether the edit was kept with nothing refused.</returns>
-    private static bool EditInPlace(EntriesViewModel entries, EntryDetailViewModel detail, string part, Action change)
+    /// <summary>Opens the item's Edit, as its header's button does, changes it, and saves it as Save does.</summary>
+    /// <returns>Whether the edit was saved with nothing refused.</returns>
+    private static bool Edit(EntriesViewModel entries, EntryDetailViewModel detail, Action change)
     {
-        if (!detail.EditPartCommand.CanExecute(part))
+        if (!detail.EditCommand.CanExecute(null))
         {
-            throw new DriverException($"the {part} row cannot be edited");
+            throw new DriverException("the item cannot be edited");
         }
 
-        detail.EditPartCommand.ExecuteAsync(part).GetAwaiter().GetResult();
+        detail.EditCommand.Execute(null);
 
-        if (!detail.IsEditingPart)
+        if (!detail.IsEditing)
         {
-            throw new DriverException($"a click on the {part} row did not edit it");
+            throw new DriverException("Edit did not open the item");
         }
 
         change();
-        Press(detail.KeepCommand, "Return");
-        return !detail.IsEditingPart && entries.Error is null;
+        Press(detail.SaveCommand, "Save");
+        return !detail.IsEditing && entries.Error is null;
     }
 
     /// <summary>Types <paramref name="value"/> over what a secret's editor starts holding, which is the stored value.</summary>

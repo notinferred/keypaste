@@ -190,6 +190,7 @@ public static class Strings
     public static string ChangedValue => Manager.GetString("ChangedValue", CultureInfo.CurrentUICulture)!;
     public static string ChangedWithinDays => Manager.GetString("ChangedWithinDays", CultureInfo.CurrentUICulture)!;
     public static string ChangesFromAnotherDevice => Manager.GetString("ChangesFromAnotherDevice", CultureInfo.CurrentUICulture)!;
+    public static string ChangesToItemNotSavedAtLock => Manager.GetString("ChangesToItemNotSavedAtLock", CultureInfo.CurrentUICulture)!;
     public static string Changing => Manager.GetString("Changing", CultureInfo.CurrentUICulture)!;
     public static string CheckForUpdates => Manager.GetString("CheckForUpdates", CultureInfo.CurrentUICulture)!;
     public static string CheckForUpdatesAutomatically => Manager.GetString("CheckForUpdatesAutomatically", CultureInfo.CurrentUICulture)!;
@@ -222,7 +223,6 @@ public static class Strings
     public static string ClearSearch => Manager.GetString("ClearSearch", CultureInfo.CurrentUICulture)!;
     public static string ClearTheClipboardNow => Manager.GetString("ClearTheClipboardNow", CultureInfo.CurrentUICulture)!;
     public static string ClearsInValueS => Manager.GetString("ClearsInValueS", CultureInfo.CurrentUICulture)!;
-    public static string ClickNameOrValueToEdit => Manager.GetString("ClickNameOrValueToEdit", CultureInfo.CurrentUICulture)!;
     public static string Close => Manager.GetString("Close", CultureInfo.CurrentUICulture)!;
     public static string CloseTheOpenShareFirst => Manager.GetString("CloseTheOpenShareFirst", CultureInfo.CurrentUICulture)!;
     public static string CloseThisMessage => Manager.GetString("CloseThisMessage", CultureInfo.CurrentUICulture)!;
@@ -377,7 +377,6 @@ public static class Strings
     public static string EachTypesDefault => Manager.GetString("EachTypesDefault", CultureInfo.CurrentUICulture)!;
     public static string EarlierVersions => Manager.GetString("EarlierVersions", CultureInfo.CurrentUICulture)!;
     public static string Edit => Manager.GetString("Edit", CultureInfo.CurrentUICulture)!;
-    public static string EditDiscardedAtLock => Manager.GetString("EditDiscardedAtLock", CultureInfo.CurrentUICulture)!;
     public static string EditFields => Manager.GetString("EditFields", CultureInfo.CurrentUICulture)!;
     public static string EditFieldsLabel => Manager.GetString("EditFieldsLabel", CultureInfo.CurrentUICulture)!;
     public static string EditMenu => Manager.GetString("EditMenu", CultureInfo.CurrentUICulture)!;

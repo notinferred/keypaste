@@ -28,12 +28,12 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>How many dots every field's mask draws, whatever its length.</summary>
     internal const int MaskWidth = 12;
 
-    /// <summary>The row's editor while the person edits this field in place, or null while it shows its value.</summary>
+    /// <summary>The row's editor while the item is in Edit, or null while it shows its value.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEdited), nameof(IsShown))]
     internal partial EditedFieldRow? Editor { get; set; }
 
-    /// <summary>Whether the field is being edited in place.</summary>
+    /// <summary>Whether the field is open in Edit.</summary>
     internal bool IsEdited => Editor is not null;
 
     /// <summary>Whether the row shows its value rather than its editor.</summary>

@@ -351,16 +351,19 @@ internal static partial class ScreenDrawing
 
     private static string? Username(IReadOnlyList<DrawnField>? fields) => fields?.FirstOrDefault(field => field.Name == "Username") is { } field ? ValueOf(field) : null;
 
-    // The part a drawn field's edit opens: the item's own rows by the app's names for them, any other field by its name.
-    private static string Part(string field) => field switch
+    // The input that holds the caret in a drawn Edit: the item's own rows by the app's names for their inputs, any other field by its editor.
+    private static Control? EditInput(Window window, string field) => field switch
     {
-        "Username" => ItemParts.Username,
-        "Password" => ItemParts.Password,
-        "Website" => ItemParts.Url,
-        "Notes" => ItemParts.Notes,
-        "Tags" => ItemParts.Tags,
-        _ => ItemParts.Field(field),
+        "Username" => Find(window, "DraftUsername"),
+        "Password" => Find(window, "ReplacementPassword"),
+        "Website" => Find(window, "DraftUrl"),
+        "Notes" => Find(window, "DraftNotes"),
+        _ => window.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Name is "EditedFieldValue" or "EditedFieldText" or "TemplateFieldValue" or "TemplateFieldText"
+            && input.IsEffectivelyVisible && input.DataContext is EditedFieldRow { OpenedName: var name } && name == field),
     };
+
+    private static Control? Find(Window window, string name) =>
+        window.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Name == name && input.IsEffectivelyVisible);
 
     private static void DrawSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
@@ -473,7 +476,16 @@ internal static partial class ScreenDrawing
 
             if (NewItemOf(sample) is null && sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
             {
-                entries.Detail!.EditPartCommand.Press(Part(edited.Name));
+                entries.Detail!.EditCommand.Press();
+                WindowInput.Drain();
+                EditInput(window, edited.Name)?.Focus(Avalonia.Input.NavigationMethod.Tab);
+                WindowInput.Drain();
+
+                // The field being typed drawn as dots is Edit masked: the window is not in front.
+                if (edited.Value is { Length: > 0 } drawn && drawn.All(dot => dot == '•'))
+                {
+                    WindowInput.Deactivate(window);
+                }
             }
 
             ShowSearch(window, shell, sample);
@@ -787,6 +799,10 @@ internal static partial class ScreenDrawing
                 break;
             case { Icon: "check" } done:
                 shell.ShowDone(done.Words);
+                break;
+            // An item's changes a lock dropped, which the notice after the unlock names: the listed item whose name its words carry.
+            case { Icon: "info" } dropped when sample.List?.Rows?.FirstOrDefault(row => Keypaste.Desktop.Resources.UseText.ChangesNotSavedAtLock(Title(row)) == dropped.Words) is { } lost:
+                shell.SayEditDropped(new DroppedEdit(Title(lost), new EntryName(string.Empty, Title(lost)), shell.Account.Vaults[0].Session));
                 break;
             case { Icon: "other" } other when ToastBefore(sample, out var acts) is null && acts is null:
                 unshown = $"its toast \"{other.Words}\" comes from an action the seeder doesn't do";

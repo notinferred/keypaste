@@ -48,7 +48,7 @@ public sealed class ContextMenuTests
         Assert.Equal("github", entries.Selected?.Title);
         // The item's copies, then the ⋯ menu's rows (311): right-click offers what the ⋯ menu does.
         Assert.Equal(
-            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "Share…", "History", "Add tag", "Duplicate", "Move to folder", "Copy reference", "-", "Move to Trash"],
+            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "History", "Add tag", "Duplicate", "Move to folder", "Copy reference", "-", "Move to Trash"],
             Headers(menu));
         string[] needATotp = ["Copy the one-time code"];
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => !needATotp.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
@@ -166,7 +166,7 @@ public sealed class ContextMenuTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
         RenderedShell.Drain();
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "someone-else";
         RenderedShell.Drain();
 
@@ -180,21 +180,20 @@ public sealed class ContextMenuTests
         Assert.Null(shell.Commands.ForChord(shell.Commands.Mac ? Avalonia.Input.Key.Back : Avalonia.Input.Key.Delete, shell.Commands.Mac ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.None));
         Assert.Null(shell.Commands.ContextMenu(entries.Rows.Single(entry => entry.Title == "github")));
 
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
         RenderedShell.Drain();
         shell.Shell.ConfirmDiscardCommand.Press();
     });
 
     [Fact]
-    public Task Forms_opened_from_a_rows_menu_take_the_keyboard() => HeadlessSession.On(() =>
+    public Task The_sheet_Share_opens_takes_the_keyboard() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-context-forms-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
-        row.Focus();
+        entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
         RenderedShell.Drain();
 
-        Choose(RightClick(shell.Window, row), "Share…");
+        shell.Tap(shell.Named<Button>("ShareItem"));
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasShare);

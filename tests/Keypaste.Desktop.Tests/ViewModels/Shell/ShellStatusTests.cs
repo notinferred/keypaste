@@ -626,7 +626,7 @@ public sealed class ShellStatusTests
 
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "mine";
 
         using (var other = ClaimedVault.Open(fixture.Path_, TempVault.Password))
@@ -636,7 +636,7 @@ public sealed class ShellStatusTests
             other.Save();
         }
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
         await shell.Merging.WaitAsync(_connect, Token);
 
         Assert.Null(entries.Error);
@@ -758,7 +758,7 @@ public sealed class ShellStatusTests
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "typed before the merge";
 
         SaveElsewhere(fixture, "ELSEWHERE");
@@ -770,7 +770,7 @@ public sealed class ShellStatusTests
         Assert.True(detail.IsEditing);
         Assert.Equal("typed before the merge", detail.DraftNotes);
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
         Assert.False(detail.IsEditing, entries.Error);
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -940,12 +940,12 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "mine";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.False(detail.IsEditing);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -964,7 +964,7 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
         detail.DraftTitle = "example-renamed";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
@@ -976,16 +976,16 @@ public sealed class ShellStatusTests
         }
 
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
         Assert.False(detail.IsEditing, entries.Error);
 
         // The list holds the renamed item where the person is, in a pane of its own.
         detail = entries.Detail!;
         Assert.Equal("example-renamed", detail.Title);
-        detail.EditPartCommand.Press(ItemParts.NewField);
-        detail.EditingRow!.Name = "ADDED";
-        detail.EditingRow.Value.Type('v');
-        detail.KeepCommand.Press();
+        detail.BeginAddFieldCommand.Press();
+        detail.AddedFields[^1].Name = "ADDED";
+        detail.AddedFields[^1].Value.Type('v');
+        detail.SaveCommand.Press();
 
         Assert.False(detail.IsEditing);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -1004,12 +1004,12 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "mine";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Notes = "theirs" })));
         await MergedByThePoll(shell, clock);
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         Assert.Equal("mine", file.Find("example")!.Notes);
@@ -1026,7 +1026,7 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         OpenExample(shell);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftTitle = "renamed";
 
         Elsewhere(fixture, other =>
@@ -1035,7 +1035,7 @@ public sealed class ShellStatusTests
             Assert.Equal(OrganizeOutcome.Moved, other.MoveEntry(new EntryName(string.Empty, "example"), "env/app", out _));
         });
         await MergedByThePoll(shell, clock);
-        entries.Detail!.KeepCommand.Press();
+        entries.Detail!.SaveCommand.Press();
 
         Assert.Null(entries.Error);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -1052,14 +1052,14 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
 
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "typed";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
         Assert.NotEqual("theirs", detail.Username);
 
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
 
         // Esc restores what the item holds without asking, even over a changed edit.
         Assert.False(shell.HasDiscardPrompt);
@@ -1079,9 +1079,9 @@ public sealed class ShellStatusTests
         var detail = OpenExample(shell);
         var fields = detail.Fields;
 
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "typed";
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
 
         Assert.Same(fields, detail.Fields);
     }
@@ -1095,7 +1095,7 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "typed";
 
         Elsewhere(fixture, other =>
@@ -1104,7 +1104,7 @@ public sealed class ShellStatusTests
             other.SetExpiryUnchecked(new EntryName(string.Empty, "example"), new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
         });
         await MergedByThePoll(shell, clock);
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.False(detail.IsEditing);
         Assert.Equal("typed", detail.Notes);
@@ -1143,7 +1143,7 @@ public sealed class ShellStatusTests
         Assert.NotEqual("seventeen-letters".Length, detail.PasswordLength);
         Assert.Equal("HALF_TYPED", detail.EditedFields[^1].Name);
 
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
         Assert.False(shell.HasDiscardPrompt);
 
         Assert.Equal("seventeen-letters".Length, detail.PasswordLength);

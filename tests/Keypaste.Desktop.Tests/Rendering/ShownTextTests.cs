@@ -100,7 +100,7 @@ public sealed class ShownTextTests
         detail.GeneratePasswordCommand.Execute(null);
         var generated = detail.NewPasswordGenerator!.Reveal()!;
         detail.NewPasswordGenerator!.UseCommand.Press();
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
         RenderedShell.Drain();
         Assert.Single(detail.GeneratedPasswords);
         var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is GeneratedPasswordRow);

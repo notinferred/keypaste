@@ -93,15 +93,10 @@ public sealed class FieldKitTests
         Assert.True(value.ShowsCheck, $"{label}'s copy icon did not turn into a check");
         Assert.Equal(rest, Measure(shell, label));
 
-        // The row itself turns into its editor, in place.
-        entries.Detail!.EditPartCommand.Press(label switch
-        {
-            "Password" => ItemParts.Password,
-            "Username" => ItemParts.Username,
-            _ => ItemParts.Field(label),
-        });
+        // In Edit the row turns into its editor, in place.
+        entries.Detail!.EditCommand.Press();
         Settle(shell);
-        Assert.True(entries.Detail.IsEditingPart, $"{label} did not start an edit");
+        Assert.True(entries.Detail.IsEditing, $"{label} did not start an edit");
         var edited = label == "API_TOKEN"
             ? shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(candidate => candidate.IsEffectivelyVisible && candidate.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
             : RowOf(shell, label);
@@ -148,7 +143,9 @@ public sealed class FieldKitTests
         var (shell, entries) = OnGithub();
         using var _ = shell;
         var mask = At(shell, CellOf(RowOf(shell, "Password")));
-        shell.Tap(shell.Named<RevealedValue>("CurrentPassword"));
+        var row = RowOf(shell, "Password");
+        row.Focus(NavigationMethod.Tab);
+        Assert.True(RowKeys.Begin(row));
         Settle(shell);
 
         var editor = shell.Named<SecretEditor>("ReplacementPassword");

@@ -162,7 +162,7 @@ public sealed class KeepUnsavedWorkTests
 
             case "add field":
                 pane.BeginAddFieldCommand.Press();
-                return new Form(() => pane.IsEditingPart, () => pane.EditingRow!.Name = "MADE_KEY");
+                return new Form(() => pane.IsEditing, () => pane.AddedFields[^1].Name = "MADE_KEY");
 
             case "remove field":
                 pane.BeginRemoveField(pane.Fields.Single(row => row.Name == "Region"));
@@ -185,8 +185,8 @@ public sealed class KeepUnsavedWorkTests
                 return new Form(() => pane.History.IsConfirmingRestore, () => { });
 
             case "edit":
-                pane.EditPartCommand.Press(ItemParts.Username);
-                return new Form(() => pane.IsEditingPart, () => pane.DraftUsername = "you");
+                pane.EditCommand.Press();
+                return new Form(() => pane.IsEditing, () => pane.DraftUsername = "you");
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "no such form");
@@ -327,7 +327,7 @@ public sealed class KeepUnsavedWorkTests
         Press(shell, PhysicalKey.Escape);
 
         Assert.True(pane.NewPassword.IsZeroed, "the restored edit left its characters in the buffer");
-        Assert.False(pane.IsEditingPart);
+        Assert.False(pane.IsEditing);
         Assert.Equal(before, VaultBytes(shell));
     });
 
@@ -509,22 +509,24 @@ public sealed class KeepUnsavedWorkTests
         Assert.Equal("shop", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject?.Name);
     });
 
-    /// <summary>A shortcut leaves as the sidebar does: it keeps a field edited in place and goes, and asks first about a form's draft it would lose.</summary>
+    /// <summary>A shortcut leaves as the sidebar does: it asks first about an Edit's changes or a form's draft it would lose.</summary>
     [Fact]
     public Task A_shortcut_asks_as_the_sidebar_does() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var pane = shell.OpenPane();
-        pane.EditPartCommand.Press(ItemParts.Username);
+        pane.EditCommand.Press();
         pane.DraftUsername = "half typed";
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind != DestinationKind.Entries);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
         shell.Settle();
 
-        Assert.False(shell.Shell.HasDiscardPrompt, "a shortcut asked about an edit that leaving keeps");
+        Assert.True(shell.Shell.HasDiscardPrompt, "a shortcut left an Edit's changes without asking");
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
         Assert.Equal(settings.Kind, shell.Shell.Current.Kind);
-        Assert.Equal("half typed", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
+        Assert.NotEqual("half typed", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
 
         pane = shell.OpenPane();
         pane.BeginSetTotpCommand.Press();
@@ -627,7 +629,7 @@ public sealed class KeepUnsavedWorkTests
         {
             case "TitleProblem":
                 var editing = shell.OpenPane();
-                editing.EditPartCommand.Press(ItemParts.Title);
+                editing.EditCommand.Press();
                 field = "DraftTitle";
                 RenderedShell.Drain();
                 Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);

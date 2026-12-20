@@ -38,7 +38,7 @@ internal sealed class UnlockedScreens : IDisposable
         }
 
         Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
-        Entries = new EntriesViewModel(Session, Countdown, picker: picker);
+        Entries = new EntriesViewModel(Session, Countdown, picker: picker) { Clock = Clock };
 
         if (envSets)
         {

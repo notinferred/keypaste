@@ -156,7 +156,7 @@ public sealed class EntryFieldsTests : IDisposable
         var revisions = Revisions();
 
         // The value's editor starts holding the stored value, which the replacement is typed over.
-        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
+        detail.EditCommand.Press();
         Assert.True(Edited(detail, "PIN").Value.Holds("4321"));
         Edited(detail, "PIN").Value.Clear();
 
@@ -165,7 +165,7 @@ public sealed class EntryFieldsTests : IDisposable
             Edited(detail, "PIN").Value.Type(c);
         }
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal("9876", Read("PIN"));
         Assert.Contains(Guessed("PIN", FieldType.Secret), Fields());
@@ -214,11 +214,11 @@ public sealed class EntryFieldsTests : IDisposable
         Add(detail, "Region", "eu", protect: false);
         var revisions = Revisions();
 
-        detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        detail.EditCommand.Press();
         Assert.Equal("Region", Edited(detail, "Region").Name);
 
         Edited(detail, "Region").Name = "Zone";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
@@ -243,9 +243,9 @@ public sealed class EntryFieldsTests : IDisposable
         detail.ConfirmTagChangeCommand.Press();
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
+        detail.EditCommand.Press();
         Edited(detail, "PIN").Name = "PIN_CODE";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.True(detail.IsConfirmingSave);
         Assert.Equal(
@@ -255,14 +255,14 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.All(detail.SaveLines, line => Assert.DoesNotContain("4321", line, StringComparison.Ordinal));
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
+        detail.EditCommand.Press();
         Edited(detail, "PIN").Name = "PIN_CODE";
-        detail.KeepCommand.Press();
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
@@ -291,9 +291,9 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(home);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditPartCommand.Press(ItemParts.Field("token"));
+        detail.EditCommand.Press();
         Edited(detail, "token").Name = "token2";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.True(detail.IsConfirmingSave, "the rename of a project's own lower-case variable was saved without naming the stages it leaves");
         Assert.Equal(
@@ -339,10 +339,10 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
+        detail.EditCommand.Press();
         Edited(detail, "PIN").Name = name;
-        detail.KeepCommand.Press();
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.NotNull(Edited(detail, "PIN").NameProblem);
         Assert.True(detail.IsEditing);
@@ -501,7 +501,7 @@ public sealed class EntryFieldsTests : IDisposable
         detail.SaveCommand.CanExecuteChanged += (_, _) => asked.Add("save");
         detail.AddEditedFieldCommand.CanExecuteChanged += (_, _) => asked.Add("add field");
 
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
 
         Assert.Equal(["add field", "rotate", "save"], asked.Order(StringComparer.Ordinal));
         Assert.False(detail.RotateCommand.CanExecute(null));
@@ -574,6 +574,8 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(string.Empty, added.Name);
 
         await added.AddPastedLinesCommand.PressAsync();
+        Assert.True(detail.IsEditing, "adding the pasted lines saved before Save");
+        detail.SaveCommand.Press();
 
         var fields = Fields();
         Assert.Equal(FieldType.Secret, fields.Single(field => field.Name == "GITHUB_TOKEN").Type);
@@ -581,7 +583,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("ghp_8sK2xQ7vTn4LmP0wRb9Z", Read("GITHUB_TOKEN"));
         Assert.Equal("412907", Read("GITHUB_APP_ID"));
         Assert.Equal("whsec_Tq7v9fK2Lm4x", Read("GITHUB_WEBHOOK_SECRET"));
-        Assert.False(detail.IsEditingPart);
+        Assert.False(detail.IsEditing);
     }
 
     /// <summary>Keep as one value leaves the paste whole, as one Note's lines, for the person to name.</summary>
@@ -640,7 +642,7 @@ public sealed class EntryFieldsTests : IDisposable
             added.Value.Type(c);
         }
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
     }
 
     private int Revisions()

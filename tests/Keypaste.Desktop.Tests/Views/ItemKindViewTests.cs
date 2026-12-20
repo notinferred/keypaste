@@ -53,15 +53,15 @@ public sealed class ItemKindViewTests
         AutomationSurface.AssertNothingExposes(shell.Window, _password);
 
         // Each field is edited in place on its own: a known plain value as text, anything else in the drawn secret editor.
-        entries.Detail!.EditPartCommand.Press(ItemParts.Field("Port"));
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
 
         var port = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "TemplateFieldText" && box.IsEffectivelyVisible && box.DataContext is EditedFieldRow { Name: "Port" });
         Assert.Equal("5432", port.Text);
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
         RenderedShell.Drain();
 
-        entries.Detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        entries.Detail.EditCommand.Press();
         RenderedShell.Drain();
         Assert.Contains(
             shell.Window.GetVisualDescendants().OfType<SecretEditor>(),

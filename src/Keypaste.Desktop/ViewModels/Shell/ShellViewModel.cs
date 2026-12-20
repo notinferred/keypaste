@@ -812,13 +812,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Leave(Action go, Action? keep = null)
     {
-        // Clicking away from a field being edited keeps it, then goes; one that could not be kept stays open with its problem.
-        if (Content is EntriesViewModel { Detail: { IsEditingPart: true } editing })
-        {
-            _ = editing.KeepThenAsync(() => Leave(go, keep));
-            return;
-        }
-
         if (Content is IHoldsDraft { UnsavedDraft: { } draft })
         {
             AskDiscard(
@@ -841,8 +834,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         go();
     }
 
-    /// <summary>What one line says after the next unlock about an edit a lock is about to drop, or null when no field is being edited.</summary>
-    internal string? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
+    /// <summary>The item whose changes a lock is about to drop, which the notice after the next unlock names, or null when no edit holds a change.</summary>
+    internal DroppedEdit? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
+
+    /// <summary>
+    /// After the unlock, the notice over the content that an item's changes were dropped by the lock, with Open item; it names the item, never a
+    /// value, and moves nothing in the layout.
+    /// </summary>
+    internal void SayEditDropped(DroppedEdit dropped)
+    {
+        ArgumentNullException.ThrowIfNull(dropped);
+
+        var vault = UnlockedSections.Any(section => ReferenceEquals(section.Session, dropped.Vault)) ? dropped.Vault : _session;
+        ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information, new ToastAction(Resources.Strings.OpenItem, () => OpenEntry(dropped.Name, vault)));
+    }
 
     /// <summary>The current destination's title, for the content header.</summary>
     internal string CurrentTitle => _current.Title;
@@ -1236,7 +1241,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;

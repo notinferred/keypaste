@@ -50,7 +50,7 @@ public sealed class ItemPaneKeyboardTests
     public Task A_field_being_edited_names_its_type_chip_and_its_menu_by_the_field() => HeadlessSession.On(() =>
     {
         using var shell = Open();
-        Detail(shell).EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+        Detail(shell).EditCommand.Press();
         RenderedShell.Drain();
 
         var edited = shell.Window.GetVisualDescendants().OfType<Control>()

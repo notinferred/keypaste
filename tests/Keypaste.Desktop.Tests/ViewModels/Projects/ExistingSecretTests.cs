@@ -178,10 +178,10 @@ public sealed class ExistingSecretTests : IDisposable
             var detail = Github(context);
 
             // The editor starts holding the stored password; the replacement is typed over it.
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.EditCommand.Press();
             detail.NewPassword.Clear();
             Enter(detail.NewPassword, _typed);
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
         }
@@ -200,18 +200,18 @@ public sealed class ExistingSecretTests : IDisposable
         {
             var detail = Github(context);
 
-            detail.EditPartCommand.Press(ItemParts.Username);
+            detail.EditCommand.Press();
             detail.DraftUsername = "someone-else";
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
 
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.EditCommand.Press();
             Assert.True(detail.NewPassword.Holds("the-old-one"));
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
-            Assert.False(detail.IsEditingPart);
+            Assert.False(detail.IsEditing);
         }
 
         Assert.Equal("the-old-one", Reread("github"));
@@ -266,9 +266,9 @@ public sealed class ExistingSecretTests : IDisposable
         using var context = New();
         var detail = Github(context);
 
-        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.EditCommand.Press();
         Enter(detail.NewPassword, _typed);
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
 
         Assert.True(detail.NewPassword.IsZeroed);
     }
@@ -283,7 +283,7 @@ public sealed class ExistingSecretTests : IDisposable
         form.GeneratePassword = false;
         Enter(form.Password, _typed);
 
-        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.EditCommand.Press();
         Enter(detail.NewPassword, _pasted);
 
         context.Session.Lock(VaultLockReason.Manual);

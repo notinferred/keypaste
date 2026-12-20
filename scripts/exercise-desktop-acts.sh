@@ -1134,8 +1134,8 @@ act_first_run() {
 act_field() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # Add field starts one new hidden row in place, its name taking the keyboard; its value is the secret editor beside it,
-  # which a click gives the keyboard, and Return keeps the row with one save.
+  # Add field opens Edit with one new hidden row, its name taking the keyboard; its value is the secret editor beside it,
+  # which a click gives the keyboard, and Return saves the edit once.
   attempt add-field drive invoke id:AddEditedField || return 1
   attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
   attempt value-focus drive click id:EditedFieldValue || return 1
@@ -1156,9 +1156,8 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # An item with no tags shows no Tags row, so the item's menu's Add tag opens it in place. Clicking away keeps the tags: the
-  # first keep only says which project the tag puts the item in, and the second writes it. The edit hint above the rows is a
-  # click away that starts no other edit.
+  # An item with no tags shows no Tags row, so the item's menu's Add tag opens Edit with it. The first Save only says which
+  # project the tag puts the item in, and the second writes it.
   attempt actions drive invoke id:EntryMenu || return 1
   attempt edit drive click id:AddTagFromPane || return 1
   # Windows once showed no tag box after this click. Choosing the row without the pointer tells a click that missed the row, or
@@ -1172,9 +1171,9 @@ act_project_run() {
   fi
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
-  attempt save-asks drive click id:EditHint || return 1
+  attempt save-asks drive invoke id:SaveEdit || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
-  saved tagged_ms confirm-tag drive click id:EditHint || return 1
+  saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
@@ -1194,9 +1193,10 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on the item's one custom field, by its name since its hidden value is drawn with no accessible element, edits it
-  # in place with the stored value loaded and the keyboard after it; the value is emptied, the new one typed, and Return keeps it.
-  attempt edit drive click "$FIELD" || return 1
+  # Edit opens every field with its stored value loaded; the item's one custom field's value takes the keyboard with the caret
+  # after it, the value is emptied, the new one typed, and Return saves the edit.
+  attempt edit drive invoke id:EditItem || return 1
+  attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1

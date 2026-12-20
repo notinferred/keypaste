@@ -113,10 +113,10 @@ public sealed partial class InteractionRulesTests
         entries.CancelAddCommand.Press();
         RenderedShell.Drain();
 
-        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
         Assert.All(new[] { "Add field…", "Add attachment…", "Show history" }, header => Assert.False(Command(header).CanRun(), $"{header} is on behind an edit"));
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
     });
 
     private static IEnumerable<AppCommand> Flat(IEnumerable<AppMenuEntry> entries) =>

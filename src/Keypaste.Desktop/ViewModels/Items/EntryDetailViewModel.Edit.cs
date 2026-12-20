@@ -1,0 +1,305 @@
+using Keypaste.Core;
+using Keypaste.Desktop.Presentation;
+
+namespace Keypaste.Desktop.ViewModels.Items;
+
+/// <summary>
+/// Edit: the header's Edit, ⌘E or Return opens every field of the item at once, each secret shown while the person changes it; Save writes
+/// the whole edit once and Cancel or Esc restores every field, writing nothing.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Each Save is one <c>EditItem</c>, so one revision and one save; the desktop's vault takes one backup per unlock, so a Save never pushes the
+/// kept copies out (<c>VaultBackups.Floor</c>), and a Save of an edit that changed nothing writes nothing at all.
+/// </para>
+/// <para>
+/// Each secret holds its value in its <see cref="SecretField"/> alone, loaded from the vault when Edit opens and zeroed when it closes, whether
+/// saved, cancelled or dropped by a lock; the view draws it through <c>SecretEditor</c>, which masks it whenever the window is not in front, a
+/// menu opens or the edit has sat untouched for <see cref="Mask.HideRevealedAfter"/>, and nothing writes it anywhere until Save (SECURITY law 4).
+/// </para>
+/// </remarks>
+internal sealed partial class EntryDetailViewModel
+{
+    // Whether the password's value was changed in the edit, decided from the stored value, since the edit starts from it.
+    private bool _passwordEdited;
+
+    /// <summary>The kind's icon, which the header's tile draws.</summary>
+    internal string KindIcon => EntryKinds.Icon(Kind);
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(Fields) or nameof(Kind) or nameof(Layout))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(EmptyTemplateRows)));
+        }
+
+        if (e.PropertyName is nameof(IsEditing))
+        {
+            foreach (var shown in new[] { nameof(ShowsTagsRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl), nameof(ShowsNotesValue), nameof(ShowsAddNote), nameof(ShowsNotesRow) })
+            {
+                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(shown));
+            }
+        }
+
+        if (e.PropertyName is nameof(Tags) or nameof(HasChipTags) or nameof(HasRowTags))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsTagsRow)));
+        }
+
+        if (e.PropertyName is nameof(Notes))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesValue)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesRow)));
+        }
+
+        if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
+        {
+            foreach (var shown in new[] { nameof(ShowsUsernameRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl) })
+            {
+                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(shown));
+            }
+
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsPasswordRow)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsUrlRow)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(KindIcon)));
+        }
+    }
+
+    /// <summary>Why nothing here can be changed, said once across the item pane (DESIGN, Read-only), or null while the vault's file can be written.</summary>
+    internal string? ReadOnlyReason => _session.VaultPath is { } path && File.Exists(path) && new FileInfo(path).IsReadOnly ? Resources.Strings.ReadOnlyTheVaultFileCantBeWritten : null;
+
+    internal bool IsReadOnlyVault => ReadOnlyReason is not null;
+
+    /// <summary>Whether the tags row shows: while the item has tags or is in Edit; the item menu's Add tag opens Edit for the first.</summary>
+    internal bool ShowsTagsRow => HasRowTags || IsEditing;
+
+    /// <summary>Whether the username row shows its value and its buttons: it holds one and is not in Edit; an empty one offers nothing to copy.</summary>
+    internal bool ShowsUsernameValue => HasUsername && !IsEditing;
+
+    /// <summary>Whether the empty username row says it takes one, quietly.</summary>
+    internal bool ShowsAddUsername => !HasUsername && !IsEditing;
+
+    /// <summary>Whether the password row shows its dots and its buttons: it holds one and is not in Edit.</summary>
+    internal bool ShowsPasswordValue => HasPassword && !IsEditing;
+
+    /// <summary>Whether the empty password row says it takes one, quietly.</summary>
+    internal bool ShowsAddPassword => !HasPassword && !IsEditing;
+
+    /// <summary>Whether the website row shows its address and its buttons: it holds one and is not in Edit.</summary>
+    internal bool ShowsUrlValue => HasUrl && !IsEditing;
+
+    /// <summary>Whether the empty website row says it takes one, quietly.</summary>
+    internal bool ShowsAddUrl => !HasUrl && !IsEditing;
+
+    /// <summary>Whether the notes row shows its dots: it holds notes and is not in Edit.</summary>
+    internal bool ShowsNotesValue => ShowsNotes && !IsEditing;
+
+    /// <summary>Whether the empty notes row offers a note, quietly.</summary>
+    internal bool ShowsAddNote => !ShowsNotes && !IsEditing;
+
+    /// <summary>Whether the Notes row shows: on every item but a project's variables, which hold none unless written elsewhere.</summary>
+    internal bool ShowsNotesRow => IsLoose || ShowsNotes || IsEditing;
+
+    /// <summary>
+    /// The item's kind's own fields it does not hold yet, each an empty row Edit fills, such as a card's Number after its kind changed to a card;
+    /// a value only a paste or New item writes is never offered.
+    /// </summary>
+    internal IReadOnlyList<EmptyTemplateRow> EmptyTemplateRows
+    {
+        get
+        {
+            var held = Fields.Select(row => row.Name).ToHashSet(StringComparer.Ordinal);
+            var names = Layout.Lead.Concat(Layout.Trail).Where(preset => TemplateChoice.EditOffersEmpty(preset) && !held.Contains(preset.Name)).Select(preset => preset.Name).ToList();
+
+            if (!names.SequenceEqual(_emptyTemplateRows.Select(row => row.Name), StringComparer.Ordinal))
+            {
+                _emptyTemplateRows = [.. names.Select(name => new EmptyTemplateRow(name))];
+            }
+
+            return _emptyTemplateRows;
+        }
+    }
+
+    private IReadOnlyList<EmptyTemplateRow> _emptyTemplateRows = [];
+
+    /// <summary>Whether the username row shows: it holds one, or the item's kind uses one, so Edit can fill it.</summary>
+    internal bool ShowsUsernameRow => HasUsername || Uses(NewItemField.Username);
+
+    /// <summary>Whether the password row shows: it holds one, or the item's kind uses one.</summary>
+    internal bool ShowsPasswordRow => HasPassword || Uses(NewItemField.Password);
+
+    /// <summary>Whether the website row shows: it holds one, or the item's kind uses one.</summary>
+    internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
+
+    /// <summary>The item whose changes a lock is about to drop, never a value; null while no edit holds a change.</summary>
+    internal DroppedEdit? EditDroppedByLock => EditDraft() is not null ? new DroppedEdit(DisplayTitle, Name, _session) : null;
+
+    /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
+    internal RelayCommand EditCommand => _edit ??= new RelayCommand(() => LeavingFieldForm(() => OpenEdit()), () => !IsEditing && !IsSaving);
+
+    private RelayCommand? _edit;
+
+    /// <summary>Cancel or Esc: closes the edit and shows what the item holds, writing nothing.</summary>
+    internal RelayCommand CancelCommand => _cancel ??= new RelayCommand(DiscardEdit, () => IsEditing);
+
+    private RelayCommand? _cancel;
+
+    /// <summary>Opens every field of the item for editing, each secret loaded from the vault so the person changes it rather than typing it again.</summary>
+    /// <returns>Whether the item is in Edit now.</returns>
+    internal bool OpenEdit()
+    {
+        if (ReadOnlyReason is { } why)
+        {
+            Report(why);
+            return false;
+        }
+
+        if (IsEditing)
+        {
+            return true;
+        }
+
+        if (_disposed || IsSaving)
+        {
+            return false;
+        }
+
+        BeginEdit();
+
+        if (Reveal() is { } password)
+        {
+            NewPassword.Load(password);
+        }
+
+        foreach (var shown in Fields.Where(row => !row.IsReadOnly))
+        {
+            if (AllEditedFields.FirstOrDefault(row => row.OpenedName == shown.Name) is not { } row)
+            {
+                continue;
+            }
+
+            if (row.TakesSecret && ReadField(shown.Name) is { } stored)
+            {
+                row.LoadStored(stored);
+            }
+
+            shown.Editor = row;
+        }
+
+        foreach (var offered in EmptyTemplateRows)
+        {
+            offered.Editor = AllEditedFields.FirstOrDefault(row => row.IsNew && row.IsTemplate && row.Preset!.Name == offered.Name);
+        }
+
+        StartEditTimer();
+        EditCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+        return true;
+    }
+
+    /// <summary>
+    /// Whether every secret of the open edit is masked: the window lost focus, minimized or hid, a menu opened, or the edit sat untouched for
+    /// <see cref="Mask.HideRevealedAfter"/>. The edit stays open and unsaved; the person's next key or click in it shows them again.
+    /// </summary>
+    [ObservableProperty]
+    internal partial bool IsEditMasked { get; private set; }
+
+    /// <summary>What times Hide a revealed value after.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    private ITimer? _editShows;
+
+    /// <summary>Masks every secret of the open edit, leaving it open: the window is no longer in front or a menu opened.</summary>
+    internal void MaskEdit()
+    {
+        if (IsEditing)
+        {
+            IsEditMasked = true;
+        }
+    }
+
+    /// <summary>The person acted in the open edit, or came back to it: its secrets show again, for another <see cref="Mask.HideRevealedAfter"/>.</summary>
+    internal void EditTouched()
+    {
+        if (!IsEditing)
+        {
+            return;
+        }
+
+        IsEditMasked = false;
+        _editShows?.Change(Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+    }
+
+    private void StartEditTimer()
+    {
+        _editShows?.Dispose();
+        _editShows = Clock.CreateTimer(_ => _post(MaskEdit), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+    }
+
+    private void StopEditTimer()
+    {
+        _editShows?.Dispose();
+        _editShows = null;
+        IsEditMasked = false;
+    }
+
+    /// <summary>Decides which secrets loaded into the edit were changed, comparing each with what the vault holds, since each starts as the stored value.</summary>
+    private void DecideSecretEdits()
+    {
+        // An emptied password is a change too: Save then removes it, as typing it away asks.
+        _passwordEdited = Reveal() is { } stored ? !NewPassword.Holds(stored) : NewPassword.HasValue;
+
+        foreach (var row in AllEditedFields.Where(row => row.ValueLoaded && row.OpenedName is not null))
+        {
+            row.ValueEdited = ReadField(row.OpenedName!) is not { } value || !row.Value.Holds(value);
+        }
+    }
+
+    /// <summary>Ends the edit's rows as <see cref="EndEdit"/> ends the drafts: each row shows its value again.</summary>
+    private void CloseEditedRows()
+    {
+        foreach (var row in Fields)
+        {
+            row.Editor = null;
+        }
+
+        foreach (var row in EmptyTemplateRows)
+        {
+            row.Editor = null;
+        }
+
+        _passwordEdited = false;
+        StopEditTimer();
+        EditCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The Delete key on a selected field outside Edit: asks "Delete <i>field</i>?" first.</summary>
+    internal void AskDeleteField(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (!row.IsReadOnly && !IsEditing)
+        {
+            BeginRemoveField(row);
+        }
+    }
+
+    /// <summary>The Delete key on a selected field: asks first, then deletes it with Undo.</summary>
+    internal RelayCommand<EntryFieldRow> DeleteFieldCommand => _deleteField ??= new RelayCommand<EntryFieldRow>(row => AskDeleteField(row!), row => row is { IsReadOnly: false } && !IsEditing);
+
+    private RelayCommand<EntryFieldRow>? _deleteField;
+
+    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was.</summary>
+    internal Action<string, Func<Vault, bool>>? OfferUndo { get; init; }
+
+    /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
+    private static Func<Vault, bool> PutBackField(EntryName item) => vault =>
+        vault.ReadHistory(item) is [var newest, ..] && vault.RestoreRevision(item, newest.Index);
+}

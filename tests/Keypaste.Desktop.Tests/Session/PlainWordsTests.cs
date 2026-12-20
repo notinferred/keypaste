@@ -125,10 +125,10 @@ public sealed partial class PlainWordsTests
         }
 
         // A field edited in place shows its words too.
-        detail.EditPartCommand.Press(ItemParts.Username);
+        detail.EditCommand.Press();
         RenderedShell.Drain();
         said.AddRange(Shown(shell.Window, "an item's field edited in place"));
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
         RenderedShell.Drain();
 
         detail.History.ToggleCommand.Press();

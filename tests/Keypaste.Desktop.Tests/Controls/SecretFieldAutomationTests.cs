@@ -460,7 +460,7 @@ public sealed class SecretFieldAutomationTests
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+            Model.Detail!.EditCommand.Press();
             Drain();
         }
 
@@ -484,7 +484,7 @@ public sealed class SecretFieldAutomationTests
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditPartCommand.Press(ItemParts.Password);
+            Model.Detail!.EditCommand.Press();
             Drain();
         }
 

@@ -16,9 +16,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Controls;
 
 /// <summary>
-/// A secret edited in place, on the secret path (CONTRIBUTING): its value is drawn while the person edits it and reaches no accessibility
-/// layer, no undo stack and no text control; it masks whenever the window is not in front or a menu opens, the edit left open; and a lock
-/// zeroes and drops it, naming the field after the unlock (THREATS T-22, T-25).
+/// A secret in Edit, on the secret path (CONTRIBUTING): its value is drawn while the person edits it and reaches no accessibility layer, no
+/// undo stack and no text control; it masks whenever the window is not in front or a menu opens, the edit left open; and a lock zeroes and
+/// drops it, naming the item after the unlock (THREATS T-22, T-25).
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SecretEditorTests
@@ -113,7 +113,7 @@ public sealed class SecretEditorTests
 
         Assert.False(editor.ShowsValue);
         Assert.Equal(new string('•', RenderedShell.Current.Length + 1), editor.Drawn);
-        Assert.True(detail.IsEditingPassword, "losing the front ended the edit");
+        Assert.True(detail.IsEditing, "losing the front ended the edit");
         Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
 
         shell.Window.Activate();
@@ -135,13 +135,13 @@ public sealed class SecretEditorTests
         WindowInput.Deactivate(shell.Window);
 
         Assert.False(editor.ShowsValue, "the value stayed drawn behind the card");
-        Assert.True(detail.IsEditingPassword);
+        Assert.True(detail.IsEditing);
         AutomationSurface.AssertNothingExposes(card, _typed);
 
         card.Close();
         shell.Window.Activate();
         RenderedShell.Drain();
-        Assert.True(detail.IsEditingPassword, "closing the card ended the edit");
+        Assert.True(detail.IsEditing, "closing the card ended the edit");
         Assert.True(editor.IsFocused, "the editor lost the keyboard to the card");
         Assert.True(editor.ShowsValue);
         WindowInput.Enter(shell.Window);
@@ -165,7 +165,8 @@ public sealed class SecretEditorTests
         Assert.False(editor.IsKeyboardFocusWithin, "a disabled editor kept the keyboard");
         Assert.False(editor.HasCaret, "a disabled editor drew its caret");
         Assert.False(editor.ShowsValue, "a disabled editor drew the value");
-        Assert.Equal(new string('•', RenderedShell.Current.Length), editor.Drawn);
+        // In Edit, an editor without the keyboard draws a stored value's mask.
+        Assert.Equal(new string('•', 12), editor.Drawn);
     });
 
     /// <summary>A menu opening over the pane masks the value; the edit stays open.</summary>
@@ -179,12 +180,12 @@ public sealed class SecretEditorTests
         RenderedShell.Drain();
 
         Assert.False(editor.ShowsValue);
-        Assert.True(detail.IsEditingPassword);
+        Assert.True(detail.IsEditing);
     });
 
-    /// <summary>A lock mid-edit zeroes the buffer and drops the edit unsaved; the field it dropped is named in one line for after the unlock.</summary>
+    /// <summary>A lock mid-edit zeroes the buffer and drops the edit unsaved; the notice after the unlock names the item, never a value.</summary>
     [Fact]
-    public Task A_lock_mid_edit_zeroes_and_drops_the_buffer_and_names_the_field() => HeadlessSession.On(() =>
+    public Task A_lock_mid_edit_zeroes_and_drops_the_buffer_and_names_the_item() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-secret-editor-lock-");
         var (detail, _) = EditPassword(shell);
@@ -195,9 +196,9 @@ public sealed class SecretEditorTests
         shell.PressLock();
 
         Assert.True(buffer.IsZeroed, "the lock left the edited characters in memory");
-        Assert.NotNull(shell.EditDroppedByLock);
-        Assert.Contains(Resources.Strings.Password, shell.EditDroppedByLock, StringComparison.Ordinal);
-        Assert.DoesNotContain(_typed, shell.EditDroppedByLock, StringComparison.Ordinal);
+        // The notice after the unlock names the item, never what was typed.
+        Assert.Equal("github", shell.EditDroppedByLock?.Item);
+        Assert.DoesNotContain(_typed, Resources.UseText.ChangesNotSavedAtLock(shell.EditDroppedByLock!.Item), StringComparison.Ordinal);
 
         using var file = ClaimedVault.Open(path, RenderedShell.Master);
         Assert.Equal(RenderedShell.Current, file.Find(new EntryName(string.Empty, "github"))!.Password);
@@ -231,9 +232,13 @@ public sealed class SecretEditorTests
             RenderedShell.Drain();
         }
 
-        shell.Tap(shell.Named<RevealedValue>("CurrentPassword"));
+        // Edit opened from the password's row, as ⌘E there opens it, leaves the keyboard on the password.
+        var row = shell.Named<FieldRow>("PasswordRow");
+        row.Focus(NavigationMethod.Tab);
+        Assert.True(RowKeys.Begin(row));
+        shell.Settle();
         var editor = shell.Named<SecretEditor>("ReplacementPassword");
-        Assert.True(entries.Detail!.IsEditingPassword, "a click on the password did not edit it");
+        Assert.True(entries.Detail!.IsEditing, "⌘E on the password did not open Edit");
         Assert.True(editor.IsFocused, "the password's editor did not take the keyboard");
         return (entries.Detail, editor);
     }

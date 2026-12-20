@@ -44,9 +44,9 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             var entries = screen.Model;
 
             entries.Selected = entries.Rows.Single(row => row.Title == "database");
-            await entries.Detail!.EditPartCommand.ExecuteAsync(ItemParts.Title);
+            entries.Detail!.EditCommand.Execute(null);
             entries.Detail.DraftTitle = "database-old";
-            await entries.Detail.KeepCommand.ExecuteAsync(null);
+            await entries.Detail.SaveCommand.ExecuteAsync(null);
 
             Assert.Null(entries.Error);
         }

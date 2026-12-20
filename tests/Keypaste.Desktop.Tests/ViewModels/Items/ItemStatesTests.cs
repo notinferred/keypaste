@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -49,9 +48,9 @@ public sealed class ItemStatesTests : IDisposable
         var detail = entries.Detail!;
         Assert.False(detail.HasSaveWords);
 
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         detail.DraftNotes = "rotated";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.False(detail.IsEditing, entries.Error);
         Assert.Equal("Saved", detail.SaveWords);
@@ -71,9 +70,9 @@ public sealed class ItemStatesTests : IDisposable
         Assert.True(detail.IsReadOnlyVault);
         Assert.Equal("Read-only: this vault's file can't be written.", detail.ReadOnlyReason);
 
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
 
-        Assert.False(detail.IsEditingPart);
+        Assert.False(detail.IsEditing);
         Assert.Equal(detail.ReadOnlyReason, entries.Error);
     }
 

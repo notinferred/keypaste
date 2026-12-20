@@ -124,7 +124,7 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>The template's own fields while the item is edited, drawn under its password.</summary>
     internal ObservableCollection<EditedFieldRow> EditedTrailFields { get; } = [];
 
-    private IEnumerable<EditedFieldRow> AllEditedFields => EditedLeadFields.Concat(EditedTrailFields).Concat(EditedFields);
+    internal IEnumerable<EditedFieldRow> AllEditedFields => EditedLeadFields.Concat(EditedTrailFields).Concat(EditedFields);
 
     /// <summary>Whether Edit offers the username: the kind uses one, or the item has one.</summary>
     internal bool EditsUsername => Uses(NewItemField.Username) || _editOpenedWith.Username.Length > 0;

@@ -6,7 +6,7 @@ using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>One custom field while its item is edited in place: its name, its field type, a new value or none, and its place.</summary>
+/// <summary>One custom field while its item is in Edit: its name, its field type, a new value or none, and its place.</summary>
 /// <remarks>
 /// <para>
 /// A hidden value is never read into the row: an empty <see cref="Value"/> keeps it, as the edit's password does, so it stays
@@ -156,7 +156,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Type = FieldTypeGuesser.Guess(Name.Trim(), Value.Compose(), isProtected: false);
     }
 
-    /// <summary>Starts the editor from the value the field holds, so the person edits it in place rather than typing it whole again.</summary>
+    /// <summary>Starts the editor from the value the field holds, so the person changes it rather than typing it whole again.</summary>
     internal void LoadStored(string stored)
     {
         Value.Load(stored);

@@ -477,7 +477,7 @@ public sealed class FilesByDragTests
     {
         using var shell = Shell("keypaste-drop-editing-");
         var detail = shell.OpenPane();
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
         WindowInput.Drain();
         var photo = FileIn(shell.Home, "photo.png", "not much");
         var at = WindowDrag.Centre(shell.Window, shell.Named<Border>("ContentArea"));

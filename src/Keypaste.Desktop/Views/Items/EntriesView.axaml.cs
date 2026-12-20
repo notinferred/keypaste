@@ -27,7 +27,6 @@ internal sealed partial class EntriesView : UserControl
     private EntriesViewModel? _entries;
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
-    private bool _openingTags;
 
     public EntriesView()
     {
@@ -48,37 +47,78 @@ internal sealed partial class EntriesView : UserControl
         // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
         AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
 
-        // Clicking away from a field being edited keeps it, as Return does; so does the keyboard leaving it while the window stays in front.
-        AddHandler(PointerPressedEvent, OnPressedAway, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(GotFocusEvent, OnFocusedAway, RoutingStrategies.Bubble);
+        // Edit's keys in the item pane: ⌘E or Return opens it, ⌘S saves and Esc cancels, once an editor has not taken the key itself.
+        AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Bubble);
+
+        // Edit's secrets show again at the person's next key or click in the pane, after a menu or Hide a revealed value after masked them.
+        AddHandler(KeyDownEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected ?? (_entries?.Rows is [var first, ..] ? first : null)), DispatcherPriority.Loaded);
     }
 
-    private void OnPressedAway(object? sender, PointerPressedEventArgs e)
+    private void OnPaneKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_entries?.Detail is { IsEditingPart: true } detail && !EditInPlace.IsInEditor(e.Source as Visual) && !detail.HasGeneratorPopover)
-        {
-            detail.KeepCommand.Execute(null);
-        }
-    }
-
-    private void OnFocusedAway(object? sender, FocusChangedEventArgs e)
-    {
-        // Add tag can return focus to its menu button before the tag box gets the keyboard at layout.
-        if (_openingTags && e.Source is Button { Name: "EntryMenu" })
+        if (e.Handled || _detail is not { } detail || e.Source is not Visual source || !InItemPane(source))
         {
             return;
         }
 
-        _openingTags = false;
-        if (_entries?.Detail is { IsEditingPart: true } detail && !EditInPlace.IsInEditor(e.Source as Visual) && !detail.HasGeneratorPopover
-            && TopLevel.GetTopLevel(this) is Window { IsActive: true })
+        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        var run = (e.Key, e.KeyModifiers, detail.IsEditing) switch
         {
-            detail.KeepCommand.Execute(null);
+            (Key.S, var modifiers, true) when modifiers == command => detail.SaveCommand,
+            (Key.Escape, KeyModifiers.None, true) => detail.CancelCommand,
+            (Key.E, var modifiers, false) when modifiers == command => detail.EditCommand,
+            (Key.Enter, KeyModifiers.None, false) when source is not (Button or TextBox or ToggleButton) => detail.EditCommand,
+            _ => (System.Windows.Input.ICommand?)null,
+        };
+
+        if (run?.CanExecute(null) == true)
+        {
+            run.Execute(null);
+            e.Handled = true;
         }
     }
+
+    private bool InItemPane(Visual source) =>
+        this.FindControl<ContentControl>("EntryPane") is { } pane && source.GetSelfAndVisualAncestors().Contains(pane);
+
+    /// <summary>
+    /// Edit opened: the keyboard goes to the editor of the row that held it, or to the first row's, its caret at the value's end with
+    /// nothing selected, so a key adds to the value rather than replacing it.
+    /// </summary>
+    private void FocusEditFrom(FieldRow? from) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_detail is not { IsEditing: true } || this.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(found => found.Name == "ItemColumn") is not { } column)
+                {
+                    return;
+                }
+
+                // The value takes the caret, not a field's name typed in its label's place.
+                bool Takes(Control input) => input is TextBox or SecretEditor or AutoCompleteBox or CalendarDatePicker && input.Name != "EditedFieldName" && input.IsEffectivelyVisible && input.IsEffectivelyEnabled;
+                // A field's editor lies over its row, beside it in the row's panel, rather than inside it.
+                var first = from?.GetVisualDescendants().OfType<Control>().FirstOrDefault(Takes)
+                    ?? (from?.GetVisualParent() as Panel)?.GetVisualDescendants().OfType<Control>().FirstOrDefault(Takes)
+                    ?? column.GetVisualDescendants().OfType<Control>().FirstOrDefault(Takes);
+
+                if (first is null)
+                {
+                    return;
+                }
+
+                first.Focus(NavigationMethod.Tab);
+
+                if ((first as TextBox ?? first.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()) is { } box)
+                {
+                    box.ClearSelection();
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                }
+            },
+            DispatcherPriority.Background);
 
     private static void OnFieldGotFocus(object? sender, FocusChangedEventArgs e)
     {
@@ -340,6 +380,61 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>Find asks for the search, so it comes into reach first; the shell focuses it after the next layout.</summary>
     internal void MakeSearchReachable() => _entries?.MakeSearchReachable(_split.ShowsBack);
 
+    private Window? _window;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RevealedValue.HidingAll += MaskEdit;
+
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            _window = window;
+            window.Activated += OnWindowActivated;
+            window.Deactivated += OnWindowDeactivated;
+            window.PropertyChanged += OnWindowPropertyChanged;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        RevealedValue.HidingAll -= MaskEdit;
+
+        if (_window is { } window)
+        {
+            window.Activated -= OnWindowActivated;
+            window.Deactivated -= OnWindowDeactivated;
+            window.PropertyChanged -= OnWindowPropertyChanged;
+            _window = null;
+        }
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    // Every secret of an item in Edit masks while the window is not in front, minimized or hidden, or a menu is open; the edit stays open.
+    private void MaskEdit() => _detail?.MaskEdit();
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => MaskEdit();
+
+    private void OnWindowActivated(object? sender, EventArgs e) => _detail?.EditTouched();
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if ((change.Property == Window.WindowStateProperty && change.NewValue is WindowState.Minimized)
+            || (change.Property == IsVisibleProperty && change.NewValue is false))
+        {
+            MaskEdit();
+        }
+    }
+
+    private void OnEditTouched(object? sender, RoutedEventArgs e)
+    {
+        if (_window is { IsActive: true } && e.Source is Visual source && InItemPane(source))
+        {
+            _detail?.EditTouched();
+        }
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -370,7 +465,6 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _detail = _entries?.Detail;
-        _openingTags = false;
 
         if (_detail is not null)
         {
@@ -449,12 +543,14 @@ internal sealed partial class EntriesView : UserControl
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _rows.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
     }
 
+    // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
+    /// <summary>Type and rules opens under the field it was opened for.</summary>
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EntryDetailViewModel.IsEditingTags))
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsEditing) && _detail is { IsEditing: true })
         {
-            _openingTags = _detail?.IsEditingTags == true;
-            return;
+            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
+            FocusEditFrom(focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
         // The popup sits in the pane's template, a name scope of its own.

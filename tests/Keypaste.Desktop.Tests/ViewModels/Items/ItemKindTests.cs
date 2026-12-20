@@ -134,12 +134,12 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal(["Region"], held.ListedFields.Select(row => row.Name));
         Assert.Equal("Visa", held.LeadFields[0].DisplayValue);
 
-        held.EditPartCommand.Press(ItemParts.Title);
+        held.EditCommand.Press();
         Assert.Equal(["Cardholder name", "Brand", "Number", "Expiration date", "Security code", "PIN"], held.EditedLeadFields.Select(row => row.Name));
-        held.RestoreCommand.Press();
+        held.CancelCommand.Press();
 
         var bare = context.Open(_card);
-        bare.EditPartCommand.Press(ItemParts.Title);
+        bare.EditCommand.Press();
         Assert.Equal(["Cardholder name", "Number", "Expiration date", "Security code"], bare.EditedLeadFields.Select(row => row.Name));
     }
 
@@ -195,11 +195,11 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal(["Credit Card", "travel"], detail.Tags.Select(chip => chip.Tag).Order(StringComparer.Ordinal));
         Assert.Equal(["travel"], detail.ChipTags.Select(chip => chip.Tag));
 
-        detail.EditPartCommand.Press(ItemParts.Notes);
+        detail.EditCommand.Press();
         Assert.Equal(["travel"], detail.DraftTags.Select(chip => chip.Tag));
         Assert.Null(detail.EditDraft());
         detail.DraftNotes = "renewed";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Contains(ItemKinds.CardTag, context.Vault.Tags(_card)!);
         Assert.Equal(EntryKind.Card, detail.Kind);
@@ -215,7 +215,7 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(new EntryName(string.Empty, title));
 
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
 
         Assert.Equal((username, password, url), (detail.EditsUsername, detail.EditsPassword, detail.EditsUrl));
         Assert.Equal(lead.Split(',', StringSplitOptions.RemoveEmptyEntries), detail.EditedLeadFields.Select(row => row.Name));
@@ -225,26 +225,27 @@ public sealed class ItemKindTests : IDisposable
 
     /// <summary>A plain known value is in its box to change in place; a protected one, and any other plain one, is never read and keeps its value unless typed over.</summary>
     [Fact]
-    public void Edit_prefills_plain_values_and_keeps_protected_ones_unchanged()
+    public void Edit_opens_every_value_and_an_untouched_secret_writes_nothing()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_card);
 
-        detail.EditPartCommand.Press(ItemParts.Field("Expiration date"));
+        detail.EditCommand.Press();
         var rows = detail.EditedLeadFields.Concat(detail.EditedFields).ToDictionary(row => row.Name);
 
         Assert.True(rows["Cardholder name"].TakesText);
         Assert.Equal("M Okafor", rows["Cardholder name"].Text);
         Assert.True(rows["Number"].TakesSecret);
         Assert.Null(rows["Number"].ValuePlaceholder);
-        Assert.True(rows["Number"].KeepsMask);
+        // Edit shows every secret, so each starts as the value it holds, in its buffer and never as text.
         Assert.Equal(string.Empty, rows["Number"].Text);
-        Assert.False(rows["Number"].Value.HasValue);
+        Assert.True(rows["Number"].Value.Holds(_secret));
         Assert.True(rows["Region"].TakesSecret);
         Assert.Equal(string.Empty, rows["Region"].Text);
+        Assert.True(rows["Region"].Value.Holds(_plainSecret));
 
         rows["Expiration date"].Text = "10/31";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.Equal("10/31", context.Vault.ReadField(_card, "Expiration date"));
@@ -262,13 +263,13 @@ public sealed class ItemKindTests : IDisposable
         detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Identity));
         detail = context.Entries.Detail!;
 
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
         Assert.Equal(["First name", "Last name", "Email", "Phone", "Address"], detail.EditedLeadFields.Select(row => row.Name));
         Assert.True(detail.EditedLeadFields.Single(row => row.Name == "Address").IsMultiline);
         Assert.Null(detail.EditDraft());
 
         detail.EditedLeadFields.Single(row => row.Name == "Email").Text = "it@acme.dev";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         // The unlock typed the item's fields, which keeps their order, so the new field goes last.
         Assert.Equal(["Network name", "Email"], context.Vault.Fields(_wifi)!.Select(field => field.Name));
@@ -285,10 +286,10 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal(["Connection string"], detail.TrailFields.Select(row => row.Name));
         Assert.False(detail.TrailFields[0].ShowsInClear);
 
-        detail.EditPartCommand.Press(ItemParts.Field(IndexedEntry.HostField));
+        detail.EditCommand.Press();
         Assert.Equal(["SSL mode", "Connection string", "Access"], detail.EditedTrailFields.Select(row => row.Name));
         detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "new.acme.internal";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.Equal("postgres://app:old-pw@old.acme.internal/app", context.Vault.ReadField(_old, NewItemViewModel.ConnectionStringField));
@@ -353,7 +354,7 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
-        detail.EditPartCommand.Press(ItemParts.Field(IndexedEntry.HostField));
+        detail.EditCommand.Press();
         Assert.False(detail.OffersServerUpdate);
 
         detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
@@ -361,7 +362,7 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal("Update the other users (2) to this host and port", detail.ServerUpdateLabel);
 
         detail.UpdateOtherUsers = true;
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.All([_db, _readOnly, _migrator], name => Assert.Equal("db2.acme.internal", context.Vault.ReadField(name, IndexedEntry.HostField)));
@@ -375,9 +376,9 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
-        detail.EditPartCommand.Press(ItemParts.Field(IndexedEntry.HostField));
+        detail.EditCommand.Press();
         detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Equal("db2.acme.internal", context.Vault.ReadField(_db, IndexedEntry.HostField));
         Assert.Equal("db.acme.internal", context.Vault.ReadField(_readOnly, IndexedEntry.HostField));
@@ -390,19 +391,19 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
-        detail.EditPartCommand.Press(ItemParts.Expires);
+        detail.EditCommand.Press();
         Assert.True(detail.ShowsExpiryEdit);
         Assert.Null(detail.DraftExpires);
         detail.DraftExpires = new DateTime(2027, 3, 1);
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         // The day chosen is the last one it works: it expires as that day ends, where the person is.
         Assert.Equal(new DateTimeOffset(DateTime.SpecifyKind(new DateTime(2027, 3, 1, 23, 59, 59), DateTimeKind.Local)), context.Vault.ReadTimes(_db)!.Expires);
 
-        detail.EditPartCommand.Press(ItemParts.Expires);
+        detail.EditCommand.Press();
         Assert.Equal(new DateTime(2027, 3, 1), detail.DraftExpires);
         detail.ClearExpiresCommand.Press();
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Vault.ReadTimes(_db)!.Expires);
         Assert.False(context.Open(_card).ShowsExpiryEdit);
@@ -414,11 +415,11 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
-        detail.EditPartCommand.Press(ItemParts.Field(IndexedEntry.HostField));
+        detail.EditCommand.Press();
         detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
         detail.EditedLeadFields.Single(row => row.Name == "Port").Text = string.Empty;
         detail.UpdateOtherUsers = true;
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.Equal(string.Empty, context.Vault.ReadField(_db, DatabaseEngines.PortField));

@@ -181,9 +181,9 @@
   <Style Selector="ctl|FieldRow.item-field.editing:pointerover">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <!-- A row being edited draws the edit line across the whole row, its name's column too, with no box round the name or the value;
-       the danger line stays the value cell's while what was typed can't be kept. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field.editing /template/ Border#Surface, Border.fields ctl|FieldRow.item-field.editing:pointerover /template/ Border#Surface">
+  <!-- In Edit every row is open, and only the row with the caret draws the edit line, across the whole row, its name's column too, with no box
+       round the name or the value; the danger line stays the value cell's while what was typed can't be kept. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place /template/ Border#Cell">
