@@ -21,7 +21,7 @@
 # app runs hands off to it and still re-points the link, the higher app then starts on its own, a later
 # start of the lower one leaves the link, and the person then deletes the lower image. Removing the image
 # leaves the link naming a missing file, which is recorded as a known limit, not checked. On macOS the lower
-# app's Settings links keypaste at /usr/local/bin, made with sudo while Link is offered as a runner has nobody
+# app's Settings links keypaste at /usr/local/bin, made with sudo while its switch is offered as a runner has nobody
 # to answer the administrator dialog, and turns on Open at login. The upgrade quits the app, has Finder move the
 # old keypaste.app to the Trash and copies the new one from its DMG to the same path, so the link and the
 # LaunchAgent, which name that path, must come through unchanged with the five files; the upgraded app must
@@ -181,7 +181,7 @@ classify() {
     else
       result=pass; why="$made"
       if [ "$platform" = linux ]; then why="$why; Settings linked keypaste and a new terminal runs $LOWER through it, the login shell reading $(fact_of "$dir" shell_profile)"; fi
-      if [ "$platform" = macos ]; then why="$why; the runner made the link with sudo while Settings offered Link, whose Link then found this copy linked, Open at login was turned on, and a new terminal runs $LOWER through the link"; fi
+      if [ "$platform" = macos ]; then why="$why; the runner made the link with sudo while Settings offered its switch, which then found this copy linked, Open at login was turned on, and a new terminal runs $LOWER through the link"; fi
       if [ "$(fact_of "$dir" projects_after_unlock)" = sealed ]; then why="$why; its first unlock sealed 1.0.0's three project folders and kept projects.json as projects.json.1.0.0"; fi
       if [ "$(fact_of "$dir" rehearsal)" = true ]; then why="$why; the CLI/MCP that made the data is a branch build of this commit, not a published release"; fi
     fi
@@ -1125,8 +1125,8 @@ selftest() {
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /home/runner/.local/bin/keypaste."}' >> "$work/$1/driver.jsonl"
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform linux
     set_fact "$1" terminal_expected "$link"
     set_fact "$1" shell_profile '/home/runner/.profile; set aside /home/runner/.bash_profile, which read: export NVM_DIR=...'
@@ -1146,10 +1146,10 @@ selftest() {
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-offered","status":"ok","detail":"found Link the keypaste command"}' \
+      '{"action":"link-offered","status":"ok","detail":"found \u0027id:LinkCli\u0027 as toggle button"}' \
       '{"action":"link-made","status":"ok","detail":"/usr/local/bin/keypaste -> /Applications/keypaste.app/Contents/MacOS/keypaste"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /usr/local/bin/keypaste."}' \
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' \
       '{"action":"open-at-login","status":"ok","detail":"toggled id:OpenAtLogin"}' \
       '{"action":"login-item","status":"ok","detail":"com.keypaste.app.plist starts /Applications/keypaste.app/Contents/MacOS/keypaste-app"}' \
       '{"action":"upgraded-typed","status":"ok","detail":"typed 21 characters"}' \
@@ -1307,7 +1307,7 @@ selftest() {
   passing_linux linux-not-unlocked
   refuse_action linux-not-unlocked unlocked "nothing named 'Lock now' appeared"
   passing_linux linux-not-linked
-  refuse_action linux-not-linked link-cli "no button 'Link the keypaste command'"
+  refuse_action linux-not-linked link-cli "no check box or switch 'id:LinkCli'"
   passing_linux linux-link-unread
   set_fact linux-link-unread terminal_after_fixture absent
   passing_linux linux-not-repointed

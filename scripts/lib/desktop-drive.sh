@@ -31,6 +31,7 @@
 #   invoke <locator>               performs its default action, a button's press; prints invoked '<locator>'
 #   toggle <locator>               flips a toggle button or check box; prints toggled '<locator>'
 #   check <locator> <on|off>       sets a check box or switch; prints '<locator>' is <on|off>
+#   checked <locator>              waits up to 30 s for a check box or switch; prints on or off, without changing it
 #   click <locator>                a real pointer click at its centre; prints clicked '<locator>' at <x>,<y>
 #   right-click <locator>          the same with the secondary button; prints right-clicked '<locator>' at <x>,<y>
 #   raw-click <locator>            the same as click, its window not brought forward first; Linux and Windows only;
