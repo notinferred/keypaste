@@ -245,11 +245,21 @@ function press(node, locator) {
 }
 
 // A cell's text can sit ten levels below the clickable row. Use the search's depth limit for the hit test too.
-function over(pid, node, point) {
+function over(pid, node, point, trace) {
   const out = Ref();
-  if ($.AXUIElementCopyElementAtPosition(application(pid), point.x, point.y, out) !== 0) return false;
+  const status = $.AXUIElementCopyElementAtPosition(application(pid), point.x, point.y, out);
+  if (trace) trace.hit = `AX error ${status}`;
+  if (status !== 0) return false;
   let hit = ObjC.castRefToObject(out[0]);
   for (let depth = 0; hit && depth <= DEPTH; depth++) {
+    if (trace) {
+      const role = ax.text(hit, 'AXRole');
+      if (!depth) trace.hit = role || 'unknown role';
+      if (PRESSABLE.test(role)) {
+        trace.hit = `inside ${role}`;
+        return false;
+      }
+    }
     if ($.CFEqual(hit, node.element)) return true;
     hit = ax.value(hit, 'AXParent');
   }
@@ -257,16 +267,20 @@ function over(pid, node, point) {
 }
 
 // A real pointer click at the element's centre, once the app has brought it into view.
-function click(pid, node, locator, kind) {
+function click(pid, node, locator, kind, resolve) {
   $.AXUIElementPerformAction(node.element, $('AXScrollToVisible'));
   front(pid);
+  const trace = resolve ? {} : null;
   // A frame can trail a layout that has just changed, so its centre is clicked only once the screen shows the element there.
   const point = until(5, () => {
-    const frame = ax.frame(node.element);
+    const target = resolve ? resolve() : { value: node, owner: node };
+    if (!target) return null;
+    const frame = ax.frame(target.value.element);
     if (!frame || frame.width <= 0 || frame.height <= 0) return null;
     const centre = { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) };
-    return over(pid, node, centre) ? centre : null;
+    return over(pid, target.owner, centre, trace) ? centre : null;
   });
+  if (!point && trace) throw new Refused(`field row did not own the value centre (${trace.hit || 'no matching frame'})`);
   if (!point) throw new Refused(`'${locator}' is not what the screen shows at its centre: ${JSON.stringify(ax.frame(node.element))}`);
   const mouse = MOUSE[kind];
   for (const type of [MOUSE_MOVED, mouse.down, mouse.up]) {
@@ -284,6 +298,41 @@ function focused(node) {
 function holdsFocus(element, depth = 0) {
   if (ax.text(element, 'AXFocused') === '1') return true;
   return depth < 8 && ax.children(element).some(inner => holdsFocus(inner, depth + 1));
+}
+
+// The row handles the click. Its label and masked value share a name, and a refresh can replace both.
+function customField(pid, name, editing) {
+  const list = present(pid, 'id:CustomFields');
+  if (!list) return null;
+  const all = walk(list.node.element, () => false);
+  if (list.all.length + all.length >= LIMIT || all.some(node => node.depth + list.node.depth + 1 >= DEPTH)) {
+    throw new Refused('the field list exceeded the accessibility tree limits');
+  }
+  function ancestor(node, id) {
+    for (let at = node.parent; at >= 0; at = all[at].parent) if (all[at].identifier === id) return all[at];
+    return null;
+  }
+  function one(id) {
+    const matches = all.filter(node => node.identifier === id);
+    return matches.length === 1 ? matches[0] : null;
+  }
+  if (editing) {
+    const editor = one('EditedField');
+    const label = one('EditedFieldName');
+    const value = one('EditedFieldValue');
+    if (!editor || !label || !value || ancestor(label, 'EditedField') !== editor || ancestor(value, 'EditedField') !== editor) return null;
+    return label.attribute('AXValue') === name && holdsFocus(value.element) ? value : null;
+  }
+  const cell = one(`CopyField:${name}`);
+  const columns = cell && ancestor(cell, 'Columns');
+  const surface = columns && ancestor(columns, 'Surface');
+  const owner = surface && all[surface.parent];
+  // FieldRow's template has one root, Surface. A group containing multiple rows cannot own this click.
+  if (!owner || owner.role !== 'AXGroup' || !ancestor(owner, 'PART_ItemsPresenter')) return null;
+  if (all.some(n => n.parent === surface.parent && n !== surface)) return null;
+  if (!all.some(n => n.identifier === 'Label' && all[n.parent] === columns && n.attribute('AXValue') === name)) return null;
+  const value = all.find(n => n.identifier === 'FieldValue' && ancestor(n, cell.identifier) === cell);
+  return value ? { value, owner } : null;
 }
 
 // The window's on-screen number: the one of the process's windows whose bounds are the AX window's, at any level,
@@ -340,9 +389,10 @@ function shown(value) {
   return /[A-Za-z_][A-Za-z0-9_]*=\S/.test(value) ? '<a KEY=value line, not kept>' : JSON.stringify(value);
 }
 
-function describe(node) {
+function describe(node, structureOnly) {
   const parts = [`${'  '.repeat(node.depth)}${node.role || '?'}`];
-  if (node.identifier) parts.push(`#${node.identifier}`);
+  if (node.identifier) parts.push(`#${structureOnly ? node.identifier.split(':')[0] : node.identifier}`);
+  if (structureOnly) return parts.join(' ') + (focused(node) ? ' focused' : '');
   const [title, value, description] = node.texts;
   if (title) parts.push(`title=${shown(title)}`);
   if (value) parts.push(settableText(node) ? `value=<${value.length} characters, not kept>` : `value=${shown(value)}`);
@@ -353,12 +403,12 @@ function describe(node) {
 }
 
 // Writes the app's windows and the acted-in window's tree to DRIVE_TREE_DIR; says where, or nothing.
-function keepTree(pid, why) {
+function keepTree(pid, why, structureOnly) {
   const folder = environment('DRIVE_TREE_DIR');
   if (!folder || !(pid > 0)) return '';
-  const lines = [`${why}; the app's windows: ${windowsOf(pid).map(w => JSON.stringify(ax.text(w, 'AXTitle'))).join(', ')}`];
-  const roots = windowAndPopups(pid);
-  for (const root of roots) walk(root, node => { lines.push(attempt(() => describe(node), `${'  '.repeat(node.depth)}unread`)); return false; });
+  const lines = [structureOnly ? why : `${why}; the app's windows: ${windowsOf(pid).map(w => JSON.stringify(ax.text(w, 'AXTitle'))).join(', ')}`];
+  const roots = structureOnly ? windowsOf(pid) : windowAndPopups(pid);
+  for (const root of roots) walk(root, node => { lines.push(attempt(() => describe(node, structureOnly), `${'  '.repeat(node.depth)}unread`)); return false; });
   if (!roots.length) lines.push(`no window titled ${JSON.stringify(TITLE)}`);
   const name = `tree-${Date.now()}.txt`;
   $(lines.join('\n') + '\n').writeToFileAtomicallyEncodingError($(`${folder}/${name}`), true, $.NSUTF8StringEncoding, null);
@@ -510,6 +560,14 @@ function act(pid, action, args) {
       }
       return `'${args[0]}' is ${args[1]}`;
     }
+    case 'edit-field': {
+      const resolve = () => customField(pid, args[0], false);
+      const row = until(30, resolve);
+      if (!row) throw new Refused('no matching custom field row');
+      const point = click(pid, row.value, '', 'left', resolve);
+      if (!until(5, () => customField(pid, args[0], true))) throw new Refused('the named field editor did not have keyboard focus');
+      return `clicked the field at ${point.x},${point.y} and verified its editor has focus`;
+    }
     case 'click':
     case 'right-click': {
       const found = located(pid, args[0]);
@@ -588,8 +646,9 @@ function run(argv) {
       print(`${error.message} not implemented on macos`);
       $.exit(2);
     }
-    const said = error instanceof Refused ? error.message : `${argv[1]} failed: ${error.message}`;
-    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`), ''));
+    const field = argv[1] === 'edit-field';
+    const said = error instanceof Refused ? error.message : field ? 'could not verify the field editor' : `${argv[1]} failed: ${error.message}`;
+    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`, field), ''));
     $.exit(1);
   }
   $.exit(0);

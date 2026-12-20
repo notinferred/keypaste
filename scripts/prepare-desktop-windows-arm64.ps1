@@ -12,7 +12,17 @@ Add-Type -Name Setup -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int command);
+[DllImport("user32.dll", SetLastError = true)]
+private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int width, int height, uint flags);
+
+public static bool HideWindow(IntPtr h, out int error) {
+    const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
+    const uint SWP_HIDEWINDOW = 0x80, SWP_NOOWNERZORDER = 0x200;
+    bool ok = SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0,
+        SWP_HIDEWINDOW | SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    error = ok ? 0 : System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+    return ok;
+}
 
 [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
 [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
@@ -157,15 +167,46 @@ RequireWindowIdentity $window $owner
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {
   Refuse 'The setup window or its owner changed'
 }
-if (-not [Keypaste.Setup]::ShowWindowAsync($handle, 0)) {
-  Refuse 'Could not hide the Windows setup window'
+[int]$code = 0
+if (-not [Keypaste.Setup]::HideWindow($handle, [ref]$code)) {
+  Refuse "Could not hide the Windows setup window (Win32 error $code)"
 }
+
+# A focus change can briefly leave no foreground window. Wait for a stable handoff to another process.
 $deadline = [DateTime]::UtcNow.AddSeconds(5)
+$hidden = $away = $false
+$previous = [IntPtr]::Zero
+$clear = 0
 do {
-  if (-not [Keypaste.Setup]::IsWindowVisible($handle) -and [Keypaste.Setup]::GetForegroundWindow() -ne $handle) {
-    Write-Output 'Hid the verified Windows setup window without answering it.'
-    return
+  $visible = [Keypaste.Setup]::IsWindowVisible($handle)
+  $front = [Keypaste.Setup]::GetForegroundWindow()
+  $foreground = $front -eq $handle
+  $sameOwner = (OwnerId $handle) -eq $owner.Id
+  if (-not $sameOwner -or ($hidden -and $visible) -or ($away -and $foreground)) { break }
+  $hidden = -not $visible
+  $away = $away -or ($front -ne [IntPtr]::Zero -and -not $foreground)
+  if ($front -ne $previous) { $clear = 0 }
+  $previous = $front
+  if ($hidden -and $front -ne [IntPtr]::Zero -and -not $foreground) {
+    $currentOwner = OwnerId $front
+    if ($clear -gt 0 -and $frontOwner -ne $currentOwner) { Refuse 'The new foreground window changed owners' }
+    $frontOwner = $currentOwner
+    if ($frontOwner -eq 0 -or $frontOwner -eq $owner.Id) { Refuse 'The foreground did not pass to another process' }
+    $clear++
+    if ($clear -ge 5) {
+      $next = $auto::FromHandle($front)
+      if (-not $next -or $next.Current.ProcessId -ne $frontOwner -or $null -eq $next.Current.Name -or
+          $next.Current.Name -ceq 'Microsoft account') {
+        Refuse 'Could not rule out a replacement Windows setup window'
+      }
+      if ([Keypaste.Setup]::GetForegroundWindow() -ne $front -or [Keypaste.Setup]::IsWindowVisible($handle) -or
+          (OwnerId $handle) -ne $owner.Id -or (OwnerId $front) -ne $frontOwner) {
+        Refuse 'The desktop changed during the final setup check'
+      }
+      Write-Output 'Hid the verified Windows setup window without answering it.'
+      return
+    }
   }
   Start-Sleep -Milliseconds 100
 } while ([DateTime]::UtcNow -lt $deadline)
-Refuse 'The Windows setup window still covers the desktop'
+Refuse "Windows setup did not stay clear (visible $visible, foreground $foreground, same owner $sameOwner, ever hidden $hidden, ever away $away)"

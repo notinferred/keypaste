@@ -1188,10 +1188,10 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # On macOS the label and the masked value share the field name, so click the value by its ID.
-  local field_target="$FIELD"
-  if [ "$PLATFORM" = macos ]; then field_target="id:CopyField:$FIELD"; fi
-  attempt edit drive click "$field_target" || return 1
+  # macOS checks the named row owns the click and its editor has focus before typing.
+  local edit_action=click
+  if [ "$PLATFORM" = macos ]; then edit_action=edit-field; fi
+  attempt edit drive "$edit_action" "$FIELD" || return 1
   attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1
