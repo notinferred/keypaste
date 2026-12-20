@@ -8,6 +8,7 @@ usage() {
   cat <<'USAGE'
 Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh <profile> [--list] [--prepare-only|--test-only]
+       bash scripts/verify.sh scripts [--with-real-aws] [--list]
        bash scripts/verify.sh test <class or project>... [--list]
        bash scripts/verify.sh plan [--base <rev>] [--paths <file>]
 
@@ -23,7 +24,8 @@ classes scripts/slowest-tests.sh lists.
 workflows      Workflow syntax, expressions and embedded shell checks (pinned actionlint via Docker).
 scripts        Offline release/diagnostic fixtures and shell syntax, run in parallel; no build or
                credentials. On Windows they run in a Linux container, where they take a tenth of
-               the time; VERIFY_SCRIPTS_NATIVE=1 keeps them in Git Bash.
+               the time; VERIFY_SCRIPTS_NATIVE=1 keeps them in Git Bash. --with-real-aws adds the
+               release destination's failure checks with the host's AWS CLI, as CI runs them.
 format         dotnet format over both solutions and the consistency project; nothing builds.
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
@@ -109,6 +111,7 @@ dotnet_lane=(format backend integration desktop desktop-gates)
 
 profile=''
 phase=all
+destination_mode=''
 list=false
 from=''
 targets=()
@@ -118,6 +121,10 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --help|-h) usage; exit 0 ;;
     --list) list=true ;;
+    --with-real-aws)
+      [ "$profile" = scripts ] || bad_usage '--with-real-aws requires the scripts profile'
+      destination_mode="$1"
+      ;;
     --from)
       [ -z "$from" ] || bad_usage 'choose one --from profile'
       [ "$#" -ge 2 ] || bad_usage '--from needs a profile'
@@ -511,9 +518,10 @@ on_own_display() {
 
 # Every shell script in the repository, found rather than listed so a new one cannot miss shellcheck or its selftest.
 shell_scripts=(scripts/*.sh scripts/*/*.sh packaging/linux/AppRun packaging/macos/keypaste-launch.command)
-# Each test of a release script that is a whole script, run with no arguments, so it has no flag to find it by.
+# The destination check always runs its offline cases, including when CI also asks for the real AWS CLI.
 selftests=(
-  scripts/verify-release-destination.sh scripts/verify-release-preflight.sh scripts/verify-green-gates.sh
+  "scripts/verify-release-destination.sh${destination_mode:+ $destination_mode}"
+  scripts/verify-release-preflight.sh scripts/verify-green-gates.sh
   scripts/verify-release-matrix.sh scripts/verify-release-completion.sh
 )
 # Then each script that answers --selftest itself, in a case arm or a test of its first argument.
@@ -565,6 +573,7 @@ host_root() {
 }
 
 scripts_in_container() {
+  [ -z "$destination_mode" ] || return 1
   [ "${VERIFY_SCRIPTS_NATIVE:-}" != 1 ] || return 1
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) return 1 ;; esac
   command -v docker >/dev/null 2>&1 || return 1

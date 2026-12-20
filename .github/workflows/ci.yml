@@ -132,13 +132,9 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh workflows
 
-      - name: Run the offline script fixtures
+      - name: Run the script fixtures and verify the release destination with the real AWS CLI
         shell: bash
-        run: bash scripts/verify.sh scripts
-
-      - name: Verify the release destination check fails closed against the real aws CLI
-        shell: bash
-        run: scripts/verify-release-destination.sh --with-real-aws
+        run: bash scripts/verify.sh scripts --with-real-aws
 
       # Packed and checked only; nothing uploads or publishes the bundle.
       - name: Pack and check the Claude Desktop extension
