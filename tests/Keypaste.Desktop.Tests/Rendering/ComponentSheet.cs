@@ -179,6 +179,11 @@ internal static class ComponentSheet
             if (Marked(part, _focused) is { } focused)
             {
                 focused.Focus(NavigationMethod.Tab);
+                if (focused is UsernameBox && focused.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)
+                {
+                    box.ClearSelection();
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                }
             }
 
             if (Marked(part, _pointed) is { } pointed)
@@ -297,10 +302,8 @@ internal static class ComponentSheet
     // A value being edited in place, holding the keyboard, and the line that says why it couldn't be kept when it couldn't.
     private static StackPanel Editor(string value, string? problem)
     {
-        // The editor takes the keyboard as a click on the row gives it, the caret at the value's end.
-        var editor = new FieldCell { HasError = problem is not null, Content = new UsernameBox { Text = value, Classes = { "bare" } } };
-        editor.Classes.Add("in-place");
-        EditInPlace.SetIsEditor(editor, true);
+        var input = Focused(new UsernameBox { Text = value, Classes = { "bare" }, ListsAsTyped = true });
+        var editor = new FieldCell { HasError = problem is not null, Content = input, Classes = { "in-place" } };
         var cell = new StackPanel { Children = { editor } };
         if (problem is not null)
         {
