@@ -623,7 +623,7 @@
                             </Panel>
                             <ctl:FieldRow.Actions>
                               <Panel>
-                                <Button Classes="ghost" Content="{x:Static res:Strings.RemoveEllipsis}"
+                                <Button Classes="ghost" Content="{x:Static res:Strings.StopAllowingEllipsis}"
                                         AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveTrustValue}}"
                                         IsVisible="{Binding !IsConfirmingRemove}"
                                         Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveFrameCommand}"
@@ -633,7 +633,7 @@
                                   <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}"
                                           Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).CancelRemoveFrameCommand}"
                                           CommandParameter="{Binding}" />
-                                  <Button Classes="danger" Content="{x:Static res:Strings.Remove}"
+                                  <Button Classes="danger" Content="{x:Static res:Strings.StopAllowing}"
                                           AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.ConfirmStopTrustingValue}}"
                                           Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).RemoveFrameCommand}"
                                           CommandParameter="{Binding}" />

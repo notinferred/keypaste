@@ -1205,7 +1205,7 @@ internal sealed class Driver(string home)
         }
     }
 
-    /// <summary>Presses Remove on the trusted frame of that page and frame in Settings › Browser.</summary>
+    /// <summary>Presses Stop allowing on the allowed frame of that page and frame in Settings › Browser.</summary>
     private static void Distrust(AppAuthority authority, string top, string frame)
     {
         using var browserFill = new BrowserFillViewModel(authority);

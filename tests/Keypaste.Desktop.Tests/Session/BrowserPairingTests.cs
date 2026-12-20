@@ -262,7 +262,7 @@ public sealed partial class BrowserPairingTests
     });
 
     [Fact]
-    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_it_until_Remove() => HeadlessSession.On(async () =>
+    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_it_until_Stop_allowing() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(seed: vault =>
             vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Shop sign-in", Username = "dana", Password = "sso-s3cret", Url = "https://login.sso.example" }));
