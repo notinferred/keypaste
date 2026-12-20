@@ -25,26 +25,74 @@ function Refuse([string]$reason) {
   throw "$reason. Refusing desktop input."
 }
 
-# UI Automation can expose both hidden and visible elements with the same name.
-function RequireVisibleHeading($headings) {
-  if ($headings.Count -eq 0) { Refuse 'The exact privacy heading was not found' }
-  $onScreen = 0
+function Visible($info) {
+  if ($info.IsOffscreen) { return $false }
+  $bounds = $info.BoundingRectangle
+  return $bounds.Width -gt 0 -and $bounds.Height -gt 0
+}
+
+function RequireVisibleHeading($window, $headings, [string]$text) {
   foreach ($heading in $headings) {
-    $current = $heading.Current
-    if ($current.IsOffscreen) { continue }
-    $onScreen++
-    $bounds = $current.BoundingRectangle
-    if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return }
+    if (Visible $heading.Current) { return }
   }
-  if ($onScreen -eq 0) { Refuse 'All matching privacy headings are offscreen' }
-  Refuse 'No onscreen privacy heading has positive width and height'
+
+  # A web view can expose a wrapped heading only as separate lines in the raw tree.
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $types = [System.Windows.Automation.ControlType]
+  $cache = New-Object System.Windows.Automation.CacheRequest
+  $cache.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition
+  foreach ($property in @($auto::NameProperty, $auto::ControlTypeProperty, $auto::IsOffscreenProperty,
+      $auto::BoundingRectangleProperty, $auto::IsTextPatternAvailableProperty)) {
+    $cache.Add($property)
+  }
+
+  # Cache the properties with each step and bound the work even if the provider keeps returning nodes.
+  $parents = New-Object System.Collections.Queue
+  $parents.Enqueue($window)
+  $seen = $visible = $documents = $providers = 0
+  $timer = [Diagnostics.Stopwatch]::StartNew()
+  :walk while ($parents.Count -and $timer.Elapsed.TotalSeconds -lt 10) {
+    $prefix = ''
+    $node = $walker.GetFirstChild($parents.Dequeue(), $cache)
+    while ($node -and $timer.Elapsed.TotalSeconds -lt 10) {
+      $parents.Enqueue($node)
+      $info = $node.Cached
+      $seen++
+      if ($info.ControlType -eq $types::Document) { $documents++ }
+      if ($node.GetCachedPropertyValue($auto::IsTextPatternAvailableProperty)) { $providers++ }
+
+      # Only consecutive visible text siblings can complete a prefix of the exact heading.
+      $line = ''
+      if (Visible $info) {
+        $visible++
+        $name = ([string]$info.Name -replace '\s+', ' ').Trim()
+        if ($text.Equals($name)) { return }
+        if ($info.ControlType -eq $types::Text) { $line = $name }
+      }
+      if ($line -and $text.StartsWith("$line ", [StringComparison]::Ordinal)) {
+        $prefix = $line
+      } elseif ($line -and $prefix) {
+        $prefix += " $line"
+        if ($text.Equals($prefix)) { return }
+        if (-not $text.StartsWith("$prefix ", [StringComparison]::Ordinal)) { $prefix = '' }
+      } else {
+        $prefix = ''
+      }
+
+      if ($seen -ge 256 -or $timer.Elapsed.TotalSeconds -ge 10) { break walk }
+      $node = $walker.GetNextSibling($node, $cache)
+    }
+  }
+  $limited = $seen -ge 256 -or $timer.Elapsed.TotalSeconds -ge 10
+  Refuse "No visible privacy heading (raw nodes $seen, visible $visible, documents $documents, text providers $providers, limit reached $limited)"
 }
 
 $handle = [Keypaste.Setup]::GetForegroundWindow()
 if ($handle -eq [IntPtr]::Zero) { return }
 $auto = [System.Windows.Automation.AutomationElement]
 $window = $auto::FromHandle($handle)
-$heading = New-Object System.Windows.Automation.PropertyCondition($auto::NameProperty, 'Choose privacy settings for your device')
+$headingText = 'Choose privacy settings for your device'
+$heading = New-Object System.Windows.Automation.PropertyCondition($auto::NameProperty, $headingText)
 $prompts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $heading)
 if ($prompts.Count -eq 0 -and $window.Current.Name -cne 'Microsoft account') { return }
 
@@ -60,7 +108,7 @@ if ($owner.SessionId -ne (Get-Process -Id $PID).SessionId) { Refuse 'The setup w
 if ($owner.Path -notin $hosts) { Refuse 'The window owner is not an expected Windows setup host' }
 if ($window.Current.ProcessId -ne $owner.Id) { Refuse 'UI Automation and Windows disagree on the window owner' }
 if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
-RequireVisibleHeading $prompts
+RequireVisibleHeading $window $prompts $headingText
 
 # The foreground might have changed while UI Automation read the screen.
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {

@@ -114,12 +114,13 @@ usage() {
 # --- classification -------------------------------------------------------------------------------
 
 classify() {
-  local dir="$1" check result why record status detail blocked='' platform made login=''
+  local dir="$1" check result why record status detail blocked='' platform made maker login=''
   if [ "$(fact_of "$dir" finished)" != true ]; then
     for check in "${CHECKS[@]}"; do verdict "$check" harness-failure 'the run left no finished record'; done
     return
   fi
   platform="$(fact_of "$dir" platform)"
+  maker="$(fact_of "$dir" fixture_maker)"
   if [ "$platform" = macos ]; then login="$(fact_of "$dir" login_item_lower)"; fi
 
   judge() {
@@ -198,10 +199,11 @@ classify() {
       && judge link-cli && judge linked && judge open-at-login && judge login-item && terminal_runs fixture "$LOWER"; }; then :
     elif [ "$platform" = macos ] && [ "$login" != enabled ] && [ "$login" != 'awaiting approval' ]; then
       result=contradiction; why="Open at login did not register the lower app (${login:-no status})"
+    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge seal-rule && judge lower-lock && judge lower-locked && judge lower-rule; }; then :
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
-    elif [ "$platform" != windows ] && [ "$(fact_of "$dir" fixture_maker)" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != sealed ]; then
+    elif [ "$platform" != windows ] && [ "$maker" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != sealed ]; then
       result=contradiction; why="the lower app's first unlock left 1.0.0's project folders as: $(fact_of "$dir" projects_after_unlock)"
-    elif [ "$platform" != windows ] && [ "$(fact_of "$dir" fixture_maker)" = current ] && ! judge migration-done; then :
+    elif [ "$platform" != windows ] && [ "$maker" = current ] && ! judge migration-done; then :
     else
       result=pass; why="$made"
       if [ "$platform" = linux ]; then why="$why; Settings linked keypaste and a new terminal runs $LOWER through it, the login shell reading $(fact_of "$dir" shell_profile)"; fi
@@ -239,7 +241,8 @@ classify() {
     elif [ "$(fact_of "$dir" token_after_upgrade)" != "${VALUES[2]}" ]; then result=contradiction; why="the vault reads $(fact_of "$dir" token_after_upgrade) for $VARIABLE, not ${VALUES[2]}"
     elif [ "$(fact_of "$dir" log_verify_after_upgrade)" != pass ]; then result=contradiction; why="keypaste log verify says $(fact_of "$dir" log_verify_after_upgrade)"
     elif [ "$(fact_of "$dir" keepassxc_after_upgrade)" != "$HISTORY_TITLES" ]; then result=contradiction; why="KeePassXC reads $(fact_of "$dir" keepassxc_after_upgrade) revisions for $VARIABLE, not $HISTORY_TITLES"
-    elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-settings && judge upgraded-login-item && judge upgraded-locked; }; then :
+    elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-settings && judge upgraded-login-item && judge upgraded-lock && judge upgraded-locked; }; then :
+    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! judge upgraded-rule; then :
     elif [ "$platform" = macos ] && [ "$(fact_of "$dir" login_item_upgraded)" != "$login" ]; then
       result=contradiction; why="Open at login changed from $login to '$(fact_of "$dir" login_item_upgraded)' after upgrade"
     elif [ "$platform" = macos ] && ! unlock_changes_valid; then
@@ -332,14 +335,19 @@ candidate() { # candidate <version>
 # For handwritten policy.toml, policy_file only records what happened while 1.0.0's handling remains undecided.
 rules_file() {
   local file
-  for file in "$HOME_DIR/agents.toml" "$HOME_DIR"/agents/*.toml; do
+  if [ "$PLATFORM" != macos ] && [ -f "$HOME_DIR/agents.toml" ]; then printf '%s' "$HOME_DIR/agents.toml"; return; fi
+  for file in "$HOME_DIR"/agents/*.toml; do
     if [ -f "$file" ]; then printf '%s' "$file"; return; fi
   done
   printf '%s' "$HOME_DIR/agents/vault.toml"
 }
 data_files() {
   printf '%s\n' "$VAULT" "$HOME_DIR/app.toml" "$HOME_DIR/recent.toml" "$HOME_DIR/audit.jsonl"
-  if [ "$MAKER" = current ]; then rules_file; echo; fi
+  if [ "$MAKER" = current ]; then
+    # An earlier CLI's shared file can coexist with the rule the Mac app sealed for this vault.
+    if [ "$PLATFORM" = macos ] && [ -f "$HOME_DIR/agents.toml" ]; then printf '%s\n' "$HOME_DIR/agents.toml"; fi
+    rules_file; echo
+  fi
 }
 
 snapshot() { # snapshot <file>
@@ -738,10 +746,57 @@ link_lower() {
   start_app "$APP" lower || true
   { act window drive window 120 && agree_and_unlock "$MASTER" "$conversion" \
     && { [ "$MAKER" != current ] || await_projects_moved; } && link_from_settings "$APP" \
-    && { [ "$PLATFORM" != macos ] || { act open-at-login enable_login_item && act login-item login_item lower; }; }; } || true
+    && { [ "$PLATFORM" != macos ] || prepare_lower_mac; }; } || true
   app_stop
   LIVE_TITLE="$VARIABLE"
   probe fixture
+}
+
+prepare_lower_mac() {
+  act open-at-login enable_login_item && act login-item login_item lower || return 1
+  [ "$MAKER" = current ] || return 0
+  act seal-rule seal_mac_rule && lock_mac lower && act lower-rule check_mac_rule
+}
+
+mac_agents() { "$APP/Contents/MacOS/keypaste" agents "$@" --vault "$VAULT_NATIVE"; }
+
+# Only the unlocked owner can seal the fixture CLI's rule and the types seen on first unlock.
+seal_mac_rule() {
+  local answer
+  answer="$(mac_agents set upgrade-check --run off 2>&1)" \
+    || { echo 'The installed CLI could not set the agent rule'; return 1; }
+  [[ "$answer" = *'run off; sealed by the keypaste app' ]] || { echo 'The lower app did not seal the agent rule'; return 1; }
+  echo 'The lower app sealed the explicit run-off rule for upgrade-check'
+}
+
+# An unsealed file still lists the row, but the CLI warns that the app ignores it.
+check_mac_rule() {
+  mac_agents --json 2>&1 \
+    | jq -es 'length == 1 and (.[0] | any(.[]; .kind == "agent" and .name == "upgrade-check"
+        and .run_is_its_own == true and .run == "off"))' >/dev/null 2>&1 \
+    || { echo 'The installed CLI could not verify the sealed run-off rule for upgrade-check'; return 1; }
+  echo 'The installed CLI reads the sealed run-off rule for upgrade-check'
+}
+
+lock_mac() {
+  local owner=''
+  if [ "$MAKER" = current ]; then
+    owner="$HOME_DIR/sessions/$(basename "$(rules_file)" .toml).owner"
+    if [ ! -f "$owner" ]; then record "$1-lock" refused 'The unlocked app did not hold the fixture vault'; return 1; fi
+  fi
+  act "$1-lock" drive invoke id:LockButton && act "$1-locked" await_mac_lock "$owner"
+}
+
+# AppVaultSession releases the vault claim only after pending saves, which can outlast the lock screen.
+await_mac_lock() {
+  drive find id:Unlock || return 1
+  [ -n "$1" ] || return 0
+  for _ in $(seq 1 48); do
+    [ -f "$1" ] || return 0
+    sleep 0.25
+  done
+  echo 'The app still held the vault after locking'
+  return 1
 }
 
 enable_login_item() {
@@ -831,7 +886,7 @@ unlock_upgraded() {
   if act upgraded-password-focus drive focus id:Password && act upgraded-typed drive type "$MASTER" && act upgraded-unlocked-enter drive key Return \
     && act upgraded-unlocked drive find id:LockButton; then
     { act upgraded-settings go RailSettings && act upgraded-login-item login_item upgraded; } || true
-    { act upgraded-lock drive invoke id:LockButton && act upgraded-locked drive find id:Unlock; } || true
+    if lock_mac upgraded && [ "$MAKER" = current ]; then act upgraded-rule check_mac_rule || true; fi
   fi
   app_stop
   mv "$OUT/hashes-baseline.txt" "$OUT/hashes-baseline-before-unlock.txt"
@@ -839,7 +894,7 @@ unlock_upgraded() {
   audit="$(unlock_audit "$before" "$size" "$pid")" || audit=invalid
   fact unlock_audit "$audit"
   if unlock_settings; then fact unlock_settings preserved; else fact unlock_settings invalid; fi
-  fact unlock_changed "$(diff "$OUT/hashes-baseline-before-unlock.txt" "$OUT/hashes-baseline.txt" | sed -n 's/^> [^ ]*  //p' | tr '\n' ' ')"
+  fact unlock_changed "$(diff "$OUT/hashes-baseline-before-unlock.txt" "$OUT/hashes-baseline.txt" | sed -n 's/^[<>] [^ ]*  //p' | sort -u | tr '\n' ' ')"
 }
 
 # A complete download, renamed into place as a browser does.
@@ -1328,6 +1383,24 @@ FIXTURE_CLI
   check_settings || die 'settings after unlock'
   cases=$((cases + 4))
 
+  check_mac_rules() (
+    mac_agents() {
+      case "$*" in
+        'set upgrade-check --run off') echo "upgrade-check run off; ${seal:-sealed by the keypaste app}" >&2 ;;
+        --json)
+          if [ -n "${warning:-}" ]; then echo "$warning" >&2; fi
+          echo "${rows:-[]}" ;;
+        *) return 1 ;;
+      esac
+    }
+    local rows='[{"kind":"agent","name":"upgrade-check","run":"off","run_is_its_own":true}]'
+    seal_mac_rule && check_mac_rule || return 1
+    if seal='written unsealed' seal_mac_rule || warning='not sealed' check_mac_rule || rows='[]' check_mac_rule \
+      || rows="${rows/true/false}" check_mac_rule || rows="${rows/off/on}" check_mac_rule; then return 1; fi
+  )
+  check_mac_rules >/dev/null || die 'the installed app must seal and retain the explicit agent rule'
+  cases=$((cases + 7))
+
   # A complete, passing Windows run's records; each fixture below changes one thing.
   passing() {
     local dir="$work/$1" when version
@@ -1438,8 +1511,10 @@ FIXTURE_CLI
       '{"action":"upgraded-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"upgraded-settings","status":"ok","detail":"clicked id:RailSettings"}' \
       '{"action":"upgraded-login-item","status":"ok","detail":"Open at login is enabled"}' \
+      '{"action":"upgraded-lock","status":"ok","detail":"invoked id:LockButton"}' \
       '{"action":"upgraded-locked","status":"ok","detail":"found id:Unlock"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform macos
+    set_fact "$1" fixture_maker policy-file
     set_fact "$1" login_item_lower enabled
     set_fact "$1" login_item_upgraded enabled
     set_fact "$1" terminal_expected "$mac_link"
@@ -1705,18 +1780,34 @@ VERIFY
   set_fact macos-legacy-agent baseline 'unexpected  com.keypaste.app.plist'
   passing_macos macos-unlock-wrote-the-vault
   set_fact macos-unlock-wrote-the-vault unlock_changed 'upgrade-check.kdbx app.toml audit.jsonl '
-  passing_macos macos-folders-sealed
-  local record_migration='{"action":"migration-done","status":"ok","detail":"invoked id:MigrationDone"}'
-  echo "$record_migration" >> "$work/macos-folders-sealed/driver.jsonl"
-  passing_macos macos-summary-refused
-  set_fact macos-summary-refused fixture_maker current
-  set_fact macos-summary-refused projects_after_unlock sealed
-  echo "$record_migration" >> "$work/macos-summary-refused/driver.jsonl"
+  passing_current_mac() {
+    passing_macos "$1"
+    set_fact "$1" fixture_maker current
+    set_fact "$1" projects_after_unlock sealed
+    printf '%s\n' \
+      '{"action":"migration-done","status":"ok","detail":"invoked id:MigrationDone"}' \
+      '{"action":"seal-rule","status":"ok","detail":"sealed by the lower app"}' \
+      '{"action":"lower-lock","status":"ok","detail":"invoked id:LockButton"}' \
+      '{"action":"lower-locked","status":"ok","detail":"the vault was released"}' \
+      '{"action":"lower-rule","status":"ok","detail":"run off"}' \
+      '{"action":"upgraded-rule","status":"ok","detail":"run off"}' >> "$work/$1/driver.jsonl"
+  }
+  passing_current_mac macos-folders-sealed
+  passing_current_mac macos-unsealed-rule
+  refuse_action macos-unsealed-rule seal-rule 'written unsealed'
+  passing_current_mac macos-still-saving
+  refuse_action macos-still-saving lower-locked 'the app still held the vault'
+  passing_current_mac macos-not-locked
+  drop_action macos-not-locked lower-lock
+  passing_current_mac macos-rule-lost
+  drop_action macos-rule-lost upgraded-rule
+  passing_current_mac macos-rule-changed
+  set_fact macos-rule-changed unlock_changed 'recent.toml audit.jsonl vault.toml'
+  passing_current_mac macos-rule-deleted
+  set_fact macos-rule-deleted data_after_uninstall '< hash  vault.toml'
+  passing_current_mac macos-summary-refused
   refuse_action macos-summary-refused migration-done 'no summary'
-  set_fact macos-folders-sealed fixture_maker current
-  set_fact macos-folders-sealed projects_after_unlock sealed
-  passing_macos macos-folders-left
-  set_fact macos-folders-left fixture_maker current
+  passing_current_mac macos-folders-left
   set_fact macos-folders-left projects_after_unlock 'projects.json is still there; no projects.json.1.0.0; '
   passing_linux linux-folders-unsealed
   set_fact linux-folders-unsealed fixture_maker current
@@ -1835,6 +1926,13 @@ VERIFY
   expect macos-legacy-agent fixture contradiction
   expect macos-link-unread fixture contradiction
   expect macos-folders-sealed fixture pass
+  expect macos-folders-sealed uninstall pass
+  expect macos-unsealed-rule fixture unreached
+  expect macos-still-saving fixture unreached
+  expect macos-not-locked fixture unreached
+  expect macos-rule-lost data-after-upgrade unreached
+  expect macos-rule-changed data-after-upgrade contradiction
+  expect macos-rule-deleted uninstall contradiction
   expect macos-summary-refused fixture unreached
   expect macos-folders-left fixture contradiction
   expect linux-folders-unsealed fixture contradiction
