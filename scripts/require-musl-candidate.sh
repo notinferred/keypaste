@@ -44,6 +44,13 @@ if [ "${1:-}" = --selftest ]; then
   if candidate_tag 1.1.1 <<< "$fixture" 2>/dev/null; then die "accepted another version's candidate"; fi
   run='{"workflow_runs":[{"id":42,"event":"push","head_sha":"abc","head_branch":"v1.1.0-rc.1","conclusion":"success"}]}'
   [ "$(release_run v1.1.0-rc.1 abc <<< "$run")" = 42 ] || die "lost the release run"
+  candidates="$(jq '.published += [
+    .published[0] + {version:"1.1.0-rc.10", tag:"v1.1.0-rc.10"},
+    .published[0] + {version:"1.1.0-rc.2", tag:"v1.1.0-rc.2"}
+  ]' <<< "$fixture")"
+  latest="$(candidate_tag 1.1.0 <<< "$candidates")"
+  [ "$latest" = v1.1.0-rc.10 ] || die "did not select the highest candidate number"
+  if release_run "$latest" abc <<< "$run" 2>/dev/null; then die "accepted an older candidate's release run"; fi
   if release_run v1.1.0-rc.1 def <<< "$run" 2>/dev/null; then die "accepted another commit"; fi
   if release_run v1.1.0 abc <<< "$run" 2>/dev/null; then die "accepted another tag"; fi
   if release_run v1.1.0-rc.1 abc <<< "${run/push/workflow_dispatch}" 2>/dev/null; then die "accepted a dispatch"; fi
