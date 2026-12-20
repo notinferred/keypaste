@@ -393,10 +393,15 @@ test_desktop() {
   # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux's desktop job runs.
   local elsewhere=()
   if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
+  # The shards run side by side, and each one's garbage collector would otherwise size its heap as if it had the machine to itself:
+  # on macOS's 7 GB runner the four together outgrew the memory and spent the run swapping. Each takes a share, written in hex.
+  local heap_share
+  heap_share="$(printf '0x%x' $((60 / ${#app_test_shards[@]})))"
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
-    run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
+    run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" env DOTNET_GCHeapHardLimitPercent="$heap_share" \
+      dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
