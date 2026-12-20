@@ -66,14 +66,16 @@ internal sealed record DrawnSample(
     internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(string path)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(path));
-        return
+        return Read(document.RootElement);
+    }
+
+    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(JsonElement list) =>
         [
-            .. document.RootElement.GetProperty("states").EnumerateArray().Select(state => (
+            .. list.GetProperty("states").EnumerateArray().Select(state => (
                 state.GetProperty("id").GetString()!,
                 state.GetProperty("file").GetString()!,
                 state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) is { } read ? read with { Text = TextOf(state) } : null : null)),
         ];
-    }
 
     /// <summary>The words the drawing shows, one run a line, as the list gives them under <c>text</c>; a sheet's lines the sample doesn't name are read from them.</summary>
     [JsonIgnore]

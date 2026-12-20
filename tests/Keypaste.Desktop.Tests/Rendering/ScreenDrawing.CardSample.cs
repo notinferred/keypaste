@@ -163,7 +163,7 @@ internal static partial class ScreenDrawing
             Save(desk, output, id, over: [.. cards.Select(card => (TopLevel)card.Window)]);
 
             // Where each card stands in the frame and how large it is drawn, which the gate scores beside the drawing's boxes.
-            if (CutOff is null)
+            if (CutOff is null && output != NoExport)
             {
                 File.WriteAllText(Path.Combine(output, id + ".boxes"), System.Text.Json.JsonSerializer.Serialize(cards.Select(card => CardBox(desk, card.Window, scaling))));
             }

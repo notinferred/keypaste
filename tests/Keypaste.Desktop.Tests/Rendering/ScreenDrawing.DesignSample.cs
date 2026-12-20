@@ -115,12 +115,19 @@ internal static partial class ScreenDrawing
     /// <param name="width">The window's width; the drawings' own unless a check draws them narrower.</param>
     /// <param name="scaling">The window's render scaling, 2 for a check at twice the pixels.</param>
     /// <param name="check">What a check does with each state's window once it is drawn, or null.</param>
-    /// <param name="only">The one state to draw, by its ID, or null for every state the list holds.</param>
-    internal static IReadOnlyDictionary<string, string> DrawSeededStates(string list, string output, int width = _width, double scaling = 1, Action<Window, string>? check = null, string? only = null)
+    internal static IReadOnlyDictionary<string, string> DrawSeededStates(string list, string output, int width = _width, double scaling = 1, Action<Window, string>? check = null) =>
+        DrawSamples(DrawnSample.Read(list), output, width, scaling, check);
+
+    internal static IReadOnlyDictionary<string, string> DrawSamples(
+        IEnumerable<(string Id, string File, DrawnSample? Sample)> states,
+        string output,
+        int width,
+        double scaling,
+        Action<Window, string>? check)
     {
         Dictionary<string, string> missing = new(StringComparer.Ordinal);
 
-        foreach (var (id, file, sample) in DrawnSample.Read(list).Where(state => only is null || state.Id == only))
+        foreach (var (id, file, sample) in states)
         {
             if (Unseeded(id, file, sample) is { } reason)
             {

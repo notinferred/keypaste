@@ -79,6 +79,9 @@ internal static partial class ScreenDrawing
     /// <summary>The agents screen, drawn apart from <see cref="ScreenNames"/> since it is asynchronous and sets up its own vault.</summary>
     internal const string Agents = "agents";
 
+    // A keyboard check needs the original render and every assertion, with no files for an export.
+    internal const string NoExport = "";
+
     /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what each cuts off instead of writing it.</summary>
     internal static List<string>? CutOff { get; set; }
 
@@ -3525,7 +3528,7 @@ internal static partial class ScreenDrawing
         using var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
 
-        if (!walkingForReach)
+        if (!walkingForReach && output != NoExport)
         {
             if (over is { Count: > 0 })
             {
