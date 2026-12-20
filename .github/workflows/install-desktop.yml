@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The candidate tag, such as v0.5.0-rc.1. Its CLI/MCP must be in release-targets.json published[]. Empty for a rehearsal.'
+        description: 'The candidate tag, such as v1.0.2. Both app and CLI/MCP must be in release-targets.json published[]. Empty for a rehearsal.'
         required: false
         type: string
       ci_run_id:
@@ -84,15 +84,18 @@ permissions:
   attestations: read
 
 jobs:
-  # First and on Linux, so a wrong tag, version or ci run fails before any macOS or Windows runner installs. ci's own
-  # call names its own run as a rehearsal, which leaves nothing to check.
+  # Only ci.yml's two self-calls already know their runners and the run that built the packages.
   inputs:
     name: dispatch inputs
-    if: ${{ !inputs.rehearsal || inputs.ci_run_id != github.run_id }}
+    if: >-
+      ${{ !inputs.rehearsal || inputs.ci_run_id != github.run_id || inputs.tag || inputs.back_to ||
+          (inputs.runner != 'ubuntu-24.04' && inputs.runner != 'windows-and-linux') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.check.outputs.version }}
+      desktop: ${{ steps.check.outputs.desktop }}
+      linux: ${{ steps.check.outputs.linux }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -107,7 +110,9 @@ jobs:
           DEV: ${{ inputs.dev }}
           TAG: ${{ inputs.tag }}
           RUN_ID: ${{ inputs.ci_run_id }}
-        run: scripts/check-desktop-dispatch.sh install "$REHEARSAL" "$DEV" "$TAG" "$RUN_ID" >> "$GITHUB_OUTPUT"
+          REQUESTED: ${{ inputs.runner }}
+          BACK_TO: ${{ inputs.back_to || false }}
+        run: scripts/check-desktop-dispatch.sh install "$REHEARSAL" "$DEV" "$TAG" "$RUN_ID" "$REQUESTED" "$BACK_TO" >> "$GITHUB_OUTPUT"
 
   install:
     name: install-desktop (${{ matrix.rid }})
@@ -115,18 +120,14 @@ jobs:
     if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') }}
     strategy:
       fail-fast: false
-      # Every runner, the one a caller names, or windows-and-linux, which a tag-tier ci run names for the design captures.
+      # ci checks Linux x64 and adds Windows x64 for design captures on a tag-tier run.
       matrix:
         include: >-
           ${{ fromJSON(
-          inputs.runner == 'windows-2025' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"}]'
-          || inputs.runner == 'windows-11-arm' && '[{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
-          || inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
-          || inputs.runner == 'ubuntu-24.04-arm' && '[{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"}]'
-          || inputs.runner == 'macos-15' && '[{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
-          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
-          || inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
-          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
+          needs.inputs.result == 'skipped' &&
+          (inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
+          || '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]')
+          || needs.inputs.outputs.desktop
           ) }}
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.
@@ -373,17 +374,11 @@ jobs:
   linux-packages:
     name: install-desktop (deb and rpm, ${{ matrix.rid }})
     needs: inputs
-    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04' || inputs.runner == 'ubuntu-24.04-arm' || inputs.runner == 'windows-and-linux') }}
+    if: ${{ !cancelled() && (needs.inputs.result == 'skipped' || (needs.inputs.result == 'success' && needs.inputs.outputs.linux != '[]')) }}
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(
-          inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64"}]'
-          || inputs.runner == 'ubuntu-24.04-arm' && '[{"os":"ubuntu-24.04-arm","rid":"linux-arm64"}]'
-          || inputs.runner == 'windows-and-linux' && '[{"os":"ubuntu-24.04","rid":"linux-x64"}]'
-          || '[{"os":"ubuntu-24.04","rid":"linux-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64"}]'
-          ) }}
+        include: ${{ fromJSON(needs.inputs.result == 'skipped' && '[{"os":"ubuntu-24.04","rid":"linux-x64"}]' || needs.inputs.outputs.linux) }}
     runs-on: ${{ matrix.os }}
     # Unmeasured: above three image pulls, installs with their dependencies and removals, until green runs give a time.
     timeout-minutes: 20

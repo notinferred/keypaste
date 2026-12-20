@@ -67,17 +67,28 @@ def one(element, tag):
     return matches[0]
 
 
-def rpm_records(root):
-    rpm = root / "rpm"
-    repomd = ET.parse(rpm / "repodata/repomd.xml").getroot()
-    require(repomd.tag == REPO + "repomd", "invalid repomd.xml")
+def read_repomd(root):
+    index = ET.parse(root / "rpm/repodata/repomd.xml").getroot()
+    require(index.tag == REPO + "repomd", "invalid repomd.xml")
+    return index
+
+
+def revision(root):
+    node = one(read_repomd(root), REPO + "revision")
+    require(len(node) == 0 and re.fullmatch("[0-9]+", node.text or ""),
+            "expected a numeric dnf revision in repomd.xml")
+    return int(node.text)
+
+
+def read_primary(root):
+    repomd = read_repomd(root)
     primary = one(repomd, REPO + "data[@type='primary']")
     location = one(primary, REPO + "location")
     path = location.get("href", "")
     require(re.fullmatch(r"repodata/(?:[\w.-]+-)?primary\.xml\.gz", path)
             and all(BASE not in node.attrib for node in (repomd, primary, location)),
             "invalid primary location in repomd.xml")
-    compressed = (rpm / path).read_bytes()
+    compressed = (root / "rpm" / path).read_bytes()
     checksum = one(primary, REPO + "checksum")
     require(checksum.get("type") == "sha256" and checksum.text == hashlib.sha256(compressed).hexdigest(),
             f"repomd.xml does not hash {path} by SHA-256")
@@ -87,6 +98,11 @@ def rpm_records(root):
         require(checksum.get("type") == "sha256" and checksum.text == hashlib.sha256(data).hexdigest(),
                 f"repomd.xml does not hash the contents of {path}")
 
+    return f"rpm/{path}", data
+
+
+def rpm_records(root):
+    _, data = read_primary(root)
     metadata = ET.fromstring(data)
     require(metadata.tag == COMMON + "metadata" and len(metadata) > 0
             and metadata.get("packages") == str(len(metadata)), "wrong package count in primary.xml")
@@ -118,9 +134,16 @@ def expected(version, packages):
 
 if __name__ == "__main__":
     try:
+        if sys.argv[1] == "--primary":
+            path, _ = read_primary(Path(sys.argv[2]))
+            print(path)
+            sys.exit(0)
         if sys.argv[1] == "--rebuilt":
-            wanted = records(Path(sys.argv[2]))
-            actual = records(Path(sys.argv[3]))
+            published, rebuilt = Path(sys.argv[2]), Path(sys.argv[3])
+            require(revision(rebuilt) > revision(published),
+                    "the rebuilt dnf revision is not later than the published one")
+            wanted = records(published)
+            actual = records(rebuilt)
         else:
             wanted = Counter(expected(sys.argv[2], sys.argv[3:]))
             actual = records(Path(sys.argv[1]))

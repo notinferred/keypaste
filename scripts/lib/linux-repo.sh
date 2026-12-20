@@ -163,22 +163,31 @@ linux_repo_require_back_to() { # linux_repo_require_back_to <origin> <definition
   echo "the live repository carries $live, withdrawn; moving it back to $3" >&2
 }
 
-# Metadata rebuilt for a move back names exactly what <published> named, and is dated later, so its new signatures
-# are never the old ones replayed: the same Packages, the same packages in primary.xml, a later Release date.
+# A move back must keep the same packages and advance both the apt date and dnf revision to rule out a replay.
 linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
   local index was now
   [ "$(linux_repo_indexes "$1")" = "$(linux_repo_indexes "$2")" ] || die "the rebuilt metadata holds other architectures' indexes than the published one"
   for index in $(linux_repo_indexes "$1") keypaste.sources keypaste.repo; do
     cmp -s "$1/$index" "$2/$index" || die "the rebuilt $index is not the published one"
   done
-  linux_repo_metadata --rebuilt "$1" "$2"
   was="$(linux_repo_release_date "$1")" now="$(linux_repo_release_date "$2")"
   if [ -z "$was" ] || [ -z "$now" ] || [ "$now" -le "$was" ]; then die "the rebuilt Release is not dated later than the published one"; fi
+  linux_repo_metadata --rebuilt "$1" "$2"
+}
+
+linux_repo_check_served_primary() { # linux_repo_check_served_primary <origin> <work>
+  local key
+  key="$(linux_repo_metadata --primary "$2")" || die "could not verify the dnf primary index"
+  curl -fsS -H 'Cache-Control: no-cache' -o "$2/served-primary" "$1/$key" || die "$1/$key is not served"
+  cmp -s "$2/served-primary" "$2/$key" || die "$1/$key is not the verified dnf primary index"
 }
 
 linux_repo_release_date() { # a Release's Date, in seconds since 1970
   local date
   date="$(sed -n 's/^Date: //p' "$1/dists/stable/Release" | head -n 1)"
   [ -n "$date" ] || return 0
-  date -u -d "$date" +%s 2>/dev/null || date -u -j -f '%a, %d %b %Y %H:%M:%S %Z' "$date" +%s
+  # BSD date uses distinct formats for apt's numeric +0000 and named UTC zones.
+  LC_ALL=C date -u -d "$date" +%s 2>/dev/null \
+    || LC_ALL=C date -u -j -f '%a, %d %b %Y %H:%M:%S %z' "$date" +%s 2>/dev/null \
+    || LC_ALL=C date -u -j -f '%a, %d %b %Y %H:%M:%S %Z' "$date" +%s
 }

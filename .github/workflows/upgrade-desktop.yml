@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.check.outputs.version }}
+      desktop: ${{ steps.check.outputs.desktop }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,19 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            rid: win-x64
-          - os: ubuntu-24.04
-            rid: linux-x64
-          - os: ubuntu-24.04-arm
-            rid: linux-arm64
-          - os: macos-15
-            rid: osx-arm64
-          - os: macos-15-intel
-            rid: osx-x64
-          - os: windows-11-arm
-            rid: win-arm64
+        include: ${{ fromJSON(needs.inputs.outputs.desktop) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -153,25 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            rid: win-x64
-            cli: zip
-          - os: ubuntu-24.04
-            rid: linux-x64
-            cli: tar.gz
-          - os: ubuntu-24.04-arm
-            rid: linux-arm64
-            cli: tar.gz
-          - os: macos-15
-            rid: osx-arm64
-            cli: tar.gz
-          - os: macos-15-intel
-            rid: osx-x64
-            cli: tar.gz
-          - os: windows-11-arm
-            rid: win-arm64
-            cli: zip
+        include: ${{ fromJSON(needs.inputs.outputs.desktop) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:

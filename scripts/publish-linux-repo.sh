@@ -99,12 +99,16 @@ selftest() {
   printf '<more/>\n' >> "$tmp/changed-rpm/rpm/repodata/repomd.xml"
   expect refused 'a repomd.xml changed after signing' linux_repo_verify_signatures "$tmp/public.asc" "$tmp/changed-rpm"
 
-  # The origin, as a curl that answers with FAKE_STATUS and a Packages naming FAKE_LIVE.
+  # The fake origin serves a live apt version or a file at the expected dnf URL.
   mkdir -p "$tmp/bin"
   cat > "$tmp/bin/curl" <<'CURL'
 #!/usr/bin/env bash
-out=''
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+out='' url=''
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; https://*) url="$1"; shift ;; *) shift ;; esac; done
+if [ -n "${FAKE_PRIMARY:-}" ]; then
+  [ "$url" = "$FAKE_PRIMARY_URL" ] && [ -f "$FAKE_PRIMARY" ] || exit 22
+  exec cp "$FAKE_PRIMARY" "$out"
+fi
 [ "$FAKE_STATUS" != fail ] || exit 6
 [ -z "$out" ] || printf 'Package: keypaste\nFilename: v%s/keypaste_%s_amd64.deb\n' "$FAKE_LIVE" "$FAKE_LIVE" > "$out"
 printf '%s' "$FAKE_STATUS"
@@ -150,6 +154,11 @@ CURL
   expect accepted 'rebuilt x64 metadata dated later' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
   expect refused 'rebuilt metadata dated no later, the old one replayed' linux_repo_check_rebuilt "$tmp/published" "$tmp/published"
   expect accepted 'both CPUs in a different order' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later-both"
+  expect refused 'a newer dnf revision with the old apt date' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/same-date"
+  expect refused 'a nonnumeric published revision' linux_repo_check_rebuilt "$tmp/bad-original" "$tmp/later-both"
+  for fixture in same-revision older-revision bad-revision missing-revision two-revisions; do
+    expect refused "newer apt metadata with $fixture" linux_repo_check_rebuilt "$tmp/published-both" "$tmp/$fixture"
+  done
   expect refused 'rebuilt metadata dropping the arm64 index' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later"
   expect refused 'rebuilt metadata adding an arm64 index' linux_repo_check_rebuilt "$tmp/published" "$tmp/later-both"
   for fixture in other-deb swap-arches swap-locations swap-digests missing extra duplicate wrong-base wrong-hash decoy two-primary; do
@@ -157,6 +166,15 @@ CURL
   done
   printf 'repo_gpgcheck=0\n' > "$tmp/later/keypaste.repo"
   expect refused 'rebuilt metadata with another keypaste.repo' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
+
+  local primary=rpm/repodata/b-primary.xml.gz
+  # shellcheck disable=SC2329 # expect runs it.
+  readback() { PATH="$tmp/bin:$PATH" FAKE_PRIMARY_URL="$ORIGIN/$primary" FAKE_PRIMARY="$2" linux_repo_check_served_primary "$ORIGIN" "$1"; }
+  expect accepted 'the x64 primary index' readback "$tmp/published" "$tmp/published/$primary"
+  expect accepted 'the referenced two-CPU index despite a decoy' readback "$tmp/later-both" "$tmp/later-both/$primary"
+  expect refused 'a missing primary index' readback "$tmp/later-both" "$tmp/absent"
+  gzip -dc "$tmp/later-both/$primary" | gzip -1 -n > "$tmp/recompressed.gz"
+  expect refused 'the same primary XML served with different bytes' readback "$tmp/later-both" "$tmp/recompressed.gz"
 
   [ "$failed" -eq 0 ] || die "publish-linux-repo.sh's refusals do not hold"
   echo "publish-linux-repo.sh refuses what it should"
@@ -256,6 +274,7 @@ for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease 
   [ "$key" != keypaste.gpg ] || local_copy="$work/keyring.gpg"
   [ "$(sha256_of "$work/served")" = "$(sha256_of "$local_copy")" ] || die "$ORIGIN/$key is not what was verified here"
 done
+linux_repo_check_served_primary "$ORIGIN" "$work"
 curl -fsS -H 'Cache-Control: no-cache' -o "$work/served" "$ORIGIN/keypaste.asc" || die "$ORIGIN/keypaste.asc is not served"
 [ "$(sha256_of "$work/served")" = "$(sha256_of "$PUBLIC_KEY")" ] || die "$ORIGIN/keypaste.asc is not packaging/linux/keypaste.asc"
 echo "keypaste $version is the live apt and dnf repository at $ORIGIN, signed by $fingerprint"

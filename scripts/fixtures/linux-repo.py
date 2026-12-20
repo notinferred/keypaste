@@ -9,12 +9,12 @@ import sys
 
 root = Path(sys.argv[1])
 sources = Path(__file__).resolve().parents[2] / "packaging/linux"
-published = "Tue, 01 Dec 2026 10:00:00 UTC"
+published = "Tue, 01 Dec 2026 10:00:00 +0000"
 later = "Wed, 09 Dec 2026 10:00:00 UTC"
 targets = [("linux-x64", "amd64", "x86_64"), ("linux-arm64", "arm64", "aarch64")]
 
 
-def fixture(case, date=later, cpus=targets):
+def fixture(case, date=later, cpus=targets, revision="10"):
     folder = root / case
     stable = folder / "dists/stable"
     repodata = folder / "rpm/repodata"
@@ -74,12 +74,22 @@ def fixture(case, date=later, cpus=targets):
                '<location href="repodata/b-primary.xml.gz"/></data>')
     if case == "two-primary":
         primary += primary
-    (repodata / "repomd.xml").write_text(f'<repomd xmlns="http://linux.duke.edu/metadata/repo">{primary}</repomd>\n')
+    number = f"<revision>{revision}</revision>" if revision is not None else ""
+    if case == "two-revisions":
+        number += number
+    (repodata / "repomd.xml").write_text(f'<repomd xmlns="http://linux.duke.edu/metadata/repo">{number}{primary}</repomd>\n')
 
 
-fixture("published", published, targets[:1])
+fixture("published", published, targets[:1], "9")
 fixture("later", later, targets[:1])
-fixture("published-both", published)
+fixture("published-both", published, revision="9")
+fixture("same-date", published)
+fixture("same-revision", revision="9")
+fixture("older-revision", revision="8")
+fixture("bad-revision", revision="10x")
+fixture("bad-original", published, revision="none")
+fixture("missing-revision", revision=None)
+fixture("two-revisions")
 for change in ("later-both", "other-deb", "wrong-apt-arch", "swap-arches", "swap-locations", "swap-digests",
                "missing", "extra", "duplicate", "wrong-base", "wrong-hash", "decoy", "two-primary"):
     fixture(change)
