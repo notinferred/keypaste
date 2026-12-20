@@ -27,7 +27,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
 [Trait("Needs", "LinuxOnly")]
-public sealed class StateChecks
+public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<StateChecks.Inputs>
 {
     // More stops than any drawn state has controls, so a walk that never comes back says so rather than running on.
     private const int _mostStops = 80;
@@ -45,20 +45,18 @@ public sealed class StateChecks
     /// <summary>Each state the list holds and each group drawn by hand, with each pass, so each case holds the UI thread for one drawing's checks.</summary>
     public static TheoryData<string, string> StatesAndPasses()
     {
-        var states = DrawnSample.Read(List()).Select(state => state.Id).Concat(DrawnStates.Groups.Select(group => group.Name));
+        var states = DrawnStates.Listed(List()).Concat(DrawnStates.Groups.Select(group => group.Name));
         return [.. from state in states from pass in _passes select (state, pass.Name)];
     }
 
     [Fact]
-    public void The_finished_list_names_only_states_it_or_a_group_drawn_by_hand_holds() => Finished(List());
+    public void The_finished_list_names_only_states_it_or_a_group_drawn_by_hand_holds() => inputs.Finished();
 
     [Theory]
     [MemberData(nameof(StatesAndPasses))]
     public Task Each_drawn_state_holds_at_every_size_and_from_the_keyboard(string state, string pass) => HeadlessSession.On(() =>
     {
-        var list = List();
         var root = Environment.GetEnvironmentVariable("KEYPASTE_STATES_OUT");
-        var scratch = Directory.CreateTempSubdirectory("keypaste-state-checks-").FullName;
         var (name, width, scaling, zoom, rightToLeft) = _passes.Single(each => each.Name == pass);
         var group = DrawnStates.Groups.SingleOrDefault(each => each.Name == state);
         StringBuilder report = new($"# {state}: {pass}\n\n");
@@ -73,11 +71,11 @@ public sealed class StateChecks
         {
             if (group.Draw is { } draw)
             {
-                draw(scratch, width, scaling, check);
+                draw(ScreenDrawing.NoExport, width, scaling, check);
             }
             else
             {
-                (drawnSize ? findings : unshown).AddRange(ScreenDrawing.DrawSeededStates(list, scratch, width, scaling, check, only: state)
+                (drawnSize ? findings : unshown).AddRange(ScreenDrawing.DrawSamples(inputs.Named(state), ScreenDrawing.NoExport, width, scaling, check)
                     .Select(missing => $"{name}: {missing.Key}: not drawn: {missing.Value}"));
             }
         }
@@ -112,7 +110,6 @@ public sealed class StateChecks
         finally
         {
             InterfaceZoom.Set(100);
-            Directory.Delete(scratch, recursive: true);
         }
 
         if (root is { Length: > 0 })
@@ -120,7 +117,7 @@ public sealed class StateChecks
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "checks")).FullName, $"{state} {pass}.md"), report.ToString());
         }
 
-        var finished = Finished(list);
+        var finished = inputs.Finished();
         var failing = findings.Where(line => finished.Any(id => line.Contains($" {id}: ", StringComparison.Ordinal) || line.StartsWith(id + ": ", StringComparison.Ordinal) || line.Contains($": {id}: ", StringComparison.Ordinal))).ToList();
 
         foreach (var line in findings.Except(failing).Concat(unshown).Distinct())
@@ -134,14 +131,35 @@ public sealed class StateChecks
     // The list of drawn states: the one KEYPASTE_STATES names, or the committed copy beside this file.
     private static string List() => Environment.GetEnvironmentVariable("KEYPASTE_STATES") is { Length: > 0 } named ? named : Committed();
 
-    // The states the list names as finished, by their IDs, each of which it or a group drawn by hand holds.
-    private static List<string> Finished(string list)
+    /// <summary>One snapshot of the samples and the finished IDs for all passes in this test class.</summary>
+    public sealed class Inputs
     {
-        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(list));
-        var named = document.RootElement.TryGetProperty("finished", out var finished) ? finished.EnumerateArray().Select(state => state.GetString()!).ToList() : [];
-        var listed = DrawnSample.Read(list).Select(state => state.Id).Concat(DrawnStates.Ids).ToHashSet(StringComparer.Ordinal);
-        Assert.True(named.All(listed.Contains), "finished names states the list doesn't hold: " + string.Join(", ", named.Where(id => !listed.Contains(id))));
-        return named;
+        private readonly ILookup<string, (string Id, string File, DrawnSample? Sample)> _byId;
+        private readonly List<string> _finished;
+        private readonly List<string> _missing;
+
+        public Inputs()
+            : this(List())
+        {
+        }
+
+        internal Inputs(string path)
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            var list = document.RootElement;
+            _byId = DrawnSample.Read(list).ToLookup(state => state.Id, StringComparer.Ordinal);
+            _finished = list.TryGetProperty("finished", out var finished) ? [.. finished.EnumerateArray().Select(state => state.GetString()!)] : [];
+            var grouped = DrawnStates.Ids.ToHashSet(StringComparer.Ordinal);
+            _missing = [.. _finished.Where(id => !_byId.Contains(id) && !grouped.Contains(id))];
+        }
+
+        internal IEnumerable<(string Id, string File, DrawnSample? Sample)> Named(string id) => _byId[id];
+
+        internal IReadOnlyList<string> Finished()
+        {
+            Assert.True(_missing.Count == 0, "finished names states the list doesn't hold: " + string.Join(", ", _missing));
+            return _finished;
+        }
     }
 
     private static string Committed()
@@ -167,12 +185,13 @@ public sealed class StateChecks
     private static List<string> Walk(Window window)
     {
         List<string> findings = [];
-        List<Control> stops = [];
+        HashSet<Control> stops = [];
         List<string> spoken = [];
         window.Focus();
         WindowInput.Drain();
         using var start = window.CaptureRenderedFrame()!;
-        var before = Pixels(start);
+        var before = Pixels(start, null);
+        byte[]? spare = null;
 
         for (var stop = 0; stop < _mostStops; stop++)
         {
@@ -188,14 +207,13 @@ public sealed class StateChecks
                 break;
             }
 
-            if (stops.Contains(focused))
+            if (!stops.Add(focused))
             {
                 break;
             }
 
-            stops.Add(focused);
             using var frame = window.CaptureRenderedFrame()!;
-            var after = Pixels(frame);
+            var after = Pixels(frame, spare);
             var box = focused.TranslatePoint(default, window) is { } at ? new Rect(at, focused.Bounds.Size).Inflate(4) : default;
             var said = Spoken(focused);
             spoken.Add(said);
@@ -215,6 +233,7 @@ public sealed class StateChecks
                 findings.Add($"stop {stops.Count} ({Describe(focused)}, \"{said}\") draws no focus");
             }
 
+            spare = before;
             before = after;
         }
 
@@ -233,10 +252,11 @@ public sealed class StateChecks
 
     private static string Describe(Control control) => control.Name is { Length: > 0 } name ? $"{control.GetType().Name} {name}" : control.GetType().Name;
 
-    private static byte[] Pixels(Avalonia.Media.Imaging.WriteableBitmap frame)
+    private static byte[] Pixels(Avalonia.Media.Imaging.WriteableBitmap frame, byte[]? spare)
     {
         using var buffer = frame.Lock();
-        var bytes = new byte[buffer.RowBytes * buffer.Size.Height];
+        var length = buffer.RowBytes * buffer.Size.Height;
+        var bytes = spare?.Length == length ? spare : new byte[length];
         System.Runtime.InteropServices.Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
         return bytes;
     }
