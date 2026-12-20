@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -21,6 +24,8 @@ internal static class ComponentSheet
     private const double _inset = 8;
 
     private const string _focused = "sheet-focused";
+
+    private const string _pointed = "sheet-pointed";
 
     /// <summary>Each part: its ID, its cell's size and how the theme builds it.</summary>
     internal static IReadOnlyList<(string Id, int Width, int Height, Func<Control> Build)> Parts { get; } =
@@ -43,15 +48,20 @@ internal static class ComponentSheet
         ("text-title-sans", 360, 44, () => Text("Claude Code", "title")),
         ("text-sheet-title", 360, 38, () => Text("Share a copy", "dialog-title")),
 
+        ("field-row", 660, 54, () => FieldRows(Row("Username", Plain("news@acme.dev")))),
+        ("field-row-hover", 660, 54, () => FieldRows(Pointed(Row("Password", Masked())))),
+        ("field-row-editing", 660, 54, () => FieldRows(Row("Username", Editor("news@acme.dev", problem: null), editing: true))),
+        ("field-row-error", 660, 76, () => FieldRows(Row("Username", Editor("news@acme.dev", problem: "The vault could not be saved."), editing: true))),
+
         ("field-rest", 420, 50, () => Field("news@acme.dev")),
         ("field-placeholder", 420, 50, () => Field(string.Empty, "Username or email")),
         ("field-editing", 420, 50, () => Focused(Field("news@acme.dev"))),
 
-        ("list-row", 320, 46, () => Row("line-rows", "Postgres - Default")),
-        ("list-row-selected", 320, 46, () => Row("line-rows", "Postgres - Default", selected: true)),
-        ("list-row-hover", 320, 46, () => Row("line-rows", "Postgres - Default", hovered: true)),
-        ("nav-row", 244, 44, () => Row("nav", "All items", count: "341")),
-        ("nav-row-selected", 244, 44, () => Row("nav", "All items", count: "341", selected: true)),
+        ("list-row", 320, 46, () => ItemRow("Postgres - Default")),
+        ("list-row-selected", 320, 46, () => ItemRow("Postgres - Default", selected: true)),
+        ("list-row-hover", 320, 46, () => ItemRow("Postgres - Default", hovered: true)),
+        ("nav-row", 244, 44, () => NavRow("All items", count: "341")),
+        ("nav-row-selected", 244, 44, () => NavRow("All items", count: "341", selected: true)),
         ("section-header", 244, 40, () => Text("Folders", "row-section")),
 
         ("switch-off", 60, 32, () => new ToggleSwitch { IsChecked = false, OnContent = null, OffContent = null }),
@@ -68,12 +78,15 @@ internal static class ComponentSheet
         ("tag-agent", 120, 36, () => Chip("Agent", "agent")),
         ("keycap", 80, 34, () => new KeyHint { Content = new TextBlock { Text = "⌘K" } }),
         ("agent-mark", 40, 32, () => Surface("agent-mark", null, new Thickness(4))),
-        ("icon-tile", 60, 52, () => Surface("tile", null)),
+        ("icon-tile", 60, 52, () => Surface("item-tile", null)),
         ("icon-tile-agent", 60, 52, () => Surface("place-tile agent", null)),
+        ("icon-tile-quiet", 60, 52, () => Surface("place-tile plain", null)),
+        ("icon-tile-warn", 60, 52, () => Surface("place-tile warn", null)),
 
         ("note-warn", 420, 56, () => Surface("statement warn", Text("The vault was changed on another computer."), stretch: true)),
         ("note-info", 420, 56, () => Surface("statement", Text("The vault was changed on another computer."), stretch: true)),
         ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "ghost") } } }),
+        ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
     ];
 
@@ -95,6 +108,10 @@ internal static class ComponentSheet
         ["text-title-mono"] = ["DX-022", "DX-026"],
         ["text-title-sans"] = ["DX-026"],
         ["text-sheet-title"] = ["DX-029"],
+        ["field-row"] = ["DX-018", "DX-033"],
+        ["field-row-hover"] = ["DX-019", "DX-021", "DX-047"],
+        ["field-row-editing"] = ["DX-033"],
+        ["field-row-error"] = ["DX-033", "DX-054"],
         ["field-rest"] = ["DX-036"],
         ["field-placeholder"] = ["DX-036"],
         ["field-editing"] = ["DX-036", "DX-056"],
@@ -116,8 +133,10 @@ internal static class ComponentSheet
         ["agent-mark"] = ["DX-014"],
         ["icon-tile"] = ["DX-026"],
         ["icon-tile-agent"] = ["DX-014"],
+        ["icon-tile-warn"] = ["DX-049"],
         ["note-warn"] = ["DX-049"],
         ["toast"] = ["DX-032"],
+        ["menu"] = ["DX-030"],
         ["sheet"] = ["DX-029", "DX-042"],
     };
 
@@ -132,15 +151,13 @@ internal static class ComponentSheet
         ["tag"] = "a neutral tag has no taxonomy value; the toned ones take their tone's",
         ["keycap"] = "a key hint has no taxonomy value",
         ["note-info"] = "an informing note has no tone value; Warning, Success and Danger have",
+        ["icon-tile-quiet"] = "a quiet tile has no taxonomy value; the toned ones take their tone's",
     };
 
     /// <summary>Each drawn part the theme holds no single style for, and what the app draws instead.</summary>
     internal static IReadOnlyDictionary<string, string> Missing { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["field-error"] = "an in-place field's error is FieldCell.in-place.error inside a field row; no text field draws an error underline alone",
-        ["icon-tile-quiet"] = "no tile in the control fill",
-        ["icon-tile-warn"] = "no tile in the warning colours",
-        ["menu"] = "menus are Avalonia's MenuFlyout, styled in Fluent.axaml, with no row drawable alone",
     };
 
     /// <summary>Draws each part into <paramref name="output"/> as <c>&lt;id&gt;.png</c>, at 1x on the window colour.</summary>
@@ -158,9 +175,15 @@ internal static class ComponentSheet
                 Content = new Border { Padding = new Thickness(_inset), Child = part },
             };
             window.Show();
-            if (part.Classes.Contains(_focused))
+            WindowInput.Drain();
+            if (Marked(part, _focused) is { } focused)
             {
-                part.Focus(NavigationMethod.Tab);
+                focused.Focus(NavigationMethod.Tab);
+            }
+
+            if (Marked(part, _pointed) is { } pointed)
+            {
+                WindowInput.Hover(window, pointed);
             }
 
             WindowInput.Drain();
@@ -193,25 +216,122 @@ internal static class ComponentSheet
     private static TextBox Field(string text, string? placeholder = null) =>
         new() { Text = text, PlaceholderText = placeholder, HorizontalAlignment = HorizontalAlignment.Stretch };
 
-    private static ListBox Row(string list, string text, string? count = null, bool selected = false, bool hovered = false)
+    // The sidebar's place row, its count at the end, in the sidebar's list.
+    private static ListBox NavRow(string text, string count, bool selected = false)
     {
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = text } } };
-        if (count is not null)
-        {
-            var counted = Text(count, list == "nav" ? "place-count" : "count");
-            Grid.SetColumn(counted, 1);
-            content.Children.Add(counted);
-        }
+        var counted = Text(count, "place-count");
+        Grid.SetColumn(counted, 1);
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = text }, counted } };
+        return List("nav", content, selected, hovered: false);
+    }
 
+    // Items' list row as its list draws an entry: the kind's icon, then the name (ItemListView's EntryRow template).
+    private static ListBox ItemRow(string text, bool selected = false, bool hovered = false)
+    {
+        var title = Text(text, "row-title");
+        Grid.SetColumn(title, 1);
+        var content = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto"),
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Children = { new Panel { Children = { new KpIcon { Icon = "database", Classes = { "row-kind" } } } }, title },
+        };
+        content.Classes.Add("item-row");
+        return List("items", content, selected, hovered);
+    }
+
+    private static ListBox List(string list, Control content, bool selected, bool hovered)
+    {
         var item = new ListBoxItem { Content = content, IsSelected = selected };
         if (hovered)
         {
-            Pseudo(item, ":pointerover");
+            Pointed(item);
         }
 
         var box = new ListBox { Items = { item }, HorizontalAlignment = HorizontalAlignment.Stretch };
         box.Classes.Add(list);
         return box;
+    }
+
+    // An item's field rows where the item pane holds them: in its rows' scroller, which sets their name column, inside the fields' frame.
+    private static ScrollViewer FieldRows(params FieldRow[] rows)
+    {
+        var grouped = new GroupedRows();
+        grouped.Children.AddRange(rows);
+        var fields = new Border { Child = grouped };
+        fields.Classes.Add("fields");
+        var scroller = new ScrollViewer { Content = fields, Tag = "stretch", VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        scroller.Classes.Add("item-rows");
+
+        // The item pane's own patterns, which EntriesView includes rather than the app, draw a row's editor bare.
+        scroller.Styles.Add(new StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Theme/Patterns/ItemSheet.axaml") });
+        return scroller;
+    }
+
+    // A field's row as the item pane builds a username's or a password's: its label, then its value's cell.
+    private static FieldRow Row(string label, Control value, bool editing = false)
+    {
+        var row = new FieldRow { Label = label, Content = value };
+        row.Classes.Add("item-field");
+        row.Classes.Set("editing", editing);
+        return row;
+    }
+
+    // A plain value at rest, selectable, with its hover button Copy.
+    private static CopyableValue Plain(string value) => new()
+    {
+        Words = true,
+        Subject = "Username",
+        Content = new SelectableValueText { Text = value, Classes = { "value" }, VerticalAlignment = VerticalAlignment.Center },
+    };
+
+    // A stored secret at rest: its fixed 12 dots, with its hover buttons Reveal and Copy.
+    private static CopyableValue Masked() => new()
+    {
+        Words = true,
+        Masked = true,
+        Subject = "Password",
+        Content = new RevealedValue { MaskedLength = 12 },
+    };
+
+    // A value being edited in place, holding the keyboard, and the line that says why it couldn't be kept when it couldn't.
+    private static StackPanel Editor(string value, string? problem)
+    {
+        // The editor takes the keyboard as a click on the row gives it, the caret at the value's end.
+        var editor = new FieldCell { HasError = problem is not null, Content = new UsernameBox { Text = value, Classes = { "bare" } } };
+        editor.Classes.Add("in-place");
+        EditInPlace.SetIsEditor(editor, true);
+        var cell = new StackPanel { Children = { editor } };
+        if (problem is not null)
+        {
+            cell.Children.Add(Text(problem, "field-problem", "under"));
+        }
+
+        return cell;
+    }
+
+    // A menu as a button opens it: its rows, a separator where a row has no words, and each row's class, such as danger, or the pointer on it.
+    private static MenuFlyoutPresenter Menu(params (string? Header, string? Look)[] rows)
+    {
+        var menu = new MenuFlyoutPresenter();
+        foreach (var (header, look) in rows)
+        {
+            if (header is null)
+            {
+                menu.Items.Add(new Separator());
+                continue;
+            }
+
+            var item = new MenuItem { Header = header };
+            if (look is not null)
+            {
+                item.Classes.Add(look);
+            }
+
+            menu.Items.Add(item);
+        }
+
+        return menu;
     }
 
     // DESIGN's tag, the TagChip part, in its tone.
@@ -241,19 +361,20 @@ internal static class ComponentSheet
         return control;
     }
 
-    private static T Disabled<T>(T control) where T : Control
+    // Marks a part for the pointer to rest on once its window shows, so it draws what hovering draws, as a person's pointer does.
+    private static T Pointed<T>(T control) where T : Control
     {
-        control.IsEnabled = false;
+        control.Classes.Add(_pointed);
         return control;
     }
 
-    private static T Pseudo<T>(T control, params string[] classes) where T : Control
-    {
-        foreach (var pseudo in classes)
-        {
-            ((IPseudoClasses)control.Classes).Set(pseudo, true);
-        }
+    // The part, or the control inside it, marked to take the keyboard or the pointer.
+    private static Control? Marked(Control part, string mark) =>
+        part.Classes.Contains(mark) ? part : part.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Classes.Contains(mark));
 
+    private static T Disabled<T>(T control) where T : Control
+    {
+        control.IsEnabled = false;
         return control;
     }
 }
