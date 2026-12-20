@@ -264,14 +264,19 @@ public sealed class ItemEditTests
     });
 
     /// <summary>
-    /// Notes in Edit are drawn by the secret editor, lines and all, and no text control or accessibility peer holds them, shown or masked, since
-    /// notes stay hidden until shown (THREATS T-25).
+    /// The item's notes and a field of the Note type in Edit are drawn by the secret editor, lines and all, and no text control or accessibility
+    /// peer holds them, shown or masked, since notes stay hidden until shown (THREATS T-22, T-25).
     /// </summary>
     [Fact]
     public Task Notes_in_Edit_reach_no_accessibility_layer_shown_or_masked() => HeadlessSession.On(() =>
     {
         const string first = "SENTINEL-NOTES-8d2c";
-        using var shell = new RenderedShell("keypaste-edit-notes-peer-", vault => Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = first + "\nSENTINEL-NOTES-LINE-2" })));
+        const string runbook = "SENTINEL-RUNBOOK-5e71";
+        using var shell = new RenderedShell("keypaste-edit-notes-peer-", vault =>
+        {
+            Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = first + "\nSENTINEL-NOTES-LINE-2" }));
+            Assert.True(vault.AddField(_github, new FieldWrite("Runbook", runbook + "\nSENTINEL-RUNBOOK-LINE-2", Type: FieldType.Note)));
+        });
         shell.Window.Width = 1400;
         var entries = OpenGithub(shell);
         entries.Detail!.EditCommand.Press();
@@ -279,8 +284,13 @@ public sealed class ItemEditTests
 
         var editor = shell.Named<SecretEditor>("DraftNotes");
         Assert.True(editor.ShowsValue, "the notes are not shown in Edit");
+        var field = SecretEditorOf(shell, "Runbook");
+        Assert.True(field.ShowsValue, "a Note field is not shown in Edit");
+        Assert.True(field.AcceptsReturn, "a Note field's editor takes no lines");
+        Assert.True(entries.Detail.EditorOf("Runbook").Value.Holds(runbook + "\nSENTINEL-RUNBOOK-LINE-2"), "a Note field did not start from its lines");
         var frame = shell.Frame();
         Assert.True(frame.Shows(first, new TextStyle(new Typeface(editor.FontFamily), editor.FontSize), frame.Of(editor, shell.Window)), "the notes are not drawn in their editor");
+        Assert.True(frame.Shows(runbook, new TextStyle(new Typeface(field.FontFamily), field.FontSize), frame.Of(field, shell.Window)), "a Note field is not drawn in its editor");
 
         foreach (var shown in new[] { true, false })
         {
@@ -288,11 +298,14 @@ public sealed class ItemEditTests
             {
                 WindowInput.Deactivate(shell.Window);
                 Assert.False(editor.ShowsValue, "the notes stayed shown once the window lost the front");
+                Assert.False(field.ShowsValue, "a Note field stayed shown once the window lost the front");
             }
 
-            AutomationSurface.AssertNothingExposes(shell.Window, first);
-            AutomationSurface.AssertNothingExposes(shell.Window, "SENTINEL-NOTES-LINE-2");
-            Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(first, StringComparison.Ordinal));
+            foreach (var line in new[] { first, "SENTINEL-NOTES-LINE-2", runbook, "SENTINEL-RUNBOOK-LINE-2" })
+            {
+                AutomationSurface.AssertNothingExposes(shell.Window, line);
+                Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(line, StringComparison.Ordinal));
+            }
         }
     });
 

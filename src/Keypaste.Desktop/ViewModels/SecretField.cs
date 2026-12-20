@@ -212,7 +212,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         // Read into a buffer of its own, so a refused paste changes nothing here, then moved in where the caret stands.
         using var pasted = new SecretBuffer();
-        var outcome = await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+        var outcome = TakesLines
+            ? await clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true)
+            : await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
 
         if (_disposed)
         {
@@ -242,6 +244,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Pasted?.Invoke(this, EventArgs.Empty);
         return pasted.Length;
     }
+
+    /// <summary>Whether a paste takes lines, as notes do, rather than one line.</summary>
+    internal bool TakesLines { get; set; }
 
     /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as (THREATS T-18).</summary>
     internal void Load(string value)

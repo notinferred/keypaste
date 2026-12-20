@@ -162,7 +162,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ReadStoredIcon();
 
         NewPassword = new SecretField(clipboard);
-        NewNotes = new SecretField(clipboard);
+        NewNotes = new SecretField(clipboard) { TakesLines = true };
         NewNotes.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NotesChanged));
         NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));

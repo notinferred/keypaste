@@ -70,7 +70,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         IsProtected = _openedProtected;
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
-        Value = new SecretField(clipboard);
+        Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
         Revealed = new SecretFieldReveal(Value, kept);
         Value.Pasted += (_, _) => GuessFromPaste();
         Value.PropertyChanged += (_, _) =>
@@ -128,17 +128,22 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         }
 
         // A new field's value moves with its type, into the drawn editor when the type masks and out to the text box when it does not.
-        if (_opening || !IsNew || FieldTypeChoice.Masks(oldValue) == FieldTypeChoice.Masks(newValue))
+        if (!_opening)
+        {
+            Value.TakesLines = newValue == FieldType.Note;
+        }
+
+        if (_opening || !IsNew || DrawsValue(oldValue) == DrawsValue(newValue))
         {
             return;
         }
 
-        if (FieldTypeChoice.Masks(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
         {
             Value.Load(Text);
             Text = string.Empty;
         }
-        else if (!FieldTypeChoice.Masks(newValue) && Value.HasValue)
+        else if (!DrawsValue(newValue) && Value.HasValue)
         {
             Text = Value.Compose();
             Value.Clear();
@@ -189,10 +194,16 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// Whether its value is a masked input that keeps the value unless typed over; a new field's value is typed or pasted in the clear and
     /// shows while it is edited (DESIGN, DX-034, Add field), whatever type it is then guessed or given.
     /// </summary>
-    internal bool TakesSecret => FieldTypeChoice.Masks(Type);
+    internal bool TakesSecret => DrawsValue(Type);
 
-    /// <summary>Whether its value is typed as text, on one line or on several.</summary>
-    internal bool TakesText => TakesLine || TakesLines;
+    /// <summary>
+    /// Whether a type's value is drawn by the secret editor in Edit rather than held in a text box: a masked type, and a Note, which stays
+    /// hidden until shown, its lines drawn too; so no secret's value is a text control's text or reaches the accessibility layer.
+    /// </summary>
+    internal static bool DrawsValue(FieldType type) => FieldTypeChoice.Masks(type) || type == FieldType.Note;
+
+    /// <summary>Whether its value is typed as text in a text box, on one line.</summary>
+    internal bool TakesText => TakesLine;
 
     /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;

@@ -21,7 +21,8 @@
   <UserControl.Resources>
 
     <!-- A template's own field while the item is in Edit, labelled by its name as New item draws it: its value in the input cell where the item shows it,
-         a value its type shows in the clear in a bare text box, any other masked and kept unless typed over, with its eye and its menu in the row's slot. -->
+         a one-line value its type shows in the clear in a bare text box, any other, a Note's lines included, drawn by the secret editor and kept unless
+         typed over, with its eye and its menu in the row's slot. -->
     <DataTemplate x:Key="TemplateFieldRow" x:DataType="itemsvm:EditedFieldRow">
       <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <StackPanel>
@@ -29,15 +30,15 @@
             <Panel>
               <TextBox x:Name="TemplateFieldText"
                        Classes="bare"
-                       Classes.lines="{Binding IsMultiline}"
                        IsVisible="{Binding TakesText}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       AcceptsReturn="{Binding IsMultiline}"
                        TextWrapping="Wrap"
                        AutomationProperties.Name="{Binding DisplayName}" />
               <ctl:SecretEditor x:Name="TemplateFieldValue"
                                 Classes="in-place"
+                                Classes.notes-editor="{Binding TakesLines}"
+                                AcceptsReturn="{Binding TakesLines}"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
@@ -98,7 +99,6 @@
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
                        Classes.mono="{Binding IsMachineName}"
-                       Classes.lines="{Binding TakesLines}"
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
@@ -107,6 +107,8 @@
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <ctl:SecretEditor x:Name="EditedFieldValue"
                                 Classes="in-place"
+                                Classes.notes-editor="{Binding TakesLines}"
+                                AcceptsReturn="{Binding TakesLines}"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"

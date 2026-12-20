@@ -244,14 +244,14 @@ internal sealed partial class EntryDetailViewModel
         NewEditedField(
             new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType, IsTypeGuessed = row.IsTypeGuessed },
             preset,
-            // A Note starts hidden, and editing shows its lines (DESIGN, DX-034), since a masked input takes one.
+            // A Note's lines, as every secret, load into the drawn editor when Edit opens, never as text.
             row.Type switch
             {
-                FieldType.Note => ReadField(row.Name),
+                FieldType.Note => null,
                 FieldType.Reference => ReadField(row.Name),
                 _ => row.Value,
             },
-            FieldTypeChoice.Masks(row.Type) ? row : null);
+            EditedFieldRow.DrawsValue(row.Type) ? row : null);
 
     /// <summary>The expiry the edit writes, or null when it keeps the one the item has: the day chosen is the last it works, so it expires as that day ends, where the person is.</summary>
     private ItemExpiry? ComposeExpiry() =>
