@@ -44,10 +44,15 @@ readonly LIBREWOLF_MACOS_SHA256='63fecdaff40925486c1c5023c651b61a0858e49847ea338
 readonly MASTER='browser-fill-master-pw'
 
 branded=false
+after_load=''
 case "${1:-}" in
   '') ;;
   --branded) branded=true ;;
-  *) die "usage: verify-browser-fill.sh [--branded]" ;;
+  --after-load)
+    [ "$#" -eq 2 ] && [ -n "$2" ] || die "--after-load needs the pairing gate's tools directory"
+    after_load="$2"
+    ;;
+  *) die "usage: verify-browser-fill.sh [--branded|--after-load directory]" ;;
 esac
 os="$(uname -s)"
 $branded || [ "$os" = Linux ] || die "this gate runs on Linux; --branded runs on any runner"
@@ -66,13 +71,23 @@ edge_id="$(id_of edge)"
 
 watchdog 1500 node Keypaste.AppDriver keypaste chrome msedge brave firefox librewolf geckodriver
 
-step "Build libsodium, keypaste and the app driver"
-bash scripts/build-libsodium.sh >/dev/null
+if [ -n "$after_load" ]; then
+  step "Check the tools from the pairing gate"
+  grep -Fxq "$FIREFOX_SHA256 $GECKODRIVER_SHA256" "$after_load/inputs" || die "the browser pins differ from the pairing gate's"
+  [ -x "$after_load/firefox/firefox" ] && [ -x "$after_load/geckodriver" ] || die "the pairing gate's browser tools are missing"
+else
+  step "Build libsodium, keypaste and the app driver"
+  bash scripts/build-libsodium.sh >/dev/null
+fi
 for project in src/Keypaste.Cli/Keypaste.Cli.csproj tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj; do
+  if [ -n "$after_load" ]; then
+    grep -Fxq "$project" "$after_load/inputs" || die "the pairing gate did not build $project"
+    continue
+  fi
   dotnet restore "$project" --locked-mode
   dotnet build "$project" --no-restore -c Release -warnaserror
 done
-dotnet build-server shutdown >/dev/null 2>&1 || true
+if [ -z "$after_load" ]; then dotnet build-server shutdown >/dev/null 2>&1 || true; fi
 # A browser starts its host only from an absolute path.
 cli="$(native "$(cd "$(dirname "$(keypaste_bin)")" && pwd)/$(basename "$(keypaste_bin)")")"
 driver="$(native "$(cd "$(dirname "$(app_driver)")" && pwd)/$(basename "$(app_driver)")")"
@@ -173,15 +188,18 @@ if $branded; then
   done
   browsers=("chrome:$chrome" "edge:$edge" "brave:$brave" "firefox:$firefox" "librewolf:$librewolf")
 else
-  scripts/fetch-pinned-asset.sh "$FIREFOX_URL" "$FIREFOX_SHA256" "$work/firefox.tar.xz"
-  scripts/fetch-pinned-asset.sh "$GECKODRIVER_URL" "$GECKODRIVER_SHA256" "$work/geckodriver.tar.gz"
+  if [ -z "$after_load" ]; then
+    scripts/fetch-pinned-asset.sh "$FIREFOX_URL" "$FIREFOX_SHA256" "$work/firefox.tar.xz"
+    scripts/fetch-pinned-asset.sh "$GECKODRIVER_URL" "$GECKODRIVER_SHA256" "$work/geckodriver.tar.gz"
+    tar -xJf "$work/firefox.tar.xz" -C "$work"
+    tar -xzf "$work/geckodriver.tar.gz" -C "$work"
+  fi
   scripts/fetch-pinned-asset.sh "$EDGE_URL" "$EDGE_SHA256" "$work/edge.deb"
-  tar -xJf "$work/firefox.tar.xz" -C "$work"
-  tar -xzf "$work/geckodriver.tar.gz" -C "$work"
   dpkg-deb -x "$work/edge.deb" "$work/edge"
-  geckodriver="$work/geckodriver"
+  tools="${after_load:-$work}"
+  geckodriver="$tools/geckodriver"
   chromium="$(cd extension && node -e 'console.log(require("@playwright/test").chromium.executablePath())')"
-  browsers=("chromium:$chromium" "edge:$work/edge/opt/microsoft/msedge/msedge" "brave:$brave" "firefox:$work/firefox/firefox" "librewolf:$librewolf")
+  browsers=("chromium:$chromium" "edge:$work/edge/opt/microsoft/msedge/msedge" "brave:$brave" "firefox:$tools/firefox/firefox" "librewolf:$librewolf")
 fi
 
 step "Make the pages' certificate"

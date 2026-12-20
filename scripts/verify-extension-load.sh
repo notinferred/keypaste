@@ -23,6 +23,11 @@ readonly GECKODRIVER_URL="https://github.com/mozilla/geckodriver/releases/downlo
 readonly GECKODRIVER_SHA256='e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e'
 readonly MASTER='extension-load-master-pw'
 
+for_fill=''
+if [ "$#" -gt 0 ]; then
+  [ "$#" -eq 2 ] && [ "$1" = --for-fill ] && [ -n "$2" ] || die "usage: verify-extension-load.sh [--for-fill directory]"
+  for_fill="$2"
+fi
 [ "$(uname -s)" = Linux ] || die "this gate runs on Linux"
 require node
 require dotnet
@@ -37,9 +42,11 @@ watchdog 720 node Keypaste.AppDriver keypaste chrome firefox geckodriver
 
 step "Build libsodium, keypaste and the app driver"
 bash scripts/build-libsodium.sh >/dev/null
+built=()
 for project in src/Keypaste.Cli/Keypaste.Cli.csproj tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj; do
   dotnet restore "$project" --locked-mode
   dotnet build "$project" --no-restore -c Release -warnaserror
+  built+=("$project")
 done
 dotnet build-server shutdown >/dev/null 2>&1 || true
 # A browser starts its host only from an absolute path.
@@ -71,3 +78,10 @@ KEYPASTE_DRIVER_PASSWORD="$MASTER" node extension/tests/pair-in-browsers.js "$ro
   "$PWD/artifacts/extension/chromium" "$PWD/artifacts/extension/firefox" "$work/firefox/firefox" "$work/geckodriver" "$chrome_id"
 
 echo "both builds paired with keypaste under their builds' IDs"
+
+# Only a successful pairing leaves tools for the fill gate in this run's private directory.
+if [ -n "$for_fill" ]; then
+  mkdir "$for_fill"
+  mv "$work/firefox" "$work/geckodriver" "$for_fill/"
+  printf '%s\n' "$FIREFOX_SHA256 $GECKODRIVER_SHA256" "${built[@]}" > "$for_fill/inputs"
+fi

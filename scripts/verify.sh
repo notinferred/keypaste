@@ -1148,8 +1148,16 @@ profile_extension() {
   timed 'playwright browsers' run in_extension npx playwright install --with-deps chromium firefox
   # Upstream's config retries in CI; a retry would hide an intermittent failure, so none runs.
   timed 'extension tests' run in_extension npx playwright test --retries=0
-  timed verify-extension-load run bash scripts/verify-extension-load.sh
-  timed verify-browser-fill run bash scripts/verify-browser-fill.sh
+  # Both gates use the same tools but start their own browsers, driver and vault.
+  (
+    extension_work='<temporary>'
+    if [ "$list" = false ]; then
+      extension_work="$(mktemp -d)"
+      trap 'rm -rf "$extension_work"' EXIT
+    fi
+    timed verify-extension-load run bash scripts/verify-extension-load.sh --for-fill "$extension_work/tools" &&
+      timed verify-browser-fill run bash scripts/verify-browser-fill.sh --after-load "$extension_work/tools"
+  )
 }
 
 planned=()
