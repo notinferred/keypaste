@@ -68,9 +68,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
     /// <param name="payload">What it holds.</param>
     /// <param name="views">How many times it opens.</param>
     /// <param name="sender">The id of the account that made it, which the service names, or null for one made without an account.</param>
-    private string Plant(SharePayload payload, int views = 1, string? sender = null)
+    /// <param name="passphrase">The passphrase required to open the link, empty for none.</param>
+    private string Plant(SharePayload payload, int views = 1, string? sender = null, ReadOnlySpan<char> passphrase = default)
     {
-        var sealedShare = ShareCrypto.Seal(payload, ReadOnlySpan<char>.Empty);
+        var sealedShare = ShareCrypto.Seal(payload, passphrase);
         var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, views, _server.Now.AddDays(1), new string('0', 64), sender);
         return ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
@@ -625,6 +626,46 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "LeaveReceived"));
         Assert.False(shell.HasReceived);
         window.Close();
+    });
+
+    // A link checked before the sheet was built left focus on Close (#307).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_protected_link_focuses_the_passphrase_on_first_open(bool readyBeforeAttachment) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        try
+        {
+            var content = window.Content;
+            if (readyBeforeAttachment)
+            {
+                window.Content = null;
+            }
+
+            shell.TakeLink(Handed(Plant(_sam, passphrase: "correct horse battery staple now")));
+            await shell.ReceivedOpening;
+            var received = shell.Received;
+            Assert.NotNull(received);
+            Assert.True(received.IsReady);
+            Assert.True(received.NeedsPassphrase);
+
+            if (readyBeforeAttachment)
+            {
+                window.Content = content;
+            }
+
+            WindowInput.Drain();
+            Assert.True(Shows(window, "ReceivePassphrase"));
+            Assert.True(Visible<MaskedInput>(window, "ReceivePassphrase").IsKeyboardFocusWithin);
+            WindowInput.Type(window, "a");
+            Assert.Equal(1, received.Passphrase.MaskedLength);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     /// <summary>A passphrase link keypaste 1.0.0 made still has its check in the free check, so it asks first and a wrong passphrase spends no view.</summary>
