@@ -993,7 +993,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach the vault's unlock methods or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Next extension: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Next extension: an extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach the vault's unlock methods or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. It may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). An extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
 **Limit.**
 
