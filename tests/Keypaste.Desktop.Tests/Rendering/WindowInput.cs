@@ -34,12 +34,12 @@ internal static class WindowInput
     {
         control.BringIntoView();
         Drain();
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
     }
 
     internal static void Hover(TopLevel window, Visual control)
     {
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseMove(Centre(window, control));
         Drain();
     }
@@ -55,7 +55,7 @@ internal static class WindowInput
     /// <summary>Presses what <paramref name="find"/> returns once the window has drawn, so queued work that replaced the control while it drew cannot leave the press where the old one was.</summary>
     internal static void Press(TopLevel window, Func<Visual> find)
     {
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseDown(Centre(window, find()), MouseButton.Left);
         Drain();
     }
@@ -84,7 +84,7 @@ internal static class WindowInput
     internal static void CommandTap(TopLevel window, Visual control)
     {
         var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseDown(Centre(window, control), MouseButton.Left, command);
         window.MouseUp(Centre(window, control), MouseButton.Left, command);
         Drain();

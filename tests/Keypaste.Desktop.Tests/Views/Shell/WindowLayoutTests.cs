@@ -183,7 +183,7 @@ public sealed class WindowLayoutTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows[0];
         shell.Window.Width = width;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
 
         var sidebar = shell.Named<Border>("Sidebar");
         var list = shell.Named<Border>("ListColumn");
@@ -204,11 +204,11 @@ public sealed class WindowLayoutTests
         var sidebar = shell.Named<Border>("Sidebar");
         var rail = shell.Named<Border>("Rail");
         shell.Window.Width = WindowChrome.RailBelow;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.True(sidebar.IsEffectivelyVisible);
 
         shell.Window.Width = WindowChrome.RailBelow - 1;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.False(sidebar.IsEffectivelyVisible);
         Assert.True(rail.IsEffectivelyVisible);
         Assert.Equal(WindowChrome.RailWidth, rail.Bounds.Width);
@@ -223,7 +223,7 @@ public sealed class WindowLayoutTests
         Assert.All(foot.Zip(["Security", "Agents", "Settings"]), pair => Assert.StartsWith(pair.Second, pair.First, StringComparison.Ordinal));
 
         shell.Window.Width = 1200;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.True(sidebar.IsEffectivelyVisible);
         Assert.False(rail.IsEffectivelyVisible);
     });
@@ -236,21 +236,21 @@ public sealed class WindowLayoutTests
         var list = shell.Named<Border>("ListColumn");
 
         shell.Window.Width = WindowChrome.StackBelow;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         entries.Selected = entries.Rows[0];
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.True(list.IsEffectivelyVisible, "at 860 the list and the item stand side by side");
         Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
 
         shell.Window.Width = WindowChrome.StackBelow - 1;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.False(list.IsEffectivelyVisible);
         Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
         var back = shell.Named<Button>("BackToList");
         Assert.True(back.IsEffectivelyVisible);
 
         shell.Tap(back);
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         Assert.True(list.IsEffectivelyVisible);
     });
 
@@ -260,7 +260,7 @@ public sealed class WindowLayoutTests
         using var shell = new RenderedShell("keypaste-window-hide-");
         shell.Window.Width = 1280;
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         var rows = shell.Named<ListBox>("Rows");
         var before = shell.Named<ContentControl>("EntryPane").Bounds.Width;
         var commands = shell.Commands;
@@ -269,7 +269,7 @@ public sealed class WindowLayoutTests
             .Items.OfType<NativeMenuItem>().Single(item => item.Header == "Hide sidebar");
 
         hide.Run();
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
 
         Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
         Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
@@ -278,7 +278,7 @@ public sealed class WindowLayoutTests
         Assert.Equal("Show sidebar", drawn.Header);
 
         hide.Run();
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
 
         Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
         Assert.Equal("Hide sidebar", drawn.Header);
@@ -290,12 +290,12 @@ public sealed class WindowLayoutTests
     {
         using var shell = new RenderedShell("keypaste-window-focus-");
         shell.Window.Width = 1280;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!)!.Focus();
         WindowInput.Drain();
 
         shell.Window.Width = 840;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         WindowInput.Drain();
 
         var rail = shell.Named<ListBox>("RailNav");
@@ -306,7 +306,7 @@ public sealed class WindowLayoutTests
         search.Focus();
         WindowInput.Drain();
         shell.Window.Width = 1280;
-        shell.Frame();
+        DrawnFrame.AssertDrawn(shell.Window);
         WindowInput.Drain();
         Assert.True(search.IsFocused);
     });
@@ -343,7 +343,7 @@ public sealed class WindowLayoutTests
 
         var shell = await Unlock(main, root, vault);
         shell.ToggleSidebar();
-        DrawnFrame.Capture(main);
+        DrawnFrame.AssertDrawn(main);
 
         app.Menus!.All.Single(command => command.Header == "Lock").Run();
         await Until(() => root.Content is UnlockView);
@@ -550,7 +550,7 @@ public sealed class WindowLayoutTests
 
         _ = await Unlock(main, root, vault);
         main.Width = 1100;
-        DrawnFrame.Capture(main);
+        DrawnFrame.AssertDrawn(main);
         app.Menus!.All.Single(command => command.Header == "Lock").Run();
         await Until(() => root.Content is UnlockView);
 
@@ -591,7 +591,7 @@ public sealed class WindowLayoutTests
         Key(main, PhysicalKey.Enter, RawInputModifiers.None);
         await Until(() => root.Content is ShellView);
         var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
-        DrawnFrame.Capture(main);
+        DrawnFrame.AssertDrawn(main);
         return shell;
     }
 }
