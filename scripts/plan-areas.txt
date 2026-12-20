@@ -189,6 +189,7 @@ scripts/verify-clipboard-markers.sh               desktop,scripts
 scripts/verify-no-icu.sh                          desktop,packaging
 scripts/exercise-desktop-install.sh               desktop,scripts
 scripts/exercise-desktop-upgrade.sh               desktop,scripts
+scripts/prepare-desktop-windows-arm64.ps1         desktop,scripts
 scripts/lib/desktop-checks.sh                     desktop,scripts
 scripts/lib/desktop-drive.sh                      desktop,scripts
 scripts/lib/macos-install.sh                      desktop,scripts

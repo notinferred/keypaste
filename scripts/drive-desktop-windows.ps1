@@ -21,8 +21,28 @@ Add-Type -Name Native -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+[StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+[DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+[DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+[DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+[DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+// A cursor move can be clipped or expose another window. Check the hit without activating an unfocused card.
+public static string Click(int x, int y, uint appPid, uint down, uint up) {
+    Point cursor;
+    if (!SetCursorPos(x, y) || !GetCursorPos(out cursor) || cursor.X != x || cursor.Y != y)
+        return "the cursor did not reach the target";
+    IntPtr window = WindowFromPoint(cursor);
+    uint owner;
+    if (window == IntPtr.Zero || GetWindowThreadProcessId(window, out owner) == 0)
+        return "no window owner at the cursor";
+    if (owner != appPid)
+        return "the cursor is over process " + owner;
+    mouse_event(down, 0, 0, 0, UIntPtr.Zero);
+    mouse_event(up, 0, 0, 0, UIntPtr.Zero);
+    return null;
+}
 '@
 # UI Automation reports physical pixels, which the cursor and the screen capture then use too.
 [void][Keypaste.Native]::SetProcessDPIAware()
@@ -172,6 +192,14 @@ function Enabled($element, [string]$locator) {
   if (-not (Until 30 { if ($element.Current.IsEnabled) { $true } })) { Fail "'$locator' stayed disabled for 30 s" }
 }
 
+# If setup returns after the hosted runner's preflight, even an Alt key or an unfocused click could reach it.
+function CheckSetup([IntPtr]$front) {
+  if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_ARCH -eq 'ARM64' -and
+      $front -ne [IntPtr]::Zero -and $Auto::FromHandle($front).Current.Name -ceq 'Microsoft account') {
+    Fail 'Windows setup may be in front again. Refusing desktop input.'
+  }
+}
+
 # Avalonia's window element refuses UIA SetFocus, so the native window is brought forward instead. Windows
 # grants SetForegroundWindow only to the process that last had input, which a released Alt key gives this one;
 # a window already in front is left alone, since the Alt key would reach it.
@@ -179,7 +207,9 @@ function Foreground {
   $window = Until 30 { Window }
   if (-not $window) { Fail "no window '$Title' to send input to" }
   $handle = [IntPtr]$window.Current.NativeWindowHandle
-  if ([Keypaste.Native]::GetForegroundWindow() -ne $handle) {
+  $front = [Keypaste.Native]::GetForegroundWindow()
+  if ($front -ne $handle) {
+    CheckSetup $front
     [Keypaste.Native]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
     [Keypaste.Native]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
     [void][Keypaste.Native]::SetForegroundWindow($handle)
@@ -209,9 +239,8 @@ function Click($element, [string]$locator, [uint32]$down, [uint32]$up) {
   if ($r.IsEmpty -or $r.Width -le 0 -or $r.Height -le 0 -or $element.Current.IsOffscreen) { Fail "'$locator' is not on screen: $r" }
   $x = [int]($r.X + $r.Width / 2)
   $y = [int]($r.Y + $r.Height / 2)
-  [void][Keypaste.Native]::SetCursorPos($x, $y)
-  [Keypaste.Native]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
-  [Keypaste.Native]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+  $failure = [Keypaste.Native]::Click($x, $y, $AppPid, $down, $up)
+  if ($failure) { Fail "refused to click '$locator' at $x,$y for process $AppPid because $failure" }
   return "$x,$y"
 }
 
@@ -232,10 +261,16 @@ switch ($Action) {
   'screenshot' {
     $window = Until 10 { Window }
     if (-not $window) { Fail 'no window to capture' }
+    # CopyFromScreen reads whatever covers these coordinates. Capturing a window must not change its focus.
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
+    if ($handle -eq [IntPtr]::Zero -or -not (Until 5 { [Keypaste.Native]::GetForegroundWindow() -eq $handle })) {
+      Fail "the window '$Title' is not in front to capture"
+    }
     $r = $window.Current.BoundingRectangle
     $bitmap = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
+    if ([Keypaste.Native]::GetForegroundWindow() -ne $handle) { Fail "the window '$Title' lost focus during capture" }
     $bitmap.Save($First, [System.Drawing.Imaging.ImageFormat]::Png)
     $colours = New-Object 'System.Collections.Generic.HashSet[int]'
     for ($x = 0; $x -lt $bitmap.Width; $x += 4) {
@@ -396,6 +431,7 @@ switch ($Action) {
   'raw-click' {
     $element = Until 30 { Named $First $Any }
     if (-not $element) { Missing "nothing named '$First' to click" }
+    CheckSetup ([Keypaste.Native]::GetForegroundWindow())
     # Not brought forward first: as with a person's click, only the click itself may bring its window forward.
     Write-Output "clicked '$First' at $(Click $element $First 0x2 0x4) without bringing its window forward first"
   }

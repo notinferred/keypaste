@@ -234,6 +234,12 @@ jobs:
           DISPLAY=:99 openbox > "$RUNNER_TEMP/openbox.log" 2>&1 &
           sleep 2
 
+      - name: Check for Windows privacy setup before desktop input
+        id: privacy
+        if: ${{ !cancelled() && matrix.os == 'windows-11-arm' && runner.environment == 'github-hosted' && runner.arch == 'ARM64' }}
+        shell: powershell
+        run: ./scripts/prepare-desktop-windows-arm64.ps1
+
       - name: Install, upgrade, interrupt, refuse and uninstall
         shell: bash
         env:

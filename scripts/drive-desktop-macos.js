@@ -10,7 +10,7 @@
 // Usage: osascript -l JavaScript drive-desktop-macos.js <pid> <verb> [args...]
 //        osascript -l JavaScript drive-desktop-macos.js <pid> menu <menu> <item>
 //        osascript -l JavaScript drive-desktop-macos.js <pid> tree <why>
-//        osascript -l JavaScript drive-desktop-macos.js - dialog|press <process-name> [button]
+//        osascript -l JavaScript drive-desktop-macos.js - dialog|press <process-name> [button] [expected dialogs]
 // menu, tree, dialog and press are this driver's own, for the apps beside keypaste that the macOS exercises drive and
 // for what they see there.
 ObjC.import('Foundation');
@@ -244,19 +244,19 @@ function press(node, locator) {
   if (status !== 0) throw new Refused(`'${locator}' refused AXPress (${status}) after ${Date.now() - began} ms`);
 }
 
-// A real pointer click at the element's centre, once the app has brought it into view.
-// Whether the element the screen shows at the point is the node or one of its first descendants.
+// A cell's text can sit ten levels below the clickable row. Use the search's depth limit for the hit test too.
 function over(pid, node, point) {
   const out = Ref();
   if ($.AXUIElementCopyElementAtPosition(application(pid), point.x, point.y, out) !== 0) return false;
   let hit = ObjC.castRefToObject(out[0]);
-  for (let depth = 0; hit && depth < 8; depth++) {
+  for (let depth = 0; hit && depth <= DEPTH; depth++) {
     if ($.CFEqual(hit, node.element)) return true;
     hit = ax.value(hit, 'AXParent');
   }
   return false;
 }
 
+// A real pointer click at the element's centre, once the app has brought it into view.
 function click(pid, node, locator, kind) {
   $.AXUIElementPerformAction(node.element, $('AXScrollToVisible'));
   front(pid);
@@ -321,14 +321,18 @@ function quoted(value) {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function dialog(name) {
-  const owner = attempt(() => events.processes.byName(name), null);
-  if (!owner || !attempt(() => owner.exists(), false)) return [];
-  return attempt(() => owner.windows(), []).map(w => ({
+function dialogContents(w) {
+  return {
     window: text(attempt(() => w.name(), '')),
     texts: attempt(() => w.staticTexts.value(), []).map(text),
     buttons: attempt(() => w.buttons.name(), []).map(text),
-  }));
+  };
+}
+
+function dialog(name) {
+  const owner = attempt(() => events.processes.byName(name), null);
+  if (!owner || !attempt(() => owner.exists(), false)) return [];
+  return attempt(() => owner.windows(), []).map(dialogContents);
 }
 
 // A line of text that reads KEY=value could carry a value, so the tree keeps only that it was there.
@@ -543,7 +547,11 @@ function act(pid, action, args) {
     case 'press': {
       if (/trash/i.test(args[1])) throw new Refused(`'${args[1]}' is never pressed`);
       const owner = events.processes.byName(args[0]);
-      const button = attempt(() => owner.windows(), []).map(w => attempt(() => w.buttons.byName(args[1]), null))
+      const windows = attempt(() => owner.windows(), []);
+      if (args[2] && (windows.length !== 1 || JSON.stringify(windows.map(dialogContents)) !== args[2])) {
+        throw new Refused(`${args[0]}'s dialog changed before '${args[1]}' could be pressed`);
+      }
+      const button = windows.map(w => attempt(() => w.buttons.byName(args[1]), null))
         .find(b => b && attempt(() => b.exists(), false));
       if (!button) throw new Refused(`${args[0]} shows no button '${args[1]}'`);
       button.click();
