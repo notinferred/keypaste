@@ -2299,6 +2299,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The icon the vault stores for each item outside the recycle bin and keypaste's own groups that has one, by its UUID as hex; no field is read.</summary>
+    /// <remarks>Items that share an icon share one <see cref="StoredIcon"/>. An item whose custom icon the file doesn't hold has none.</remarks>
+    public IReadOnlyDictionary<string, StoredIcon> ReadStoredIcons()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadStoredIcons();
+        }
+    }
+
     /// <summary>When the person last used each item outside the recycle bin and keypaste's own groups and how often, by its UUID as hex, for each used at all; no field is read.</summary>
     public IReadOnlyDictionary<string, PersonUse> ReadUses()
     {
