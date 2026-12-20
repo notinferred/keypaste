@@ -95,6 +95,22 @@ sha256_of() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else sh
 # RailRecommendations and RailSettings on the rail; Place<place> and Project:<name> in the sidebar.
 go() { drive click "id:$1"; }
 
+# The rail omits project rows and opens the first project, so check the title before editing.
+open_project() {
+  local title
+  if drive wait id:Nav 0 >/dev/null 2>&1; then
+    go "Project:$1" || return 1
+  else
+    go PlaceEnvironments || return 1
+  fi
+  drive wait id:ProjectTitle 30 || return 1
+  title="$(drive read id:ProjectTitle | tr -d '\r')" || return 1
+  if [ "$title" != "$1" ]; then
+    echo 'The open project does not match the requested project.'
+    return 1
+  fi
+}
+
 # says <locator> <prefix>: waits up to 30 s until the element's text starts with <prefix>, and prints it.
 says() {
   local said=''

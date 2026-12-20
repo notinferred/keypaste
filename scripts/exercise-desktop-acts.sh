@@ -547,9 +547,6 @@ unlock_with() { drive focus id:Password && drive type "$1" && drive key Return &
 # The vault the app chose for agents and the CLI: app.toml's vault, whose line ends in a comment and whose value holds
 # no quote or backslash (TomlWriter).
 chosen_vault() { sed -n 's/^vault = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1; }
-# The project's page, from its own row under the sidebar's Projects label.
-open_project() { go "Project:$PROJECT" && drive wait id:ProjectTitle 30; }
-
 # clear_secret <length>: empties the secret field being edited, whose caret starts after its stored value; the editor has
 # no selection, so Home and then Delete once for each character.
 clear_secret() {
@@ -1178,7 +1175,7 @@ act_project_run() {
   attempt save-asks drive click id:EditHint || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
   saved tagged_ms confirm-tag drive click id:EditHint || return 1
-  attempt project open_project || return 1
+  attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
   attempt lock drive invoke id:LockButton || return 1
@@ -1189,7 +1186,7 @@ act_project_run() {
   fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
   fact allowed_directory "$(allowed_directory)"
   attempt unlock unlock_with "$PASSWORD" || return 1
-  attempt project-again open_project || return 1
+  attempt project-again open_project "$PROJECT" || return 1
   attempt allowed-list drive find id:AllowedFolders || return 1
   run_child
 }
@@ -1204,7 +1201,7 @@ act_edit_rerun() {
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
-  attempt project open_project || return 1
+  attempt project open_project "$PROJECT" || return 1
   run_child
 }
 

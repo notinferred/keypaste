@@ -367,13 +367,12 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # The project opens from its own row under the sidebar's Projects label, and that row holds the sidebar's selection.
   # Add variable under its stage's variables opens a row that takes a Name and a masked Value, each typed into its own
   # field; a new name on the stage's home item saves at once.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
-  act open-project go "Project:$PROJECT" \
+  act open-project open_project "$PROJECT" \
     && act begin-variable drive invoke id:AddVariable \
     && act name-focus drive focus id:NewVariableName \
     && act variable-name drive type "$VARIABLE" \
@@ -767,6 +766,27 @@ selftest() {
   verdicts rehearsal-unmarked
   drop_fact rehearsal-unmarked rehearsal
   expect_run rehearsal-unmarked refused
+
+  # Only the sidebar offers individual projects. The rail can open a different project.
+  project_page() (
+    local list="$1" first="$2" page=''
+    drive() {
+      case "$*" in
+        'wait id:Nav 0') [ "$list" = Nav ] ;;
+        'click id:Project:install') [ "$list" = Nav ] && page=install ;;
+        'click id:PlaceEnvironments') [ "$list" = RailNav ] && page="$first" ;;
+        'wait id:ProjectTitle 30') [ -n "$page" ] ;;
+        'read id:ProjectTitle') printf '%s\r\n' "$page" ;;
+        *) return 1 ;;
+      esac
+    }
+    open_project install
+  )
+  cases=$((cases + 1))
+  if ! project_page Nav other || ! project_page RailNav install || project_page RailNav other >/dev/null; then
+    echo '::error::selftest project navigation must open the requested project or refuse' >&2
+    failures=$((failures + 1))
+  fi
 
   if [ "$failures" -gt 0 ]; then
     die "exercise-desktop-install selftest: $failures of $cases cases failed"
