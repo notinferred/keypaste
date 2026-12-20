@@ -122,6 +122,7 @@ public sealed class SearchBarTests
         Assert.Equal(1, Part<TextBlock>(shell, "PART_Hint").Opacity);
         Assert.Equal(Keypaste.Desktop.Resources.UseText.SearchItems(shell.Shell.VaultInView.CountOf(ItemPlace.All)), Field(shell).PlaceholderText);
         Assert.Equal(SearchBarViewModel.ShortcutHint, Part<TextBlock>(shell, "PART_Hint").Text);
+        Assert.Equal(drawn.Right - 10, Bounds(shell, Part<TextBlock>(shell, "PART_Hint")).Right, 1);
         Assert.True(shell.Window.TryFindResource("KpFillControl", shell.Window.ActualThemeVariant, out var control), "no KpFillControl");
         Assert.Equal(((Avalonia.Media.ISolidColorBrush)control!).Color, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(box.Background).Color);
         Assert.Equal(new CornerRadius(7), box.CornerRadius);

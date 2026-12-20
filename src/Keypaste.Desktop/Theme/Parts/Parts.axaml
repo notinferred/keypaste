@@ -444,23 +444,26 @@
                               VerticalAlignment="Center"
                               Content="{TemplateBinding InnerLeftContent}"
                               IsVisible="{TemplateBinding InnerLeftContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <Button Name="PART_Clear"
-                    DockPanel.Dock="Right"
-                    Classes="icon ghost"
-                    ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
-                    AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
-              <ctl:KpIcon Icon="x" />
-            </Button>
-            <ContentPresenter Name="PART_InnerRightContent"
-                              DockPanel.Dock="Right"
-                              VerticalAlignment="Center"
-                              Content="{TemplateBinding InnerRightContent}"
-                              IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock Name="PART_Hint"
-                       DockPanel.Dock="Right"
-                       Text="{TemplateBinding Hint}"
-                       IsHitTestVisible="False"
-                       IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <!-- The end: at rest the shortcut, in use the owner's ends and × in its place. -->
+            <Panel DockPanel.Dock="Right">
+              <TextBlock Name="PART_Hint"
+                         HorizontalAlignment="Right"
+                         Text="{TemplateBinding Hint}"
+                         IsHitTestVisible="False"
+                         IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ContentPresenter Name="PART_InnerRightContent"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding InnerRightContent}"
+                                  IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Name="PART_Clear"
+                        Classes="icon ghost"
+                        ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
+                        AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
+                  <ctl:KpIcon Icon="x" />
+                </Button>
+              </StackPanel>
+            </Panel>
             <!-- The text beam over the text alone; a cursor is inherited, so on the field it would reach the buttons at its ends. -->
             <ScrollViewer Name="PART_ScrollViewer"
                           Cursor="Ibeam"
