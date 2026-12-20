@@ -8,10 +8,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>
-/// The pipe a locked app listens on for a vault, where a bridge or a terminal that finds no owner asks to wait for the unlock (S-0008a):
-/// one line each way, anything else refused (law 7), a slow peer bounded on the app's clock, and nothing held up by one that never hangs up.
-/// </summary>
+/// <summary>The locked app bounds each wait or status exchange and refuses unreadable requests (law 7).</summary>
 [Trait("Level", "Integration")]
 public sealed class LockedAppEndpointTests : IDisposable
 {
@@ -69,31 +66,49 @@ public sealed class LockedAppEndpointTests : IDisposable
         using var log = new OwnerLog(_home);
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
         var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ends = new List<UnlockWaitEnd>();
         var added = 0;
-        // The app is slow to reply once the request is held, as a busy pool makes it, until the requester has given up and hung up.
+        waiting.Ended += (_, result) => ends.Add(result.End);
         waiting.Changed += (_, _) =>
         {
-            if (holding.TrySetResult())
+            if (holding.TrySetResult() && !resume.Task.Wait(_wait))
             {
-                gone.Task.Wait(_wait);
+                throw new TimeoutException("Timed out waiting for the test to release the held reply.");
             }
         };
-        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => Interlocked.Increment(ref added), _ => { }, _clock);
+
+        await using var pipe = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
-
+        var connected = pipe.WaitForConnectionAsync(Token);
         var asking = LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", giveUp.Token);
-        await holding.Task.WaitAsync(_wait, Token);
-        await giveUp.CancelAsync();
-        var (token, refusal) = await asking.WaitAsync(_wait, Token);
-        gone.SetResult();
+        await connected.WaitAsync(_wait, Token);
+        var answering = Task.Run(() => LockedAppEndpoint.AnswerAsync(pipe, _vault, waiting, _ => added++, _clock, Token), Token);
+        try
+        {
+            await holding.Task.WaitAsync(_wait, Token);
+            Assert.False(asking.IsCompleted, "The request finished before cancellation.");
+            await giveUp.CancelAsync();
+            var (token, refusal) = await asking.WaitAsync(_wait, Token);
+            Assert.True(token is null, "A cancelled request received a token.");
+            Assert.Empty(refusal);
 
-        Assert.Equal((null, string.Empty), (token, refusal));
-        await Eventually.HoldsAsync(() => log.Lines().Count == 1, _wait, "a request whose requester was told no app answered left no line");
+            // Observe the disconnect on the writing end before allowing the reply.
+            Assert.Equal(-1, await ReadAsync(pipe));
+        }
+        finally
+        {
+            resume.TrySetResult();
+            await answering.WaitAsync(_wait, Token);
+        }
+
+        Assert.Equal([UnlockWaitEnd.Withdrawn], ends);
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal(0, added);
         var line = Assert.Single(log.Lines());
         Assert.Equal(("wait_for_unlock", "denied", "cancelled", "claude-code"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("client").GetProperty("label").GetString()));
-        Assert.Empty(waiting.Waiting);
-        Assert.Equal(0, Volatile.Read(ref added));
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Single(log.Lines());
     }
 
     [Fact]

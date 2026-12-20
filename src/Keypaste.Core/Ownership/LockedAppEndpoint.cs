@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
 
@@ -39,7 +40,7 @@ public sealed class LockedAppEndpoint : IDisposable
     private LockedAppEndpoint(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider clock)
     {
         Name = name;
-        _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting), _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting)), unreachable);
+        _listener = new KnockListener(name, (pipe, stop) => AnswerAsync(pipe, vault, waiting, added, clock, stop), unreachable);
     }
 
     /// <summary>The pipe this listens on.</summary>
@@ -136,6 +137,10 @@ public sealed class LockedAppEndpoint : IDisposable
 
     /// <summary>Stops listening.</summary>
     public void Dispose() => _listener.Dispose();
+
+    /// <summary>Answers one connection and completes any withdrawal before returning.</summary>
+    internal static Task AnswerAsync(NamedPipeServerStream pipe, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, TimeProvider clock, CancellationToken stop) =>
+        EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting), _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting));
 
     /// <summary>The reply to one requester's line.</summary>
     internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting)
