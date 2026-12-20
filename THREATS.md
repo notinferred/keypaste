@@ -563,7 +563,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** Every secret typed into the app goes through one editor, `SecretEditor`: a master password, a new password in a sheet, a passphrase, and every secret of an item open in Edit, its notes included. It draws what it edits itself, one dot per character with its caret in a form's field, and keeps each key in a buffer that zeroes what it frees, inserting and deleting where the caret stands. It has no text, no selection, no copy and no undo history, so no earlier value is kept, and its automation peer has no value pattern. It exposes only its field's name, and a form's field, a `MaskedInput` holding the editor, also the mask length. Projects' add row, the last row of a stage's list, takes the variable's name and value in the row itself: the name in a text box that shows only a variable's name, the value through a `MaskedInput`, and typing `=` in the name moves to the value. A paste into the name never enters the box: it is read into a buffer, and lines with `=` are previewed by name only, a lone name in capitals becomes the name, and anything else goes into the Value. A pasted `.env` anywhere in the list is shown only by name. The app has no webview.
 
-**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and each frame that draws a value being edited makes one, as a reveal does; keyloggers are outside this control (T-18). A secret typed into the name, rather than pasted, shows there in capitals and is published as the box's text.
+**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and each frame that draws a value being edited makes one, as a reveal does; keyloggers are outside this control (T-18). A secret typed into the name, rather than pasted, shows there in capitals and is published as the box's text. In New item, the notes and a field of the Note type are typed in a text box, which publishes their lines as its text.
 
 **Status.** 1.0.0; the one editor for every field unreleased.
 
@@ -675,7 +675,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** Only an icon stored in the vault is drawn, and a site's icon is never fetched. The app reads a stored icon only if it is a PNG of at most 256 KiB, checks the width and height its header declares, each at most 256 pixels, before any decoder sees it, refuses every other format and anything larger, and decodes it with the libpng bundled with keypaste, through Skia, never the system's decoders. It draws the picture no larger than its tile, and the item's name and website stay beside it.
 
-**Limit.** A flaw in that decoder is reached by any PNG the vault holds, inside the process that holds the unlocked vaults, and only a keypaste update fixes it; a system update does not. A stored icon can still copy another site's look; only the name and website beside it tell the item apart.
+**Limit.** A flaw in that decoder, or in Skia's own reading of a colour profile the PNG carries, is reached by any PNG the vault holds, inside the process that holds the unlocked vaults, and only a keypaste update fixes it; a system update does not. A stored icon can still copy another site's look; only the name and website beside it tell the item apart.
 
 **Status.** Unreleased.
 
