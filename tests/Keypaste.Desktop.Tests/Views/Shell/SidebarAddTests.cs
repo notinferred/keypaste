@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
@@ -253,5 +254,47 @@ public sealed class SidebarAddTests
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasShare);
+    });
+
+    /// <summary>
+    /// The + beside Projects' label opens New project in the item pane, named for a reader; its name takes the keyboard, no project is chosen in
+    /// the sidebar, and each start says its words and line to a reader, waiting while no name is typed.
+    /// </summary>
+    [Fact]
+    public Task The_plus_beside_Projects_opens_New_project_with_its_name_holding_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-sidebar-new-project-", vault => ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "dev-db"));
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var plus = shell.Named<Button>("NewProjectButton");
+        Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(plus));
+
+        WindowInput.Press(shell.Window, plus);
+        WindowInput.Release(shell.Window, plus);
+
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        Assert.True(projects.IsAdding);
+        Assert.Null(shell.Shell.SelectedSidebarRow);
+        var name = shell.Named<TextBox>("NewProjectName");
+        Assert.True(name.IsFocused);
+        Assert.Equal(Strings.ProjectName, Avalonia.Automation.AutomationProperties.GetName(name));
+
+        string?[] starts = ["StartBlank", "StartDotEnv", "StartFolder"];
+        Assert.Equal([Strings.StartBlank, Strings.StartDotEnv, Strings.StartFolder], starts.Select(start => Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(start!))));
+        Assert.All(starts, start => Assert.False(shell.Named<Button>(start!).IsEffectivelyEnabled));
+
+        WindowInput.Type(shell.Window, "billing-api");
+        Assert.True(shell.Named<Button>("StartBlank").IsEffectivelyEnabled);
+
+        // Tab leaves the name for Cancel, then the starts in their order; the folder start needs a file picker, which this window has none of.
+        List<string?> walked = [];
+        for (var i = 0; i < 3; i++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            RenderedShell.Drain();
+            walked.Add((TopLevel.GetTopLevel(name)!.FocusManager!.GetFocusedElement() as Control)?.Name);
+        }
+
+        Assert.Equal(["CancelNewProject", "StartBlank", "StartDotEnv"], walked);
     });
 }

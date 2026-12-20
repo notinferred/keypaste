@@ -164,6 +164,10 @@ internal static partial class ScreenDrawing
                     {
                         DrawSecuritySeeded(id, sample!, output, width, scaling, check);
                     }
+                    else if (IsNewProject(file, sample))
+                    {
+                        DrawNewProjectSeeded(id, sample!, output, width, scaling, check);
+                    }
                     else if (IsProjects(file, sample))
                     {
                         DrawProjectsSeeded(id, sample!, output, width, scaling, check);
@@ -207,6 +211,11 @@ internal static partial class ScreenDrawing
         if (IsSecurity(sample))
         {
             return SecurityUnseeded(id, sample!);
+        }
+
+        if (file == _newProjectPage)
+        {
+            return NewProjectUnseeded(file, sample);
         }
 
         if (IsProjects(file, sample))

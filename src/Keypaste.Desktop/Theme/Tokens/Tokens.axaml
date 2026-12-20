@@ -547,6 +547,12 @@
   <x:Double x:Key="KpStartRowHeight">62</x:Double>
   <x:Double x:Key="KpStartTileSize">32</x:Double>
   <CornerRadius x:Key="KpRadiusStartTile">9</CornerRadius>
+  <Thickness x:Key="KpStartRowPad">14,0,12,0</Thickness>
+  <x:Double x:Key="KpStartRowGap">14</x:Double>
+  <x:Double x:Key="KpLabelGap">6</x:Double>
+  <x:Double x:Key="KpInlineGap">6</x:Double>
+  <x:Double x:Key="KpPlaceAddSize">20</x:Double>
+  <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-4</Thickness>
   <x:Double x:Key="KpStepRowHeight">44</x:Double>
   <x:Double x:Key="KpStepDotSize">20</x:Double>
   <x:Double x:Key="KpCommandChipHeight">28</x:Double>
@@ -872,7 +878,6 @@
   <x:Double x:Key="KpVariableAddInputMinWidth">48</x:Double>
   <x:Double x:Key="KpProjectFormWrapWideSpacing">12</x:Double>
   <x:Double x:Key="KpReviewChoiceMinWidth">140</x:Double>
-  <x:Double x:Key="KpNewProjectNameWidth">240</x:Double>
   <x:Double x:Key="KpNewStageNameWidth">200</x:Double>
   <x:Double x:Key="KpProjectRenameMinWidth">240</x:Double>
   <x:Double x:Key="KpProjectRenameMaxWidth">320</x:Double>

@@ -882,6 +882,33 @@ internal static class UseText
     /// <summary>The search field's menu row that runs what is typed: Search “env”.</summary>
     internal static string SearchFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SearchForValue, query);
 
+    /// <summary>The line under a new project's name: the vault it is made in.</summary>
+    internal static string NewProjectIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.NewProjectInValue, vault);
+
+    /// <summary>The folder start's line while the folder is read for its <c>.env</c> files.</summary>
+    internal static string ReadingFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.ReadingFolderValue, folder);
+
+    /// <summary>Under a new project's name that names a project already in the vault.</summary>
+    internal static string ProjectExists(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectExistsValue, project);
+
+    /// <summary>
+    /// Under a new project's name that core's rule refuses, in the screen's words: the separator it holds, or a control character; any other
+    /// refusal in core's own words.
+    /// </summary>
+    internal static string ProjectNameRefused(string project, string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(refusal);
+
+        var separator = project.IndexOfAny(['/', '\\']);
+
+        return separator >= 0
+            ? string.Format(CultureInfo.CurrentCulture, Strings.ProjectNameCantContainValue, project[separator])
+            : project.Any(char.IsControl) ? Strings.ProjectNameControlCharacters
+            : refusal.Length > 0 ? char.ToUpper(refusal[0], CultureInfo.CurrentCulture) + refusal[1..]
+            : refusal;
+    }
+
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
     internal static string SearchItems(int count) => Plural(count, Strings.SearchValueItemsOne, Strings.SearchValueItems);
 

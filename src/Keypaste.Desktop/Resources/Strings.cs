@@ -16,7 +16,6 @@ public static class Strings
     public static string ANameIsUpTo64CharactersWithNoQuoteOrSlash => Manager.GetString("ANameIsUpTo64CharactersWithNoQuoteOrSlash", CultureInfo.CurrentUICulture)!;
     public static string ANewerKeypasteValueIsReadyInstead => Manager.GetString("ANewerKeypasteValueIsReadyInstead", CultureInfo.CurrentUICulture)!;
     public static string AProjectIsTheItemsInYourX4fbb7f => Manager.GetString("AProjectIsTheItemsInYourX4fbb7f", CultureInfo.CurrentUICulture)!;
-    public static string AProjectIsTheItemsInYourX9f49b8 => Manager.GetString("AProjectIsTheItemsInYourX9f49b8", CultureInfo.CurrentUICulture)!;
     public static string ARecordDoesntMatch => Manager.GetString("ARecordDoesntMatch", CultureInfo.CurrentUICulture)!;
     public static string AReferenceFollowsTheRuleOfItsSource => Manager.GetString("AReferenceFollowsTheRuleOfItsSource", CultureInfo.CurrentUICulture)!;
     public static string AReleaseGivesX => Manager.GetString("AReleaseGivesX", CultureInfo.CurrentUICulture)!;
@@ -805,6 +804,7 @@ public static class Strings
     public static string NewName => Manager.GetString("NewName", CultureInfo.CurrentUICulture)!;
     public static string NewOfKindValue => Manager.GetString("NewOfKindValue", CultureInfo.CurrentUICulture)!;
     public static string NewProject => Manager.GetString("NewProject", CultureInfo.CurrentUICulture)!;
+    public static string NewProjectInValue => Manager.GetString("NewProjectInValue", CultureInfo.CurrentUICulture)!;
     public static string NewProjectLabel => Manager.GetString("NewProjectLabel", CultureInfo.CurrentUICulture)!;
     public static string NewSmartGroupLabel => Manager.GetString("NewSmartGroupLabel", CultureInfo.CurrentUICulture)!;
     public static string NewStage => Manager.GetString("NewStage", CultureInfo.CurrentUICulture)!;
@@ -886,6 +886,7 @@ public static class Strings
     public static string OpenAsItsOwnVault => Manager.GetString("OpenAsItsOwnVault", CultureInfo.CurrentUICulture)!;
     public static string OpenAtLogin => Manager.GetString("OpenAtLogin", CultureInfo.CurrentUICulture)!;
     public static string OpenAtLoginAwaitsApproval => Manager.GetString("OpenAtLoginAwaitsApproval", CultureInfo.CurrentUICulture)!;
+    public static string OpenIt => Manager.GetString("OpenIt", CultureInfo.CurrentUICulture)!;
     public static string OpenItem => Manager.GetString("OpenItem", CultureInfo.CurrentUICulture)!;
     public static string OpenKeePassFileLabel => Manager.GetString("OpenKeePassFileLabel", CultureInfo.CurrentUICulture)!;
     public static string OpenProjects => Manager.GetString("OpenProjects", CultureInfo.CurrentUICulture)!;
@@ -938,8 +939,11 @@ public static class Strings
     public static string Project => Manager.GetString("Project", CultureInfo.CurrentUICulture)!;
     public static string ProjectCount => Manager.GetString("ProjectCount", CultureInfo.CurrentUICulture)!;
     public static string ProjectCountOne => Manager.GetString("ProjectCountOne", CultureInfo.CurrentUICulture)!;
+    public static string ProjectExistsValue => Manager.GetString("ProjectExistsValue", CultureInfo.CurrentUICulture)!;
     public static string ProjectFoldersNowLinkByASealedFile => Manager.GetString("ProjectFoldersNowLinkByASealedFile", CultureInfo.CurrentUICulture)!;
     public static string ProjectName => Manager.GetString("ProjectName", CultureInfo.CurrentUICulture)!;
+    public static string ProjectNameCantContainValue => Manager.GetString("ProjectNameCantContainValue", CultureInfo.CurrentUICulture)!;
+    public static string ProjectNameControlCharacters => Manager.GetString("ProjectNameControlCharacters", CultureInfo.CurrentUICulture)!;
     public static string ProjectRecordUnmatchedFix => Manager.GetString("ProjectRecordUnmatchedFix", CultureInfo.CurrentUICulture)!;
     public static string ProjectSection => Manager.GetString("ProjectSection", CultureInfo.CurrentUICulture)!;
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
@@ -959,6 +963,7 @@ public static class Strings
     public static string ReadOnlyInTrash => Manager.GetString("ReadOnlyInTrash", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyTheVaultFileCantBeWritten => Manager.GetString("ReadOnlyTheVaultFileCantBeWritten", CultureInfo.CurrentUICulture)!;
     public static string ReadTheTerms => Manager.GetString("ReadTheTerms", CultureInfo.CurrentUICulture)!;
+    public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
     public static string RecentSearches => Manager.GetString("RecentSearches", CultureInfo.CurrentUICulture)!;
     public static string RecentUse => Manager.GetString("RecentUse", CultureInfo.CurrentUICulture)!;
@@ -1216,6 +1221,13 @@ public static class Strings
     public static string StagesAndVariablesValue => Manager.GetString("StagesAndVariablesValue", CultureInfo.CurrentUICulture)!;
     public static string StagesValue => Manager.GetString("StagesValue", CultureInfo.CurrentUICulture)!;
     public static string Start => Manager.GetString("Start", CultureInfo.CurrentUICulture)!;
+    public static string StartBlank => Manager.GetString("StartBlank", CultureInfo.CurrentUICulture)!;
+    public static string StartBlankLine => Manager.GetString("StartBlankLine", CultureInfo.CurrentUICulture)!;
+    public static string StartDotEnv => Manager.GetString("StartDotEnv", CultureInfo.CurrentUICulture)!;
+    public static string StartDotEnvLine => Manager.GetString("StartDotEnvLine", CultureInfo.CurrentUICulture)!;
+    public static string StartFolder => Manager.GetString("StartFolder", CultureInfo.CurrentUICulture)!;
+    public static string StartFolderLine => Manager.GetString("StartFolderLine", CultureInfo.CurrentUICulture)!;
+    public static string StartFrom => Manager.GetString("StartFrom", CultureInfo.CurrentUICulture)!;
     public static string StartsHidden => Manager.GetString("StartsHidden", CultureInfo.CurrentUICulture)!;
     public static string StartsHiddenLabel => Manager.GetString("StartsHiddenLabel", CultureInfo.CurrentUICulture)!;
     public static string StartsLockedWithNoWindow => Manager.GetString("StartsLockedWithNoWindow", CultureInfo.CurrentUICulture)!;

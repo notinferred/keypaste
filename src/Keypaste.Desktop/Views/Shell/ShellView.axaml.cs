@@ -207,10 +207,11 @@ internal sealed partial class ShellView : UserControl
         e.Container.Focusable = e.Container.DataContext is PlaceRow or SectionRow;
     }
 
-    /// <summary>A label cannot be chosen, so a press on it selects nothing.</summary>
+    /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow })
+        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow }
+            && !source.GetSelfAndVisualAncestors().OfType<Button>().Any())
         {
             e.Handled = true;
         }

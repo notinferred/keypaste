@@ -24,7 +24,11 @@
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
       WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
       ComboBox.review-choice            an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
-      TextBox.projects-new-name         a new project's name, 240 wide; stage-input a new stage's, 200; rename-input a project's new name, 240 to 320
+      TextBox.stage-input               a new stage's name, 200 wide; rename-input a project's new name, 240 to 320
+      StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
+      StackPanel.projects-starts        New project's Start from over its starts, 6 apart, at the item pane's inset
+      Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
+                                        each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
       Grid.paste-row                    one name of a paste or an import: its lines, its change and its type, 12 apart and 2 down
@@ -122,8 +126,61 @@
   <Style Selector="ComboBox.review-choice, TextBox.review-choice">
     <Setter Property="MinWidth" Value="{StaticResource KpReviewChoiceMinWidth}" />
   </Style>
-  <Style Selector="TextBox.projects-new-name">
-    <Setter Property="Width" Value="{DynamicResource KpNewProjectNameWidth}" />
+  <Style Selector="StackPanel.projects-name-problem">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpInlineGap}" />
+  </Style>
+  <Style Selector="StackPanel.projects-name-problem > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+  </Style>
+  <Style Selector="StackPanel.projects-name-problem > Button.link">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+  </Style>
+  <Style Selector="StackPanel.projects-starts">
+    <Setter Property="Spacing" Value="{DynamicResource KpLabelGap}" />
+  </Style>
+  <Style Selector="Button.projects-start">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Height" Value="{DynamicResource KpStartRowHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpStartRowPad}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.projects-start.next">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="Button.projects-start:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <Style Selector="Button.projects-start:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpStartRowGap}" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid > ctl|ItemIcon.start-tile">
+    <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpStartTileSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusStartTile}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid > StackPanel.start-lines">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid > StackPanel.start-lines > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid > StackPanel.start-lines > TextBlock.start-line">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Button.projects-start > Grid > ctl|KpIcon.start-go">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="TextBox.stage-input">
     <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />

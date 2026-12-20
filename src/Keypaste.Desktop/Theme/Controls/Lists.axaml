@@ -231,6 +231,14 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
+  <!-- The + beside Projects' label: a 20 target, its 12 icon over the counts' column and centred on the label, muted. -->
+  <Style Selector="Button.place-add">
+    <Setter Property="Width" Value="{DynamicResource KpPlaceAddSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpPlaceAddSize}" />
+    <Setter Property="Margin" Value="{DynamicResource KpPlaceAddMargin}" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <!-- A rail tile's parts (RailRow): its icon centred, muted until chosen; a mark in its top right corner. -->
   <Style Selector="Panel.rail-tile">
     <Setter Property="Width" Value="{DynamicResource KpTileSize}" />

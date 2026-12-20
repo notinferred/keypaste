@@ -268,7 +268,14 @@
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:SectionRow">
-                  <TextBlock Classes="size-11-5 place-label" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="size-11-5 place-label" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+                    <Button x:Name="NewProjectButton" Grid.Column="1" Classes="ghost icon sm place-add" IsVisible="{Binding OffersNew}"
+                            Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).NewProjectCommand, FallbackValue={x:Null}}"
+                            ToolTip.Tip="{x:Static res:Strings.NewProject}" AutomationProperties.Name="{x:Static res:Strings.NewProject}">
+                      <ctl:KpIcon Classes="small" Icon="plus" />
+                    </Button>
+                  </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">

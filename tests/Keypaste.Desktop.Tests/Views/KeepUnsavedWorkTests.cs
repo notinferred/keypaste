@@ -26,12 +26,20 @@ public sealed class KeepUnsavedWorkTests
     /// <summary>A form as a test drives it: whether it is showing, and what makes its confirm able to write.</summary>
     private sealed record Form(Func<bool> IsOpen, Action Fill, bool IsDanger = false, bool Writes = true);
 
-    public static TheoryData<string> ConfirmingForms =>
+    private static readonly string[] _confirmingForms =
     [
         "new item", "rotate",
         "new project", "new environment", "paste preview", "replace key", "tag change",
         "restore revision", "import env",
     ];
+
+    public static TheoryData<string> ConfirmingForms => [.. _confirmingForms];
+
+    /// <summary>
+    /// The confirming forms whose action sits beside Cancel; New project's actions are its starts under the name, Cancel alone in its header
+    /// as a new item's is beside Save (A83).
+    /// </summary>
+    public static TheoryData<string> ConfirmingRows => [.. _confirmingForms.Where(name => name != "new project")];
 
     /// <summary>A field edited in place, which has no buttons: Return or clicking away keeps it and Esc restores it.</summary>
     public static TheoryData<string> InPlaceEdits => ["add field", "edit"];
@@ -225,7 +233,7 @@ public sealed class KeepUnsavedWorkTests
     });
 
     [Theory]
-    [MemberData(nameof(ConfirmingForms))]
+    [MemberData(nameof(ConfirmingRows))]
     [MemberData(nameof(DangerForms))]
     [InlineData("forget recent")]
     public Task Every_confirmation_puts_Cancel_first_and_the_action_last(string name) => HeadlessSession.On(() =>

@@ -1283,16 +1283,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EnvSetsViewModel.OpenProject) && sender is EnvSetsViewModel projects)
+        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) && sender is EnvSetsViewModel projects)
         {
             FollowOpenProject(projects);
         }
     }
 
-    /// <summary>The sidebar highlights the project Environments has open, however it was opened, under its vault's Environments.</summary>
+    /// <summary>
+    /// The sidebar highlights the project Environments has open, however it was opened, under its vault's Environments; none while New project
+    /// is open, since the project being made isn't listed yet.
+    /// </summary>
     private void FollowOpenProject(EnvSetsViewModel projects)
     {
-        _openProject = projects.OpenProject?.Name;
+        _openProject = projects.IsAdding ? null : projects.OpenProject?.Name;
         RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
     }

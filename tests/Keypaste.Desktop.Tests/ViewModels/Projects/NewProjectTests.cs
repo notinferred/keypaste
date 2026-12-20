@@ -1,0 +1,192 @@
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels.Projects;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
+
+/// <summary>
+/// New project: the name typed in place, refused in place by the rule <c>keypaste project set</c> keeps or when a project has it, and three
+/// starts that wait for a name nothing refuses: Blank opens the project's first stage, a <c>.env</c> opens the review of the clipboard's lines, a
+/// folder is read and its files reviewed. Nothing is written until a variable is saved.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class NewProjectTests : IDisposable
+{
+    private readonly TempVault _fixture = new();
+    private readonly AppVaultSession _session;
+    private readonly FakeClipboard _clipboard = new();
+    private readonly ClipboardCountdown _countdown;
+    private readonly FakeVaultFilePicker _picker = new();
+
+    public NewProjectTests()
+    {
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "dev-db");
+            vault.Save();
+        }
+
+        _countdown = new(_clipboard, new ManualClock(AppClock.Start));
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+        _countdown.Dispose();
+        _fixture.Dispose();
+    }
+
+    private EnvSetsViewModel Adding()
+    {
+        var screen = new EnvSetsViewModel(_session, _countdown, _picker);
+        screen.BeginAddCommand.Execute(null);
+        Assert.True(screen.IsAdding);
+        return screen;
+    }
+
+    private static bool[] Starts(EnvSetsViewModel screen) =>
+        [screen.StartBlankCommand.CanExecute(null), screen.StartDotEnvCommand.CanExecute(null), screen.StartFolderCommand.CanExecute(null)];
+
+    [Fact]
+    public void The_starts_wait_dimmed_until_a_name_nothing_refuses_and_the_vault_names_the_line()
+    {
+        using var screen = Adding();
+
+        Assert.Equal([false, false, false], Starts(screen));
+        Assert.Null(screen.NewProjectProblem);
+        Assert.Equal(UseText.NewProjectIn(Path.GetFileNameWithoutExtension(_fixture.Path_)), screen.NewProjectLine);
+
+        screen.NewProject = "billing-api";
+
+        Assert.Equal([true, true, true], Starts(screen));
+        Assert.Null(screen.NewProjectProblem);
+
+        screen.NewProject = "   ";
+
+        Assert.Equal([false, false, false], Starts(screen));
+        Assert.Null(screen.NewProjectProblem);
+    }
+
+    [Theory]
+    [InlineData("billing/api", "A project name can’t contain /")]
+    [InlineData("billing\\api", "A project name can’t contain \\")]
+    [InlineData("billing\u0007api", "A project name can’t contain control characters")]
+    public void A_name_core_refuses_is_refused_in_place_and_the_starts_wait(string name, string refusal)
+    {
+        using var screen = Adding();
+        Assert.False(EnvConvention.IsValidProject(name, out _));
+
+        screen.NewProject = name;
+
+        Assert.Equal(refusal, screen.NewProjectProblem);
+        Assert.True(screen.HasNewProjectProblem);
+        Assert.False(screen.IsNameTaken);
+        Assert.Equal([false, false, false], Starts(screen));
+
+        // Return in the name presses Blank, which refuses as the line says and opens no project of that name.
+        var before = screen.OpenProject;
+        screen.ConfirmAddCommand.Execute(null);
+        Assert.True(screen.IsAdding);
+        Assert.Same(before, screen.OpenProject);
+    }
+
+    [Fact]
+    public void A_name_the_vault_holds_is_taken_and_Open_it_opens_that_project()
+    {
+        using var screen = Adding();
+
+        screen.NewProject = "acme-api";
+
+        Assert.Equal("acme-api already exists.", screen.NewProjectProblem);
+        Assert.True(screen.IsNameTaken);
+        Assert.Equal([false, false, false], Starts(screen));
+
+        screen.OpenTakenCommand.Execute(null);
+
+        Assert.False(screen.IsAdding);
+        Assert.Equal("acme-api", screen.OpenProject?.Name);
+    }
+
+    [Fact]
+    public void Blank_opens_the_new_projects_first_stage_and_writes_nothing()
+    {
+        var written = File.GetLastWriteTimeUtc(_fixture.Path_);
+        using var screen = Adding();
+        screen.NewProject = "billing-api";
+
+        screen.StartBlankCommand.Execute(null);
+
+        Assert.False(screen.IsAdding);
+        Assert.Equal("billing-api", screen.OpenProject?.Name);
+        Assert.Equal(EnvProfileNames.Default, screen.OpenProject?.SelectedProfile);
+        Assert.Contains(screen.Rows, row => row.Name == "billing-api");
+        Assert.Equal(written, File.GetLastWriteTimeUtc(_fixture.Path_));
+
+        using var read = _session.Read();
+        Assert.Null(ProjectCatalog.Read(read.Vault!).Find("billing-api"));
+    }
+
+    [Fact]
+    public async Task The_dotenv_start_opens_the_project_on_the_review_of_the_clipboards_lines()
+    {
+        _clipboard.Plant("STRIPE_KEY=sk_test_new-project-0c1d\nPORT=8080\n");
+        using var screen = Adding();
+        screen.NewProject = "billing-api";
+
+        screen.StartDotEnvCommand.Execute(null);
+        var opened = screen.OpenProject!;
+        await (opened.Paste.PasteCommand.ExecutionTask ?? Task.CompletedTask);
+
+        Assert.Equal("billing-api", opened.Name);
+        Assert.True(opened.Paste.IsPreviewing);
+    }
+
+    [Fact]
+    public async Task The_folder_start_reads_the_folder_with_the_starts_waiting_then_reviews_its_files()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "billing-api")).FullName;
+        File.WriteAllText(Path.Combine(folder, ".env"), "PORT=8080\n");
+        _picker.DotEnvFolder = folder;
+        using var screen = Adding();
+        screen.NewProject = "billing-api";
+        List<(string? Reading, bool Ready, string Line)> seen = [];
+        screen.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EnvSetsViewModel.ReadingFolder))
+            {
+                seen.Add((screen.ReadingFolder, screen.StartsReady, screen.FolderLine));
+            }
+        };
+
+        await screen.StartFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(folder, seen[0].Reading);
+        Assert.False(seen[0].Ready);
+        Assert.Equal(UseText.ReadingFolder("~/billing-api"), seen[0].Line.Replace(_fixture.Home, "~", StringComparison.Ordinal));
+        Assert.Null(screen.ReadingFolder);
+        Assert.Equal(Strings.StartFolderLine, screen.FolderLine);
+        Assert.Equal("billing-api", screen.OpenProject?.Name);
+        Assert.Equal(".env", screen.OpenProject?.Folder.ReviewFileName);
+    }
+
+    [Fact]
+    public async Task A_cancelled_folder_picker_leaves_New_project_as_it_was()
+    {
+        using var screen = Adding();
+        screen.NewProject = "billing-api";
+
+        await screen.StartFolderCommand.ExecuteAsync(null);
+
+        Assert.True(screen.IsAdding);
+        Assert.Null(screen.ReadingFolder);
+        Assert.Equal([true, true, true], Starts(screen));
+    }
+}

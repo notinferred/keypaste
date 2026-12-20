@@ -8,7 +8,7 @@
     Classes:
       Border.new-item            the pane, on the item pane's ground
       Button.item-tile           the header's tile as ItemIcon.tile draws it, a button that switches the kind
-      FieldCell.new-title        the title on its edit line, up to 420 wide, its words in the sans
+      FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
@@ -55,6 +55,9 @@
   </Style>
   <Style Selector="ctl|FieldCell.new-title /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.new-title:error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />

@@ -421,13 +421,15 @@ public sealed class ShellViewModelTests : IDisposable
 
     /// <summary>
     /// With one environment, a second could be neither made nor imported from a file: both lived only in the empty state, hidden
-    /// once one existed. They are the list's own now, whatever it holds.
+    /// once one existed. Import .env… opens New project whatever the list holds, and its folder start imports the folder's .env.
     /// </summary>
     [Fact]
     public void With_one_environment_another_can_still_be_made_or_imported_from_a_file()
     {
-        var picker = new FakeVaultFilePicker { DotEnvPath = Path.Combine(_fixture.Home, "second.env") };
-        File.WriteAllText(picker.DotEnvPath, "SECOND_KEY=second\n");
+        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "second")).FullName;
+        var file = Path.Combine(folder, ".env");
+        File.WriteAllText(file, "SECOND_KEY=second\n");
+        var picker = new FakeVaultFilePicker { DotEnvFolder = folder };
         using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker);
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
@@ -435,20 +437,21 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.True(env.BeginImportCommand.CanExecute(null));
         env.BeginImportCommand.Execute(null);
+        Assert.True(env.IsAdding);
         env.NewProject = "second";
-        env.ConfirmAddCommand.Execute(null);
+        env.StartFolderCommand.Execute(null);
 
+        Eventually.Holds(() => env.OpenProject?.Folder.IsReviewingMove == true, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
         var second = env.OpenProject!;
         Assert.Equal("second", second.Name);
-        Eventually.Holds(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
-        Assert.Equal("Import second.env", second.Folder.ReviewTitle);
+        Assert.Equal("Import .env", second.Folder.ReviewTitle);
         Assert.Equal("dev", second.Folder.ReviewStage);
         second.Folder.ImportKeepCommand.Press();
 
         Assert.Null(env.Error);
         Assert.Equal(["billing", "second"], env.Rows.Select(row => row.Name));
         Assert.Equal("second", env.SelectedRow?.Name);
-        Assert.True(File.Exists(picker.DotEnvPath));
+        Assert.True(File.Exists(file));
     }
 
     [Fact]

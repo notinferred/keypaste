@@ -297,9 +297,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
     }
 
-    private void BeginFolder(string folder)
+    private void BeginFolder(string folder) => ReviewFolder(folder, FolderEnvScan.Candidates(folder));
+
+    /// <summary>Shows the review of the <c>.env</c> files a folder was found to hold, or says it holds none; writes nothing.</summary>
+    internal void ReviewFolder(string folder, IReadOnlyList<string> found)
     {
-        var found = FolderEnvScan.Candidates(folder);
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(found);
 
         if (found.Count == 0)
         {
