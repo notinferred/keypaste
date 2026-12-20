@@ -142,7 +142,7 @@ public sealed class SavesOffTheWindowTests : IDisposable
         _entries.Selected = _entries.Rows.Single();
         var detail = _entries.Detail!;
         detail.EditCommand.Press();
-        detail.DraftNotes = "saved while leaving";
+        detail.NewNotes.Load("saved while leaving");
         Assert.NotNull(detail.UnsavedDraft);
         var holding = HoldTheQueue();
 

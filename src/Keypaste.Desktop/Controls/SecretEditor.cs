@@ -94,6 +94,10 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> ShowsWhileInFrontProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(ShowsWhileInFront));
 
+    /// <summary>Whether Return adds a line and the value wraps to the editor's width, as notes are typed; it grows with its lines up to its MaxHeight.</summary>
+    internal static readonly StyledProperty<bool> AcceptsReturnProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(AcceptsReturn));
+
     /// <summary>Whether the value is masked whatever else holds, as an item's Edit is once a menu opened or it sat untouched.</summary>
     internal static readonly StyledProperty<bool> MaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(Masked));
@@ -111,8 +115,8 @@ internal sealed class SecretEditor : Control
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
-        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty, ShowsWhileInFrontProperty, MaskedProperty);
-        AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty);
+        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty, ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty);
+        AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty, AcceptsReturnProperty, MaskedProperty);
     }
 
     public SecretEditor()
@@ -233,6 +237,12 @@ internal sealed class SecretEditor : Control
         set => SetValue(ShowsWhileInFrontProperty, value);
     }
 
+    internal bool AcceptsReturn
+    {
+        get => GetValue(AcceptsReturnProperty);
+        set => SetValue(AcceptsReturnProperty, value);
+    }
+
     internal bool Masked
     {
         get => GetValue(MaskedProperty);
@@ -299,6 +309,11 @@ internal sealed class SecretEditor : Control
         }
         else if (change.Property == MaskedLengthProperty)
         {
+            if (AcceptsReturn)
+            {
+                InvalidateMeasure();
+            }
+
             // A change this control did not make, such as Generate filling the value, leaves the caret at its end.
             if (Length != _lengthSeen)
             {
@@ -387,7 +402,7 @@ internal sealed class SecretEditor : Control
 
         _menuOpen = false;
         Focus(NavigationMethod.Pointer);
-        MoveCaret(CaretAt(e.GetPosition(this).X));
+        MoveCaret(AcceptsReturn && ShowsValue ? LineCaretAt(e.GetPosition(this)) : CaretAt(e.GetPosition(this).X));
         e.Handled = true;
     }
 
@@ -478,6 +493,13 @@ internal sealed class SecretEditor : Control
                 e.Handled = true;
                 break;
 
+            case Key.Enter when AcceptsReturn && e.KeyModifiers == KeyModifiers.None && Sink is { } lines:
+                var line = Caret;
+                lines.Insert(line, '\n');
+                MoveCaret(line + 1);
+                e.Handled = true;
+                break;
+
             // Left to the row around it, whose Return keeps, unless something listens here.
             case Key.Enter:
                 Kept?.Invoke(this, EventArgs.Empty);
@@ -501,6 +523,18 @@ internal sealed class SecretEditor : Control
         _caret = Math.Clamp(to, 0, Length);
         _lengthSeen = Length;
         InvalidateVisual();
+    }
+
+    private int LineCaretAt(Point at)
+    {
+        if (Sink?.RevealEntered()?.Reveal() is not { Length: > 0 } shown)
+        {
+            return 0;
+        }
+
+        using var text = Lines(shown, Bounds.Width);
+        var hit = text.HitTestPoint(at);
+        return Math.Clamp(hit.TextPosition + (hit.IsTrailing ? 1 : 0), 0, shown.Length);
     }
 
     private int CaretAt(double x)
@@ -544,6 +578,14 @@ internal sealed class SecretEditor : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var line = Layout("•");
+
+        // Lines shown take their wrapped height; masked, they take one line, as the mask draws.
+        if (AcceptsReturn && ShowsValue && Sink?.RevealEntered()?.Reveal() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
+        {
+            using var lines = Lines(shown, availableSize.Width);
+            return new Size(0, Math.Max(line.Height, lines.Height));
+        }
+
         return new Size(0, line.Height);
     }
 
@@ -564,6 +606,12 @@ internal sealed class SecretEditor : Control
 
         // The value is read for this frame alone and goes out of scope with it.
         var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
+
+        if (AcceptsReturn && shown is not null)
+        {
+            RenderLines(context, bounds, shown);
+            return;
+        }
         var text = shown is not null ? Layout(shown) : null;
 
         if (text is not null)
@@ -604,6 +652,29 @@ internal sealed class SecretEditor : Control
             }
         }
     }
+
+    // Lines shown wrap to the editor's width from its top, the caret where the text puts its position, scrolled so the caret stays in view.
+    private void RenderLines(DrawingContext context, Rect bounds, string shown)
+    {
+        using var text = Lines(shown, bounds.Width);
+        var caret = text.HitTestTextPosition(Math.Min(Caret, shown.Length));
+        var caretHeight = caret.Height > 0 ? caret.Height : Layout("•").Height;
+        var offset = Math.Min(0, bounds.Height - (caret.Top + caretHeight));
+
+        using (context.PushClip(bounds))
+        {
+            text.Draw(context, new Point(0, offset));
+
+            if (HasCaret)
+            {
+                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(caret.Left, offset + caret.Top, _caretWidth, caretHeight));
+            }
+        }
+    }
+
+    // The value's lines wrapped to the editor's width, in its face, leaving room for the caret at a line's end.
+    private Avalonia.Media.TextFormatting.TextLayout Lines(string shown, double width) =>
+        new(shown, new Typeface(FontFamily), FontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, width - _caretWidth));
 
     private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>
         new(

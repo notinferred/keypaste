@@ -881,11 +881,15 @@
                           <StackPanel>
                           <!-- Lines are typed in a box as tall as they are, up to a fixed height that then scrolls. -->
                           <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                            <Panel>
-                              <TextBox x:Name="DraftNotes" IsVisible="{Binding !IsEditMasked}" Classes="bare lines notes-editor" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
-                              <!-- Masked, the notes show a stored value's 12 dots and no text control holds them. -->
-                              <ctl:RevealedValue x:Name="DraftNotesMasked" MaskedLength="{Binding DraftNotes.Length}" IsVisible="{Binding IsEditMasked}" AutomationProperties.Name="{x:Static res:Strings.Notes}" />
-                            </Panel>
+                            <!-- Drawn, never held by a text control, as every secret in Edit is: Return adds a line, and it masks with them. -->
+                            <ctl:SecretEditor x:Name="DraftNotes"
+                                              Classes="in-place notes-editor"
+                                              AcceptsReturn="True"
+                                              ShowsWhileInFront="True"
+                                              Masked="{Binding IsEditMasked}"
+                                              Sink="{Binding NewNotes}"
+                                              MaskedLength="{Binding NewNotes.MaskedLength}"
+                                              AutomationProperties.Name="{x:Static res:Strings.Notes}" />
                           </ctl:FieldCell>
                           <ctl:FieldCell IsVisible="{Binding ShowsAddNote}">
                             <TextBlock x:Name="NoNotes" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.AddANote}" />

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -246,7 +247,7 @@ public sealed class ItemEditTests
         Assert.False(token.ShowsValue);
         Assert.Equal(new string('•', RenderedShell.Current.Length + 1), password.Drawn);
         Assert.Equal(new string('•', 12), token.Drawn);
-        Assert.False(shell.Named<TextBox>("DraftNotes").IsEffectivelyVisible, "the notes stayed in a text control while masked");
+        Assert.False(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the notes stayed shown while masked");
         Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
@@ -260,6 +261,39 @@ public sealed class ItemEditTests
         Assert.False(detail.IsEditMasked, $"coming back after {trigger} did not show the secrets again");
         Assert.True(password.ShowsValue);
         Assert.True(token.ShowsValue);
+    });
+
+    /// <summary>
+    /// Notes in Edit are drawn by the secret editor, lines and all, and no text control or accessibility peer holds them, shown or masked, since
+    /// notes stay hidden until shown (THREATS T-25).
+    /// </summary>
+    [Fact]
+    public Task Notes_in_Edit_reach_no_accessibility_layer_shown_or_masked() => HeadlessSession.On(() =>
+    {
+        const string first = "SENTINEL-NOTES-8d2c";
+        using var shell = new RenderedShell("keypaste-edit-notes-peer-", vault => Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = first + "\nSENTINEL-NOTES-LINE-2" })));
+        shell.Window.Width = 1400;
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+
+        var editor = shell.Named<SecretEditor>("DraftNotes");
+        Assert.True(editor.ShowsValue, "the notes are not shown in Edit");
+        var frame = shell.Frame();
+        Assert.True(frame.Shows(first, new TextStyle(new Typeface(editor.FontFamily), editor.FontSize), frame.Of(editor, shell.Window)), "the notes are not drawn in their editor");
+
+        foreach (var shown in new[] { true, false })
+        {
+            if (!shown)
+            {
+                WindowInput.Deactivate(shell.Window);
+                Assert.False(editor.ShowsValue, "the notes stayed shown once the window lost the front");
+            }
+
+            AutomationSurface.AssertNothingExposes(shell.Window, first);
+            AutomationSurface.AssertNothingExposes(shell.Window, "SENTINEL-NOTES-LINE-2");
+            Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(first, StringComparison.Ordinal));
+        }
     });
 
     /// <summary>A lock drops the whole edit and zeroes every secret typed, the password's and each field's, and writes nothing.</summary>
@@ -448,17 +482,23 @@ public sealed class ItemEditTests
         entries.Detail!.EditCommand.Press();
         shell.Settle();
         Assert.Equal(atRest, notes.Bounds.Height, 0.5);
-        WindowInput.Click(shell.Window, shell.Named<TextBox>("DraftNotes"));
+        WindowInput.Click(shell.Window, shell.Named<SecretEditor>("DraftNotes"));
 
-        WindowInput.Type(shell.Window, "one");
-        WindowInput.Enter(shell.Window);
-        WindowInput.Type(shell.Window, "two\nthree\nfour\nfive\nsix");
+        foreach (var line in new[] { "one", "two", "three", "four", "five", "six" })
+        {
+            WindowInput.Type(shell.Window, line);
+            WindowInput.Enter(shell.Window);
+        }
+
         shell.Settle();
         var full = under.TranslatePoint(default, shell.Window)!.Value.Y;
-        WindowInput.Type(shell.Window, "\nseven\neight");
+        WindowInput.Type(shell.Window, "seven");
+        WindowInput.Enter(shell.Window);
+        WindowInput.Type(shell.Window, "eight");
         shell.Settle();
 
         Assert.True(entries.Detail!.IsEditing, "Return in the notes saved instead of adding a line");
+        Assert.Equal("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight", entries.Detail.NewNotes.Compose());
         Assert.Equal(full, under.TranslatePoint(default, shell.Window)!.Value.Y);
     });
 
@@ -707,7 +747,7 @@ public sealed class ItemEditTests
 
         entries.Detail!.EditCommand.Press();
         shell.Settle();
-        entries.Detail.DraftNotes = "edited";
+        entries.Detail.NewNotes.Load("edited");
         WindowInput.Escape(shell.Window);
 
         var history = entries.Detail!.History;

@@ -627,7 +627,7 @@ public sealed class ShellStatusTests
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
         detail.EditCommand.Press();
-        detail.DraftNotes = "mine";
+        detail.NewNotes.Load("mine");
 
         using (var other = ClaimedVault.Open(fixture.Path_, TempVault.Password))
         {
@@ -759,7 +759,7 @@ public sealed class ShellStatusTests
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
         detail.EditCommand.Press();
-        detail.DraftNotes = "typed before the merge";
+        detail.NewNotes.Load("typed before the merge");
 
         SaveElsewhere(fixture, "ELSEWHERE");
         await MergedByThePoll(shell, clock);
@@ -768,7 +768,7 @@ public sealed class ShellStatusTests
         Assert.Same(entries, shell.Content);
         Assert.Same(detail, entries.Detail);
         Assert.True(detail.IsEditing);
-        Assert.Equal("typed before the merge", detail.DraftNotes);
+        Assert.Equal("typed before the merge", detail.NewNotes.Compose());
 
         detail.SaveCommand.Press();
         Assert.False(detail.IsEditing, entries.Error);
@@ -941,7 +941,7 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
         detail.EditCommand.Press();
-        detail.DraftNotes = "mine";
+        detail.NewNotes.Load("mine");
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
@@ -1005,7 +1005,7 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
         detail.EditCommand.Press();
-        detail.DraftNotes = "mine";
+        detail.NewNotes.Load("mine");
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Notes = "theirs" })));
         await MergedByThePoll(shell, clock);
@@ -1053,7 +1053,7 @@ public sealed class ShellStatusTests
         var detail = OpenExample(shell);
 
         detail.EditCommand.Press();
-        detail.DraftNotes = "typed";
+        detail.NewNotes.Load("typed");
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
@@ -1080,7 +1080,7 @@ public sealed class ShellStatusTests
         var fields = detail.Fields;
 
         detail.EditCommand.Press();
-        detail.DraftNotes = "typed";
+        detail.NewNotes.Load("typed");
         detail.CancelCommand.Press();
 
         Assert.Same(fields, detail.Fields);
@@ -1096,7 +1096,7 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
         detail.EditCommand.Press();
-        detail.DraftNotes = "typed";
+        detail.NewNotes.Load("typed");
 
         Elsewhere(fixture, other =>
         {

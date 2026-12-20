@@ -167,7 +167,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "typed then dropped";
+        entries.Detail.NewNotes.Load("typed then dropped");
         Key(shell, PhysicalKey.Escape);
         Assert.False(shell.Shell.HasDiscardPrompt, "Esc asked before restoring the field");
         Assert.False(entries.Detail!.IsEditing);
@@ -176,7 +176,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "two-factor on";
+        entries.Detail.NewNotes.Load("two-factor on");
         entries.Detail.SaveCommand.Press();
         shell.Settle();
         Assert.False(entries.Detail!.IsEditing, $"the field stayed in its edit after the keep: {entries.Error}");
@@ -215,7 +215,7 @@ public sealed class ItemReadsAsPasswordsTests
         var entries = Open(shell, "github");
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "mine";
+        entries.Detail.NewNotes.Load("mine");
 
         using (var other = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
         {
@@ -231,7 +231,7 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Contains(error.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
         Assert.True(entries.Detail.IsEditing, "the refused keep ended the edit");
         Assert.True(shell.Named<Control>("NotesEditor").IsEffectivelyVisible);
-        Assert.Equal("mine", shell.Named<TextBox>("DraftNotes").Text);
+        Assert.True(entries.Detail.NewNotes.Holds("mine"), "the refused save lost the notes typed");
     });
 
     /// <summary>Security's verdict on the password is one line under the fields, weak or strong, never by value, and Change password… edits the password with the generator open.</summary>

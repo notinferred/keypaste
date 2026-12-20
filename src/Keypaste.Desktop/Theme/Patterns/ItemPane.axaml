@@ -425,8 +425,11 @@
     <Setter Property="Margin" Value="{StaticResource KpUrlBreaksMargin}" />
   </Style>
   <!-- The notes' editor as tall as their lines, one line at least, as Edit draws every row at its own height, up to a fixed height that scrolls. -->
-  <Style Selector="TextBox.notes-editor">
+  <Style Selector="ctl|SecretEditor.notes-editor">
     <Setter Property="MaxHeight" Value="{DynamicResource KpNotesEditorHeight}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
   <!-- The tags being edited above the box that adds one. -->
   <Style Selector="StackPanel.tags-editor">

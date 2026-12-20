@@ -28,7 +28,7 @@ public sealed class EditingStandardsTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        Assert.Contains(name, new[] { "DraftTitle", "DraftUsername", "DraftUrl", "DraftNotes" });
+        Assert.Contains(name, new[] { "DraftTitle", "DraftUsername", "DraftUrl" });
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
         return (shell, entries.Detail);
@@ -56,7 +56,8 @@ public sealed class EditingStandardsTests
         RenderedShell.Drain();
     }
 
-    public static TheoryData<string> TextFields => new() { "DraftTitle", "DraftUsername", "DraftUrl", "DraftNotes" };
+    // The notes are drawn by the secret editor in Edit, never a text control, so they are not among them.
+    public static TheoryData<string> TextFields => new() { "DraftTitle", "DraftUsername", "DraftUrl" };
 
     [Theory]
     [MemberData(nameof(TextFields))]

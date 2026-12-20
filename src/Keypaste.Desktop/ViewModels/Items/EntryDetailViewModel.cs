@@ -159,6 +159,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         NewPassword = new SecretField(clipboard);
+        NewNotes = new SecretField(clipboard);
+        NewNotes.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NotesChanged));
         NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
@@ -421,7 +423,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
     private bool EditChanges() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
-        || DraftNotes != _editOpenedWith.Notes || _passwordEdited || DraftTag.Trim().Length > 0
+        || NotesChanged || _passwordEdited || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
@@ -454,7 +456,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool UrlChanged => IsEditing && DraftUrl != _editOpenedWith.Url;
 
-    internal bool NotesChanged => IsEditing && DraftNotes != _editOpenedWith.Notes;
+    internal bool NotesChanged => IsEditing && !NewNotes.Holds(_editOpenedWith.Notes);
 
     internal bool TagsChanged => IsEditing && !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
@@ -1528,9 +1530,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(UrlChanged))]
     internal partial string DraftUrl { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NotesChanged))]
-    internal partial string DraftNotes { get; set; } = string.Empty;
+    /// <summary>The notes in Edit, held as a secret is, since notes are hidden until shown: drawn by the editor and never in a text control.</summary>
+    internal SecretField NewNotes { get; }
 
     /// <summary>Copies the password, with the auto-clearing countdown.</summary>
     internal AsyncRelayCommand CopyPasswordCommand { get; }
@@ -1674,7 +1675,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Notes = string.Empty;
         DraftUsername = string.Empty;
         DraftUrl = string.Empty;
-        DraftNotes = string.Empty;
+        NewNotes.Dispose();
         PasswordLength = 0;
         _uuid = null;
         Reference = null;
@@ -2335,7 +2336,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle = Title;
         DraftUsername = Username;
         DraftUrl = Url;
-        DraftNotes = Notes;
+        NewNotes.Load(Notes);
         NewPassword.Clear();
         OpenEditedRows();
         DraftTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag)).Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
@@ -2448,6 +2449,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _usedInEdit = false;
         _passwordFromPopover = false;
         NewPassword.Clear();
+        NewNotes.Clear();
         DisposeEditedFields();
         DraftTags = [];
         DraftTag = string.Empty;
@@ -2623,7 +2625,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Title = title != _editOpenedWith.Title ? title : null,
             Username = DraftUsername != _editOpenedWith.Username ? DraftUsername : null,
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
-            Notes = DraftNotes != _editOpenedWith.Notes ? DraftNotes : null,
+            Notes = NotesChanged ? NewNotes.Compose() : null,
             Password = _passwordEdited ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
             Order = _editOrderChanged ? [.. AllEditedFields.Where(row => row.ToEdit() is not null || !row.IsNew).Select(row => row.Name.Trim())] : null,
