@@ -200,6 +200,7 @@ internal static partial class ScreenDrawing
             }
 
             WindowInput.Drain();
+            ShowSampleCounts(window, shell, sample);
             Save(window, output, id);
             check?.Invoke(window, id);
             window.Close();

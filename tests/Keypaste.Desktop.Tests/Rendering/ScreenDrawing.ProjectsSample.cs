@@ -162,14 +162,9 @@ internal static partial class ScreenDrawing
         {
             var project = sample.Sidebar!.First(place => place.Selected).Place;
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            // The sidebar's folders and counts as any place's are, less the stages' items the project's own filler makes.
+            // The sidebar's folders and other projects as any place's are; the chosen project is its stages' items, written below.
             var stageItems = FillProjectFromSample(sample, project);
-            FillFromSample(path, sample with
-            {
-                Sidebar = [.. sample.Sidebar!.Select(place => place.Section == "Projects" ? place with { Count = null }
-                    : place.Place == "All items" && Count(place.Count) is { } all ? place with { Count = (all - stageItems.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) }
-                    : place)],
-            });
+            FillFromSample(path, sample);
 
             using (var vault = ClaimedVault.Open(path, _master))
             {
@@ -268,6 +263,8 @@ internal static partial class ScreenDrawing
                     WindowInput.Drain();
                 }
             }
+
+            ShowSampleCounts(window, shell, sample);
 
             // The menu the drawing shows open, opened from the window's button whose menu it is.
             List<TopLevel> over = [];

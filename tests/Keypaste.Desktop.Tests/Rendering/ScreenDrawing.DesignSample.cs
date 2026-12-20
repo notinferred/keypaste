@@ -633,6 +633,8 @@ internal static partial class ScreenDrawing
                 WindowInput.Drain();
             }
 
+            ShowSampleCounts(window, shell, sample);
+
             // The menu the drawing shows open, opened from the window's button whose menu it is, and drawn over the window as the screen shows it.
             List<TopLevel> over = [];
 
@@ -655,6 +657,61 @@ internal static partial class ScreenDrawing
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Shows the counts the drawing gives for a vault larger than the rows it draws: the sidebar's places, folders and projects, Security's and Agents', the
+    /// list's and its sections', and the search field's. The vault holds only the drawn rows, so every count the app works out is theirs; the
+    /// drawing's are set once the window is drawn, where the app keeps them as state, else as the words the window shows, since a count worked
+    /// out from the list's rows has no state of its own.
+    /// </summary>
+    private static void ShowSampleCounts(Window window, ShellViewModel shell, DrawnSample sample)
+    {
+        var places = sample.Sidebar ?? [];
+
+        if (Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) is { } all)
+        {
+            shell.SearchBar.Placeholder = Keypaste.Desktop.Resources.UseText.SearchItems(all);
+        }
+
+        foreach (var foot in shell.FootPlaces)
+        {
+            if (places.FirstOrDefault(place => place.Place == foot.Title) is { } drawn)
+            {
+                foot.Count = drawn.Count ?? string.Empty;
+            }
+        }
+
+        WindowInput.Drain();
+
+        foreach (var row in window.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible))
+        {
+            var drawn = row.DataContext switch
+            {
+                PlaceRow place => places.FirstOrDefault(drawn => drawn.Place == place.Title && drawn.Section is null or "Folders"),
+                FolderRow folder => places.FirstOrDefault(drawn => drawn.Place == folder.Name && drawn.Section == "Folders"),
+                ProjectRow project => places.FirstOrDefault(drawn => drawn.Place == project.Name && drawn.Section == "Projects"),
+                _ => null,
+            };
+
+            if (drawn is not null && row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Classes.Contains("place-count")) is { } count)
+            {
+                count.Text = drawn.Count ?? string.Empty;
+            }
+
+            if (row.DataContext is ListSection section && sample.List?.Sections?.FirstOrDefault(drawn => drawn.Title == section.Title) is { Count: { } sectionCount }
+                && row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Text == section.CountText) is { } shown)
+            {
+                shown.Text = sectionCount;
+            }
+        }
+
+        if (sample.List?.Count is { } listed && window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "ListCount" && text.IsEffectivelyVisible) is { } header)
+        {
+            header.Text = listed;
+        }
+
+        WindowInput.Drain();
     }
 
     /// <summary>A state the seeder found it can't show once it drew its window, with the reason.</summary>
@@ -1121,8 +1178,8 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// Fills a new vault with what a sample shows: its listed rows newest first, the open item with its drawn fields, each project's and
-    /// folder's count of items, Security's count of weak passwords, and older items up to All items' count.
+    /// Fills a new vault with what a sample shows and nothing more: its listed rows newest first, the open item with its drawn fields and its
+    /// folders. The counts a drawing gives for a larger vault are shown by <see cref="ShowSampleCounts"/>, so the list holds the drawing's rows.
     /// </summary>
     private static void FillFromSample(string path, DrawnSample sample)
     {
@@ -1133,9 +1190,6 @@ internal static partial class ScreenDrawing
         var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
-        var total = Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) ?? Count(sample.List!.Count) ?? rows.Count;
-        // Security's own drawings name their findings, which the seeder writes; elsewhere its count is that many weak passwords.
-        var findings = IsSecurity(sample) ? 0 : Count(places.FirstOrDefault(place => place.Place == "Security")?.Count) ?? 0;
 
         // The open item's place, from its Details: "Projects › name" or "Folders › name".
         var location = sample.Table("Location")?.Split(" › ", 2);
@@ -1148,7 +1202,8 @@ internal static partial class ScreenDrawing
         List<string> order = [];
         List<(string Title, string Folder)> intoFolder = [];
         Dictionary<string, int> inProject = new(StringComparer.Ordinal);
-        Dictionary<string, int> inFolder = new(StringComparer.Ordinal);
+        // The listed items that are in no project, each by its name as made, to stand in a project no drawn row is in.
+        List<EntryName> outsideProjects = [];
 
         using (var vault = ClaimedVault.Create(path, _master))
         {
@@ -1218,6 +1273,11 @@ internal static partial class ScreenDrawing
                         intoFolder.Add((title, groupPath));
                     }
 
+                    if (!open && rows.Count(other => Title(other) == title) == 1)
+                    {
+                        outsideProjects.Add(new EntryName(alike ? string.Empty : groupPath, title));
+                    }
+
                     // An item a stage tag puts in a project counts in that project's place.
                     foreach (var tagged in entry.Tags.Select(tag => projects.FirstOrDefault(project => tag.StartsWith($"env:{project.Place}:", StringComparison.Ordinal))).OfType<DrawnPlace>())
                     {
@@ -1225,25 +1285,30 @@ internal static partial class ScreenDrawing
                     }
                 }
 
-                inFolder[groupPath] = inFolder.GetValueOrDefault(groupPath) + 1;
             }
 
-            foreach (var project in projects)
+            // A folded section draws none of its rows, so its folder holds an item of its own, which the fold hides.
+            foreach (var folded in (sample.List?.Sections ?? []).Where(section => section.Folded && folders.Any(folder => folder.Place == section.Title) && !rows.Any(row => row.Section == section.Title)))
             {
-                for (var i = inProject.GetValueOrDefault(project.Place); i < (Count(project.Count) ?? 0); i++)
+                var title = $"{folded.Title} note";
+                vault.AddEntry(new VaultEntry { Title = title, GroupPath = folded.Title, Notes = "Kept for reference.", Kind = ItemKind.SecureNote });
+                order.Add(ItemKey(title, null));
+            }
+
+            // A project is the items tagged into it, so a drawn project no drawn row is in is the oldest listed item's too, which a tag puts
+            // there without another row; with no such item listed, it is an item of its own. The project chosen on screen is its own stages' items,
+            // which its place's seeder writes.
+            foreach (var project in projects.Where(project => !project.Selected && !inProject.ContainsKey(project.Place)))
+            {
+                if (outsideProjects.Count > 0)
                 {
-                    var title = $".env.{project.Place}-{i + 1}";
-                    vault.CreateEntry(new VaultEntry { Title = title }, [new FieldWrite("PORT", "8080", Protect: false, Type: FieldType.Text)], [Tag(project.Place)]);
-                    order.Add(ItemKey(title, null));
+                    Assert.True(vault.AddTag(outsideProjects[^1], Tag(project.Place)));
+                    outsideProjects.RemoveAt(outsideProjects.Count - 1);
                 }
-            }
-
-            foreach (var folder in folders)
-            {
-                for (var i = inFolder.GetValueOrDefault(folder.Place); i < (Count(folder.Count) ?? 0); i++)
+                else
                 {
-                    var title = $"{folder.Place} note {i + 1}";
-                    vault.AddEntry(new VaultEntry { Title = title, GroupPath = folder.Place, Notes = "Kept for reference.", Kind = ItemKind.SecureNote });
+                    var title = $".env.{project.Place}";
+                    vault.CreateEntry(new VaultEntry { Title = title }, [new FieldWrite("PORT", "8080", Protect: false, Type: FieldType.Text)], [Tag(project.Place)]);
                     order.Add(ItemKey(title, null));
                 }
             }
@@ -1251,14 +1316,6 @@ internal static partial class ScreenDrawing
             if (IsSecurity(sample))
             {
                 order.AddRange(AddFindings(vault, sample));
-            }
-
-            for (var i = 1; order.Count < total; i++)
-            {
-                var weak = i <= findings ? _weakPasswords[(i - 1) % _weakPasswords.Length] : null;
-                var title = $"site{i}.example";
-                vault.AddEntry(new VaultEntry { Title = title, Username = "sam", Password = weak ?? $"Kq{i}-v9!Qe7#Lw2@Rz5$Tn8%Xc{i}", Url = $"https://{title}", Kind = ItemKind.Login });
-                order.Add(ItemKey(title, null));
             }
 
             vault.WriteSmartGroups(SavedSearches(sample));
