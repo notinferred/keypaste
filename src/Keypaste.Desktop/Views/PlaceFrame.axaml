@@ -32,6 +32,7 @@
         <ContentPresenter DockPanel.Dock="Bottom" Content="{Binding $parent[views:PlaceFrame].ListFoot}" />
         <ListBox x:Name="PlaceSections"
                  Classes="line-rows place-sections"
+                 ItemContainerTheme="{StaticResource PlaceRow}"
                  AutomationProperties.Name="{Binding $parent[views:PlaceFrame].Title}"
                  ItemsSource="{Binding $parent[views:PlaceFrame].Sections}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">

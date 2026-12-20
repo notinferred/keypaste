@@ -136,6 +136,19 @@ public sealed class TokenContrastTests
         Assert.True(unmeasured.Count == 0, string.Join(", ", unmeasured));
     });
 
+    /// <summary>Fluent's disabled text and its scroll bar thumb under the pointer take dim itself, so they follow it wherever dim changes.</summary>
+    [Theory]
+    [InlineData("TextControlForegroundDisabled")]
+    [InlineData("ButtonForegroundDisabled")]
+    [InlineData("ComboBoxForegroundDisabled")]
+    [InlineData("ScrollBarThumbFillPointerOver")]
+    [InlineData("ScrollBarThumbFillPressed")]
+    public Task Fluents_copies_of_dim_are_dim(string key) => HeadlessSession.On(() =>
+    {
+        Assert.Equal(Colour("KpDim"), Colour(key));
+        Assert.Equal(Color.Parse("#788495"), Colour("KpDim"));
+    });
+
     [Fact]
     public Task The_tokens_hold_dark_alone() => HeadlessSession.On(() =>
     {

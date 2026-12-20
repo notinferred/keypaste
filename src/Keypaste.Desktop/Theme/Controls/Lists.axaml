@@ -105,6 +105,34 @@
       <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
     </ControlTheme>
 
+    <!-- A place's row, as Settings and Security list their sections (PlaceFrame): its words and id from its section, and the hairline that sets
+         a group apart (starts-group) drawn above the presenter the selection fills, so choosing the row never fills the line. -->
+    <ControlTheme x:Key="PlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DockPanel>
+            <Border Name="PART_GroupRule" DockPanel.Dock="Top" Classes="list-rule" IsVisible="False" />
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              MinHeight="{TemplateBinding MinHeight}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^.starts-group /template/ Border#PART_GroupRule">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ControlTheme>
+
     <!-- Items' row (DESIGN DX-025): one line 30 high, inset 6 from the pane's edges with rounded corners, no hairlines, in the secondary
          text; chosen on the selection fill in the ink. A section's heading (heading) takes no fill (A12). What it holds is
          styled in ItemList.axaml. -->
