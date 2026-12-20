@@ -151,7 +151,8 @@
           </ScrollViewer>
         </DockPanel>
 
-        <!-- A project being made: New project over the stage it starts with, chosen, and Add a stage, which waits for the project. -->
+        <!-- A project being made: New project over the stage it starts with, chosen, and Add a stage, which waits for the project; a picture of
+             what the project will hold, so the keyboard passes over it. -->
         <DockPanel x:Name="NewProjectColumn" IsVisible="{Binding IsAdding}">
           <StackPanel DockPanel.Dock="Top" Classes="list-head">
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,*">
@@ -159,12 +160,12 @@
             </Grid>
           </StackPanel>
           <StackPanel>
-            <ListBox Name="NewProjectStages" AutomationProperties.Name="{x:Static res:Strings.Stages}" Classes="line-rows" SelectedIndex="1"
+            <ListBox Name="NewProjectStages" AutomationProperties.Name="{x:Static res:Strings.Stages}" Classes="line-rows" SelectedIndex="1" Focusable="False"
                      ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBoxItem Classes="heading" Focusable="False" IsEnabled="False">
                 <TextBlock Classes="list-section" Text="{x:Static res:Strings.Stages}" />
               </ListBoxItem>
-              <ListBoxItem>
+              <ListBoxItem Focusable="False">
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto">
                   <ctl:KpIcon Classes="row-kind" Icon="braces" />
                   <TextBlock Grid.Column="1" Classes="mono" Text="{x:Static core:EnvProfileNames.Default}" VerticalAlignment="Center" />

@@ -258,7 +258,7 @@ public sealed class SidebarAddTests
 
     /// <summary>
     /// The + beside Projects' label opens New project in the item pane, named for a reader; its name takes the keyboard, no project is chosen in
-    /// the sidebar, and each start says its words and line to a reader, waiting while no name is typed.
+    /// the sidebar, and each start says its words to a reader, waiting while no name is typed; Blank, from the keyboard, lists the new project.
     /// </summary>
     [Fact]
     public Task The_plus_beside_Projects_opens_New_project_with_its_name_holding_the_keyboard() => HeadlessSession.On(() =>
@@ -296,5 +296,14 @@ public sealed class SidebarAddTests
         }
 
         Assert.Equal(["CancelNewProject", "StartBlank", "StartDotEnv"], walked);
+
+        // Blank opens the project, which the sidebar lists, chosen, though the vault holds nothing of it until its first variable.
+        shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.Equal("billing-api", projects.OpenProject?.Name);
+        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api", 0), shell.Shell.SelectedSidebarRow);
+        Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });
 }

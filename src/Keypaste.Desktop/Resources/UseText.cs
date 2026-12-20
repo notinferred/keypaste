@@ -882,6 +882,9 @@ internal static class UseText
     /// <summary>The search field's menu row that runs what is typed: Search “env”.</summary>
     internal static string SearchFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SearchForValue, query);
 
+    /// <summary>A count as a list or the sidebar shows it beside its title; with <paramref name="hideZero"/>, nothing for none.</summary>
+    internal static string Count(int count, bool hideZero) => hideZero && count == 0 ? string.Empty : count.ToString(CultureInfo.CurrentCulture);
+
     /// <summary>The line under a new project's name: the vault it is made in.</summary>
     internal static string NewProjectIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.NewProjectInValue, vault);
 

@@ -733,6 +733,12 @@ internal sealed partial class ShellViewModel
         rows.Add(new SectionRow(ItemPlace.Environments));
         rows.AddRange(_projects);
 
+        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's.
+        if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
+        {
+            rows.Add(new ProjectRow(open, 0));
+        }
+
         if (vault.Folders.Count > 0)
         {
             rows.Add(new SectionRow(ItemPlace.Folder));

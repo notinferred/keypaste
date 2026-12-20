@@ -281,7 +281,7 @@
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
                     <ctl:KpIcon Classes="place-icon" Icon="box" />
                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding Count}" />
+                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">
