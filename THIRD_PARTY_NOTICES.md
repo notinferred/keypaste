@@ -204,6 +204,7 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 | Microsoft.NETCore.App.Runtime.linux-arm64 | 11.0.1 | Desktop (linux-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.linux-x64 | 11.0.1 | Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64 | 11.0.1 | CLI (linux-arm64); Desktop (linux-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-x64 | 11.0.1 | CLI (linux-musl-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64 | 11.0.1 | CLI (linux-x64); Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64 | 11.0.1 | CLI (osx-arm64); Desktop (osx-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64 | 11.0.1 | CLI (osx-x64); Desktop (osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
@@ -4630,7 +4631,7 @@ You are solely responsible for determining the appropriateness of using and dist
 
 #### Text 8
 
-Used by `Microsoft.NETCore.App.Runtime.linux-arm64`, `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`.
+Used by `Microsoft.NETCore.App.Runtime.linux-arm64`, `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`.
 
 ~~~~text
 The MIT License (MIT)
@@ -4660,7 +4661,7 @@ SOFTWARE.
 
 #### Text 9
 
-Used by `Microsoft.NETCore.App.Runtime.linux-arm64`, `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`, `System.Formats.Cbor`.
+Used by `Microsoft.NETCore.App.Runtime.linux-arm64`, `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-musl-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`, `System.Formats.Cbor`.
 
 ~~~~text
 .NET Runtime uses third-party libraries or other resources that may be

@@ -84,6 +84,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
+      musl: ${{ steps.musl.outputs.enabled }}
       desktop: ${{ steps.plan.outputs.desktop }}
       extension: ${{ steps.plan.outputs.extension }}
       packaging: ${{ steps.plan.outputs.packaging }}
@@ -112,6 +113,13 @@ jobs:
         env:
           PLAN_EVERYTHING: ${{ inputs.tag_tier || inputs.signing_rehearsal }}
         run: bash scripts/verify.sh plan
+
+      - name: Check whether the Alpine CLI is in the build
+        id: musl
+        shell: bash
+        run: |
+          enabled="$(jq -L scripts/lib -r 'include "published-by"; any(.components.cli.targets[]; .rid == "linux-musl-x64" and built)' release-targets.json)"
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
   # It skips wherever plan skips.
   checks:
@@ -393,6 +401,28 @@ jobs:
           # scripts/verify.sh aot --prepare-only, then the same with --test-only
           chmod +x artifacts/release/linux-x64/keypaste
           bash scripts/verify.sh aot --test-only
+
+  # The musl CLI as release.yml builds it: published in .NET's Alpine SDK image, then run on a clean Alpine 3.23, its floor,
+  # where Alpine's own KeePassXC reads what it writes (SECURITY.md law 14). GitHub's own steps don't run in Alpine, so
+  # scripts/musl-cli.sh runs both in containers.
+  aot-musl:
+    name: aot publish and KeePassXC (linux-musl-x64)
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.musl == 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: aot's limit, plus the KeePassXC check, until its green runs give a slowest time to double.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Publish the musl CLI in Alpine and verify it on Alpine 3.23
+        shell: bash
+        run: |
+          bash scripts/musl-cli.sh publish
+          bash scripts/musl-cli.sh check
 
   targets:
     needs: plan
@@ -1086,7 +1116,7 @@ jobs:
   ok:
     name: ci ok
     if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
-    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, aot-musl, targets, desktop, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
     # Reading the run's jobs and their annotations, to label each failure.

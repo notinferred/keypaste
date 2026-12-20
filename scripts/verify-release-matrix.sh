@@ -195,7 +195,7 @@ validate_definition() {
     # Indexed rather than selected by rid: two targets sharing one rid is a case this has to name,
     # and `select(.rid == ...)` would answer about both of them at once and report the collision as
     # a nonsense field value instead.
-    local seen="" rid i runner archive floor evidence caveat citation install absent advertised origin
+    local seen="" rid i runner archive floor evidence caveat citation install absent advertised publish origin
     origin="$(jqr ".components.\"$c\".origin // empty" "$def")"
 
     # A component says which of its artifacts it publishes rather than this inferring it from
@@ -236,7 +236,7 @@ validate_definition() {
 
     # Unit separator rather than @tsv: a tab is IFS *whitespace*, so bash collapses runs of them and
     # an absent os_floor beside an absent caveat silently shifts every later field one place left.
-    while IFS=$'\037' read -r i rid runner archive floor evidence caveat citation install absent advertised; do
+    while IFS=$'\037' read -r i rid runner archive floor evidence caveat citation install absent advertised publish; do
       [ -n "$i" ] || continue
       if [ -z "$rid" ]; then
         note "$c: target $i has no rid"
@@ -286,6 +286,12 @@ validate_definition() {
       if [ "$advertised" = "true" ] && [ -z "$origin" ]; then
         note "$c/$rid: advertised but the component has no origin to advertise"
       fi
+
+      # scripts/lib/published-by.jq reads these two values, and any other would be read as published by every release.
+      case "$publish" in
+        "" | release | none) ;;
+        *) note "$c/$rid: publish '$publish' is neither release nor none" ;;
+      esac
     done <<TARGETS
 $(jqr ".components.\"$c\".targets // [] | to_entries[] | [
      (.key | tostring),
@@ -293,7 +299,7 @@ $(jqr ".components.\"$c\".targets // [] | to_entries[] | [
      (.value.os_floor // \"\"), (.value.floor_evidence // \"\"), (.value.floor_caveat // \"\"),
      (.value.floor_citation // \"\"),
      (.value.install_check // \"\"), (.value.install_check_absent // \"\"),
-     (.value.advertised | tostring)
+     (.value.advertised | tostring), (.value.publish // \"\")
    ] | join(\"\u001f\")" "$def" 2>/dev/null || true)
 TARGETS
 
@@ -1420,6 +1426,8 @@ expect_refusal "floor-evidence-undefined" "is not defined in docs/RELEASE.md" \
   "$(mutate floor-evidence-undefined '.components.cli.targets[0].floor_evidence = "observed"')"
 expect_refusal "no-install-check-and-no-reason" "no written reason it has none" \
   "$(mutate no-install-check-and-no-reason '.components.cli.targets[1] |= (del(.install_check_absent) | .install_check = null)')"
+expect_refusal "publish-undefined" "is neither release nor none" \
+  "$(mutate publish-undefined '.components.cli.targets[1].publish = "candidate"')"
 expect_refusal "declared-not-packaged-unexplained" "no reason recorded" \
   "$(mutate declared-not-packaged-unexplained '.components.app.targets |= map(select(.rid != "linux-arm64"))')"
 expect_refusal "published-rid-dropped" "is no longer an advertised cli target" \
@@ -1538,7 +1546,7 @@ cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 cp .github/workflows/release.yml .github/workflows/ci.yml .github/workflows/install.yml "$FAKE/.github/workflows/"
 mkdir -p "$FAKE/scripts/lib"
 cp scripts/plan-install.sh "$FAKE/scripts/"
-cp scripts/lib/advertised-release.jq scripts/lib/all-withdrawn.jq scripts/lib/release-targets.jq "$FAKE/scripts/lib/"
+cp scripts/lib/advertised-release.jq scripts/lib/all-withdrawn.jq scripts/lib/release-targets.jq scripts/lib/published-by.jq "$FAKE/scripts/lib/"
 cp scripts/verify.sh scripts/require-changelog-section.sh scripts/package-desktop.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
   scripts/build-macos-app.sh scripts/build-macos-dmg.sh scripts/verify-windows-signature.sh scripts/rehearse-windows-signing.sh "$FAKE/scripts/"
 DLIB_PROJECT="$(jqr '.signing.dlib.project' "$BASELINE")"

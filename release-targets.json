@@ -11,7 +11,8 @@
         "osx-arm64",
         "osx-x64",
         "win-x64",
-        "win-arm64"
+        "win-arm64",
+        "linux-musl-x64"
       ],
       "declared_not_packaged": {},
       "archive_pattern": "keypaste-{version}-{rid}.{ext}",
@@ -134,6 +135,24 @@
           "install_block_reason": "The Windows block uses the x64 archive. The Arm check substitutes the win-arm64 archive.",
           "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
+        },
+        {
+          "rid": "linux-musl-x64",
+          "runner": "ubuntu-24.04",
+          "archive": "tar.gz",
+          "cpu": "x64",
+          "advertised": false,
+          "publish": "release",
+          "os_floor": "Alpine 3.23",
+          "floor_evidence": "unverified",
+          "floor_caveat": "The Alpine 3.23 archive check needs a native x64 run.",
+          "install_check": "linux-musl-x64",
+          "install_runner": "ubuntu-24.04",
+          "install_block": "linux",
+          "install_block_reason": "The Linux block uses the glibc x64 archive. Alpine substitutes linux-musl-x64.",
+          "advertised_on": [
+            "docs/install.md"
+          ]
         }
       ]
     },
@@ -148,9 +167,12 @@
         "osx-arm64",
         "osx-x64",
         "win-x64",
-        "win-arm64"
+        "win-arm64",
+        "linux-musl-x64"
       ],
-      "declared_not_packaged": {},
+      "declared_not_packaged": {
+        "linux-musl-x64": "The desktop app has no musl build; the RID is declared because the app's projects include the CLI's, which builds for it."
+      },
       "archive_pattern": "keypaste-app-{version}-{rid}.{ext}",
       "publishes": "packages",
       "origin": "https://dl.keypaste.com/v{version}/",
@@ -390,9 +412,7 @@
     "src/Keypaste.Mcp/Keypaste.Mcp.csproj",
     "src/Keypaste.Browser/Keypaste.Browser.csproj"
   ],
-  "source_only": [
-    "linux-musl-x64"
-  ],
+  "source_only": [],
   "published": [
     {
       "version": "0.1.0-rc.1",

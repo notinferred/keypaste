@@ -26,6 +26,7 @@ plan() {
     # Keep the runner paired with the check it can perform. Linux x64 installs above its build floor.
     def native_install:
       {"linux-x64": ["linux", "ubuntu-24.04"], "linux-arm64": ["linux-arm64", "ubuntu-22.04-arm"],
+       "linux-musl-x64": ["linux-musl-x64", "ubuntu-24.04"],
        "osx-arm64": ["macos", "macos-15"], "osx-x64": ["macos-intel", "macos-15-intel"],
        "win-x64": ["windows", "windows-2025"], "win-arm64": ["windows-arm64", "windows-11-arm"]}[.rid]
        == [.install_check, .install_runner];
@@ -37,6 +38,9 @@ plan() {
        | if (native_install | not)
          then error("cli/\(.rid) needs install_check and install_runner for a native install")
          else {rid, os: .install_runner, target: .install_check} end] as $installs
+    | if any($installs[]; .rid == "linux-musl-x64") and
+         ($cli[0].provenance != true or (any($installs[]; .target == "linux") | not))
+      then error("Alpine needs the Linux provenance check") else . end
     | (if any(.published[]; .component == "app" and .version == $v)
        then release_component("app"; $v).targets else [] end) as $app
     | any($app[].packages[]; .kind == "repository") as $repository
@@ -65,7 +69,9 @@ selftest() (
   jq '
     .published = [.published[] | select(.version == "0.2.0" or .version == "1.0.0" or .version == "1.0.2")
                   | .advertised = (.version == "1.0.2")] + [
-      {component:"cli", version:"9.9.9-rc.1", advertised:false, provenance:true, rids:[.components.cli.targets[].rid]},
+      {component:"cli", version:"9.9.9", advertised:false, provenance:true, rids:[.components.cli.targets[].rid]},
+      {component:"cli", version:"9.9.9-rc.1", advertised:false, provenance:true,
+       rids:[.components.cli.targets[].rid | select(. != "linux-musl-x64")]},
       {component:"app", version:"9.9.9-rc.1", advertised:false, provenance:true, rids:[.components.app.targets[].rid],
        package_kinds: ([.components.app.targets[] | {key:.rid, value:[.packages[].kind]}] | from_entries)}
     ]
@@ -81,6 +87,8 @@ selftest() (
   check_rows '' installs 'map(.rid) | sort == ["linux-arm64","linux-x64","osx-arm64","win-x64"]'
   check_rows '' routes 'map(.rid) | sort == ["linux-x64","osx-arm64","win-x64"]'
   check_rows 9.9.9-rc.1 installs 'map(.rid) | sort == ["linux-arm64","linux-x64","osx-arm64","osx-x64","win-arm64","win-x64"]'
+  check_rows 9.9.9 installs '
+    length == 7 and any(.[]; . == {rid:"linux-musl-x64", os:"ubuntu-24.04", target:"linux-musl-x64"})'
   check_rows 9.9.9-rc.1 routes '
     map([.rid,.os,.route]) | sort == [
       ["linux-arm64","ubuntu-24.04-arm","apt and dnf"], ["linux-x64","ubuntu-24.04","apt and dnf"],
@@ -90,12 +98,15 @@ selftest() (
 
   refuse() {
     jq "$1" "$definition" > "$work/bad.json"
-    if definition="$work/bad.json" plan 9.9.9-rc.1 > "$work/output" 2>&1; then die "accepted $1"; fi
+    if definition="$work/bad.json" plan "${3:-9.9.9-rc.1}" > "$work/output" 2>&1; then die "accepted $1"; fi
     grep -qF "$2" "$work/output" || die "unexpected refusal of $1: $(cat "$work/output")"
   }
   refuse '.published |= map(select(.version != "9.9.9-rc.1"))' 'needs one published CLI record'
   refuse '(.components.cli.targets[] | select(.rid == "win-arm64")).install_runner = "windows-2025"' 'needs install_check and install_runner'
   refuse '(.components.cli.targets[] | select(.rid == "osx-x64")).install_check = "macos"' 'needs install_check and install_runner'
+  refuse '(.components.cli.targets[] | select(.rid == "linux-musl-x64")).install_runner = "ubuntu-24.04-arm"' 'needs install_check and install_runner' 9.9.9
+  refuse '.published[-3].provenance = false' 'Alpine needs the Linux provenance check' 9.9.9
+  refuse '.published[-3].rids -= ["linux-x64"]' 'Alpine needs the Linux provenance check' 9.9.9
   refuse '.published[-1].package_kinds["linux-arm64"] = ["appimage","rpm"]' 'incomplete apt and dnf route'
   refuse '.published[-2].rids -= ["win-arm64"]' 'Scoop needs both app and CLI'
 

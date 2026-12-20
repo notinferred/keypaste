@@ -77,11 +77,11 @@ bytes_of() { wc -c < "$1" | tr -d '[:space:]'; }
 # ride with whichever one publishes the archives.
 expected_pairs() {
   local version="$1" mode="${2:-published}" component publishes rows
-  # Staging always requires every current target. A published version keeps the packages it shipped.
+  # Staging requires every target offered for this tag. A published version keeps the packages it shipped.
   # shellcheck disable=SC2016 # the jq program names its own $variables
   component="$(jqr -L "$LIB" -ce --arg v "$version" --arg c "$COMPONENT" --arg mode "$mode" '
     include "release-targets";
-    if $mode == "staged" then .components[$c] else release_component($c; $v) end
+    if $mode == "staged" then staged_component($c; $v) else release_component($c; $v) end
   ' "$DEFINITION")" || die "cannot resolve $COMPONENT $version in $DEFINITION"
   publishes="$(jqr '.publishes // empty' <<< "$component")"
   case "$publishes" in

@@ -44,6 +44,9 @@ command -v jq >/dev/null 2>&1 || die "no jq; this gate reads the definition and 
 
 WORK="$(mktemp -d)"
 trap 'chmod -R u+w "$WORK" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+# The weakened copies of the asset check below read its library from beside them, as it does in scripts/.
+mkdir -p "$WORK/lib"
+cp "$(dirname "$ASSETS_CHECK")/lib/published-by.jq" "$WORK/lib/"
 
 CR="$(printf '\r')"
 
@@ -86,27 +89,27 @@ echo "== a staged directory is a whole release, or it is not published"
 readonly V='9.9.9'
 
 archives_for() {
-  jq -r --arg v "$V" '.components.cli as $c | $c.targets[] | . as $t | $c.archive_pattern
+  jq -r --arg v "${2:-$V}" '.components.cli as $c | $c.targets[] | select(.publish != "none") | . as $t | $c.archive_pattern
     | split("{version}") | join($v) | split("{rid}") | join($t.rid) | split("{ext}") | join($t.archive)' "$1"     | tr -d "$CR"
 }
 
 stage() {
-  local dir="$1" def="${2:-$DEFINITION}" a f
+  local dir="$1" def="${2:-$DEFINITION}" v="${3:-$V}" a f
   rm -rf "$dir"; mkdir -p "$dir"
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     printf 'archive %s\n' "$a" > "$dir/$a"
-  done < <(archives_for "$def")
-  printf 'source\n' > "$dir/keypaste-${V}-source.tar.gz"
+  done < <(archives_for "$def" "$v")
+  printf 'source\n' > "$dir/keypaste-${v}-source.tar.gz"
   (
     cd "$dir"
     for f in keypaste-*; do sha256sum "$f" > "$f.sha256"; done
     sha256sum keypaste-* > SHA256SUMS
   )
   printf '{"assets":[]}
-' > "$dir/keypaste-${V}-manifest.json"
+' > "$dir/keypaste-${v}-manifest.json"
   printf '{}
-' > "$dir/keypaste-${V}-provenance.sigstore.jsonl"
+' > "$dir/keypaste-${v}-provenance.sigstore.jsonl"
 }
 
 GOOD="$WORK/good"; stage "$GOOD"
@@ -155,6 +158,32 @@ WEAK_ASSETS="$WORK/weak-assets.sh"
 sed '/a release cannot shrink/d' "$ASSETS_CHECK" > "$WEAK_ASSETS"
 grep -q 'a release cannot shrink' "$WEAK_ASSETS" && die "the weakened asset check still holds the floor"
 run_case "weakened-takes-a-dropped-target" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$DROPPED" bash "$WEAK_ASSETS" "$V" "$D"
+
+echo "== a candidate builds a target only a release publishes, and leaves it out"
+bash scripts/require-musl-candidate.sh --selftest
+readonly RC="$V-rc.1"
+HELD="$WORK/held.json"
+jq 'del(.components.cli.targets[].publish)
+    | .components.cli.targets += [{"rid": "linux-musl-arm64", "archive": "tar.gz", "publish": "release"}]' "$DEFINITION" > "$HELD"
+held_out() { rm -f "$1"/keypaste-*-linux-musl-arm64.tar.gz*; }
+
+D="$WORK/held-candidate"; stage "$D" "$HELD" "$RC"; held_out "$D"
+run_case "candidate-leaves-it-out" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$RC" "$D"
+
+D="$WORK/held-candidate-publishes"; stage "$D" "$HELD" "$RC"
+run_case "candidate-may-not-publish-it" 1 "is not a release asset" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$RC" "$D"
+
+D="$WORK/held-release"; stage "$D" "$HELD"; held_out "$D"
+run_case "release-publishes-it" 1 "advertised and missing" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$V" "$D"
+
+DROPPED_HELD="$WORK/dropped-held.json"
+jq '(.components.cli.targets[] | select(.rid == "linux-musl-arm64")).publish = "none"' "$HELD" > "$DROPPED_HELD"
+run_case "none-is-left-out-of-a-release" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$DROPPED_HELD" bash "$ASSETS_CHECK" "$V" "$D"
+
+HELD_PUBLISHED="$WORK/held-published.json"
+jq '(.components.cli.targets[] | select(.rid == "win-x64")).publish = "release"' "$HELD" > "$HELD_PUBLISHED"
+D="$WORK/held-published"; stage "$D" "$HELD_PUBLISHED" "$RC"; held_out "$D"; rm -f "$D"/keypaste-*-win-x64.zip*
+run_case "candidate-still-holds-the-floor" 1 "a release cannot shrink" -- env KEYPASTE_RELEASE_DEFINITION="$HELD_PUBLISHED" bash "$ASSETS_CHECK" "$RC" "$D"
 
 echo "== a desktop package is published signed, or it is not published"
 
@@ -326,7 +355,7 @@ run_case "weakened-publishes-an-attested-msi" 0 "advertised assets, their checks
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases" -eq "$DECLARED" ] || die "$cases cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 13 ] || die "$accepted cases were accepted, expected exactly 13"
+[ "$accepted" -eq 15 ] || die "$accepted cases were accepted, expected exactly 15"
 
 echo "ok: $cases cases across three decisions a tag used to be the first thing to run."
 echo "    A version with no section of its own, a tag naming a version the source does not"

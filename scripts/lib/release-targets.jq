@@ -1,11 +1,17 @@
-# Resolve a published component against the local release definition, keeping the full matrix for a new tag.
+include "published-by";
+
+# Staging always uses the current policy. Published versions keep exactly their recorded inventory.
+def staged_component($name; $version):
+  .components[$name]
+  | if .publishes == "archives" then .targets |= map(select(published_by($version))) else . end;
+
 def release_component($name; $version):
   def distinct_names:
     type == "array" and length > 0 and all(.[]; type == "string" and length > 0) and unique == sort;
 
   .components[$name] as $component
   | [.published[] | select(.component == $name and .version == $version)] as $records
-  | if ($records | length) == 0 then $component
+  | if ($records | length) == 0 then staged_component($name; $version)
     elif ($records | length) != 1 then error("duplicate published record for \($name) \($version)")
     else
       $records[0] as $release

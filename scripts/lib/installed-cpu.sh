@@ -23,7 +23,7 @@ require_installed_cpu() {
   esac
   case "$rid:$header" in
     win-x64:504500006486 | win-arm64:5045000064aa) ;;
-    linux-x64:3e00 | linux-arm64:b700) ;;
+    linux-x64:3e00 | linux-musl-x64:3e00 | linux-arm64:b700) ;;
     osx-x64:cffaedfe07000001 | osx-arm64:cffaedfe0c000001) ;;
     *) die "$file does not contain a native $rid executable (header $header)" ;;
   esac
