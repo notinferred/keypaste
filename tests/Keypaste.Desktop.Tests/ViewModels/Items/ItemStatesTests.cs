@@ -49,7 +49,7 @@ public sealed class ItemStatesTests : IDisposable
         Assert.False(detail.HasSaveWords);
 
         detail.EditCommand.Press();
-        detail.NewNotes.Load("rotated");
+        detail.NewNotes.Replace("rotated");
         detail.SaveCommand.Press();
 
         Assert.False(detail.IsEditing, entries.Error);

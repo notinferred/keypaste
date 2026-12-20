@@ -165,8 +165,8 @@ public sealed class SecretEditorTests
         Assert.False(editor.IsKeyboardFocusWithin, "a disabled editor kept the keyboard");
         Assert.False(editor.HasCaret, "a disabled editor drew its caret");
         Assert.False(editor.ShowsValue, "a disabled editor drew the value");
-        // In Edit, an editor without the keyboard draws a stored value's mask.
-        Assert.Equal(new string('•', 12), editor.Drawn);
+        // No other control took the keyboard, so its value is still the one being typed: a dot per character.
+        Assert.Equal(new string('•', RenderedShell.Current.Length), editor.Drawn);
     });
 
     /// <summary>A menu opening over the pane masks the value; the edit stays open.</summary>

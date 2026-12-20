@@ -386,6 +386,7 @@ internal sealed partial class EntriesView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         RevealedValue.HidingAll += MaskEdit;
+        _popups = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>(OnPopupChanged);
 
         if (TopLevel.GetTopLevel(this) is Window window)
         {
@@ -399,6 +400,8 @@ internal sealed partial class EntriesView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         RevealedValue.HidingAll -= MaskEdit;
+        _popups?.Dispose();
+        _popups = null;
 
         if (_window is { } window)
         {
@@ -412,18 +415,35 @@ internal sealed partial class EntriesView : UserControl
     }
 
     // Every secret of an item in Edit masks while the window is not in front, minimized or hidden, or a menu is open; the edit stays open.
-    private void MaskEdit() => _detail?.MaskEdit();
+    private IDisposable? _popups;
 
-    private void OnWindowDeactivated(object? sender, EventArgs e) => MaskEdit();
+    // A menu the app draws itself, such as the macOS menu bar's, says so through RevealedValue.
+    private void MaskEdit() => _detail?.MaskEdit(EditMasks.Menu);
 
-    private void OnWindowActivated(object? sender, EventArgs e) => _detail?.EditTouched();
+    // Any menu that opens in this window masks: a button's or a chip's flyout, a context menu, a text box's own menu, a dropdown's list.
+    // A suggestion list under an input being typed in is the input's, not a menu, and a tooltip says nothing.
+    private void OnPopupChanged(Popup popup, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.NewValue is true && _window is { } window && IsMenu(popup)
+            && TopLevel.GetTopLevel((Visual?)popup.PlacementTarget ?? popup) == window)
+        {
+            _detail?.MaskEdit(EditMasks.Menu);
+        }
+    }
+
+    private static bool IsMenu(Popup popup) =>
+        popup.Child is MenuBase or FlyoutPresenter || popup.TemplatedParent is ComboBox;
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => _detail?.MaskEdit(EditMasks.Window);
+
+    private void OnWindowActivated(object? sender, EventArgs e) => _detail?.WindowBack();
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
         if ((change.Property == Window.WindowStateProperty && change.NewValue is WindowState.Minimized)
             || (change.Property == IsVisibleProperty && change.NewValue is false))
         {
-            MaskEdit();
+            _detail?.MaskEdit(EditMasks.Window);
         }
     }
 

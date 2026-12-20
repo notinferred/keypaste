@@ -93,7 +93,7 @@ public sealed class SameNameItemsTests : IDisposable
 
             // One field at a time, each kept as it is left.
             detail.EditCommand.Press();
-            detail.NewNotes.Load("edited");
+            detail.NewNotes.Replace("edited");
             detail.SaveCommand.Press();
             detail.EditCommand.Press();
             detail.DraftUrl = "https://edited.test";

@@ -120,7 +120,7 @@ public sealed class EntriesOrganizeTests : IDisposable
 
             var detail = entries.Detail!;
             detail.EditCommand.Press();
-            detail.NewNotes.Load("rotated");
+            detail.NewNotes.Replace("rotated");
             detail.SaveCommand.Press();
 
             Assert.False(detail.IsEditing, entries.Error);

@@ -60,4 +60,19 @@ public sealed class HideRevealedAfterTests : IDisposable
         context.Clock.Advance(Mask.HideRevealedAfter);
         Assert.False(detail.IsEditMasked, "a closed edit's timer still fired");
     }
+
+    /// <summary>A pane disposed with its edit open, as the lock disposes it, leaves no timer behind to fire on it.</summary>
+    [Fact]
+    public void A_pane_disposed_mid_edit_stops_its_timer()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        var before = context.Clock.PendingTimers;
+
+        detail.EditCommand.Press();
+        Assert.Equal(before + 1, context.Clock.PendingTimers);
+
+        detail.Dispose();
+        Assert.Equal(before, context.Clock.PendingTimers);
+    }
 }

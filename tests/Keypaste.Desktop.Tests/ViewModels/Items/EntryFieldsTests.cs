@@ -586,6 +586,27 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.False(detail.IsEditing);
     }
 
+    /// <summary>A pasted line whose value takes lines is guessed a Note, and its value goes to the drawn editor, where Edit shows it and Save writes it.</summary>
+    [Fact]
+    public void A_pasted_line_guessed_a_note_keeps_its_value_in_the_drawn_editor()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
+
+        added.TakeLine(new PastedLine("RUNBOOK", "line one\nline two"));
+
+        Assert.Equal(FieldType.Note, added.Type);
+        Assert.True(added.TakesSecret, "a Note's value is not drawn");
+        Assert.True(added.Value.Holds("line one\nline two"), "the Note's lines are not in the drawn editor");
+        Assert.Equal(string.Empty, added.Text);
+
+        detail.SaveCommand.Press();
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("line one\nline two", Read("RUNBOOK"));
+    }
+
     /// <summary>Keep as one value leaves the paste whole, as one Note's lines, for the person to name.</summary>
     [Fact]
     public void Pasted_env_lines_kept_as_one_value_stay_whole()

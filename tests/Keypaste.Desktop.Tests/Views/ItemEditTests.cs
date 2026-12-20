@@ -203,14 +203,18 @@ public sealed class ItemEditTests
     });
 
     /// <summary>
-    /// Each way the window stops being in front, and a menu opening, masks every secret of the open edit: the value being typed one dot per
-    /// character, the others 12; the edit stays open and unsaved, and coming back shows them again.
+    /// Each way the window stops being in front, and any menu opening in it, masks every secret of the open edit: the value being typed one dot
+    /// per character, the others 12; the edit stays open and unsaved, and coming back shows them again. The menus are opened as a person opens
+    /// them: a field's type chip's flyout, a secret's own context menu, a text box's menu and a dropdown's list.
     /// </summary>
     [Theory]
     [InlineData("focus")]
     [InlineData("minimize")]
     [InlineData("hide")]
-    [InlineData("menu")]
+    [InlineData("chip flyout")]
+    [InlineData("secret's menu")]
+    [InlineData("text box menu")]
+    [InlineData("dropdown")]
     public Task Every_secret_masks_and_the_edit_stays_open(string trigger) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-mask-");
@@ -223,6 +227,8 @@ public sealed class ItemEditTests
         password.Focus(NavigationMethod.Tab);
         WindowInput.Type(shell.Window, "!");
 
+        Action close = () => { };
+
         switch (trigger)
         {
             case "focus":
@@ -234,8 +240,25 @@ public sealed class ItemEditTests
             case "hide":
                 shell.Window.Hide();
                 break;
+            case "chip flyout":
+                var chip = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
+                chip.Flyout!.ShowAt(chip);
+                close = () => chip.Flyout!.Hide();
+                break;
+            case "secret's menu":
+                password.ContextMenu!.Open(password);
+                close = () => password.ContextMenu!.Close();
+                break;
+            case "text box menu":
+                var url = shell.Named<TextBox>("DraftUrl");
+                Assert.NotNull(url.ContextFlyout);
+                url.ContextFlyout!.ShowAt(url);
+                close = () => url.ContextFlyout!.Hide();
+                break;
             default:
-                RevealedValue.HideShown();
+                var dropdown = shell.Window.GetVisualDescendants().OfType<ComboBox>().First(box => box.IsEffectivelyVisible);
+                dropdown.IsDropDownOpen = true;
+                close = () => dropdown.IsDropDownOpen = false;
                 break;
         }
 
@@ -245,13 +268,15 @@ public sealed class ItemEditTests
         Assert.True(detail.IsEditMasked, $"{trigger} did not mask the edit");
         Assert.False(password.ShowsValue);
         Assert.False(token.ShowsValue);
-        Assert.Equal(new string('•', RenderedShell.Current.Length + 1), password.Drawn);
+        // A dropdown takes the keyboard itself, so the password is no longer the value being typed; a menu leaves it so.
+        Assert.Equal(trigger == "dropdown" ? new string('•', 12) : new string('•', RenderedShell.Current.Length + 1), password.Drawn);
         Assert.Equal(new string('•', 12), token.Drawn);
         Assert.False(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the notes stayed shown while masked");
         Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
 
+        close();
         shell.Window.WindowState = WindowState.Normal;
         shell.Window.Show();
         shell.Window.Activate();
@@ -261,6 +286,68 @@ public sealed class ItemEditTests
         Assert.False(detail.IsEditMasked, $"coming back after {trigger} did not show the secrets again");
         Assert.True(password.ShowsValue);
         Assert.True(token.ShowsValue);
+    });
+
+    /// <summary>
+    /// The window coming back shows only what its leaving masked: secrets Hide a revealed value after masked stay masked until the person's
+    /// next key or click in the edit.
+    /// </summary>
+    [Fact]
+    public Task Coming_back_keeps_the_minutes_mask_until_a_key_or_click() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-minute-back-");
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var password = shell.Named<SecretEditor>("ReplacementPassword");
+
+        shell.Clock.Advance(Presentation.Mask.HideRevealedAfter);
+        RenderedShell.Drain();
+        Assert.True(detail.IsEditMasked, "the minute did not mask the edit");
+
+        WindowInput.Deactivate(shell.Window);
+        shell.Window.Activate();
+        RenderedShell.Drain();
+        Assert.True(detail.IsEditMasked, "the window coming back showed what the minute masked");
+        Assert.False(password.ShowsValue);
+
+        WindowInput.Click(shell.Window, password);
+        RenderedShell.Drain();
+        Assert.False(detail.IsEditMasked, "a click did not show the secrets again");
+        Assert.True(password.ShowsValue);
+    });
+
+    /// <summary>
+    /// A secret left untouched in Edit is never written back: when another program changes the password and removes a hidden field while the
+    /// edit is open, saving another field keeps both of its changes.
+    /// </summary>
+    [Fact]
+    public Task Save_writes_back_no_untouched_secret_another_program_changed() => HeadlessSession.On(() =>
+    {
+        const string theirs = "SENTINEL-THEIR-PASSWORD-9b3e";
+        using var shell = new RenderedShell("keypaste-edit-theirs-");
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+
+        var write = shell.Session.WriteAsync(
+            vault => vault.UpdateEntry(vault.Find(_github)! with { Password = theirs }) && vault.RemoveField(_github, "API_TOKEN"),
+            changed => changed);
+        Eventually.Holds(() => { RenderedShell.Drain(); return write.IsCompleted; }, TimeSpan.FromSeconds(10), "the other program's change was not written");
+        entries.ShowChangeFromElsewhere();
+        RenderedShell.Drain();
+        Assert.True(entries.Detail!.IsEditing, "a change from elsewhere closed the edit");
+
+        entries.Detail.DraftUrl += "?mine";
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("https://github.com/login?mine", file.Find(_github)!.Url);
+        Assert.Equal(theirs, file.Find(_github)!.Password);
+        Assert.Null(file.ReadField(_github, "API_TOKEN"));
     });
 
     /// <summary>
@@ -760,7 +847,7 @@ public sealed class ItemEditTests
 
         entries.Detail!.EditCommand.Press();
         shell.Settle();
-        entries.Detail.NewNotes.Load("edited");
+        entries.Detail.NewNotes.Replace("edited");
         WindowInput.Escape(shell.Window);
 
         var history = entries.Detail!.History;

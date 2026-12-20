@@ -371,7 +371,7 @@ internal sealed class Driver(string home)
             // gives one, since an empty one would remove the item's password.
             if (!Edit(entries, detail, () =>
                 {
-                    detail.NewNotes.Load(notes);
+                    detail.NewNotes.Replace(notes);
                     detail.DraftUrl = url;
 
                     if (_newPassword.Length > 0)

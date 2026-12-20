@@ -263,7 +263,18 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Note = string.Empty;
         IsGenerated = false;
         Changed();
+        _loadedAt = _changes;
     }
+
+    // How many changes it has had, and how many it had when it was last loaded, so whether it changed since is known without reading a value.
+    private int _changes;
+    private int? _loadedAt;
+
+    /// <summary>
+    /// Whether anything changed it since it was last loaded with a stored value, typing it back as it was included; never loaded, whether it
+    /// holds anything. Decided without reading the value or the vault, so a value another program changed meanwhile is never written back.
+    /// </summary>
+    internal bool ChangedSinceLoad => _loadedAt is { } at ? _changes != at : HasValue;
 
     /// <summary>Whether it holds exactly <paramref name="value"/>, so a kept edit that changed nothing writes nothing.</summary>
     internal bool Holds(string value) => !_disposed && _buffer.Value.SequenceEqual(value);
@@ -400,6 +411,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     private void Changed()
     {
+        _changes++;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
     }

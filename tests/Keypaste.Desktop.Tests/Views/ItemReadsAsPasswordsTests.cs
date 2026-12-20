@@ -167,7 +167,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        entries.Detail.NewNotes.Load("typed then dropped");
+        entries.Detail.NewNotes.Replace("typed then dropped");
         Key(shell, PhysicalKey.Escape);
         Assert.False(shell.Shell.HasDiscardPrompt, "Esc asked before restoring the field");
         Assert.False(entries.Detail!.IsEditing);
@@ -176,7 +176,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        entries.Detail.NewNotes.Load("two-factor on");
+        entries.Detail.NewNotes.Replace("two-factor on");
         entries.Detail.SaveCommand.Press();
         shell.Settle();
         Assert.False(entries.Detail!.IsEditing, $"the field stayed in its edit after the keep: {entries.Error}");
@@ -215,7 +215,7 @@ public sealed class ItemReadsAsPasswordsTests
         var entries = Open(shell, "github");
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        entries.Detail.NewNotes.Load("mine");
+        entries.Detail.NewNotes.Replace("mine");
 
         using (var other = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
         {

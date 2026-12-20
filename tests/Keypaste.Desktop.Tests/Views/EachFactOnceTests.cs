@@ -322,7 +322,7 @@ public sealed class EachFactOnceTests
         detail.History.ToggleCommand.Press();
 
         detail.EditCommand.Press();
-        detail.NewNotes.Load("\u200B");
+        detail.NewNotes.Replace("\u200B");
         detail.SaveCommand.Press();
         shell.Settle();
 

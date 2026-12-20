@@ -198,7 +198,7 @@ public sealed class ItemKindTests : IDisposable
         detail.EditCommand.Press();
         Assert.Equal(["travel"], detail.DraftTags.Select(chip => chip.Tag));
         Assert.Null(detail.EditDraft());
-        detail.NewNotes.Load("renewed");
+        detail.NewNotes.Replace("renewed");
         detail.SaveCommand.Press();
 
         Assert.Contains(ItemKinds.CardTag, context.Vault.Tags(_card)!);

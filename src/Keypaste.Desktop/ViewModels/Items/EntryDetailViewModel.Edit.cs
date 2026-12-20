@@ -172,10 +172,8 @@ internal sealed partial class EntryDetailViewModel
 
         BeginEdit();
 
-        if (Reveal() is { } password)
-        {
-            NewPassword.Load(password);
-        }
+        // Loaded even when empty, so Save knows from the editor alone whether it was changed.
+        NewPassword.Load(Reveal() ?? string.Empty);
 
         foreach (var shown in Fields.Where(row => !row.IsReadOnly))
         {
@@ -205,26 +203,37 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>
     /// Whether every secret of the open edit is masked: the window lost focus, minimized or hid, a menu opened, or the edit sat untouched for
-    /// <see cref="Mask.HideRevealedAfter"/>. The edit stays open and unsaved; the person's next key or click in it shows them again.
+    /// <see cref="Mask.HideRevealedAfter"/>. The edit stays open and unsaved.
     /// </summary>
-    [ObservableProperty]
-    internal partial bool IsEditMasked { get; private set; }
+    internal bool IsEditMasked => _maskedBy != EditMasks.None;
+
+    // Why the open edit is masked; each way back clears only its own reason, so the window coming back doesn't show what the minute hid.
+    private EditMasks _maskedBy;
 
     /// <summary>What times Hide a revealed value after.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     private ITimer? _editShows;
 
-    /// <summary>Masks every secret of the open edit, leaving it open: the window is no longer in front or a menu opened.</summary>
-    internal void MaskEdit()
+    /// <summary>Masks every secret of the open edit for <paramref name="why"/>, leaving it open.</summary>
+    internal void MaskEdit(EditMasks why)
     {
         if (IsEditing)
         {
-            IsEditMasked = true;
+            SetMasks(_maskedBy | why);
         }
     }
 
-    /// <summary>The person acted in the open edit, or came back to it: its secrets show again, for another <see cref="Mask.HideRevealedAfter"/>.</summary>
+    /// <summary>The window is in front again: what its leaving masked shows again; a menu's or the minute's mask waits for the person's next key or click.</summary>
+    internal void WindowBack()
+    {
+        if (IsEditing)
+        {
+            SetMasks(_maskedBy & ~EditMasks.Window);
+        }
+    }
+
+    /// <summary>The person's key or click in the open edit: its secrets show again, for another <see cref="Mask.HideRevealedAfter"/>.</summary>
     internal void EditTouched()
     {
         if (!IsEditing)
@@ -232,32 +241,44 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
-        IsEditMasked = false;
+        SetMasks(EditMasks.None);
         _editShows?.Change(Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+    }
+
+    private void SetMasks(EditMasks masks)
+    {
+        if (masks != _maskedBy)
+        {
+            _maskedBy = masks;
+            OnPropertyChanged(nameof(IsEditMasked));
+        }
     }
 
     private void StartEditTimer()
     {
         _editShows?.Dispose();
-        _editShows = Clock.CreateTimer(_ => _post(MaskEdit), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+        _editShows = Clock.CreateTimer(_ => _post(() => MaskEdit(EditMasks.Timer)), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
     }
 
     private void StopEditTimer()
     {
         _editShows?.Dispose();
         _editShows = null;
-        IsEditMasked = false;
+        SetMasks(EditMasks.None);
     }
 
-    /// <summary>Decides which secrets loaded into the edit were changed, comparing each with what the vault holds, since each starts as the stored value.</summary>
+    /// <summary>
+    /// Decides which secrets loaded into the edit were changed, each by its editor's own record of changes since it was loaded, never against
+    /// the vault: a value another program changed or removed meanwhile, left untouched here, is not written back.
+    /// </summary>
     private void DecideSecretEdits()
     {
         // An emptied password is a change too: Save then removes it, as typing it away asks.
-        _passwordEdited = Reveal() is { } stored ? !NewPassword.Holds(stored) : NewPassword.HasValue;
+        _passwordEdited = NewPassword.ChangedSinceLoad;
 
-        foreach (var row in AllEditedFields.Where(row => row.ValueLoaded && row.OpenedName is not null))
+        foreach (var row in AllEditedFields.Where(row => row.ValueLoaded))
         {
-            row.ValueEdited = ReadField(row.OpenedName!) is not { } value || !row.Value.Holds(value);
+            row.ValueEdited = row.Value.ChangedSinceLoad;
         }
     }
 

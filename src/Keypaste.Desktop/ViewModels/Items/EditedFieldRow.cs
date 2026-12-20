@@ -407,7 +407,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Type = line.Type;
         _takingPaste = false;
 
-        if (FieldTypeChoice.Masks(Type))
+        if (DrawsValue(Type))
         {
             Value.Load(line.Value);
         }

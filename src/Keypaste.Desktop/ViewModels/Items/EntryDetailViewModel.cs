@@ -497,7 +497,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool UrlChanged => IsEditing && DraftUrl != _editOpenedWith.Url;
 
-    internal bool NotesChanged => IsEditing && !NewNotes.Holds(_editOpenedWith.Notes);
+    internal bool NotesChanged => IsEditing && NewNotes.ChangedSinceLoad;
 
     internal bool TagsChanged => IsEditing && !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
@@ -1726,6 +1726,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     public void Dispose()
     {
         _disposed = true;
+        StopEditTimer();
         FollowSecurity(null);
         CloseGenerator();
         FormClosed = null;

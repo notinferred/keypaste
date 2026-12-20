@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -108,7 +109,8 @@ internal sealed class SecretEditor : Control
     private int _lengthSeen;
     private bool _menuOpen;
 
-    // Whether this editor held the keyboard when its window last stopped being in front, so its value is still the one being typed.
+    // Whether this editor's value is the one being typed: it took the keyboard last in its window. A menu or the window going takes the
+    // keyboard elsewhere without making another value the one typed; only another control of the window taking it does.
     private bool _typing;
     private Window? _window;
 
@@ -331,6 +333,7 @@ internal sealed class SecretEditor : Control
         if (TopLevel.GetTopLevel(this) is Window window)
         {
             _window = window;
+            window.AddHandler(GotFocusEvent, OnWindowFocused, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
             window.Activated += OnWindowChanged;
             window.Deactivated += OnWindowChanged;
             window.PropertyChanged += OnWindowPropertyChanged;
@@ -343,6 +346,7 @@ internal sealed class SecretEditor : Control
 
         if (_window is { } window)
         {
+            window.RemoveHandler(GotFocusEvent, OnWindowFocused);
             window.Activated -= OnWindowChanged;
             window.Deactivated -= OnWindowChanged;
             window.PropertyChanged -= OnWindowPropertyChanged;
@@ -359,6 +363,15 @@ internal sealed class SecretEditor : Control
     }
 
     private void OnWindowChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private void OnWindowFocused(object? sender, FocusChangedEventArgs e)
+    {
+        if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused))
+        {
+            _typing = false;
+            InvalidateVisual();
+        }
+    }
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
@@ -380,11 +393,6 @@ internal sealed class SecretEditor : Control
     {
         base.OnLostFocus(e);
 
-        // The window hiding or minimizing takes the keyboard with it, and the value is still the one being typed; the keyboard moving on in front ends that.
-        if (InFront)
-        {
-            _typing = false;
-        }
 
         InvalidateVisual();
     }

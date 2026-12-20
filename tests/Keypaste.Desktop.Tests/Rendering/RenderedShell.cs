@@ -106,7 +106,7 @@ internal sealed class RenderedShell : IDisposable
         var preferences = new DesktopPreferences(_directory);
         _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start), preferences: preferences) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
@@ -162,6 +162,9 @@ internal sealed class RenderedShell : IDisposable
     internal AppVaultSession Session { get; }
 
     internal FakeClipboard Clipboard { get; } = new();
+
+    /// <summary>The shell's clock, which times what the app does after a while, such as Hide a revealed value after.</summary>
+    internal ManualClock Clock { get; } = new(AppClock.Start);
 
     internal MainWindow Window { get; }
 
