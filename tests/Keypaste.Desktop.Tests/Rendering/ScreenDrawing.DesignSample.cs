@@ -536,6 +536,23 @@ internal static partial class ScreenDrawing
                 WindowInput.Hover(window, window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == hovered.Name));
             }
 
+            // The words a drawn field shows selected, selected in its value as a double-click selects them.
+            if (NewItemOf(sample) is null && sample.Fields?.FirstOrDefault(field => field.Selected is not null) is { Selected: { } words } selecting)
+            {
+                var value = window.GetVisualDescendants().OfType<FieldRow>().First(row => row.IsEffectivelyVisible && row.Label == selecting.Name)
+                    .GetVisualDescendants().OfType<SelectableTextBlock>().First(text => text.IsEffectivelyVisible);
+
+                if (value.Text?.IndexOf(words, StringComparison.Ordinal) is not ({ } from and >= 0))
+                {
+                    window.Close();
+                    throw new UnseededException($"{selecting.Name} shows no \"{words}\" to select");
+                }
+
+                value.SelectionStart = from;
+                value.SelectionEnd = from + words.Length;
+                WindowInput.Drain();
+            }
+
             // A file dragged over the window, named as drawn, cued as the window cues it while it is dragged.
             if (sample.Drop is { } dragged)
             {

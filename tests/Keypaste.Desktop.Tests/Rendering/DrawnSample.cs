@@ -145,9 +145,10 @@ internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadO
 /// <param name="Agent">Whether it carries the agent mark.</param>
 /// <param name="Plain">Whether the value is drawn in the clear, not as the fixed dots.</param>
 /// <param name="Hover">Whether the pointer is over it.</param>
-/// <param name="Editing">Whether it is being edited in place.</param>
+/// <param name="Editing">Whether it holds the caret in Edit.</param>
 /// <param name="Placeholder">Whether its value is the words its empty input shows, not a value.</param>
-internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false)
+/// <param name="Selected">The words of its value drawn selected, or null.</param>
+internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false, string? Selected = null)
 {
     /// <summary>Whether the drawing shows the value hidden, as the fixed dots every stored value shows at rest.</summary>
     [JsonIgnore]

@@ -20336,7 +20336,8 @@
       "name": "Username",
       "value": "sam@northwind.dev",
       "plain": true,
-      "hover": true
+      "hover": true,
+      "selected": "northwind.dev"
      },
      {
       "name": "Password",
