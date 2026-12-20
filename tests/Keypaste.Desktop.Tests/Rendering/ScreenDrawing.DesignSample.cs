@@ -84,6 +84,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-19/screens/A79-move-no-folder.html",
         "app-additions-2026-12-19/screens/A80-site-icons.html",
         "app-additions-2026-12-19/screens/A81-one-time-code-copied.html",
+        "app-additions-2026-12-19/screens/A82-search-field.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -104,6 +105,8 @@ internal static partial class ScreenDrawing
         ["A11-same-name--moved-to-trash"] = "the Trash toast comes from a delete, which the sample doesn't record",
         ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
+        ["A82-search-field--filled-1100"] = "its window is drawn 1100 wide inside the 1280 page, a width and box the list doesn't give",
+        ["A82-search-field--filled-860"] = "its window is drawn 860 wide inside the 1280 page, a width and box the list doesn't give",
     };
 
     // The Details rows the seeder writes: where the item is, its marks, the agents that used it, its projects and its times.
