@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Input;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -219,7 +220,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <param name="count">How many cards the line holds, this one included.</param>
     internal void InLine(int place, int count)
     {
-        Place = count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{place} of {count}") : string.Empty;
+        Place = count > 1 ? $"{UseText.Count(place)} of {UseText.Count(count)}" : string.Empty;
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
     }
@@ -265,10 +266,8 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private static string TimeLimit(int seconds) => seconds switch
     {
-        >= 120 when seconds % 60 == 0 => string.Create(CultureInfo.InvariantCulture, $"{seconds / 60} minutes"),
-        60 => "1 minute",
-        1 => "1 second",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{seconds} seconds"),
+        >= 60 when seconds % 60 == 0 => UseText.Minutes(seconds / 60),
+        _ => UseText.Seconds(seconds),
     };
 
     /// <summary>Lets no key press an allow until a wait begun now arms it. Called on the UI thread.</summary>

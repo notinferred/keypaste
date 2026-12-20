@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Search;
@@ -82,7 +82,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
         get
         {
             var count = _items.Count(item => SmartGroups.Matches(Group(), item, _now, _zone));
-            return string.Create(CultureInfo.CurrentCulture, $"{count} {(count == 1 ? "item matches" : "items match")}");
+            return UseText.ItemsMatch(count);
         }
     }
 

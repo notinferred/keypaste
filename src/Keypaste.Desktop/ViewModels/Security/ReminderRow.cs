@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Requests;
@@ -56,9 +55,7 @@ internal sealed class ReminderRow : IRecommendationRow
     /// <summary>What a group's heading means.</summary>
     internal static string Reason(ReminderReason reason, int expiryDays) => reason switch
     {
-        ReminderReason.ExpiresSoon => expiryDays == 1
-            ? "Their expiry date is within the next day."
-            : string.Create(CultureInfo.InvariantCulture, $"Their expiry date is within the next {expiryDays} days."),
+        ReminderReason.ExpiresSoon => UseText.ExpiryWithinNextDays(expiryDays),
         _ => $"Tagged {ItemChangeRules.NeedsUpdateTag} by you or an agent.",
     };
 

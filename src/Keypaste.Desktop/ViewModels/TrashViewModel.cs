@@ -126,7 +126,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal bool HasSeveralSelected => SelectedRows.Count > 1;
 
     /// <summary>What the detail is headed with: the picked row's name, or how many are picked.</summary>
-    internal string DetailTitle => SelectedRows.Count > 1 ? Invariant($"{SelectedRows.Count} items") : _selected?.DisplayTitle ?? string.Empty;
+    internal string DetailTitle => SelectedRows.Count > 1 ? UseText.Items(SelectedRows.Count) : _selected?.DisplayTitle ?? string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
@@ -182,8 +182,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string EmptyPrompt => Rows.Count switch
     {
         0 => string.Empty,
-        1 => "Delete 1 item forever?",
-        var count => Invariant($"Delete {count} items forever?"),
+        var count => UseText.DeleteItemsForeverQuestion(count),
     };
 
     /// <summary>Whether either deletion waits on DESIGN's confirmation form, drawn as a sheet over the Trash.</summary>
@@ -193,18 +192,16 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string ConfirmTitle => IsConfirmingEmpty ? EmptyPrompt : PurgePrompt;
 
     /// <summary>The form's one boxed statement of exactly what goes.</summary>
-    internal string ConfirmStatement => ConfirmedRows.Count == 1
-        ? "This item and its history are erased from this vault. This can't be undone."
-        : "These items and their history are erased from this vault. This can't be undone.";
+    internal string ConfirmStatement => UseText.ErasedForever(ConfirmedRows.Count);
 
     /// <summary>Up to three of the items that go, by name, as DESIGN's confirmation form lists them.</summary>
     internal IReadOnlyList<string> ConfirmNames => [.. ConfirmedRows.Take(3).Select(row => row.DisplayTitle)];
 
     /// <summary>"and 4 more" past the three names, or null.</summary>
-    internal string? ConfirmMore => ConfirmedRows.Count > 3 ? Invariant($"and {ConfirmedRows.Count - 3} more") : null;
+    internal string? ConfirmMore => ConfirmedRows.Count > 3 ? $"and {UseText.Count(ConfirmedRows.Count - 3)} more" : null;
 
     /// <summary>The action button, named for the action.</summary>
-    internal string ConfirmAction => IsConfirmingEmpty && Rows.Count > 1 ? Invariant($"Delete {Rows.Count} items forever") : Resources.Strings.DeleteForever;
+    internal string ConfirmAction => IsConfirmingEmpty ? UseText.DeleteItemsForever(Rows.Count) : Resources.Strings.DeleteForever;
 
     private IReadOnlyList<TrashRow> ConfirmedRows => IsConfirmingEmpty ? Rows : _selected is { } row ? [row] : [];
 
@@ -248,7 +245,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var back = rows.Count - left.Count;
 
         Report(
-            back == 0 ? null : back == 1 ? "1 item is back." : Invariant($"{back} items are back."),
+            back == 0 ? null : UseText.ItemsAreBack(back),
             left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayTitle))}. Restore each one alone to see why.");
         SelectedRows.Clear();
         Load();
@@ -434,12 +431,8 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 Report(null, "The Trash changed after you asked, so nothing was deleted. Check what is in it and empty it again.");
                 break;
 
-            case 1:
-                Report("The Trash is empty. The item in it and its history are gone.", null);
-                break;
-
-            case var removed:
-                Report(Invariant($"The Trash is empty. {removed} items and their history are gone."), null);
+            case int removed:
+                Report(UseText.TrashEmptied(removed), null);
                 break;
         }
 

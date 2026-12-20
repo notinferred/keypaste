@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -51,7 +52,7 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     internal string Title => $"Which {_prompt.Variable} should {_prompt.Project} · {_prompt.Stage} use?";
 
     /// <summary>The meta line's words before the project: how many items hold the variable.</summary>
-    internal string Facts => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Options.Count} items hold different values");
+    internal string Facts => UseText.Plural(Options.Count, "{0} item holds a different value", "{0} items hold different values");
 
     /// <summary>The project the variable belongs to, named after the count in the mono.</summary>
     internal string Project => _prompt.Project;

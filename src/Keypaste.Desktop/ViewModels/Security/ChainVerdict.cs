@@ -72,7 +72,7 @@ internal sealed class ChainVerdict
             _ => new ChainVerdict(report)
             {
                 Tone = LogTone.Ok,
-                Headline = $"Activity checked: no edits found in {Count(report.Records, "record")}",
+                Headline = $"Activity checked: no edits found in {UseText.Records(report.Records)}",
                 Hash = report.LatestHash,
                 Paragraphs =
                 [
@@ -98,7 +98,8 @@ internal sealed class ChainVerdict
         return new ChainVerdict(report)
         {
             Tone = LogTone.Danger,
-            Headline = breaks.Count <= 1 ? Strings.ActivityCheckedOneRecordWasEdited : Invariant($"Activity checked: {breaks.Count} records were edited"),
+            // A chain found broken with no record marked as the break still had one edited.
+            Headline = UseText.RecordsWereEdited(Math.Max(1, breaks.Count)),
             Sentence = at is { } when
                 ? $"The record at {when.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} doesn't match what keypaste wrote. The records before it are intact."
                 : Strings.ARecordDoesntMatch,
@@ -180,7 +181,7 @@ internal sealed class ChainVerdict
     {
         if (report.Newer > 0)
         {
-            yield return $"{Count(report.Newer, "record")} were written by a newer keypaste, so nothing here can vouch for them. Their rows are marked.";
+            yield return UseText.NewerRecordWarning(report.Newer);
         }
 
         if (report.Unfinished)
@@ -210,8 +211,6 @@ internal sealed class ChainVerdict
             }
         }
     }
-
-    private static string Count(int n, string noun) => Invariant($"{n} {noun}{(n == 1 ? string.Empty : "s")}");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

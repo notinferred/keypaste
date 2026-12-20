@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Items;
@@ -78,7 +79,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     internal partial IReadOnlyList<EntryRevisionRow> Rows { get; private set; } = [];
 
     /// <summary>The history's label in the item pane, with how many earlier versions it holds.</summary>
-    internal string Heading => Rows.Count == 1 ? "History · 1 earlier version" : $"History · {Rows.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)} earlier versions";
+    internal string Heading => UseText.HistoryHeading(Rows.Count);
 
     /// <summary>A row's own Restore: chooses that revision, then restores it as Restore does, asking first where it changes the item's projects.</summary>
     [RelayCommand]

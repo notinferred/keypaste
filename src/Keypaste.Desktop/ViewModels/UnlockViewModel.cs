@@ -1153,9 +1153,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         SelectedPath = full;
-        Message = backups == 1
-            ? $"{why}, but a backup of it is kept beside it. Restore it to get the vault back."
-            : Invariant($"{why}, but {backups} backups of it are kept beside it. Restore one to get the vault back.");
+        Message = UseText.BackupsKeptBeside(backups, why);
         return true;
     }
 
@@ -1870,16 +1868,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     private static string Duration(TimeSpan span)
     {
-        static string Unit(int count, string unit) =>
-            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} {unit}{(count == 1 ? string.Empty : "s")}");
-
         var minutes = (int)Math.Round(span.TotalMinutes);
 
         return minutes switch
         {
-            < 60 => Unit(minutes, "minute"),
-            _ when minutes % 60 == 0 => Unit(minutes / 60, "hour"),
-            _ => $"{Unit(minutes / 60, "hour")} {Unit(minutes % 60, "minute")}",
+            < 60 => UseText.Minutes(minutes),
+            _ when minutes % 60 == 0 => UseText.Hours(minutes / 60),
+            _ => $"{UseText.Hours(minutes / 60)} {UseText.Minutes(minutes % 60)}",
         };
     }
 

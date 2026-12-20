@@ -1,5 +1,6 @@
 using System.Text;
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
@@ -36,7 +37,7 @@ internal static class MergeNotice
 
         if (more > 0)
         {
-            said.Append(more == 1 ? " One more was merged the same way." : Invariant($" {more} more were merged the same way."));
+            said.Append(' ').Append(UseText.MoreMergedTheSameWay(more));
         }
 
         return said.ToString();
@@ -62,7 +63,7 @@ internal static class MergeNotice
 
         if (items.Count > _named)
         {
-            named.Add(items.Count == _named + 1 ? "1 more item" : Invariant($"{items.Count - _named} more items"));
+            named.Add(UseText.MoreItems(items.Count - _named));
         }
 
         if (carried.Count > items.Count)

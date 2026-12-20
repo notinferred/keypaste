@@ -571,8 +571,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal string RecentVaultsCount => RecentList.Count switch
     {
         0 => Strings.NoneWord,
-        1 => "1 vault",
-        var count => string.Create(CultureInfo.InvariantCulture, $"{count} vaults"),
+        var count => UseText.Vaults(count),
     };
 
     internal bool HasRecentVaults => RecentList.Count > 0;
@@ -768,8 +767,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         ? VaultBackups.List(path) switch
         {
             [] => Strings.NoCopiesYet,
-            [var only] => $"1 copy · latest {When(only)}",
-            [var newest, ..] all => string.Create(CultureInfo.InvariantCulture, $"{all.Count} copies · latest {When(newest)}"),
+            [var newest, ..] all => $"{UseText.Copies(all.Count)} · latest {When(newest)}",
         }
         : string.Empty;
 
@@ -1053,7 +1051,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         return
         [
             .. OfferedLogKeeps
-                .Append(new LogKeepChoice(days, Counted(days, "day")))
+                .Append(new LogKeepChoice(days, UseText.Days(days)))
                 .OrderBy(choice => choice.Days == AuditRetention.Forever)
                 .ThenBy(choice => choice.Days),
         ];
@@ -1066,7 +1064,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private static IReadOnlyList<ExpiryReminderChoice> ChoicesOf(IReadOnlyList<ExpiryReminderChoice> offered, int days) =>
         offered.Any(choice => choice.Days == days)
             ? offered
-            : [.. offered.Append(new ExpiryReminderChoice(days, Counted(days, "day"))).OrderBy(choice => choice.Days)];
+            : [.. offered.Append(new ExpiryReminderChoice(days, UseText.Days(days))).OrderBy(choice => choice.Days)];
 
     /// <summary>The offered timeouts, widened by the one in force if it is not among them.</summary>
     private static IReadOnlyList<IdleChoice> ChoicesFor(int seconds)
@@ -1092,22 +1090,19 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
         if (seconds / 3600 is var hours and > 0)
         {
-            parts.Add(Counted(hours, "hour"));
+            parts.Add(UseText.Hours(hours));
         }
 
         if (seconds % 3600 / 60 is var minutes and > 0)
         {
-            parts.Add(Counted(minutes, "minute"));
+            parts.Add(UseText.Minutes(minutes));
         }
 
         if (seconds % 60 is var rest and > 0)
         {
-            parts.Add(Counted(rest, "second"));
+            parts.Add(UseText.Seconds(rest));
         }
 
-        return parts.Count > 0 ? string.Join(' ', parts) : Counted(seconds, "second");
+        return parts.Count > 0 ? string.Join(' ', parts) : UseText.Seconds(seconds);
     }
-
-    private static string Counted(int count, string unit) =>
-        string.Create(CultureInfo.InvariantCulture, $"{count} {unit}{(count == 1 ? string.Empty : "s")}");
 }

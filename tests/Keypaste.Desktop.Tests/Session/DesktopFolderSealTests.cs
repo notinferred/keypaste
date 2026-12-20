@@ -334,7 +334,7 @@ public sealed class DesktopFolderSealTests
             Assert.False(((FileSealViewModel)window.DataContext!).AllowOnceCommand.CanExecute(null));
             Assert.Contains("keypaste project use", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.Equal("One line now holds a value in the clear: anyone who reads this file or its git history sees it.", Text(window, "LiteralWarningText"));
-            Assert.Equal("+ 1 more lines", Text(window, "MoreText"));
+            Assert.Equal("+ 1 more line", Text(window, "MoreText"));
 
             await app.ArmAsync();
             Click(window, "Deny");

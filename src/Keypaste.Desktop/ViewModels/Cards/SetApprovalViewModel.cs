@@ -1,5 +1,5 @@
-using System.Globalization;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -12,7 +12,7 @@ internal sealed class SetApprovalViewModel : PromptViewModel
         ArgumentNullException.ThrowIfNull(prompt);
 
         Client = prompt.Client;
-        Count = string.Create(CultureInfo.InvariantCulture, $"{prompt.Fields.Count}");
+        Count = UseText.Count(prompt.Fields.Count);
         Label = prompt.Label ?? "none configured";
         Fields = [.. prompt.Fields.Select(field => new LinkedFieldRow(field.Field, field.ItemTitle))];
         Entries = prompt.ItemsAndFields;
@@ -34,7 +34,7 @@ internal sealed class SetApprovalViewModel : PromptViewModel
     internal string Count { get; }
 
     /// <inheritdoc/>
-    protected override string Asks => $"Give {Agent} these {Count} values?";
+    protected override string Asks => UseText.Plural(Fields.Count, "Give {1} this value?", "Give {1} these {0} values?", Agent);
 
     internal string Label { get; }
 
@@ -69,8 +69,8 @@ internal sealed class SetApprovalViewModel : PromptViewModel
     internal override bool HasDetails => true;
 
     /// <inheritdoc/>
-    internal override string Wants => $"wants {Count} secrets together";
+    internal override string Wants => UseText.Plural(Fields.Count, "wants {0} secret", "wants {0} secrets together");
 
     /// <inheritdoc/>
-    internal override string Headline => Fields.Count > 0 ? (Fields.Count > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Fields[0].Field} and {Fields.Count - 1} more") : Fields[0].Field) : Count;
+    internal override string Headline => Fields.Count > 0 ? (Fields.Count > 1 ? $"{Fields[0].Field} and {UseText.Count(Fields.Count - 1)} more" : Fields[0].Field) : Count;
 }

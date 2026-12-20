@@ -62,7 +62,7 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
         (_, []) => string.Empty,
         ([var path], _) when path == CommonSource => string.Empty,
         (_, [var only]) => only,
-        (_, var several) => Invariant($"{several.Count} items"),
+        (_, var several) => UseText.Items(several.Count),
     };
 
     /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
@@ -77,8 +77,8 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>"You picked Stripe (test) of 2 items", or that the person has to pick one before a run can use it.</summary>
     internal string PickNote => Selected switch
     {
-        { Picked: true, SourceTitles: [var chosen] } => Invariant($"You picked {chosen} of {Selected.Holders.Count} items holding it"),
-        { Clashes: true } => Invariant($"{Selected.Holders.Count} items hold it with different values; pick the one {EntryNameSanitizer.Sanitize(Stage).Text} uses"),
+        { Picked: true, SourceTitles: [var chosen] } => $"You picked {chosen} of {UseText.Items(Selected.Holders.Count)} holding it",
+        { Clashes: true } => $"{UseText.Items(Selected.Holders.Count)} hold it with different values; pick the one {EntryNameSanitizer.Sanitize(Stage).Text} uses",
         _ => string.Empty,
     };
 

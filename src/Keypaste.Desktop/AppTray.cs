@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop;
 
@@ -84,7 +85,7 @@ internal sealed class AppTray : IDisposable
     {
         0 => "Locked",
         1 => $"{unlocked[0]} unlocked",
-        var count => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} vaults unlocked"),
+        var count => UseText.VaultsUnlocked(count),
     };
 
     internal bool IsShown => _icon?.IsVisible == true;

@@ -642,7 +642,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             ("gone", _) => ("Opened or revoked", ShareStatusTone.Muted, false),
             ("expired", _) => ("Expired", ShareStatusTone.Muted, false),
             (_, { } views) when views >= info.Views => ("Not opened yet", ShareStatusTone.Ok, true),
-            (_, { } views) => (Invariant($"{info.Views - views} of {info.Views} views used"), ShareStatusTone.Info, true),
+            (_, { } views) => ($"{UseText.Count(info.Views - views)} of {UseText.Views(info.Views)} used", ShareStatusTone.Info, true),
             _ => (online ? "Status unknown" : string.Empty, ShareStatusTone.Muted, true),
         };
 
@@ -655,7 +655,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         List<string> parts =
         [
             info.Recipient is { } to ? $"For {EntryNameSanitizer.SanitizeProse(to).Text}" : "Anyone with the link",
-            info.Views == 1 ? "1 view" : Invariant($"{info.Views} views"),
+            UseText.Views(info.Views),
             InWords(info.Expires - info.Created),
         ];
 
@@ -672,11 +672,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         var minutes = (long)Math.Round(ttl.TotalMinutes);
 
-        return minutes > 1440 && minutes % 1440 == 0 ? Counted(minutes / 1440, "day")
-            : minutes > 0 && minutes % 60 == 0 ? Counted(minutes / 60, "hour")
-            : Counted(minutes, "minute");
-
-        static string Counted(long count, string unit) => Invariant($"{count} {unit}{(count == 1 ? string.Empty : "s")}");
+        return minutes > 1440 && minutes % 1440 == 0 ? UseText.Days(minutes / 1440)
+            : minutes > 0 && minutes % 60 == 0 ? UseText.Hours(minutes / 60)
+            : UseText.Minutes(minutes);
     }
 
     /// <summary>What was shared: its path, and which item it is where another has that path, read from the UUID the link recorded.</summary>

@@ -349,10 +349,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
 
         List<string> names = [.. report.Taken.Take(20).Select(EntryName.Shown)];
-        var more = report.Taken.Count > names.Count ? string.Create(CultureInfo.InvariantCulture, $", and {report.Taken.Count - names.Count} more") : string.Empty;
+        var more = report.Taken.Count > names.Count ? $", and {UseText.Count(report.Taken.Count - names.Count)} more" : string.Empty;
         row.Review = report.Taken.Count == 0
             ? "This copy has nothing your vault doesn't. Merging only moves it in with the backups."
-            : string.Create(CultureInfo.InvariantCulture, $"{report.Taken.Count} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.");
+            : $"{UseText.Items(report.Taken.Count)} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.";
     }
 
     /// <summary>Merges a copy into the vault's file and moves the copy in with the backups.</summary>
@@ -1293,7 +1293,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private string Moved(int keys, IReadOnlyList<EntryName> entries, ProjectMembership? stage)
     {
-        var what = keys == 1 ? "1 key" : keys.ToString(CultureInfo.InvariantCulture) + " keys";
+        var what = UseText.Keys(keys);
 
         if (stage is not null)
         {
@@ -1302,7 +1302,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         return entries.Count == 1
             ? $"Moved {what} from the notes of {Named(entries[0])} into protected fields. The notes as they were stay in its history."
-            : $"Moved {what} from the notes of {entries.Count} items into protected fields. The notes as they were stay in each item's history.";
+            : $"Moved {what} from the notes of {UseText.Items(entries.Count)} into protected fields. The notes as they were stay in each item's history.";
     }
 
     private string Refused(IReadOnlyList<NoteKeyRefusal> refusals)

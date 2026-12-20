@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Presentation;
 
@@ -78,8 +79,11 @@ internal sealed class UsernameSuggestions
         return matching.Count switch
         {
             0 => null,
-            1 => "1 username used in this vault matches. Down arrow lists it; Escape closes the list.",
-            var count => string.Format(CultureInfo.CurrentCulture, "{0} usernames used in this vault match. Down arrow lists them; Escape closes the list.", count),
+            // In code, not the labels: their word check holds no sentence about a key.
+            var count => UseText.Plural(
+                count,
+                "{0} username used in this vault matches. Down arrow lists it; Escape closes the list.",
+                "{0} usernames used in this vault match. Down arrow lists them; Escape closes the list."),
         };
     }
 }

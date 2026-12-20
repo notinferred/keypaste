@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -16,7 +17,7 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
         Keys = [.. prompt.KeyEntries.Select(named => new EnvApprovalKey(named.Key, named.Entry))];
         Entries = string.Join(", ", prompt.NamedEntries);
         KeysShown = prompt.Keys.Count == 0 ? "none" : string.Join(", ", prompt.Keys);
-        Meta = (prompt.Keys.Count == 1 ? "1 variable" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prompt.Keys.Count} variables"))
+        Meta = UseText.Variables(prompt.Keys.Count)
             + (prompt.ReleasedFrom is { } vault ? $" from {vault}" : string.Empty) + " \u00b7 loads them into this shell only";
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
         Directory = prompt.Directory;
