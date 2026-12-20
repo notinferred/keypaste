@@ -1188,9 +1188,10 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on the item's one custom field, by its name since its hidden value is drawn with no accessible element, edits it
-  # in place with the stored value loaded and the keyboard after it; the value is emptied, the new one typed, and Return keeps it.
-  attempt edit drive click "$FIELD" || return 1
+  # On macOS the label and the masked value share the field name, so click the value by its ID.
+  local field_target="$FIELD"
+  if [ "$PLATFORM" = macos ]; then field_target="id:CopyField:$FIELD"; fi
+  attempt edit drive click "$field_target" || return 1
   attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1

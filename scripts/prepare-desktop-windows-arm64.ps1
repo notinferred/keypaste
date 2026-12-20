@@ -1,5 +1,5 @@
-# The Windows 11 Arm runner can start its desktop tests behind first-sign-in privacy setup.
-# Hide that one screen without answering it. Windows PowerShell loads UI Automation from the .NET Framework.
+# First-sign-in setup can cover the hosted Windows Arm desktop even when UI Automation exposes no children.
+# Hide only the verified setup window without answering it. Windows PowerShell supplies .NET Framework UI Automation.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'ARM64' -or
@@ -13,6 +13,24 @@ Add-Type -Name Setup -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int command);
+
+[DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
+[DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+private static extern int GetPackageFamilyName(IntPtr process, ref uint length, System.Text.StringBuilder family);
+
+public static bool HasPackageFamily(uint processId, string expected) {
+    const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    IntPtr process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+    if (process == IntPtr.Zero) return false;
+    try {
+        uint length = (uint)expected.Length + 1;
+        var family = new System.Text.StringBuilder((int)length);
+        return GetPackageFamilyName(process, ref length, family) == 0 && family.ToString() == expected;
+    } finally {
+        CloseHandle(process);
+    }
+}
 '@
 
 function OwnerId([IntPtr]$handle) {
@@ -25,13 +43,19 @@ function Refuse([string]$reason) {
   throw "$reason. Refusing desktop input."
 }
 
+function RequireWindowIdentity($window, $owner) {
+  if ($window.Current.ProcessId -ne $owner.Id) { Refuse 'UI Automation and Windows disagree on the window owner' }
+  if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
+}
+
 function Visible($info) {
   if ($info.IsOffscreen) { return $false }
   $bounds = $info.BoundingRectangle
   return $bounds.Width -gt 0 -and $bounds.Height -gt 0
 }
 
-function RequireVisibleHeading($window, $headings, [string]$text) {
+function RequireSetupWindow($window, $headings, [string]$text) {
+  if ($null -eq $headings) { Refuse 'The heading query returned no collection' }
   foreach ($heading in $headings) {
     if (Visible $heading.Current) { return }
   }
@@ -84,6 +108,23 @@ function RequireVisibleHeading($window, $headings, [string]$text) {
     }
   }
   $limited = $seen -ge 256 -or $timer.Elapsed.TotalSeconds -ge 10
+  # The hosted Arm setup screen can expose no children. Only a complete empty read permits package identity in place of the heading.
+  if (-not $limited -and $headings.Count -eq 0 -and $seen -eq 0 -and $null -eq $node) {
+    $info = $window.Current
+    if (-not [string]::Equals($owner.Path, $wwaHost, [StringComparison]::OrdinalIgnoreCase) -or
+        $info.ClassName -cne 'Windows.UI.Core.CoreWindow' -or $info.IsOffscreen -ne $false -or
+        -not (Visible $info) -or -not [Keypaste.Setup]::IsWindowVisible($handle)) {
+      Refuse 'An empty automation tree requires the visible Windows setup host'
+    }
+    if (-not [Keypaste.Setup]::HasPackageFamily($owner.Id, $setupFamily)) {
+      Refuse 'Could not verify the package family of the Windows setup host'
+    }
+    if ($null -ne $walker.GetFirstChild($window, $cache) -or $timer.Elapsed.TotalSeconds -ge 10) {
+      Refuse 'Could not confirm that the setup automation tree is still empty'
+    }
+    Write-Output 'Verified the Windows setup package with an empty automation tree.'
+    return
+  }
   Refuse "No visible privacy heading (raw nodes $seen, visible $visible, documents $documents, text providers $providers, limit reached $limited)"
 }
 
@@ -97,32 +138,34 @@ $prompts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $
 if ($prompts.Count -eq 0 -and $window.Current.Name -cne 'Microsoft account') { return }
 
 $owner = Get-Process -Id (OwnerId $handle)
-$cloud = "$env:SystemRoot\SystemApps\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy"
+$setupFamily = 'Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy'
+$cloud = "$env:SystemRoot\SystemApps\$setupFamily"
+$wwaHost = "$env:SystemRoot\System32\WWAHost.exe"
 $hosts = @(
   "$env:SystemRoot\System32\ApplicationFrameHost.exe"
-  "$env:SystemRoot\System32\WWAHost.exe"
+  $wwaHost
   "$cloud\CloudExperienceHostBroker.exe"
   "$cloud\CloudExperienceHost.exe"
 )
 if ($owner.SessionId -ne (Get-Process -Id $PID).SessionId) { Refuse 'The setup window belongs to another session' }
 if ($owner.Path -notin $hosts) { Refuse 'The window owner is not an expected Windows setup host' }
-if ($window.Current.ProcessId -ne $owner.Id) { Refuse 'UI Automation and Windows disagree on the window owner' }
-if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
-RequireVisibleHeading $window $prompts $headingText
+RequireWindowIdentity $window $owner
+RequireSetupWindow $window $prompts $headingText
 
-# The foreground might have changed while UI Automation read the screen.
+# The window or its owner might have changed while UI Automation read the screen.
+RequireWindowIdentity $window $owner
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {
   Refuse 'The setup window or its owner changed'
 }
 if (-not [Keypaste.Setup]::ShowWindowAsync($handle, 0)) {
-  Refuse 'Could not hide Windows privacy setup'
+  Refuse 'Could not hide the Windows setup window'
 }
 $deadline = [DateTime]::UtcNow.AddSeconds(5)
 do {
   if (-not [Keypaste.Setup]::IsWindowVisible($handle) -and [Keypaste.Setup]::GetForegroundWindow() -ne $handle) {
-    Write-Output 'Hid Windows privacy setup without answering it.'
+    Write-Output 'Hid the verified Windows setup window without answering it.'
     return
   }
   Start-Sleep -Milliseconds 100
 } while ([DateTime]::UtcNow -lt $deadline)
-Refuse 'Windows privacy setup still covers the desktop'
+Refuse 'The Windows setup window still covers the desktop'
