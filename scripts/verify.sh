@@ -390,11 +390,14 @@ test_desktop() {
   trx_options app-windows
   run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
   mkdir -p artifacts/test-logs
+  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux's desktop job runs.
+  local elsewhere=()
+  if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
     run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
-      "${shard[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
+      "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
     pids+=("$!")

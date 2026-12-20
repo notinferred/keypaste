@@ -26,6 +26,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </remarks>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
+[Trait("Needs", "LinuxOnly")]
 public sealed class StateChecks
 {
     // More stops than any drawn state has controls, so a walk that never comes back says so rather than running on.
