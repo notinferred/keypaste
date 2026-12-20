@@ -879,7 +879,7 @@
                         <ctl:FieldRow x:Name="NotesRow" HasAgentMark="{Binding NotesHasAgentMark}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}" Classes="item-field" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding IsEditing}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotesRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <StackPanel>
-                          <!-- Lines are typed in a box of a fixed height that scrolls, so the rows under it never move while the notes are edited. -->
+                          <!-- Lines are typed in a box as tall as they are, up to a fixed height that then scrolls. -->
                           <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                             <Panel>
                               <TextBox x:Name="DraftNotes" IsVisible="{Binding !IsEditMasked}" Classes="bare lines notes-editor" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />

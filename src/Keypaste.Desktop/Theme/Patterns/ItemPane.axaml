@@ -39,6 +39,16 @@
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <!-- In Edit the title has the hairline under it, and the edit line only while it holds the caret, as every row does. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:focus-within /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
   <Style Selector="StackPanel.item-body">
     <Setter Property="Spacing" Value="{StaticResource KpHealthGap}" />
@@ -414,9 +424,9 @@
   <Style Selector="TextBlock.url-breaks">
     <Setter Property="Margin" Value="{StaticResource KpUrlBreaksMargin}" />
   </Style>
-  <!-- The notes' editor at a fixed height. -->
+  <!-- The notes' editor as tall as their lines, one line at least, as Edit draws every row at its own height, up to a fixed height that scrolls. -->
   <Style Selector="TextBox.notes-editor">
-    <Setter Property="Height" Value="{DynamicResource KpNotesEditorHeight}" />
+    <Setter Property="MaxHeight" Value="{DynamicResource KpNotesEditorHeight}" />
   </Style>
   <!-- The tags being edited above the box that adds one. -->
   <Style Selector="StackPanel.tags-editor">

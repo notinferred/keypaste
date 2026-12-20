@@ -42,7 +42,7 @@ internal static partial class ScreenDrawing
     private static readonly DateTime _sampleCreated = new(2026, 11, 3, 10, 0, 0, DateTimeKind.Utc);
 
     // The pages whose states the seeder shows from their samples: the main window, and the item pane's pages, its login item, same-named
-    // items and its field types.
+    // items, its field types and Edit.
     private static readonly HashSet<string> _seededPages = new(StringComparer.Ordinal)
     {
         "states/main-window.html",
@@ -75,6 +75,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A60-share-account-errors.html",
         "app-additions-2026-12-17/screens/A61-receive-share-warnings.html",
         "app-additions-2026-12-17/screens/A62-import-keepass.html",
+        "app-additions-2026-12-19/screens/A76-item-edit.html",
     };
 
     // The final pass's field pages, one state each, which the item pane shows.
@@ -1074,7 +1075,8 @@ internal static partial class ScreenDrawing
             {
                 var open = row == openRow;
                 var title = Title(row);
-                var kind = KindOf(row.Icon);
+                // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names.
+                var kind = open && row.Icon is null && KindNamed(item.Sub) is { } headed ? headed : KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
                 // A row drawn under a folder's section is in that folder, as a list grouped by folder sections it; a project's rows stay where
                 // its items are, tagged into it.
@@ -1273,6 +1275,10 @@ internal static partial class ScreenDrawing
     private static EntryKind KindOf(string? icon) =>
         icon is null ? EntryKind.Note : Enum.GetValues<EntryKind>().First(kind => EntryKinds.Icon(kind) == icon);
 
+    // The kind a header's line names first, as "Login · Folders › Host" names a login, by the app's own label for each kind.
+    private static EntryKind? KindNamed(string? sub) =>
+        sub?.Split(" · ", 2)[0] is { } label && Enum.GetValues<EntryKind>().Where(kind => EntryKinds.Label(kind) == label).ToList() is [var kind] ? kind : null;
+
     private static ItemKind ItemKindOf(EntryKind kind) => kind switch
     {
         EntryKind.Note => ItemKind.SecureNote,
@@ -1283,7 +1289,9 @@ internal static partial class ScreenDrawing
     // A hidden value is drawn as the fixed dots, so the seeder gives it a value of its own; a plain one is seeded as drawn, and the words an
     // empty row shows in its place are no value.
     private static string ValueOf(DrawnField field) =>
-        field.Hidden ? $"demo-{field.Name.ToLowerInvariant()}-4c8b2f"
+        // A value being typed drawn masked shows a dot per character, so it holds as many.
+        field is { Editing: true, Hidden: true, Value: { Length: > 0 } dots } ? string.Concat(Enumerable.Repeat($"demo-{field.Name.ToLowerInvariant()}-4c8b2f", 4))[..dots.Length]
+        : field.Hidden ? $"demo-{field.Name.ToLowerInvariant()}-4c8b2f"
         : field.Value is { } value && _emptyRows.Contains(value) ? string.Empty
         : field.Value ?? string.Empty;
 

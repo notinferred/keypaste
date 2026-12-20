@@ -416,26 +416,34 @@ public sealed class ItemEditTests
         Assert.Equal("https://github.com/login", file.Find(_github)!.Url);
     });
 
-    /// <summary>Notes take lines in a box of a fixed height, so Return adds a line and the rows under it never move while the notes are typed.</summary>
+    /// <summary>
+    /// Notes in Edit take a line's height, as every row does, and grow with their lines up to a fixed height that then scrolls, so Return adds a
+    /// line and the rows under them stop moving once the box is full.
+    /// </summary>
     [Fact]
-    public Task Return_in_the_notes_adds_a_line_and_the_rows_under_them_stay_put() => HeadlessSession.On(() =>
+    public Task Return_in_the_notes_adds_a_line_and_the_box_stops_growing_at_its_height() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-notes-");
         var entries = OpenGithub(shell);
         var under = shell.Named<StackPanel>("CustomFieldList");
+        var notes = shell.Named<Control>("NotesRow");
+        var atRest = notes.Bounds.Height;
 
         entries.Detail!.EditCommand.Press();
         shell.Settle();
+        Assert.Equal(atRest, notes.Bounds.Height, 0.5);
         WindowInput.Click(shell.Window, shell.Named<TextBox>("DraftNotes"));
-        var top = under.TranslatePoint(default, shell.Window)!.Value.Y;
 
         WindowInput.Type(shell.Window, "one");
         WindowInput.Enter(shell.Window);
         WindowInput.Type(shell.Window, "two\nthree\nfour\nfive\nsix");
         shell.Settle();
+        var full = under.TranslatePoint(default, shell.Window)!.Value.Y;
+        WindowInput.Type(shell.Window, "\nseven\neight");
+        shell.Settle();
 
-        Assert.True(entries.Detail!.IsEditing, "Return in the notes kept the edit instead of adding a line");
-        Assert.Equal(top, under.TranslatePoint(default, shell.Window)!.Value.Y);
+        Assert.True(entries.Detail!.IsEditing, "Return in the notes saved instead of adding a line");
+        Assert.Equal(full, under.TranslatePoint(default, shell.Window)!.Value.Y);
     });
 
     /// <summary>The Delete key on a field asks, deletes it with Undo, and the field stays in the item's history.</summary>
