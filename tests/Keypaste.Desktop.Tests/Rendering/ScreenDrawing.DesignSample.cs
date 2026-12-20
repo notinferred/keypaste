@@ -82,6 +82,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-19/screens/A77-item-more-menu.html",
         "app-additions-2026-12-19/screens/A78-details-marks.html",
         "app-additions-2026-12-19/screens/A79-move-no-folder.html",
+        "app-additions-2026-12-19/screens/A80-site-icons.html",
         "app-additions-2026-12-19/screens/A81-one-time-code-copied.html",
     };
 
@@ -1159,8 +1160,11 @@ internal static partial class ScreenDrawing
             {
                 var open = row == openRow;
                 var title = Title(row);
-                // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names.
-                var kind = open && row.Icon is null && KindNamed(item.Sub) is { } headed ? headed : KindOf(row.Icon);
+                // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names; another row with a
+                // stored icon is a site's login.
+                var kind = open && row.Icon is null && KindNamed(item.Sub) is { } headed ? headed
+                    : row.Stored && row.Icon is null ? EntryKind.Login
+                    : KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
                 // A row drawn under a folder's section is in that folder, as a list grouped by folder sections it; a project's rows stay where
                 // its items are, tagged into it.
@@ -1284,8 +1288,22 @@ internal static partial class ScreenDrawing
             return at;
         }
 
+        // The items drawn with a stored icon, each given one of the drawings' neutral marks in the order they first show, as another KeePass app stores it.
+        List<string> storedIcons = [.. rows.Where(row => row.Stored).Select(Title).Concat(item.Stored ? [item.Title] : []).Distinct(StringComparer.Ordinal)];
+
         ForeignEdit.InFile(path, _master, database =>
         {
+            foreach (var (title, index) in storedIcons.Select((title, index) => (title, index)))
+            {
+                KeePassLib.PwCustomIcon icon = new(new KeePassLib.PwUuid(true), StoredMarks.Png(index));
+                database.CustomIcons.Add(icon);
+
+                foreach (var entry in database.RootGroup.GetEntries(true).Where(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title))
+                {
+                    entry.CustomIconUuid = icon.Uuid;
+                }
+            }
+
             foreach (var (title, folder) in intoFolder)
             {
                 var moved = database.RootGroup.Entries.First(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title);

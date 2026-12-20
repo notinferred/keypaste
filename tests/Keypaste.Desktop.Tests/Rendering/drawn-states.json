@@ -1,5 +1,5 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder and the one-time code's row (A77 to A79, A81), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons and the one-time code's row (A77 to A81), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
   "A13-search--focused",
   "A13-search--typing",
@@ -22081,6 +22081,1208 @@
      ]
     ]
    }
+  },
+  {
+   "id": "A80-site-icons--stored-icon",
+   "file": "app-additions-2026-12-19/screens/A80-site-icons.html",
+   "show": "#stored-icon",
+   "public": "app-additions-2026-12-19/screens/A80-site-icons.html",
+   "source": "app-additions-2026-12-19/states.json",
+   "dx": [
+    "DX-001",
+    "DX-024",
+    "DX-025",
+    "DX-026",
+    "DX-014",
+    "DX-021"
+   ],
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "northwind.dev",
+       "selected": true,
+       "stored": true
+      },
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "stored": true
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "stored": true
+      },
+      {
+       "name": "github.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      }
+     ]
+    },
+    "item": {
+     "title": "northwind.dev",
+     "sub": "Login · Folders › Host",
+     "actions": [
+      "Edit"
+     ],
+     "stored": true
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "sam@northwind.dev",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "https://northwind.dev",
+      "plain": true
+     },
+     {
+      "name": "Notes",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Tags",
+      "value": "work",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Created | 12 Aug 2025",
+     "Changed | 1 hour ago, by you"
+    ]
+   },
+   "text": [
+    "Search 341 items",
+    "⌘K",
+    "New",
+    "Personal",
+    "All items",
+    "341",
+    "Favorites",
+    "Projects",
+    "keypaste-services",
+    "3",
+    "Folders",
+    "CV",
+    "9",
+    "Host",
+    "8",
+    "imports",
+    "7",
+    "KeePassXC-Browser",
+    "Trash",
+    "Security",
+    "Agents",
+    "Settings",
+    "Recent",
+    "All kinds",
+    "northwind.dev",
+    ".env.newsletter",
+    "Postgres - Default",
+    "release-checklist",
+    "GitHub recovery codes",
+    ".env.release",
+    "Home router",
+    "dashboard.contoso.com",
+    "Apple Developer",
+    "Developer ID Application",
+    "fabrikam.com",
+    "github.com",
+    "Login · Folders › Host",
+    "Edit",
+    "Username",
+    "sam@northwind.dev",
+    "Password",
+    "••••••••••••",
+    "Website",
+    "https://northwind.dev",
+    "Notes",
+    "Tags",
+    "work",
+    "Add field",
+    "Details",
+    "Location",
+    "Folders › Host",
+    "Created",
+    "12 Aug 2025",
+    "Changed",
+    "1 hour ago, by you"
+   ],
+   "runs": [
+    [
+     "Search 341 items",
+     13,
+     434,
+     13
+    ],
+    [
+     "⌘K",
+     12,
+     735,
+     15
+    ],
+    [
+     "New",
+     12.5,
+     1182,
+     14
+    ],
+    [
+     "Personal",
+     11.5,
+     22,
+     59
+    ],
+    [
+     "All items",
+     13,
+     46,
+     87
+    ],
+    [
+     "341",
+     12,
+     203,
+     87
+    ],
+    [
+     "Favorites",
+     13,
+     46,
+     116
+    ],
+    [
+     "Projects",
+     11.5,
+     22,
+     156
+    ],
+    [
+     "keypaste-services",
+     12.5,
+     46,
+     183
+    ],
+    [
+     "3",
+     12,
+     214,
+     184
+    ],
+    [
+     "Folders",
+     11.5,
+     22,
+     224
+    ],
+    [
+     "CV",
+     13,
+     46,
+     252
+    ],
+    [
+     "9",
+     12,
+     214,
+     252
+    ],
+    [
+     "Host",
+     13,
+     46,
+     281
+    ],
+    [
+     "8",
+     12,
+     214,
+     281
+    ],
+    [
+     "imports",
+     13,
+     46,
+     310
+    ],
+    [
+     "7",
+     12,
+     215,
+     310
+    ],
+    [
+     "KeePassXC-Browser",
+     13,
+     46,
+     339
+    ],
+    [
+     "Trash",
+     13,
+     46,
+     368
+    ],
+    [
+     "Security",
+     13,
+     46,
+     708
+    ],
+    [
+     "3",
+     12,
+     214,
+     708
+    ],
+    [
+     "Agents",
+     13,
+     46,
+     737
+    ],
+    [
+     "3",
+     12,
+     214,
+     737
+    ],
+    [
+     "Settings",
+     13,
+     46,
+     766
+    ],
+    [
+     "All items",
+     14,
+     262,
+     57
+    ],
+    [
+     "341",
+     13,
+     326,
+     58
+    ],
+    [
+     "Recent",
+     12.5,
+     480,
+     58
+    ],
+    [
+     "All kinds",
+     13,
+     262,
+     98
+    ],
+    [
+     "northwind.dev",
+     13,
+     288,
+     131
+    ],
+    [
+     ".env.newsletter",
+     12.5,
+     288,
+     160
+    ],
+    [
+     "Postgres - Default",
+     13,
+     288,
+     191
+    ],
+    [
+     "release-checklist",
+     12.5,
+     288,
+     220
+    ],
+    [
+     "GitHub recovery codes",
+     13,
+     288,
+     251
+    ],
+    [
+     ".env.release",
+     12.5,
+     288,
+     280
+    ],
+    [
+     "Home router",
+     13,
+     288,
+     311
+    ],
+    [
+     "dashboard.contoso.com",
+     13,
+     288,
+     341
+    ],
+    [
+     "Apple Developer",
+     13,
+     288,
+     371
+    ],
+    [
+     "Developer ID Application",
+     13,
+     288,
+     401
+    ],
+    [
+     "fabrikam.com",
+     13,
+     288,
+     431
+    ],
+    [
+     "github.com",
+     13,
+     288,
+     461
+    ],
+    [
+     "Host",
+     13,
+     288,
+     491
+    ],
+    [
+     "northwind.dev",
+     20,
+     650,
+     74
+    ],
+    [
+     "Login · Folders › Host",
+     12.5,
+     650,
+     103
+    ],
+    [
+     "Edit",
+     12.5,
+     1095,
+     89
+    ],
+    [
+     "Username",
+     13,
+     600,
+     148
+    ],
+    [
+     "sam@northwind.dev",
+     13,
+     820,
+     148
+    ],
+    [
+     "Password",
+     13,
+     600,
+     186
+    ],
+    [
+     "••••••••••••",
+     14,
+     820,
+     185
+    ],
+    [
+     "Website",
+     13,
+     600,
+     224
+    ],
+    [
+     "https://northwind.dev",
+     13,
+     820,
+     224
+    ],
+    [
+     "Notes",
+     13,
+     600,
+     262
+    ],
+    [
+     "••••••••••••",
+     14,
+     820,
+     261
+    ],
+    [
+     "Tags",
+     13,
+     600,
+     300
+    ],
+    [
+     "work",
+     11.5,
+     827,
+     301
+    ],
+    [
+     "Add field",
+     13,
+     622,
+     338
+    ],
+    [
+     "Details",
+     11.5,
+     600,
+     389
+    ],
+    [
+     "Location",
+     13,
+     614,
+     421
+    ],
+    [
+     "Folders › Host",
+     13,
+     842,
+     421
+    ],
+    [
+     "Created",
+     13,
+     614,
+     459
+    ],
+    [
+     "12 Aug 2025",
+     13,
+     842,
+     459
+    ],
+    [
+     "Changed",
+     13,
+     614,
+     497
+    ],
+    [
+     "1 hour ago, by you",
+     13,
+     842,
+     497
+    ]
+   ]
+  },
+  {
+   "id": "A80-site-icons--kind-icon",
+   "file": "app-additions-2026-12-19/screens/A80-site-icons.html",
+   "show": "#kind-icon",
+   "public": "app-additions-2026-12-19/screens/A80-site-icons.html",
+   "source": "app-additions-2026-12-19/states.json",
+   "dx": [
+    "DX-001",
+    "DX-024",
+    "DX-025",
+    "DX-026",
+    "DX-014",
+    "DX-021"
+   ],
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "northwind.dev",
+       "stored": true
+      },
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe",
+       "selected": true
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "stored": true
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "stored": true
+      },
+      {
+       "name": "github.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      }
+     ]
+    },
+    "item": {
+     "title": "Home router",
+     "sub": "Login · Folders › Host",
+     "icon": "globe",
+     "actions": [
+      "Edit"
+     ]
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "admin",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "http://192.168.1.1",
+      "plain": true
+     },
+     {
+      "name": "Notes",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Tags",
+      "value": "work",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Created | 12 Aug 2025",
+     "Changed | 1 hour ago, by you"
+    ]
+   },
+   "text": [
+    "Search 341 items",
+    "⌘K",
+    "New",
+    "Personal",
+    "All items",
+    "341",
+    "Favorites",
+    "Projects",
+    "keypaste-services",
+    "3",
+    "Folders",
+    "CV",
+    "9",
+    "Host",
+    "8",
+    "imports",
+    "7",
+    "KeePassXC-Browser",
+    "Trash",
+    "Security",
+    "Agents",
+    "Settings",
+    "Recent",
+    "All kinds",
+    "northwind.dev",
+    ".env.newsletter",
+    "Postgres - Default",
+    "release-checklist",
+    "GitHub recovery codes",
+    ".env.release",
+    "Home router",
+    "dashboard.contoso.com",
+    "Apple Developer",
+    "Developer ID Application",
+    "fabrikam.com",
+    "github.com",
+    "Login · Folders › Host",
+    "Edit",
+    "Username",
+    "admin",
+    "Password",
+    "••••••••••••",
+    "Website",
+    "http://192.168.1.1",
+    "Notes",
+    "Tags",
+    "work",
+    "Add field",
+    "Details",
+    "Location",
+    "Folders › Host",
+    "Created",
+    "12 Aug 2025",
+    "Changed",
+    "1 hour ago, by you"
+   ],
+   "runs": [
+    [
+     "Search 341 items",
+     13,
+     434,
+     13
+    ],
+    [
+     "⌘K",
+     12,
+     735,
+     15
+    ],
+    [
+     "New",
+     12.5,
+     1182,
+     14
+    ],
+    [
+     "Personal",
+     11.5,
+     22,
+     59
+    ],
+    [
+     "All items",
+     13,
+     46,
+     87
+    ],
+    [
+     "341",
+     12,
+     203,
+     87
+    ],
+    [
+     "Favorites",
+     13,
+     46,
+     116
+    ],
+    [
+     "Projects",
+     11.5,
+     22,
+     156
+    ],
+    [
+     "keypaste-services",
+     12.5,
+     46,
+     183
+    ],
+    [
+     "3",
+     12,
+     214,
+     184
+    ],
+    [
+     "Folders",
+     11.5,
+     22,
+     224
+    ],
+    [
+     "CV",
+     13,
+     46,
+     252
+    ],
+    [
+     "9",
+     12,
+     214,
+     252
+    ],
+    [
+     "Host",
+     13,
+     46,
+     281
+    ],
+    [
+     "8",
+     12,
+     214,
+     281
+    ],
+    [
+     "imports",
+     13,
+     46,
+     310
+    ],
+    [
+     "7",
+     12,
+     215,
+     310
+    ],
+    [
+     "KeePassXC-Browser",
+     13,
+     46,
+     339
+    ],
+    [
+     "Trash",
+     13,
+     46,
+     368
+    ],
+    [
+     "Security",
+     13,
+     46,
+     708
+    ],
+    [
+     "3",
+     12,
+     214,
+     708
+    ],
+    [
+     "Agents",
+     13,
+     46,
+     737
+    ],
+    [
+     "3",
+     12,
+     214,
+     737
+    ],
+    [
+     "Settings",
+     13,
+     46,
+     766
+    ],
+    [
+     "All items",
+     14,
+     262,
+     57
+    ],
+    [
+     "341",
+     13,
+     326,
+     58
+    ],
+    [
+     "Recent",
+     12.5,
+     480,
+     58
+    ],
+    [
+     "All kinds",
+     13,
+     262,
+     98
+    ],
+    [
+     "northwind.dev",
+     13,
+     288,
+     131
+    ],
+    [
+     ".env.newsletter",
+     12.5,
+     288,
+     160
+    ],
+    [
+     "Postgres - Default",
+     13,
+     288,
+     191
+    ],
+    [
+     "release-checklist",
+     12.5,
+     288,
+     220
+    ],
+    [
+     "GitHub recovery codes",
+     13,
+     288,
+     251
+    ],
+    [
+     ".env.release",
+     12.5,
+     288,
+     280
+    ],
+    [
+     "Home router",
+     13,
+     288,
+     311
+    ],
+    [
+     "dashboard.contoso.com",
+     13,
+     288,
+     341
+    ],
+    [
+     "Apple Developer",
+     13,
+     288,
+     371
+    ],
+    [
+     "Developer ID Application",
+     13,
+     288,
+     401
+    ],
+    [
+     "fabrikam.com",
+     13,
+     288,
+     431
+    ],
+    [
+     "github.com",
+     13,
+     288,
+     461
+    ],
+    [
+     "Host",
+     13,
+     288,
+     491
+    ],
+    [
+     "Home router",
+     20,
+     650,
+     74
+    ],
+    [
+     "Login · Folders › Host",
+     12.5,
+     650,
+     103
+    ],
+    [
+     "Edit",
+     12.5,
+     1095,
+     89
+    ],
+    [
+     "Username",
+     13,
+     600,
+     148
+    ],
+    [
+     "admin",
+     13,
+     820,
+     148
+    ],
+    [
+     "Password",
+     13,
+     600,
+     186
+    ],
+    [
+     "••••••••••••",
+     14,
+     820,
+     185
+    ],
+    [
+     "Website",
+     13,
+     600,
+     224
+    ],
+    [
+     "http://192.168.1.1",
+     13,
+     820,
+     224
+    ],
+    [
+     "Notes",
+     13,
+     600,
+     262
+    ],
+    [
+     "••••••••••••",
+     14,
+     820,
+     261
+    ],
+    [
+     "Tags",
+     13,
+     600,
+     300
+    ],
+    [
+     "work",
+     11.5,
+     827,
+     301
+    ],
+    [
+     "Add field",
+     13,
+     622,
+     338
+    ],
+    [
+     "Details",
+     11.5,
+     600,
+     389
+    ],
+    [
+     "Location",
+     13,
+     614,
+     421
+    ],
+    [
+     "Folders › Host",
+     13,
+     842,
+     421
+    ],
+    [
+     "Created",
+     13,
+     614,
+     459
+    ],
+    [
+     "12 Aug 2025",
+     13,
+     842,
+     459
+    ],
+    [
+     "Changed",
+     13,
+     614,
+     497
+    ],
+    [
+     "1 hour ago, by you",
+     13,
+     842,
+     497
+    ]
+   ]
   },
   {
    "id": "A81-one-time-code-copied--rest",
