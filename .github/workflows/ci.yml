@@ -465,7 +465,7 @@ jobs:
         env:
           # Linux has zsh now and bash always, so the shell hook's tests fail rather than skip without them; Windows skips the class.
           KEYPASTE_SHELLS: required
-        run: bash scripts/verify.sh desktop-gates
+        run: bash scripts/verify.sh desktop-gates --after-desktop
 
       - name: Keep the test reports and their timings
         if: always()
@@ -562,7 +562,7 @@ jobs:
         env:
           # macOS ships zsh and bash, so the shell hook's tests fail rather than skip without them.
           KEYPASTE_SHELLS: required
-        run: bash scripts/verify.sh desktop-gates
+        run: bash scripts/verify.sh desktop-gates --after-desktop
 
       - name: Keep the test reports and their timings
         if: always()

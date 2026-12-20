@@ -9,6 +9,7 @@ usage() {
 Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh <profile> [--list] [--prepare-only|--test-only]
        bash scripts/verify.sh scripts [--with-real-aws] [--list]
+       bash scripts/verify.sh desktop-gates --after-desktop [--list]
        bash scripts/verify.sh test <class or project>... [--list]
        bash scripts/verify.sh plan [--base <rev>] [--paths <file>]
 
@@ -36,6 +37,8 @@ desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent 
                on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
                offers after the app copies a secret: on Linux in an Xvfb of its own with xclip, which a runner installs
                here, and on macOS on the person's own pasteboard.
+               --after-desktop reuses a successful desktop build in the same job. It still prepares
+               the browser host and runs every gate.
 compat         Prepare the backend and the app driver, and verify what the built CLI and app write against installed
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
@@ -130,7 +133,7 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || bad_usage '--from needs a profile'
       from="$2"; shift
       ;;
-    --prepare-only|--test-only)
+    --prepare-only|--test-only|--after-desktop)
       [ "$phase" = all ] || bad_usage 'choose only one phase'
       phase="${1#--}"
       ;;
@@ -152,6 +155,8 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 case "$phase:$profile" in
+  after-desktop:desktop-gates) ;;
+  after-desktop:*) bad_usage '--after-desktop requires desktop-gates' ;;
   all:*|*:backend|*:desktop|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
   *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration, aot and compat --test-only' ;;
 esac
@@ -974,6 +979,8 @@ prepare_browser_host() {
   prepare tests/Keypaste.FakeBrowser/Keypaste.FakeBrowser.csproj
 }
 profile_desktop_gates() {
+  # The two CI steps have separate shells, so only the second needs to name the completed desktop build.
+  if [ "$phase" = after-desktop ]; then desktop_prepared=true; fi
   if [ "$phase" != test-only ] && [ "$desktop_prepared" = false ] \
     && { [ -z "$log_dir" ] || [ ! -e "$log_dir/desktop.prepared" ]; }; then
     prepare_desktop
