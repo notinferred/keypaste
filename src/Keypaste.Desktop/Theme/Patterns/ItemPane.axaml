@@ -484,9 +484,6 @@
   <Style Selector="Border.move-box">
     <Setter Property="Width" Value="{StaticResource KpMoveBoxWidth}" />
   </Style>
-  <Style Selector="Border.move-box ctl|KpIcon.search-mark">
-    <Setter Property="Margin" Value="{DynamicResource KpSearchMarkMargin}" />
-  </Style>
   <Style Selector="Border.move-box Button.menu-row > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpMenuIconSpacing}" />

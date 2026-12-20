@@ -423,12 +423,11 @@ internal static partial class ScreenDrawing
     {
         var bar = shell.SearchBar;
         var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
-        var box = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Box");
         LetTheSearchRest(window);
         Assert.False(field.IsKeyboardFocusWithin || bar.IsDropdownOpen, "18a: the search is not at rest");
         Save(window, output, "18a-search-rest");
 
-        WindowInput.Hover(window, box);
+        WindowInput.Hover(window, field);
         Save(window, output, "18b-search-hover");
         WindowInput.Leave(window);
 

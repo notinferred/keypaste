@@ -201,7 +201,7 @@
   <GridLength x:Key="KpNameColumnLength">220</GridLength>
   <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
   <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
-  <x:Double x:Key="KpSearchWidth">360</x:Double>
+  <x:Double x:Key="KpSearchWidth">480</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
@@ -379,7 +379,6 @@
   <Thickness x:Key="KpPickerNoteMargin">10,6,10,4</Thickness>
   <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
   <Thickness x:Key="KpPopoverDividerMargin">0,4</Thickness>
-  <Thickness x:Key="KpSearchMarkMargin">2,0,6,0</Thickness>
   <!-- A one-time code: its ring 8 after its Copy. -->
   <x:Double x:Key="KpCodeRingGap">8</x:Double>
   <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
@@ -742,11 +741,15 @@
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
-       The field is search-width, 28 high, 10 in at each side, drawn 4 inside its control for the focus ring's room; its scope pill is 20 high on the control fill. -->
+       The field is search-width, 30 high, 10 in at each side, drawn 4 inside its control for the focus ring's room, which the ring takes 4 outside it; its scope pill is 20 high on the control fill. -->
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>
-  <x:Double x:Key="KpSearchBarHeight">36</x:Double>
-  <x:Double x:Key="KpSearchFieldHeight">28</x:Double>
-  <Thickness x:Key="KpSearchRestPadding">10,0</Thickness>
+  <Thickness x:Key="KpSearchRingOutset">-4</Thickness>
+  <Thickness x:Key="KpSearchRingThickness">2</Thickness>
+  <CornerRadius x:Key="KpRadiusSearchRing">11</CornerRadius>
+  <x:Double x:Key="KpSearchBarHeight">38</x:Double>
+  <x:Double x:Key="KpSearchFieldHeight">30</x:Double>
+  <!-- The shortcut at rest ends 10 from the field's edge, as the field's own 10 in would put it; the field keeps 5 for its end buttons' reach. -->
+  <Thickness x:Key="KpSearchHintMargin">8,0,5,0</Thickness>
   <!-- The end buttons' 24 px targets reach 5 past their 14 px icons, so the last icon ends the field's 10 from its edge. -->
   <Thickness x:Key="KpSearchInsidePadding">10,0,5,0</Thickness>
   <Thickness x:Key="KpSearchPartGap">0,0,8,0</Thickness>

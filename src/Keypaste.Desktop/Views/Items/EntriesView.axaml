@@ -625,15 +625,10 @@
                           ctl:FormKeys.Confirm="{Binding MoveToFirstMatchCommand}"
                           ctl:FormKeys.Cancel="{Binding CloseMoveCommand}">
                     <StackPanel>
-                      <!-- A search field, which its icon names, as the list's own search is. -->
-                      <TextBox x:Name="MoveQuery" Classes="search"
-                               Text="{Binding MoveQuery}"
-                               PlaceholderText="{Binding MoveTitle}"
-                               AutomationProperties.Name="{Binding MoveTitle}">
-                        <TextBox.InnerLeftContent>
-                          <ctl:KpIcon Classes="muted small search-mark" Icon="search" VerticalAlignment="Center" />
-                        </TextBox.InnerLeftContent>
-                      </TextBox>
+                      <ctl:SearchField x:Name="MoveQuery"
+                                       Text="{Binding MoveQuery}"
+                                       PlaceholderText="{Binding MoveTitle}"
+                                       AutomationProperties.Name="{Binding MoveTitle}" />
                       <TextBlock Classes="menu-group" Text="{x:Static res:Strings.Folders}" />
                       <!-- No folder first, then the folders; where the item is already is checked. -->
                       <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">

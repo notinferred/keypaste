@@ -371,14 +371,14 @@ public sealed class SearchByTheListTests
         shell.Frame();
         Assert.DoesNotContain("primary", add.Classes);
         AccentElements.AssertOne(shell.Window, null, "Items at rest");
-        var barAtRest = Bounds(shell, shell.Named<Border>("Box"));
+        var barAtRest = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
 
         Find(shell);
         shell.Frame();
         AccentElements.AssertOne(shell.Window, null, "the search focused");
 
         // The field keeps its place and width as it takes the keyboard.
-        Assert.Equal(barAtRest, Bounds(shell, shell.Named<Border>("Box")));
+        Assert.Equal(barAtRest, Bounds(shell, shell.Named<TextBox>("TitleSearch")));
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();

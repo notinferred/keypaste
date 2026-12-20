@@ -56,7 +56,7 @@ public sealed class SidebarAddTests
         var search = shell.Named<SearchBarView>("SearchBar");
         var middle = Left(search) + (search.Bounds.Width / 2);
         Assert.Equal(WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset), search.Bounds.Width, 0.5);
-        Assert.Equal(640 - (WindowChrome.ActionsAtEnd ? WindowChrome.MacSearchShift : 0), middle, 0.5);
+        Assert.Equal(640, middle, 0.5);
 
         var newButton = shell.Named<Button>(_newName);
         var lockButton = shell.Named<Button>(_lockName);

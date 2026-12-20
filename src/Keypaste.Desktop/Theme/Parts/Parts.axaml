@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ctl="using:Keypaste.Desktop.Controls">
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
        Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
@@ -401,6 +402,152 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </ControlTheme>
+
+  <!-- DESIGN's search field (ctl:SearchField, DX-037), every search box in the app: 30 high on the control fill, radius r-row, 10 in; the
+       search icon in dim, 8 before the text; the placeholder in dim, and at rest the shortcut at the end at the small size. Typing: the
+       edit-line under the whole field, no fill, the icon in muted and the placeholder a step after the caret. In use, the owner's ends and ×
+       (14 px icons in muted on 24 px targets) at the end; Tab's focus ring 4 outside the field. -->
+  <ControlTheme x:Key="{x:Type ctl:SearchField}" TargetType="ctl:SearchField">
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Height" Value="{DynamicResource KpSearchFieldHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpSearchFieldHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSearchInsidePadding}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="ContextFlyout" Value="{DynamicResource KpTextMenu}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Ring"
+                  Margin="{DynamicResource KpSearchRingOutset}"
+                  CornerRadius="{DynamicResource KpRadiusSearchRing}"
+                  BorderThickness="{DynamicResource KpSearchRingThickness}"
+                  BorderBrush="{DynamicResource KpAccent}"
+                  IsHitTestVisible="False"
+                  Opacity="0" />
+          <Border Name="PART_BorderElement"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}" />
+          <DockPanel Margin="{TemplateBinding Padding}">
+            <ctl:KpIcon Name="PART_Icon" DockPanel.Dock="Left" Icon="search" />
+            <ContentPresenter Name="PART_InnerLeftContent"
+                              DockPanel.Dock="Left"
+                              VerticalAlignment="Center"
+                              Content="{TemplateBinding InnerLeftContent}"
+                              IsVisible="{TemplateBinding InnerLeftContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Name="PART_Clear"
+                    DockPanel.Dock="Right"
+                    Classes="icon ghost"
+                    ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
+                    AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
+              <ctl:KpIcon Icon="x" />
+            </Button>
+            <ContentPresenter Name="PART_InnerRightContent"
+                              DockPanel.Dock="Right"
+                              VerticalAlignment="Center"
+                              Content="{TemplateBinding InnerRightContent}"
+                              IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Name="PART_Hint"
+                       DockPanel.Dock="Right"
+                       Text="{TemplateBinding Hint}"
+                       IsHitTestVisible="False"
+                       IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <!-- The text beam over the text alone; a cursor is inherited, so on the field it would reach the buttons at its ends. -->
+            <ScrollViewer Name="PART_ScrollViewer"
+                          Cursor="Ibeam"
+                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                          VerticalContentAlignment="Center">
+              <Panel>
+                <TextBlock Name="PART_Watermark"
+                           Text="{TemplateBinding PlaceholderText}"
+                           TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False"
+                           IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <TextPresenter Name="PART_TextPresenter"
+                               Text="{TemplateBinding Text, Mode=TwoWay}"
+                               CaretIndex="{TemplateBinding CaretIndex}"
+                               SelectionStart="{TemplateBinding SelectionStart}"
+                               SelectionEnd="{TemplateBinding SelectionEnd}"
+                               TextAlignment="{TemplateBinding TextAlignment}"
+                               TextWrapping="{TemplateBinding TextWrapping}"
+                               LineHeight="{TemplateBinding LineHeight}"
+                               LetterSpacing="{TemplateBinding LetterSpacing}"
+                               PasswordChar="{TemplateBinding PasswordChar}"
+                               RevealPassword="{TemplateBinding RevealPassword}"
+                               SelectionBrush="{TemplateBinding SelectionBrush}"
+                               SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                               CaretBrush="{TemplateBinding CaretBrush}"
+                               VerticalAlignment="Center" />
+              </Panel>
+            </ScrollViewer>
+          </DockPanel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^ /template/ ctl|KpIcon#PART_Icon">
+      <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="Margin" Value="{DynamicResource KpSearchPartGap}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="^ /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ /template/ TextBlock#PART_Hint">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+      <Setter Property="Margin" Value="{DynamicResource KpSearchHintMargin}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- × and the owner's end buttons, ghost icon buttons on 24 px targets with 14 px icons in muted; an end that is on, such as a filter
+         in effect, in the accent. -->
+    <Style Selector="^ /template/ Button#PART_Clear, ^ /template/ ContentPresenter#PART_InnerRightContent > Button">
+      <Setter Property="Width" Value="{DynamicResource KpSearchEndSize}" />
+      <Setter Property="MinWidth" Value="{DynamicResource KpSearchEndSize}" />
+      <Setter Property="Height" Value="{DynamicResource KpSearchEndSize}" />
+      <Setter Property="MinHeight" Value="{DynamicResource KpSearchEndSize}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ /template/ Button#PART_Clear > ctl|KpIcon, ^ /template/ ContentPresenter#PART_InnerRightContent > Button > ctl|KpIcon">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    </Style>
+    <Style Selector="^ /template/ ContentPresenter#PART_InnerRightContent > Button.on > ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+    </Style>
+    <Style Selector="^:not(:clearable) /template/ Button#PART_Clear">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- Typing, or held by its scope menu: the edit line under the whole field and no fill, the icon in muted, the placeholder a step after the caret (A13 focused). -->
+    <Style Selector="^:focus /template/ Border#PART_BorderElement, ^:held /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+    <Style Selector="^:focus /template/ ctl|KpIcon#PART_Icon, ^:held /template/ ctl|KpIcon#PART_Icon">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="^:focus /template/ TextBlock#PART_Watermark">
+      <Setter Property="Margin" Value="{DynamicResource KpSearchPlaceholderMargin}" />
+    </Style>
+    <Style Selector="^:keyboard /template/ Border#PART_Ring">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
   </ControlTheme>
 
   <!-- DESIGN's key-hint (ctl:KeyHint): at least 18 square, 4 in, the control fill with a hairline under it. -->

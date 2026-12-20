@@ -188,7 +188,7 @@
   <Style Selector="TextBlock.member-empty">
     <Setter Property="Margin" Value="{StaticResource KpMemberEmptyMargin}" />
   </Style>
-  <Style Selector="TextBox.entry-find, ListBox.entry-find">
+  <Style Selector="ctl|SearchField.entry-find, ListBox.entry-find">
     <Setter Property="MaxWidth" Value="{DynamicResource KpEntryFindMaxWidth}" />
   </Style>
   <Style Selector="ListBox.entry-find">

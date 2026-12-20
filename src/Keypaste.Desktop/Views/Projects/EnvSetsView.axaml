@@ -68,12 +68,8 @@
               <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.ProjectsList}" />
               <TextBlock Grid.Column="1" Classes="list-count" Text="{Binding ListCount}" />
             </Grid>
-            <TextBox x:Name="EnvironmentSearch" Classes="search" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
-                     AutomationProperties.Name="{x:Static res:Strings.SearchProjects}">
-              <TextBox.InnerLeftContent>
-                <ctl:KpIcon Classes="muted small search-mark" Icon="search" VerticalAlignment="Center" />
-              </TextBox.InnerLeftContent>
-            </TextBox>
+            <ctl:SearchField x:Name="EnvironmentSearch" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
+                             AutomationProperties.Name="{x:Static res:Strings.SearchProjects}" />
           </StackPanel>
           <Panel>
             <ctl:EmptyState Classes="list-empty" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
@@ -782,8 +778,8 @@
                       <TextBlock Classes="dialog-title" Text="{Binding AddEntryTitle}" />
                       <StackPanel Classes="field-stack">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.FindAnItem}" />
-                        <TextBox Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.ExampleItemTitle}" Classes="entry-find"
-                                 HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
+                        <ctl:SearchField x:Name="EntryFind" Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.ExampleItemTitle}" Classes="entry-find"
+                                         HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
                       </StackPanel>
                       <ListBox Name="EntryCandidates" ItemsSource="{Binding EntryCandidates}" SelectedItem="{Binding ChosenEntry}"
                                Classes="entry-find" HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}"

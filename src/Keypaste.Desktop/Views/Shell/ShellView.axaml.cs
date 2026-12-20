@@ -618,7 +618,7 @@ internal sealed partial class ShellView : UserControl
         if (Bounds.Width - (2 * side) >= WindowChrome.SearchWidth)
         {
             search.Width = WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset);
-            search.Margin = WindowChrome.ActionsAtEnd ? new Thickness(0, 0, 2 * WindowChrome.MacSearchShift, 0) : default;
+            search.Margin = default;
             search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         }
         else

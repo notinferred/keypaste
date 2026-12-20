@@ -336,7 +336,7 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
-  <Style Selector="TextBox, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ListBoxItem, MenuItem, RadioButton, ToggleSwitch, Slider">
+  <Style Selector="TextBox, ctl|SearchField, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ListBoxItem, MenuItem, RadioButton, ToggleSwitch, Slider">
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
 
