@@ -306,8 +306,10 @@ public sealed class ContextMenuTests
         Assert.Equal("billing", screen.OpenProject!.Name);
 
         var (menu, _) = shell.OpenMenu("ProjectMore");
+        // Linux's file chooser hides dotfiles until Ctrl+H, so there the menu says so under its imports.
+        string[] hiddenFiles = OperatingSystem.IsLinux() ? [Strings.HiddenFilesLinux] : [];
         Assert.Equal(
-            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Copy references", "Copy run command", "Import .env…", "Import from folder…", "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
+            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Copy references", "Copy run command", "Import .env…", "Import from folder…", .. hiddenFiles, "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
             menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
         Choose(menu, "Rename project…");
         Assert.True(screen.OpenProject.IsRenaming);
