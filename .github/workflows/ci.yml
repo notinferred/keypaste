@@ -451,12 +451,12 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh desktop
 
-      - name: Keep the desktop tests' logs and hang dumps
+      - name: Keep the desktop test logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-logs-${{ matrix.os }}
-          path: artifacts/test-logs/
+          path: artifacts/test-logs/app-*.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -477,7 +477,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-results-${{ matrix.os }}
-          path: artifacts/test-results/
+          path: artifacts/test-results/**/*.trx
           if-no-files-found: ignore
           retention-days: 7
 
@@ -552,12 +552,12 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh desktop
 
-      - name: Keep the desktop tests' logs and hang dumps
+      - name: Keep the desktop test logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-logs-macos-15
-          path: artifacts/test-logs/
+          path: artifacts/test-logs/app-*.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -574,7 +574,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-results-macos-15
-          path: artifacts/test-results/
+          path: artifacts/test-results/**/*.trx
           if-no-files-found: ignore
           retention-days: 7
 

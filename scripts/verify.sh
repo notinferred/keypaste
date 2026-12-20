@@ -405,7 +405,7 @@ test_desktop() {
   for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || code=$?
     cat "artifacts/test-logs/app-$i.log"
-    # The shard's results directory holds its hang dumps, kept with the logs; its report joins the others.
+    # Keep dumps on the runner because they can contain test data. Move the report alongside the other test results.
     report="artifacts/test-logs/app-$i/app-$i.trx"
     if [ -f "$report" ]; then
       mkdir -p "artifacts/test-results/$current_profile/app-shard-$i" && mv "$report" "artifacts/test-results/$current_profile/app-shard-$i/" || true
