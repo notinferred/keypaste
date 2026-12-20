@@ -458,7 +458,7 @@ jobs:
           deb="$(find "$back" -maxdepth 1 -name '*.deb' | head -n 1)" rpm="$(find "$back" -maxdepth 1 -name '*.rpm' | head -n 1)"
           deb_version="$(sed -n 's|^Filename: v\([^/]*\)/.*|\1|p' "$back/origin/dists/stable/main/binary-amd64/Packages")"
           rpm_version="$(basename "$rpm")"; rpm_version="${rpm_version#keypaste-app-}"; rpm_version="${rpm_version%-linux-x64.rpm}"
-          binary="${deb_version%-dryrun}"
+          binary="$(cat "$back/binary-version")"
           container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$back:/back:ro" -v "$PWD/scripts:/scripts:ro")
           exercise=(bash /scripts/exercise-linux-packages.sh)
           docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "/back/$(basename "$deb")" /back/back-to-repository.tar.gz "$deb_version" "$binary" | tee -a "$GITHUB_STEP_SUMMARY"

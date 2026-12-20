@@ -91,8 +91,13 @@
           "advertised": false,
           "os_floor": "macOS 15 or later",
           "floor_evidence": "cited",
-          "install_check": null,
-          "install_check_absent": "No release publishes osx-x64 yet. 1.1.0 is its first; install.yml installs the published archive once that release is advertised, and until then release.yml builds and runs its gates on macos-15-intel.",
+          "install_check": "macos-intel",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "macos-15-intel",
+          "install_block": "macos",
+          "install_block_reason": "The macOS block uses the Apple silicon archive. The Intel check substitutes the osx-x64 archive.",
           "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
         },
@@ -120,8 +125,13 @@
           "advertised": false,
           "os_floor": "Windows 11 or later",
           "floor_evidence": "cited",
-          "install_check": null,
-          "install_check_absent": "No release publishes win-arm64 yet. 1.1.0 is its first; install.yml installs the published archive once that release is advertised, and until then release.yml builds, signs and runs its gates on windows-11-arm.",
+          "install_check": "windows-arm64",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "windows-11-arm",
+          "install_block": "windows",
+          "install_block_reason": "The Windows block uses the x64 archive. The Arm check substitutes the win-arm64 archive.",
           "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
         }
@@ -597,7 +607,18 @@
         "win-x64"
       ],
       "advertised": true,
-      "provenance": true
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ]
+      }
     },
     {
       "version": "1.0.0",
@@ -626,7 +647,18 @@
         "win-x64"
       ],
       "advertised": false,
-      "provenance": true
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ]
+      }
     },
     {
       "version": "1.0.1-rc.3",
@@ -655,7 +687,18 @@
         "win-x64"
       ],
       "advertised": false,
-      "provenance": true
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ]
+      }
     },
     {
       "version": "1.0.1",
@@ -684,7 +727,21 @@
         "win-x64"
       ],
       "advertised": false,
-      "provenance": true
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage",
+          "deb",
+          "rpm",
+          "repository"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ]
+      }
     },
     {
       "version": "1.0.2-rc.5",
@@ -713,7 +770,21 @@
         "win-x64"
       ],
       "advertised": true,
-      "provenance": true
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage",
+          "deb",
+          "rpm",
+          "repository"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ]
+      }
     },
     {
       "version": "1.0.2",

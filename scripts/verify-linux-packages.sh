@@ -16,13 +16,14 @@
 #   - a file name other than the declared pattern, or a package given that is not a declared .deb or .rpm of this version;
 #   - apt metadata whose binary-<arch>/Packages does not name each .deb at v<version>/ with its SHA-256, names another,
 #     or whose Release does not hash every Packages and name exactly the .debs' architectures, and dnf metadata whose
-#     primary does not name each .rpm under v<version>/ with its SHA-256, or names another;
+#     repomd.xml does not hash the primary index naming exactly each .rpm by architecture, path and SHA-256;
 #   - sources other than packaging/linux's, or a signature, which only sign-linux-repo.sh writes.
 #
 # Installing them is install-desktop.yml's job; this reads them as files.
 #
 # Usage: verify-linux-packages.sh <deb> <rpm> <version> <binary-version> <staged-payload-dir>
 #        verify-linux-packages.sh --repository <repository.tar.gz> <version> <deb-or-rpm>...
+#        verify-linux-packages.sh --selftest
 # Environment: KEYPASTE_RELEASE_DEFINITION  the definition to read (default: release-targets.json)
 set -euo pipefail
 
@@ -32,34 +33,47 @@ readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
 readonly ID='com.keypaste.app'
 
 die() { echo "::error::$*" >&2; exit 1; }
-jqr() { command jq -r "$@" | tr -d '\r'; }
-sha256_of() { sha256sum < "$1" | cut -d' ' -f1; }
 # shellcheck source=scripts/lib/linux-repo.sh
 . "$ROOT/scripts/lib/linux-repo.sh"
 
-# The declared name of <kind> for <rid> at <version>.
-declared() { # declared <kind> <rid> <version>
-  # shellcheck disable=SC2016 # jq expands these variables, not bash.
-  jqr --arg kind "$1" --arg rid "$2" '[.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == $kind)] | if length == 1 then .[0].pattern else empty end' "$DEFINITION" \
-    | sed -e "s/{version}/$3/g" -e "s/{rid}/$2/g"
-}
+if [ "${1:-}" = --selftest ]; then
+  command -v python3 >/dev/null 2>&1 || die "no python3; the repository fixtures cannot be written"
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  python3 -I -S "$ROOT/scripts/fixtures/linux-repo.py" "$work"
+  # A fixture .deb holds its architecture alone, so the same checks run without dpkg on macOS.
+  cat > "$work/dpkg-deb" <<'DPKG'
+#!/usr/bin/env bash
+[ "$1" = -f ] && [ "$3" = Architecture ] && cat "$2"
+DPKG
+  chmod +x "$work/dpkg-deb"
+  archive="$work/keypaste-app-9.9.8-linux-x64-repository.tar.gz"
+  check() {
+    tar -czf "$archive" -C "$work/$1" dists rpm keypaste.sources keypaste.repo
+    shift
+    PATH="$work:$PATH" KEYPASTE_RELEASE_DEFINITION="$ROOT/release-targets.json" bash "$ROOT/scripts/verify-linux-packages.sh" \
+      --repository "$archive" 9.9.8 "$@"
+  }
+  check published-both "$work/"*.rpm "$work/"*.deb
+  if check published "$work/"*-x64.rpm "$work/"*-x64.deb > "$work/result" 2>&1; then
+    die "accepted a build missing the arm64 packages"
+  fi
+  grep -q 'expected both .*linux-arm64.deb' "$work/result" || { cat "$work/result"; die "did not check for the missing packages"; }
+  for case_name in wrong-apt-arch other-deb swap-arches swap-locations swap-digests missing extra duplicate wrong-base wrong-hash decoy two-primary; do
+    if check "$case_name" "$work/"*.rpm "$work/"*.deb > "$work/result" 2>&1; then die "accepted $case_name"; fi
+    grep -q 'Linux repository metadata:' "$work/result" || { cat "$work/result"; die "$case_name did not reach the metadata check"; }
+  done
+  echo "verify-linux-packages.sh checks both CPUs' records and the primary index repomd.xml names and hashes"
+  exit 0
+fi
 
 if [ "${1:-}" = --repository ]; then
   [ $# -ge 4 ] || die "usage: verify-linux-packages.sh --repository <repository.tar.gz> <version> <deb-or-rpm>..."
   repository="$2" version="$3"
   shift 3
   [ -f "$repository" ] || die "no file at $repository"
-  command -v dpkg-deb >/dev/null 2>&1 || die "no dpkg-deb; the .debs cannot be read"
-  want="$(declared repository linux-x64 "$version")"
-  [ -n "$want" ] || die "$DEFINITION does not declare exactly one repository package for app/linux-x64"
+  want="$(linux_repo_archive "$DEFINITION" "$version")"
   [ "$(basename "$repository")" = "$want" ] || die "the repository file is named $(basename "$repository"); the definition names it $want"
-  pkgversion="$("$ROOT/scripts/build-linux-packages.sh" --package-version "$version")"
-
-  # Every .deb and .rpm the definition declares for this version, each given exactly once.
-  declared_names="$(for rid in $(linux_repo_rids "$DEFINITION"); do declared deb "$rid" "$version"; echo; declared rpm "$rid" "$version"; echo; done | sed '/^$/d' | sort)"
-  given_names="$(for file in "$@"; do basename "$file"; done | sort)"
-  [ "$declared_names" = "$given_names" ] || die "the packages given are $(echo "$given_names" | tr '\n' ' '), not the declared $(echo "$declared_names" | tr '\n' ' ')"
-
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
   mkdir -p "$work/repository"
@@ -67,36 +81,6 @@ if [ "${1:-}" = --repository ]; then
   dists="$work/repository/dists/stable"
   [ -f "$dists/Release" ] || die "the repository archive holds no dists/stable/Release"
   [ ! -e "$dists/InRelease" ] && [ ! -e "$dists/Release.gpg" ] || die "the repository archive carries a signature, which only sign-linux-repo.sh writes"
-  grep -qxF 'Suite: stable' "$dists/Release" || die "Release does not name the suite stable"
-
-  arches=''
-  rpms=0
-  for file in "$@"; do
-    [ -f "$file" ] || die "no file at $file"
-    case "$file" in
-      *.deb)
-        arch="$(dpkg-deb -f "$file" Architecture)"
-        arches="$arches $arch"
-        packages="$dists/main/binary-$arch/Packages"
-        [ -f "$packages" ] && [ -f "$packages.gz" ] || die "the repository archive holds no binary-$arch Packages for $(basename "$file")"
-        field() { sed -n "s/^$1: //p" "$packages"; }
-        [ "$(field Package)" = keypaste ] && [ "$(field Version)" = "$pkgversion-1" ] || die "binary-$arch's Packages does not name keypaste $pkgversion-1"
-        [ "$(field Filename)" = "v$version/$(basename "$file")" ] || die "binary-$arch's Packages names $(field Filename), not v$version/$(basename "$file")"
-        [ "$(field SHA256)" = "$(sha256_of "$file")" ] || die "binary-$arch's Packages does not carry $(basename "$file")'s SHA-256"
-        cmp -s "$packages" <(gzip -dc "$packages.gz") || die "binary-$arch's Packages.gz is not its Packages"
-        for index in "main/binary-$arch/Packages" "main/binary-$arch/Packages.gz"; do
-          grep -qE "^ $(sha256_of "$dists/$index") +[0-9]+ $index\$" "$dists/Release" || die "Release does not hash $index"
-        done ;;
-      *.rpm) rpms=$((rpms + 1)) ;;
-      *) die "$(basename "$file") is neither a .deb nor an .rpm" ;;
-    esac
-  done
-  # shellcheck disable=SC2086 # each architecture is one word
-  arches="$(printf '%s\n' $arches | sort | tr '\n' ' ' | sed 's/ $//')"
-  [ "$(find "$dists/main" -mindepth 1 -maxdepth 1 -type d -name 'binary-*' | sed 's|.*/binary-||' | sort | tr '\n' ' ' | sed 's/ $//')" = "$arches" ] \
-    || die "dists/stable/main holds indexes for other architectures than the .debs' $arches"
-  [ "$(sed -n 's/^Architectures: //p' "$dists/Release")" = "$arches" ] || die "Release does not name exactly the architectures $arches"
-
   for source in keypaste.sources keypaste.repo; do
     cmp -s "$work/repository/$source" "$ROOT/packaging/linux/$source" || die "the repository archive's $source is not packaging/linux's"
   done
@@ -105,16 +89,8 @@ if [ "${1:-}" = --repository ]; then
   repodata="$work/repository/rpm/repodata"
   [ -f "$repodata/repomd.xml" ] || die "the repository archive holds no rpm/repodata/repomd.xml"
   [ ! -e "$repodata/repomd.xml.asc" ] || die "the repository archive carries a signature, which only sign-linux-repo.sh writes"
-  primary="$(find "$repodata" -name '*primary.xml.gz' | head -n 1)"
-  [ -n "$primary" ] || die "rpm/repodata holds no primary.xml.gz"
-  gzip -dc "$primary" > "$work/primary.xml"
-  [ "$(grep -c '<package type="rpm">' "$work/primary.xml")" = "$rpms" ] || die "primary.xml names other packages than the $rpms .rpm given"
-  for file in "$@"; do
-    case "$file" in *.rpm) ;; *) continue ;; esac
-    grep -qF "<location xml:base=\"https://dl.keypaste.com/v$version/\" href=\"$(basename "$file")\"/>" "$work/primary.xml" \
-      || die "primary.xml does not locate $(basename "$file") under https://dl.keypaste.com/v$version/"
-    grep -qF ">$(sha256_of "$file")</checksum>" "$work/primary.xml" || die "primary.xml does not carry $(basename "$file")'s SHA-256"
-  done
+  linux_repo_check_packages "$DEFINITION" "$version" "$work/repository" built "$@"
+  arches="$(sed -n 's/^Architectures: //p' "$dists/Release")"
   echo "$(basename "$repository") names $# packages at v$version/ for $arches, unsigned."
   exit 0
 fi
@@ -134,8 +110,7 @@ for tool in dpkg-deb rpm rpm2cpio cpio; do command -v "$tool" >/dev/null 2>&1 ||
 for kind in deb rpm; do
   file="$deb"
   [ "$kind" = deb ] || file="$rpm"
-  want="$(declared "$kind" "$RID" "$version")"
-  [ -n "$want" ] || die "$DEFINITION does not declare exactly one $kind package for app/$RID"
+  want="$(linux_repo_package_name "$DEFINITION" "$kind" "$RID" "$version")"
   [ "$(basename "$file")" = "$want" ] || die "the $kind file is named $(basename "$file"); the definition names it $want"
 done
 

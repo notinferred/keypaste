@@ -81,7 +81,7 @@ attested() {
 }
 
 verify_dir() {
-  local version="$1" dir="$2" manifest bundle name want_sha want_bytes checked=0
+  local version="$1" dir="$2" manifest bundle entries name want_sha want_bytes checked=0
   command -v gh >/dev/null 2>&1 || die "no gh; install GitHub CLI (no login is needed)"
   command -v jq >/dev/null 2>&1 || die "no jq"
   manifest="$(completion manifest-name "$version")"
@@ -93,12 +93,8 @@ verify_dir() {
     || die "$manifest is not attested by $bundle for this repository's release workflow at v$version"
   echo "  attested  $manifest"
 
-  [ "$(jqr '.version' "$dir/$manifest")" = "$version" ] || die "$manifest describes another version"
-  diff <(completion names "$version" | sort) \
-       <(jqr '.assets[].name' "$dir/$manifest" | sort) >/dev/null \
-    || die "$manifest does not name exactly the assets a whole $version holds"
-
-  while IFS=$'\t' read -r name want_sha want_bytes; do
+  entries="$(completion manifest-assets "$version" "$dir/$manifest")"
+  while IFS=$'\t' read -r name want_sha want_bytes _; do
     [ -n "$name" ] || continue
     [ -f "$dir/$name" ] || die "$dir has no $name"
     [ "$(sha256_of "$dir/$name")" = "$want_sha" ] || die "$name does not match the manifest"
@@ -107,7 +103,7 @@ verify_dir() {
       || die "$name is not attested by $bundle for this repository's release workflow at v$version"
     echo "  attested  $name"
     checked=$((checked + 1))
-  done < <(jqr '.assets[] | [.name, .sha256, (.bytes|tostring)] | @tsv' "$dir/$manifest")
+  done <<< "$entries"
 
   [ "$checked" -gt 0 ] || die "the manifest named no assets, so nothing was checked"
   # shellcheck disable=SC2016 # the jq program names its own $variables
@@ -115,19 +111,20 @@ verify_dir() {
 }
 
 download() {
-  local version="$1" dir="$2" origin name
+  local version="$1" dir="$2" origin name names manifest bundle
   command -v curl >/dev/null 2>&1 || die "no curl"
   # shellcheck disable=SC2016 # the jq program names its own $variables
   origin="${KEYPASTE_ORIGIN_OVERRIDE:-$(jqr --arg v "$version" --arg c "$COMPONENT" '.components[$c].origin | split("{version}") | join($v)' "$(definition)")}"
+  names="$(completion names "$version")"
+  manifest="$(completion manifest-name "$version")"
+  bundle="$(completion bundle-name "$version")"
   mkdir -p "$dir"
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     curl -fsSL --max-time 120 -o "$dir/$name" "$origin$name" || die "$origin$name could not be downloaded"
-  done < <(
-    completion names "$version"
-    completion manifest-name "$version"
-    completion bundle-name "$version"
-  )
+  done <<< "$names
+$manifest
+$bundle"
   echo "  downloaded $version from $origin without credentials"
 }
 
@@ -251,8 +248,9 @@ FAKE
   expect refuse verifier-names-another-digest "is not attested" -- env KEYPASTE_FAKE_GH=other-digest bash "$subject" --dir "$v" "$work/dist"
 
   # Negative control: without the digest check, a verifier that exits 0 about another digest is believed.
-  mkdir -p "$work/weak/scripts"
+  mkdir -p "$work/weak/scripts/lib"
   cp "$COMPLETION" "$work/weak/scripts/"
+  cp "$ROOT/scripts/lib/release-targets.jq" "$work/weak/scripts/lib/"
   sed 's/any(\.verificationResult\.statement\.subject\[\]?; \.digest\.sha256 == \$d)/true/' "$SELF" > "$work/weak/scripts/verify-provenance.sh"
   cmp -s "$SELF" "$work/weak/scripts/verify-provenance.sh" && die "the weakened copy still checks the verified digest"
   expect accept weakened-believes-another-digest "all $count assets" -- env KEYPASTE_FAKE_GH=other-digest bash "$work/weak/scripts/verify-provenance.sh" --dir "$v" "$work/dist"
@@ -318,6 +316,43 @@ FAKE
   stage_app; rm -f "$work/appdist/$appbundle"
   expect refuse app-bundle-absent "nothing attests this release" \
     -- env KEYPASTE_RELEASE_DEFINITION="$appdef" bash "$subject" --component app --dir "$v" "$work/appdist"
+
+  # Stage with the targets from the old tags, independently of the published records under test.
+  local old="$work/old.json"
+  jq '.published = []
+      | .components.cli.targets |= map(select(.rid == "linux-x64" or .rid == "linux-arm64"
+                                         or .rid == "osx-arm64" or .rid == "win-x64"))
+      | .components.app.targets |= map(select(.rid == "linux-x64" or .rid == "osx-arm64" or .rid == "win-x64"))' \
+    "$ROOT/release-targets.json" > "$old"
+
+  historical() {
+    local c="$1" v="$2" count="$3" names manifest bundle
+    local KEYPASTE_ORIGIN_OVERRIDE="https://fixture.invalid/v$v/"
+    names="$(KEYPASTE_RELEASE_DEFINITION="$old" bash "$COMPLETION" --component "$c" names "$v")"
+    manifest="$(bash "$COMPLETION" --component "$c" manifest-name "$v")"
+    bundle="$(bash "$COMPLETION" --component "$c" bundle-name "$v")"
+    KEYPASTE_RELEASE_DEFINITION="$old" KEYPASTE_COMPONENT="$c" stage
+    expect accept "$c-$v-downloaded" "all $count assets" -- bash "$subject" --component "$c" "$v" "$work/get-$c-$v"
+    expect accept "$c-$v-offline" "all $count assets" -- bash "$subject" --component "$c" --dir "$v" "$work/dist"
+    expect accept "$c-$v-complete" "all $count assets" -- bash "$COMPLETION" --component "$c" verify "$v" "$work/dist/$manifest"
+    expect refuse "$c-$v-incomplete-for-staging" "is not a whole release" \
+      -- bash "$COMPLETION" --component "$c" record "$v" "v$v" deadbeef "$work/dist"
+
+    # Every listed byte is attested, but one file replaces another without changing the count.
+    jq '.assets[0] = .assets[1]' "$work/dist/$manifest" > "$work/duplicate"
+    mv "$work/duplicate" "$work/dist/$manifest"
+    jq --arg s "$(sha256_of "$work/dist/$manifest")" '.subjects += [$s]' "$work/dist/$bundle" > "$work/b"
+    mv "$work/b" "$work/dist/$bundle"
+    expect refuse "$c-$v-attested-duplicate" "does not name exactly" \
+      -- bash "$subject" --component "$c" --dir "$v" "$work/dist"
+  }
+
+  historical cli 1.0.2 11
+  historical app 1.0.2 12
+  jq '(.components.app.targets[] | select(.rid == "linux-x64") | .packages) |= map(select(.kind == "appimage"))' \
+    "$old" > "$work/first.json"
+  old="$work/first.json"
+  historical app 1.0.0 6
 
   [ "$failures" -eq 0 ] || die "$failures of $cases provenance cases failed"
   echo "ok: $cases cases. A path with a backslash verifies. A changed byte, a rewritten manifest, another repository,"

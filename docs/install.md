@@ -38,7 +38,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command
 
 ## Linux
 
-x64 and arm64.
+The desktop app needs glibc 2.39 or later. The AppImage, `.deb` and `.rpm` support x64, with arm64 added in 1.1.0. The AppImage is not signed. Check its SHA-256 and [build attestation](../SECURITY.md#verifying-a-release) before running it. The command installed on its own has a lower glibc requirement.
 
 ```sh
 brew install notinferred/keypaste/keypaste

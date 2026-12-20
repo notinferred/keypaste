@@ -55,7 +55,7 @@ set -euo pipefail
 readonly SELF="${BASH_SOURCE[0]}"
 declared_cases() {
   local n
-  n="$(grep -cE '^[[:space:]]*expect_(refusal|repo_refusal) ' "$SELF" || true)"
+  n="$(grep -cE '^[[:space:]]*expect_(refusal|repo_refusal|history_refusal) ' "$SELF" || true)"
   case "$n" in "" | 0 | *[!0-9]*) echo "" ;; *) echo "$n" ;; esac
 }
 
@@ -391,6 +391,19 @@ DLIB
     [ -z "$dupes" ] || note "two components publish the same $pat: $dupes"
   done
 
+  # A published component must still resolve to every RID and public package it recorded.
+  local issues issue
+  # shellcheck disable=SC2016 # the jq program names its own $variables
+  issues="$(jqr -L scripts/lib '
+    include "release-targets";
+    .published[] as $p
+    | select($p.provenance == true or .components[$p.component].publishes == "packages")
+    | try (release_component($p.component; $p.version) | empty) catch .
+  ' "$def")" || note "cannot check the published target sets"
+  while IFS= read -r issue; do
+    [ -z "$issue" ] || note "$issue"
+  done <<< "$issues"
+
   # published: unique versions, and every rid it names is still advertised.
   local pubs
   pubs="$(count_of "$def" '.published')"
@@ -499,34 +512,38 @@ validate_workflows() {
   done
 }
 
-# install.yml keeps a literal matrix rather than reading the definition, because deriving three
-# rows would cost a whole extra job on a weekly workflow. Held rather than driven, then: an
-# advertised target that records an install check has a row there, on the runner the definition
-# names - so a target cannot be advertised on the download page and quietly go untested.
+# A candidate needs every install check before its new targets can be advertised.
 validate_install_jobs() {
-  local def="$1" root="$2" c rid check runner
-  # Assigned separately: bash expands every word of a `local` before assigning any of them, so
-  # "$root" in the same statement is unbound under set -u.
+  local def="$1" root="$2" candidate plan rows install line
   local workflow="$root/.github/workflows/install.yml"
   [ -f "$workflow" ] || { note "no install workflow at .github/workflows/install.yml"; return 1; }
-
-  for c in $(jqr '.components | keys[]' "$def"); do
-    while IFS=$'\037' read -r rid check runner; do
-      [ -n "$rid" ] || continue
-      [ -n "$check" ] || continue
-      grep -qE "target:[[:space:]]*$check\$" "$workflow" \
-        || note "install.yml has no '$check' row, and $c/$rid is advertised with that install check"
-      [ -n "$runner" ] \
-        || { note "$c/$rid: an install check with no install_runner recorded"; continue; }
-      grep -qE "os:[[:space:]]*$runner\$" "$workflow" \
-        || note "install.yml does not install $c/$rid on $runner, which the definition names"
-    done <<INSTALLS
-$(jqr ".components.\"$c\".targets // [] | .[]
-     | select(.advertised == true)
-     | [ (.rid // \"\"), (.install_check // \"\"), (.install_runner // \"\") ]
-     | join(\"\u001f\")" "$def" 2>/dev/null || true)
-INSTALLS
+  # shellcheck disable=SC2016 # these are literal workflow expressions
+  for line in 'scripts/plan-install.sh --version "$REQUESTED"' 'installs: ${{ steps.plan.outputs.installs }}'; do
+    code_has "$workflow" "$line" || note "install.yml does not publish its install plan through $line"
   done
+  install="$(code_of "$workflow" | awk '/^  [^ ]/{inside = ($1 == "install:")} inside')"
+  # shellcheck disable=SC2016 # these are literal workflow expressions
+  for line in 'include: ${{ fromJSON(needs.origin.outputs.installs) }}' 'runs-on: ${{ matrix.os }}' \
+    'TARGET: ${{ matrix.target }}' 'KEYPASTE_RID: ${{ matrix.rid }}' 'scripts/verify-install.sh "$TARGET"'; do
+    case "$install" in *"$line"*) ;; *) note "install.yml does not use its install plan through $line" ;; esac
+  done
+
+  candidate="$(mktemp)"
+  jq '.published = [{component:"cli", version:"9.9.9-rc.1", tag:"v9.9.9-rc.1", advertised:false,
+                     provenance:true, rids:[.components.cli.targets[].rid]}]' "$def" > "$candidate"
+  if ! plan="$(KEYPASTE_RELEASE_DEFINITION="$candidate" bash "$root/scripts/plan-install.sh" --version 9.9.9-rc.1 2>&1)"; then
+    note "cannot plan the candidate install checks: $plan"
+  else
+    rows="$(printf '%s\n' "$plan" | noc | sed -n 's/^installs=//p')"
+    # shellcheck disable=SC2016 # the jq program names its own $variables
+    jq -e --argjson rows "$rows" '
+      [.components.cli.targets[] | {rid, os:.install_runner, target:.install_check}] as $expected
+      | ($expected | length) > 0 and ($rows | sort) == ($expected | sort)
+        and all(.components[].targets[] | select(.advertised == true and .install_check != null);
+                . as $t | any($rows[]; .rid == $t.rid and .os == $t.install_runner and .target == $t.install_check))
+    ' "$def" >/dev/null || note "install plan does not pair each CLI RID and advertised install check with its runner"
+  fi
+  rm -f "$candidate"
 }
 
 validate_projects() {
@@ -1165,6 +1182,27 @@ validate_signing() {
 # ---------------------------------------------------------------------------
 # 3. published, against git history rather than against itself.
 # ---------------------------------------------------------------------------
+validate_published_changes() {
+  local prior="$1" current="$2" revision="$3" changes change
+  # Package kinds were first recorded after the RID lists. Once present, both sets are immutable.
+  # shellcheck disable=SC2016 # the jq program names its own $variables
+  changes="$(jqr --slurpfile current "$current" '
+    .published[]? as $old
+    | ($old.component // "cli") as $c
+    | [$current[0].published[] | select(.version == $old.version and (.component // "cli") == $c)] as $now
+    | if ($now | length) != 1 then "published \($old.version) (\($c)) and its unique record is missing"
+      elif ($old.rids | sort) != ($now[0].rids | sort)
+        or ($old.provenance == true and $now[0].provenance != true)
+        or (($old | has("package_kinds")) and
+            ($old.package_kinds | map_values(sort)) != ($now[0].package_kinds | map_values(sort)))
+      then "recorded a different published set for \($old.version) (\($c))"
+      else empty end
+  ' "$prior")" || { note "cannot compare published releases with $revision"; return 1; }
+  while IFS= read -r change; do
+    [ -z "$change" ] || note "$revision $change"
+  done <<< "$changes"
+}
+
 validate_history() {
   local root="$1" file="$2" revs
   # Asked of git, and a git that cannot answer FAILS rather than skips: with actions/checkout's
@@ -1181,9 +1219,10 @@ validate_history() {
     return 0
   fi
 
-  local rev prior current v pc pair rids prior_rids
+  local rev prior current
   current="$root/$file"
-  for rev in $(git -C "$root" rev-list HEAD -- "$file" | tail -n +2); do
+  # Include the latest committed definition when checking a working tree edit.
+  for rev in $(git -C "$root" rev-list HEAD -- "$file"); do
     prior="$(mktemp)"
     if ! git -C "$root" show "$rev:$file" > "$prior" 2>/dev/null; then
       rm -f "$prior"
@@ -1191,26 +1230,7 @@ validate_history() {
     fi
     jq -e . "$prior" >/dev/null 2>&1 || { rm -f "$prior"; continue; }
 
-    # Keyed on version AND component. One version can publish two components into one prefix, and
-    # selecting on the version alone would union their rids - so dropping linux-x64 from the cli
-    # record would be masked by the app record that still names it, and `published` would quietly
-    # stop being append-only for exactly the rid the two share.
-    for pair in $(jqr '.published[]? | "\(.version)/\(.component // "cli")"' "$prior"); do
-      v="${pair%/*}"; pc="${pair##*/}"
-      if ! jq -e --arg v "$v" --arg c "$pc" '[.published[] | select(.version == $v and (.component // "cli") == $c)] | length > 0' "$current" >/dev/null 2>&1; then
-        note "${rev:0:8} published $v ($pc) and it is no longer in $file; published releases are immutable"
-        continue
-      fi
-      # shellcheck disable=SC2016 # the jq program names its own $variables
-      prior_rids="$(jqr --arg v "$v" --arg c "$pc" '.published[] | select(.version == $v and (.component // "cli") == $c) | .rids[]' "$prior" | flatten)"
-      # shellcheck disable=SC2016 # the jq program names its own $variables
-      rids="$(jqr --arg v "$v" --arg c "$pc" '.published[] | select(.version == $v and (.component // "cli") == $c) | .rids[]' "$current" | flatten)"
-      local prid
-      for prid in $prior_rids; do
-        holds "$rids" "$prid" \
-          || note "${rev:0:8} recorded $v ($pc) as published for $prid and $file no longer does"
-      done
-    done
+    validate_published_changes "$prior" "$current" "${rev:0:8}"
     rm -f "$prior"
   done
 }
@@ -1334,6 +1354,14 @@ expect_refusal() {
   report "$name" "$want"
 }
 
+expect_history_refusal() {
+  local name="$1" want="$2" prior="$3" current="$4"
+  cases=$((cases + 1))
+  PROBLEMS=()
+  validate_published_changes "$prior" "$current" fixture || true
+  report "$name" "$want"
+}
+
 expect_repo_refusal() {
   local name="$1" want="$2" file="$3" root="$4"
   cases=$((cases + 1))
@@ -1396,6 +1424,22 @@ expect_refusal "declared-not-packaged-unexplained" "no reason recorded" \
   "$(mutate declared-not-packaged-unexplained '.components.app.targets |= map(select(.rid != "linux-arm64"))')"
 expect_refusal "published-rid-dropped" "is no longer an advertised cli target" \
   "$(mutate published-rid-dropped '.components.cli.targets |= map(select(.rid != "linux-arm64"))')"
+expect_refusal "published-package-kinds-missing" "package kinds for exactly its published RIDs" \
+  "$(mutate published-package-kinds-missing '(.published[] | select(.component == "app")) |= del(.package_kinds)')"
+expect_refusal "published-package-kind-unknown" "needs one public misspelled for linux-x64" \
+  "$(mutate published-package-kind-unknown '(.published[] | select(.component == "app").package_kinds["linux-x64"]) = ["misspelled"]')"
+expect_refusal "published-package-kind-repeated" "needs distinct package kinds for linux-x64" \
+  "$(mutate published-package-kind-repeated '(.published[] | select(.component == "app").package_kinds["linux-x64"]) += ["appimage"]')"
+expect_refusal "published-rid-repeated" "needs distinct published RIDs" \
+  "$(mutate published-rid-repeated '(.published[] | select(.component == "cli" and .version == "1.0.0").rids[1]) = "linux-x64"')"
+expect_history_refusal "published-package-replaced" "different published set for 1.0.0 (app)" "$BASELINE" \
+  "$(mutate published-package-replaced '(.published[] | select(.component == "app").package_kinds["linux-x64"]) = ["deb"]')"
+expect_history_refusal "published-package-removed" "different published set for 1.0.0 (app)" \
+  "$(mutate published-package-added '(.published[] | select(.component == "app").package_kinds["linux-x64"]) += ["deb"]')" "$BASELINE"
+expect_history_refusal "published-cli-rid-replaced" "different published set for 1.0.0 (cli)" "$BASELINE" \
+  "$(mutate published-cli-rid-replaced '(.published[] | select(.component == "cli" and .version == "1.0.0").rids[0]) = "osx-x64"')"
+expect_history_refusal "published-cli-attestation-removed" "different published set for 1.0.0 (cli)" "$BASELINE" \
+  "$(mutate published-cli-attestation-removed '(.published[] | select(.component == "cli" and .version == "1.0.0")) |= del(.provenance)')"
 expect_refusal "published-empty" "published is empty" \
   "$(mutate published-empty '.published = []')"
 expect_refusal "nothing-advertised" "no published release is marked advertised" \
@@ -1491,8 +1535,10 @@ cp CHANGELOG.md SECURITY.md "$PROPS" Directory.Packages.props "$FAKE/"
 mkdir -p "$FAKE/docs"
 cp docs/RELEASE.md docs/desktop.md "$FAKE/docs/"
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
-cp .github/workflows/release.yml .github/workflows/ci.yml "$FAKE/.github/workflows/"
-mkdir -p "$FAKE/scripts"
+cp .github/workflows/release.yml .github/workflows/ci.yml .github/workflows/install.yml "$FAKE/.github/workflows/"
+mkdir -p "$FAKE/scripts/lib"
+cp scripts/plan-install.sh "$FAKE/scripts/"
+cp scripts/lib/advertised-release.jq scripts/lib/all-withdrawn.jq scripts/lib/release-targets.jq "$FAKE/scripts/lib/"
 cp scripts/verify.sh scripts/require-changelog-section.sh scripts/package-desktop.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
   scripts/build-macos-app.sh scripts/build-macos-dmg.sh scripts/verify-windows-signature.sh scripts/rehearse-windows-signing.sh "$FAKE/scripts/"
 DLIB_PROJECT="$(jqr '.signing.dlib.project' "$BASELINE")"
@@ -1537,6 +1583,19 @@ sed_inplace() {
   tmp="$(mktemp)"
   sed "$expr" "$file" > "$tmp" && mv "$tmp" "$file"
 }
+
+expect_repo_refusal "candidate-install-runner-missing" "cli/osx-x64 needs install_check and install_runner" \
+  "$(mutate candidate-install-runner-missing '(.components.cli.targets[] | select(.rid == "osx-x64")) |= del(.install_runner)')" "$FAKE"
+expect_repo_refusal "candidate-install-check-missing" "cli/win-arm64 needs install_check and install_runner" \
+  "$(mutate candidate-install-check-missing '(.components.cli.targets[] | select(.rid == "win-arm64")) |= del(.install_check)')" "$FAKE"
+expect_repo_refusal "unmatched-advertised-install" "does not pair each CLI RID and advertised install check" \
+  "$(mutate unmatched-advertised-install '.components.app.targets[0] |= (.advertised = true | .install_check = "app-linux" | .install_runner = .runner)')" "$FAKE"
+sed_inplace 's/os: \.install_runner/os: .runner/' "$FAKE/scripts/plan-install.sh"
+expect_repo_refusal "install-on-build-runner" "does not pair each CLI RID" "$BASELINE" "$FAKE"
+cp scripts/plan-install.sh "$FAKE/scripts/"
+sed_inplace 's/needs.origin.outputs.installs/needs.origin.outputs.routes/g' "$FAKE/.github/workflows/install.yml"
+expect_repo_refusal "install-plan-replaced" "does not use its install plan through include" "$BASELINE" "$FAKE"
+cp .github/workflows/install.yml "$FAKE/.github/workflows/"
 
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 printf '\nmacOS 16 or later is required.\n' >> "$FAKE/docs/install.md"

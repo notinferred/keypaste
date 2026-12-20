@@ -17,6 +17,54 @@ linux_repo_arches() { # linux_repo_arches <rid>
   esac
 }
 
+linux_repo_package_name() { # linux_repo_package_name <definition> <kind> <rid> <version>
+  local name
+  # shellcheck disable=SC2016 # jq expands these variables.
+  name="$(jq -r --arg kind "$2" --arg rid "$3" '[.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == $kind)] | if length == 1 then .[0].pattern else empty end' "$1" \
+    | tr -d '\r' | sed -e "s/{version}/$4/g" -e "s/{rid}/$3/g")"
+  [ -n "$name" ] || die "$1 does not declare exactly one $2 package for app/$3"
+  printf '%s\n' "$name"
+}
+
+linux_repo_metadata() {
+  command -v python3 >/dev/null 2>&1 || die "no python3; the apt and dnf indexes cannot be checked"
+  python3 -I -S "$ROOT/scripts/lib/linux-repo-metadata.py" "$@" || die "the Linux repository metadata did not verify"
+}
+
+# CI requires the current set of files. A published release has exactly the set verified for its tag by verify-provenance.sh.
+linux_repo_check_packages() { # linux_repo_check_packages <definition> <version> <repository> <built|published> <deb-or-rpm>...
+  local definition="$1" version="$2" repository="$3" mode="$4" pkgversion rid deb_arch rpm_arch deb_name rpm_name file deb rpm count=0
+  local args=("$3" "$2")
+  shift 4
+  if [ "$mode" = built ]; then
+    command -v dpkg-deb >/dev/null 2>&1 || die "no dpkg-deb; the .debs cannot be read"
+    pkgversion="$("$ROOT/scripts/build-linux-packages.sh" --package-version "$version")"
+  fi
+  for rid in $(linux_repo_rids "$definition"); do
+    read -r deb_arch rpm_arch <<<"$(linux_repo_arches "$rid")"
+    deb_name="$(linux_repo_package_name "$definition" deb "$rid" "$version")"
+    rpm_name="$(linux_repo_package_name "$definition" rpm "$rid" "$version")"
+    deb='' rpm=''
+    for file in "$@"; do
+      case "${file##*/}" in
+        "$deb_name") deb="$file" ;;
+        "$rpm_name") rpm="$file" ;;
+      esac
+    done
+    if [ "$mode" = published ] && [ -z "$deb$rpm" ]; then continue; fi
+    [ -f "$deb" ] && [ -f "$rpm" ] || die "expected both $deb_name and $rpm_name"
+    if [ "$mode" = built ]; then
+      [ "$(dpkg-deb -f "$deb" Architecture)" = "$deb_arch" ] || die "$deb_name is not for $deb_arch"
+      [ "$(sed -n 's/^Version: //p' "$repository/dists/stable/main/binary-$deb_arch/Packages")" = "$pkgversion-1" ] \
+        || die "binary-$deb_arch's Packages does not name keypaste $pkgversion-1"
+    fi
+    args+=("$deb_arch" "$deb" "$rpm_arch" "$rpm")
+    count=$((count + 2))
+  done
+  [ "$count" -gt 0 ] && [ "$count" -eq "$#" ] || die "expected one .deb and .rpm per Linux target"
+  linux_repo_metadata "${args[@]}"
+}
+
 # Each architecture's apt indexes under <root>, relative to it, sorted.
 linux_repo_indexes() { # linux_repo_indexes <root>
   (cd "$1" && find dists/stable/main -mindepth 2 -maxdepth 2 -path 'dists/stable/main/binary-*/Packages*' -type f | LC_ALL=C sort)
@@ -25,11 +73,7 @@ linux_repo_indexes() { # linux_repo_indexes <root>
 # The release's repository archive, with its unsigned metadata, as release-targets.json names it. One archive serves
 # every CPU's packages and keeps the linux-x64 name it has had since its first release.
 linux_repo_archive() { # linux_repo_archive <definition> <version>
-  local name
-  name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "repository") | .pattern' "$1" \
-    | tr -d '\r' | sed -e "s/{version}/$2/g" -e 's/{rid}/linux-x64/g')"
-  [ -n "$name" ] || die "$1 declares no repository metadata for app/linux-x64"
-  printf '%s' "$name"
+  linux_repo_package_name "$1" repository linux-x64 "$2"
 }
 
 # A version the definition records published for the app and advertised; the repository carries no other.
@@ -50,6 +94,7 @@ linux_repo_fetch() { # linux_repo_fetch <root> <definition> <version> <work>
   tar -xzf "$4/release/$archive" -C "$4" dists rpm keypaste.sources keypaste.repo
   [ ! -e "$4/dists/stable/InRelease" ] && [ ! -e "$4/dists/stable/Release.gpg" ] && [ ! -e "$4/rpm/repodata/repomd.xml.asc" ] \
     || die "$archive already carries a signature"
+  linux_repo_check_packages "$2" "$3" "$4" published "$4/release/"*.deb "$4/release/"*.rpm
 }
 
 # Only forward: the live Packages names an earlier version, or there is none yet. With "same", the version the live
@@ -126,21 +171,9 @@ linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
   for index in $(linux_repo_indexes "$1") keypaste.sources keypaste.repo; do
     cmp -s "$1/$index" "$2/$index" || die "the rebuilt $index is not the published one"
   done
-  linux_repo_rpm_checksums "$1" > "$2/published-rpms"
-  linux_repo_rpm_checksums "$2" > "$2/rebuilt-rpms"
-  if [ ! -s "$2/published-rpms" ] || ! cmp -s "$2/published-rpms" "$2/rebuilt-rpms"; then
-    die "the rebuilt primary.xml names other packages than the published one"
-  fi
-  rm -f "$2/published-rpms" "$2/rebuilt-rpms"
+  linux_repo_metadata --rebuilt "$1" "$2"
   was="$(linux_repo_release_date "$1")" now="$(linux_repo_release_date "$2")"
   if [ -z "$was" ] || [ -z "$now" ] || [ "$now" -le "$was" ]; then die "the rebuilt Release is not dated later than the published one"; fi
-}
-
-linux_repo_rpm_checksums() { # the package SHA-256s a repodata's primary.xml names, sorted
-  local primary
-  primary="$(find "$1/rpm/repodata" -name '*primary.xml.gz' | head -n 1)"
-  [ -n "$primary" ] || die "$1 holds no primary.xml.gz"
-  gzip -dc "$primary" | sed -n 's|.*<checksum type="sha256" pkgid="YES">\([0-9a-f]*\)</checksum>.*|\1|p' | sort
 }
 
 linux_repo_release_date() { # a Release's Date, in seconds since 1970

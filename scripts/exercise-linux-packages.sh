@@ -27,6 +27,10 @@ set -euo pipefail
 die() { echo "::error::$*" >&2; exit 1; }
 # shellcheck source=scripts/lib/registrations.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/registrations.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/rid.sh"
+# shellcheck source=scripts/lib/installed-cpu.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/installed-cpu.sh"
 usage() { die "usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version> | --public <deb|rpm> <version> <key-fingerprint>"; }
 
 [ "$(id -u)" = 0 ] || die "run as root inside a throwaway container"
@@ -189,6 +193,10 @@ SERVE
   grep -q "GET /v$version/$(basename "$package")" /tmp/origin.log || die "the package was not fetched from v$version/ at the origin"
 fi
 
+rid="${KEYPASTE_RID:-$(host_rid)}"
+require_host_rid "$rid"
+require_installed_cpu "$rid" /usr/bin/keypaste
+require_installed_cpu "$rid" /usr/bin/keypaste-app
 reported="$(keypaste --version | tr -d '[:space:]')"
 [ "$reported" = "$binary_version" ] || die "keypaste reports $reported, expected $binary_version"
 selftest="$(keypaste-app --selftest)" || die "keypaste-app --selftest failed"
