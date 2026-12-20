@@ -126,7 +126,7 @@ internal sealed class SystemConsoleStyle : IConsoleStyle
             Tone.Success => (0x9F, 0xD8, 0xB0, 151),
             Tone.Danger => (0xFF, 0x9B, 0x9B, 210),
             Tone.Warn => (0xE8, 0xC3, 0x7A, 180),
-            Tone.Dim => (0x5D, 0x68, 0x78, 60),
+            Tone.Dim => (0x78, 0x84, 0x95, 102),
             Tone.Agent => (0xB4, 0xA6, 0xFF, 147),
             _ => (0x8A, 0x96, 0xA8, 103),
         };
