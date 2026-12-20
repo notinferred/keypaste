@@ -151,7 +151,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.projects-start.next">
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
   </Style>
   <Style Selector="Button.projects-start:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
