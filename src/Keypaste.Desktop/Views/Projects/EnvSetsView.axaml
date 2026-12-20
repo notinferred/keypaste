@@ -207,10 +207,13 @@
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleGrow}" MaxWidth="{DynamicResource KpNewItemTitleWidth}" />
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
               </Grid.ColumnDefinitions>
-              <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasNewProjectProblem}">
-                <TextBox x:Name="NewProjectName" Classes="bare item-title mono" Text="{Binding NewProject}" PlaceholderText="{x:Static res:Strings.ProjectName}"
-                         ctl:FocusOn.Requests="{Binding NameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
-              </ctl:FieldCell>
+              <!-- As tall as the title it becomes, in the monospace, so the line under it sits where a project's stage has it. -->
+              <Panel Classes="title-cells">
+                <ctl:FieldCell Classes="in-place new-title mono" HasError="{Binding HasNewProjectProblem}">
+                  <TextBox x:Name="NewProjectName" Classes="bare item-title mono" Text="{Binding NewProject}" PlaceholderText="{x:Static res:Strings.ProjectName}"
+                           ctl:FocusOn.Requests="{Binding NameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+                </ctl:FieldCell>
+              </Panel>
             </Grid>
             <TextBlock Classes="item-sub" Text="{Binding NewProjectLine}" IsVisible="{Binding !HasNewProjectProblem}" />
             <StackPanel Classes="projects-name-problem" IsVisible="{Binding HasNewProjectProblem}">
@@ -324,7 +327,7 @@
         </Border>
 
         <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
-        <StackPanel x:Name="NewProjectStarts" Classes="projects-starts" IsVisible="{Binding IsAdding}">
+        <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
           <TextBlock Classes="table-label" Text="{x:Static res:Strings.StartFrom}" />
           <Border Classes="boxed">
             <StackPanel>
