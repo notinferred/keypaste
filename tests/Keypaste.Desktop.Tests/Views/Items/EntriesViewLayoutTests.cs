@@ -65,12 +65,20 @@ public sealed class EntriesViewLayoutTests
             var controls = new Dictionary<string, Rect>
             {
                 ["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle")),
-                ["the favourite button"] = Bounds(shell, shell.Named<Button>("FavoriteItem")),
-                ["the entry's menu"] = Bounds(shell, shell.Named<Button>("EntryMenu")),
             };
 
-            if (!comparing)
+            // History's header holds only Back to fields (208). A hidden button keeps the size it last had, so its place says nothing; each
+            // button is measured where it shows and asserted away where it doesn't.
+            string[] buttons = ["FavoriteItem", "EntryMenu"];
+            if (comparing)
             {
+                Assert.All(buttons, name => Assert.False(shell.Named<Button>(name).IsEffectivelyVisible, $"{name} shows over the history at {at}"));
+                controls["Back to fields"] = Bounds(shell, shell.Named<Button>("BackToFields"));
+            }
+            else
+            {
+                controls["the favourite button"] = Bounds(shell, shell.Named<Button>("FavoriteItem"));
+                controls["the entry's menu"] = Bounds(shell, shell.Named<Button>("EntryMenu"));
                 controls["the password"] = Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"));
             }
 
