@@ -6,6 +6,12 @@ namespace Keypaste.Browser;
 /// <summary>The one way into keypaste's browser code from <c>keypaste</c>.</summary>
 public static class BrowserEntry
 {
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    [DllImport("libSafariProbe.dylib", ExactSpelling = true)]
+    private static extern int ServeSafariProbe();
+
+    private static bool IsSafariProbe(string[] args) => OperatingSystem.IsMacOS() && args is ["--safari-probe"];
+
     /// <summary>
     /// Whether <paramref name="args"/> are a browser starting keypaste as its native messaging host, decided from the arguments
     /// alone so no vault code runs first.
@@ -16,7 +22,7 @@ public static class BrowserEntry
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        return BrowserCaller.Of(args, OperatingSystem.IsWindows()) is not null;
+        return IsSafariProbe(args) || BrowserCaller.Of(args, OperatingSystem.IsWindows()) is not null;
     }
 
     /// <summary>
@@ -30,6 +36,10 @@ public static class BrowserEntry
         ArgumentNullException.ThrowIfNull(args);
 
         _ = MemoryDumps.TryPrevent();
+        if (IsSafariProbe(args))
+        {
+            return ServeSafariProbe();
+        }
 
         using var stop = new CancellationTokenSource();
         using var terminated = OnTerminate(stop);

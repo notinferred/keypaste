@@ -1,0 +1,119 @@
+name: Safari registration experiment
+
+on:
+  push:
+    branches: [experiment/safari-26-registration]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: >-
+      github.repository == 'notinferred/keypaste' && github.ref == 'refs/heads/experiment/safari-26-registration' &&
+      github.actor_id == '365371489' && github.event_name == 'push' && github.event.created &&
+      !github.event.deleted && github.run_attempt == '1'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      ARCHIVE: artifacts/safari/keypaste.app.zip
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      MSBUILDDISABLENODEREUSE: '1'
+      NUGET_XMLDOC_MODE: skip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: true
+
+      - name: Identify the host and check the Safari floor
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/safari-probe.sh preflight
+          version="$(plutil -extract CFBundleShortVersionString raw -o - /Applications/Safari.app/Contents/Info.plist)"
+          echo "$GITHUB_SHA on macOS $(sw_vers -productVersion) $(uname -m) with Safari $version" | tee -a "$GITHUB_STEP_SUMMARY"
+          xcodebuild -version
+          [ "${version%%.*}" -ge 26 ] && [ "$(uname -m)" = arm64 ] || { echo "::error::Requires Safari 26+ on Apple silicon"; exit 1; }
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish and check the desktop payload
+        id: payload
+        shell: bash
+        run: bash scripts/package-desktop.sh osx-arm64 payload
+
+      - name: Build the app, extension and refusal control
+        shell: bash
+        env:
+          VERSION: ${{ steps.payload.outputs.version }}
+          REPORTED: ${{ steps.payload.outputs.reported }}
+        run: scripts/safari-probe.sh prepare
+
+      - name: Import the Developer ID identity
+        id: signing
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          identity="$(scripts/macos-signing.sh identity "$(jq -r '.components.app.signing.macos' release-targets.json)")"
+          [[ "$identity" =~ ^identity=[A-Fa-f0-9]{40}$ ]] || { echo "::error::A Developer ID identity is required"; exit 1; }
+          echo "$identity" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the nested code and seal the app
+        shell: bash
+        env:
+          IDENTITY: ${{ steps.signing.outputs.identity }}
+        run: scripts/sign-macos.sh artifacts/safari/keypaste.app "$IDENTITY"
+
+      - name: Remove the signing identity
+        if: always() && steps.signing.outcome != 'skipped'
+        shell: bash
+        run: scripts/macos-signing.sh cleanup
+
+      - name: Archive only the verified signed bundle
+        shell: bash
+        run: scripts/safari-probe.sh archive
+
+      - name: Submit one app and staple its ticket
+        id: notary
+        shell: bash
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          id="$(scripts/macos-signing.sh submit "$ARCHIVE")"
+          deadline=$(( $(date +%s) + 90 * 60 ))
+          while :; do
+            shasum -a 256 -c "$ARCHIVE.sha256"
+            status=0
+            scripts/macos-signing.sh finish "$ARCHIVE" "$id" || status=$?
+            case "$status" in
+              0) echo "Apple accepted submission $id. The ticket was stapled." >> "$GITHUB_STEP_SUMMARY"; break ;;
+              75) [ "$(date +%s)" -lt "$deadline" ] || { echo "::error::Submission $id still pending"; exit 1; } ;;
+              *) exit "$status" ;;
+            esac
+            sleep 60
+          done
+
+      - name: Remove the notary key
+        if: always() && steps.notary.outcome != 'skipped'
+        shell: bash
+        run: scripts/macos-signing.sh cleanup
+
+      - name: Verify the notarized app with Gatekeeper and LaunchServices
+        shell: bash
+        run: scripts/verify-macos-signature.sh "$ARCHIVE"
+
+      - name: Measure registration, native messaging and direct sandboxed IPC
+        shell: bash
+        timeout-minutes: 4
+        run: scripts/safari-probe.sh exercise

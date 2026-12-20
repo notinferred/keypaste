@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
@@ -47,10 +48,19 @@ internal static class Program
 
     private static readonly TimeSpan _displayPoll = TimeSpan.FromSeconds(2);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    [DllImport("libSafariProbe.dylib", ExactSpelling = true)]
+    private static extern int CheckSafariRegistration();
+
     [STAThread]
     private static int Main(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        if (OperatingSystem.IsMacOS() && Array.Exists(args, arg => string.Equals(arg, "--safari-probe", StringComparison.Ordinal)))
+        {
+            return CheckSafariRegistration();
+        }
+
         IcuFallback.Apply();
 
         if ((OperatingSystem.IsWindows() || OperatingSystem.IsLinux())

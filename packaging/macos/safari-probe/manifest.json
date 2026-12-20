@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "keypaste Safari probe",
+  "version": "1.0",
+  "description": "Tests native messaging with synthetic data.",
+  "permissions": ["nativeMessaging"],
+  "background": { "scripts": ["background.js"], "persistent": false }
+}

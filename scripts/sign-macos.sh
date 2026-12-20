@@ -50,7 +50,7 @@ sign() { codesign "${options[@]}" "$@" >&2; }
 for library in "$code"/*.dylib; do
   [ -e "$library" ] && sign "$library"
 done
-sign --entitlements "$(entitlements '' keypaste)" "$code/keypaste"
+relay_entitlements="$(entitlements '' keypaste)"
 app_entitlements="$(entitlements "$ROOT/packaging/macos/keypaste-app.entitlements" keypaste-app)"
 
 # Prints one value of the decoded profile by PlistBuddy's path, whose colons let a key hold dots, or nothing when it has none.
@@ -76,7 +76,19 @@ if [ "$identity" != - ] && [[ "$target" == *.app ]]; then
   if [ "$(profile_value Entitlements:com.apple.developer.usernotifications.time-sensitive)" = true ]; then
     /usr/libexec/PlistBuddy -c "Add :com.apple.developer.usernotifications.time-sensitive bool true" "$app_entitlements" >&2
   fi
+  if [ -d "$target/Contents/PlugIns/SafariProbe.appex" ]; then
+    [ "${GITHUB_REF:-}" = refs/heads/experiment/safari-26-registration ] || die "unexpected Safari experiment"
+    probe_entitlements="$(entitlements '' SafariProbe)"
+    for file in "$app_entitlements" "$relay_entitlements" "$probe_entitlements"; do
+      /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" \
+        -c "Add :com.apple.security.application-groups:0 string $team.com.keypaste" "$file" >&2
+    done
+    /usr/libexec/PlistBuddy -c "Add :com.apple.security.app-sandbox bool true" "$probe_entitlements" >&2
+    sign --entitlements "$probe_entitlements" "$target/Contents/Helpers/SafariControl.app"
+    sign --entitlements "$probe_entitlements" "$target/Contents/PlugIns/SafariProbe.appex"
+  fi
 fi
+sign --entitlements "$relay_entitlements" "$code/keypaste"
 case "$target" in
   *.app)
     sign --entitlements "$app_entitlements" "$target"
