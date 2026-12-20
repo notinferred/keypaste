@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
 /// A one-time code in the entry pane, the item's own or a field typed One-time code: its current code, shown, with the time left on it as a
-/// bar and in seconds, and a way to copy it (DESIGN, Field row: One-time code shows its current code and hides its setup key).
+/// ring, and a way to copy it, which a click on its row runs too (DESIGN, Field types: One-time code shows its current code and hides its setup key).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -46,6 +46,8 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         _owner = owner;
         _clock = clock;
         _period = period;
+        IsItemsOwn = read is null;
+        AgentsGet = IsItemsOwn ? owner.AgentsGetLine(Core.FieldType.OneTimeCode, null) : null;
         _read = read ?? owner.ReadTotpCode;
         _label = label ?? Resources.Strings.TOTP;
         MaskedLength = digits;
@@ -60,15 +62,32 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     /// <inheritdoc/>
     public int MaskedLength { get; }
 
+    /// <summary>What a copy lands under and the row is read by: the field's name, or the item's TOTP.</summary>
+    internal string Label => _label;
+
+    /// <summary>Whether it is the item's own one-time code, which the copy shortcut copies, rather than a field's.</summary>
+    internal bool IsItemsOwn { get; }
+
+    /// <summary>The copy button's tip: the shortcut for the item's own code, else what any field's copy says.</summary>
+    internal string CopyTip => IsItemsOwn ? Platform.ShortcutText.CopyOneTimeCode : Resources.Strings.CopyTheValueTheClipboardClearsItself;
+
+    /// <summary>
+    /// For the item's own code, what a loosened rule lets agents get, its setup key, said under its row; null while they get only the current
+    /// code, which goes unsaid. A field's row says it as every Special type's row does.
+    /// </summary>
+    internal string? AgentsGet { get; }
+
+    internal bool HasAgentsGet => AgentsGet is not null;
+
     /// <summary>Whole seconds until the next code, read from the clock rather than counted down.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Countdown))]
     internal partial int SecondsLeft { get; private set; }
 
-    /// <summary>The countdown as the pane draws it.</summary>
-    internal string Countdown => Invariant($"{SecondsLeft} s");
+    /// <summary>The time left in words, as the ring is read and its tip says.</summary>
+    internal string Countdown => Resources.UseText.NextCodeIn(SecondsLeft);
 
-    /// <summary>How much of the code's period is left, from 1 to 0, for its bar.</summary>
+    /// <summary>How much of the code's period is left, from 1 to 0, for its ring.</summary>
     internal double Left => _period.TotalSeconds <= 0 ? 0 : Math.Clamp(SecondsLeft / _period.TotalSeconds, 0, 1);
 
     /// <summary>The current code, in groups of three as a person reads it out, such as <c>482 913</c>; empty when it can't be computed.</summary>

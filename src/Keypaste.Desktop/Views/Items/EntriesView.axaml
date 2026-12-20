@@ -245,13 +245,24 @@
       </ctl:FieldRow>
     </DataTemplate>
 
+    <!-- A one-time code's value, the item's own or a field's, as any field's (DESIGN, Field types): the code in the value column at the values'
+         size, Copy, then its time left as a ring at the row's end; its setup key never shows here. A click on its row copies it too. -->
+    <DataTemplate x:Key="OneTimeCodeValue" x:DataType="itemsvm:EntryTotpRow">
+      <Grid Classes="code-value" ColumnDefinitions="*,Auto">
+        <ctl:CopyableValue x:Name="CopyCode" Words="True" Command="{Binding CopyCommand}" Subject="{Binding Label}" CopyTip="{Binding CopyTip}">
+          <TextBlock x:Name="CodeText" Classes="value mono" Text="{Binding Code}" VerticalAlignment="Center" />
+        </ctl:CopyableValue>
+        <ctl:CodeRing x:Name="CodeTimeLeft" Grid.Column="1" Left="{Binding Left}" ToolTip.Tip="{Binding Countdown}" AutomationProperties.Name="{Binding Countdown}" />
+      </Grid>
+    </DataTemplate>
+
     <!-- One custom field's row, drawn by its field type: a value it can show in the clear as the username's is; a Secret or a Note a fixed mask read
          only while its eye shows it or it is copied; a one-time code's current code with its time left; what identifies a private key or a certificate, never the key;
          a passkey's site and account with no Copy or Reveal; where a reference leads. Each Special type carries one line saying what agents get. -->
     <DataTemplate x:Key="ItemFieldRow" x:DataType="itemsvm:EntryFieldRow">
       <Panel>
       <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
-                    Focusable="True"
+                    Focusable="True" ctl:RowClick.Command="{Binding Code.CopyCommand, FallbackValue={x:Null}}"
                     ctl:RowKeys.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditCommand, FallbackValue={x:Null}}" ctl:RowKeys.Part="{Binding}"
                     ctl:RowKeys.Delete="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.DeleteFieldCommand, FallbackValue={x:Null}}">
         <StackPanel Classes="field-lines">
@@ -259,8 +270,7 @@
             <!-- A plain value is selectable text, as the username is; a masked one is drawn, never text. Never both. -->
             <ctl:CopyableValue x:Name="CopyFieldValue"
                                Words="True"
-                               CopyWord="{Binding CopyWord}"
-                               IsVisible="{Binding Copies}"
+                               IsVisible="{Binding CopiesAsText}"
                                Masked="{Binding IsMasked}"
                                Command="{Binding CopyValueCommand}"
                                CommandClick="{Binding ClickCommand}"
@@ -278,14 +288,10 @@
                                    MaskedLength="{Binding MaskedLength}"
                                    WrapsShownValue="{Binding IsMultiline}"
                                    AutomationProperties.Name="{Binding DisplayName}" />
-                <!-- A one-time code shows its current code, large, with its time left as a bar and in seconds; its setup key never shows here. -->
-                <StackPanel x:Name="FieldCode" Classes="code-line" IsVisible="{Binding IsCode}" VerticalAlignment="Center">
-                  <TextBlock Classes="mono size-20" DataContext="{Binding Code}" x:DataType="itemsvm:EntryTotpRow" Text="{Binding Code}" VerticalAlignment="Center" />
-                  <ProgressBar Classes="thin" MinWidth="0" Minimum="0" Maximum="1" Value="{Binding Code.Left, FallbackValue=0}" VerticalAlignment="Center" />
-                  <TextBlock Classes="mono muted size-12" Text="{Binding Code.Countdown, FallbackValue=''}" ToolTip.Tip="{x:Static res:Strings.SecondsUntilTheNextCode}" VerticalAlignment="Center" />
-                </StackPanel>
               </Panel>
             </ctl:CopyableValue>
+
+            <ContentControl Content="{Binding Code}" ContentTemplate="{StaticResource OneTimeCodeValue}" IsVisible="{Binding IsCode}" />
 
             <!-- A checkbox toggles on a click and has no editing state. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsCheckbox}">
@@ -803,19 +809,14 @@
                           </Panel>
                         </ctl:FieldRow>
   
-                        <!-- The one-time code shows its current code, large, with its time left as a bar and in seconds; its setup key never shows here. -->
-                        <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
+                        <!-- The item's own one-time code, an ordinary row a click copies; under it only what a loosened rule lets agents get. -->
+                        <ctl:FieldRow x:Name="TotpRow" Classes="item-field" Classes.top-label="{Binding Totp.HasAgentsGet, FallbackValue=False}" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}"
+                                      ctl:RowClick.Command="{Binding Totp.CopyCommand, FallbackValue={x:Null}}">
                           <StackPanel Classes="field-lines">
-                            <ctl:CopyableValue x:Name="CopyTotp" Words="True" CopyWord="{x:Static res:Strings.CopyCode}" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
-                              <StackPanel x:Name="CurrentTotp" Classes="code-line" VerticalAlignment="Center">
-                                <TextBlock Classes="mono size-20" DataContext="{Binding Totp}" x:DataType="itemsvm:EntryTotpRow" Text="{Binding Code}" VerticalAlignment="Center" />
-                                <ProgressBar Classes="thin" MinWidth="0" Minimum="0" Maximum="1" Value="{Binding Totp.Left, FallbackValue=0}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="TotpCountdown" Classes="mono muted size-12" Text="{Binding Totp.Countdown, FallbackValue=''}" ToolTip.Tip="{x:Static res:Strings.SecondsUntilTheNextCode}" VerticalAlignment="Center" />
-                              </StackPanel>
-                            </ctl:CopyableValue>
-                            <StackPanel Classes="mark-words agents-get">
+                            <ContentControl Content="{Binding Totp}" ContentTemplate="{StaticResource OneTimeCodeValue}" />
+                            <StackPanel Classes="mark-words agents-get" IsVisible="{Binding Totp.HasAgentsGet, FallbackValue=False}">
                               <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
-                              <TextBlock Classes="caption" Text="{Binding TotpAgentsGet}" VerticalAlignment="Center" />
+                              <TextBlock Classes="caption" Text="{Binding Totp.AgentsGet, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </StackPanel>
                           </StackPanel>
                         </ctl:FieldRow>

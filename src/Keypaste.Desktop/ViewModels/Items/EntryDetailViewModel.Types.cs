@@ -86,7 +86,8 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>
     /// The line under a Special type's row saying what agents get (DESIGN, Field row): its default, or once the person loosened the type's
-    /// rule for every agent in the app, what it gives now; null for every other type.
+    /// rule for every agent in the app, what it gives now; null for every other type. A one-time code's row is an ordinary field row with no
+    /// such line, so it says only a loosened rule's, which lets its setup key leave.
     /// </summary>
     internal string? AgentsGetLine(FieldType type, string? source)
     {
@@ -102,9 +103,12 @@ internal sealed partial class EntryDetailViewModel
             _ => (RuledType?)null,
         };
 
+        // What a one-time code gives by default goes unsaid on its row.
+        var unloosened = type == FieldType.OneTimeCode ? null : line;
+
         if (loosened is not { } target)
         {
-            return line;
+            return unloosened;
         }
 
         try
@@ -123,7 +127,7 @@ internal sealed partial class EntryDetailViewModel
             // The default holds when the rules can't be read: agents get no more than it says.
         }
 
-        return line;
+        return unloosened;
     }
 
     /// <summary>The code the setup typed into the one-time code sheet gives now, grouped, for the person to check against the site; empty until it gives one.</summary>
@@ -274,8 +278,6 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>What agents get from the item's own one-time code, as its row says under it.</summary>
-    internal string TotpAgentsGet => AgentsGetLine(FieldType.OneTimeCode, null) ?? string.Empty;
 
     /// <summary>Writes to an email field's address in the person's mail app.</summary>
     internal async Task WriteToFieldAsync(EntryFieldRow row)

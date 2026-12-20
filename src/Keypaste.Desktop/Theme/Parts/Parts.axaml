@@ -180,6 +180,21 @@
     </Style>
   </ControlTheme>
 
+  <!-- A one-time code's time left (DESIGN, Field types): a 14 px ring, its track faint and its arc in muted from the top, clockwise. -->
+  <ControlTheme x:Key="{x:Type ctl:CodeRing}" TargetType="ctl:CodeRing">
+    <Setter Property="Width" Value="{DynamicResource KpCodeRingSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpCodeRingSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Stroke="{DynamicResource KpCodeRingTrack}" StrokeThickness="{DynamicResource KpCodeRingStroke}" />
+          <Arc Name="PART_Arc" Stroke="{DynamicResource KpMuted}" StrokeThickness="{DynamicResource KpCodeRingStroke}" StartAngle="-90" SweepAngle="{TemplateBinding Sweep}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <ControlTheme x:Key="KpCard" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />

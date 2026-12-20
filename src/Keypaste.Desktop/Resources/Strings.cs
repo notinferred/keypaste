@@ -258,7 +258,6 @@ public static class Strings
     public static string Copied => Manager.GetString("Copied", CultureInfo.CurrentUICulture)!;
     public static string Copy => Manager.GetString("Copy", CultureInfo.CurrentUICulture)!;
     public static string CopyAsDotEnv => Manager.GetString("CopyAsDotEnv", CultureInfo.CurrentUICulture)!;
-    public static string CopyCode => Manager.GetString("CopyCode", CultureInfo.CurrentUICulture)!;
     public static string CopyCount => Manager.GetString("CopyCount", CultureInfo.CurrentUICulture)!;
     public static string CopyCountOne => Manager.GetString("CopyCountOne", CultureInfo.CurrentUICulture)!;
     public static string CopyCountValues => Manager.GetString("CopyCountValues", CultureInfo.CurrentUICulture)!;
@@ -816,6 +815,7 @@ public static class Strings
     public static string NewVariableValue => Manager.GetString("NewVariableValue", CultureInfo.CurrentUICulture)!;
     public static string NewerRecordWarning => Manager.GetString("NewerRecordWarning", CultureInfo.CurrentUICulture)!;
     public static string NewerRecordWarningOne => Manager.GetString("NewerRecordWarningOne", CultureInfo.CurrentUICulture)!;
+    public static string NextCodeInValue => Manager.GetString("NextCodeInValue", CultureInfo.CurrentUICulture)!;
     public static string NinetyDays => Manager.GetString("NinetyDays", CultureInfo.CurrentUICulture)!;
     public static string No => Manager.GetString("No", CultureInfo.CurrentUICulture)!;
     public static string NoAIToolIsConnectedYet => Manager.GetString("NoAIToolIsConnectedYet", CultureInfo.CurrentUICulture)!;
@@ -1095,7 +1095,6 @@ public static class Strings
     public static string SecondCount => Manager.GetString("SecondCount", CultureInfo.CurrentUICulture)!;
     public static string SecondCountOne => Manager.GetString("SecondCountOne", CultureInfo.CurrentUICulture)!;
     public static string SecondsShortValue => Manager.GetString("SecondsShortValue", CultureInfo.CurrentUICulture)!;
-    public static string SecondsUntilTheNextCode => Manager.GetString("SecondsUntilTheNextCode", CultureInfo.CurrentUICulture)!;
     public static string SecretCount => Manager.GetString("SecretCount", CultureInfo.CurrentUICulture)!;
     public static string SecretCountOne => Manager.GetString("SecretCountOne", CultureInfo.CurrentUICulture)!;
     public static string Security => Manager.GetString("Security", CultureInfo.CurrentUICulture)!;

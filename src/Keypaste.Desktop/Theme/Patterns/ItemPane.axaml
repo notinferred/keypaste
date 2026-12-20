@@ -394,13 +394,9 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpValueLineSpacing}" />
   </Style>
-  <!-- A one-time code: its code, its bar and its seconds. -->
-  <Style Selector="StackPanel.code-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpCodeSpacing}" />
-  </Style>
-  <Style Selector="StackPanel.code-line > ProgressBar.thin">
-    <Setter Property="Width" Value="{DynamicResource KpCodeBarWidth}" />
+  <!-- A one-time code: its value with Copy, then its ring 8 after, at the row's end. -->
+  <Style Selector="Grid.code-value">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpCodeRingGap}" />
   </Style>
   <!-- A certificate's facts, boxed under its row, their words 12 in. -->
   <Style Selector="Border.cert-facts">

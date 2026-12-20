@@ -302,7 +302,7 @@
   <data name="SaveACopyToAFile" xml:space="preserve"><value>Save a copy to a file</value></data>
   <data name="SaveANewKeyFile" xml:space="preserve"><value>Save a new key file</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
-  <data name="SecondsUntilTheNextCode" xml:space="preserve"><value>Seconds until the next code</value></data>
+  <data name="NextCodeInValue" xml:space="preserve"><value>Next code in {0} s</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
   <data name="Separator" xml:space="preserve"><value>Separator</value></data>
@@ -1280,7 +1280,6 @@
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
   <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>
-  <data name="CopyCode" xml:space="preserve"><value>Copy code</value></data>
   <data name="GoToField" xml:space="preserve"><value>Go to field</value></data>
   <data name="Write" xml:space="preserve"><value>Write</value></data>
   <data name="Subject" xml:space="preserve"><value>Subject</value></data>

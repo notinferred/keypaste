@@ -246,6 +246,9 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>Whether Copy is offered: on every type but those that release nothing as stored, a checkbox and a reference.</summary>
     internal bool Copies => Type is not (FieldType.PrivateKey or FieldType.Passkey or FieldType.Certificate or FieldType.Checkbox or FieldType.Reference);
 
+    /// <summary>Whether its value is drawn in the shared copyable value; a one-time code's has a template of its own.</summary>
+    internal bool CopiesAsText => Copies && !IsCode;
+
     /// <summary>Whether keypaste leaves the field to KeePassXC.</summary>
     internal bool IsReadOnly { get; }
 
@@ -294,9 +297,6 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>Saves a copy of a certificate where the person chooses.</summary>
     internal AsyncRelayCommand SaveCopyCommand { get; }
-
-    /// <summary>The copy button's word: Copy code for a one-time code.</summary>
-    internal string? CopyWord => Type == FieldType.OneTimeCode ? Strings.CopyCode : null;
 
     /// <summary>Opens the item a Reference leads to.</summary>
     internal RelayCommand GoToSourceCommand { get; }

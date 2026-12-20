@@ -152,6 +152,9 @@ internal static class UseText
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
 
+    /// <summary>A one-time code's time left, "Next code in 23 s", as its ring is read and its tip says.</summary>
+    internal static string NextCodeIn(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.NextCodeInValue, seconds);
+
     /// <summary>An open icon's name: Open and the field's label.</summary>
     internal static string Open(string label) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, label);
 

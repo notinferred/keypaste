@@ -87,6 +87,7 @@
       <SolidColorBrush x:Key="KpTimerPlain" Color="{StaticResource KpSlate60A50}" />
       <SolidColorBrush x:Key="KpProgressTrack" Color="{StaticResource KpWhiteA8}" />
       <SolidColorBrush x:Key="KpSpinnerRing" Color="{StaticResource KpWhiteA14}" />
+      <SolidColorBrush x:Key="KpCodeRingTrack" Color="{StaticResource KpWhiteA14}" />
       <SolidColorBrush x:Key="KpSkeleton" Color="{StaticResource KpWhiteA6}" />
       <SolidColorBrush x:Key="KpCheckboxRing" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpSuccessTint" Color="{StaticResource KpGreen74A12}" />
@@ -375,9 +376,8 @@
   <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
   <Thickness x:Key="KpPopoverDividerMargin">0,4</Thickness>
   <Thickness x:Key="KpSearchMarkMargin">2,0,6,0</Thickness>
-  <!-- A one-time code: its code, its 70 wide bar and its seconds, 10 apart. -->
-  <x:Double x:Key="KpCodeSpacing">10</x:Double>
-  <x:Double x:Key="KpCodeBarWidth">70</x:Double>
+  <!-- A one-time code: its ring 8 after its Copy. -->
+  <x:Double x:Key="KpCodeRingGap">8</x:Double>
   <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
   <Thickness x:Key="KpCertFactsPad">12,0</Thickness>
   <Thickness x:Key="KpUrlBreaksMargin">14,0,14,8</Thickness>
@@ -421,6 +421,8 @@
   <x:Double x:Key="KpProgressHeight">3</x:Double>
   <x:Double x:Key="KpSpinnerSize">14</x:Double>
   <x:Double x:Key="KpSpinnerStroke">1.6</x:Double>
+  <x:Double x:Key="KpCodeRingSize">14</x:Double>
+  <x:Double x:Key="KpCodeRingStroke">1.75</x:Double>
   <x:Double x:Key="KpSkeletonHeight">10</x:Double>
   <x:Double x:Key="KpTagHeight">20</x:Double>
   <x:Double x:Key="KpKeyHintMinWidth">18</x:Double>

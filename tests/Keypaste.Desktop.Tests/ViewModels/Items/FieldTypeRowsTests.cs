@@ -167,7 +167,7 @@ public sealed class FieldTypeRowsTests : IDisposable
     }
 
     [Fact]
-    public void A_one_time_code_shows_its_current_code_and_says_agents_get_only_that()
+    public void A_one_time_code_shows_its_current_code_and_no_line_while_agents_get_only_that()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var code = Row(context.Open(_item), "2FA");
@@ -175,7 +175,11 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Matches("^[0-9]{3} [0-9]{3}$", code.Code!.Code);
         Assert.Equal(code.Code.Code.Replace(" ", string.Empty, StringComparison.Ordinal), code.Reveal());
         Assert.DoesNotContain(Strings(code).Concat(Strings(code.Code)), text => text.Contains("JBSWY3DP", StringComparison.Ordinal));
-        Assert.Equal(Resources.Strings.AgentsGetOnlyTheCurrentCode, code.AgentsGet);
+        // An ordinary field row: what agents get from its code goes unsaid until a rule lets its setup key leave.
+        Assert.Null(code.AgentsGet);
+        Assert.False(code.HasLinesUnder);
+        Assert.InRange(code.Code.Left, 0, 1);
+        Assert.Matches("^Next code in [0-9]+ s$", code.Code.Countdown);
     }
 
     [Fact]
