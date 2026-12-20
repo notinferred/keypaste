@@ -63,6 +63,7 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
@@ -170,6 +171,9 @@ internal sealed partial class App : Application, IDisposable
 
         _preferences = Preferences ?? new DesktopPreferences(home);
         var preferences = _preferences;
+
+        // Before any window shows, so the first one is followed too.
+        _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows) : null;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -1984,6 +1988,9 @@ internal sealed partial class App : Application, IDisposable
         {
             _preferences.Changed -= OnPreferencesChanged;
         }
+
+        _captureExclusion?.Dispose();
+        _captureExclusion = null;
 
         _vaults?.Dispose();
         _vaults = null;

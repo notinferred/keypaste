@@ -539,6 +539,7 @@ public static class Strings
     public static string HiddenFromBrowserFillByItsFolder => Manager.GetString("HiddenFromBrowserFillByItsFolder", CultureInfo.CurrentUICulture)!;
     public static string Hide => Manager.GetString("Hide", CultureInfo.CurrentUICulture)!;
     public static string HideKeypaste => Manager.GetString("HideKeypaste", CultureInfo.CurrentUICulture)!;
+    public static string HideKeypasteFromScreenCapture => Manager.GetString("HideKeypasteFromScreenCapture", CultureInfo.CurrentUICulture)!;
     public static string HideOthers => Manager.GetString("HideOthers", CultureInfo.CurrentUICulture)!;
     public static string HideSidebar => Manager.GetString("HideSidebar", CultureInfo.CurrentUICulture)!;
     public static string HideValue => Manager.GetString("HideValue", CultureInfo.CurrentUICulture)!;
@@ -971,6 +972,7 @@ public static class Strings
     public static string RecentlySeen => Manager.GetString("RecentlySeen", CultureInfo.CurrentUICulture)!;
     public static string RecordCount => Manager.GetString("RecordCount", CultureInfo.CurrentUICulture)!;
     public static string RecordCountOne => Manager.GetString("RecordCountOne", CultureInfo.CurrentUICulture)!;
+    public static string RecordingsAndSharedScreens => Manager.GetString("RecordingsAndSharedScreens", CultureInfo.CurrentUICulture)!;
     public static string Redo => Manager.GetString("Redo", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparency => Manager.GetString("ReduceTransparency", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparencyHelp => Manager.GetString("ReduceTransparencyHelp", CultureInfo.CurrentUICulture)!;
@@ -1083,6 +1085,7 @@ public static class Strings
     public static string SavedVariableInValue => Manager.GetString("SavedVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;
     public static string Saving => Manager.GetString("Saving", CultureInfo.CurrentUICulture)!;
+    public static string Screen => Manager.GetString("Screen", CultureInfo.CurrentUICulture)!;
     public static string SealedAndAllowedValue => Manager.GetString("SealedAndAllowedValue", CultureInfo.CurrentUICulture)!;
     public static string SealedWhenYouUnlockValue => Manager.GetString("SealedWhenYouUnlockValue", CultureInfo.CurrentUICulture)!;
     public static string Search => Manager.GetString("Search", CultureInfo.CurrentUICulture)!;

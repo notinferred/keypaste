@@ -338,6 +338,23 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>Whether Locking and privacy offers Hide keypaste from screen capture: where the system can leave a window out of its captures.</summary>
+    internal bool OffersHideFromCapture { get; init; } = CaptureExclusion.IsOffered;
+
+    /// <summary>Locking and privacy's Hide keypaste from screen capture; writing it applies it to every window at once.</summary>
+    internal bool HideFromCapture
+    {
+        get => _settings.HideFromCapture;
+        set
+        {
+            if (_settings.HideFromCapture != value)
+            {
+                Persist(_settings with { HideFromCapture = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>Whether macOS draws the rail and the sidebar over its vibrancy; only macOS has it to reduce.</summary>
     public static bool OffersReduceTransparency => OperatingSystem.IsMacOS();
 

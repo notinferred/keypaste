@@ -506,6 +506,24 @@
                 </Border>
               </StackPanel>
 
+              <!-- Offered only where the system can leave a window out of its own captures. -->
+              <StackPanel Classes="section" IsVisible="{Binding OffersHideFromCapture}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Screen}" />
+                <Border Classes="boxed-table">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideKeypasteFromScreenCapture}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.RecordingsAndSharedScreens}" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="HideFromCapture"
+                                      AutomationProperties.Name="{x:Static res:Strings.HideKeypasteFromScreenCapture}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.RecordingsAndSharedScreens}"
+                                      IsChecked="{Binding HideFromCapture}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </Border>
+              </StackPanel>
+
               <!-- How long the log of what was asked and given is kept on this computer. -->
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Activity}" />

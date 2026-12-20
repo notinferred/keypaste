@@ -1369,6 +1369,9 @@
   <data name="DatabaseName" xml:space="preserve"><value>Database name</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate</value></data>
   <data name="LockingAndPrivacy" xml:space="preserve"><value>Locking and privacy</value></data>
+  <data name="Screen" xml:space="preserve"><value>Screen</value></data>
+  <data name="HideKeypasteFromScreenCapture" xml:space="preserve"><value>Hide keypaste from screen capture</value></data>
+  <data name="RecordingsAndSharedScreens" xml:space="preserve"><value>Recordings and shared screens</value></data>
   <data name="About" xml:space="preserve"><value>About</value></data>
   <data name="Findings" xml:space="preserve"><value>Findings</value></data>
   <data name="SharedLinks" xml:space="preserve"><value>Shared links</value></data>
