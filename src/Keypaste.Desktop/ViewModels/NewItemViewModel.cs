@@ -11,6 +11,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -554,6 +555,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private IReadOnlyList<(string Name, string Value)> _presetFields = [];
     private IReadOnlyList<string> _presetTags = [];
     private bool _titleRefused;
+    private string? _titleRefusal;
     private bool _keyNameRefused;
     private SaveInChoice _saveIn;
     // A new item's password starts empty, waiting for one typed or Generate (DESIGN, New item: fields empty with placeholders).
@@ -653,7 +655,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             if (value is not null && SetProperty(ref _saveIn, value))
             {
                 ReadVault();
-                Error = null;
+                _titleRefusal = null;
+                OnPropertyChanged(nameof(TitleProblem));
+                OnPropertyChanged(nameof(HasTitleProblem));
             }
         }
     }
@@ -1294,7 +1298,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     {
         SetProperty(ref _generatePassword, true, nameof(GeneratePassword));
         Password.TakeFrom(value);
-        Error = null;
     }
 
     private void CloseGenerator()
@@ -1452,9 +1455,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             ? (_titleRefused ? "An item needs a title. Type one." : null)
             : EntryNameSanitizer.Sanitize(Title.Trim()) is { WasAltered: true } sanitized
                 ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
-                : null;
+                : _titleRefusal;
 
-    partial void OnTitleChanged(string value) => _titleRefused = false;
+    partial void OnTitleChanged(string value)
+    {
+        _titleRefused = false;
+        _titleRefusal = null;
+    }
 
     internal bool HasTitleProblem => TitleProblem is not null;
 
@@ -1604,22 +1611,18 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal RelayCommand AddTagCommand { get; }
 
-    /// <summary>Why the last Save wrote nothing, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError))]
-    internal partial string? Error { get; set; }
-
-    internal bool HasError => Error is not null;
+    /// <summary>Where why a Save wrote nothing is said, when it isn't a field's own problem: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     /// <summary>Whether the item is being written, while the form takes no more typing.</summary>
     [ObservableProperty]
     internal partial bool IsSaving { get; private set; }
 
-    /// <summary>Creates the item in the vault <see cref="SaveIn"/> names, with one core call and one save.</summary>
-    /// <returns>The item's name, or null when it was refused and <see cref="Error"/> says why; nothing is written then.</returns>
     /// <summary>Why the field types the item was made with could not be recorded on this computer, or null once they were.</summary>
     internal string? TypesUnrecorded { get; private set; }
 
+    /// <summary>Creates the item in the vault <see cref="SaveIn"/> names, with one core call and one save.</summary>
+    /// <returns>The item's name, or null when it was refused and its field or the floating notice says why; nothing is written then.</returns>
     internal async Task<EntryName?> CreateAsync()
     {
         var title = Title.Trim();
@@ -1634,6 +1637,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (HasTitleProblem)
         {
+            return null;
+        }
+
+        // A title or place core refuses is the title's own problem, said under it.
+        if (!Vault.IsCreatable(new EntryName(SaveInGroup, title), out var refused))
+        {
+            _titleRefusal = refused;
+            OnPropertyChanged(nameof(TitleProblem));
+            OnPropertyChanged(nameof(HasTitleProblem));
             return null;
         }
 
@@ -1769,11 +1781,21 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (write.Problem("add this again") is { } problem)
         {
-            Error = problem;
+            // A title another item in the place already has is the title's own problem, said under it; any other failure is a report.
+            if (write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
+            {
+                _titleRefusal = problem;
+                OnPropertyChanged(nameof(TitleProblem));
+                OnPropertyChanged(nameof(HasTitleProblem));
+            }
+            else
+            {
+                Toast?.Invoke(problem, ToastTone.Warning);
+            }
+
             return null;
         }
 
-        Error = null;
         var created = new EntryName(groupPath, title);
         List<(string Field, FieldType Type)> typed = [.. fields.Where(field => field.Type is not null && !field.TypeGuessed).Select(field => (field.Name, field.Type!.Value))];
 
@@ -1824,12 +1846,28 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         return !refused;
     }
 
+    /// <summary>Whether an item in the vault already answers to <paramref name="name"/>, which core refuses to create a second of.</summary>
+    private static bool IsTaken(AppVaultSession session, EntryName name)
+    {
+        using var read = session.Read();
+
+        try
+        {
+            return read.Vault?.Find(name) is not null;
+        }
+        catch (VaultException)
+        {
+            // More than one item answers to it, so it is taken too.
+            return true;
+        }
+    }
+
     private bool TryNewPassword(out string password)
     {
         if (_generatePassword && Generator.Recipe is null)
         {
             password = string.Empty;
-            Error = Generator.Error;
+            Toast?.Invoke(Generator.Error ?? string.Empty, ToastTone.Warning);
             return false;
         }
 
@@ -1871,6 +1909,5 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         Tags = [.. Tags, new EntryTagChip(DraftTag.Trim(), RemoveTag)];
         DraftTag = string.Empty;
-        Error = null;
     }
 }

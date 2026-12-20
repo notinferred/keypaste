@@ -3,6 +3,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -46,7 +47,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _paste = paste;
 
         ConfirmCommand = new AsyncRelayCommand(ChangeAsync, () => IsConfirming && !Busy);
-        CancelCommand = new RelayCommand(() => Forget(string.Empty), () => IsConfirming && !Busy);
+        CancelCommand = new RelayCommand(Forget, () => IsConfirming && !Busy);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => IsEditing && _picker is not null);
         CreateKeyfileCommand = new AsyncRelayCommand(CreateKeyfileAsync, () => IsEditing && _picker is not null);
     }
@@ -252,7 +253,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
             return;
         }
 
-        Forget(string.Empty);
+        Forget();
         FormMethod = method;
         IsFormOpen = true;
 
@@ -275,7 +276,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     {
         if (IsEditing)
         {
-            Forget(string.Empty);
+            Forget();
             IsFormOpen = false;
             FormMethod = null;
         }
@@ -440,9 +441,13 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     internal bool HasKeyfileWarning => KeyfileWarning.Length > 0;
 
+    /// <summary>Why the key file or paste just chosen in the open form can't be used, said under the form; empty otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     internal partial string Message { get; private set; } = string.Empty;
+
+    /// <summary>Where what a change came to, or a key file written, is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     internal bool HasMessage => Message.Length > 0;
 
@@ -560,6 +565,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         Busy = true;
 
         string message;
+        var changed = false;
         try
         {
             // The session owns the key it attaches, and disposes it on every outcome but a change.
@@ -594,6 +600,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
             if (result.Outcome == AccessChangeOutcome.Changed)
             {
+                changed = true;
                 RememberKeyfile();
             }
         }
@@ -614,9 +621,15 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
             Busy = false;
         }
 
-        Forget(message);
+        Forget();
         IsFormOpen = false;
         FormMethod = null;
+
+        // The form has closed, so what the change came to is a report: the floating notice says it.
+        if (message.Length > 0)
+        {
+            Toast?.Invoke(message, changed ? ToastTone.Success : ToastTone.Warning);
+        }
     }
 
     public void Dispose()
@@ -745,7 +758,8 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _createdKeyfile = true;
         NewKeyfilePath = full;
         Keyfile = KeyfileChoice.Attach;
-        Message = $"keypaste saved {Path.GetFileName(full)}. The vault needs it only once you change access.";
+        Message = string.Empty;
+        Toast?.Invoke($"keypaste saved {Path.GetFileName(full)}. The vault needs it only once you change access.", ToastTone.Success);
     }
 
     private void Choose(bool selected, KeyfileChoice choice)
@@ -805,7 +819,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     }
 
     /// <summary>Zeroes all three passwords and returns to the form, on every way out of a change.</summary>
-    private void Forget(string message)
+    private void Forget()
     {
         if (_disposed)
         {
@@ -830,7 +844,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         NewSlot = 2;
         _createdKeyfile = false;
         NewKeyfilePath = null;
-        Message = message;
+        Message = string.Empty;
         OnPropertyChanged(nameof(Now));
         OnPropertyChanged(nameof(Factors));
         OnPropertyChanged(nameof(FactorNames));

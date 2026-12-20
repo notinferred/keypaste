@@ -123,7 +123,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
             form.GenerateCommand.Execute(null);
             context.Entries.ConfirmAddCommand.Press();
 
-            Assert.NotNull(form.Error);
+            Assert.Equal(form.Generator.Error, Assert.Single(context.Notices));
             Assert.True(context.Entries.IsAdding);
         }
 

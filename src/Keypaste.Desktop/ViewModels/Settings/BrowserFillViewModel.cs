@@ -3,6 +3,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -76,12 +77,15 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
 
     internal bool HasNoRows => Rows.Count == 0;
 
-    /// <summary>What the last act here did, or empty.</summary>
+    /// <summary>How to update a paired browser's extension by hand, once Update is pressed, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     internal partial string Message { get; private set; } = string.Empty;
 
     internal bool HasMessage => Message.Length > 0;
+
+    /// <summary>Where what a removal came to is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     public void Dispose() => _authority.PairingsChanged -= OnPairingsChanged;
 
@@ -115,9 +119,11 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
         }
 
         var removed = _authority.RemoveFrameTrust(row.Trust);
-        Message = removed.Removed
-            ? $"keypaste no longer allows sign-in from {row.Name}. It asks again before listing logins there."
-            : $"Sign-in from {row.Name} is still allowed: {removed.Reason?.TrimEnd('.')}. Try again.";
+        Toast?.Invoke(
+            removed.Removed
+                ? $"keypaste no longer allows sign-in from {row.Name}. It asks again before listing logins there."
+                : $"Sign-in from {row.Name} is still allowed: {removed.Reason?.TrimEnd('.')}. Try again.",
+            removed.Removed ? ToastTone.Success : ToastTone.Warning);
         Frames = ReadFrames();
     }
 
@@ -131,9 +137,11 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
         }
 
         var removed = _authority.RemovePairing(row.Name);
-        Message = removed.Removed
-            ? $"Removed the pairing {row.Name}. That browser has to pair again before it can ask for anything."
-            : $"The pairing {row.Name} was not removed: {removed.Reason?.TrimEnd('.')}. Try again.";
+        Toast?.Invoke(
+            removed.Removed
+                ? $"Removed the pairing {row.Name}. That browser has to pair again before it can ask for anything."
+                : $"The pairing {row.Name} was not removed: {removed.Reason?.TrimEnd('.')}. Try again.",
+            removed.Removed ? ToastTone.Success : ToastTone.Warning);
         Rows = Read();
         Frames = ReadFrames();
     }

@@ -10,7 +10,7 @@
       ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
       Grid.health              the password's health line under the rows: its icon, words and the one way to change it
       StackPanel.details       Details: its label (TextBlock.table-label) above the boxed table of where the item is, agents, projects and times
-      Border.note              a one-line note in the pane, one ink step up; note.problem on the danger tint
+      Border.note              a one-line note in the pane, one ink step up
       Border.form              a form inside the pane on the panel, form.danger for the destructive confirmation
   -->
 
@@ -304,9 +304,6 @@
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
     <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
-  </Style>
-  <Style Selector="Border.note.problem">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
   </Style>
   <Style Selector="Border.form">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />

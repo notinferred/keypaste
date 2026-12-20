@@ -6,6 +6,7 @@ using Keypaste.Core.Terms;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -88,16 +89,15 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
 
             var saved = crashes.SetSending(value);
             CrashSwitchMoved();
-            Message = saved ? string.Empty : "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
+            if (!saved)
+            {
+                Toast?.Invoke("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", ToastTone.Warning);
+            }
         }
     }
 
-    /// <summary>What the last change or copy did, or nothing.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
-
-    internal bool HasMessage => Message.Length > 0;
+    /// <summary>Where a setting that could not be kept is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     /// <summary>The crash reports waiting to be sent, oldest first.</summary>
     internal ObservableCollection<CrashReportRow> Reports { get; } = [];
@@ -124,7 +124,10 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
     {
         var saved = crashes.Agree(send: true);
         CrashSwitchMoved();
-        Message = saved ? string.Empty : "Crash reports are on until you quit, because keypaste could not keep this in its settings file, app.toml.";
+        if (!saved)
+        {
+            Toast?.Invoke("Crash reports are on until you quit, because keypaste could not keep this in its settings file, app.toml.", ToastTone.Warning);
+        }
     }
 
     private void CrashSwitchMoved()

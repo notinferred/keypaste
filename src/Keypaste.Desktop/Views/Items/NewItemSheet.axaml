@@ -107,7 +107,7 @@
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleGrow}" MaxWidth="{DynamicResource KpNewItemTitleWidth}" />
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
               </Grid.ColumnDefinitions>
-              <ctl:FieldCell Classes="in-place new-title">
+              <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasTitleProblem}">
                 <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
               </ctl:FieldCell>
             </Grid>
@@ -128,14 +128,6 @@
         <StackPanel Classes="item-column">
           <StackPanel Classes="item-body">
             <StackPanel Classes="fields-block">
-              <!-- A refusal, such as a title another item has, says what to do next above the rows. -->
-              <Border Classes="note problem" IsVisible="{Binding HasError}">
-                <Grid Classes="note-line" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="danger small" Icon="alert-triangle" />
-                  <TextBlock ctl:MachineRuns.InText="True" x:Name="NewItemError" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" />
-                </Grid>
-              </Border>
-
               <!-- The template's fields, each its row with its placeholder; the row holding the keyboard draws the edit line. -->
               <Border Classes="fields">
                 <ctl:GroupedRows>

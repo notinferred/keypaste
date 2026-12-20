@@ -1211,6 +1211,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Error = null;
         NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
         {
+            Toast = Toast,
             Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,
         };
     }

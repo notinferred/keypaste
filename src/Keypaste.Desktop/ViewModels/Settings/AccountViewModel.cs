@@ -4,6 +4,7 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -31,7 +32,7 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
         SignIn.SignedIn += (_, account) =>
         {
             Show(account);
-            Message = UseText.SignedInAs(Shown(account.Email));
+            Toast?.Invoke(UseText.SignedInAs(Shown(account.Email)), ToastTone.Success);
         };
 
         SignOutCommand = new AsyncRelayCommand(() => SignOutAsync(everywhere: false), () => IsSignedIn && !IsBusy);
@@ -82,12 +83,8 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(SignOutCommand), nameof(AskSignOutEverywhereCommand), nameof(SignOutEverywhereCommand), nameof(AskDeleteCommand), nameof(DeleteCommand))]
     internal partial bool IsBusy { get; private set; }
 
-    /// <summary>What the last action did, or why it did not.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string? Message { get; private set; }
-
-    internal bool HasMessage => Message is not null;
+    /// <summary>Where what an action did, or why it did not, is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     /// <summary>Signs this computer out.</summary>
     internal AsyncRelayCommand SignOutCommand { get; }
@@ -151,7 +148,7 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     private void Finish(AccountChange change, string done)
     {
         Show(_signIn.Current);
-        Message = change.Ok ? done : SharingViewModel.Sentence(change.Message);
+        Toast?.Invoke(change.Ok ? done : SharingViewModel.Sentence(change.Message), change.Ok ? ToastTone.Success : ToastTone.Warning);
     }
 
     private static string Shown(string email) => EntryNameSanitizer.SanitizeProse(email).Text;

@@ -11,16 +11,6 @@
 
   <Panel>
     <DockPanel>
-
-      <!-- What the last action did, kept in view wherever the page is scrolled to. -->
-      <Border DockPanel.Dock="Bottom" Classes="message-bar" IsVisible="{Binding HasMessage}">
-        <StackPanel Classes="form-buttons">
-          <ctl:KpIcon Classes="muted small" Icon="info" />
-          <TextBlock ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" Classes="message-text" />
-        </StackPanel>
-      </Border>
-
-
       <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
                       PlainTile="True"
                         Sections="{x:Static vm:SettingsSectionChoice.All}"
@@ -694,7 +684,6 @@
                         </ItemsControl>
                       </Border>
                       <TextBlock Name="BrowserHostsShared" Classes="table-note" TextWrapping="Wrap" Text="{Binding SharedText}" IsVisible="{Binding HasSharedText}" />
-                      <TextBlock ctl:MachineRuns.InText="True" Name="BrowserHostsMessage" Classes="table-note" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
                     </StackPanel>
                   </Expander>
                 </StackPanel>
@@ -764,7 +753,6 @@
                   </StackPanel>
                 </Border>
 
-                <TextBlock ctl:MachineRuns.InText="True" Name="AccountMessage" Classes="table-note" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
               </StackPanel>
             </StackPanel>
 

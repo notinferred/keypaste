@@ -25,6 +25,7 @@ public sealed class CrashReportScreensTests : IDisposable
     private readonly AppVaultSession _session;
     private readonly DesktopPreferences _preferences;
     private readonly CrashReporting _crashes;
+    private readonly SaidNotices _said = new();
 
     public CrashReportScreensTests()
     {
@@ -59,7 +60,7 @@ public sealed class CrashReportScreensTests : IDisposable
         Assert.Empty(_crashes.Waiting());
         Assert.False(Directory.Exists(_crashes.Folder));
         Assert.False(AppSettings.Load(SettingsFile).SendCrashReports);
-        Assert.False(settings.HasMessage);
+        Assert.Empty(_said.All);
 
         settings.SendCrashReports = true;
 
@@ -88,7 +89,7 @@ public sealed class CrashReportScreensTests : IDisposable
         File.WriteAllText(SettingsFile, "[[settings]]\nsend_crash_reports = 0\nterms = \"2020-01-01\"\n");
         var preferences = new DesktopPreferences(_fixture.Home);
         using var crashes = new CrashReporting(_fixture.Home, preferences, endpoint: null, _clock);
-        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes);
+        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes) { Toast = _said.Tell };
         TermsAgreementViewModel? asked = null;
         settings.AskTerms = terms => asked = terms;
 
@@ -103,7 +104,7 @@ public sealed class CrashReportScreensTests : IDisposable
 
         Assert.True(settings.SendCrashReports);
         Assert.Equal((true, TermsOfUse.Carried.Version), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
-        Assert.False(settings.HasMessage);
+        Assert.Empty(_said.All);
     }
 
     [Fact]
@@ -113,14 +114,14 @@ public sealed class CrashReportScreensTests : IDisposable
         File.WriteAllText(SettingsFile, handEdit);
         var preferences = new DesktopPreferences(_fixture.Home);
         using var crashes = new CrashReporting(_fixture.Home, preferences, endpoint: null, _clock);
-        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes);
+        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes) { Toast = _said.Tell };
         settings.AskTerms = terms => terms.AgreeCommand.Press();
 
         settings.SendCrashReports = true;
 
         Assert.True(crashes.IsOn);
         Assert.Equal(handEdit, File.ReadAllText(SettingsFile));
-        Assert.Contains("until you quit", settings.Message, StringComparison.Ordinal);
+        Assert.Contains("until you quit", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -239,7 +240,7 @@ public sealed class CrashReportScreensTests : IDisposable
         Assert.True(Assert.IsType<DiagnosticsViewModel>(shell.Content).HasCrashReports);
     }
 
-    private DiagnosticsViewModel Diagnostics() => new(_session, _fixture.Home, _crashes);
+    private DiagnosticsViewModel Diagnostics() => new(_session, _fixture.Home, _crashes) { Toast = _said.Tell };
 
     private static InvalidOperationException Thrown()
     {

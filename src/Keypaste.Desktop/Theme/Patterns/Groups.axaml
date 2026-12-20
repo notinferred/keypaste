@@ -397,19 +397,6 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <!-- What the last action did, on the panel under a hairline at the section's foot, its words 32 in and 12 down. -->
-  <Style Selector="Border.message-bar">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
-    <Setter Property="Padding" Value="{DynamicResource KpMessageBarPad}" />
-  </Style>
-  <Style Selector=":is(TextBlock).message-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <!-- A flyout's words, wrapped at 320. -->
   <Style Selector=":is(TextBlock).flyout-text">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />

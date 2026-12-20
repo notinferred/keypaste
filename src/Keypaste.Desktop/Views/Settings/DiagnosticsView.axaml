@@ -95,8 +95,6 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
-            <TextBlock ctl:MachineRuns.InText="True" Classes="table-note"
-                       ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
           </StackPanel>
         </StackPanel>
       </views:PlaceFrame.Page>

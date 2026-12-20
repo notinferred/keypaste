@@ -701,7 +701,7 @@ public sealed class SameNameItemsTests : IDisposable
 
         Row(other).MoveCommand.Press();
 
-        Assert.Contains($"Mail ({other})", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.Contains($"Mail ({other})", shell.Said(), StringComparison.Ordinal);
         Assert.Empty(session.Unlocked!.Fields(Named(session.Unlocked, username))!);
         Assert.Single(session.Unlocked.Fields(Named(session.Unlocked, other))!);
     }

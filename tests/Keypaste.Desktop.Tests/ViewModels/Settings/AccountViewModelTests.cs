@@ -12,12 +12,13 @@ public sealed class AccountViewModelTests : IDisposable
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-account-settings-").FullName;
     private readonly ManualClock _clock = new(AppClock.Start) { Zone = TimeZoneInfo.Utc };
     private readonly FakeShareServer _server = new();
+    private readonly SaidNotices _said = new();
 
     public AccountViewModelTests() => _server.Now = _clock.GetUtcNow();
 
     private AccountStore Store => new(_home);
 
-    private AccountViewModel Screen() => new(new AccountSignIn(new AccountClient(_server), Store, _clock), _clock);
+    private AccountViewModel Screen() => new(new AccountSignIn(new AccountClient(_server), Store, _clock), _clock) { Toast = _said.Tell };
 
     public void Dispose()
     {
@@ -50,7 +51,7 @@ public sealed class AccountViewModelTests : IDisposable
 
         Assert.False(screen.IsSignedIn);
         Assert.True(screen.SignIn.IsAsking);
-        Assert.Equal("Signed out.", screen.Message);
+        Assert.Equal("Signed out.", _said.Last);
         Assert.Empty(_server.Tokens);
         Assert.Null(Store.Read());
     }
@@ -73,7 +74,7 @@ public sealed class AccountViewModelTests : IDisposable
         screen.AskSignOutEverywhereCommand.Execute(null);
         await screen.SignOutEverywhereCommand.ExecuteAsync(null);
 
-        Assert.Equal("Signed out of every computer.", screen.Message);
+        Assert.Equal("Signed out of every computer.", _said.Last);
         Assert.Empty(_server.Tokens);
         Assert.False(screen.IsSignedIn);
     }
@@ -88,7 +89,7 @@ public sealed class AccountViewModelTests : IDisposable
         await screen.SignOutCommand.ExecuteAsync(null);
 
         Assert.True(screen.IsSignedIn);
-        Assert.Equal("api.keypaste.com could not be reached, so this computer is still signed in.", screen.Message);
+        Assert.Equal("api.keypaste.com could not be reached, so this computer is still signed in.", _said.Last);
     }
 
     [Fact]
@@ -105,7 +106,7 @@ public sealed class AccountViewModelTests : IDisposable
 
         await screen.DeleteCommand.ExecuteAsync(null);
 
-        Assert.Equal("Your keypaste account was deleted.", screen.Message);
+        Assert.Equal("Your keypaste account was deleted.", _said.Last);
         Assert.Empty(_server.Accounts);
         Assert.False(screen.IsSignedIn);
         Assert.False(screen.IsConfirmingDelete);
@@ -126,7 +127,7 @@ public sealed class AccountViewModelTests : IDisposable
         Assert.True(screen.IsSignedIn);
         Assert.Equal("new@acme.dev", screen.Email);
         Assert.NotEmpty(screen.SignedInOn);
-        Assert.Equal("Signed in as new@acme.dev.", screen.Message);
+        Assert.Equal("Signed in as new@acme.dev.", _said.Last);
     }
 
     /// <summary>Leaving Settings while the email is still being asked for starts no wait, so nothing signs in unseen.</summary>

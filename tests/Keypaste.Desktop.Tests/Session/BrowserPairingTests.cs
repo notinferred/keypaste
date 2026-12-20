@@ -123,7 +123,8 @@ public sealed partial class BrowserPairingTests
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check(app, "work laptop"), Token))?.Outcome);
 
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        var notices = new SaidNotices();
+        using var browserFill = new BrowserFillViewModel(app.Authority) { Toast = notices.Tell };
         var pairing = Assert.Single(browserFill.Rows);
         browserFill.AskRemoveCommand.Press(pairing);
         Assert.True(pairing.IsConfirmingRemove);
@@ -134,7 +135,7 @@ public sealed partial class BrowserPairingTests
         browserFill.RemoveCommand.Press(pairing);
 
         Assert.Empty(browserFill.Rows);
-        Assert.StartsWith("Removed the pairing work laptop.", browserFill.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Removed the pairing work laptop.", notices.Last, StringComparison.Ordinal);
         Assert.Equal(BrowserOutcome.NotPaired, (await link.CheckAsync(Check(app, "work laptop"), Token))?.Outcome);
     });
 
@@ -269,7 +270,8 @@ public sealed partial class BrowserPairingTests
         await PairAsync(app, "laptop");
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check(app, "laptop"), Token))?.Outcome);
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        var notices = new SaidNotices();
+        using var browserFill = new BrowserFillViewModel(app.Authority) { Toast = notices.Tell };
         Assert.False(browserFill.HasFrames);
 
         var listing = link.ListAsync(List(app, "https://login.sso.example/frame") with { TopUrl = "https://www.shop.example/" }, Token).AsTask();
@@ -296,7 +298,7 @@ public sealed partial class BrowserPairingTests
         browserFill.RemoveFrameCommand.Press(row);
 
         Assert.Empty(browserFill.Frames);
-        Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", browserFill.Message, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", notices.Last, StringComparison.Ordinal);
         Assert.Empty(app.Authority.FrameTrusts());
     });
 

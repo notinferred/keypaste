@@ -135,7 +135,8 @@ public sealed class EntriesViewModelTests : IDisposable
         var form = NewItemForm.Open(context.Entries, "github");
         context.Entries.ConfirmAddCommand.Press();
 
-        Assert.NotNull(form.Error);
+        Assert.Contains("is already in that group", form.TitleProblem, StringComparison.Ordinal);
+        Assert.Empty(context.Notices);
         Assert.Equal(4, context.Entries.TotalCount);
     }
 

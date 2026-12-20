@@ -14,12 +14,6 @@
     <StackPanel Classes="sections findings-page">
       <ctl:EmptyState Name="RecommendationsEmpty" IsVisible="{Binding !HasChosen}" Text="{x:Static res:Strings.NoKeysFoundInNotesNoWeakX50d3ee}" />
 
-      <TextBlock Name="RecommendationsMessage"
-                 Classes="caption"
-                 TextWrapping="Wrap"
-                 IsVisible="{Binding HasMessage}"
-                 ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
-
       <ContentControl Name="FindingPage" Content="{Binding ChosenPage}">
         <ContentControl.DataTemplates>
 

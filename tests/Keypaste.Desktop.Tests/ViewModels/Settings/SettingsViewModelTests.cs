@@ -16,6 +16,8 @@ namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 [Trait("Level", "Integration")]
 public sealed class SettingsViewModelTests
 {
+    private readonly SaidNotices _said = new();
+
     [Fact]
     public void Choosing_a_timeout_re_arms_the_session_immediately()
     {
@@ -78,7 +80,7 @@ public sealed class SettingsViewModelTests
 
         model.LockWhenMinimized = true;
 
-        Assert.Equal("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", model.Message);
+        Assert.Equal("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", _said.Last);
     }
 
     [Fact]
@@ -189,7 +191,7 @@ public sealed class SettingsViewModelTests
 
         Assert.False(model.IsConfirmingForgetAll);
         Assert.Empty(RecentVaults.Load(KeypasteHome.RecentPath(fixture.Home)));
-        Assert.True(model.HasMessage);
+        Assert.Equal("The recent vaults list is empty.", _said.Last);
         Assert.Equal(("None", false), (model.RecentVaultsCount, model.HasRecentVaults));
     }
 
@@ -212,8 +214,8 @@ public sealed class SettingsViewModelTests
         Assert.Equal(OperatingSystem.IsMacOS(), SettingsViewModel.OffersReduceTransparency);
     }
 
-    private static SettingsViewModel Screen(AppVaultSession session, TempVault fixture) =>
-        new(session, fixture.Home, new DesktopPreferences(fixture.Home));
+    private SettingsViewModel Screen(AppVaultSession session, TempVault fixture) =>
+        new(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Toast = _said.Tell };
 
     private static void Written(TempVault fixture, int seconds) =>
         AppSettings.Save(

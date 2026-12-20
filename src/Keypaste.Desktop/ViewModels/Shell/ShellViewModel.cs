@@ -168,7 +168,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 authority, KeypasteHome.AuditPath(home), identity.Key, _clock, post);
         }
 
-        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session));
+        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session)) { Toast = ShowToast };
         Recommendations.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RecommendationsViewModel.NeedsReview) or nameof(RecommendationsViewModel.IsEmpty))
@@ -1015,7 +1015,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
-            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard),
+            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
             DestinationKind.Recommendations => SecurityInView,
             _ => null,
         };
@@ -1074,6 +1074,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return new SettingsViewModel(vault.Session, Home, Preferences, _picker, Clipboard.TryPasteIntoAsync)
         {
+            Toast = ShowToast,
             Section = section,
             OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),
             AskRemoval = AskRemoval,
@@ -1082,9 +1083,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             CliProgram = CliProgram,
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
-            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
-            BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
-            Account = new AccountViewModel(AccountSignIn(), _clock, Terms),
+            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
+            BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
+            Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
             Updates = Updates,
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
@@ -1177,7 +1178,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!_scans.TryGetValue(session, out var scan))
         {
-            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web, name => ChangePassword(name, session));
+            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web, name => ChangePassword(name, session)) { Toast = ShowToast };
             scan.PropertyChanged += OnScanChanged;
             _scans[session] = scan;
         }

@@ -27,6 +27,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     private const string _other = "/opt/other/host";
 
     private readonly TempBrowserHosts _browsers = new();
+    private readonly SaidNotices _said = new();
 
     public void Dispose() => _browsers.Dispose();
 
@@ -47,7 +48,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
             (OperatingSystem.IsLinux() ? string.Empty : "Chrome and Brave read one setting, so they turn on and off together. ")
                 + "Firefox and LibreWolf read one setting, so they turn on and off together.",
             screen.SharedText);
-        Assert.False(screen.HasMessage);
+        Assert.Empty(_said.All);
     }
 
     [Fact]
@@ -62,14 +63,14 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         Assert.Contains(_browsers.Program.Replace(@"\", @"\\", StringComparison.Ordinal), File.ReadAllText(manifest), StringComparison.Ordinal);
         Assert.Equal((true, _browsers.Program), (Row(screen, HostBrowser.Firefox).SwitchedOn, Row(screen, HostBrowser.Firefox).Program));
         Assert.Equal("Turn off for Firefox", Row(screen, HostBrowser.Firefox).ActionName);
-        Assert.Equal($"Firefox now starts keypaste at {_browsers.Program}. LibreWolf reads the same setting, so it is on too.", screen.Message);
+        Assert.Equal($"Firefox now starts keypaste at {_browsers.Program}. LibreWolf reads the same setting, so it is on too.", _said.Last);
         Assert.True(Row(screen, HostBrowser.LibreWolf).IsOn);
 
         screen.ChangeCommand.Press(Row(screen, HostBrowser.Firefox));
 
         Assert.False(File.Exists(manifest));
         Assert.False(Row(screen, HostBrowser.Firefox).SwitchedOn);
-        Assert.Equal("Firefox no longer starts keypaste. LibreWolf reads the same setting, so it is off too.", screen.Message);
+        Assert.Equal("Firefox no longer starts keypaste. LibreWolf reads the same setting, so it is off too.", _said.Last);
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         var screen = Screen();
         screen.ChangeCommand.Press(Row(screen, HostBrowser.Brave));
 
-        Assert.Equal($"Brave now starts keypaste at {_browsers.Program}. Chrome reads the same setting, so it is on too.", screen.Message);
+        Assert.Equal($"Brave now starts keypaste at {_browsers.Program}. Chrome reads the same setting, so it is on too.", _said.Last);
         Assert.True(Row(screen, HostBrowser.Chrome).IsOn);
     }
 
@@ -108,7 +109,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         screen.ReplaceCommand.Press(edge);
 
         Assert.Equal(HostState.Keypaste, _browsers.Hosts().Read(HostBrowser.Edge).State);
-        Assert.Equal($"Edge now starts keypaste at {_browsers.Program}, in place of {_other}.", screen.Message);
+        Assert.Equal($"Edge now starts keypaste at {_browsers.Program}, in place of {_other}.", _said.Last);
         Assert.Equal((true, _browsers.Program), (Row(screen, HostBrowser.Edge).IsOn, Row(screen, HostBrowser.Edge).Program));
     }
 
@@ -158,7 +159,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
 
         screen.ChangeCommand.Press(Row(screen, HostBrowser.LibreWolf));
 
-        Assert.Equal($"LibreWolf now starts keypaste at {_browsers.Program}. Firefox reads the same setting, so it is on too.", screen.Message);
+        Assert.Equal($"LibreWolf now starts keypaste at {_browsers.Program}. Firefox reads the same setting, so it is on too.", _said.Last);
         Assert.True(Row(screen, HostBrowser.LibreWolf).IsOn);
         Assert.False(Row(screen, HostBrowser.LibreWolf).NeedsAttention);
     }
@@ -166,11 +167,11 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     [Fact]
     public void A_change_that_fails_says_why_and_leaves_the_row_as_it_was()
     {
-        var screen = new BrowserHostsViewModel(_browsers.Hosts(new HostProgram(_browsers.Program, () => "/home/person/.local/bin/keypaste could not be made")), string.Empty);
+        var screen = new BrowserHostsViewModel(_browsers.Hosts(new HostProgram(_browsers.Program, () => "/home/person/.local/bin/keypaste could not be made")), string.Empty) { Toast = _said.Tell };
 
         screen.ChangeCommand.Press(Row(screen, HostBrowser.Chromium));
 
-        Assert.Equal("Chromium was not turned on: /home/person/.local/bin/keypaste could not be made. Try again.", screen.Message);
+        Assert.Equal("Chromium was not turned on: /home/person/.local/bin/keypaste could not be made. Try again.", _said.Last);
         Assert.False(Row(screen, HostBrowser.Chromium).IsOn);
         Assert.False(File.Exists(_browsers.Places.ManifestFile(HostBrowser.Chromium)));
     }
@@ -269,7 +270,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     public async Task A_switch_pressed_while_another_keypaste_changes_the_browsers_says_try_again_at_once()
     {
         // A clock that never moves: a switch that waited on the other keypaste would still be waiting when the test gives up on it.
-        var screen = new BrowserHostsViewModel(_browsers.Hosts(clock: new ManualClock()), string.Empty);
+        var screen = new BrowserHostsViewModel(_browsers.Hosts(clock: new ManualClock()), string.Empty) { Toast = _said.Tell };
         Directory.CreateDirectory(Path.GetDirectoryName(_browsers.Choices)!);
 
         using (new FileStream(_browsers.Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
@@ -278,7 +279,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
             await pressing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal("Chromium was not turned on: another keypaste is changing the browsers' settings. Try again.", screen.Message);
+        Assert.Equal("Chromium was not turned on: another keypaste is changing the browsers' settings. Try again.", _said.Last);
         Assert.False(File.Exists(_browsers.Places.ManifestFile(HostBrowser.Chromium)));
     }
 
@@ -293,11 +294,11 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         _browsers.PlantOther(HostBrowser.Edge, "/opt/another/host");
         screen.ReplaceCommand.Press(edge);
 
-        Assert.Equal("Edge starts another program, /opt/another/host, which keypaste leaves as it is.", screen.Message);
+        Assert.Equal("Edge starts another program, /opt/another/host, which keypaste leaves as it is.", _said.Last);
         Assert.Equal((HostState.Other, "/opt/another/host"), (_browsers.Hosts().Read(HostBrowser.Edge).State, _browsers.Hosts().Read(HostBrowser.Edge).Program));
     }
 
-    private BrowserHostsViewModel Screen() => new(_browsers.Hosts(), string.Empty);
+    private BrowserHostsViewModel Screen() => new(_browsers.Hosts(), string.Empty) { Toast = _said.Tell };
 
     private static BrowserHostRow Row(BrowserHostsViewModel screen, HostBrowser browser) => screen.Rows.Single(row => row.Browser == browser);
 }

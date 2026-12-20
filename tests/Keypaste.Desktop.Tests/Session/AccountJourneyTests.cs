@@ -126,7 +126,7 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "AccountSignOut"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
-        Assert.Equal("Signed out.", Text(window, "AccountMessage"));
+        Assert.Equal("Signed out.", shell.Said());
         Assert.Empty(_server.Tokens);
         Assert.Null(Store.Read());
 
@@ -167,7 +167,7 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "ConfirmSignOutEverywhere"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
-        Assert.Equal("Signed out of every computer.", Text(window, "AccountMessage"));
+        Assert.Equal("Signed out of every computer.", shell.Said());
         Assert.Empty(_server.Tokens);
         window.Close();
     });
@@ -199,7 +199,7 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "ConfirmDeleteAccount"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
-        Assert.Equal("Your keypaste account was deleted.", Text(window, "AccountMessage"));
+        Assert.Equal("Your keypaste account was deleted.", shell.Said());
         Assert.Empty(_server.Accounts);
         Assert.Empty(_server.Shares);
         Assert.Null(Store.Read());

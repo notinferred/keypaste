@@ -141,7 +141,7 @@ public sealed partial class InteractionRulesTests
 
         Assert.Null(form.CreateAsync().Finish());
         Assert.True(form.HasKeyNameProblem);
-        Assert.False(form.HasError);
+        Assert.Empty(shell.Shell.Toasts.Shown);
 
         form.KeyName = "STRIPE_KEY";
         Assert.False(form.HasKeyNameProblem);
@@ -149,7 +149,7 @@ public sealed partial class InteractionRulesTests
         Assert.Null(form.CreateAsync().Finish());
         RenderedShell.Drain();
         Assert.Equal("Type or paste the key's value.", shell.Named<TextBlock>("NewItemKeyValueProblem").Text);
-        Assert.False(form.HasError);
+        Assert.Empty(shell.Shell.Toasts.Shown);
     });
 
     /// <summary>A notice is a card at the window's foot, as a toast is, never amber; a problem says so with the danger mark (F.130).</summary>

@@ -98,7 +98,7 @@ public sealed class LostTagRecommendationsTests : IDisposable
         var vault = _session.Unlocked!;
         Assert.Equal(["env:billing:prod"], vault.Tags(_billing));
         Assert.Equal(history + 1, vault.ReadHistory(_billing)!.Count);
-        Assert.StartsWith("Put env:billing:prod back on Billing.", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Put env:billing:prod back on Billing.", shell.Said(), StringComparison.Ordinal);
         Assert.Empty(shell.Recommendations.LostTags);
         Assert.Equal(string.Empty, Settings(shell).Count);
     }

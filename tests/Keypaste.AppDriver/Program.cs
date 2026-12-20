@@ -273,6 +273,7 @@ internal sealed class Driver(string home)
     private readonly string? _keyfile = NullIfEmpty(Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_KEYFILE"));
     private readonly string _newPassword = Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_NEW_PASSWORD") ?? string.Empty;
     private readonly Picker _picker = new();
+    private readonly SaidNotice _said = new();
 
     /// <summary>Says whether this process can load ICU and how its text really compares, as <c>scripts/verify-no-icu.sh</c> reads.</summary>
     internal static int ReportGlobalization()
@@ -439,7 +440,7 @@ internal sealed class Driver(string home)
             }
 
             Press(entries.ConfirmAddCommand, "Create");
-            return entries.IsAdding ? Refused(form.Error) : Did($"created {title}");
+            return entries.IsAdding ? Refused(form.TitleProblem ?? _said.Last) : Did($"created {title}");
         });
 
     internal Task<int> RemoveFieldAsync(string vault, string entry, string name) =>
@@ -813,13 +814,13 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _picker);
+        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _picker) { Toast = _said.Tell };
 
         _picker.ExportPath = Path.GetFullPath(destination);
         await PressAsync(settings.ExportCommand, "Export").ConfigureAwait(true);
-        return settings.Message.StartsWith("An encrypted copy is at", StringComparison.Ordinal)
-            ? Did(settings.Message)
-            : Refused(settings.Message);
+        return _said.Last.StartsWith("An encrypted copy is at", StringComparison.Ordinal)
+            ? Did(_said.Last)
+            : Refused(_said.Last);
     }
 
     /// <summary>Lists the project tags Security › Findings found dropped, and how many need review: entry, tag and state, never a value.</summary>
@@ -851,7 +852,7 @@ internal sealed class Driver(string home)
             }
 
             Press(row.ConfirmRestoreCommand, "Add tag");
-            return list.Message.StartsWith("Put ", StringComparison.Ordinal) ? Did(list.Message) : Refused(list.Message);
+            return _said.Last.StartsWith("Put ", StringComparison.Ordinal) ? Did(_said.Last) : Refused(_said.Last);
         });
 
     /// <summary>Presses Dismiss on one finding.</summary>
@@ -861,8 +862,9 @@ internal sealed class Driver(string home)
             var row = list.LostTags.SingleOrDefault(row => row.EntryPath == entry && row.Tag == tag && row.NeedsReview)
                 ?? throw new DriverException($"no dropped {tag} needing review on '{entry}'");
 
+            _said.Clear();
             Press(row.DismissCommand, "Dismiss");
-            return list.Message.Length == 0 ? Did("dismissed") : Refused(list.Message);
+            return _said.Last.Length == 0 ? Did("dismissed") : Refused(_said.Last);
         });
 
     /// <summary>Presses Review again on one dismissed finding.</summary>
@@ -872,8 +874,9 @@ internal sealed class Driver(string home)
             var row = list.LostTags.SingleOrDefault(row => row.EntryPath == entry && row.Tag == tag && row.IsDismissed)
                 ?? throw new DriverException($"no dismissed {tag} on '{entry}'");
 
+            _said.Clear();
             Press(row.ReviewAgainCommand, "Review again");
-            return list.Message.Length == 0 ? Did("restored") : Refused(list.Message);
+            return _said.Last.Length == 0 ? Did("restored") : Refused(_said.Last);
         });
 
     private async Task<int> WithRecommendationsAsync(string vault, Func<RecommendationsViewModel, int> act)
@@ -886,7 +889,7 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var list = new RecommendationsViewModel(session, home);
+        using var list = new RecommendationsViewModel(session, home) { Toast = _said.Tell };
         await list.Checking.ConfigureAwait(true);
         return act(list);
     }
@@ -901,7 +904,7 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var access = new VaultAccessViewModel(session, home, _picker);
+        using var access = new VaultAccessViewModel(session, home, _picker) { Toast = _said.Tell };
 
         foreach (var c in _password)
         {
@@ -961,7 +964,7 @@ internal sealed class Driver(string home)
 
         access.ReviewCommand.Execute(null);
         await PressAsync(access.ConfirmCommand, "Change").ConfigureAwait(true);
-        return access.Message.StartsWith("Changed.", StringComparison.Ordinal) ? Did(access.Message) : Refused(access.Message);
+        return _said.Last.StartsWith("Changed.", StringComparison.Ordinal) ? Did(_said.Last) : Refused(_said.Last);
     }
 
     private async Task<int> WithEntriesAsync(string vault, Func<EntriesViewModel, int> act)
@@ -977,10 +980,10 @@ internal sealed class Driver(string home)
         return OnEntries(session, act);
     }
 
-    private static int OnEntries(AppVaultSession session, Func<EntriesViewModel, int> act)
+    private int OnEntries(AppVaultSession session, Func<EntriesViewModel, int> act)
     {
         using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
-        using var entries = new EntriesViewModel(session, countdown);
+        using var entries = new EntriesViewModel(session, countdown) { Toast = _said.Tell };
         return act(entries);
     }
 
@@ -1215,27 +1218,29 @@ internal sealed class Driver(string home)
     /// <summary>Presses Stop allowing on the allowed frame of that page and frame in Settings › Browser.</summary>
     private static void Distrust(AppAuthority authority, string top, string frame)
     {
-        using var browserFill = new BrowserFillViewModel(authority);
+        var said = new SaidNotice();
+        using var browserFill = new BrowserFillViewModel(authority) { Toast = said.Tell };
         var row = browserFill.Frames.FirstOrDefault(row => string.Equals(row.Trust.Top, top, StringComparison.Ordinal) && string.Equals(row.Trust.Frame, frame, StringComparison.Ordinal))
             ?? throw new DriverException($"Settings lists no trusted frame {frame} on {top}");
 
         browserFill.AskRemoveFrameCommand.Execute(row);
         browserFill.RemoveFrameCommand.Execute(row);
         Console.Out.WriteLine(browserFill.Frames.Contains(row) || browserFill.Frames.Any(left => left.Trust == row.Trust)
-            ? $"not distrusted: {browserFill.Message}"
+            ? $"not distrusted: {said.Last}"
             : $"distrusted {top} {frame}");
     }
 
     /// <summary>Presses Remove on the pairing of that name in Settings › Browser.</summary>
     private static void Unpair(AppAuthority authority, string name)
     {
-        using var browserFill = new BrowserFillViewModel(authority);
+        var said = new SaidNotice();
+        using var browserFill = new BrowserFillViewModel(authority) { Toast = said.Tell };
         var row = browserFill.Rows.FirstOrDefault(row => string.Equals(row.Name, name, StringComparison.Ordinal))
             ?? throw new DriverException($"Settings lists no pairing named {name}");
 
         browserFill.RemoveCommand.Execute(row);
         Console.Out.WriteLine(browserFill.Rows.Any(listed => string.Equals(listed.Name, name, StringComparison.Ordinal))
-            ? $"not unpaired: {browserFill.Message}"
+            ? $"not unpaired: {said.Last}"
             : $"unpaired {name}");
     }
 
@@ -1265,7 +1270,8 @@ internal sealed class Driver(string home)
     /// </summary>
     private static void TurnBrowser(string browser, bool on)
     {
-        var hosts = BrowserFillHosts();
+        var said = new SaidNotice();
+        var hosts = BrowserFillHosts(said);
         var row = hosts.Rows.FirstOrDefault(row => string.Equals(row.Name, browser, StringComparison.OrdinalIgnoreCase))
             ?? throw new DriverException($"Settings lists no browser named {browser}");
         var verb = on ? "browser-on" : "browser-off";
@@ -1279,11 +1285,11 @@ internal sealed class Driver(string home)
         hosts.ChangeCommand.Execute(row);
         Console.Out.WriteLine(row.IsConfirmingReplace
             ? $"{verb} {browser} confirm: {row.ReplacePrompt}"
-            : $"{verb} {browser}: {hosts.Message}");
+            : $"{verb} {browser}: {said.Last}");
     }
 
     // The driver is no app bundle, so it sets the browsers up for the keypaste the test names, under the folders it names.
-    private static BrowserHostsViewModel BrowserFillHosts()
+    private static BrowserHostsViewModel BrowserFillHosts(SaidNotice? said = null)
     {
         static string? Given(string name) => NullIfEmpty(Environment.GetEnvironmentVariable($"KEYPASTE_DRIVER_BROWSER_{name}"));
 
@@ -1292,7 +1298,7 @@ internal sealed class Driver(string home)
         var places = HostPlaces.From(Given, McpClientMachine.CurrentPlatform, registryRoot);
         IHostRegistry? registry = OperatingSystem.IsWindows() ? new RegistryHostKeys() : null;
 
-        return new BrowserHostsViewModel(new BrowserHosts(places, registry, new HostProgram(program)), string.Empty);
+        return new BrowserHostsViewModel(new BrowserHosts(places, registry, new HostProgram(program)), string.Empty) { Toast = said is null ? null : said.Tell };
     }
 
     private static string Word(bool value) => value ? "true" : "false";
@@ -1342,7 +1348,7 @@ internal sealed class Driver(string home)
     // The screen a person keeps open: its ticks and what a look finds are posted to a queue this driver
     // applies before each command, as the window's loop would, and it looks for the tools on this machine.
     private AgentActivityViewModel OpenAgents(AppAuthority authority, Action<Action> post) =>
-        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess());
+        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess(), toast: _said.Tell);
 
     /// <summary>
     /// The Agents screen, kept open across lines as the screen stays open and closed by a lock as the shell
@@ -1458,9 +1464,10 @@ internal sealed class Driver(string home)
                 throw new DriverException($"setting does not understand '{string.Join(' ', change)}'");
             }
 
+            driver._said.Clear();
             settings.ChooseCommand.Execute(settings.RunChoices.FirstOrDefault(choice => string.Equals(choice.Word, word, StringComparison.Ordinal))
                 ?? throw new DriverException($"the settings offer no run {word}"));
-            Console.Out.WriteLine($"setting-done {settings.Message}");
+            Console.Out.WriteLine($"setting-done {driver._said.Last}");
         }
 
         /// <summary>The settings open on a row, opened from its disclosure if they are not.</summary>
@@ -1799,4 +1806,15 @@ internal sealed class Driver(string home)
 
         public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
     }
+}
+
+/// <summary>What the app last said in its floating notice, as a person reads it at the window's foot.</summary>
+internal sealed class SaidNotice
+{
+    internal string Last { get; private set; } = string.Empty;
+
+    internal void Tell(string said, ToastTone tone) => Last = said;
+
+    /// <summary>Forgets what was said, so an act that says nothing reads as having said nothing.</summary>
+    internal void Clear() => Last = string.Empty;
 }

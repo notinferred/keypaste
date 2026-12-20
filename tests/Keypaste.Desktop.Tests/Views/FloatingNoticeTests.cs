@@ -2,7 +2,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -54,6 +59,68 @@ public sealed class FloatingNoticeTests
         var notice = Assert.Single(shell.Shell.Toasts.Shown);
         Assert.Equal(ToastTone.Information, notice.Tone);
         AssertFloats(shell, notice.Message, before);
+    });
+
+    [Fact]
+    public Task What_a_Settings_action_did_is_said_in_the_floating_notice_and_the_page_keeps_its_place() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-notice-settings-");
+        var settings = shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        shell.Frame();
+        var before = Placed(shell, "ContentArea");
+
+        settings.AskForgetAllCommand.Press();
+        settings.ForgetAllCommand.Press();
+        shell.Frame();
+
+        Assert.Equal("The recent vaults list is empty.", Assert.Single(shell.Shell.Toasts.Shown).Message);
+        AssertFloats(shell, "The recent vaults list is empty.", before);
+    });
+
+    [Fact]
+    public Task A_new_items_title_another_item_has_is_said_under_the_title_and_no_notice_shows() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-notice-new-item-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
+        RenderedShell.Drain();
+        var form = entries.NewItem!;
+        form.Title = "github";
+        RenderedShell.Drain();
+
+        entries.ConfirmAddCommand.Press();
+        shell.Frame();
+
+        Assert.True(entries.IsAdding);
+        Assert.Contains("is already in that group", shell.Named<TextBlock>("NewItemTitleProblem").Text, StringComparison.Ordinal);
+        Assert.True(shell.Named<TextBox>("NewItemTitle").FindAncestorOfType<FieldCell>()!.HasError);
+        Assert.Empty(shell.Shell.Toasts.Shown);
+    });
+
+    [Fact]
+    public Task A_new_item_a_password_cannot_be_made_for_says_so_in_the_floating_notice_and_the_form_keeps_its_place() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-notice-new-item-generator-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
+        RenderedShell.Drain();
+        var form = entries.NewItem!;
+        form.Title = "fabrikam";
+        form.Generator.UseWords = true;
+        form.Generator.WordCount = 3;
+        form.GenerateCommand.Execute(null);
+        shell.Frame();
+        var content = Placed(shell, "ContentArea");
+        var rows = Placed(shell, "NewItemRows");
+
+        entries.ConfirmAddCommand.Press();
+        shell.Frame();
+
+        // The rows keep their place under the header: no line in the form says it, and the title's box gains no room under it.
+        Assert.True(entries.IsAdding);
+        Assert.Equal(form.Generator.Error, Assert.Single(shell.Shell.Toasts.Shown).Message);
+        AssertFloats(shell, form.Generator.Error!, content);
+        Assert.Equal(rows, Placed(shell, "NewItemRows"));
     });
 
     /// <summary>The notice's words show in the toasts at the window's foot and nowhere in the screen, whose content area has not moved.</summary>
