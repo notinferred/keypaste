@@ -1128,6 +1128,8 @@
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
+  <data name="StopAllowing" xml:space="preserve"><value>Stop allowing</value></data>
+  <data name="StopAllowingEllipsis" xml:space="preserve"><value>Stop allowing…</value></data>
   <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Confirm no longer allowing sign-in from {0}</value></data>
   <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
   <data name="RemoveTrustValue" xml:space="preserve"><value>Stop allowing sign-in from {0}</value></data>

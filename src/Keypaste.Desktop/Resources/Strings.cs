@@ -1152,6 +1152,8 @@ public static class Strings
     public static string StartsHiddenLabel => Manager.GetString("StartsHiddenLabel", CultureInfo.CurrentUICulture)!;
     public static string StartsLockedWithNoWindow => Manager.GetString("StartsLockedWithNoWindow", CultureInfo.CurrentUICulture)!;
     public static string StaysHiddenAfterYouSave => Manager.GetString("StaysHiddenAfterYouSave", CultureInfo.CurrentUICulture)!;
+    public static string StopAllowing => Manager.GetString("StopAllowing", CultureInfo.CurrentUICulture)!;
+    public static string StopAllowingEllipsis => Manager.GetString("StopAllowingEllipsis", CultureInfo.CurrentUICulture)!;
     public static string StopTrustingValue => Manager.GetString("StopTrustingValue", CultureInfo.CurrentUICulture)!;
     public static string StopUsingAKeyFile => Manager.GetString("StopUsingAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string StopUsingTheYubiKey => Manager.GetString("StopUsingTheYubiKey", CultureInfo.CurrentUICulture)!;
