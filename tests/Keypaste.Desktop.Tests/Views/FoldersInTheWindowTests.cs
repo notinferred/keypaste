@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -73,7 +74,9 @@ public sealed class FoldersInTheWindowTests
         var drawn = ((Control)popover.Child!).GetVisualDescendants().ToList();
         Assert.True(drawn.OfType<TextBox>().Single(box => box.Name == "MoveQuery").IsFocused, "the popover's query did not take the keyboard");
         Assert.Equal("Move github to…", entries.MoveTitle);
-        Assert.Equal(["Work", "Work / AWS", Strings.NoFolder], entries.MoveMatches.Select(choice => choice.Name));
+        Assert.Equal([Strings.NoFolder, "Work", "Work / AWS"], entries.MoveMatches.Select(choice => choice.Name));
+        Assert.Equal([Strings.NoFolder], entries.MoveMatches.Where(choice => choice.IsCurrent).Select(choice => choice.Name));
+        Assert.Equal(Strings.NoFolder, entries.Detail!.LocationLine);
 
         entries.MoveQuery = "aws";
         Assert.Equal(["Work / AWS"], entries.MoveMatches.Select(choice => choice.Name));
@@ -89,6 +92,26 @@ public sealed class FoldersInTheWindowTests
         Assert.Null(entries.Error);
         Assert.Equal("Work", entries.Selected?.GroupPath);
         Assert.Equal("1", shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work").Count);
+        Assert.Equal("Folders › Work", entries.Detail!.LocationLine);
+
+        // No folder, first under Folders, moves the item out of every folder; the folder it is in is checked.
+        entries.BeginMoveCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(["Work"], entries.MoveMatches.Where(choice => choice.IsCurrent).Select(choice => choice.Name));
+        RenderedShell.Drain();
+        Assert.True(entries.IsChoosingMove);
+        popover = shell.Named<Avalonia.Controls.Primitives.Popup>("MovePopover");
+        Assert.True(popover.IsOpen, "Move to… opened no popover the second time");
+        var noFolder = ((Control)popover.Child!).GetVisualDescendants().OfType<ItemsControl>().Single(rows => rows.Name == "MoveMatches")
+            .GetVisualDescendants().OfType<Button>().First();
+        Assert.Equal(Strings.NoFolder, AutomationProperties.GetName(noFolder));
+        noFolder.Command!.Execute(noFolder.CommandParameter);
+        shell.Settle();
+
+        Assert.Null(entries.Error);
+        Assert.Equal(string.Empty, entries.Selected?.GroupPath);
+        Assert.Equal(Strings.NoFolder, entries.Detail!.LocationLine);
+        Assert.Equal(entries.Detail.KindLabel, entries.Detail.Subtitle);
     });
 
     [Fact]

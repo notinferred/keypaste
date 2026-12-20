@@ -576,7 +576,7 @@
                   </Button.IsVisible>
                   <ctl:KpIcon Icon="ellipsis" />
                   <Button.Flyout>
-                    <!-- The item's menu as 311 draws it, Share on the header's own button: History, Duplicate, Move to… and Copy reference, then Move to Trash. -->
+                    <!-- The item's menu as 311 draws it, Share on the header's own button: History, Add tag, Duplicate, Move to…, Import as variables… and Copy reference, then Move to Trash. -->
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                       <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
@@ -592,6 +592,10 @@
                       <MenuItem x:Name="MoveToFolderFromPane" Header="{x:Static res:Strings.MoveToEllipsis}"
                                 Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).BeginMoveCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="folder-input" /></MenuItem.Icon>
+                      </MenuItem>
+                      <!-- Always listed, so the place to find it stays put; it can run only while the item holds .env text to preview. -->
+                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariablesEllipsis}" Command="{Binding ImportVariablesCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="braces" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
@@ -627,15 +631,17 @@
                         </TextBox.InnerLeftContent>
                       </TextBox>
                       <TextBlock Classes="menu-group" Text="{x:Static res:Strings.Folders}" />
-                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveFolders}">
+                      <!-- No folder first, then the folders; where the item is already is checked. -->
+                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:ListOrderChoice">
                             <Button Classes="menu-row" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
                                     AutomationProperties.Name="{Binding Spoken}">
-                              <StackPanel>
+                              <Grid ColumnDefinitions="Auto,*,Auto">
                                 <ctl:KpIcon Classes="small" Icon="{Binding Mark}" />
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <ctl:KpIcon Grid.Column="2" Classes="small current" Icon="check" IsVisible="{Binding IsCurrent}" />
+                              </Grid>
                             </Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -1281,6 +1287,49 @@
                       <TextBlock x:Name="LocationText" Classes="value" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding LocationLead}" /><Run Classes.mono="{Binding IsProjectItem}" Text="{Binding LocationName}" />
                       </TextBlock>
+                    </ctl:FieldRow>
+
+                    <!-- The item's marks, each value a choice in place: Security's checks, Checked or Left out, and Browser fill, Offered or Hidden. -->
+                    <ctl:FieldRow x:Name="ChecksRow" Classes="item-field" Label="{x:Static res:Strings.SecurityChecks}">
+                      <ComboBox x:Name="ChecksChoice" Classes="quiet mark"
+                                ItemsSource="{Binding ChecksChoices}" SelectedItem="{Binding ChecksChoice, Mode=TwoWay}"
+                                IsEnabled="{Binding !IsReadOnlyVault}"
+                                AutomationProperties.Name="{x:Static res:Strings.SecurityChecks}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <TextBlock Text="{Binding Words}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="{Binding Icon}" IsVisible="{Binding HasIcon}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow x:Name="BrowserFillRow" Classes="item-field" Label="{x:Static res:Strings.BrowserFill}">
+                      <ComboBox x:Name="BrowserFillChoice" Classes="quiet mark"
+                                ItemsSource="{Binding BrowserFillChoices}" SelectedItem="{Binding BrowserFillChoice, Mode=TwoWay}"
+                                IsEnabled="{Binding ChoosesBrowserFill}"
+                                ToolTip.Tip="{Binding BrowserFillTip}"
+                                AutomationProperties.Name="{x:Static res:Strings.BrowserFill}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <TextBlock Text="{Binding Words}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="{Binding Icon}" IsVisible="{Binding HasIcon}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                      </ComboBox>
                     </ctl:FieldRow>
 
                     <!-- Agents: who received this entry, when last and how often, never a value, after the agent mark. -->

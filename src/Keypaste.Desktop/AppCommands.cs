@@ -387,7 +387,8 @@ internal sealed class AppCommands : IShellMenus
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand);
         var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand);
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, copyReference, _line, moveToTrash];
+        var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand);
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];

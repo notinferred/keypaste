@@ -48,11 +48,12 @@ public sealed class ContextMenuTests
         Assert.Equal("github", entries.Selected?.Title);
         // The item's copies, then the ⋯ menu's rows (311): right-click offers what the ⋯ menu does.
         Assert.Equal(
-            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "History", "Add tag", "Duplicate", "Move to folder", "Copy reference", "-", "Move to Trash"],
+            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "History", "Add tag", "Duplicate", "Move to folder", "Import as variables…", "Copy reference", "-", "Move to Trash"],
             Headers(menu));
-        string[] needATotp = ["Copy the one-time code"];
-        Assert.All(menu.Items.OfType<MenuItem>().Where(item => !needATotp.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
-        Assert.All(menu.Items.OfType<MenuItem>().Where(item => needATotp.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
+        // github holds no .env text, so Import as variables is listed and off, as the ⋯ menu lists it.
+        string[] offHere = ["Copy the one-time code", "Import as variables…"];
+        Assert.All(menu.Items.OfType<MenuItem>().Where(item => !offHere.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
+        Assert.All(menu.Items.OfType<MenuItem>().Where(item => offHere.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
         menu.Hide();
 
         menu = FromTheKeyboard(shell.Window, row, PhysicalKey.F10, RawInputModifiers.Shift);

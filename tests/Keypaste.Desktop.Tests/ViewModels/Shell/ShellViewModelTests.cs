@@ -136,31 +136,49 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Empty(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
     }
 
-    /// <summary>An item's menu leaves it out of Security's checks and hides it from browser fill, each a mark in the vault KeePassXC reads too, and puts it back.</summary>
+    /// <summary>
+    /// Details' Security's checks and Browser fill leave the item out of Security's checks and hide it from browser fill, each a mark in the
+    /// vault KeePassXC reads too, and put it back, each value a choice of two.
+    /// </summary>
     [Fact]
-    public void An_items_menu_leaves_it_out_of_Securitys_checks_and_hides_it_from_browser_fill_and_puts_it_back()
+    public void Details_marks_leave_an_item_out_of_Securitys_checks_and_hide_it_from_browser_fill_and_put_it_back()
     {
         using var shell = Shell();
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         var github = new EntryName("Work", "github");
-        Assert.Equal(("Leave out of Security's checks", "Hide from browser fill"), (entries.Detail!.ChecksLabel, entries.Detail.BrowserFillLabel));
+        var detail = entries.Detail!;
+        Assert.Equal(("Checked", "Offered"), (detail.ChecksChoice.Value, detail.BrowserFillChoice.Value));
+        Assert.Equal(["Checked", "Left out of Security's checks"], detail.ChecksChoices.Select(choice => choice.Words));
+        Assert.Equal(["Offered", "Hidden from browser fill"], detail.BrowserFillChoices.Select(choice => choice.Words));
 
-        entries.Detail.ToggleChecksCommand.Press();
-        entries.Detail.ToggleBrowserFillCommand.Press();
+        Choose(() => detail.ChecksChoice = detail.ChecksChoices[1], detail.ToggleChecksCommand);
+        Choose(() => detail.BrowserFillChoice = detail.BrowserFillChoices[1], detail.ToggleBrowserFillCommand);
 
         Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), _session.Unlocked!.ReadExclusions(github));
-        Assert.Equal(("Include in Security's checks", "Offer in browser fill"), (entries.Detail.ChecksLabel, entries.Detail.BrowserFillLabel));
+        Assert.Equal(("Left out", "scan", "Hidden", "eye-off"), (detail.ChecksChoice.Value, detail.ChecksChoice.Icon, detail.BrowserFillChoice.Value, detail.BrowserFillChoice.Icon));
 
-        entries.Detail.ToggleChecksCommand.Press();
-        entries.Detail.ToggleBrowserFillCommand.Press();
+        // Choosing the value in force writes nothing.
+        detail.ChecksChoice = detail.ChecksChoices[1];
+        Assert.False(detail.ToggleChecksCommand.IsRunning);
+
+        Choose(() => detail.ChecksChoice = detail.ChecksChoices[0], detail.ToggleChecksCommand);
+        Choose(() => detail.BrowserFillChoice = detail.BrowserFillChoices[0], detail.ToggleBrowserFillCommand);
 
         Assert.Equal(new ItemExclusions(false, false), _session.Unlocked!.ReadExclusions(github));
     }
 
-    /// <summary>An item a folder hides from browser fill says so in its menu, which offers no change its own mark could make.</summary>
+    // A choice made as its list makes it, and the save it starts run to its end.
+    private static void Choose(Action choose, CommunityToolkit.Mvvm.Input.IAsyncRelayCommand writes)
+    {
+        choose();
+        Assert.NotNull(writes.ExecutionTask);
+        writes.ExecutionTask!.Finish();
+    }
+
+    /// <summary>An item a folder hides from browser fill reads Hidden, says why, and offers no change its own mark could make.</summary>
     [Fact]
-    public async Task An_item_its_folder_hides_from_browser_fill_says_so_and_offers_no_change()
+    public async Task An_item_its_folder_hides_from_browser_fill_reads_Hidden_and_offers_no_change()
     {
         _session.Lock(VaultLockReason.Manual);
 
@@ -176,9 +194,12 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var detail = entries.Detail!;
 
-        Assert.Equal("Hidden from browser fill by its folder", entries.Detail!.BrowserFillLabel);
-        Assert.False(entries.Detail.ToggleBrowserFillCommand.CanExecute(null));
+        Assert.Equal("Hidden", detail.BrowserFillChoice.Value);
+        Assert.Equal("Hidden from browser fill by its folder", detail.BrowserFillTip);
+        Assert.False(detail.ChoosesBrowserFill);
+        Assert.False(detail.ToggleBrowserFillCommand.CanExecute(null));
     }
 
     /// <summary>The sidebar lists a vault's places and no group, and its All items lists the items of every group together.</summary>

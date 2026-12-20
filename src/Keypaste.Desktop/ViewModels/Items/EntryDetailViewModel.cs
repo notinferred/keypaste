@@ -4,6 +4,7 @@ using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -353,17 +354,55 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What the item's own marks leave it out of: Security's checks, and browser fill.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChecksLabel), nameof(BrowserFillLabel))]
+    [NotifyPropertyChangedFor(nameof(ChecksChoice), nameof(BrowserFillChoice), nameof(ChoosesBrowserFill), nameof(BrowserFillTip))]
     [NotifyCanExecuteChangedFor(nameof(ToggleBrowserFillCommand))]
     internal partial ItemExclusions Exclusions { get; private set; } = new(false, false);
 
-    /// <summary>What the menu's Security item does: leave the item out of Security's checks, or put it back in them.</summary>
-    internal string ChecksLabel => Exclusions.LeftOutOfChecks ? Resources.Strings.IncludeInSecurityChecks : Resources.Strings.LeaveOutOfSecurityChecks;
+    /// <summary>Details' Security's checks: Checked, or Left out with the Security place's icon.</summary>
+    internal IReadOnlyList<ItemMarkChoice> ChecksChoices { get; } =
+    [
+        new(false, Resources.Strings.Checked, Resources.Strings.Checked, null),
+        new(true, Resources.Strings.LeftOutOfSecurityChecks, Resources.Strings.LeftOut, Destinations.Of(DestinationKind.Recommendations).Icon),
+    ];
 
-    /// <summary>What the menu's browser item does: hide the item from browser fill, or offer it again.</summary>
-    /// <remarks>A folder that hides the item says so instead, since the item's own mark would change nothing a browser sees.</remarks>
-    internal string BrowserFillLabel => Exclusions.HiddenByFolder ? Resources.Strings.HiddenFromBrowserFillByItsFolder
-        : Exclusions.HiddenFromBrowsers ? Resources.Strings.OfferInBrowserFill : Resources.Strings.HideFromBrowserFill;
+    /// <summary>The Security's checks value in force; choosing the other one writes the item's mark.</summary>
+    internal ItemMarkChoice ChecksChoice
+    {
+        get => ChecksChoices[Exclusions.LeftOutOfChecks ? 1 : 0];
+        set
+        {
+            if (value is { } chosen && chosen.Marked != Exclusions.LeftOutOfChecks)
+            {
+                _ = ToggleChecksCommand.ExecuteAsync(null);
+            }
+        }
+    }
+
+    /// <summary>Details' Browser fill: Offered, or Hidden with the eye-off icon.</summary>
+    internal IReadOnlyList<ItemMarkChoice> BrowserFillChoices { get; } =
+    [
+        new(false, Resources.Strings.Offered, Resources.Strings.Offered, null),
+        new(true, Resources.Strings.HiddenFromBrowserFill, Resources.Strings.Hidden, "eye-off"),
+    ];
+
+    /// <summary>The Browser fill value in force, Hidden while a folder above hides the item; choosing the other one writes the item's mark.</summary>
+    internal ItemMarkChoice BrowserFillChoice
+    {
+        get => BrowserFillChoices[Exclusions.HiddenFromBrowsers || Exclusions.HiddenByFolder ? 1 : 0];
+        set
+        {
+            if (value is { } chosen && chosen.Marked != Exclusions.HiddenFromBrowsers && ChoosesBrowserFill)
+            {
+                _ = ToggleBrowserFillCommand.ExecuteAsync(null);
+            }
+        }
+    }
+
+    /// <summary>Whether Browser fill can be chosen: not in a read-only vault, nor while a folder hides the item, since its own mark would change nothing a browser sees.</summary>
+    internal bool ChoosesBrowserFill => CanToggleBrowserFill && !IsReadOnlyVault;
+
+    /// <summary>Why Browser fill can't be chosen, or null.</summary>
+    internal string? BrowserFillTip => Exclusions.HiddenByFolder ? Resources.Strings.HiddenFromBrowserFillByItsFolder : null;
 
     private bool CanToggleBrowserFill => !Exclusions.HiddenByFolder;
 
@@ -1234,14 +1273,19 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </summary>
     internal string? VaultName { get; init; }
 
-    /// <summary>Details' Location: the project a project's variables are in, or the folder an item is in; empty at the vault's top.</summary>
-    internal string LocationLine => LocationName.Length > 0 ? LocationLead + LocationName : VaultName ?? string.Empty;
+    /// <summary>
+    /// Details' Location: the project a project's variables are in, or the folder an item is in; No folder at the vault's top, or the vault's
+    /// name there while several vaults are in view.
+    /// </summary>
+    internal string LocationLine => LocationLead + LocationName;
 
-    /// <summary>Location's start, "Projects › ", "Folders › ", or the vault's name while several vaults are in view.</summary>
-    internal string LocationLead => IsProjectItem ? $"{Strings.Projects} › " : VaultName is { } vault ? $"{vault} › " : $"{Strings.Folders} › ";
+    /// <summary>Location's start, "Projects › ", "Folders › ", or the vault's name while several vaults are in view; nothing at the vault's top.</summary>
+    internal string LocationLead => IsProjectItem ? $"{Strings.Projects} › " : Location.Length == 0 ? string.Empty : VaultName is { } vault ? $"{vault} › " : $"{Strings.Folders} › ";
 
-    /// <summary>Location's place: the project's name, a machine name in the monospace, or the folder's path.</summary>
-    internal string LocationName => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text : Location;
+    /// <summary>Location's place: the project's name, a machine name in the monospace, the folder's path, or at the vault's top No folder or the vault's name.</summary>
+    internal string LocationName => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text
+        : Location.Length > 0 ? Location
+        : VaultName ?? Strings.NoFolder;
 
     internal bool HasLocationLine => LocationLine.Length > 0;
 
@@ -1250,14 +1294,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether the item holds <c>.env</c> text in its notes or a <c>.env</c> attachment, which Import as variables previews in a project.</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportVariablesCommand))]
     internal partial bool HoldsDotEnv { get; private set; }
 
     /// <summary>What Import as variables does with this item: previews its <c>.env</c> text in a project's stage; null offers nothing.</summary>
     internal Action<EntryName>? ImportAsVariables { get; init; }
 
     /// <summary>Import as variables, from the item's menu.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanImportVariables))]
     private void ImportVariables() => ImportAsVariables?.Invoke(Name);
+
+    private bool CanImportVariables => HoldsDotEnv && ImportAsVariables is not null;
 
     private void ReadDotEnv()
     {

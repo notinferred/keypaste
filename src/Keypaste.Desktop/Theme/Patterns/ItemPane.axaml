@@ -280,6 +280,11 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0" />
   </Style>
+  <!-- An item's mark in Details: its value where the values start and the chevron just after it, a choice in place (A78). -->
+  <Style Selector="Border.details ctl|FieldRow ComboBox.mark">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Padding" Value="{DynamicResource KpQuietSelectWidePad}" />
+  </Style>
   <Style Selector="DockPanel.agent-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
@@ -491,6 +496,12 @@
   <Style Selector="Border.move-box Button.menu-row > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpMenuIconSpacing}" />
+  </Style>
+  <Style Selector="Border.move-box Button.menu-row > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuIconSpacing}" />
+  </Style>
+  <Style Selector="Border.move-box Button.menu-row ctl|KpIcon.current">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Border.move-box Border.divider">
     <Setter Property="Margin" Value="{StaticResource KpPopoverDividerMargin}" />
