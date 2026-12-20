@@ -110,9 +110,7 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
         null => string.Empty,
         { IsOn: false } when Reports.Count == 0 => "Send crash reports is off, so none are kept.",
         _ when Reports.Count == 0 => "No crash reports are waiting to be sent.",
-        _ => string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Reports.Count} crash {(Reports.Count == 1 ? "report is" : "reports are")} waiting to be sent.") + Where(),
+        _ => UseText.CrashReportsWaiting(Reports.Count) + Where(),
     };
 
     private string Where() => _crashes switch

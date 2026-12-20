@@ -1,5 +1,5 @@
-using System.Globalization;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -100,7 +100,7 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     internal string Item => InVault(_itemTitle);
 
     /// <summary>The meta line: the name, and how many items answer to it.</summary>
-    internal string Matches => string.Create(CultureInfo.InvariantCulture, $"{Item} \u00B7 {Rows.Count} items match");
+    internal string Matches => $"{Item} \u00B7 {UseText.ItemsMatch(Rows.Count)}";
 
     /// <summary>The question after the agent: a standard field in words with the name the items share.</summary>
     internal string Asked => ApprovalViewModel.FieldWords(Field) is { } words ? $" {words} {ApprovalViewModel.Titled(_itemTitle)}" : " ";
@@ -155,8 +155,8 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override string Asks => ApprovalViewModel.FieldWords(Field) is { } words
-        ? $"Give {Agent} {words} {_itemTitle}? {Rows.Count} items answer to it"
-        : $"Give {Agent} {Field}? {Rows.Count} items named {_itemTitle} answer to it";
+        ? $"Give {Agent} {words} {_itemTitle}? " + UseText.Plural(Rows.Count, "{0} item answers to it", "{0} items answer to it")
+        : $"Give {Agent} {Field}? " + UseText.Plural(Rows.Count, "{0} item named {1} answers to it", "{0} items named {1} answer to it", _itemTitle);
 
     /// <summary>The label the client's configuration gave its bridge.</summary>
     internal string Label { get; }

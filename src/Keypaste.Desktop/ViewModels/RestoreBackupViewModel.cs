@@ -2,6 +2,7 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -204,7 +205,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         : string.Empty;
 
     internal string Holds => Validated is { } summary
-        ? $"It holds {Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "project", "projects")}."
+        ? $"It holds {UseText.Items(summary.Entries)} and {UseText.Projects(summary.EnvProjects)}."
         : string.Empty;
 
     internal string Replaces => Validated switch
@@ -230,7 +231,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
 
     /// <summary>The confirmation's Holds row: how many items and projects the backup holds.</summary>
     internal string HoldsCount => Validated is { } summary
-        ? $"{Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "project", "projects")}"
+        ? $"{UseText.Items(summary.Entries)} and {UseText.Projects(summary.EnvProjects)}"
         : string.Empty;
 
     /// <summary>The confirmation's Replaces row: the file now at the vault's path, which is kept as a backup first.</summary>
@@ -470,10 +471,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         }
     }
 
-    private static string Count(int count, string one, string many) =>
-        string.Create(CultureInfo.CurrentCulture, $"{count} {(count == 1 ? one : many)}");
-
     private static string Size(long bytes) => bytes < 1024
-        ? string.Create(CultureInfo.CurrentCulture, $"{bytes} bytes")
+        ? UseText.Bytes(bytes)
         : string.Create(CultureInfo.CurrentCulture, $"{bytes / 1024.0:0.#} KB");
 }

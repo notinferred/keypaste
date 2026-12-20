@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Desktop.Resources;
@@ -106,7 +105,7 @@ internal sealed partial class EntriesViewModel
     internal string MoveTitle => Chosen switch
     {
         [var one] => $"Move {one.DisplayName} to…",
-        var several => $"Move {several.Count.ToString(CultureInfo.CurrentCulture)} items to…",
+        var several => $"Move {UseText.Items(several.Count)} to…",
     };
 
     /// <summary>The folders, and No folder, whose names hold the query; New folder… stays apart at the popover's foot.</summary>
@@ -146,7 +145,7 @@ internal sealed partial class EntriesViewModel
         }
 
         var moving = Moving(groupPath);
-        var what = moving.Count == 1 ? moving[0].DisplayName : $"{moving.Count.ToString(CultureInfo.CurrentCulture)} items";
+        var what = moving.Count == 1 ? moving[0].DisplayName : UseText.Items(moving.Count);
         return SightNote(moving, groupPath) is { } note
             ? $"Move {what} to {DestinationName(groupPath)}. {note}"
             : $"Move {what} to {DestinationName(groupPath)}";
@@ -271,7 +270,7 @@ internal sealed partial class EntriesViewModel
         Notice = null;
         NotifyUndoChanged();
         var shown = followed ?? moves[0].To;
-        var said = moves.Count == 1 ? $"Moved to {DestinationName(groupPath)}." : $"Moved {moves.Count.ToString(CultureInfo.CurrentCulture)} items to {DestinationName(groupPath)}.";
+        var said = moves.Count == 1 ? $"Moved to {DestinationName(groupPath)}." : $"Moved {UseText.Items(moves.Count)} to {DestinationName(groupPath)}.";
         OfferInToast?.Invoke(
             note is null ? said : $"{said} {note}",
             new ToastAction(Strings.Show, () => ShowMoved?.Invoke(shown, session)),

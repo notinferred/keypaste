@@ -130,9 +130,7 @@ internal sealed class PasswordRow : IRecommendationRow
 
         if (names.Count > _namedSharers)
         {
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"{names[0]}, {names[1]} and {names.Count - 2} other items");
+            return $"{names[0]}, {names[1]} and {UseText.OtherItems(names.Count - 2)}";
         }
 
         return names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";

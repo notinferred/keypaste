@@ -203,7 +203,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal int Count => Variables.Count;
 
     /// <summary>What the card says under its name.</summary>
-    internal string Summary => Count == 1 ? "1 variable" : $"{Count} variables";
+    internal string Summary => UseText.Variables(Count);
 
     /// <summary>Whether another open vault has a project of this name, which the copied run command then names its vault for.</summary>
     internal Func<string, bool> ProjectElsewhere
@@ -585,7 +585,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             var count = Matching().Count();
 
             return count == 0 ? "No other item matches."
-                : count > _shownCandidates ? Invariant($"{count - _shownCandidates} more. Type part of a title to narrow the list.")
+                : count > _shownCandidates ? $"{UseText.Count(count - _shownCandidates)} more. Type part of a title to narrow the list."
                 : string.Empty;
         }
     }

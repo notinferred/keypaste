@@ -723,6 +723,19 @@ public sealed class SearchBarTests
     });
 
     [Fact]
+    public Task An_empty_folder_is_suggested_with_its_count_of_none() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-empty-folder-", vault => Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "Archive", out _)));
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        Find(shell);
+        WindowInput.Type(shell.Window, "arch");
+        RenderedShell.Drain();
+
+        Assert.Contains(shell.Shell.SearchBar.Suggestions.OfType<SearchSuggestion>(), row => row is { Kind: SuggestionKind.Folder, Text: "Archive", Detail: "folder:Archive · 0 items" });
+    });
+
+    [Fact]
     public Task Typing_mixes_items_folders_tags_and_websites_with_the_typed_part_bold_and_the_keys_choose_among_them() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-typing-", Seed);

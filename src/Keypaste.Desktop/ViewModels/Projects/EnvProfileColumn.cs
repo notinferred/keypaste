@@ -39,7 +39,7 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
     {
         DisplayName,
         IsProtected ? "protected" : string.Empty,
-        MissingCount switch { 0 => string.Empty, 1 => "1 missing value", var count => Invariant($"{count} missing values") },
+        MissingCount == 0 ? string.Empty : UseText.MissingValues(MissingCount),
     }.Where(part => part.Length > 0));
 
     /// <summary>What hovering the row explains.</summary>
@@ -54,5 +54,5 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     public override string ToString() => Spoken;
 
-    private string Missing => MissingCount == 1 ? "a value" : Invariant($"{MissingCount} values");
+    private string Missing => UseText.SomeValues(MissingCount);
 }

@@ -1,7 +1,7 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
@@ -244,7 +244,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
 
         _report(rotation.Left.Count == 0 ? null : $"These folders ask to be sealed again: {string.Join(", ", rotation.Left.Select(ProjectFolderViewModel.ShownPath))}.");
         _announce(
-            string.Create(CultureInfo.InvariantCulture, $"Rotated the seal key of {EntryNameSanitizer.Sanitize(Project).Text}. Sealed {resealed} {(resealed == 1 ? "folder" : "folders")} again on this computer."),
+            $"Rotated the seal key of {EntryNameSanitizer.Sanitize(Project).Text}. Sealed {UseText.Folders(resealed)} again on this computer.",
             ToastTone.Success);
         Refresh();
     }

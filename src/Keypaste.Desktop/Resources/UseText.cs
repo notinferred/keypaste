@@ -28,10 +28,10 @@ internal static class UseText
         seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);
 
     /// <summary>Why the generator makes no password: "The minimums need 12 characters."</summary>
-    internal static string MinimumsNeed(int length) => string.Format(CultureInfo.CurrentCulture, Strings.MinimumsNeedCharacters, length);
+    internal static string MinimumsNeed(int length) => Plural(length, Strings.MinimumsNeedCharactersOne, Strings.MinimumsNeedCharacters);
 
     /// <summary>What Clear history asks: "Delete all 4? Backups keep them until they roll over."</summary>
-    internal static string DeleteAllGenerated(int count) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteAllGeneratedQuestion, count);
+    internal static string DeleteAllGenerated(int count) => Plural(count, Strings.DeleteAllGeneratedQuestionOne, Strings.DeleteAllGeneratedQuestion);
 
     /// <summary>A day and a time to the minute, "Today, 14:02".</summary>
     internal static string DayAndClock(string day, string clock) => string.Format(CultureInfo.CurrentCulture, Strings.DayAndClock, day, clock);
@@ -46,10 +46,10 @@ internal static class UseText
     internal static string HasAccessUntilLock(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.HasAccessUntilLockValue, agent);
 
     /// <summary>The access strip's sentence when several agents hold access.</summary>
-    internal static string AgentsHaveAccessUntilLock(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHaveAccessUntilLockValue, count);
+    internal static string AgentsHaveAccessUntilLock(int count) => Plural(count, Strings.AgentsHaveAccessUntilLockValueOne, Strings.AgentsHaveAccessUntilLockValue);
 
     /// <summary>A reused password's finding, by how many logins share it: <c>Password used by 3 logins</c>.</summary>
-    internal static string PasswordUsedBy(int logins) => string.Format(CultureInfo.CurrentCulture, Strings.PasswordUsedByLoginsValue, logins);
+    internal static string PasswordUsedBy(int logins) => Plural(logins, Strings.PasswordUsedByLoginsValueOne, Strings.PasswordUsedByLoginsValue);
 
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
@@ -162,7 +162,7 @@ internal static class UseText
     internal static string UseAsPassword(string label) => string.Format(CultureInfo.CurrentCulture, Strings.UseValueAsPassword, label);
 
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
-    internal static string BitsOnThisValue(uint bits) => string.Format(CultureInfo.CurrentCulture, Strings.AboutBitsOnThisValue, bits);
+    internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
     /// <summary>What a built value is built from, the fields named in words.</summary>
     internal static string BuiltFrom(string fields) => string.Format(CultureInfo.CurrentCulture, Strings.BuiltFromValue, fields);
@@ -213,7 +213,7 @@ internal static class UseText
     };
 
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
-    internal static string KeysInNotes(int count, string item) => string.Format(CultureInfo.CurrentCulture, Strings.NKeysInTheNotesOfValue, count, item);
+    internal static string KeysInNotes(int count, string item) => Plural(count, Strings.NKeysInTheNotesOfValueOne, Strings.NKeysInTheNotesOfValue, item);
 
     /// <summary>What the receive sheet asks before fetching a link made on another host.</summary>
     internal static string ShareFromHost(string host) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromHostValue, host);
@@ -282,7 +282,7 @@ internal static class UseText
     /// <summary>What Add to vault did, with how many fields it left out.</summary>
     internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0
         ? string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValue, title, vault)
-        : string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValueSkipped, title, vault, skipped);
+        : Plural(skipped, Strings.ShareAddedItemValueToValueSkippedOne, Strings.ShareAddedItemValueToValueSkipped, title, vault);
 
     /// <summary>The waiting line: open the link sent to <paramref name="email"/> on this computer.</summary>
     internal static string SignInWaiting(string email) =>
@@ -517,10 +517,10 @@ internal static class UseText
         string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoInWords(at, now));
 
     /// <summary>A paste into Add field: "3 lines pasted".</summary>
-    internal static string LinesPasted(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueLinesPasted, count);
+    internal static string LinesPasted(int count) => Plural(count, Strings.ValueLinesPastedOne, Strings.ValueLinesPasted);
 
     /// <summary>The paste's button that makes each line a field: "Add 3 fields".</summary>
-    internal static string AddFields(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AddValueFields, count);
+    internal static string AddFields(int count) => Plural(count, Strings.AddValueFieldsOne, Strings.AddValueFields);
 
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
@@ -568,12 +568,7 @@ internal static class UseText
     /// <summary>A list row's second line: "3 stages · ~/code/acme-api", "1 stage", or "Nothing saved yet" for one just made.</summary>
     internal static string EnvironmentSubtitle(int stages, string? folder)
     {
-        var count = stages switch
-        {
-            0 => Strings.NothingSavedYet,
-            1 => Strings.OneStage,
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.StagesValue, stages),
-        };
+        var count = stages == 0 ? Strings.NothingSavedYet : Stages(stages);
 
         return folder is null ? count : $"{count} · {folder}";
     }
@@ -615,7 +610,7 @@ internal static class UseText
     internal static string SaveTo(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SaveToValue, vault);
 
     /// <summary>How many fields Share's Whole item carries: "6 fields".</summary>
-    internal static string FieldsCount(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFields, count);
+    internal static string FieldsCount(int count) => Plural(count, Strings.ValueFieldsOne, Strings.ValueFields);
 
     /// <summary>A button that deletes what it names: "Delete keypaste-services".</summary>
     internal static string DeleteNamed(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, name);
@@ -624,7 +619,10 @@ internal static class UseText
     internal static string MovedToTrash(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name);
 
     /// <summary>A project's stages and variables, as Delete project… counts them: "2 stages, 6 variables".</summary>
-    internal static string StagesAndVariables(int stages, int variables) => string.Format(CultureInfo.CurrentCulture, Strings.StagesAndVariablesValue, stages, variables);
+    internal static string StagesAndVariables(int stages, int variables) => string.Format(CultureInfo.CurrentCulture, Strings.StagesAndVariablesValue, Stages(stages), Variables(variables));
+
+    /// <summary>"1 stage", "3 stages".</summary>
+    internal static string Stages(int count) => Plural(count, Strings.OneStage, Strings.StagesValue);
 
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
@@ -719,7 +717,7 @@ internal static class UseText
         : string.Format(CultureInfo.CurrentCulture, Strings.ValueUsersOnThisServer, count);
 
     /// <summary>What Edit's offer to move a server's other users to the new host and port says.</summary>
-    internal static string UpdateOtherUsers(int count) => string.Format(CultureInfo.CurrentCulture, Strings.UpdateTheOtherUsersValue, count);
+    internal static string UpdateOtherUsers(int count) => Plural(count, Strings.UpdateTheOtherUsersValueOne, Strings.UpdateTheOtherUsersValue);
 
     /// <summary>What a screen reader says of a fold in Items' list: what it holds, how many, and whether it is folded.</summary>
     internal static string Fold(bool folded, string title, string count) =>
@@ -729,9 +727,140 @@ internal static class UseText
     internal static string ShowOrHide(bool folded, string what) =>
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
 
-    /// <summary>How many items a list section holds.</summary>
-    internal static string Items(int count) =>
-        string.Format(CultureInfo.CurrentCulture, count == 1 ? Strings.ItemCountOne : Strings.ItemCount, count.ToString("N0", CultureInfo.CurrentCulture));
+    /// <summary>A count as the app shows it, in the person's culture and grouped as it groups thousands; nothing for zero where <paramref name="hideZero"/>, as a sidebar place shows no empty count.</summary>
+    internal static string Count(long count, bool hideZero = false) =>
+        hideZero && count == 0 ? string.Empty : count.ToString("N0", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// A phrase or sentence round a count: its one-form for one, its other form for every other count, zero included, with the count as
+    /// {0} and what follows it after. Its forms are a pair of labels, or wording a rule keeps in code, such as a request card's.
+    /// </summary>
+    internal static string Plural(long count, string one, string other, params object[] after) =>
+        string.Format(CultureInfo.CurrentCulture, Form(count, one, other), [Count(count), .. after]);
+
+    // Which of a sentence's two forms a count takes, for a sentence that agrees with a count it doesn't show.
+    private static string Form(long count, string one, string other) => count == 1 ? one : other;
+
+    /// <summary>"1 item", "341 items".</summary>
+    internal static string Items(int count) => Plural(count, Strings.ItemCountOne, Strings.ItemCount);
+
+    /// <summary>"1 project", "3 projects".</summary>
+    internal static string Projects(int count) => Plural(count, Strings.ProjectCountOne, Strings.ProjectCount);
+
+    /// <summary>"1 vault", "2 vaults".</summary>
+    internal static string Vaults(int count) => Plural(count, Strings.VaultCountOne, Strings.VaultCount);
+
+    /// <summary>"1 byte", "512 bytes".</summary>
+    internal static string Bytes(long count) => Plural(count, Strings.ByteCountOne, Strings.ByteCount);
+
+    /// <summary>"1 second", "30 seconds".</summary>
+    internal static string Seconds(long count) => Plural(count, Strings.SecondCountOne, Strings.SecondCount);
+
+    /// <summary>"1 minute", "15 minutes".</summary>
+    internal static string Minutes(long count) => Plural(count, Strings.OneMinute, Strings.ValueMinutes);
+
+    /// <summary>"1 hour", "24 hours".</summary>
+    internal static string Hours(long count) => Plural(count, Strings.ValueHoursOne, Strings.ValueHours);
+
+    /// <summary>"1 day", "7 days".</summary>
+    internal static string Days(long count) => Plural(count, Strings.ValueDaysOne, Strings.ValueDays);
+
+    /// <summary>"1 variable", "6 variables".</summary>
+    internal static string Variables(int count) => Plural(count, Strings.VariableCountOne, Strings.VariableCount);
+
+    /// <summary>"1 value", "3 values".</summary>
+    internal static string Values(int count) => Plural(count, Strings.ValueCountOne, Strings.ValueCount);
+
+    /// <summary>"1 duplicate", "3 duplicates".</summary>
+    internal static string Duplicates(int count) => Plural(count, Strings.DuplicateCountOne, Strings.DuplicateCount);
+
+    /// <summary>How many times a share link opens: "1 view", "3 views".</summary>
+    internal static string Views(int count) => Plural(count, Strings.ViewCountOne, Strings.ViewCount);
+
+    /// <summary>Keys found in an item's notes: "1 key", "4 keys".</summary>
+    internal static string Keys(int count) => Plural(count, Strings.KeyCountOne, Strings.KeyCount);
+
+    /// <summary>The activity log's records an integrity check read: "1 record", "4,812 records".</summary>
+    internal static string Records(int count) => Plural(count, Strings.RecordCountOne, Strings.RecordCount);
+
+    /// <summary>Folders a log line names: "1 group", "3 groups".</summary>
+    internal static string Groups(int count) => Plural(count, Strings.GroupCountOne, Strings.GroupCount);
+
+    /// <summary>Secrets a log line names: "1 secret", "5 secrets".</summary>
+    internal static string Secrets(int count) => Plural(count, Strings.SecretCountOne, Strings.SecretCount);
+
+    /// <summary>The items past those a list names: "1 more item", "4 more items".</summary>
+    internal static string MoreItems(int count) => Plural(count, Strings.MoreItemCountOne, Strings.MoreItemCount);
+
+    /// <summary>The items past those a finding names: "1 other item", "4 other items".</summary>
+    internal static string OtherItems(int count) => Plural(count, Strings.OtherItemCountOne, Strings.OtherItemCount);
+
+    /// <summary>What Trash asks before deleting the chosen items: "Delete 1 item forever?".</summary>
+    internal static string DeleteItemsForeverQuestion(int count) => Plural(count, Strings.DeleteItemsForeverQuestionOne, Strings.DeleteItemsForeverQuestion);
+
+    /// <summary>The button that empties Trash: "Delete forever" for one item, "Delete 4 items forever" for more.</summary>
+    internal static string DeleteItemsForever(int count) => Plural(count, Strings.DeleteForever, Strings.DeleteItemsForeverValue);
+
+    /// <summary>What Trash says once items were restored: "1 item is back.".</summary>
+    internal static string ItemsAreBack(int count) => Plural(count, Strings.ItemsAreBackOne, Strings.ItemsAreBack);
+
+    /// <summary>What Trash says once emptied.</summary>
+    internal static string TrashEmptied(int count) => Plural(count, Strings.TrashEmptiedOne, Strings.TrashEmptied);
+
+    /// <summary>A merge's notice, past the changes it names: "One more was merged the same way.".</summary>
+    internal static string MoreMergedTheSameWay(int count) => Plural(count, Strings.MoreMergedTheSameWayOne, Strings.MoreMergedTheSameWay);
+
+    /// <summary>What a moved vault's notice says of the tools repointed to it: "Cursor now reaches this vault in its new place.".</summary>
+    internal static string NowReachThisVault(int count, string tools) => string.Format(CultureInfo.CurrentCulture, Form(count, Strings.NowReachesThisVaultOne, Strings.NowReachesThisVault), tools);
+
+    /// <summary>The folders a deleted folder holds, as its question names them: "with the folder AWS inside it".</summary>
+    internal static string WithFoldersInside(int count, string folders) => string.Format(CultureInfo.CurrentCulture, Form(count, Strings.WithFoldersInsideOne, Strings.WithFoldersInside), folders);
+
+    /// <summary>"1 folder", "3 folders".</summary>
+    internal static string Folders(int count) => Plural(count, Strings.FolderCountOne, Strings.FolderCount);
+
+    /// <summary>Project stages a log line names: "1 set", "3 sets".</summary>
+    internal static string Sets(int count) => Plural(count, Strings.SetCountOne, Strings.SetCount);
+
+    /// <summary>A vault's backups beside it: "1 copy", "4 copies".</summary>
+    internal static string Copies(int count) => Plural(count, Strings.CopyCountOne, Strings.CopyCount);
+
+    /// <summary>A stage's variables another stage has: "1 missing value", "3 missing values".</summary>
+    internal static string MissingValues(int count) => Plural(count, Strings.MissingValueCountOne, Strings.MissingValueCount);
+
+    /// <summary>Values a stage lacks, as a sentence names them: "a value", "3 values".</summary>
+    internal static string SomeValues(int count) => Plural(count, Strings.SomeValuesOne, Strings.SomeValues);
+
+    /// <summary>The tray's status with several vaults open: "2 vaults unlocked".</summary>
+    internal static string VaultsUnlocked(int count) => Plural(count, Strings.VaultsUnlockedOne, Strings.VaultsUnlocked);
+
+    /// <summary>Why a vault that won't open can still be had back: how many backups are kept beside it, after <paramref name="why"/>.</summary>
+    internal static string BackupsKeptBeside(int count, string why) =>
+        string.Format(CultureInfo.CurrentCulture, Form(count, Strings.BackupsKeptBesideOne, Strings.BackupsKeptBeside), why, Count(count));
+
+    /// <summary>The activity log's note on lines it could not read as records.</summary>
+    internal static string UnreadableLogLines(int count) => Plural(count, Strings.OneLineOfThisLogCouldNotBeRead, Strings.LinesOfThisLogCouldNotBeRead);
+
+    /// <summary>Why an item is on the reminders list: its expiry date is within the days the reminder looks ahead.</summary>
+    internal static string ExpiryWithinNextDays(int days) => Plural(days, Strings.ExpiryWithinTheNextDayOne, Strings.ExpiryWithinTheNextDays);
+
+    /// <summary>The warning for activity records this version cannot check.</summary>
+    internal static string NewerRecordWarning(int count) => Plural(count, Strings.NewerRecordWarningOne, Strings.NewerRecordWarning);
+
+    /// <summary>The integrity check's headline when records were edited.</summary>
+    internal static string RecordsWereEdited(int count) => Plural(count, Strings.ActivityCheckedOneRecordWasEdited, Strings.ActivityCheckedRecordsWereEdited);
+
+    /// <summary>What a saved search's editor says of what meets it: "1 item matches", "3 items match".</summary>
+    internal static string ItemsMatch(int count) => Plural(count, Strings.ItemsMatchOne, Strings.ItemsMatch);
+
+    /// <summary>An item's history heading: "History · 1 earlier version".</summary>
+    internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryEarlierVersionsOne, Strings.HistoryEarlierVersions);
+
+    /// <summary>What deleting from Trash erases, for one item or several.</summary>
+    internal static string ErasedForever(int count) => Form(count, Strings.ErasedForeverOne, Strings.ErasedForever);
+
+    /// <summary>Diagnostics' line on the crash reports waiting: "2 crash reports are waiting to be sent.".</summary>
+    internal static string CrashReportsWaiting(int count) => Plural(count, Strings.CrashReportsWaitingOne, Strings.CrashReportsWaiting);
 
     /// <summary>What a screen reader says of a Group by choice, and whether it is the one chosen.</summary>
     internal static string GroupBy(string way, bool chosen) =>
@@ -751,7 +880,7 @@ internal static class UseText
     internal static string SearchFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SearchForValue, query);
 
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
-    internal static string SearchItems(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SearchValueItems, count);
+    internal static string SearchItems(int count) => Plural(count, Strings.SearchValueItemsOne, Strings.SearchValueItems);
 
     /// <summary>An item suggestion's copy button while the search hands back: the keys that copy its password, username and one-time code.</summary>
     internal static string CopyWithKeys(string password, string username, string oneTimeCode) =>
@@ -768,8 +897,7 @@ internal static class UseText
     internal const string DetailSeparator = " · ";
 
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
-    internal static string TermWithCount(string term, string count) =>
-        string.Format(CultureInfo.CurrentCulture, count == "1" ? Strings.TermWithOneValue : Strings.TermWithCountValue, term, count);
+    internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>
     internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);
@@ -807,7 +935,7 @@ internal static class UseText
     internal static string ExpiresOn(string date, string inDays) => string.Format(CultureInfo.CurrentCulture, Strings.ExpiresOnXInY, date, inDays);
 
     /// <summary>How many days before expiry a certificate's row warns.</summary>
-    internal static string WarnsAt(int days) => string.Format(CultureInfo.CurrentCulture, Strings.WarnsAtXDays, days);
+    internal static string WarnsAt(int days) => Plural(days, Strings.WarnsAtXDaysOne, Strings.WarnsAtXDays);
 
     /// <summary>A field typed outside this app, which agents still get as its confirmed type.</summary>
     internal static string TypedElsewhere(string type, string heldAs) => string.Format(CultureInfo.CurrentCulture, Strings.TypedXElsewhereAgentsGetItAsYUntilYouConfirm, type, heldAs);
@@ -819,7 +947,7 @@ internal static class UseText
     internal static string ChangeFieldType(string field, string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeXY, field, type);
 
     /// <summary>The question before several fields' types change.</summary>
-    internal static string ChangeFieldsTypes(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeXFieldsTypes, count);
+    internal static string ChangeFieldsTypes(int count) => Plural(count, Strings.ChangeXFieldsTypesOne, Strings.ChangeXFieldsTypes);
 
     /// <summary>The button that changes one field's type.</summary>
     internal static string MakeIt(string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeItX, type);

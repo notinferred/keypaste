@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Import;
@@ -126,7 +125,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
     internal bool CanChooseAnother => IsUnreadable && _chooseAnother is not null;
 
     /// <summary>The file card's second line: how many items it holds, once it is unlocked; its format is the card's tooltip.</summary>
-    internal string CardDetail => Source is null ? string.Empty : Entries(EntryCount);
+    internal string CardDetail => Source is null ? string.Empty : UseText.Items(EntryCount);
 
     /// <summary>The file card's tooltip: its format, and what unlocked it.</summary>
     internal string CardFormat => Source is null ? $"{Version} · {Kdf} · {Cipher}" : $"{Version} · {Kdf} · {KeyFactors}";
@@ -171,7 +170,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
 
     /// <summary>What the file holds that no import copies, such as its recycle bin.</summary>
     internal string SkippedText => Source is { Skipped.Count: > 0 } source
-        ? "Not copied: " + string.Join(", ", source.Skipped.Select(skip => $"{Show(skip.SourceGroup)} ({Entries(skip.EntryCount)})"))
+        ? "Not copied: " + string.Join(", ", source.Skipped.Select(skip => $"{Show(skip.SourceGroup)} ({UseText.Items(skip.EntryCount)})"))
         : string.Empty;
 
     internal bool HasSkipped => SkippedText.Length > 0;
@@ -270,7 +269,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
     /// <summary>The file card's one line.</summary>
     internal string CardText => Source is null
         ? $"{FileName} · {Version} · {Kdf} · Locked"
-        : $"{FileName} · {Version} · {Kdf} · {Entries(EntryCount)} · {KeyFactors} · Decrypted";
+        : $"{FileName} · {Version} · {Kdf} · {UseText.Items(EntryCount)} · {KeyFactors} · Decrypted";
 
     /// <summary>How many characters of the file's password have been typed, which is all a screen may know.</summary>
     internal int PasswordLength => Disposed ? 0 : _password.Length;
@@ -339,7 +338,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
     /// <summary><c>Import 142 entries</c>, or <c>Open acme.kdbx</c> when keeping the file in place.</summary>
     internal string ConfirmText => KeepEditingInPlace
         ? $"Open {FileName}"
-        : $"Import {Entries(Rows.Where(row => row.Include).Sum(row => row.Count))}";
+        : $"Import {UseText.Items(Rows.Where(row => row.Include).Sum(row => row.Count))}";
 
     /// <summary>False while any included row is blocked, or before there is anything to confirm.</summary>
     internal bool CanConfirm => !Disposed && _probe is not null
@@ -579,7 +578,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
                 // Closed by a lock or another import while the write ran: what it did is still said.
                 if (write.Outcome == WriteOutcome.Saved)
                 {
-                    _announce($"Imported {Entries(write.Value!.Entries)} from {FileName}");
+                    _announce($"Imported {UseText.Items(write.Value!.Entries)} from {FileName}");
                 }
 
                 return;
@@ -590,7 +589,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
                 case WriteOutcome.Locked:
                     return;
                 case WriteOutcome.Saved:
-                    _announce($"Imported {Entries(write.Value!.Entries)} from {FileName}");
+                    _announce($"Imported {UseText.Items(write.Value!.Entries)} from {FileName}");
                     Dispose();
                     return;
                 case WriteOutcome.ChangedOnDisk:
@@ -686,7 +685,4 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
     }
 
     private static string Show(string? name) => name is null ? string.Empty : EntryNameSanitizer.SanitizePath(name).Text;
-
-    private static string Entries(int count) =>
-        count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
 }

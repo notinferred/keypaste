@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -98,8 +97,8 @@ internal sealed partial class ShellViewModel
         var items = going.Sum(beneath => beneath.Count);
         var recycles = folder.Vault.Session.Read(vault => vault.RecyclesDeletedEntries, false);
         var others = going.Where(beneath => beneath.GroupPath != folder.GroupPath).Select(beneath => beneath.Name).ToList();
-        var holds = items == 1 ? "1 item" : $"{items.ToString(CultureInfo.CurrentCulture)} items";
-        var with = others.Count == 0 ? string.Empty : $", with the {(others.Count == 1 ? "folder" : "folders")} {string.Join(", ", others)} inside it";
+        var holds = UseText.Items(items);
+        var with = others.Count == 0 ? string.Empty : ", " + UseText.WithFoldersInside(others.Count, string.Join(", ", others));
 
         FolderPrompt = new FolderPrompt(FolderAsk.Delete, folder.Vault, folder.GroupPath, ConfirmFolderAsync, CloseFolderPrompt)
         {

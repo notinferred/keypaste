@@ -517,6 +517,7 @@
   <data name="MoveTheKeysOfValueToFields" xml:space="preserve"><value>Move the keys in the notes of {0} to fields</value></data>
   <data name="MoveTheKeysOfValueToAStage" xml:space="preserve"><value>Move the keys in the notes of {0} to a stage…</value></data>
   <data name="NKeysInTheNotesOfValue" xml:space="preserve"><value>{0} keys in the notes of {1}</value></data>
+  <data name="NKeysInTheNotesOfValueOne" xml:space="preserve"><value>{0} key in the notes of {1}</value></data>
   <data name="InTheNotesOfValue" xml:space="preserve"><value>in the notes of {0}</value></data>
   <data name="NeedsReview" xml:space="preserve"><value>Needs review</value></data>
   <data name="AlsoOnValue" xml:space="preserve"><value>Also on {0}</value></data>
@@ -666,7 +667,9 @@
   <data name="OneMinute" xml:space="preserve"><value>1 minute</value></data>
   <data name="ValueMinutes" xml:space="preserve"><value>{0} minutes</value></data>
   <data name="LessThanAMinute" xml:space="preserve"><value>less than a minute</value></data>
+  <data name="ValueHoursOne" xml:space="preserve"><value>{0} hour</value></data>
   <data name="ValueHours" xml:space="preserve"><value>{0} hours</value></data>
+  <data name="ValueDaysOne" xml:space="preserve"><value>{0} day</value></data>
   <data name="ValueDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="TheSignInLinkExpiredSendAnother" xml:space="preserve"><value>The link expired before it was confirmed. Send another.</value></data>
   <data name="SignedInAsValue" xml:space="preserve"><value>Signed in as {0}.</value></data>
@@ -718,7 +721,10 @@
     <value>Added {0} to {1}.</value>
   </data>
   <data name="ShareAddedItemValueToValueSkipped" xml:space="preserve">
-    <value>Added {0} to {1}. {2} fields keypaste does not write were left out.</value>
+    <value>Added {1} to {2}. {0} fields keypaste does not write were left out.</value>
+  </data>
+  <data name="ShareAddedItemValueToValueSkippedOne" xml:space="preserve">
+    <value>Added {1} to {2}. {0} field keypaste does not write was left out.</value>
   </data>
   <data name="SharedWithYou" xml:space="preserve">
     <value>Shared with you</value>
@@ -920,6 +926,75 @@
   <data name="ShowValue" xml:space="preserve"><value>Show {0}</value></data>
   <data name="ItemCount" xml:space="preserve"><value>{0} items</value></data>
   <data name="ItemCountOne" xml:space="preserve"><value>{0} item</value></data>
+  <data name="ValueCount" xml:space="preserve"><value>{0} values</value></data>
+  <data name="ValueCountOne" xml:space="preserve"><value>{0} value</value></data>
+  <data name="FolderCount" xml:space="preserve"><value>{0} folders</value></data>
+  <data name="FolderCountOne" xml:space="preserve"><value>{0} folder</value></data>
+  <data name="SetCount" xml:space="preserve"><value>{0} sets</value></data>
+  <data name="SetCountOne" xml:space="preserve"><value>{0} set</value></data>
+  <data name="CopyCount" xml:space="preserve"><value>{0} copies</value></data>
+  <data name="CopyCountOne" xml:space="preserve"><value>{0} copy</value></data>
+  <data name="MissingValueCount" xml:space="preserve"><value>{0} missing values</value></data>
+  <data name="MissingValueCountOne" xml:space="preserve"><value>{0} missing value</value></data>
+  <data name="SomeValues" xml:space="preserve"><value>{0} values</value></data>
+  <data name="SomeValuesOne" xml:space="preserve"><value>a value</value></data>
+  <data name="VaultsUnlocked" xml:space="preserve"><value>{0} vaults unlocked</value></data>
+  <data name="VaultsUnlockedOne" xml:space="preserve"><value>{0} vault unlocked</value></data>
+  <data name="BackupsKeptBeside" xml:space="preserve"><value>{0}, but {1} backups of it are kept beside it. Restore one to get the vault back.</value></data>
+  <data name="BackupsKeptBesideOne" xml:space="preserve"><value>{0}, but a backup of it is kept beside it. Restore it to get the vault back.</value></data>
+  <data name="LinesOfThisLogCouldNotBeRead" xml:space="preserve"><value>{0} lines of this log could not be read as records. Check log integrity says why.</value></data>
+  <data name="ExpiryWithinTheNextDays" xml:space="preserve"><value>Their expiry date is within the next {0} days.</value></data>
+  <data name="ExpiryWithinTheNextDayOne" xml:space="preserve"><value>Their expiry date is within the next day.</value></data>
+  <data name="ActivityCheckedRecordsWereEdited" xml:space="preserve"><value>Activity checked: {0} records were edited</value></data>
+  <data name="ItemsMatch" xml:space="preserve"><value>{0} items match</value></data>
+  <data name="ItemsMatchOne" xml:space="preserve"><value>{0} item matches</value></data>
+  <data name="HistoryEarlierVersions" xml:space="preserve"><value>History · {0} earlier versions</value></data>
+  <data name="HistoryEarlierVersionsOne" xml:space="preserve"><value>History · {0} earlier version</value></data>
+  <data name="ErasedForever" xml:space="preserve"><value>These items and their history are erased from this vault. This can't be undone.</value></data>
+  <data name="ErasedForeverOne" xml:space="preserve"><value>This item and its history are erased from this vault. This can't be undone.</value></data>
+  <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>
+  <data name="DeleteItemsForeverQuestionOne" xml:space="preserve"><value>Delete {0} item forever?</value></data>
+  <data name="DeleteItemsForeverValue" xml:space="preserve"><value>Delete {0} items forever</value></data>
+  <data name="ItemsAreBack" xml:space="preserve"><value>{0} items are back.</value></data>
+  <data name="ItemsAreBackOne" xml:space="preserve"><value>{0} item is back.</value></data>
+  <data name="TrashEmptied" xml:space="preserve"><value>The Trash is empty. {0} items and their history are gone.</value></data>
+  <data name="TrashEmptiedOne" xml:space="preserve"><value>The Trash is empty. The item in it and its history are gone.</value></data>
+  <data name="MoreMergedTheSameWay" xml:space="preserve"><value>{0} more were merged the same way.</value></data>
+  <data name="MoreMergedTheSameWayOne" xml:space="preserve"><value>One more was merged the same way.</value></data>
+  <data name="NowReachesThisVault" xml:space="preserve"><value>{0} now reach this vault in its new place.</value></data>
+  <data name="NowReachesThisVaultOne" xml:space="preserve"><value>{0} now reaches this vault in its new place.</value></data>
+  <data name="WithFoldersInside" xml:space="preserve"><value>with the folders {0} inside it</value></data>
+  <data name="WithFoldersInsideOne" xml:space="preserve"><value>with the folder {0} inside it</value></data>
+  <data name="CrashReportsWaiting" xml:space="preserve"><value>{0} crash reports are waiting to be sent.</value></data>
+  <data name="CrashReportsWaitingOne" xml:space="preserve"><value>{0} crash report is waiting to be sent.</value></data>
+  <data name="ProjectCount" xml:space="preserve"><value>{0} projects</value></data>
+  <data name="ProjectCountOne" xml:space="preserve"><value>{0} project</value></data>
+  <data name="VaultCount" xml:space="preserve"><value>{0} vaults</value></data>
+  <data name="VaultCountOne" xml:space="preserve"><value>{0} vault</value></data>
+  <data name="ByteCount" xml:space="preserve"><value>{0} bytes</value></data>
+  <data name="ByteCountOne" xml:space="preserve"><value>{0} byte</value></data>
+  <data name="SecondCount" xml:space="preserve"><value>{0} seconds</value></data>
+  <data name="SecondCountOne" xml:space="preserve"><value>{0} second</value></data>
+  <data name="VariableCount" xml:space="preserve"><value>{0} variables</value></data>
+  <data name="VariableCountOne" xml:space="preserve"><value>{0} variable</value></data>
+  <data name="DuplicateCount" xml:space="preserve"><value>{0} duplicates</value></data>
+  <data name="DuplicateCountOne" xml:space="preserve"><value>{0} duplicate</value></data>
+  <data name="ViewCount" xml:space="preserve"><value>{0} views</value></data>
+  <data name="ViewCountOne" xml:space="preserve"><value>{0} view</value></data>
+  <data name="KeyCount" xml:space="preserve"><value>{0} keys</value></data>
+  <data name="KeyCountOne" xml:space="preserve"><value>{0} key</value></data>
+  <data name="NewerRecordWarning" xml:space="preserve"><value>{0} records were written by a newer keypaste, so nothing here can vouch for them. Their rows are marked.</value></data>
+  <data name="NewerRecordWarningOne" xml:space="preserve"><value>{0} record was written by a newer keypaste, so nothing here can vouch for it. Its row is marked.</value></data>
+  <data name="RecordCount" xml:space="preserve"><value>{0} records</value></data>
+  <data name="RecordCountOne" xml:space="preserve"><value>{0} record</value></data>
+  <data name="GroupCount" xml:space="preserve"><value>{0} groups</value></data>
+  <data name="GroupCountOne" xml:space="preserve"><value>{0} group</value></data>
+  <data name="SecretCount" xml:space="preserve"><value>{0} secrets</value></data>
+  <data name="SecretCountOne" xml:space="preserve"><value>{0} secret</value></data>
+  <data name="MoreItemCount" xml:space="preserve"><value>{0} more items</value></data>
+  <data name="MoreItemCountOne" xml:space="preserve"><value>{0} more item</value></data>
+  <data name="OtherItemCount" xml:space="preserve"><value>{0} other items</value></data>
+  <data name="OtherItemCountOne" xml:space="preserve"><value>{0} other item</value></data>
   <data name="FoldedSpoken" xml:space="preserve"><value>{0}, {1}, folded</value></data>
   <data name="OpenSpoken" xml:space="preserve"><value>{0}, {1}, open</value></data>
   <data name="GroupBySpoken" xml:space="preserve"><value>Group by {0}</value></data>
@@ -936,6 +1011,7 @@
   <data name="OneUserOnThisServer" xml:space="preserve"><value>1 user on this server</value></data>
   <data name="ValueUsersOnThisServer" xml:space="preserve"><value>{0} users on this server</value></data>
   <data name="UpdateTheOtherUsersValue" xml:space="preserve"><value>Update the other users ({0}) to this host and port</value></data>
+  <data name="UpdateTheOtherUsersValueOne" xml:space="preserve"><value>Update the other user ({0}) to this host and port</value></data>
   <data name="AddAnotherUser" xml:space="preserve"><value>Add another user…</value></data>
   <data name="AddAnotherUserTip" xml:space="preserve"><value>A new Database item with this server's connection, its user and password left blank</value></data>
   <data name="ChooseAnEngineToBuildIt" xml:space="preserve"><value>Choose an engine to build it.</value></data>
@@ -992,6 +1068,7 @@
   <data name="TopLevelFolder" xml:space="preserve"><value>top level</value></data>
   <data name="StrengthGood" xml:space="preserve"><value>Good</value></data>
   <data name="AboutBitsOnThisValue" xml:space="preserve"><value>About {0} bits on this value</value></data>
+  <data name="AboutBitsOnThisValueOne" xml:space="preserve"><value>About {0} bit on this value</value></data>
   <data name="Use" xml:space="preserve"><value>Use</value></data>
   <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="UppercaseLetters" xml:space="preserve"><value>Upper case</value></data>
@@ -1001,8 +1078,10 @@
   <data name="DigitsRange" xml:space="preserve"><value>0–9</value></data>
   <data name="SymbolsRange" xml:space="preserve"><value>!@#</value></data>
   <data name="MinimumsNeedCharacters" xml:space="preserve"><value>The minimums need {0} characters.</value></data>
+  <data name="MinimumsNeedCharactersOne" xml:space="preserve"><value>The minimums need {0} character.</value></data>
   <data name="GeneratedPasswordsYouUsedOrCopied" xml:space="preserve"><value>Generated passwords you used or copied.</value></data>
   <data name="DeleteAllGeneratedQuestion" xml:space="preserve"><value>Delete all {0}? Backups keep them until they roll over.</value></data>
+  <data name="DeleteAllGeneratedQuestionOne" xml:space="preserve"><value>Delete it? Backups keep it until they roll over.</value></data>
   <data name="SymbolSet" xml:space="preserve"><value>Symbol set</value></data>
   <data name="LeaveOut" xml:space="preserve"><value>Leave out</value></data>
   <data name="AtLeast" xml:space="preserve"><value>At least</value></data>
@@ -1095,8 +1174,8 @@
   <data name="WithinSevenDays" xml:space="preserve"><value>7 days</value></data>
   <data name="WithinThirtyDays" xml:space="preserve"><value>30 days</value></data>
   <data name="WithinNinetyDays" xml:space="preserve"><value>90 days</value></data>
-  <data name="TermWithCountValue" xml:space="preserve"><value>{0} · {1} items</value></data>
-  <data name="TermWithOneValue" xml:space="preserve"><value>{0} · 1 item</value></data>
+  <data name="TermWithCountValue" xml:space="preserve"><value>{1} · {0} items</value></data>
+  <data name="TermWithOneValue" xml:space="preserve"><value>{1} · {0} item</value></data>
   <data name="MatchedTagValue" xml:space="preserve"><value>tag {0}</value></data>
   <data name="InFolderValue" xml:space="preserve"><value>in {0}</value></data>
   <data name="MatchedTagsValue" xml:space="preserve"><value>tags {0}</value></data>
@@ -1178,6 +1257,7 @@
   <data name="NotACertificateKeypasteCanRead" xml:space="preserve"><value>Not a certificate keypaste can read</value></data>
   <data name="ExpiresOnXInY" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="WarnsAtXDays" xml:space="preserve"><value>warns at {0} days</value></data>
+  <data name="WarnsAtXDaysOne" xml:space="preserve"><value>warns at {0} day</value></data>
   <data name="ItsSourceIsGone" xml:space="preserve"><value>Its source is gone</value></data>
   <data name="TypedXElsewhereAgentsGetItAsYUntilYouConfirm" xml:space="preserve"><value>Typed {0} outside this app. Agents still get it as {1} until you confirm {0} here.</value></data>
   <data name="ConfirmX" xml:space="preserve"><value>Confirm {0}</value></data>
@@ -1228,6 +1308,7 @@
   <data name="XIsAskedForY" xml:space="preserve"><value>{0} is asked before it gets {1}.</value></data>
   <data name="MakeXY" xml:space="preserve"><value>Change {0} to {1}?</value></data>
   <data name="ChangeXFieldsTypes" xml:space="preserve"><value>Change the types of {0} fields?</value></data>
+  <data name="ChangeXFieldsTypesOne" xml:space="preserve"><value>Change the type of {0} field?</value></data>
   <data name="MakeItX" xml:space="preserve"><value>Make it {0}</value></data>
   <data name="ChangeTypes" xml:space="preserve"><value>Change types</value></data>
   <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>Change the type back in Type and rules to give agents less.</value></data>
@@ -1252,6 +1333,7 @@
   <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
   <data name="SavedInTheVaultFile" xml:space="preserve"><value>Saved in the vault file.</value></data>
   <data name="SearchValueItems" xml:space="preserve"><value>Search {0} items</value></data>
+  <data name="SearchValueItemsOne" xml:space="preserve"><value>Search {0} item</value></data>
   <data name="CreateVaultLabel" xml:space="preserve"><value>Create vault…</value></data>
   <data name="OpenKeePassFileLabel" xml:space="preserve"><value>Open KeePass file…</value></data>
   <data name="VaultMenu" xml:space="preserve"><value>Vault menu</value></data>
@@ -1366,6 +1448,7 @@
   <data name="SignedIn" xml:space="preserve"><value>Signed in</value></data>
   <data name="HasAccessUntilLockValue" xml:space="preserve"><value>{0} has access until lock</value></data>
   <data name="AgentsHaveAccessUntilLockValue" xml:space="preserve"><value>{0} agents have access until lock</value></data>
+  <data name="AgentsHaveAccessUntilLockValueOne" xml:space="preserve"><value>{0} agent has access until lock</value></data>
   <data name="SavedRulesValue" xml:space="preserve"><value>+ {0} saved rules ·</value></data>
   <data name="OneSavedRule" xml:space="preserve"><value>+ 1 saved rule ·</value></data>
   <data name="Review" xml:space="preserve"><value>Review</value></data>
@@ -1413,7 +1496,9 @@
   <data name="ProtectedStage" xml:space="preserve"><value>protected</value></data>
   <data name="WebAddressStart" xml:space="preserve"><value>https://</value></data>
   <data name="ValueLinesPasted" xml:space="preserve"><value>{0} lines pasted</value></data>
+  <data name="ValueLinesPastedOne" xml:space="preserve"><value>{0} line pasted</value></data>
   <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
+  <data name="AddValueFieldsOne" xml:space="preserve"><value>Add {0} field</value></data>
   <data name="KeepAsOneValue" xml:space="preserve"><value>Keep as one value</value></data>
   <data name="ValueByValue" xml:space="preserve"><value>{0}, by {1}</value></data>
   <data name="ValueFromATerminal" xml:space="preserve"><value>{0}, from a terminal</value></data>
@@ -1457,6 +1542,7 @@
   <data name="Weak" xml:space="preserve"><value>Weak</value></data>
   <data name="GuessedTypes" xml:space="preserve"><value>Guessed types</value></data>
   <data name="PasswordUsedByLoginsValue" xml:space="preserve"><value>Password used by {0} logins</value></data>
+  <data name="PasswordUsedByLoginsValueOne" xml:space="preserve"><value>Password used by {0} login</value></data>
   <data name="Ignore" xml:space="preserve"><value>Ignore</value></data>
   <data name="LoginsThatShareIt" xml:space="preserve"><value>Logins that share it</value></data>
   <data name="TheLogin" xml:space="preserve"><value>The login</value></data>
@@ -1474,9 +1560,10 @@
   <data name="ValueMovedToTrash" xml:space="preserve"><value>{0} moved to Trash</value></data>
   <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="ValueFields" xml:space="preserve"><value>{0} fields</value></data>
+  <data name="ValueFieldsOne" xml:space="preserve"><value>{0} field</value></data>
   <data name="OneField" xml:space="preserve"><value>One field</value></data>
   <data name="SaveToValue" xml:space="preserve"><value>Save to {0}</value></data>
-  <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0} stages, {1} variables</value></data>
+  <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="DeleteProjectStatement" xml:space="preserve"><value>Removes the project and everything listed. The items its values come from stay.</value></data>
 </root>

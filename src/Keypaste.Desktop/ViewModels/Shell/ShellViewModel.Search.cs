@@ -104,14 +104,14 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         var vaults = VaultsIn(scope);
         return
         [
-            .. vaults.SelectMany(vault => vault.Folders.Select(folder => (object)new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count)))),
+            .. vaults.SelectMany(vault => vault.Folders.Select(folder => (object)new FolderRow(vault, folder.GroupPath, folder.Name, folder.Count))),
             .. SavedSearchRows(vaults),
         ];
     }
 
     /// <summary>The saved searches of <paramref name="vaults"/>, each with how many items meet it, as the search field's menu lists them.</summary>
     internal static IReadOnlyList<SmartGroupRow> SavedSearchRows(IReadOnlyList<VaultSection> vaults) =>
-        [.. vaults.SelectMany(vault => vault.SmartGroups.Select(smart => new SmartGroupRow(vault, smart.Group, Shown(smart.Count), vaults.Count > 1)))];
+        [.. vaults.SelectMany(vault => vault.SmartGroups.Select(smart => new SmartGroupRow(vault, smart.Group, smart.Count, vaults.Count > 1)))];
 
     /// <summary>The saved searches of the vault in view, which the search field's menu lists while it holds the keyboard.</summary>
     internal IReadOnlyList<SmartGroupRow> SavedSearches => _itemsVault.IsLocked ? [] : SavedSearchRows([_itemsVault]);

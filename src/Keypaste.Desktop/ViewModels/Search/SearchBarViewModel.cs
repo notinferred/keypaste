@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -505,7 +504,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             if (place is FolderRow folder && Fit(folder.Name) is { } folderHit)
             {
                 var writes = SearchQuery.Written(SearchQuery.FolderTerm(folder.GroupPath));
-                Rank(new SearchSuggestion(SuggestionKind.Folder, folder.Name, UseText.TermWithCount(writes, folder.Count), place: folder) { TextMarks = Spans(folderHit) }, folderHit.Score, 0);
+                Rank(new SearchSuggestion(SuggestionKind.Folder, folder.Name, UseText.TermWithCount(writes, folder.Items), place: folder) { TextMarks = Spans(folderHit) }, folderHit.Score, 0);
             }
             else if (term is null && place is SmartGroupRow smart && Fit(smart.Title) is { } smartHit)
             {
@@ -521,7 +520,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             {
                 var writes = SearchQuery.Written(new SearchTerm(SearchQuery.Tag, tag));
                 IReadOnlyList<TextSpan> marks = string.Equals(shown, tag, StringComparison.Ordinal) ? Spans(tagHit) : [];
-                Rank(new SearchSuggestion(SuggestionKind.Tag, shown, UseText.TermWithCount(writes, count.ToString(CultureInfo.CurrentCulture)), writes: writes) { TextMarks = marks }, tagHit.Score, 2);
+                Rank(new SearchSuggestion(SuggestionKind.Tag, shown, UseText.TermWithCount(writes, count), writes: writes) { TextMarks = marks }, tagHit.Score, 2);
             }
         }
 
@@ -532,7 +531,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 if (Fit(site.Key) is { } siteHit)
                 {
                     var writes = SearchQuery.Written(new SearchTerm(SearchQuery.Site, site.Key));
-                    Rank(new SearchSuggestion(SuggestionKind.Website, site.Key, UseText.TermWithCount(writes, site.Count().ToString(CultureInfo.CurrentCulture)), writes: writes) { TextMarks = Spans(siteHit) }, siteHit.Score, 3);
+                    Rank(new SearchSuggestion(SuggestionKind.Website, site.Key, UseText.TermWithCount(writes, site.Count()), writes: writes) { TextMarks = Spans(siteHit) }, siteHit.Score, 3);
                 }
             }
         }

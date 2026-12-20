@@ -376,7 +376,7 @@ internal sealed record LogRow
         {
             0 => null,
             1 => EnvProfileNames.LabelOf(sets[0]),
-            _ => $"{sets.Length} sets",
+            _ => UseText.Sets(sets.Length),
         };
 
         if (AuditText.Folded(entry) is { Length: > 0 } folded)
@@ -388,8 +388,8 @@ internal sealed record LogRow
         {
             var titles = entry.Entries.Select(Title).ToList();
             var groups = entry.Entries.Select(Group).Distinct(StringComparer.Ordinal).ToList();
-            var secrets = titles.Count <= 3 ? string.Join(", ", titles) : $"{titles.Count} secrets";
-            var where = set ?? (groups.Count == 1 ? Readable(groups[0]) : $"{groups.Count} groups");
+            var secrets = titles.Count <= 3 ? string.Join(", ", titles) : UseText.Secrets(titles.Count);
+            var where = set ?? (groups.Count == 1 ? Readable(groups[0]) : UseText.Groups(groups.Count));
 
             return (secrets, where);
         }
@@ -513,14 +513,12 @@ internal sealed record LogRow
 
         return minutes switch
         {
-            <= 0 => span.TotalSeconds >= 1 ? Count((int)Math.Round(span.TotalSeconds), "second") : null,
-            < 60 => Count(minutes, "minute"),
-            _ when minutes % 1_440 == 0 && minutes >= 2_880 => Count(minutes / 1_440, "day"),
-            _ => Count((int)Math.Round(minutes / 60.0), "hour"),
+            <= 0 => span.TotalSeconds >= 1 ? UseText.Seconds((long)Math.Round(span.TotalSeconds)) : null,
+            < 60 => UseText.Minutes(minutes),
+            _ when minutes % 1_440 == 0 && minutes >= 2_880 => UseText.Days(minutes / 1_440),
+            _ => UseText.Hours((long)Math.Round(minutes / 60.0)),
         };
     }
-
-    private static string Count(int n, string unit) => Invariant($"{n} {unit}{(n == 1 ? string.Empty : "s")}");
 
     private static string Title(string path)
     {

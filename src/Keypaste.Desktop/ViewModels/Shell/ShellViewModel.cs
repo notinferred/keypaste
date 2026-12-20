@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -1792,7 +1791,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             AgentsDetail = AgentsRefusing
                 ? unwritten ? "the audit log can't be written" : "the audit log won't open"
                 : waiting > 0
-                    ? string.Create(CultureInfo.InvariantCulture, $"{waiting} waiting · {ClientCount(clients)}")
+                    ? $"{UseText.Count(waiting)} waiting · {ClientCount(clients)}"
                     : ClientCount(clients);
             SetCount(DestinationKind.AgentActivity, waiting);
             AgentsRow.Waiting = AgentsRefusing ? 0 : waiting;
@@ -1822,7 +1821,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private static string ClientCount(int count) => count switch
     {
         0 => "none connected",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{count} connected"),
+        _ => $"{UseText.Count(count)} connected",
     };
 
     private void OnStatusTick()
@@ -2220,7 +2219,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (tools.Where(tool => tool.Repointed).Select(tool => tool.Client.DisplayName).ToList() is { Count: > 0 } repointed)
         {
-            said.Add($"{Listed(repointed)} now {(repointed.Count == 1 ? "reaches" : "reach")} this vault in its new place.");
+            said.Add(UseText.NowReachThisVault(repointed.Count, Listed(repointed)));
         }
 
         foreach (var tool in tools.Where(tool => tool.Repointed && tool.Backup is not null))
@@ -2263,7 +2262,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (items.Count > 3)
         {
-            named.Add(items.Count == 4 ? "1 more item" : Invariant($"{items.Count - 3} more items"));
+            named.Add(UseText.MoreItems(items.Count - 3));
         }
 
         if (unsaved.Count > items.Count)

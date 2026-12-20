@@ -302,7 +302,7 @@ internal sealed partial class ShellViewModel
 
         if (Vaults.Holding(path) is null && Vaults.Listed.Count >= Core.Settings.LocalAccount.MaximumVaults)
         {
-            ShowToast($"{AccountSection.LocalTitle} holds {Core.Settings.LocalAccount.MaximumVaults} vaults at most. Close one first.", ToastTone.Warning);
+            ShowToast($"{AccountSection.LocalTitle} holds {UseText.Vaults(Core.Settings.LocalAccount.MaximumVaults)} at most. Close one first.", ToastTone.Warning);
             return;
         }
 
@@ -320,7 +320,7 @@ internal sealed partial class ShellViewModel
 
         if (Vaults.Listed.Count >= Core.Settings.LocalAccount.MaximumVaults)
         {
-            ShowToast($"{AccountSection.LocalTitle} holds {Core.Settings.LocalAccount.MaximumVaults} vaults at most. Close one first.", ToastTone.Warning);
+            ShowToast($"{AccountSection.LocalTitle} holds {UseText.Vaults(Core.Settings.LocalAccount.MaximumVaults)} at most. Close one first.", ToastTone.Warning);
             return;
         }
 
@@ -736,14 +736,14 @@ internal sealed partial class ShellViewModel
         if (vault.Folders.Count > 0)
         {
             rows.Add(new SectionRow(ItemPlace.Folder));
-            rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count))));
+            rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, folder.Count)));
         }
 
         rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         return rows;
     }
 
-    private static string Shown(int count) => count > 0 ? count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    private static string Shown(int count) => UseText.Count(count, hideZero: true);
 
     private void ShowSecurityCount()
     {

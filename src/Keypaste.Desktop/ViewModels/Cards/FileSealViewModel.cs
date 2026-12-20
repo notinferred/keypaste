@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -19,11 +20,12 @@ internal sealed class FileSealViewModel : PromptViewModel
         Project = prompt.Project;
         Lines = [.. prompt.Lines.Select(line => new FileSealLineViewModel(line))];
         SealLine = prompt.SealLine;
-        MoreLines = prompt.MoreLines > 0 ? string.Create(CultureInfo.InvariantCulture, $"+ {prompt.MoreLines} more lines") : string.Empty;
+        MoreLines = prompt.MoreLines > 0 ? UseText.Plural(prompt.MoreLines, "+ {0} more line", "+ {0} more lines") : string.Empty;
         HasAddedLiteral = prompt.AddedLiterals > 0;
-        LiteralWarning = prompt.AddedLiterals == 1
-            ? "One line now holds a value in the clear: anyone who reads this file or its git history sees it."
-            : string.Create(CultureInfo.InvariantCulture, $"{prompt.AddedLiterals} lines now hold a value in the clear: anyone who reads this file or its git history sees them.");
+        LiteralWarning = UseText.Plural(
+            prompt.AddedLiterals,
+            "One line now holds a value in the clear: anyone who reads this file or its git history sees it.",
+            "{0} lines now hold a value in the clear: anyone who reads this file or its git history sees them.");
         CanSeal = prompt.CanSeal;
         Rewritten = prompt.Rewritten ?? string.Empty;
         Since = prompt.VerifiedAt is { } at

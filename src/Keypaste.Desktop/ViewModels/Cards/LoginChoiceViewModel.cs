@@ -90,7 +90,7 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
     protected override bool CanAllow => Picked is not null || Volatile.Read(ref _savesNew);
 
     /// <inheritdoc/>
-    protected override string Asks => $"{_prompt.Identity.Browser} asks which login on {_prompt.Site} gets a new password; {Rows.Count} match";
+    protected override string Asks => $"{_prompt.Identity.Browser} asks which login on {_prompt.Site} gets a new password; " + UseText.Plural(Rows.Count, "{0} matches", "{0} match");
 
     /// <inheritdoc/>
     protected override void OnAllowsChanged() => SaveNewCommand.NotifyCanExecuteChanged();

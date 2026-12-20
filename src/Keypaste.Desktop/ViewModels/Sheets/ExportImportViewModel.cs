@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Import;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Sheets;
@@ -109,7 +109,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     internal string CardDetail => State switch
     {
         ExportDialogState.Reading => "Reading…",
-        ExportDialogState.Previewing or ExportDialogState.Imported => $"{Format} · {Items(ItemCount)}",
+        ExportDialogState.Previewing or ExportDialogState.Imported => $"{Format} · {UseText.Items(ItemCount)}",
         _ => string.Empty,
     };
 
@@ -141,9 +141,8 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>The preview's first line: how many items it would import, and how many of them the vault already has a name for.</summary>
     internal string Summary => HeldCount switch
     {
-        0 => $"{Items(Plan?.Rows.Count ?? 0)} to import",
-        1 => $"{Items(Plan?.Rows.Count ?? 0)} to import, 1 duplicate",
-        var held => string.Create(CultureInfo.InvariantCulture, $"{Items(Plan?.Rows.Count ?? 0)} to import, {held} duplicates"),
+        0 => $"{UseText.Items(Plan?.Rows.Count ?? 0)} to import",
+        var held => $"{UseText.Items(Plan?.Rows.Count ?? 0)} to import, {UseText.Duplicates(held)}",
     };
 
     /// <summary>Whether an item whose name the vault already has lands beside it, the default.</summary>
@@ -169,7 +168,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         }
     }
 
-    internal string NotImportedLabel => string.Create(CultureInfo.InvariantCulture, $"Not imported ({NotImported.Count})");
+    internal string NotImportedLabel => $"Not imported ({UseText.Count(NotImported.Count)})";
 
     internal bool HasNotImported => (IsPreviewing || IsImported) && NotImported.Count > 0;
 
@@ -184,7 +183,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     internal bool HasTrailingMessage => HasMessage && !IsUnreadable;
 
     /// <summary><c>Import 142 items</c>, counting the items that land.</summary>
-    internal string ConfirmText => $"Import {Items(Plan?.Landing ?? 0)}";
+    internal string ConfirmText => $"Import {UseText.Items(Plan?.Landing ?? 0)}";
 
     /// <summary>False while the plan is refused, nothing lands or the vault is locked.</summary>
     internal bool CanConfirm => IsPreviewing && Plan is { Refusal: null, Landing: > 0 } && _session.IsUnlocked;
@@ -202,7 +201,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     [NotifyPropertyChangedFor(nameof(ImportedText))]
     internal partial int Imported { get; private set; }
 
-    internal string ImportedText => $"Imported {Items(Imported)} into {Show(_into)}";
+    internal string ImportedText => $"Imported {UseText.Items(Imported)} into {Show(_into)}";
 
     /// <summary>The export while it is held. A test seam for when its attachments go.</summary>
     internal ExportSource? Source => _source;
@@ -254,7 +253,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
         if (imported && _session.IsUnlocked)
         {
-            _announce($"Imported {Items(Imported)} from {FileName}");
+            _announce($"Imported {UseText.Items(Imported)} from {FileName}");
         }
 
         Closed?.Invoke(this, EventArgs.Empty);
@@ -367,7 +366,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
                 // Closed by a lock or another import while the write ran: what it did is still said.
                 if (write.Outcome == WriteOutcome.Saved)
                 {
-                    _announce($"Imported {Items(write.Value!.Entries)} from {FileName}");
+                    _announce($"Imported {UseText.Items(write.Value!.Entries)} from {FileName}");
                 }
 
                 return;
@@ -434,7 +433,4 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     private static string Shown(EntryName name) => Show(name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}");
 
     private static string Prose(string text) => DisplayTextSanitizer.Sanitize(text).Text;
-
-    private static string Items(int count) =>
-        count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
 }

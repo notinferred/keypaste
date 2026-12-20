@@ -261,8 +261,7 @@ internal sealed partial class LogViewModel : ObservableObject
     internal string UnreadableNote => _history.Unreadable switch
     {
         0 => string.Empty,
-        1 => Strings.OneLineOfThisLogCouldNotBeRead,
-        var n => string.Create(CultureInfo.InvariantCulture, $"{n} lines of this log could not be read as records. Check log integrity says why."),
+        var n => UseText.UnreadableLogLines(n),
     };
 
     internal bool HasUnreadableNote => HasTable && _history.Unreadable > 0;
@@ -456,11 +455,12 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary><c>4,812 entries since 3 Nov 2026</c>, or <c>2 of 8 entries · refused calls only</c> when a filter hides some.</summary>
     internal static string Tally(int shown, int total, string words, DateTime? since = null)
     {
-        var noun = total == 1 ? "entry" : "entries";
+        // In code, not the labels: their word check retires "entries", which the log's drawings write.
+        var entries = UseText.Plural(total, "{0} entry", "{0} entries");
 
         return words.Length == 0
-            ? string.Create(CultureInfo.CurrentCulture, $"{total:N0} {noun}") + (since is { } day ? $" since {day.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}" : string.Empty)
-            : string.Create(CultureInfo.CurrentCulture, $"{shown:N0} of {total:N0} {noun} · {words}");
+            ? entries + (since is { } day ? $" since {day.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}" : string.Empty)
+            : $"{UseText.Count(shown)} of {entries} · {words}";
     }
 
     /// <summary>Dated rows newest first, a later line first on a tie, then the undated ones, a later line first.</summary>

@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -109,8 +110,7 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     internal static string CountOfValues(int count) => count switch
     {
         0 => "no values",
-        1 => "1 value",
-        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} values"),
+        _ => UseText.Values(count),
     };
 
     /// <inheritdoc/>
