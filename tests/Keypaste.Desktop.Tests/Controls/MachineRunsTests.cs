@@ -35,7 +35,7 @@ public sealed class MachineRunsTests
     [InlineData("read:project/environment/KEY, or * for the whole set.", "read:project/environment/KEY")]
     [InlineData("Run it with --client-label work.", "--client-label")]
     [InlineData("Connect changes only /Users/maya/Library/Application Support/Claude/claude_desktop_config.json, and keeps it.", "/Users/maya/Library/Application Support/Claude/claude_desktop_config.json")]
-    [InlineData("C:\\Users\\Maya Ochoa\\AppData\\Roaming\\Code\\User\\mcp.json is not valid JSON.", "C:\\Users\\Maya Ochoa\\AppData\\Roaming\\Code\\User\\mcp.json")]
+    [InlineData("C:\\Users\\Maya Rivera\\AppData\\Roaming\\Code\\User\\mcp.json is not valid JSON.", "C:\\Users\\Maya Rivera\\AppData\\Roaming\\Code\\User\\mcp.json")]
     [InlineData("Open ~/My Vaults/work vault.kdbx now.", "~/My Vaults/work vault.kdbx")]
     [InlineData("Saved to /tmp/a.kdbx. Work/linear is next.", "/tmp/a.kdbx")]
     [InlineData("Saved to /tmp/a then closed.", "/tmp/a")]

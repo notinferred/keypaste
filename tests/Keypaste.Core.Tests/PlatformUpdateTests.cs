@@ -25,7 +25,7 @@ namespace Keypaste.Core.Tests;
 public sealed class PlatformUpdateTests : IDisposable
 {
     private const string _team = "ABCDE12345";
-    private const string _subject = "CN=Dan Ochoa Barrios, O=Dan Ochoa Barrios, L=Example, S=Example, C=US";
+    private const string _subject = "CN=Example Publisher, O=Example Publisher, L=Example, S=Example, C=US";
     private const string _identity = "1.3.6.1.4.1.311.97.123456789.1.2";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-platform-update-").FullName;
@@ -727,7 +727,7 @@ public sealed class PlatformUpdateTests : IDisposable
                 {
                     "not-notarized" => Exit(0, error: $"{path}: accepted\nsource=Developer ID\norigin=Developer ID Application: Someone ({_team})"),
                     "rejected" => Exit(3, error: $"{path}: rejected\nsource=Unnotarized Developer ID"),
-                    _ => Exit(0, error: $"{path}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Dan Ochoa Barrios ({_team})"),
+                    _ => Exit(0, error: $"{path}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Example Publisher ({_team})"),
                 },
                 (MacBundleUpdate.Plutil, _) when fault.StartsWith("newer-installed", StringComparison.Ordinal) && IsInstalled(path) => Exit(0, output: "1.0.2\n"),
                 (MacBundleUpdate.Plutil, _) when fault == "older-installed" && IsInstalled(path) => Exit(0, output: "1.0.0\n"),

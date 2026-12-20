@@ -30,7 +30,7 @@ public sealed class AccessIndexTests : IDisposable
     [Theory]
     [InlineData("https://evilgithub.com")]
     [InlineData("https://github.com.evil.io")]
-    [InlineData("mailto:dan@github.com")]
+    [InlineData("mailto:alex@github.com")]
     public void A_host_on_another_site_or_one_that_does_not_parse_matches_nothing(string host) =>
         Assert.Empty(Find(Everything(), new AccessQuery(Host: host)));
 
@@ -70,15 +70,15 @@ public sealed class AccessIndexTests : IDisposable
     [Fact]
     public void Text_never_matches_what_an_agent_is_not_shown()
     {
-        (VaultEntry, string[]) mail = (new VaultEntry { Title = "Mail", GroupPath = "Work", Url = "https://mail.example.com/secret-inbox", Username = "dan@mail", Password = "hunter2", Notes = "recovery-words" }, ["finance", "env:web"]);
+        (VaultEntry, string[]) mail = (new VaultEntry { Title = "Mail", GroupPath = "Work", Url = "https://mail.example.com/secret-inbox", Username = "alex@mail", Password = "hunter2", Notes = "recovery-words" }, ["finance", "env:web"]);
         var entries = Index(mail);
         var hidden = Index(showsUsername: false, mail);
 
         Assert.Single(Find(entries, new AccessQuery(Text: "mail")));
         Assert.Single(Find(entries, new AccessQuery(Text: "web")));
         Assert.Single(Find(entries, new AccessQuery(Text: "password")));
-        Assert.Single(Find(entries, new AccessQuery(Text: "dan")));
-        Assert.Empty(Find(hidden, new AccessQuery(Text: "dan")));
+        Assert.Single(Find(entries, new AccessQuery(Text: "alex")));
+        Assert.Empty(Find(hidden, new AccessQuery(Text: "alex")));
         Assert.All(
             new[] { "finance", "secret-inbox", "hunter2", "recovery-words", "mail finance" },
             text => Assert.Empty(Find(entries, new AccessQuery(Text: text))));
@@ -224,9 +224,9 @@ public sealed class AccessIndexTests : IDisposable
     {
         IndexedEntry[] entries =
         [
-            Item("Work", "GitHub", username: "dan"),
-            Item("Work", "Gist", username: "dan"),
-            Item("Work", "GitLab", username: "Dan"),
+            Item("Work", "GitHub", username: "alex"),
+            Item("Work", "Gist", username: "alex"),
+            Item("Work", "GitLab", username: "Alex"),
             Item("Work", "Bitbucket"),
         ];
 
@@ -285,7 +285,7 @@ public sealed class AccessIndexTests : IDisposable
         };
 
     private IReadOnlyList<IndexedEntry> Everything() => Index(
-        (new VaultEntry { Title = _github.Title, GroupPath = _github.GroupPath, Kind = ItemKind.Login, Url = "https://github.com", Username = "dan", Password = "pw" }, ["env:web"]),
+        (new VaultEntry { Title = _github.Title, GroupPath = _github.GroupPath, Kind = ItemKind.Login, Url = "https://github.com", Username = "alex", Password = "pw" }, ["env:web"]),
         (new VaultEntry { Title = _token.Title, GroupPath = _token.GroupPath, Kind = ItemKind.ApiKey, Url = "https://api.github.com", Password = "pw" }, []),
         (new VaultEntry { Title = _gist.Title, GroupPath = _gist.GroupPath, Kind = ItemKind.Login, Url = "https://gist.github.com", Password = "pw" }, ["env:web:prod"]),
         (new VaultEntry { Title = _database.Title, GroupPath = _database.GroupPath, Kind = ItemKind.Database, Password = "pw" }, ["env:web:prod"]),

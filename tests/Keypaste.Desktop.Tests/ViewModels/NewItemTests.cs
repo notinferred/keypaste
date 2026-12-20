@@ -502,19 +502,19 @@ public sealed class NewItemTests : IDisposable
     [Fact]
     public void The_username_box_suggests_the_usernames_the_vault_uses_and_never_another_field()
     {
-        _session.Unlocked!.AddEntry(new VaultEntry { Title = "mail", Username = "dan@example.com", Password = "dan-secret-password", Notes = "dan-recovery-code" });
-        _session.Unlocked.AddEntry(new VaultEntry { Title = "chat", Username = "Dan", Password = "p" });
+        _session.Unlocked!.AddEntry(new VaultEntry { Title = "mail", Username = "alex@example.com", Password = "alex-secret-password", Notes = "alex-recovery-code" });
+        _session.Unlocked.AddEntry(new VaultEntry { Title = "chat", Username = "Alex", Password = "p" });
         var form = NewItemForm.Open(_entries);
 
         Assert.Empty(form.SuggestedUsernames);
         Assert.Null(form.SuggestedUsernamesSpoken);
 
-        form.Username = "dan";
+        form.Username = "alex";
 
-        Assert.Equal(["Dan", "dan@example.com"], form.SuggestedUsernames);
-        Assert.Equal("Completes to dan@example.com, used in this vault. Tab accepts it; Down arrow lists all 2 matches; Escape dismisses it.", form.SuggestedUsernamesSpoken);
+        Assert.Equal(["Alex", "alex@example.com"], form.SuggestedUsernames);
+        Assert.Equal("Completes to alex@example.com, used in this vault. Tab accepts it; Down arrow lists all 2 matches; Escape dismisses it.", form.SuggestedUsernamesSpoken);
 
-        form.Username = "dan@example.com";
+        form.Username = "alex@example.com";
 
         Assert.Empty(form.SuggestedUsernames);
 
@@ -528,7 +528,7 @@ public sealed class NewItemTests : IDisposable
     {
         for (var index = 0; index < 10; index++)
         {
-            _session.Unlocked!.AddEntry(new VaultEntry { Title = $"mail {index}", Username = $"dan{index}@example.com", Password = "p" });
+            _session.Unlocked!.AddEntry(new VaultEntry { Title = $"mail {index}", Username = $"alex{index}@example.com", Password = "p" });
         }
 
         var form = NewItemForm.Open(_entries);

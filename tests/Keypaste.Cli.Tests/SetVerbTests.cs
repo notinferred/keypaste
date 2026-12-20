@@ -50,7 +50,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, "old-value");
         _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "dan", "--url", "https://chase.example", "--notes", "n"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "alex", "--url", "https://chase.example", "--notes", "n"));
         _harness.Stderr.GetStringBuilder().Clear();
 
         _harness.Prompt.Enqueue(_master, _value);
@@ -59,7 +59,7 @@ public sealed class SetVerbTests : IDisposable
         var entry = Read("Banking", "Chase");
         Assert.NotNull(entry);
         Assert.Equal(_value, entry.Password);
-        Assert.Equal("dan", entry.Username);
+        Assert.Equal("alex", entry.Username);
         Assert.Equal("https://chase.example", entry.Url);
         Assert.Equal("n", entry.Notes);
         Assert.Contains("  ✓ updated Banking/Chase · the old value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
@@ -90,7 +90,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, "old-value");
         _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "dan"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "alex"));
         _harness.ResetOutput();
 
         _harness.Prompt.Enqueue(_master);
@@ -98,7 +98,7 @@ public sealed class SetVerbTests : IDisposable
 
         var entry = Read("Banking", "Chase")!;
         Assert.Equal(PasswordGenerator.DefaultLength, entry.Password.Length);
-        Assert.Equal("dan", entry.Username);
+        Assert.Equal("alex", entry.Username);
         Assert.StartsWith(
             $"  ✓ updated Banking/Chase · {PasswordGenerator.DefaultLength}-character password generated · the old value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
@@ -140,10 +140,10 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = typed;
         _harness.Prompt.Enqueue([_master, .. Enumerable.Repeat(_value, asked.Length - 1)]);
 
-        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "alex", "--url", "https://github.example"));
 
         var entry = Read("Work", "github")!;
-        Assert.Equal(("dan", "https://github.example", _value), (entry.Username, entry.Url, entry.Password));
+        Assert.Equal(("alex", "https://github.example", _value), (entry.Username, entry.Url, entry.Password));
         Assert.Equal(asked, _harness.Prompt.PromptsSeen);
         Assert.Contains("keypaste set: 'Work/github' is a new item, so it needs a password too; --generate makes one" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.Contains("  ✓ created Work/github" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
@@ -158,7 +158,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "dan"));
+        _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "alex"));
 
         Assert.Contains("keypaste set: No value given. Type it at the prompt or pipe it in.", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
@@ -175,12 +175,12 @@ public sealed class SetVerbTests : IDisposable
 
         _harness.Prompt.PromptsSeen.Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "alex", "--url", "https://github.example"));
 
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         var entry = Read("Work", "github")!;
         Assert.Equal(_value, entry.Password);
-        Assert.Equal("dan", entry.Username);
+        Assert.Equal("alex", entry.Username);
         Assert.Equal("https://github.example", entry.Url);
         Assert.Equal("kept", entry.Notes);
         Assert.StartsWith("  ✓ set username and URL on Work/github · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
@@ -212,10 +212,10 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "alex", "--url", "https://github.example", "--password"));
 
         var entry = Read("Work", "github")!;
-        Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
+        Assert.Equal((_value, "alex", "https://github.example"), (entry.Password, entry.Username, entry.Url));
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: "], _harness.Prompt.PromptsSeen);
         Assert.StartsWith("  ✓ created Work/github" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
@@ -237,10 +237,10 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = true;
         _harness.Prompt.Enqueue(_master, _value, _value);
 
-        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "alex", "--url", "https://github.example", "--password"));
 
         var entry = Read("Work", "github")!;
-        Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
+        Assert.Equal((_value, "alex", "https://github.example"), (entry.Password, entry.Username, entry.Url));
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "], _harness.Prompt.PromptsSeen);
         Assert.StartsWith("  ✓ set username, URL and password on Work/github · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
@@ -268,7 +268,7 @@ public sealed class SetVerbTests : IDisposable
     [Theory]
     [InlineData(null, null)]
     [InlineData("--generate", null)]
-    [InlineData("--username", "dan")]
+    [InlineData("--username", "alex")]
     public void Set_APathTwoItemsAnswerTo_IsRefused_AndWritesNothing(string? flag, string? value)
     {
         string[] part = [.. new[] { flag, value }.OfType<string>()];
@@ -423,7 +423,7 @@ public sealed class SetVerbTests : IDisposable
         Assert.Single(vault.ReadEntries(), entry => entry.Title == "Chase");
     }
 
-    public static TheoryData<string> NewItemParts => ["", "--username dan", "--username dan --password"];
+    public static TheoryData<string> NewItemParts => ["", "--username alex", "--username alex --password"];
 
     /// <summary>A new item's title is refused before its password is asked for, whichever parts the run sets.</summary>
     [Theory]

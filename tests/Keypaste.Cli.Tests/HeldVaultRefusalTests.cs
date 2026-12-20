@@ -120,7 +120,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         return verb switch
         {
             "set" => ["set", "Work/github", .. vault],
-            "set --username" => ["set", "Work/new", "--username", "dan", .. vault],
+            "set --username" => ["set", "Work/new", "--username", "alex", .. vault],
             "set --generate" => ["set", "Work/github", "--generate", .. vault],
             "rm" => ["rm", "Work/github", "--yes", .. vault],
             "rm --field" => ["rm", "Work/github", "--field", "KEY", .. vault],

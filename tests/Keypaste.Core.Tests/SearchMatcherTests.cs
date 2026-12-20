@@ -192,10 +192,10 @@ public sealed class SearchMatcherTests
     [Fact]
     public void People_compare_the_websites_host_as_written_and_its_whole_address()
     {
-        var names = SearchMatcher.PeopleNames(new EntryName("Work", "Mail"), "dan", "https://Mail.Example.com/inbox", ["finance"]);
+        var names = SearchMatcher.PeopleNames(new EntryName("Work", "Mail"), "alex", "https://Mail.Example.com/inbox", ["finance"]);
 
         Assert.Equal(
-            [(SearchField.Title, "Mail"), (SearchField.Group, "Work"), (SearchField.Username, "dan"), (SearchField.Host, "Mail.Example.com"), (SearchField.Url, "https://Mail.Example.com/inbox"), (SearchField.Tag, "finance")],
+            [(SearchField.Title, "Mail"), (SearchField.Group, "Work"), (SearchField.Username, "alex"), (SearchField.Host, "Mail.Example.com"), (SearchField.Url, "https://Mail.Example.com/inbox"), (SearchField.Tag, "finance")],
             names.Select(name => (name.Field, name.Text)));
         Assert.Equal(new TextSpan(8, 16), SearchMatcher.HostIn("https://Mail.Example.com/inbox"));
         Assert.Null(SearchMatcher.HostIn("not a website"));

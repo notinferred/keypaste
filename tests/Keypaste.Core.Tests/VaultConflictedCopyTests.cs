@@ -28,7 +28,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
 
     [Theory]
     [InlineData("vault (conflicted copy 2026-11-09 120000).kdbx", true)]
-    [InlineData("vault (Dan's conflicted copy 2026-11-09).kdbx", true)]
+    [InlineData("vault (Alex's conflicted copy 2026-11-09).kdbx", true)]
     [InlineData("vault.sync-conflict-20261109-120000-ABCDEFG.kdbx", true)]
     [InlineData("vault-other.kdbx", false)]
     [InlineData("vault 2.kdbx", false)]

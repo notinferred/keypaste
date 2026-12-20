@@ -18,7 +18,7 @@ public sealed class VaultIndexTests : IDisposable
     [InlineData("  HTTP://Example.COM/path  ", "http://example.com:80")]
     [InlineData("http://localhost:3000/", "http://localhost:3000")]
     [InlineData("https://user:pw@github.com/", null)]
-    [InlineData("mailto:dan@example.com", null)]
+    [InlineData("mailto:alex@example.com", null)]
     [InlineData("ftp://files.example.com/", null)]
     [InlineData("not a url", null)]
     [InlineData("", null)]
@@ -33,10 +33,10 @@ public sealed class VaultIndexTests : IDisposable
     public void A_username_is_read_only_while_settings_shows_usernames()
     {
         using var vault = Saved(
-            new VaultEntry { Title = "GitHub", GroupPath = "Web", Username = "dan", Password = "pw" },
+            new VaultEntry { Title = "GitHub", GroupPath = "Web", Username = "alex", Password = "pw" },
             new VaultEntry { Title = "Blank", GroupPath = "Web", Password = "pw" });
 
-        Assert.Equal(["dan", null], Index(vault, showsUsername: true).Select(entry => entry.Username));
+        Assert.Equal(["alex", null], Index(vault, showsUsername: true).Select(entry => entry.Username));
         Assert.Equal([null, null], Index(vault, showsUsername: false).Select(entry => entry.Username));
     }
 

@@ -27,13 +27,13 @@ public sealed class UsernameSuggestionsKeyboardTests
     {
         using var shell = Open(out var entries, out var box);
 
-        shell.Window.KeyTextInput("dan");
+        shell.Window.KeyTextInput("alex");
         RenderedShell.Drain();
 
         Assert.True(box.IsDropDownOpen, "no list of matches opened under the username");
         Assert.Null(box.CompletionShown);
-        Assert.Equal("dan", entries.NewItem!.Username);
-        Assert.Contains("dan@example.com", entries.NewItem.SuggestedUsernamesSpoken, StringComparison.Ordinal);
+        Assert.Equal("alex", entries.NewItem!.Username);
+        Assert.Contains("alex@example.com", entries.NewItem.SuggestedUsernamesSpoken, StringComparison.Ordinal);
         foreach (var secret in RenderedShell.Secrets.Append(_password))
         {
             AutomationSurface.AssertNothingExposes(shell.Window, secret);
@@ -43,7 +43,7 @@ public sealed class UsernameSuggestionsKeyboardTests
         Press(shell, PhysicalKey.Enter);
 
         Assert.False(box.IsDropDownOpen);
-        Assert.Equal("dan@example.com", entries.NewItem.Username);
+        Assert.Equal("alex@example.com", entries.NewItem.Username);
         Assert.True(box.IsKeyboardFocusWithin);
         Assert.True(entries.IsAdding);
     });
@@ -58,7 +58,7 @@ public sealed class UsernameSuggestionsKeyboardTests
 
         Assert.True(box.IsDropDownOpen);
         Assert.Null(box.CompletionShown);
-        Assert.Equal(["dan@example.com", "ops@example.com"], entries.NewItem!.SuggestedUsernames);
+        Assert.Equal(["alex@example.com", "ops@example.com"], entries.NewItem!.SuggestedUsernames);
         Assert.DoesNotContain("mono", box.Classes);
 
         Press(shell, PhysicalKey.ArrowDown);
@@ -75,27 +75,27 @@ public sealed class UsernameSuggestionsKeyboardTests
     {
         using var shell = Open(out var entries, out var box);
 
-        shell.Window.KeyTextInput("dan");
+        shell.Window.KeyTextInput("alex");
         RenderedShell.Drain();
         Assert.True(box.IsDropDownOpen);
 
         Press(shell, PhysicalKey.Escape);
 
         Assert.False(box.IsDropDownOpen);
-        Assert.Equal("dan", entries.NewItem!.Username);
+        Assert.Equal("alex", entries.NewItem!.Username);
         Assert.True(entries.IsAdding);
     });
 
     [Fact]
     public void The_completion_is_the_first_match_that_starts_with_what_is_typed()
     {
-        string[] matching = ["ops@dan.dev", "Dan@example.com", "dan.o@example.com"];
+        string[] matching = ["ops@alex.test", "Alex@example.com", "alex.r@example.com"];
 
-        Assert.Equal("Dan@example.com", UsernameSuggestions.Completion("dan", matching));
+        Assert.Equal("Alex@example.com", UsernameSuggestions.Completion("alex", matching));
         Assert.Null(UsernameSuggestions.Completion("example", matching));
         Assert.Null(UsernameSuggestions.Completion(string.Empty, matching));
-        Assert.Null(UsernameSuggestions.Completion("dan@example.com", ["dan@example.com"]));
-        Assert.StartsWith("Completes to Dan@example.com", UsernameSuggestions.Spoken("dan", matching), StringComparison.Ordinal);
+        Assert.Null(UsernameSuggestions.Completion("alex@example.com", ["alex@example.com"]));
+        Assert.StartsWith("Completes to Alex@example.com", UsernameSuggestions.Spoken("alex", matching), StringComparison.Ordinal);
         Assert.StartsWith("3 usernames", UsernameSuggestions.Spoken("example", matching), StringComparison.Ordinal);
     }
 
@@ -105,7 +105,7 @@ public sealed class UsernameSuggestionsKeyboardTests
             "keypaste-username-suggestions-",
             vault =>
             {
-                vault.AddEntry(new VaultEntry { Title = "mail", Username = "dan@example.com", Password = _password });
+                vault.AddEntry(new VaultEntry { Title = "mail", Username = "alex@example.com", Password = _password });
                 vault.AddEntry(new VaultEntry { Title = "ops", Username = "ops@example.com", Password = _password });
             });
         entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

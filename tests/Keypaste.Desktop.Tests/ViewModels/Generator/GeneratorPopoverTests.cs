@@ -301,7 +301,7 @@ public sealed class GeneratorPopoverTests : IDisposable
     public void Edits_username_box_suggests_the_vaults_usernames_once_something_is_typed()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
-        context.Vault.AddEntry(new VaultEntry { Title = "mail", Username = "dan@example.com", Password = "dan-secret-password" });
+        context.Vault.AddEntry(new VaultEntry { Title = "mail", Username = "alex@example.com", Password = "alex-secret-password" });
         var detail = context.Open(_checking);
 
         detail.EditPartCommand.Press(ItemParts.Username);
@@ -309,7 +309,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         detail.DraftUsername = "example";
 
-        Assert.Contains("dan@example.com", detail.SuggestedUsernames);
+        Assert.Contains("alex@example.com", detail.SuggestedUsernames);
         Assert.DoesNotContain(detail.SuggestedUsernames, username => username.Contains("secret", StringComparison.Ordinal));
         Assert.NotNull(detail.SuggestedUsernamesSpoken);
 

@@ -344,7 +344,7 @@ internal static partial class ScreenDrawing
 
         using (var personal = ClaimedVault.Create(personalPath, _master))
         {
-            personal.AddEntry(new VaultEntry { Title = "gmail", Username = "maya.ortiz@gmail.com", Password = "demo-gm-3a11", Url = "https://mail.google.com" });
+            personal.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@example.com", Password = "demo-gm-3a11", Url = "https://mail.google.com" });
             personal.AddEntry(new VaultEntry { Title = "netflix", Username = "maya.o", Password = "demo-nf-82Lq", Url = "https://netflix.com" });
             personal.AddEntry(new VaultEntry { Title = "home wifi", Password = "demo-wifi-f3a9", Notes = "Router in the hall cupboard." });
             personal.Save();
@@ -1843,7 +1843,7 @@ internal static partial class ScreenDrawing
         {
             foreign.AddEntry(new VaultEntry { Title = "Checking", Username = "maya.ortiz", Password = "demo-bank-1", GroupPath = "Banking" });
             foreign.AddEntry(new VaultEntry { Title = "Savings", Username = "maya.ortiz", Password = "demo-bank-2", GroupPath = "Banking" });
-            foreign.AddEntry(new VaultEntry { Title = "fastmail", Username = "maya@fastmail.com", Password = "demo-mail", GroupPath = "Email" });
+            foreign.AddEntry(new VaultEntry { Title = "fastmail", Username = "maya@example.org", Password = "demo-mail", GroupPath = "Email" });
             foreign.AddEntry(new VaultEntry { Title = "homelab", Username = "maya", Password = "demo-ssh-1", GroupPath = "SSH" });
             foreign.AddEntry(new VaultEntry { Title = "nas", Username = "admin", Password = "demo-ssh-2", GroupPath = "SSH" });
             foreign.AddEntry(new VaultEntry { Title = "POSTGRES_URL", Password = "demo-pg", GroupPath = "env/acme-jobs" });
@@ -1924,7 +1924,7 @@ internal static partial class ScreenDrawing
                     {
                       "id": "item-fastmail", "folderId": "folder-personal", "type": 1, "name": "fastmail",
                       "fields": [ { "name": "Password", "value": "demo-bw-old", "type": 1, "linkedId": null } ],
-                      "login": { "username": "maya@fastmail.com", "password": "demo-bw-mail" }
+                      "login": { "username": "maya@example.org", "password": "demo-bw-mail" }
                     },
                     {
                       "id": "item-visa", "folderId": "folder-personal", "type": 3, "name": "Visa",
@@ -2101,7 +2101,7 @@ internal static partial class ScreenDrawing
             vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alice@example.test", Password = "alice-password", Notes = Notes, GroupPath = "services" });
             vault.AddEntry(new VaultEntry { Title = "Mail", Username = "bob@example.test", Password = "bob-password", Notes = Notes, GroupPath = "services" });
             vault.AddEntry(new VaultEntry { Title = "Forum", Username = "carol@example.test", Password = "carol-correct-horse-battery-staple", GroupPath = "services" });
-            vault.AddEntry(new VaultEntry { Title = "Forum", Username = "dan@example.test", Password = "dan-correct-horse-battery-staple", GroupPath = "services" });
+            vault.AddEntry(new VaultEntry { Title = "Forum", Username = "alex@example.test", Password = "alex-correct-horse-battery-staple", GroupPath = "services" });
         });
 
         Wait(shell.Shell.Recommendations.Checking);
@@ -3677,7 +3677,7 @@ internal static partial class ScreenDrawing
             vault.AddTag(new EntryName("Work", "github"), "work");
             vault.AddEntry(new VaultEntry { Title = "aws-console", Username = "maya.ortiz", Password = "demo-aws-51Nf", Url = "https://console.aws.amazon.com", GroupPath = "Work" });
             vault.AddEntry(new VaultEntry { Title = "linear", Username = "maya@acme.dev", Password = "demo-lin-a91K", Url = "https://linear.app", GroupPath = "Work", Notes = "Workspace admin.\nLINEAR_API_KEY=demo-lin-api-5c2e" });
-            vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya.ortiz@gmail.com", Password = "demo-gm-3a11", Url = "https://mail.google.com", GroupPath = "Personal" });
+            vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@example.com", Password = "demo-gm-3a11", Url = "https://mail.google.com", GroupPath = "Personal" });
             vault.AddEntry(new VaultEntry { Title = "home wifi", Password = "demo-wifi-f3a9", Notes = "Router in the hall cupboard.", GroupPath = "Personal" });
 
             foreach (var key in new[] { "DATABASE_URL", "STRIPE_SECRET_KEY", "OPENAI_API_KEY", "REDIS_URL", "JWT_SIGNING_KEY", "SENTRY_DSN" })
