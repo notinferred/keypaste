@@ -83,41 +83,43 @@ public sealed class ItemEditTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task Add_tag_keeps_the_editor_when_the_closing_menu_returns_focus_to_its_button(bool beforeClose) => HeadlessSession.On(() =>
+    public Task Add_tag_takes_the_keyboard_whether_the_menu_closes_before_or_after_Edit_opens(bool beforeClose) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-tag-menu-focus-");
         var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
         var button = shell.Named<Button>("EntryMenu");
         var (menu, _) = shell.OpenMenu("EntryMenu");
-
         var item = Menus.Item(menu, "AddTagFromPane");
+        Assert.True(item.Focus());
+        Assert.True(item.IsFocused);
+        Assert.True(menu.IsOpen);
         if (beforeClose)
         {
-            Assert.True(item.Focus());
-            item.Command!.Execute(item.CommandParameter);
-            Assert.True(item.IsFocused);
-            Assert.True(menu.IsOpen);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(entries.Detail!.IsEditing);
+            menu.Hide();
         }
         else
         {
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var command = item.Command!;
+            var parameter = item.CommandParameter;
             menu.Hide();
+            Assert.True(button.Focus());
+            Assert.True(button.IsFocused);
+            Assert.False(entries.Detail!.IsEditing);
+            command.Execute(parameter);
         }
 
-        // Return focus before the queued layout pass has given the tag box a chance to take it.
-        Assert.True(entries.Detail!.IsEditing);
-        Assert.True(button.Focus());
-        Assert.True(button.IsFocused);
+        // The old menu button has left the header before layout can give the keyboard to the tag box.
+        Assert.True(entries.Detail.IsEditing);
+        Assert.False(button.IsEffectivelyVisible);
+        Assert.False(button.Focus());
         Assert.True(shell.Window.IsActive);
-        if (beforeClose)
-        {
-            menu.Hide();
-        }
-
         shell.Settle();
 
         Assert.False(menu.IsOpen);
-        Assert.True(entries.Detail.IsEditing, "Returning focus to the menu button ended the tag edit.");
+        Assert.True(entries.Detail.IsEditing);
         Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
 
         WindowInput.Type(shell.Window, "work");
@@ -131,6 +133,7 @@ public sealed class ItemEditTests
         Assert.True(shell.Named<Button>("SaveEdit").Focus(NavigationMethod.Tab));
         shell.Settle();
         Assert.True(entries.Detail.IsEditing);
+        Assert.Equal(revisions, Revisions(shell, _github));
         PressButton(shell, "SaveEdit");
         shell.Settle();
 
@@ -460,6 +463,7 @@ public sealed class ItemEditTests
         Assert.False(menu.IsOpen);
         Assert.True(entries.Detail!.IsEditing, "Add tag did not open Edit");
         Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row");
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
     });
 
     [Fact]

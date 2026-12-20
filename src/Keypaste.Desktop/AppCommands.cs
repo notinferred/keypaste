@@ -385,7 +385,7 @@ internal sealed class AppCommands : IShellMenus
         var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand);
-        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand);
+        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags);
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
         var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand);
         _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];

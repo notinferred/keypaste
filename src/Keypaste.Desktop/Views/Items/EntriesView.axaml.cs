@@ -98,6 +98,12 @@ internal sealed partial class EntriesView : UserControl
                     return;
                 }
 
+                // Add tag hides the menu button before focus returns to it, so the menu names the row that takes the keyboard.
+                if (_detail.EditStartsAt == ViewModels.NewItemField.Tags)
+                {
+                    from = column.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.Name == "TagsRow");
+                }
+
                 // The value takes the caret, not a field's name typed in its label's place.
                 bool Takes(Control input) => input is TextBox or SecretEditor or AutoCompleteBox or CalendarDatePicker && input.Name != "EditedFieldName" && input.IsEffectivelyVisible && input.IsEffectivelyEnabled;
                 // A field's editor lies over its row, beside it in the row's panel, rather than inside it.
@@ -563,8 +569,6 @@ internal sealed partial class EntriesView : UserControl
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _rows.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
     }
 
-    // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
-    /// <summary>Type and rules opens under the field it was opened for.</summary>
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(EntryDetailViewModel.IsEditing) && _detail is { IsEditing: true })

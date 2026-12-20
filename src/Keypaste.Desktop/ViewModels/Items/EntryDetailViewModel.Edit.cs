@@ -141,9 +141,13 @@ internal sealed partial class EntryDetailViewModel
     internal DroppedEdit? EditDroppedByLock => EditDraft() is not null ? new DroppedEdit(DisplayTitle, Name, _session) : null;
 
     /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
-    internal RelayCommand EditCommand => _edit ??= new RelayCommand(() => LeavingFieldForm(() => OpenEdit()), () => !IsEditing && !IsSaving);
+    internal RelayCommand<NewItemField?> EditCommand => _edit ??= new RelayCommand<NewItemField?>(
+        target => LeavingFieldForm(() => OpenEdit(target)), _ => !IsEditing && !IsSaving);
 
-    private RelayCommand? _edit;
+    private RelayCommand<NewItemField?>? _edit;
+
+    /// <summary>The field a menu opened Edit for, or null to start in the row that had the keyboard.</summary>
+    internal NewItemField? EditStartsAt { get; private set; }
 
     /// <summary>Cancel or Esc: closes the edit and shows what the item holds, writing nothing.</summary>
     internal RelayCommand CancelCommand => _cancel ??= new RelayCommand(DiscardEdit, () => IsEditing);
@@ -152,7 +156,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Opens every field of the item for editing, each secret loaded from the vault so the person changes it rather than typing it again.</summary>
     /// <returns>Whether the item is in Edit now.</returns>
-    internal bool OpenEdit()
+    internal bool OpenEdit(NewItemField? field = null)
     {
         if (ReadOnlyReason is { } why)
         {
@@ -170,6 +174,7 @@ internal sealed partial class EntryDetailViewModel
             return false;
         }
 
+        EditStartsAt = field;
         BeginEdit();
 
         // Loaded even when empty, so Save knows from the editor alone whether it was changed.

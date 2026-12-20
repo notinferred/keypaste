@@ -352,6 +352,22 @@ public sealed class AppCommandsTests : IDisposable
     });
 
     [Fact]
+    public Task Add_tag_in_the_item_menu_opens_Edit_at_the_tag_box() => HeadlessSession.On(() =>
+    {
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        var addTag = Find(Commands(shell), "Add tag");
+
+        Assert.True(addTag.CanRun());
+        addTag.Run();
+
+        Assert.True(items.Detail!.IsEditing);
+        Assert.Equal(NewItemField.Tags, items.Detail.EditStartsAt);
+        Assert.False(addTag.CanRun());
+    });
+
+    [Fact]
     public Task A_password_text_field_copies_nothing() => HeadlessSession.On(() =>
     {
         var field = new TextBox { PasswordChar = '•', Text = "hunter2" };
