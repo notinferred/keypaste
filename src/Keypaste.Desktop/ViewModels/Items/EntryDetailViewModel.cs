@@ -343,6 +343,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>A quick toggle of the item's marks: shown at once while its save runs, and put back as it was if the save fails, with its error.</summary>
+    /// <remarks>
+    /// After a failed save the marks are read again from the open vault, which may hold the change unwritten, rather than put back as they
+    /// were; and both choices are raised whatever the marks are, since a choice in place that set its own value hears no change when the
+    /// marks end where they started.
+    /// </remarks>
     private async Task ToggleExclusionAsync(ItemExclusions shown, Func<Vault, EntryName, bool> change)
     {
         var before = Exclusions;
@@ -350,7 +355,25 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (!await WriteAsync(change, null).ConfigureAwait(true) && !_disposed)
         {
-            Exclusions = before;
+            Exclusions = HeldExclusions() ?? before;
+        }
+
+        OnPropertyChanged(nameof(ChecksChoice));
+        OnPropertyChanged(nameof(BrowserFillChoice));
+    }
+
+    // The item's marks as the open vault holds them, or null when it can't be read.
+    private ItemExclusions? HeldExclusions()
+    {
+        using var read = _session.Read();
+
+        try
+        {
+            return read.Vault?.ReadExclusions(Name);
+        }
+        catch (VaultException)
+        {
+            return null;
         }
     }
 
