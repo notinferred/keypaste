@@ -153,10 +153,12 @@ Work on a branch, commit, and run `bash scripts/verify.sh prepush`, which record
 
 A change lands first on its release branch, `release/<version>`, once `verify.sh prepush` passes; that branch's push run then tests what the whole release affects on every runner, as a warning. The release branch merges into `main` by rebase through a pull request without waiting, and `main`'s push runs nothing. The release tag's own run is the one check that blocks anything: a failure there is the next work, fixed on the release branch and tagged again as a new candidate.
 
-Iterate a runner-only probe on a branch with `gh workflow run <workflow> --ref <branch>`, with no local run or commit on `main` per attempt, and integrate once it passes. A new workflow needs its file on `main` once before it can be dispatched; later attempts run the branch's copy.
+Use a branch for a check that needs a hosted runner. A new workflow needs its file on `main` once before it can be dispatched. Later dispatches run the branch’s copy.
 
-Four dispatches run what a push does not:
+Choose the smallest dispatch that answers the open question. A diagnostic run cannot supply `ci ok`, signing or release evidence.
 
+- `gh workflow run diagnose.yml --ref <branch> -f target=class-windows -f test_class=Keypaste.Core.Tests.NpmShimLaunchTests` runs one fully qualified class. Use `class-ubuntu` or `class-macos` for the other systems. An Ubuntu Core test can select one culture with `-f culture=ar-SA`, `de-DE` or `tr-TR`. Check that the relevant cases ran on that system.
+- `gh workflow run diagnose.yml --ref <branch> -f target=install-windows` builds one unsigned Windows x64 package and exercises it on a fresh runner. For a change only to the exercise scripts, reuse a suitable package with `install-desktop.yml` below.
 - `gh workflow run ci.yml --ref <branch>` checks a task branch's final commit: it runs each job [the plan](#the-plan) says the branch's change can affect, on every runner the job has ([Spending](#spending) says when).
 - `gh workflow run ci.yml --ref <branch> -f tag_tier=true` runs every job a version tag's run does, as a pull request that changes CI needs ([Changing CI](#changing-ci)).
 - `gh workflow run ci.yml --ref <branch> -f branded_browsers=true` also fills logins in each runner's own browsers, as the weekly run does.
@@ -167,6 +169,7 @@ Four dispatches run what a push does not:
 | Workflow | Runs on |
 |---|---|
 | `ci.yml` | A push to a `release/**` branch and every version tag, a pull request into `main`, dispatch and a weekly schedule; a version tag's run is the release's evidence and packages its desktop candidates |
+| `diagnose.yml` | A branch dispatch for one test class on one system or one unsigned Windows install rehearsal. It reports its own result only |
 | `update-feed.yml` | Dispatch on `main` only: writes `latest.json`, the release installed copies offer ([RELEASE](docs/RELEASE.md#update-feed)) |
 | `install-desktop.yml` | Called by ci's `install-acts` on the run's own Linux package; dispatched with a tag and its ci run for a release, or with `rehearsal` and `dev` on any ci run's packages |
 
@@ -219,18 +222,18 @@ The full run is a tag-tier `ci` run on the pull request's branch, started once i
 
 ### Spending
 
-CI spends nothing that cannot change a verdict.
+Before dispatch, check what is running and which passing results still cover the relevant code, dependencies and environment. A new commit alone does not invalidate that evidence. Use the smallest check that can distinguish the suspected causes, then check the fix and the behavior that depends on it. Keep the required final run for the complete candidate, including the tag tier for [CI changes](#changing-ci).
 
 - A push carries only code that passed `verify.sh prepush`.
-- A branch is pushed when a piece of work is complete, not after each commit: each push starts a run, and a newer push cancels the one before it partway through.
+- Push a complete change together. Each release branch push can cancel work already in progress.
 - A pull request into a release branch merges once `verify.sh prepush` passes on its commit, and no ci run starts for it, except the one full run a CI change needs ([Changing CI](#changing-ci)). A release branch's pull request into `main` merges without waiting; its `ci ok` reports the release branch's latest push run, as a warning.
-- A branch that needs a check on the runners gets one per final commit: `gh workflow run ci.yml --ref <branch>`, started once its last commit is pushed and `verify.sh prepush` has passed on it, never after each commit. It runs only what the branch's change affects ([the plan](#the-plan)), and a newer dispatch on the branch cancels the one before it. A same-repository pull request's own run tests nothing, so it never doubles the check.
+- When a task branch needs a planned run, dispatch `gh workflow run ci.yml --ref <branch>` once on the finished candidate after `verify.sh prepush` passes. [The plan](#the-plan) covers the whole branch since its merge base. A second dispatch can repeat unrelated jobs and cancel the first one. A CI change uses the required [tag-tier run](#changing-ci) in place of this dispatch.
 - Related changes share one pull request, or one branch stacked on another, so one check covers them instead of one each.
 - After a merge, nothing runs again to confirm it: `main`'s push runs nothing, and no one dispatches ci on `main` for a commit a branch's check already passed; the release branch's push and the tag test it again in the whole release.
-- A failed job is rerun alone, `gh run rerun <id> --job <job id>`, only when [ci-verdict.sh](scripts/ci-verdict.sh) labels it cancelled or infra, a platform failure such as a runner that never started or a download that timed out, or once when it is unconfirmed, to tell a flake from a regression; a regression is fixed and checked again, never rerun. Downloads and package installs already retry within their step ([fetch-pinned-asset.sh](scripts/fetch-pinned-asset.sh), [apt-install.sh](scripts/apt-install.sh)), so a rerun is for what a step cannot retry, such as a runner that never started.
+- For a cancelled job or a platform failure, check [the verdict](scripts/ci-verdict.sh) and the failed step before rerunning that job alone with `gh run rerun <id> --job <job id>`. Downloads and package installs already retry within their step. A known regression needs a fix.
 - No run repeats what a run at the same commit already did: a release branch's pull request reports its push run's verdict instead of testing again, `main`'s push runs nothing, and no dispatch repeats a run. A change whose push ran ci gets its tools evidence from `-f only_tools=true`.
-- A failure only one runner shows is fixed on the branch and pushed again; the push reruns only what the change affects.
-- A suspected flake reruns only its failed jobs with `gh run rerun <id> --failed`, to confirm it, and is then fixed or quarantined as [Testing](#testing) says, since a passing retry does not close an intermittent defect.
+- For a failure confined to one system, use a [focused dispatch](#pushing-a-branch) there if the result would change the fix. A task branch push starts no run.
+- For an unconfirmed failure, a single rerun of the affected job can test a specific explanation. A passing retry leaves an intermittent defect open. Fix or quarantine it as [Testing](#testing) requires.
 - Each job's `timeout-minutes` is about twice its slowest green time.
 - A paid Blacksmith runner carries a job only where measurement shows it shortens the run, at the smallest size within about 10% of the fastest. Jobs that sign, attest, package for release or read secrets stay on GitHub's runners.
 - Follow a run with `gh run watch <id> --exit-status`. No polling loop outlives its run.

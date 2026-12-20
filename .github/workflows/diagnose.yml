@@ -1,0 +1,140 @@
+name: diagnose
+run-name: Diagnose ${{ inputs.target }} on ${{ github.ref_name }}
+
+# A branch probe has no ci ok job and cannot produce release evidence.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: One class or one fresh unsigned Windows installation
+        required: true
+        type: choice
+        options: [class-ubuntu, class-windows, class-macos, install-windows]
+      test_class:
+        description: Fully qualified test class, empty for an installation
+        type: string
+      culture:
+        description: Optional Linux Core test culture
+        type: choice
+        options: [default, tr-TR, de-DE, ar-SA]
+        default: default
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  NUGET_XMLDOC_MODE: skip
+  MSBUILDDISABLENODEREUSE: '1'
+
+jobs:
+  probe:
+    name: Diagnose ${{ inputs.target }}
+    runs-on: ${{ endsWith(inputs.target, '-windows') && 'windows-2025' || inputs.target == 'class-macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    env:
+      TARGET: ${{ inputs.target }}
+      TEST_CLASS: ${{ inputs.test_class }}
+      CULTURE: ${{ inputs.culture }}
+      KEYPASTE_SIGNS: 'false'
+    steps:
+      - name: Check the branch and scope before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          refuse() { echo "::error::$1"; exit 1; }
+          [[ "$GITHUB_REF_TYPE" == branch ]] || refuse 'Choose a branch.'
+          case "$TARGET" in
+            class-ubuntu|class-windows|class-macos)
+              # verify.sh test also accepts entire projects, which this workflow must never select.
+              [[ "$TEST_CLASS" =~ ^Keypaste(\.[A-Za-z0-9_]+)+\.Tests(\.[A-Za-z0-9_]+)+$ ]] || refuse 'Choose one fully qualified test class.'
+              case "$CULTURE" in
+                default) ;;
+                tr-TR|de-DE|ar-SA)
+                  [[ "$TARGET" == class-ubuntu && "$TEST_CLASS" == Keypaste.Core.Tests.* ]] || refuse 'Choose an Ubuntu Core test for this culture.'
+                  echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0" >> "$GITHUB_ENV"
+                  echo "KEYPASTE_TEST_CULTURE=$CULTURE" >> "$GITHUB_ENV"
+                  ;;
+                *) refuse 'Unknown test culture.' ;;
+              esac
+              ;;
+            install-windows)
+              [[ -z "$TEST_CLASS" && "$CULTURE" == default ]] || refuse 'Leave the class empty and the culture at default for installation.'
+              ;;
+            *) refuse 'Unknown diagnostic target.' ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - if: startsWith(inputs.target, 'class-')
+        uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+
+      - name: Install the CLI for a KeePassXC test
+        if: startsWith(inputs.test_class, 'Keypaste.Core.Tests.KeePassXC.')
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cli="$(bash scripts/install-keepassxc.sh "$RUNNER_TEMP/keepassxc")"
+          echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
+          echo "KEYPASTE_KEEPASSXC=required" >> "$GITHUB_ENV"
+
+      - name: Run the selected class
+        if: startsWith(inputs.target, 'class-')
+        shell: bash
+        run: bash scripts/verify.sh test "$TEST_CLASS"
+
+      - if: inputs.target == 'install-windows'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish and check one payload
+        if: inputs.target == 'install-windows'
+        id: payload
+        shell: bash
+        run: bash scripts/package-desktop.sh win-x64 payload
+
+      - name: Build the unsigned rehearsal package
+        if: inputs.target == 'install-windows'
+        shell: bash
+        env:
+          VERSION: ${{ steps.payload.outputs.version }}
+          REPORTED: ${{ steps.payload.outputs.reported }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" == "$REPORTED-dryrun" ]] || exit 1
+          bash scripts/package-desktop.sh win-x64 package
+          msi="$(scripts/build-windows-installer.sh artifacts/stage "$VERSION" "$REPORTED" artifacts/dist)"
+          name="$(basename "$msi")"
+          (cd artifacts/dist && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+
+      - if: inputs.target == 'install-windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-win-x64
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    needs: probe
+    if: inputs.target == 'install-windows'
+    uses: ./.github/workflows/install-desktop.yml
+    with:
+      ci_run_id: ${{ github.run_id }}
+      rehearsal: true
+      dev: true
+      runner: windows-2025
+      advisory: false
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
