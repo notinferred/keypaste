@@ -1,5 +1,5 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row and the search field (A77 to A82), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row, the search field and New project (A77 to A83), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
   "A13-search--focused",
   "A13-search--typing",
@@ -20144,6 +20144,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -20305,6 +20307,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -20468,6 +20472,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -20629,6 +20635,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -20788,6 +20796,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ],
@@ -20952,6 +20962,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ],
@@ -21611,6 +21623,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ],
@@ -21783,6 +21797,8 @@
     ],
     "tables": [
      "Location | No folder",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ],
@@ -21966,6 +21982,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -22567,6 +22585,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -23153,6 +23173,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -23309,6 +23331,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ],
@@ -23473,6 +23497,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -23482,15 +23508,56 @@
    "id": "A82-search-field--filled-1100",
    "file": "app-additions-2026-12-19/screens/A82-search-field.html",
    "sample": {
+    "vault": "Personal",
     "sidebar": [
      {
+      "place": "All items",
+      "count": "341",
       "selected": true
      },
      {
-      "agent": true
+      "place": "Favorites"
      },
      {
-      "agent": true
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
      }
     ],
     "list": {
@@ -23591,6 +23658,8 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
     ]
@@ -23709,8 +23778,536 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--empty",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "New project",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      }
+     ]
+    },
+    "item": {
+     "title": "Project name",
+     "sub": "New project in Personal",
+     "actions": [
+      "Cancel"
+     ]
+    },
+    "tables": [
+     "Blank Add variables one by one",
+     "Paste or drop a .env Review each line before saving",
+     "Choose a repository folder Read its .env files and link it"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--typing",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "New project",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      }
+     ]
+    },
+    "item": {
+     "title": "billing-api",
+     "sub": "New project in Personal",
+     "actions": [
+      "Cancel"
+     ]
+    },
+    "tables": [
+     "Blank Add variables one by one",
+     "Paste or drop a .env Review each line before saving",
+     "Choose a repository folder Read its .env files and link it"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--name-taken",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "New project",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      }
+     ]
+    },
+    "item": {
+     "title": "keypaste-services",
+     "sub": "keypaste-services already exists. Open it",
+     "actions": [
+      "Cancel"
+     ]
+    },
+    "tables": [
+     "Blank Add variables one by one",
+     "Paste or drop a .env Review each line before saving",
+     "Choose a repository folder Read its .env files and link it"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--name-invalid",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "New project",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      }
+     ]
+    },
+    "item": {
+     "title": "billing/api",
+     "sub": "A project name can’t contain /",
+     "actions": [
+      "Cancel"
+     ]
+    },
+    "tables": [
+     "Blank Add variables one by one",
+     "Paste or drop a .env Review each line before saving",
+     "Choose a repository folder Read its .env files and link it"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--creating",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "New project",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      }
+     ]
+    },
+    "item": {
+     "title": "billing-api",
+     "sub": "New project in Personal",
+     "actions": [
+      "Cancel"
+     ]
+    },
+    "tables": [
+     "Blank Add variables one by one",
+     "Paste or drop a .env Review each line before saving",
+     "Choose a repository folder Reading ~/code/billing-api…"
+    ]
+   }
+  },
+  {
+   "id": "A83-new-project--created",
+   "file": "app-additions-2026-12-19/screens/A83-new-project.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "billing-api",
+      "section": "Projects",
+      "selected": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3"
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "billing-api",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "sub": "default",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      },
+      {
+       "name": "Linked folders",
+       "heading": "Project"
+      },
+      {
+       "name": "Rules for agents",
+       "heading": "Project"
+      },
+      {
+       "name": "Sharing",
+       "heading": "Project"
+      }
+     ]
+    },
+    "item": {
+     "title": "dev",
+     "sub": "billing-api",
+     "icon": "braces",
+     "actions": []
+    },
+    "tables": [
+     "1 | Link this folder | Choose…",
+     "2 | Run with this project’s variables | keypaste run -- npm run dev Copy",
+     "3 | Load automatically in the terminal"
     ]
    }
   }
