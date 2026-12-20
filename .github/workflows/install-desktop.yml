@@ -44,7 +44,7 @@ on:
         description: One runner, or all of them
         required: false
         type: choice
-        options: [all, ubuntu-24.04, windows-2025, windows-11-arm, macos-15, macos-15-intel]
+        options: [all, ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15, macos-15-intel]
         default: all
       back_to:
         description: With rehearsal, also rehearse moving the Linux repository back to the last known good on these packages, with a throwaway key (docs/RELEASE.md)
@@ -122,10 +122,11 @@ jobs:
           inputs.runner == 'windows-2025' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"}]'
           || inputs.runner == 'windows-11-arm' && '[{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
           || inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
+          || inputs.runner == 'ubuntu-24.04-arm' && '[{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"}]'
           || inputs.runner == 'macos-15' && '[{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
-          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
+          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
           || inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
-          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
+          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
           ) }}
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.
@@ -367,13 +368,23 @@ jobs:
           retention-days: 30
 
   # The .deb on Ubuntu 24.04 (apt's gpgv) and Debian 13 (apt's sqv), the first of each with the payload's glibc 2.39, and the
-  # .rpm on Fedora 43 (dnf5), the oldest Fedora still supported, each in a clean container that serves the release's
-  # repository metadata, signed with a throwaway key, as https://dl.keypaste.com. One Linux runner, no desktop.
+  # .rpm on Fedora 43 (dnf5), the oldest Fedora still supported, each in a clean container that serves the release's one
+  # repository metadata, signed with a throwaway key, as https://dl.keypaste.com. One runner of each CPU, no desktop.
   linux-packages:
-    name: install-desktop (deb and rpm)
+    name: install-desktop (deb and rpm, ${{ matrix.rid }})
     needs: inputs
-    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04' || inputs.runner == 'windows-and-linux') }}
-    runs-on: ubuntu-24.04
+    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04' || inputs.runner == 'ubuntu-24.04-arm' || inputs.runner == 'windows-and-linux') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(
+          inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64"}]'
+          || inputs.runner == 'ubuntu-24.04-arm' && '[{"os":"ubuntu-24.04-arm","rid":"linux-arm64"}]'
+          || inputs.runner == 'windows-and-linux' && '[{"os":"ubuntu-24.04","rid":"linux-x64"}]'
+          || '[{"os":"ubuntu-24.04","rid":"linux-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64"}]'
+          ) }}
+    runs-on: ${{ matrix.os }}
     # Unmeasured: above three image pulls, installs with their dependencies and removals, until green runs give a time.
     timeout-minutes: 20
     continue-on-error: ${{ inputs.advisory == true }}
@@ -382,10 +393,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # This CPU's packages and the repository metadata, and with back_to every CPU's packages, which the move back rebuilds.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: app-linux-x64
+          pattern: ${{ inputs.back_to && 'app-linux-*' || format('app-{{{0},linux-repository}}', matrix.rid) }}
           path: ${{ runner.temp }}/candidate
+          merge-multiple: true
           run-id: ${{ inputs.ci_run_id }}
           github-token: ${{ github.token }}
 
@@ -395,6 +408,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_VERSION: ${{ needs.inputs.outputs.version }}
           REHEARSAL: ${{ inputs.rehearsal }}
+          RID: ${{ matrix.rid }}
           UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
           DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
           FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
@@ -403,21 +417,24 @@ jobs:
           version="$TAG_VERSION"
           if [ "$REHEARSAL" = true ]; then
             # The definition's name around a placeholder version gives what comes before and after it.
-            named="$(scripts/verify-desktop-candidate.sh --name VERSION linux-x64 deb)"
+            named="$(scripts/verify-desktop-candidate.sh --name VERSION "$RID" deb)"
             found="$(find "$RUNNER_TEMP/candidate" -maxdepth 1 -type f -name "${named%%VERSION*}*-dryrun${named#*VERSION}")"
-            [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::app-linux-x64 holds no single -dryrun .deb"; exit 1; }
+            [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::app-$RID holds no single -dryrun .deb"; exit 1; }
             version="$(basename "$found")"; version="${version#"${named%%VERSION*}"}"; version="${version%"${named#*VERSION}"}"
           fi
+          # The repository archive is named for linux-x64 and names every CPU's packages.
           for kind in deb rpm repository; do
-            name="$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 "$kind")"
+            rid="$RID"
+            [ "$kind" != repository ] || rid=linux-x64
+            name="$(scripts/verify-desktop-candidate.sh --name "$version" "$rid" "$kind")"
             if [ "$REHEARSAL" = true ]; then
               (cd "$RUNNER_TEMP/candidate" && sha256sum -c "$name.sha256")
             else
-              scripts/verify-desktop-candidate.sh "$RUNNER_TEMP/candidate/$name" "$version" linux-x64
+              scripts/verify-desktop-candidate.sh "$RUNNER_TEMP/candidate/$name" "$version" "$rid"
             fi
           done
-          deb="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 deb)"
-          rpm="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 rpm)"
+          deb="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" "$RID" deb)"
+          rpm="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" "$RID" rpm)"
           repository="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 repository)"
           container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$RUNNER_TEMP/candidate:/candidate:ro" -v "$PWD/scripts:/scripts:ro")
           exercise=(bash /scripts/exercise-linux-packages.sh)
@@ -428,7 +445,7 @@ jobs:
       # The withdrawal's move back, run once against a staging copy before it is relied on: the real publish-linux-repo.sh
       # modes on these packages, a local origin and a throwaway key, then apt and dnf install from what it serves.
       - name: Rehearse moving the Linux repository back, then install from it
-        if: inputs.back_to && inputs.rehearsal
+        if: inputs.back_to && inputs.rehearsal && matrix.rid == 'linux-x64'
         shell: bash
         env:
           UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04

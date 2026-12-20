@@ -745,6 +745,8 @@ jobs:
             os: windows-11-arm
           - route: apt and dnf
             os: ubuntu-24.04
+          - route: apt and dnf
+            os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     # Unmeasured: two installs and uninstalls per route, or three container installs, until green runs give a time.
     timeout-minutes: 30
@@ -777,8 +779,10 @@ jobs:
           FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
         run: |
           set -euo pipefail
+          # This runner's CPU's packages, through the one repository metadata archive, named for linux-x64.
+          rid="$(. scripts/lib/rid.sh && host_rid)"
           for kind in deb rpm repository; do
-            name="$(scripts/verify-desktop-candidate.sh --name "$VERSION" linux-x64 "$kind")"
+            name="$(scripts/verify-desktop-candidate.sh --name "$VERSION" "$([ "$kind" = repository ] && echo linux-x64 || echo "$rid")" "$kind")"
             printf -v "$kind" '/release/%s' "$name"
           done
           container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$RUNNER_TEMP/origin/v$VERSION:/release:ro" -v "$PWD/scripts:/scripts:ro")

@@ -750,15 +750,14 @@ jobs:
         with:
           subject-path: artifacts/dist/keypaste-app-*.AppImage
 
-      # The .deb, the .rpm and the unsigned repository metadata naming them, which sign-linux-repo.sh checks before it signs.
-      - name: Attest the Linux system packages and their repository metadata
+      # The .deb and the .rpm; the linux repository job attests the metadata naming every CPU's.
+      - name: Attest the Linux system packages
         if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.linux_packages && steps.rehearsal.outputs.trusted == ''
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             artifacts/dist/keypaste-app-*.deb
             artifacts/dist/keypaste-app-*.rpm
-            artifacts/dist/keypaste-app-*-repository.tar.gz
 
       - name: Attest the internal DMG
         if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.dmg && steps.rehearsal.outputs.trusted == ''
@@ -812,12 +811,83 @@ jobs:
       attestations: write
     steps: *package-steps
 
+  # The one apt and dnf repository metadata archive, from every Linux target's .deb and .rpm as its package job built them,
+  # unsigned: sign-linux-repo.sh checks it before it signs. It keeps the linux-x64 name it had before arm64 joined.
+  linux-repository:
+    name: package (linux repository)
+    needs: [plan, package]
+    if: ${{ needs.plan.outputs.signed_packages != 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps: &linux-repository-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-linux-*
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
+
+      - name: Build the repository metadata and check it
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          # The definition's name around a placeholder version gives what comes before and after it.
+          named="$(scripts/verify-desktop-candidate.sh --name VERSION linux-x64 deb)"
+          found="$(find "$RUNNER_TEMP/packages" -maxdepth 1 -type f -name "${named%%VERSION*}*${named#*VERSION}")"
+          [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::the package jobs left no single linux-x64 .deb"; exit 1; }
+          version="$(basename "$found")"; version="${version#"${named%%VERSION*}"}"; version="${version%"${named#*VERSION}"}"
+          packages=()
+          for rid in $(jq -r '.components.app.targets[] | select([.packages[]? | select(.kind == "deb")] | length > 0) | .rid' release-targets.json); do
+            for kind in deb rpm; do
+              name="$(scripts/verify-desktop-candidate.sh --name "$version" "$rid" "$kind")"
+              (cd "$RUNNER_TEMP/packages" && sha256sum -c "$name.sha256")
+              packages+=("$RUNNER_TEMP/packages/$name")
+            done
+          done
+          archive="$(bash scripts/build-linux-packages.sh --repository "$version" artifacts/dist "${packages[@]}")"
+          bash scripts/verify-linux-packages.sh --repository "$archive" "$version" "${packages[@]}"
+          name="$(basename "$archive")"
+          (cd artifacts/dist && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+
+      - name: Attest the repository metadata
+        if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*-repository.tar.gz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-repository
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-repository-signed:
+    name: package-signed (linux repository)
+    needs: [plan, package-signed]
+    if: ${{ needs.plan.outputs.signed_packages == 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps: *linux-repository-steps
+
   # This run's Linux package installed on a fresh runner, then the install exercise and the desktop acts through
   # install-desktop.yml. A tag's packages carry no -dryrun suffix and are installed by install-desktop.yml's own dispatch.
   # plan's install_acts_blocks decides whether a failure here fails ci ok and the run.
   install-acts:
-    needs: [plan, package, package-signed]
-    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.package.result == 'success' || needs.package-signed.result == 'success') }}
+    needs: [plan, package, package-signed, linux-repository, linux-repository-signed]
+    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.linux-repository.result == 'success' || needs.linux-repository-signed.result == 'success') }}
     uses: ./.github/workflows/install-desktop.yml
     with:
       ci_run_id: ${{ github.run_id }}
@@ -1016,7 +1086,7 @@ jobs:
   ok:
     name: ci ok
     if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
-    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
     # Reading the run's jobs and their annotations, to label each failure.
