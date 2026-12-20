@@ -20053,6 +20053,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -20082,7 +20083,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -20093,7 +20095,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -20108,6 +20111,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -20141,70 +20145,6 @@
      "Location | Folders › Host",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
-    ],
-    "text": [
-     "Search 341 items",
-     "⌘K",
-     "New",
-     "Personal",
-     "All items",
-     "341",
-     "Favorites",
-     "Projects",
-     "keypaste-services",
-     "3",
-     "Folders",
-     "CV",
-     "9",
-     "Host",
-     "8",
-     "imports",
-     "7",
-     "KeePassXC-Browser",
-     "Trash",
-     "Security",
-     "3",
-     "Agents",
-     "3",
-     "Settings",
-     "All items",
-     "341",
-     "Recent",
-     "All kinds",
-     "northwind.dev",
-     ".env.newsletter",
-     "Postgres - Default",
-     "release-checklist",
-     "GitHub recovery codes",
-     ".env.release",
-     "Home router",
-     "dashboard.contoso.com",
-     "Apple Developer",
-     "Developer ID Application",
-     "fabrikam.com",
-     "github.com",
-     "Host",
-     "northwind.dev",
-     "Login · Folders › Host",
-     "Edit",
-     "Username",
-     "sam@northwind.dev",
-     "Password",
-     "••••••••••••",
-     "Website",
-     "https://northwind.dev",
-     "Notes",
-     "••••••••••••",
-     "Tags",
-     "work",
-     "Add field",
-     "Details",
-     "Location",
-     "Folders › Host",
-     "Created",
-     "12 Aug 2025",
-     "Changed",
-     "1 hour ago, by you"
     ]
    }
   },
@@ -20272,6 +20212,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -20301,7 +20242,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -20312,7 +20254,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -20327,6 +20270,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -20362,71 +20306,6 @@
      "Location | Folders › Host",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
-    ],
-    "text": [
-     "Search 341 items",
-     "⌘K",
-     "New",
-     "Personal",
-     "All items",
-     "341",
-     "Favorites",
-     "Projects",
-     "keypaste-services",
-     "3",
-     "Folders",
-     "CV",
-     "9",
-     "Host",
-     "8",
-     "imports",
-     "7",
-     "KeePassXC-Browser",
-     "Trash",
-     "Security",
-     "3",
-     "Agents",
-     "3",
-     "Settings",
-     "All items",
-     "341",
-     "Recent",
-     "All kinds",
-     "northwind.dev",
-     ".env.newsletter",
-     "Postgres - Default",
-     "release-checklist",
-     "GitHub recovery codes",
-     ".env.release",
-     "Home router",
-     "dashboard.contoso.com",
-     "Apple Developer",
-     "Developer ID Application",
-     "fabrikam.com",
-     "github.com",
-     "Host",
-     "northwind.dev",
-     "Login · Folders › Host",
-     "Edit",
-     "Username",
-     "sam@northwind.dev",
-     "Copy",
-     "Password",
-     "••••••••••••",
-     "Website",
-     "https://northwind.dev",
-     "Notes",
-     "••••••••••••",
-     "Tags",
-     "work",
-     "Add field",
-     "Details",
-     "Location",
-     "Folders › Host",
-     "Created",
-     "12 Aug 2025",
-     "Changed",
-     "1 hour ago, by you"
     ]
    }
   },
@@ -20494,6 +20373,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -20523,7 +20403,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -20534,7 +20415,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -20549,6 +20431,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Cancel",
       "Save"
@@ -20586,71 +20469,6 @@
      "Location | Folders › Host",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
-    ],
-    "text": [
-     "Search 341 items",
-     "⌘K",
-     "New",
-     "Personal",
-     "All items",
-     "341",
-     "Favorites",
-     "Projects",
-     "keypaste-services",
-     "3",
-     "Folders",
-     "CV",
-     "9",
-     "Host",
-     "8",
-     "imports",
-     "7",
-     "KeePassXC-Browser",
-     "Trash",
-     "Security",
-     "3",
-     "Agents",
-     "3",
-     "Settings",
-     "All items",
-     "341",
-     "Recent",
-     "All kinds",
-     "northwind.dev",
-     ".env.newsletter",
-     "Postgres - Default",
-     "release-checklist",
-     "GitHub recovery codes",
-     ".env.release",
-     "Home router",
-     "dashboard.contoso.com",
-     "Apple Developer",
-     "Developer ID Application",
-     "fabrikam.com",
-     "github.com",
-     "Host",
-     "northwind.dev",
-     "Login · Folders › Host",
-     "Cancel",
-     "Save",
-     "Username",
-     "sam@northwind.dev",
-     "Password",
-     "Tq7v-9fK2-Lm4x-pR8w",
-     "Website",
-     "https://northwind.dev",
-     "Notes",
-     "Admin console: console.northwind.dev",
-     "Tags",
-     "work",
-     "Add field",
-     "Details",
-     "Location",
-     "Folders › Host",
-     "Created",
-     "12 Aug 2025",
-     "Changed",
-     "1 hour ago, by you"
     ]
    }
   },
@@ -20718,6 +20536,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -20747,7 +20566,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -20758,7 +20578,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -20773,6 +20594,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Cancel",
       "Save"
@@ -20808,71 +20630,6 @@
      "Location | Folders › Host",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
-    ],
-    "text": [
-     "Search 341 items",
-     "⌘K",
-     "New",
-     "Personal",
-     "All items",
-     "341",
-     "Favorites",
-     "Projects",
-     "keypaste-services",
-     "3",
-     "Folders",
-     "CV",
-     "9",
-     "Host",
-     "8",
-     "imports",
-     "7",
-     "KeePassXC-Browser",
-     "Trash",
-     "Security",
-     "3",
-     "Agents",
-     "3",
-     "Settings",
-     "All items",
-     "341",
-     "Recent",
-     "All kinds",
-     "northwind.dev",
-     ".env.newsletter",
-     "Postgres - Default",
-     "release-checklist",
-     "GitHub recovery codes",
-     ".env.release",
-     "Home router",
-     "dashboard.contoso.com",
-     "Apple Developer",
-     "Developer ID Application",
-     "fabrikam.com",
-     "github.com",
-     "Host",
-     "northwind.dev",
-     "Login · Folders › Host",
-     "Cancel",
-     "Save",
-     "Username",
-     "sam@northwind.dev",
-     "Password",
-     "•••••••••••••••••••",
-     "Website",
-     "https://northwind.dev",
-     "Notes",
-     "••••••••••••",
-     "Tags",
-     "work",
-     "Add field",
-     "Details",
-     "Location",
-     "Folders › Host",
-     "Created",
-     "12 Aug 2025",
-     "Changed",
-     "1 hour ago, by you"
     ]
    }
   },
@@ -20939,7 +20696,8 @@
      "kinds": "All kinds",
      "rows": [
       {
-       "name": "northwind.dev"
+       "name": "northwind.dev",
+       "stored": true
       },
       {
        "name": ".env.newsletter",
@@ -20969,7 +20727,8 @@
        "selected": true
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -20980,7 +20739,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21034,73 +20794,7 @@
      "icon": "info",
      "words": "Changes to northwind.dev weren’t saved: the vault locked.",
      "action": "Open item"
-    },
-    "text": [
-     "Search 341 items",
-     "⌘K",
-     "New",
-     "Personal",
-     "All items",
-     "341",
-     "Favorites",
-     "Projects",
-     "keypaste-services",
-     "3",
-     "Folders",
-     "CV",
-     "9",
-     "Host",
-     "8",
-     "imports",
-     "7",
-     "KeePassXC-Browser",
-     "Trash",
-     "Security",
-     "3",
-     "Agents",
-     "3",
-     "Settings",
-     "All items",
-     "341",
-     "Recent",
-     "All kinds",
-     "northwind.dev",
-     ".env.newsletter",
-     "Postgres - Default",
-     "release-checklist",
-     "GitHub recovery codes",
-     ".env.release",
-     "Home router",
-     "dashboard.contoso.com",
-     "Apple Developer",
-     "Developer ID Application",
-     "fabrikam.com",
-     "github.com",
-     "Host",
-     "Home router",
-     "Login · Folders › Host",
-     "Edit",
-     "Username",
-     "admin",
-     "Password",
-     "••••••••••••",
-     "Website",
-     "http://192.168.1.1",
-     "Notes",
-     "••••••••••••",
-     "Tags",
-     "work",
-     "Add field",
-     "Details",
-     "Location",
-     "Folders › Host",
-     "Created",
-     "12 Aug 2025",
-     "Changed",
-     "1 hour ago, by you",
-     "Changes to northwind.dev weren’t saved: the vault locked.",
-     "Open item"
-    ]
+    }
    }
   },
   {
@@ -21167,6 +20861,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -21196,7 +20891,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -21207,7 +20903,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21222,6 +20919,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -21333,6 +21031,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -21362,7 +21061,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -21373,7 +21073,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21388,6 +21089,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -21490,6 +21192,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -21519,7 +21222,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -21530,7 +21234,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21545,6 +21250,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -21653,6 +21359,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -21682,7 +21389,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -21693,7 +21401,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21708,6 +21417,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -21810,6 +21520,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -21839,7 +21550,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -21850,7 +21562,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -21865,6 +21578,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -21978,6 +21692,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -22007,7 +21722,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -22018,7 +21734,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -22033,6 +21750,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -22157,8 +21875,8 @@
      "rows": [
       {
        "name": "northwind.dev",
-       "selected": true,
-       "stored": true
+       "stored": true,
+       "selected": true
       },
       {
        "name": ".env.newsletter",
@@ -22215,10 +21933,10 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
-     ],
-     "stored": true
+     ]
     },
     "fields": [
      {
@@ -23348,6 +23066,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -23377,7 +23096,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -23388,7 +23108,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -23403,6 +23124,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
@@ -23499,6 +23221,7 @@
      "rows": [
       {
        "name": "northwind.dev",
+       "stored": true,
        "selected": true
       },
       {
@@ -23528,7 +23251,8 @@
        "icon": "globe"
       },
       {
-       "name": "dashboard.contoso.com"
+       "name": "dashboard.contoso.com",
+       "stored": true
       },
       {
        "name": "Apple Developer",
@@ -23539,7 +23263,8 @@
        "icon": "password"
       },
       {
-       "name": "fabrikam.com"
+       "name": "fabrikam.com",
+       "stored": true
       },
       {
        "name": "github.com",
@@ -23554,6 +23279,7 @@
     "item": {
      "title": "northwind.dev",
      "sub": "Login · Folders › Host",
+     "stored": true,
      "actions": [
       "Edit"
      ]
