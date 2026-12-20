@@ -25,7 +25,7 @@ internal sealed partial class EntriesViewModel
     }
 
     /// <summary>Whether the list shows a search's results rather than its place.</summary>
-    internal bool IsSearching => Search.Trim().Length > 0;
+    internal bool IsSearching => !string.IsNullOrWhiteSpace(Search);
 
     /// <summary>Whether a row is within the search's scope while a search runs, a folder's taking in the folders inside it, or in the place shown otherwise.</summary>
     private bool InScope(EntryRow row) => !IsSearching ? InPlace(row) : _scope switch
@@ -36,15 +36,13 @@ internal sealed partial class EntriesViewModel
         _ => true,
     };
 
-    /// <summary>
-    /// Search results' sections: Top results, the items whose title is the whole of what was searched for, then All results, the rest; while
-    /// no title is, or every one is, one list under no heading (app 7; app additions A13).
-    /// </summary>
+    /// <summary>Only a mixed list needs a heading and ranking for the exact title matches.</summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> ResultSections()
     {
         var words = string.Join(' ', SearchQuery.Read(Search).Words);
-        List<EntryRow> top = [.. SearchBarViewModel.Ranked(Rows.Where(row => words.Length > 0 && string.Equals(row.DisplayTitle, words, StringComparison.OrdinalIgnoreCase)))];
+        bool ExactTitle(EntryRow row) => string.Equals(row.DisplayTitle, words, StringComparison.OrdinalIgnoreCase);
 
+        List<EntryRow> top = words.Length == 0 ? [] : [.. Rows.Where(ExactTitle)];
         if (top.Count == 0 || top.Count == Rows.Count)
         {
             return [("search:all", string.Empty, Rows)];
@@ -52,8 +50,8 @@ internal sealed partial class EntriesViewModel
 
         return
         [
-            ("search:top", Strings.TopResults, top),
-            ("search:all", Strings.AllResults, [.. Rows.Where(row => !top.Contains(row))]),
+            ("search:top", Strings.TopResults, [.. SearchBarViewModel.Ranked(top)]),
+            ("search:all", Strings.AllResults, [.. Rows.Where(row => !ExactTitle(row))]),
         ];
     }
 }
