@@ -75,29 +75,42 @@ public sealed record EntryMatch(EntryName Name, MatchedFields Fields)
             return null;
         }
 
-        var host = SearchMatcher.HostIn(url)?.Start ?? 0;
-        List<MatchMarks> marks = [];
+        var marks = new List<MatchMarks>(hit.Names.Count);
+        Dictionary<(MatchedFields Field, string? Tag), int>? positions = hit.Names.Count > 1 ? new(hit.Names.Count) : null;
+        var fields = MatchedFields.None;
+        List<string>? tags = null;
 
         foreach (var found in hit.Names)
         {
             var field = FieldOf(found.Name.Field);
-            IEnumerable<TextSpan> spans = found.Name.Field == SearchField.Host ? found.Spans.Select(span => span with { Start = span.Start + host }) : found.Spans;
             var tag = field == MatchedFields.Tag ? found.Name.Text : null;
+            IEnumerable<TextSpan> spans = found.Spans;
+            if (found.Name.Field == SearchField.Host)
+            {
+                var host = SearchMatcher.HostIn(url)?.Start ?? 0;
+                spans = found.Spans.Select(span => span with { Start = span.Start + host });
+            }
 
-            if (marks.FindIndex(mark => mark.Field == field && mark.Tag == tag) is var at and >= 0)
+            if (positions is not null && positions.TryGetValue((field, tag), out var at))
             {
                 marks[at] = marks[at] with { Spans = SearchMatcher.Merged(marks[at].Spans.Concat(spans)) };
             }
             else
             {
+                positions?.Add((field, tag), marks.Count);
                 marks.Add(new MatchMarks(field, [.. spans]) { Tag = tag });
+                fields |= field;
+                if (tag is not null)
+                {
+                    (tags ??= []).Add(tag);
+                }
             }
         }
 
-        return new EntryMatch(name, marks.Aggregate(MatchedFields.None, (fields, mark) => fields | mark.Field))
+        return new EntryMatch(name, fields)
         {
             Uuid = uuid,
-            Tags = [.. marks.Select(mark => mark.Tag).OfType<string>()],
+            Tags = tags is null ? [] : [.. tags],
             Score = hit.Score,
             Marks = marks,
         };

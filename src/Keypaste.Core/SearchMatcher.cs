@@ -124,26 +124,30 @@ public static class SearchMatcher
             return new SearchHit(0, []);
         }
 
-        var phrase = string.Join(' ', text.Words);
-        var bestByWord = new int[text.Words.Count];
-        var bestByFieldWord = new int[text.FieldWords.Count];
-        var tagsHeld = new bool[text.Tags.Count];
-        List<NameHit> hits = [];
+        // BestIn already recognises a single word that fills the whole name.
+        var phrase = text.Words.Count > 1 ? string.Join(' ', text.Words) : null;
+        int[] bestByWord = text.Words.Count == 0 ? [] : new int[text.Words.Count];
+        int[] bestByFieldWord = text.FieldWords.Count == 0 ? [] : new int[text.FieldWords.Count];
+        bool[] tagsHeld = text.Tags.Count == 0 ? [] : new bool[text.Tags.Count];
+        List<NameHit>? hits = null;
 
         foreach (var name in names)
         {
-            List<TextSpan> spans = [];
+            List<TextSpan>? spans = null;
 
-            for (var tag = 0; tag < text.Tags.Count; tag++)
+            if (name.Field == SearchField.Tag)
             {
-                if (name.Field == SearchField.Tag && name.Text.Equals(text.Tags[tag], StringComparison.OrdinalIgnoreCase))
+                for (var tag = 0; tag < text.Tags.Count; tag++)
                 {
-                    tagsHeld[tag] = true;
-                    spans.Add(new TextSpan(0, name.Text.Length));
+                    if (name.Text.Equals(text.Tags[tag], StringComparison.OrdinalIgnoreCase))
+                    {
+                        tagsHeld[tag] = true;
+                        (spans ??= []).Add(new TextSpan(0, name.Text.Length));
+                    }
                 }
             }
 
-            var whole = text.Words.Count > 0 && name.Text.Equals(phrase, StringComparison.OrdinalIgnoreCase);
+            var whole = phrase is not null && name.Text.Equals(phrase, StringComparison.OrdinalIgnoreCase);
 
             for (var word = 0; word < text.Words.Count; word++)
             {
@@ -152,7 +156,7 @@ public static class SearchMatcher
                     continue;
                 }
 
-                spans.Add(new TextSpan(at, text.Words[word].Length));
+                (spans ??= []).Add(new TextSpan(at, text.Words[word].Length));
                 bestByWord[word] = Math.Max(bestByWord[word], ScoreOf(name.Field, whole ? Place.Whole : place));
             }
 
@@ -165,18 +169,18 @@ public static class SearchMatcher
                     continue;
                 }
 
-                spans.Add(new TextSpan(at, asked.Text.Length));
+                (spans ??= []).Add(new TextSpan(at, asked.Text.Length));
                 bestByFieldWord[word] = Math.Max(bestByFieldWord[word], ScoreOf(name.Field, place));
             }
 
-            if (spans.Count > 0)
+            if (spans is not null)
             {
-                hits.Add(new NameHit(name, Merged(spans)));
+                (hits ??= []).Add(new NameHit(name, spans.Count == 1 ? spans : Merged(spans)));
             }
         }
 
         return tagsHeld.All(held => held) && bestByWord.All(score => score > 0) && bestByFieldWord.All(score => score > 0)
-            ? new SearchHit(bestByWord.Sum() + bestByFieldWord.Sum() + (text.Tags.Count * ScoreOf(SearchField.Tag, Place.Whole)), hits)
+            ? new SearchHit(bestByWord.Sum() + bestByFieldWord.Sum() + (text.Tags.Count * ScoreOf(SearchField.Tag, Place.Whole)), hits ?? [])
             : null;
     }
 
