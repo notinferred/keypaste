@@ -100,6 +100,10 @@
   <Style Selector="Grid.item-row :is(TextBlock).row-title">
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
+  <!-- An unnamed item's site or username in its title's place, muted, so it doesn't read as a name. -->
+  <Style Selector="Grid.item-row > :is(TextBlock).row-title.unnamed">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <!-- The agent mark, Security's dot and a result's badge at the row's end, 6 apart. -->
   <Style Selector="StackPanel.row-marks">
     <Setter Property="Orientation" Value="Horizontal" />

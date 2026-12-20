@@ -1428,8 +1428,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// it. Drawn as <see cref="DisplayPath"/>.</remarks>
     internal string Path => _entryPath;
 
-    /// <summary>The title as the pane draws it.</summary>
-    internal string DisplayTitle => EntryNameSanitizer.Sanitize(_title).Text;
+    /// <summary>The title as the pane draws it; an unnamed item's site, else its username, until the person names it.</summary>
+    internal string DisplayTitle => UnnamedItem.Shown(_title, Url, Username);
+
+    /// <summary>Whether the item has no title, so the header shows its site or username in the title's place, muted.</summary>
+    internal bool IsUnnamed => UnnamedItem.IsUnnamed(_title);
 
     /// <summary>Whether the title is a machine name, which the header draws in the monospace as the list does.</summary>
     internal bool IsMachineTitle => EntryRow.IsMachineTitle(DisplayTitle);
@@ -1468,12 +1471,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DisplayTextSanitizer.Sanitize(Notes, DisplayTextSanitizer.MaximumNotesLength).Text;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DisplayUsername), nameof(HasUsername), nameof(HasStandardRows))]
+    [NotifyPropertyChangedFor(nameof(DisplayUsername), nameof(HasUsername), nameof(HasStandardRows), nameof(DisplayTitle))]
     [NotifyCanExecuteChangedFor(nameof(CopyUsernameCommand))]
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(HasStandardRows), nameof(Mark), nameof(RotatePrompt))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(HasStandardRows), nameof(Mark), nameof(RotatePrompt), nameof(DisplayTitle))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 
@@ -2633,6 +2636,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             _entryPath = renamed.GroupPath.Length == 0 ? renamed.Title : $"{renamed.GroupPath}/{renamed.Title}";
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(DisplayTitle));
+            OnPropertyChanged(nameof(IsUnnamed));
             OnPropertyChanged(nameof(IsMachineTitle));
             OnPropertyChanged(nameof(Path));
             OnPropertyChanged(nameof(DisplayPath));

@@ -222,8 +222,11 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// </remarks>
     internal string Path => GroupPath.Length == 0 ? Title : GroupPath + "/" + Title;
 
-    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
-    internal string DisplayTitle { get; } = EntryNameSanitizer.Sanitize(Title).Text;
+    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it; an unnamed item's site, else its username.</summary>
+    internal string DisplayTitle => Presentation.UnnamedItem.Shown(Title, Url, Username);
+
+    /// <summary>Whether the item has no title, so its row shows its site or username in the title's place, muted.</summary>
+    internal bool IsUnnamed => Presentation.UnnamedItem.IsUnnamed(Title);
 
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
