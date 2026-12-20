@@ -431,6 +431,10 @@
   <Style Selector="StackPanel.tags-editor">
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
+  <!-- The tag box's inner text field takes the keyboard, so it needs the box's accessible name. -->
+  <Style Selector="AutoCompleteBox#EditTag /template/ TextBox#PART_TextBox">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.Name)}" />
+  </Style>
   <!-- A label over its table: the server's users, the history's versions. -->
   <Style Selector="StackPanel.server-card, StackPanel.history-list">
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
