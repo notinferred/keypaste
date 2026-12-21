@@ -411,8 +411,8 @@
                         <TextBlock Name="HardwareKeyWarning" Classes="caption primary" TextWrapping="Wrap" Text="{Binding HardwareKeyWarning}"
                                    IsVisible="{Binding HasHardwareKeyWarning}" />
                         <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-                          <Button Name="ConfirmAccessChange" Classes="danger" Content="{x:Static res:Strings.ChangeAccess}" Command="{Binding ConfirmCommand}" />
+                          <Button Classes="ghost" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+                          <Button Name="ConfirmAccessChange" Classes="danger" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.ChangeAccess}" Command="{Binding ConfirmCommand}" />
                         </StackPanel>
                       </StackPanel>
                     </Border>

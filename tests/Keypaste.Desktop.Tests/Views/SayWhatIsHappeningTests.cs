@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
@@ -9,6 +12,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -18,11 +22,13 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -164,6 +170,83 @@ public sealed class SayWhatIsHappeningTests
         Assert.False(creating.IsCompleted, "the vault was made before the key answered, so the wait was never held");
         key.Answer();
         await creating;
+    });
+
+    [Fact]
+    public Task Changing_access_keeps_both_actions_readable_but_blocks_them_until_the_key_answers() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        using var key = new HeldKey(new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home, hardwareKeys: key);
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        using var shell = new ShellViewModel(session, fixture.Home, null, clock: _clock);
+        var window = new MainWindow { Width = 1280, Height = 900 };
+        window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+        window.Show();
+        try
+        {
+            shell.Current = Destinations.Of(DestinationKind.Settings);
+            var settings = Assert.IsType<SettingsViewModel>(shell.Content);
+            settings.Section = SettingsSectionChoice.ThisVault;
+            var access = settings.Access;
+            access.ChangeMethodCommand.Execute(UnlockMethod.HardwareKey);
+            foreach (var c in TempVault.Password)
+            {
+                access.TypeCurrent(c);
+            }
+
+            access.ReviewCommand.Press();
+            WindowInput.Drain();
+            var confirm = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmAccessChange");
+            WindowInput.Reveal(window, confirm);
+            var form = confirm.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("danger"));
+            var cancel = form.GetVisualDescendants().OfType<Button>().Single(button => button.Command == access.CancelCommand);
+            Button[] actions = [cancel, confirm];
+            var changing = access.ConfirmCommand.ExecuteAsync(null);
+            try
+            {
+                await key.Asked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                WindowInput.Drain();
+                AssertWaiting(window, "Changing…");
+                Assert.True(access.Busy);
+                Assert.True(form.IsEffectivelyVisible);
+                Assert.True(form.TryFindResource("KpDangerTint", form.ActualThemeVariant, out var danger));
+                Assert.Equal(danger, form.Background);
+                Assert.All(actions, button =>
+                {
+                    Assert.True(button.IsEffectivelyVisible);
+                    Assert.False(button.IsEffectivelyEnabled);
+                    Assert.False(button.Focus(NavigationMethod.Tab));
+                    Assert.False(button.IsHitTestVisible);
+                    var face = button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+                    Assert.Equal(0, face.BoxShadow.Count);
+                    Assert.True(button.TryFindResource(button == confirm ? "KpDanger" : "KpMuted", button.ActualThemeVariant, out var ink));
+                    Assert.Equal(ink, face.Foreground);
+                    Assert.Equal(button == confirm ? ((ISolidColorBrush)danger!).Color : Colors.Transparent, ((ISolidColorBrush)face.Background!).Color);
+                    WindowInput.Tap(window, button);
+                });
+                Assert.True(access.IsConfirming);
+                Assert.False(changing.IsCompleted);
+            }
+            finally
+            {
+                key.Answer();
+                await changing;
+            }
+
+            WindowInput.Drain();
+            Assert.False(access.Busy);
+            Assert.False(form.IsEffectivelyVisible);
+            Assert.All(actions, button => Assert.True(button.IsHitTestVisible));
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -328,6 +411,9 @@ public sealed class SayWhatIsHappeningTests
     private sealed class HeldKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
     {
         private readonly ManualResetEventSlim _answer = new();
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task Asked => _asked.Task;
 
         internal void Answer() => _answer.Set();
 
@@ -335,6 +421,7 @@ public sealed class SayWhatIsHappeningTests
 
         public byte[] Respond(int slot, byte[] challenge, Action touchNeeded, CancellationToken cancellationToken)
         {
+            _asked.TrySetResult();
             Assert.True(_answer.Wait(TimeSpan.FromSeconds(30), cancellationToken), "the test never let the key answer");
             return inner.Respond(slot, challenge, touchNeeded, cancellationToken);
         }
