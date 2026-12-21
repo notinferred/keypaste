@@ -185,7 +185,7 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns);
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning };
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -1822,6 +1822,7 @@ internal sealed partial class App : Application, IDisposable
         CloseUnlockCard();
         unlock.Wake();
         var card = new UnlockCardWindow(unlock, Clock);
+        card.WatchCapture(_captureWarning);
         card.Closed += (_, _) =>
         {
             // However the card closes, a form it owns goes with it, and its password buffer with it.

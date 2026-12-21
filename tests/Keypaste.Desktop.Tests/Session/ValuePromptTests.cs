@@ -6,7 +6,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -66,6 +68,35 @@ public sealed class ValuePromptTests
 
     internal static StageReuseOffer Offer() =>
         StageReuseOffer.For(AgentPrompt("staging") with { Reason = "Running the staging smoke tests; they call Stripe's test API." }, "dev", "Stripe (test)");
+
+    [Fact]
+    public Task A_capture_failure_shows_on_the_value_card_without_answering_or_taking_focus() =>
+        HeadlessSession.On(async () =>
+        {
+            var warning = new CaptureWarning();
+            warning.Report(true);
+            var screen = new SharedPromptScreen(_clock) { CaptureWarning = warning };
+            var channel = new WindowApprovalChannel(_clock, ApprovalLimits.Default.Window, screen: screen);
+            var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
+            await PromptedApp.InFrontAsync(_clock, () => screen.Showing is { } shown && IsInFront(shown.Window));
+            var window = Assert.IsType<ValuePromptWindow>(screen.Showing!.Window);
+            var notice = Assert.Single(window.GetVisualDescendants().OfType<CaptureWarningView>());
+            window.UpdateLayout();
+            Assert.True(notice.IsEffectivelyVisible);
+            Assert.True(notice.Bounds is { Width: > 0, Height: > 0 });
+            Assert.Equal(Resources.Strings.CaptureHideFailed, notice.FindControl<TextBlock>("CaptureNotice")!.Text);
+            AssertNothingFocused(window, "the notice took focus");
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(window.FindControl<Control>("ValueInput")!.IsKeyboardFocusWithin);
+
+            notice.FindControl<Button>("DismissCaptureNotice")!.Command!.Execute(null);
+            WindowInput.Drain();
+            Assert.False(notice.IsVisible);
+            Assert.Equal(Resources.Strings.CaptureHideFailed, warning.Error);
+            Assert.False(asking.IsCompleted);
+            window.Close();
+            await asking.WaitAsync(_wait, Token);
+        });
 
     [Fact]
     public Task An_agent_s_prompt_opens_with_nothing_focused_Tab_starts_on_its_field_and_Return_there_uses_the_typed_value_once() =>
