@@ -22,9 +22,27 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The name of the title bar's search field, which Copy reads as outside a field while it has nothing selected.</summary>
     internal const string SearchName = "TitleSearch";
 
-    private static void OnToastPointerEntered(object? sender, PointerEventArgs e) => ((sender as Control)?.DataContext as Toast)?.Hold();
+    private static void ReportsScrolled(object? sender, ScrollChangedEventArgs e)
+    {
+        if (sender is ScrollViewer reports)
+        {
+            reports.Classes.Set("overflow", reports.Extent.Height > reports.Viewport.Height);
+            if (e.ExtentDelta.Y > 0)
+            {
+                reports.ScrollToEnd();
+            }
+        }
+    }
 
-    private static void OnToastPointerExited(object? sender, PointerEventArgs e) => ((sender as Control)?.DataContext as Toast)?.Release();
+    private static void HoldToast(object? sender, RoutedEventArgs e) => ((sender as Control)?.DataContext as Toast)?.Hold();
+
+    private static void ReleaseToast(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { IsPointerOver: false, IsKeyboardFocusWithin: false, DataContext: Toast toast })
+        {
+            toast.Release();
+        }
+    }
 
     private ShellViewModel? _shell;
     private Control? _focusBeforeImport;
@@ -55,6 +73,7 @@ internal sealed partial class ShellView : UserControl
         CentreSearch();
         this.FindControl<StackPanel>("Notices")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("ToastStack")!.SizeChanged += (_, _) => PlaceNotices();
+        this.FindControl<ToastBox>("ClipboardToast")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("FootStrips")!.SizeChanged += (_, _) => PlaceNotices();
 
@@ -653,6 +672,9 @@ internal sealed partial class ShellView : UserControl
         // Above the strips at the window's foot, which say who has access and must stay in view (DESIGN, toast: 16 above the foot).
         var strips = this.FindControl<StackPanel>("FootStrips")!.Bounds.Height;
 
+        var clipboard = this.FindControl<ToastBox>("ClipboardToast")!;
+        var copyHeight = clipboard.IsVisible ? clipboard.Bounds.Height + gap : 0;
+        this.FindControl<ScrollViewer>("Reports")!.MaxHeight = Math.Max(0, Bounds.Height - foot.Top - strips - underToasts - copyHeight);
         notices.Margin = new Thickness(foot.Left, foot.Top, foot.Right, foot.Bottom + strips);
         toasts.Margin = new Thickness(foot.Left, foot.Top, foot.Right, underToasts + strips);
         ToastClearance.SetFoot(this.FindControl<Border>("ContentArea")!, reach);

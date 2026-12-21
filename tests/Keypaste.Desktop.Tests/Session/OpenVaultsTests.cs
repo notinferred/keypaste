@@ -414,6 +414,32 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal([_fixture.Path_, AcmePath], LocalAccount.Vaults(_fixture.Home));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Switching_vaults_keeps_a_saved_copy_warning_until_its_owner_locks_or_closes(bool close)
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        shell.Toasts.SavedCopy("personal/example.txt", _personal.Session.Identity!.Key);
+        ShowIn(shell, "acme", ItemPlace.All);
+        shell.Toasts.SavedCopy("acme/owner.txt", _acme.Session.Identity!.Key);
+        ShowIn(shell, "test", ItemPlace.All);
+        Assert.Contains(shell.Toasts.Shown, toast => toast.Message == "acme/owner.txt");
+
+        if (close)
+        {
+            shell.CloseVault(shell.Account.Vaults.Single(vault => vault.Title == "acme"));
+        }
+        else
+        {
+            _vaults.LockAlone(_acme);
+            _clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.Equal("personal/example.txt", Assert.Single(shell.Toasts.Shown).Message);
+    }
+
     [Fact]
     public void Closing_a_vault_takes_it_out_of_the_account_and_the_sidebar_and_leaves_its_file()
     {

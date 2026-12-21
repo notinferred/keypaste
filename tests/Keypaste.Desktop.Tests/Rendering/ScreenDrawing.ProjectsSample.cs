@@ -31,7 +31,6 @@ internal static partial class ScreenDrawing
         ["A71-add-paste-variables--add-row"] = "the variable being added isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--add-value"] = "the value being typed isn't in the sample, which lists it as a stored one",
         ["A71-add-paste-variables--paste-preview"] = "the paste's review comes from a paste, which the sample doesn't record",
-        ["A72-import-env--notice"] = "the folder holding a .env isn't in the sample",
         ["A72-import-env--review"] = "the import's review comes from a folder's .env, which the sample doesn't record",
         ["A72-import-env--tracked-by-git"] = "the import's review comes from a folder's .env, which the sample doesn't record",
         ["A72-import-env--new-stage"] = "the import's review comes from a folder's .env, which the sample doesn't record",
@@ -89,6 +88,16 @@ internal static partial class ScreenDrawing
         if (_beyondProjectsSample.TryGetValue(id, out var beyond))
         {
             return beyond;
+        }
+
+        if (sample.Toast is not null && FolderOfferCount(sample) is null)
+        {
+            return "the notice does not name an importable count of variables missing from the default stage";
+        }
+
+        if (sample.Strip?.StartsWith("Found a .env", StringComparison.Ordinal) == true)
+        {
+            return "the file discovery needs an Import… action on its floating notice";
         }
 
         // Copy as .env's ask, which the stage's own button opens, and Delete project's, which its ⋯ menu does, are the sheets the seeder opens.
@@ -168,6 +177,43 @@ internal static partial class ScreenDrawing
         return items;
     }
 
+    private static int? FolderOfferCount(DrawnSample sample)
+    {
+        if (sample.Toast is not { Icon: "file", Action: var action, Words: var words } || action != Resources.Strings.MoveIntoKeypasteLabel
+            || words.Split(" with ", 2) is not [_, var tail] || Count(tail.Split(' ')[0]) is not { } count || count < 1)
+        {
+            return null;
+        }
+
+        return words.Replace('’', '\'') == Resources.UseText.FoundDotEnv(count, EnvProfileNames.Default) ? count : null;
+    }
+
+    // Use an allowed folder inside this disposable home. No path or value comes from the drawing.
+    private static FakeVaultFilePicker FolderOffer(string directory, AppVaultSession session, string project, int count)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "linked")).FullName;
+        var source = Path.Combine(folder, ".env");
+        var contents = new System.Text.StringBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            contents.Append("EXAMPLE_").Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine("=demo");
+            if (contents.Length > DotEnv.MaximumBytes)
+            {
+                throw new UnseededException("the variables would exceed the .env file size limit");
+            }
+        }
+
+        File.WriteAllText(source, contents.ToString());
+        var allowed = session.Read(vault => Core.Projects.ProjectRecords.Find(vault, project) is { } record
+            && session.FoldersOf(vault)!.TryAllow(folder, record.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false);
+        if (!allowed)
+        {
+            throw new UnseededException("the project could not open the disposable linked folder");
+        }
+
+        return new FakeVaultFilePicker { DotEnvPath = source };
+    }
+
     private static void DrawProjectsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
@@ -178,6 +224,7 @@ internal static partial class ScreenDrawing
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
             // The sidebar's folders and other projects as any place's are; the chosen project is its stages' items, written below.
             var stageItems = FillProjectFromSample(sample, project);
+            var missing = FolderOfferCount(sample);
             FillFromSample(path, sample);
 
             using (var vault = ClaimedVault.Open(path, _master))
@@ -185,6 +232,11 @@ internal static partial class ScreenDrawing
                 foreach (var (entry, fields, tags) in stageItems)
                 {
                     vault.CreateEntry(entry, fields, tags);
+                }
+
+                if (missing is not null)
+                {
+                    Core.Projects.ProjectSealKey.Ensure(vault, project);
                 }
 
                 vault.Save();
@@ -203,7 +255,8 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock);
+            var picker = missing is { } count ? FolderOffer(directory, session, project, count) : null;
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, picker: picker);
             string first;
 
             using (var read = session.Read())
@@ -226,6 +279,12 @@ internal static partial class ScreenDrawing
             shell.SelectedSidebarRow = shell.SidebarRows.OfType<ProjectRow>().First(row => row.Name == project);
             var opened = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
             opened.SelectedProfile = sample.Item!.Title;
+
+            if (missing is not null && (!opened.Folder.OffersMove || opened.Folder.Scan?.NotInStage.Count != missing))
+            {
+                window.Close();
+                throw new UnseededException("the linked folder did not produce the requested discovery notice");
+            }
 
             if (sample.Strip is { } sentence)
             {

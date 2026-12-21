@@ -505,7 +505,8 @@
   <Thickness x:Key="KpTypeLegendMargin">10,10,0,0</Thickness>
   <!-- A drop (ctl:DropCue): its frame 6 inside the target, its caption's icon 9 from its words, which wrap past 400. -->
   <Thickness x:Key="KpDropFrameInset">6</Thickness>
-  <x:Double x:Key="KpDropCaptionSpacing">9</x:Double>
+  <Thickness x:Key="KpDropMarkGap">0,0,9,0</Thickness>
+  <Thickness x:Key="KpDropCuePad">14,6</Thickness>
   <x:Double x:Key="KpDropCaptionWidth">400</x:Double>
   <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2. -->
   <x:Double x:Key="KpDropCaptionRoom">460</x:Double>
@@ -725,14 +726,14 @@
   <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
   <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
-  <x:Double x:Key="KpToastRowColumnSpacing">8</x:Double>
-  <x:Double x:Key="KpFloatingNoticeSpacing">14</x:Double>
-  <Thickness x:Key="KpToastIconMargin">0,2,0,0</Thickness>
-  <x:Double x:Key="KpToastActionsSpacing">8</x:Double>
+  <Thickness x:Key="KpToastPad">13,4,7,4</Thickness>
+  <Thickness x:Key="KpToastMarkGap">0,0,14,0</Thickness>
+  <Thickness x:Key="KpToastGap">14,0,0,0</Thickness>
+  <Thickness x:Key="KpToastActionPad">8,0</Thickness>
+  <x:Double x:Key="KpToastButtonSize">26</x:Double>
+  <x:Double x:Key="KpToastClockSize">13</x:Double>
+  <x:Double x:Key="KpToastKeyGap">6</x:Double>
   <x:Double x:Key="KpToastBodySpacing">4</x:Double>
-  <x:Double x:Key="KpWrapsMaxWidth">320</x:Double>
-  <x:Double x:Key="KpToastLinksSpacing">16</x:Double>
-  <x:Double x:Key="KpRowSpacing">12</x:Double>
   <x:Double x:Key="KpSheetBodySpacing">12</x:Double>
   <x:Double x:Key="KpSheetTitleRowSpacing">8</x:Double>
   <x:Double x:Key="KpLabelledSpacing">4</x:Double>

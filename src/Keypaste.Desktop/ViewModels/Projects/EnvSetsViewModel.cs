@@ -256,6 +256,12 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     internal bool HasError => Error is not null;
 
+    [RelayCommand]
+    private void DismissError() => Error = null;
+
+    [RelayCommand]
+    private void DismissNotice() => Notice = null;
+
     /// <summary>What the last action did, or null.</summary>
     /// <remarks>
     /// Separate from <see cref="Error"/> because a removal that worked is not a failure, and a

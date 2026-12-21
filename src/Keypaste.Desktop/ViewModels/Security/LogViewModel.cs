@@ -60,6 +60,7 @@ internal sealed partial class LogViewModel : ObservableObject
     private ChainVerdict? _verdict;
     private string _status = string.Empty;
     private string _message = string.Empty;
+    private bool _noticeDismissed;
     private bool _verdictShown;
     private bool _limitsShown;
     private LogChoice _who;
@@ -300,7 +301,15 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool OffersConnect => IsEmpty && ConnectCommand.CanExecute(null);
 
     /// <summary>Whether the message is drawn as a notice above the table.</summary>
-    internal bool HasNotice => HasMessage && !IsEmpty;
+    internal bool HasNotice => HasMessage && !IsEmpty && !_noticeDismissed;
+
+    // Closing a warning never acknowledges the log or changes its verdict.
+    [RelayCommand]
+    private void DismissNotice()
+    {
+        _noticeDismissed = true;
+        OnPropertyChanged(nameof(HasNotice));
+    }
 
     /// <summary>Whether the message is the chain being broken, which the screen marks as a warning.</summary>
     internal bool IsBroken => _history.Kind == AuditReadKind.Broken || AuditText.Fails(_history.Anchor);
@@ -367,6 +376,7 @@ internal sealed partial class LogViewModel : ObservableObject
     private void Show(AuditHistory history)
     {
         _history = history;
+        _noticeDismissed = false;
 
         _verdict = _history.Report is { } report ? ChainVerdict.From(report, _clock.LocalTimeZone, TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _clock.LocalTimeZone).Date) : null;
         _verdictShown = false;

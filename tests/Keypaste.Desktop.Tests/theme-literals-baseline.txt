@@ -77,9 +77,6 @@ TrashView.axaml Margin 4
 TrashView.axaml Padding 1
 TrashView.axaml Size 4
 TrashView.axaml Spacing 8
-UpdateNoticeView.axaml ColumnSpacing 1
-UpdateNoticeView.axaml Size 2
-UpdateNoticeView.axaml Spacing 1
 Cards/ValuePromptWindow.axaml ColumnSpacing 4
 Cards/ValuePromptWindow.axaml FontWeight 1
 Cards/ValuePromptWindow.axaml Height 1

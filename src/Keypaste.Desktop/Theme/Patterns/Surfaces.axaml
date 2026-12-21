@@ -80,10 +80,6 @@
   <Style Selector="Border.strip.danger ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
-  <Style Selector="ctl|ToastBox TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-  </Style>
-
   <!-- The clipboard's toast, Copied, fades in over 180 ms each time it appears and moves nothing: a dissolve is what Reduce Motion asks for in place of motion, so it holds there too. -->
   <Style Selector="ctl|ToastBox#ClipboardToast">
     <Setter Property="Opacity" Value="0" />
@@ -174,10 +170,6 @@
   </Style>
   <Style Selector="Button.chip-remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-
-  <Style Selector="ctl|ToastBox :is(TextBlock).muted">
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
 

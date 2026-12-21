@@ -229,6 +229,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     internal bool HasError => Error is not null;
 
+    [RelayCommand]
+    private void DismissError() => Error = null;
+
+    [RelayCommand]
+    private void DismissNotice() => Notice = null;
+
     /// <summary>Puts the selected entry back where it was deleted from.</summary>
     internal AsyncRelayCommand RestoreCommand { get; }
 

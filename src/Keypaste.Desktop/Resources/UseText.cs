@@ -692,7 +692,7 @@ internal static class UseText
     /// <summary>A waiting folder's row end: the vault it waits for.</summary>
     internal static string SealedWhenYouUnlock(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SealedWhenYouUnlockValue, vault);
 
-    /// <summary>The banner over a project whose folder holds a plain .env with names its stage lacks.</summary>
+    /// <summary>The notice over a project whose folder holds a plain .env with names its stage lacks.</summary>
     internal static string FoundDotEnv(int count, string stage) => count == 1
         ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);

@@ -185,7 +185,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// Move to folder: moves every chosen row into the folder in one save; a moved item the list no longer holds leaves it at once, and a toast
-    /// says where they went, with Show, which opens the folder with the item, and Undo, which moves each back, and when the move changes which
+    /// says where they went, with Undo, which moves each back, and when the move changes which
     /// agents see them (replacing the item held in the list it left).
     /// </summary>
     /// <param name="groupPath">The folder's group path, or empty for No folder.</param>
@@ -273,11 +273,9 @@ internal sealed partial class EntriesViewModel
         _undo = undo;
         Notice = null;
         NotifyUndoChanged();
-        var shown = followed ?? moves[0].To;
         var said = moves.Count == 1 ? $"Moved to {DestinationName(groupPath)}." : $"Moved {UseText.Items(moves.Count)} to {DestinationName(groupPath)}.";
         OfferInToast?.Invoke(
             note is null ? said : $"{said} {note}",
-            new ToastAction(Strings.Show, () => ShowMoved?.Invoke(shown, session)),
             new ToastAction(Strings.Undo, () =>
             {
                 if (ReferenceEquals(_undo, undo))
@@ -289,11 +287,7 @@ internal sealed partial class EntriesViewModel
         return true;
     }
 
-    /// <summary>Says a change in a toast with two things it offers, such as a move's Show and Undo.</summary>
-    internal Action<string, ToastAction, ToastAction>? OfferInToast { get; init; }
-
-    /// <summary>Opens where a moved item now is, with it selected.</summary>
-    internal Action<EntryName, AppVaultSession>? ShowMoved { get; init; }
+    internal Action<string, ToastAction>? OfferInToast { get; init; }
 
     /// <summary>Undo of a move: every item back where it was, or none when any one's place is taken or it is gone, so an undo never half applies.</summary>
     private static bool MoveBack(Vault vault, IReadOnlyList<(EntryName From, EntryName To)> moves)

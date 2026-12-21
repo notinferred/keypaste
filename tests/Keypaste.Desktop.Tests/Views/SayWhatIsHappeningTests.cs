@@ -50,7 +50,7 @@ public sealed class SayWhatIsHappeningTests
         RenderedShell.Drain();
         shell.Frame();
 
-        var toast = shell.Window.GetVisualDescendants().OfType<Border>().Single(border => border.DataContext is Toast);
+        var toast = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.DataContext is Toast);
         Assert.Equal(icon, toast.GetVisualDescendants().OfType<KpIcon>().Single(mark => mark.IsEffectivelyVisible && mark.Icon != "x").Icon);
     });
 

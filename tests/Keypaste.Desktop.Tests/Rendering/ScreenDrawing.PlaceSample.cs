@@ -11,6 +11,7 @@ using Keypaste.Core.Updates;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
@@ -42,7 +43,6 @@ internal static partial class ScreenDrawing
         ["143-uninstall"] = "the Remove row's focus isn't in the sample",
         ["144-uninstall-confirm"] = "the uninstall sheet isn't in the sample",
         ["141-terms"] = "the terms sheet isn't in the sample",
-        ["A31-settings-updates--updating"] = "the download under way isn't in the sample",
         ["A32-settings-account-delete--ask"] = "the delete ask comes from Delete account…, which the sample doesn't record",
         ["A32-settings-account-delete--deleting"] = "the delete in progress isn't in the sample",
         ["A33-settings-browser--rest"] = "its paired browsers come from pairings the extension makes with keys of its own, which the sample doesn't give",
@@ -79,7 +79,7 @@ internal static partial class ScreenDrawing
             return beyond;
         }
 
-        if (sample.Strip is { } strip)
+        if (sample.Strip is { } strip && ReadyVersion(strip) is null)
         {
             return $"its notice strip, \"{strip}\", isn't one the seeder raises";
         }
@@ -252,44 +252,133 @@ internal static partial class ScreenDrawing
         }
     }
 
-    // About's updater: the version the header names, "Version 1.0.2", which finds itself up to date when asked.
+    private static SemanticVersion? ReadyVersion(string? strip) =>
+        strip?.TrimEnd('.').Split(' ') is ["keypaste", var ready, "is", "ready"] && SemanticVersion.TryParse(ready, out var version) ? version : null;
+
+    // About names the running version. A ready strip over Items names only the release on offer.
     private static AppUpdates? UpdatesFromSample(string home, DrawnSample sample)
     {
-        if (sample.Item?.Sub?.Split(' ') is not ["Version", var version] || !SemanticVersion.TryParse(version, out var running))
+        var ready = ReadyVersion(sample.Strip);
+        var about = sample.Item?.Sub?.Split(' ') is ["Version", _];
+        SemanticVersion running = default;
+        if (about && !SemanticVersion.TryParse(sample.Item!.Sub!["Version ".Length..], out running))
         {
+            throw new UnseededException("the running version in About isn't a release");
+        }
+
+        if (!about && ready is null)
+        {
+            if (sample.Toast is not null || sample.ProgressPercent is not null)
+            {
+                throw new UnseededException("this page's report has no update row to seed");
+            }
+
             return null;
         }
 
-        var preferences = new DesktopPreferences(home);
-
-        // "Install updates automatically | Needs Check for updates automatically.": checks are off.
-        if (sample.Table(Keypaste.Desktop.Resources.Strings.InstallUpdatesAutomatically) == Keypaste.Desktop.Resources.Strings.InstallUpdatesNeedsChecks)
+        var row = sample.Table($"keypaste {running}")?.Split(" | ", 2)[0];
+        if (about && row is null && (ready is not null || sample.Toast is not null || sample.ProgressPercent is not null))
         {
-            Assert.True(preferences.Update(preferences.Current with { CheckForUpdates = false }));
+            throw new UnseededException("the update row doesn't name the running version");
+        }
+
+        var updated = sample.Toast is { Icon: "check" } installed &&
+            installed.Words == UseText.Version(Strings.UpdatedToValue, running.ToString()) && installed.Action?.Replace('’', '\'') == Strings.WhatsNew;
+        // The drawing abbreviates a failed integrity check. No other refusal implies that cause.
+        var refused = sample.Toast is { Icon: "other" } refusal && refusal.Action == Strings.OpenKeypasteCom
+            && (refusal.Words.Replace('’', '\'') == "The download wasn't intact. Nothing changed." || refusal.Words == Strings.UpdateRefusedChecksum);
+        if (sample.Toast is not null && ((!updated && !refused) || ready is not null || (updated && row != Strings.KeypasteIsUpToDate)))
+        {
+            throw new UnseededException("the drawn report doesn't match an update result");
+        }
+
+        var checking = sample.Table(Strings.InstallUpdatesAutomatically) != Strings.InstallUpdatesNeedsChecks;
+        var automatic = sample.Text.Contains(Strings.DisableAutomaticUpdates) || row?.Contains("Installs when you quit", StringComparison.Ordinal) == true;
+        var now = new ManualClock(_sampleNow);
+        var preferences = new DesktopPreferences(home);
+        Assert.True(preferences.Update(preferences.Current with { CheckForUpdates = checking, InstallUpdatesAutomatically = automatic }));
+        UpdateFeed? offer = null;
+        if (ready is { } version)
+        {
+            var sentence = UseText.Version(Strings.KeypasteValueIsReady, version.ToString());
+            if (about && !row!.StartsWith(sentence, StringComparison.Ordinal))
+            {
+                throw new UnseededException("the strip and update row don't agree on what is ready");
+            }
+
+            var notes = row?[sentence.Length..].Trim();
+            if (notes?.StartsWith("Installs when you quit", StringComparison.Ordinal) == true)
+            {
+                var when = notes.Split(". ", 2);
+                notes = when.Length == 2 ? when[1] : null;
+                if (when[0].Split(' ') is [.., var time, "tomorrow"] && TimeSpan.TryParseExact(time, @"hh\:mm", CultureInfo.InvariantCulture, out var at))
+                {
+                    var local = _sampleNow.ToLocalTime();
+                    var from = new DateTimeOffset(local.Date.AddDays(1).Add(at), local.Offset);
+                    preferences.KeepUpdateRecords(new FoundRelease(version.ToString(), from - AppUpdates.InstallAtQuitAfter), null);
+                }
+            }
+
+            offer = new UpdateFeed(version, notes);
+        }
+        else if (refused)
+        {
+            if (row?.Split(" is available.", 2) is not [var named, var notes] || named.Split(' ') is not ["keypaste", var release]
+                || !SemanticVersion.TryParse(release, out var available))
+            {
+                throw new UnseededException("the refused download has no offered version");
+            }
+
+            offer = new UpdateFeed(available, notes.Trim());
+        }
+        else if (row?.StartsWith("Downloading ", StringComparison.Ordinal) == true)
+        {
+            if (row.Split('…', 2) is not [var named, var notes] || named.Split(' ') is not ["Downloading", "keypaste", var release]
+                || !SemanticVersion.TryParse(release, out var downloading) || sample.ProgressPercent is not (>= 0 and <= 100))
+            {
+                throw new UnseededException("the download needs a valid version and progress percentage");
+            }
+
+            offer = new UpdateFeed(downloading, notes.Trim());
+        }
+        else if (updated)
+        {
+            preferences.KeepUpdateRecords(null, running.ToString());
+        }
+
+        if (offer is not null && (!checking || offer.Version <= running || updated))
+        {
+            throw new UnseededException("this update needs a newer release and automatic checks");
+        }
+
+        if (sample.ProgressPercent is not null && (offer is null || ready is not null || refused))
+        {
+            throw new UnseededException("the progress percentage has no download in progress");
         }
 
 #pragma warning disable CA2000 // The updates own their updater and dispose it.
-        var updates = new AppUpdates(new UpToDate(running), preferences, new ManualClock(_sampleNow), action => action());
+        var updates = new AppUpdates(new RenderedUpdater
+        {
+            Running = running,
+            Offer = offer,
+            Refusal = refused ? UpdateRefusal.ChecksumMismatch : null,
+            Downloading = sample.ProgressPercent / 100,
+        }, preferences, now, action => action())
+        {
+            Web = new DrawnWebLauncher(),
+        };
 #pragma warning restore CA2000
-        updates.CheckNowCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        if (updated)
+        {
+            updates.Start();
+        }
+
+        var check = updates.CheckNowCommand.ExecuteAsync(null);
+        if (sample.ProgressPercent is null)
+        {
+            check.GetAwaiter().GetResult();
+        }
+
         return updates;
-    }
-
-    /// <summary>An updater whose feed names the version running, so a check finds nothing newer.</summary>
-    private sealed class UpToDate(SemanticVersion running) : IAppUpdater
-    {
-        public SemanticVersion Running => running;
-
-        public Task<UpdateCheck> CheckAsync(CancellationToken ct) => Task.FromResult(new UpdateCheck(true, null, new UpdateFeed(running, null)));
-
-        public Task<UpdateInstall> PrepareAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct) => throw new InvalidOperationException("nothing newer is offered");
-
-        public void ClearStaging()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
     }
 }

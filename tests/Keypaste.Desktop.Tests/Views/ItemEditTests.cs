@@ -647,10 +647,12 @@ public sealed class ItemEditTests
 
         Assert.True(entries.CanUndo, "the deletion offered no Undo");
         Assert.True(entries.OffersUndoLink, "the notice offers no Undo beside what it says");
-        Assert.True(shell.Named<Button>("UndoFieldDelete").IsEffectivelyVisible, "the notice's Undo is not drawn");
+        var notice = shell.Named<ToastBox>("EntryNotice");
+        var undo = notice.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "Undo");
+        Assert.True(undo.IsEffectivelyVisible, "the notice's Undo is not drawn");
         // Its word drawn, not an empty box: a notice's catch-all template once drew a button's words as nothing.
-        Assert.True(shell.Named<Button>("UndoFieldDelete").Bounds.Width > 0, "the notice's Undo is drawn with no width");
-        Assert.True(shell.Named<KeyHint>("UndoKeyHint").IsEffectivelyVisible, "the notice shows no Undo key");
+        Assert.True(undo.Bounds.Width > 0, "the notice's Undo is drawn with no width");
+        Assert.True(notice.GetVisualDescendants().OfType<KeyHint>().Single().IsEffectivelyVisible, "the notice shows no Undo key");
         Assert.Contains("Region", entries.Notice, StringComparison.Ordinal);
         entries.UndoCommand.Press();
         shell.Settle();

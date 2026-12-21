@@ -2,73 +2,108 @@ using System.Collections.ObjectModel;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
-/// <summary>What the toast band is saying: one toast, the newest replacing the one before, and while a dialog is up the newest waits for it to close.</summary>
+/// <summary>The most recent timed report and any saved-copy warnings. All wait behind a dialog.</summary>
 internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDisposable
 {
     private static readonly TimeSpan _shortest = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan _perCharacter = TimeSpan.FromMilliseconds(60);
-    private (string Message, ToastTone Tone, ToastAction? Offer, ToastAction? Second)? _waiting;
+    private readonly Dictionary<Toast, string> _savedCopies = [];
+    private (string Message, ToastTone Tone, ToastAction? Offer)? _waiting;
+    private Toast? _timed;
     private bool _isHeld;
-
-    /// <summary>Raised when a toast shows or goes.</summary>
-    internal event Action? ShownChanged;
 
     internal ObservableCollection<Toast> Shown { get; } = [];
 
-    /// <summary>Whether a toast is on screen.</summary>
-    internal bool IsShowing => Shown.Count > 0;
-
     internal static TimeSpan DurationOf(string message) => TimeSpan.FromTicks(Math.Max(_shortest.Ticks, _perCharacter.Ticks * message.Length));
 
-    /// <summary>Whether a dialog is up, so a toast waits rather than lying over it, the one showing as the dialog opens included.</summary>
-    /// <remarks>Toasts sit at the window's foot, where a dialog's answers are, so one already showing waits too and comes back once the dialog closes.</remarks>
     internal bool IsHeld
     {
         get => _isHeld;
         set
         {
-            if (value && !_isHeld && Shown.LastOrDefault() is { } showing)
+            if (_isHeld == value)
             {
-                _waiting ??= showing.Content;
-
-                foreach (var toast in Shown.ToList())
-                {
-                    Remove(toast);
-                }
+                return;
             }
 
             _isHeld = value;
+            if (value)
+            {
+                if (_timed is { } report)
+                {
+                    _waiting = report.Content;
+                    Remove(report);
+                }
 
-            if (!value && _waiting is var (message, tone, offer, second))
+                Shown.Clear();
+                return;
+            }
+
+            foreach (var warning in _savedCopies.Keys)
+            {
+                Shown.Add(warning);
+            }
+
+            if (_waiting is var (message, tone, offer))
             {
                 _waiting = null;
-                Show(message, tone, offer, second);
+                Show(message, tone, offer);
             }
         }
     }
 
-    internal void Show(string message, ToastTone tone, ToastAction? offer = null, ToastAction? second = null)
+    internal void Show(string message, ToastTone tone, ToastAction? offer = null)
     {
         if (_isHeld)
         {
-            _waiting = (message, tone, offer, second);
+            _waiting = (message, tone, offer);
             return;
         }
 
-        if (Shown.FirstOrDefault(toast => toast.Content == (message, tone, offer, second)) is { } same)
+        if (_timed is { } prior)
         {
-            same.Restart();
-            return;
+            if (prior.Content == (message, tone, offer))
+            {
+                prior.Restart();
+                return;
+            }
+
+            Remove(prior);
         }
 
-        foreach (var older in Shown.ToList())
-        {
-            Remove(older);
-        }
-
-        Shown.Add(new Toast(message, tone, clock, post, Remove, offer, second));
-        ShownChanged?.Invoke();
+        _timed = new Toast(message, tone, clock, post, Remove, offer);
+        Shown.Add(_timed);
     }
+
+    /// <summary>The copy stays outside the vault after saving, so the warning needs an explicit dismissal.</summary>
+    internal void SavedCopy(string message, string vaultKey)
+    {
+        var warning = new Toast(message, ToastTone.Warning, clock, post, Remove, stays: true);
+        _savedCopies.Add(warning, vaultKey);
+        if (!_isHeld)
+        {
+            Shown.Add(warning);
+        }
+    }
+
+    /// <summary>Do not name an attachment or its location after the vault is locked or closed.</summary>
+    internal void KeepSavedCopiesFrom(IEnumerable<string?> unlocked)
+    {
+        if (_savedCopies.Count == 0)
+        {
+            return;
+        }
+
+        var keys = unlocked.ToHashSet(StringComparer.Ordinal);
+        foreach (var copy in _savedCopies.Where(copy => !keys.Contains(copy.Value)).ToList())
+        {
+            Remove(copy.Key);
+        }
+    }
+
+    // When the anchor locks, only still-open vaults carry their warnings into the replacement shell.
+    internal IReadOnlyList<(string Message, string VaultKey)> SavedCopies =>
+        [.. _savedCopies.Select(pair => (pair.Key.Message, pair.Value))];
 
     /// <summary>Withdraws an offer when its vault locks, including a notice waiting behind a dialog.</summary>
     internal void Withdraw(ToastAction offer)
@@ -80,7 +115,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
             _waiting = null;
         }
 
-        if (Shown.FirstOrDefault(toast => ReferenceEquals(toast.Content.Offer, offer)) is { } showing)
+        if (_timed is { } showing && ReferenceEquals(showing.Content.Offer, offer))
         {
             Remove(showing);
         }
@@ -88,18 +123,27 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
 
     public void Dispose()
     {
-        foreach (var toast in Shown.ToList())
+        _waiting = null;
+        if (_timed is { } timed)
         {
-            Remove(toast);
+            Remove(timed);
+        }
+
+        foreach (var warning in _savedCopies.Keys.ToList())
+        {
+            Remove(warning);
         }
     }
 
     private void Remove(Toast toast)
     {
         toast.Dispose();
-        if (Shown.Remove(toast))
+        if (ReferenceEquals(toast, _timed))
         {
-            ShownChanged?.Invoke();
+            _timed = null;
         }
+
+        _savedCopies.Remove(toast);
+        Shown.Remove(toast);
     }
 }

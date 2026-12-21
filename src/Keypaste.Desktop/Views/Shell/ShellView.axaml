@@ -447,40 +447,13 @@
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
       <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" />
+      <shell:UpdateResultView DataContext="{Binding Updates}" />
 
       <!-- Keep restore and upgrade details below the summary so the backup link stays in view. -->
-      <ctl:ToastBox IsVisible="{Binding HasToastNotice}">
-        <Grid Classes="toast-row notice" ColumnDefinitions="Auto,*,Auto,Auto">
-          <ctl:KpIcon Classes="muted" Icon="info" />
-          <StackPanel Grid.Column="1" Classes="toast-body">
-            <TextBlock ctl:MachineRuns.InText="True"
-                       Name="Notice"
-                       ctl:Announcer.Says="{Binding Notice}"
-                       Text="{Binding NoticeHeadline}"
-                       TextWrapping="Wrap" />
-            <TextBlock ctl:MachineRuns.InText="True"
-                       Name="NoticeDetails"
-                       Classes="muted"
-                       Text="{Binding NoticeDetails}"
-                       IsVisible="{Binding NoticeDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       TextWrapping="Wrap" />
-          </StackPanel>
-          <Button Grid.Column="2"
-                  Name="ShowBackup"
-                  Classes="link"
-                  Content="{x:Static res:Strings.ShowBackup}"
-                  Command="{Binding ShowBackupCommand}"
-                  IsVisible="{Binding ShowsUpgradeBackup}" />
-          <Button Grid.Column="3"
-                  Name="DismissNotice"
-                  Classes="icon ghost sm"
-                  Command="{Binding DismissNoticeCommand}"
-                  ToolTip.Tip="{x:Static res:Strings.Close}"
-                  AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
-            <ctl:KpIcon Classes="small" Icon="x" />
-          </Button>
-        </Grid>
-      </ctl:ToastBox>
+      <ctl:ToastBox Name="ShellNotice" Classes="info" IsVisible="{Binding HasToastNotice}"
+                    Message="{Binding NoticeHeadline}" Details="{Binding NoticeDetails}"
+                    ActionText="{x:Static res:Strings.ShowBackup}" ShowsAction="{Binding ShowsUpgradeBackup}" ActionCommand="{Binding ShowBackupCommand}"
+                    DismissCommand="{Binding DismissNoticeCommand}" />
 
       <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
       <ContentControl Name="ScreenNotices" Content="{Binding Content}">
@@ -489,50 +462,20 @@
           <DataTemplate DataType="itemsvm:EntriesViewModel">
             <StackPanel Classes="toast-list">
               <!-- What the last change did, and the way back while nothing has been written since. -->
-              <ctl:ToastBox IsVisible="{Binding HasNotice}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-                  <!-- A deletion is marked with the trash in muted (313, 423), any other change with the check. -->
-                  <Panel Classes="toast-icon">
-                    <ctl:KpIcon Classes="muted" Icon="trash" IsVisible="{Binding NoticeIsDeletion}" />
-                    <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding !NoticeIsDeletion}" />
-                  </Panel>
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  <!-- Show the shortcut beside the action it invokes. -->
-                  <StackPanel Grid.Column="2" Classes="toast-actions" IsVisible="{Binding CanUndo}">
-                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
-                    <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
-                    <ctl:KeyHint x:Name="UndoKeyHint" IsVisible="{Binding OffersUndoKey}">
-                      <TextBlock Text="{x:Static plat:ShortcutText.UndoKey}" />
-                    </ctl:KeyHint>
-                  </StackPanel>
-                </Grid>
-              </ctl:ToastBox>
-
-              <ctl:ToastBox Name="EntriesError" IsVisible="{Binding HasError}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  <Button Name="DismissError" Grid.Column="2" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissErrorCommand}" />
-                </Grid>
-              </ctl:ToastBox>
+              <ctl:ToastBox Name="EntryNotice" IsVisible="{Binding HasNotice}" Message="{Binding Notice}"
+                            Classes.deletion="{Binding NoticeIsDeletion}" Classes.success="{Binding !NoticeIsDeletion}"
+                            ActionText="{x:Static res:Strings.Undo}" ShowsAction="{Binding OffersUndoKey}" ActionCommand="{Binding UndoCommand}"
+                            ActionTip="{x:Static plat:ShortcutText.UndoHint}" KeyText="{x:Static plat:ShortcutText.UndoKey}"
+                            DismissCommand="{Binding DismissNoticeCommand}" />
+              <ctl:ToastBox Name="EntriesError" Classes="danger" IsVisible="{Binding HasError}"
+                            Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
             </StackPanel>
           </DataTemplate>
 
           <DataTemplate DataType="projectsvm:EnvSetsViewModel">
             <StackPanel Classes="toast-list">
-              <ctl:ToastBox IsVisible="{Binding HasError}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </ctl:ToastBox>
-
-              <ctl:ToastBox IsVisible="{Binding HasNotice}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="info" Icon="info" />
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </ctl:ToastBox>
+              <ctl:ToastBox Classes="danger" IsVisible="{Binding HasError}" Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
+              <ctl:ToastBox Classes="info" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" DismissCommand="{Binding DismissNoticeCommand}" />
 
               <ContentControl Content="{Binding OpenProject}">
                 <ContentControl.IsVisible>
@@ -545,31 +488,20 @@
                   <DataTemplate DataType="projectsvm:EnvProjectViewModel">
                     <StackPanel Classes="toast-list">
                       <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
-                      <ctl:ToastBox Name="MoveBanner">
-                        <Border.IsVisible>
+                      <ctl:ToastBox Name="MoveBanner" Icon="file" MessageWords=".env" Message="{Binding Folder.BannerText}" MessageTip="{Binding Folder.FolderTip}"
+                                    ActionText="{x:Static res:Strings.MoveIntoKeypasteLabel}" ActionCommand="{Binding Folder.BeginMoveCommand}"
+                                    DismissCommand="{Binding Folder.DismissCommand}">
+                        <ctl:ToastBox.IsVisible>
                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="Folder.OffersMove" />
                             <Binding Path="!Folder.IsReviewingMove" />
                           </MultiBinding>
-                        </Border.IsVisible>
-                        <ctl:HeaderRow>
-                          <TextBlock Text="{Binding Folder.BannerText}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                     ctl:Announcer.Says="{Binding Folder.BannerText}"
-                                     ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env" ToolTip.Tip="{Binding Folder.FolderTip}" />
-                          <StackPanel Classes="toast-actions">
-                            <Button Classes="sm ghost" Content="{x:Static res:Strings.NotNow}" Command="{Binding Folder.DismissCommand}" />
-                            <Button Name="MoveIntoKeypaste" Classes="sm" Classes.primary="{Binding !IsFormOpen}" Content="{x:Static res:Strings.MoveIntoKeypasteLabel}" Command="{Binding Folder.BeginMoveCommand}" />
-                          </StackPanel>
-                        </ctl:HeaderRow>
+                        </ctl:ToastBox.IsVisible>
                       </ctl:ToastBox>
 
                       <!-- What the open project's record could not match back after an edit in another app. -->
-                      <ctl:ToastBox Name="RecordNotice" IsVisible="{Binding HasRecordNotice}">
-                        <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
-                          <ctl:KpIcon Classes="info" Icon="info" />
-                          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding RecordNotice}" Text="{Binding RecordNotice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        </Grid>
-                      </ctl:ToastBox>
+                      <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
+                                    Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
                     </StackPanel>
                   </DataTemplate>
                 </ContentControl.DataTemplates>
@@ -579,46 +511,18 @@
 
           <DataTemplate DataType="vm:TrashViewModel">
             <StackPanel Classes="toast-list">
-              <ctl:ToastBox IsVisible="{Binding HasNotice}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="ok" Icon="circle-check" />
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </ctl:ToastBox>
-
-              <ctl:ToastBox IsVisible="{Binding HasError}">
-                <Grid Classes="toast-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </ctl:ToastBox>
+              <ctl:ToastBox Classes="success" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" DismissCommand="{Binding DismissNoticeCommand}" />
+              <ctl:ToastBox Classes="danger" IsVisible="{Binding HasError}" Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
             </StackPanel>
           </DataTemplate>
 
-          <!-- One sentence about a log file that is unreadable or unchecked; an edited one says so in the status. A log never written to is the empty state on the screen. -->
+          <!-- The empty log is shown on the screen. Closing a warning here leaves the log untouched. -->
           <DataTemplate DataType="securityvm:LogViewModel">
-            <ctl:ToastBox IsVisible="{Binding HasNotice}">
-              <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
-                <Panel Classes="toast-icon">
-                  <ctl:KpIcon Classes="info" Icon="info" IsVisible="{Binding !IsBroken}" />
-                  <ctl:KpIcon Classes="warn" Icon="alert-triangle" IsVisible="{Binding IsBroken}" />
-                </Panel>
-                <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                           Name="Message"
-                           ctl:Announcer.Says="{Binding Message}"
-                           Text="{Binding Message}"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center" />
-                <Button Grid.Column="2"
-                        Name="KeepThisLog"
-                        Classes="sm"
-                        Content="{x:Static res:Strings.KeepThisLog}"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="{x:Static res:Strings.KeepThisLogTip}"
-                        Command="{Binding KeepThisLogCommand}"
-                        IsVisible="{Binding OffersKeepLog}" />
-              </Grid>
-            </ctl:ToastBox>
+            <ctl:ToastBox Name="LogNotice" IsVisible="{Binding HasNotice}" Message="{Binding Message}"
+                          Classes.info="{Binding !IsBroken}" Classes.warn="{Binding IsBroken}"
+                          ActionText="{x:Static res:Strings.KeepThisLog}" ShowsAction="{Binding OffersKeepLog}"
+                          ActionTip="{x:Static res:Strings.KeepThisLogTip}" ActionCommand="{Binding KeepThisLogCommand}"
+                          DismissCommand="{Binding DismissNoticeCommand}" />
           </DataTemplate>
 
           <!-- A locked vault has no notices of its own; without this the shell's own template would draw its form a second time here. -->
@@ -799,74 +703,30 @@
 
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
       <!-- What was copied, when the clipboard clears and Clear now (424). -->
-      <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}">
-        <StackPanel Classes="toast-list">
-          <StackPanel Classes="toast-actions">
-            <TextBlock VerticalAlignment="Center"
-                       ctl:MachineRuns.InText="True"
-                       IsVisible="{Binding Clipboard.ShowsLabel}"
-                       ctl:Announcer.Says="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}"
-                       Text="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}" />
-            <StackPanel Classes="toast-clears" IsVisible="{Binding Clipboard.IsCounting}">
-              <ctl:KpIcon Icon="clock" />
-              <TextBlock Text="{Binding Clipboard.SecondsLeft, StringFormat={x:Static res:Strings.ClearsInValueS}}" />
-            </StackPanel>
-            <TextBlock VerticalAlignment="Center"
-                       TextWrapping="Wrap"
-                       Classes="secondary wraps"
-                       ctl:Announcer.Says="{Binding Clipboard.Failure}"
-                       Text="{Binding Clipboard.Failure}" />
-            <Button Classes="link"
-                    Content="{x:Static res:Strings.ClearNow}"
-                    VerticalAlignment="Center"
-                    IsVisible="{Binding Clipboard.IsCounting}"
-                    Command="{Binding Clipboard.ClearNowCommand}" />
-          </StackPanel>
-        </StackPanel>
-      </ctl:ToastBox>
+      <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
+                    Message="{Binding Clipboard.Message}" Countdown="{Binding Clipboard.Countdown}"
+                    ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
+                    ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
 
-      <ItemsControl ItemsSource="{Binding Toasts.Shown}" ClipToBounds="False">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Classes="toast-list" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="shellvm:Toast">
-            <ctl:ToastBox PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
-              <!-- One line, as DESIGN's floating notice: the icon, what happened, its actions beside it, and ×. -->
-              <Grid Classes="toast-row floating" ColumnDefinitions="Auto,*,Auto,Auto">
-                <Panel Classes="toast-icon">
-                  <ctl:KpIcon Classes="ok" Icon="circle-check" IsVisible="{Binding IsSuccess}" />
-                  <ctl:KpIcon Classes="info" Icon="info" IsVisible="{Binding IsInformation}" />
-                  <ctl:KpIcon Classes="accent" Icon="alert-triangle" IsVisible="{Binding IsWarning}" />
-                </Panel>
-                <TextBlock Grid.Column="1" Classes="toast-sentence" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" TextWrapping="Wrap" />
-                <StackPanel Grid.Column="2" Classes="toast-links">
-                  <Button Name="ToastOffer"
-                          Classes="link"
-                          IsVisible="{Binding HasOffer}"
-                          Content="{Binding OfferLabel}"
-                          Command="{Binding ActCommand}" />
-                  <Button Name="ToastSecondOffer"
-                          Classes="link"
-                          IsVisible="{Binding HasSecondOffer}"
-                          Content="{Binding SecondOfferLabel}"
-                          Command="{Binding ActSecondCommand}" />
-                </StackPanel>
-                <Button Grid.Column="3"
-                        Classes="icon ghost sm"
-                        VerticalAlignment="Center"
-                        Command="{Binding CloseCommand}"
-                        ToolTip.Tip="{x:Static res:Strings.Close}"
-                        AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
-                  <ctl:KpIcon Classes="small" Icon="x" />
-                </Button>
-              </Grid>
-            </ctl:ToastBox>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <!-- Each saved attachment keeps its own dismissal. When the stack fills, the reports scroll above the strips. -->
+      <ScrollViewer Name="Reports" Classes="reports" Focusable="False" IsVisible="{Binding Toasts.Shown.Count}"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" ScrollChanged="ReportsScrolled">
+        <ItemsControl ItemsSource="{Binding Toasts.Shown}" ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Classes="toast-list" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shellvm:Toast">
+              <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
+                            Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
+                            DismissCommand="{Binding CloseCommand}"
+                            PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
 
     </StackPanel>
 

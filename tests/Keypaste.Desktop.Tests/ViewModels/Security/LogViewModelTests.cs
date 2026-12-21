@@ -451,6 +451,14 @@ public sealed class LogViewModelTests : IDisposable
         var acknowledged = 0;
         var keeping = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), anchor: () => kept, acknowledge: () => acknowledged++);
         Assert.True(keeping.OffersKeepLog);
+        Assert.True(keeping.HasNotice);
+        keeping.DismissNoticeCommand.Press();
+        Assert.False(keeping.HasNotice);
+        Assert.True(keeping.OffersKeepLog);
+        Assert.True(keeping.IsBroken);
+        Assert.Equal(0, acknowledged);
+        keeping.Refresh();
+        Assert.True(keeping.HasNotice);
         keeping.KeepThisLogCommand.Press();
         Assert.Equal(1, acknowledged);
         Assert.False(keeping.OffersKeepLog);

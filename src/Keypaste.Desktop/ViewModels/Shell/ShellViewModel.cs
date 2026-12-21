@@ -106,14 +106,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
-        Toasts.ShownChanged += () => OnPropertyChanged(nameof(ShowsUpdateNotice));
-        Clipboard.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(ClipboardCountdown.IsVisible) or null or "")
-            {
-                OnPropertyChanged(nameof(ShowsUpdateNotice));
-            }
-        };
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
@@ -691,7 +683,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
-    internal void ShowToast(string message, ToastTone tone, ToastAction? offer, ToastAction? second = null)
+    internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
@@ -700,25 +692,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Toasts.Show(message, tone, offer, second);
+        Toasts.Show(message, tone, offer);
     }
 
-    /// <summary>A moved item where it is now: its folder on Items with it selected, or every item of its vault for No folder or a folder the sidebar does not list.</summary>
-    private void ShowMoved(EntryName moved, AppVaultSession vault)
+    private void ShowSavedCopy(string message, AppVaultSession session)
     {
-        var section = SectionOf(vault);
-
-        if (moved.GroupPath.Length > 0 && SidebarRows.OfType<FolderRow>().FirstOrDefault(row => row.Vault == section && row.GroupPath == moved.GroupPath) is { } folder)
+        if (!_disposed && session.IsUnlocked && session.Identity is { } identity)
         {
-            Leave(() =>
-            {
-                ShowPlace(section, ItemPlace.Folder, folder, folder: moved.GroupPath);
-                EntriesInView?.SelectListed(moved, vault);
-            });
-        }
-        else
-        {
-            OpenEntry(moved, vault);
+            Toasts.SavedCopy(message, identity.Key);
         }
     }
 
@@ -848,6 +829,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             DroppedEdits[dropped.VaultKey] = dropped;
         }
+
+        Toasts.KeepSavedCopiesFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
 
         if (_droppedNotice is { } shown && !UnlockedSections.Any(section => section.Session.Identity?.Key == shown.VaultKey))
         {
@@ -1297,7 +1280,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1425,11 +1408,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Whether the update notice shows among the notices: while it has something to say and no toast is showing, since one
-    /// toast shows at a time and the update notice, which waits for the person, comes back once the toast has gone.
-    /// </summary>
-    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && !Toasts.IsShowing;
+    internal bool ShowsUpdateNotice => _updates?.ShowsReadyStrip == true;
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes

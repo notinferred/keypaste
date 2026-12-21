@@ -130,6 +130,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateCommand = new AsyncRelayCommand(UpdateAsync, () => OffersUpdateNow);
         MoveToApplicationsCommand = new AsyncRelayCommand(MoveAsync, () => OffersMoveToApplications);
         GetInstallerCommand = new RelayCommand(OpenDownloadPage, () => OffersInstaller);
+        OpenUpdateSiteCommand = new RelayCommand(OpenDownloadPage, () => ShowsResult && _state == UpdateState.Refused && Web is not null);
         WhatsNewCommand = new RelayCommand(OpenWhatsNew, () => WhatsNewVersion is not null);
         DisableAutomaticUpdatesCommand = new RelayCommand(() => InstallsAutomatically = false, () => InstallsAutomatically);
         DismissNoticeCommand = new RelayCommand(() =>
@@ -154,6 +155,8 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     internal AsyncRelayCommand MoveToApplicationsCommand { get; }
 
     internal RelayCommand GetInstallerCommand { get; }
+
+    private RelayCommand OpenUpdateSiteCommand { get; }
 
     /// <summary>How this copy was installed, which says who updates a copy that cannot update itself; null where the app composed none.</summary>
     internal InstallRoute? Route { get; init; }
@@ -281,6 +284,20 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _ => _justUpdated && !IsOffered && !IsUpdating,
     });
 
+    internal bool ShowsReadyStrip => ShowsNotice && IsReady;
+
+    internal bool ShowsResult => ShowsNotice && !IsReady;
+
+    internal bool ResultIsWarning => _state == UpdateState.Refused || (_state == UpdateState.Current && _message is not null);
+
+    // A refusal points to the fixed download page. Settings keeps the retry when one is allowed.
+    internal string? ResultAction => !ShowsResult || Web is null ? null
+        : _state == UpdateState.Refused ? Strings.OpenKeypasteCom
+        : !ResultIsWarning && NoticeOffersWhatsNew ? Strings.WhatsNew : null;
+
+    internal RelayCommand? ResultCommand => ResultAction is null ? null
+        : _state == UpdateState.Refused ? OpenUpdateSiteCommand : WhatsNewCommand;
+
     /// <summary>What the notice says.</summary>
     internal string NoticeText => _state switch
     {
@@ -292,10 +309,10 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     };
 
     /// <summary>The release's line on what changed under "Updated to …", while the feed still names the running version.</summary>
-    internal string? NoticeNotes => _justUpdated && !IsOffered ? _updatedNotes : null;
+    internal string? NoticeNotes => _justUpdated && !IsOffered && !ResultIsWarning ? _updatedNotes : null;
 
     /// <summary>Whether the notice offers Update now, as its last link.</summary>
-    internal bool NoticeOffersUpdateNow => OffersUpdateNow && _state is UpdateState.Ready or UpdateState.Refused;
+    internal bool NoticeOffersUpdateNow => IsReady && OffersUpdateNow;
 
     /// <summary>Whether the notice offers Disable automatic updates: a ready update while a quit would install it.</summary>
     internal bool NoticeOffersDisable => IsReady && InstallsAutomatically;
@@ -676,6 +693,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateCommand.NotifyCanExecuteChanged();
         MoveToApplicationsCommand.NotifyCanExecuteChanged();
         WhatsNewCommand.NotifyCanExecuteChanged();
+        OpenUpdateSiteCommand.NotifyCanExecuteChanged();
         DisableAutomaticUpdatesCommand.NotifyCanExecuteChanged();
         Changed?.Invoke();
     }

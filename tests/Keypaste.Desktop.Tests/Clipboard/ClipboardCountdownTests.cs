@@ -45,6 +45,35 @@ public sealed class ClipboardCountdownTests
     }
 
     [Fact]
+    public async Task Dismiss_hides_only_this_report_and_auto_clear_still_runs()
+    {
+        var (countdown, clipboard, clock) = New();
+        using var _disposable = countdown;
+        await countdown.CopyAsync(Secret, "Password");
+        countdown.DismissCommand.Execute(null);
+        clock.Advance(TimeSpan.FromSeconds(14));
+
+        Assert.False(countdown.IsVisible);
+        Assert.True(countdown.IsCounting);
+        Assert.Equal(1, countdown.SecondsLeft);
+        Assert.Equal(Secret, clipboard.Content);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(clipboard.Content);
+        Assert.Equal(1, clipboard.ClearCount);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.True(countdown.IsVisible);
+        Assert.Null(countdown.Failure);
+        countdown.DismissCommand.Execute(null);
+        clipboard.SetFails = true;
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.True(countdown.IsVisible);
+        Assert.NotNull(countdown.Failure);
+        Assert.Equal(countdown.Failure, countdown.Message);
+        Assert.Null(countdown.Countdown);
+    }
+
+    [Fact]
     public async Task After_the_deadline_the_clipboard_is_cleared()
     {
         var (countdown, clipboard, clock) = New();

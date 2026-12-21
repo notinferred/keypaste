@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -84,12 +85,12 @@ public sealed class ValuePromptTests
             window.UpdateLayout();
             Assert.True(notice.IsEffectivelyVisible);
             Assert.True(notice.Bounds is { Width: > 0, Height: > 0 });
-            Assert.Equal(Resources.Strings.CaptureHideFailed, notice.FindControl<TextBlock>("CaptureNotice")!.Text);
+            Assert.Equal(Resources.Strings.CaptureHideFailed, notice.FindControl<ToastBox>("CaptureNotice")!.Message);
             AssertNothingFocused(window, "the notice took focus");
             Tap(window, PhysicalKey.Tab);
             Assert.True(window.FindControl<Control>("ValueInput")!.IsKeyboardFocusWithin);
 
-            notice.FindControl<Button>("DismissCaptureNotice")!.Command!.Execute(null);
+            notice.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss").Command!.Execute(null);
             WindowInput.Drain();
             Assert.False(notice.IsVisible);
             Assert.Equal(Resources.Strings.CaptureHideFailed, warning.Error);

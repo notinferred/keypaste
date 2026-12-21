@@ -63,9 +63,10 @@
 
     <!-- Keep the warning above the links without letting its width affect their position. -->
     <StackPanel Classes="notices" Margin="{DynamicResource KpVaultFootMargin}">
-      <Border Name="CaptureNotices">
-        <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" Margin="{x:Static shell:WindowChrome.NoticeMargin}" />
-      </Border>
+      <StackPanel Name="CaptureNotices" Classes="toast-list" Margin="{x:Static shell:WindowChrome.NoticeMargin}">
+        <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" />
+        <shell:UpdateResultView DataContext="{Binding $parent[shell:MainWindow].Updates}" />
+      </StackPanel>
       <Border Height="{Binding #LockFoot.Bounds.Height}" IsHitTestVisible="False" />
     </StackPanel>
     <ctl:DropCue Name="Cue" Classes="window" />
