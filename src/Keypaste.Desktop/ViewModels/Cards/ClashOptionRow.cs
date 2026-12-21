@@ -33,7 +33,7 @@ internal sealed partial class ClashOptionRow : ObservableObject
 
     internal bool HasChanged => Changed.Length > 0 && !HasOrigin;
 
-    /// <summary>The folder after the title, " · Work › Payments", or nothing for an item at the top.</summary>
+    /// <summary>The folder after the title, " · Work › Payments", or nothing for No folder.</summary>
     internal string PlaceWords => Place.Length > 0 ? " \u00b7 " + Place : string.Empty;
 
     /// <summary>The row's second line: who supplied its value when an agent did, else when the item changed.</summary>

@@ -27,7 +27,7 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
             login.Title,
             login.Username.Length > 0 ? login.Username : Resources.Strings.NoUsername,
             login.LastChanged?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? string.Empty,
-            login.Folder.Length > 0 ? login.Folder : Resources.Strings.TopLevelFolder))];
+            login.Folder.Length > 0 ? login.Folder : Resources.Strings.NoFolder))];
         Title = Resources.Strings.UpdateWhichLogin;
         Explained = UseText.SiteChangedAPassword(prompt.Site);
         SaveNewCommand = new RelayCommand(SaveNew, () => !IsAnswered);

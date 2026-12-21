@@ -1138,7 +1138,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <remarks>
     /// <para>
     /// The site is the tab's alone (THREATS.md T-59): a new login is titled with its registrable domain and keeps its origin as its
-    /// website. Save makes a new login in the folder named, or the vault's top, or makes the site's draft the login; Update
+    /// website. Save makes a new login in the folder named, or No folder, or makes the site's draft the login; Update
     /// replaces the password of the one login matching the page, and is refused when several do, which Choose puts to the person
     /// in keypaste's own window (<see cref="LoginChoicePrompt"/>); Draft keeps a password generated for this pairing on this page as
     /// a draft login; Discard removes the site's draft for good; Undo takes back the last save or update, a new login to Trash and

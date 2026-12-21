@@ -49,7 +49,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>New folder…: asks for a name and makes a folder at the vault's top level.</summary>
+    /// <summary>New folder… asks for a name and creates a folder directly in the vault.</summary>
     [RelayCommand]
     internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForScreens, thenMoves: false);
 

@@ -45,10 +45,10 @@ internal sealed class TrashRow
     /// <summary>When it was moved to the bin.</summary>
     internal DateTime DeletedUtc { get; }
 
-    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    public override string ToString() => $"{DisplayTitle}, {Where}{(CameFromALiveGroup ? string.Empty : ", comes back at the top level")}, {When}";
+    public override string ToString() => $"{DisplayTitle}, {Origin}, {When}";
 
+    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
 
     /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue, the same as it had before it was deleted.</summary>
@@ -56,9 +56,8 @@ internal sealed class TrashRow
 
     /// <summary>Whether the group this came from is still in the vault.</summary>
     /// <remarks>
-    /// An empty path is the root, which is a group; null is the bin having no live group to name,
-    /// and a restore then lands at the root. The row says which, because that is where the entry
-    /// will reappear.
+    /// An empty path means No folder. A null path means the bin has no live group to name,
+    /// so the item returns to No folder and the row says where it will reappear.
     /// </remarks>
     internal bool CameFromALiveGroup => OriginalGroupPath is not null;
 
@@ -66,7 +65,7 @@ internal sealed class TrashRow
     internal string Where => OriginalGroupPath switch
     {
         null => "a group that is gone",
-        { Length: 0 } => "the top level",
+        { Length: 0 } => Strings.NoFolder,
         var path => EntryNameSanitizer.SanitizePath(path).Text,
     };
 
@@ -80,6 +79,6 @@ internal sealed class TrashRow
     /// <summary>What the row says under its name.</summary>
     internal string Summary => $"{Origin} · {When}";
 
-    /// <summary>Where it came from, and that it returns to the top level when its group is gone.</summary>
-    internal string Origin => CameFromALiveGroup ? $"from {Where}" : $"from {Where}, comes back at the top level";
+    /// <summary>Where it came from and where it returns if its folder is gone.</summary>
+    internal string Origin => CameFromALiveGroup ? $"from {Where}" : $"from {Where}, {UseText.ComesBackWithoutFolder}";
 }

@@ -35,6 +35,19 @@ internal sealed partial class ShellViewModel
                 return adding.OfferDotEnv(path, name);
             }
 
+            if (Content is EnvSetsViewModel { OpenProject: { PendingDrop: { } draft } current })
+            {
+                return new FileDrop($"Import {name} into {Shown(current.Name)}", Take, OnItem: false, Icon: "braces", Draft: draft);
+
+                void Take()
+                {
+                    if (!TakesNoFile && Content is EnvSetsViewModel { IsAdding: false } screen && ReferenceEquals(current, screen.OpenProject))
+                    {
+                        current.ReviewDrop(draft, path);
+                    }
+                }
+            }
+
             return ((Content as EnvSetsViewModel)?.OpenProject?.Name ?? (_projects.Count > 0 ? _projects[0].Name : null)) is { } project
                 ? new FileDrop($"Import {name} into {Shown(project)}", () => PreviewDotEnv(project, path), OnItem: false, Icon: "braces")
                 : null;

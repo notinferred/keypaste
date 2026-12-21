@@ -109,7 +109,8 @@ public sealed class ProjectFolderTests : IDisposable
 
         Assert.True(project.Folder.IsReviewingMove);
         Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
-        Assert.Contains(Resources.Strings.MoveIgnoresDotEnv, project.Folder.MoveNotes);
+        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
+        Assert.Contains(Resources.UseText.MoveIgnoresFile(".env"), project.Folder.MoveNotes);
         Assert.Contains("git history", project.Folder.DeleteWarning, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
         Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains(_folderValue, StringComparison.Ordinal));
@@ -251,7 +252,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         project.Folder.BeginMoveCommand.Execute(null);
 
-        Assert.Contains(Resources.Strings.DotEnvIsTrackedByGit, project.Folder.MoveNotes);
+        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
         // T-64: a sealed .env.keypaste works whether git tracks or ignores it, so ignoring it is no warning.
         Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains("ignores .env.keypaste", StringComparison.Ordinal));
         screen.Dispose();
@@ -264,19 +265,95 @@ public sealed class ProjectFolderTests : IDisposable
         File.WriteAllText(dotenv, $"FOLDER_KEY={_folderValue}\n");
         var references = Path.Combine(_folder, EnvReferenceFile.FileName);
         File.WriteAllText(references, "OTHER=kp://other/dev/OTHER\n");
-        var project = Mapped(out var screen);
+        Directory.CreateDirectory(Path.Combine(_folder, ".git"));
+        var project = Mapped(out var screen, new AnsweringGit(tracked: true, ignored: false));
         var before = File.ReadAllBytes(_fixture.Path_);
 
         project.Folder.BeginMoveCommand.Execute(null);
 
         Assert.False(project.Folder.HasMoveRefusal);
         Assert.Contains("keypaste never writes over it, so it can only be imported", project.Folder.MoveOnlyRefusal, StringComparison.Ordinal);
+        Assert.DoesNotContain(Resources.Strings.MoveKeepsReferences, project.Folder.MoveNotes);
+        Assert.DoesNotContain(Resources.UseText.MoveIgnoresFile(".env"), project.Folder.MoveNotes);
+        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
         Assert.False(project.Folder.ConfirmMoveCommand.CanExecute(null));
         Assert.True(project.Folder.ImportKeepCommand.CanExecute(null));
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
         Assert.Equal("OTHER=kp://other/dev/OTHER\n", File.ReadAllText(references));
         Assert.True(File.Exists(dotenv));
+        project.Folder.ImportKeepCommand.Press();
+        Assert.Null(screen.Error);
+        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
+        Assert.Equal("OTHER=kp://other/dev/OTHER\n", File.ReadAllText(references));
+        Assert.Equal($"FOLDER_KEY={_folderValue}\n", File.ReadAllText(dotenv));
         screen.Dispose();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public void The_git_notes_name_the_selected_source_and_distinguish_tracking_from_history(bool? tracked)
+    {
+        const string selected = ".env.local";
+        var file = Path.Combine(_folder, selected);
+        File.WriteAllText(file, "SELECTED_PORT=8001\n");
+        Directory.CreateDirectory(Path.Combine(_folder, ".git"));
+        using var screen = MappedScreen(new AnsweringGit(tracked, ignored: false, source: selected));
+        var review = screen.OpenProject!.Folder;
+
+        review.ReviewFile(file);
+
+        Assert.Contains($"If {selected} was committed", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("git history", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(_folder, review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("rotate", review.DeleteWarning, StringComparison.Ordinal);
+        var ignore = Assert.Single(review.MoveNotes, note => note.Contains(".gitignore", StringComparison.Ordinal));
+        Assert.Contains(selected, ignore, StringComparison.Ordinal);
+        Assert.Contains("if needed", ignore, StringComparison.Ordinal);
+        var warnings = review.MoveNotes.Where(note => note != ignore && note != Resources.Strings.MoveWritesReferences).ToList();
+        if (tracked == false)
+        {
+            Assert.Empty(warnings);
+            return;
+        }
+
+        var warning = Assert.Single(warnings);
+        Assert.Contains(selected, warning, StringComparison.Ordinal);
+        if (tracked == true)
+        {
+            Assert.Contains("may be in the repository", warning, StringComparison.Ordinal);
+            Assert.Contains("rotate", warning, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("couldn’t check", warning, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void The_conversion_tooltip_shows_the_chosen_file_and_its_repository_without_direction_changes()
+    {
+        var repository = Directory.CreateDirectory(Path.Combine(_folder, "repo\u202esitory")).FullName;
+        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        const string selected = ".env\u202e.local";
+        var file = Path.Combine(repository, selected);
+        var other = Path.Combine(_folder, ".env");
+        File.WriteAllText(file, $"TOKEN={_folderValue}\n");
+        File.WriteAllText(other, "PORT=8001\n");
+        using var screen = MappedScreen(new AnsweringGit(tracked: false, ignored: false));
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFile(file);
+
+        Assert.DoesNotContain("\u202e", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain(_folderValue, review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(DisplayTextSanitizer.SanitizeLine(repository), review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(DisplayTextSanitizer.SanitizeLine(selected), review.DeleteWarning, StringComparison.Ordinal);
+
+        review.ReviewFile(other);
+        Assert.Contains(".env", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("rotate", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain("git history", review.DeleteWarning, StringComparison.Ordinal);
     }
 
     /// <summary>Import .env… opens in the environment's folder, where a dialog that hides dot-files can still be pointed at the folder itself.</summary>
@@ -289,6 +366,17 @@ public sealed class ProjectFolderTests : IDisposable
 
         await project.Folder.ChooseFileCommand.ExecuteAsync(null);
         Assert.Equal(_folder, _picker.StartedIn);
+
+        _picker.DotEnvPath = Path.Combine(_folder, ".env");
+        await project.Folder.ChooseFileCommand.ExecuteAsync(null);
+        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
+        project.Folder.CancelMoveCommand.Press();
+
+        _picker.DotEnvPath = _folder;
+        await project.Folder.ChooseFileCommand.ExecuteAsync(null);
+        Assert.Equal([".env", ".env.staging"], project.Folder.ReviewFiles);
+        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
+        project.Folder.CancelMoveCommand.Press();
 
         _picker.DotEnvFolder = _folder;
         await project.Folder.ChooseFolderOfFileCommand.ExecuteAsync(null);
@@ -303,7 +391,204 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.ReviewFileName = ".env.staging";
         Assert.Equal("staging", project.Folder.ReviewStage);
         Assert.Equal(["STAGING_KEY"], project.Folder.MoveRows.Select(row => row.Key));
+        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
         screen.Dispose();
+    }
+
+    [Fact]
+    public void The_banner_reviews_dev_while_choosing_the_file_starts_in_the_open_stage()
+    {
+        var source = Path.Combine(_folder, ".env");
+        File.WriteAllText(source, "SERVICE_PORT=8001\n");
+        ProjectVariables.Set(_session.Unlocked!, "acme-api", "qa", "SERVICE_PORT", "8000");
+        using var screen = MappedScreen();
+        var project = screen.OpenProject!;
+        project.SelectedProfile = "qa";
+
+        Assert.True(project.Folder.OffersMove);
+        Assert.Contains("dev", project.Folder.BannerText, StringComparison.Ordinal);
+        project.Folder.BeginMoveCommand.Press();
+        Assert.Equal("dev", project.Folder.ReviewStage);
+        project.Folder.CancelMoveCommand.Press();
+
+        project.Folder.ReviewFile(source);
+        Assert.Equal("qa", project.Folder.ReviewStage);
+        Assert.Equal("qa", project.SelectedProfile);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Choosing_another_file_for_the_same_stage_uses_only_the_selected_file(bool convert)
+    {
+        var first = Path.Combine(_folder, ".env");
+        var chosen = Path.Combine(_folder, ".env.local");
+        File.WriteAllText(first, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(chosen, "SELECTED_PORT=8001\n");
+        Directory.CreateDirectory(Path.Combine(_folder, ".git"));
+        using var screen = MappedScreen(new AnsweringGit(tracked: false, ignored: false));
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFolder(_folder, FolderEnvScan.Candidates(_folder));
+        Assert.Equal(".env", review.ReviewFileName);
+        Assert.Equal("dev", review.ReviewStage);
+        Assert.Equal("ORIGINAL_PORT", Assert.Single(review.MoveRows).Key);
+
+        review.ReviewFileName = ".env.local";
+        Assert.Equal(".env.local", review.ReviewFileName);
+        Assert.Equal(Resources.UseText.ImportFile(".env.local"), review.ReviewTitle);
+        Assert.Equal("dev", review.ReviewStage);
+        Assert.Equal("SELECTED_PORT", Assert.Single(review.MoveRows).Key);
+        (convert ? review.ConfirmMoveCommand : review.ImportKeepCommand).Press();
+
+        Assert.Null(screen.Error);
+        Assert.Equal("ORIGINAL_PORT=8000\n", File.ReadAllText(first));
+        Assert.Equal(!convert, File.Exists(chosen));
+        Assert.Equal(convert, File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
+        var ignore = Path.Combine(_folder, ".gitignore");
+        if (convert)
+        {
+            Assert.Equal("/.env.local\n", File.ReadAllText(ignore));
+        }
+        else
+        {
+            Assert.False(File.Exists(ignore));
+            Assert.Equal("SELECTED_PORT=8001\n", File.ReadAllText(chosen));
+        }
+
+        var variables = EnvResolution.List(_session.Unlocked!, "acme-api", "dev").Variables;
+        Assert.DoesNotContain(variables, variable => variable.Key == "ORIGINAL_PORT");
+        Assert.Contains(variables, variable => variable.Key == "SELECTED_PORT");
+    }
+
+    [Fact]
+    public async Task Only_a_file_and_stage_offered_in_the_review_can_be_imported()
+    {
+        var source = Path.Combine(_folder, ".env");
+        var second = Path.Combine(_folder, ".env.qa");
+        File.WriteAllText(source, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(second, "QA_PORT=8001\n");
+        using var screen = MappedScreen();
+        var before = File.ReadAllBytes(_fixture.Path_);
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFolder(_folder, [source, second]);
+
+        review.ReviewFileName = ".env.missing";
+        await AssertUnavailable(Resources.Strings.ChooseReviewFile);
+        review.ReviewFileName = ".env.qa";
+        Assert.Equal("qa", review.ReviewStage);
+        review.ReviewStage = "prod";
+        await AssertUnavailable(Resources.Strings.ChooseReviewStage);
+        review.ReviewStage = Resources.Strings.NewStageLabel;
+        review.NewReviewStage = "qa";
+        Assert.True(review.CanConvert);
+        review.NewReviewStage = new string('q', EnvProfileNames.MaximumLength + 1);
+        Assert.Equal(Resources.UseText.ReviewStageRule, review.NewReviewStageProblem);
+        await AssertUnavailable(string.Empty);
+        review.ReviewStage = "qa";
+        Assert.Equal("QA_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(review.CanConvert);
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        async Task AssertUnavailable(string problem)
+        {
+            Assert.Equal(problem, review.MoveRefusal);
+            Assert.False(review.ImportKeepCommand.CanExecute(null));
+            Assert.False(review.ConfirmMoveCommand.CanExecute(null));
+            Assert.Empty(review.MoveRows);
+            await review.ImportKeepCommand.ExecuteAsync(null);
+            await review.ConfirmMoveCommand.ExecuteAsync(null);
+            Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+            Assert.Equal("ORIGINAL_PORT=8000\n", File.ReadAllText(source));
+            Assert.Equal("QA_PORT=8001\n", File.ReadAllText(second));
+            Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Finishing_an_import_keeps_the_newer_review_and_names_the_file_and_stage_that_were_saved(bool convert)
+    {
+        var source = Path.Combine(_folder, ".env");
+        var second = Path.Combine(_folder, ".env.qa");
+        File.WriteAllText(source, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(second, "QA_PORT=8001\n");
+        using var screen = MappedScreen();
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFolder(_folder, [source, second]);
+        _session.WritingChanged += OnWriting;
+
+        await (convert ? review.ConfirmMoveCommand : review.ImportKeepCommand).ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        Assert.Equal(Resources.UseText.ImportedIntoStage(".env", "dev"), screen.Notice);
+        Assert.Equal(!convert, File.Exists(source));
+        Assert.Equal("QA_PORT=8001\n", File.ReadAllText(second));
+        Assert.Contains(EnvResolution.List(_session.Unlocked!, "acme-api", "dev").Variables, variable => variable.Key == "ORIGINAL_PORT");
+        Assert.True(review.IsReviewingMove);
+        Assert.Equal(".env.qa", review.ReviewFileName);
+        Assert.Equal("qa", review.ReviewStage);
+        Assert.Equal("QA_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        void OnWriting(object? sender, EventArgs args)
+        {
+            if (!_session.IsWriting)
+            {
+                _session.WritingChanged -= OnWriting;
+                review.ReviewFileName = ".env.qa";
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_new_stage_waits_for_a_valid_name_and_clearing_it_withdraws_the_previous_plan()
+    {
+        var source = Path.Combine(_folder, ".env");
+        File.WriteAllText(source, "SELECTED_PORT=8001\n");
+        using var screen = MappedScreen();
+        var before = File.ReadAllBytes(_fixture.Path_);
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFile(source);
+        review.ReviewStage = Resources.Strings.NewStageLabel;
+        AssertNoPlan();
+
+        review.NewReviewStage = "qa";
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.True(review.ConfirmMoveCommand.CanExecute(null));
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+        review.NewReviewStage = string.Empty;
+        AssertNoPlan();
+        review.NewReviewStage = "qa";
+        review.NewReviewStage = "?!";
+        AssertNoPlan(invalid: true);
+
+        // A stale invocation of either action has no plan to apply, even if the caller skips CanExecute.
+        await review.ImportKeepCommand.ExecuteAsync(null);
+        await review.ConfirmMoveCommand.ExecuteAsync(null);
+        AssertNoPlan(invalid: true);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+        Assert.Equal("SELECTED_PORT=8001\n", File.ReadAllText(source));
+        Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
+
+        review.ReviewStage = "dev";
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.True(review.ConfirmMoveCommand.CanExecute(null));
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+        Assert.Equal("SELECTED_PORT", Assert.Single(review.MoveRows).Key);
+
+        void AssertNoPlan(bool invalid = false)
+        {
+            Assert.True(review.IsReviewingMove);
+            Assert.True(review.HasNewReviewStageProblem);
+            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : Resources.Strings.EnterReviewStage, review.NewReviewStageProblem);
+            Assert.False(review.HasMoveRefusal);
+            Assert.False(review.ConfirmMoveCommand.CanExecute(null));
+            Assert.False(review.ImportKeepCommand.CanExecute(null));
+            Assert.False(review.CanConvert);
+            Assert.Empty(review.MoveRows);
+            Assert.Empty(review.MoveNotes);
+        }
     }
 
     [Fact]
@@ -343,6 +628,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(project.Folder.IsNamingStage);
         project.Folder.NewReviewStage = "Live EU";
         Assert.Equal("live-eu", project.Folder.NewReviewStage);
+        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
         Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
 
         project.Folder.ConfirmMoveCommand.Press();
@@ -424,13 +710,18 @@ public sealed class ProjectFolderTests : IDisposable
         return screen.OpenProject!;
     }
 
-    /// <summary>git as a test answers it: whether it tracks <c>.env</c> and ignores <c>.env.keypaste</c>; nothing else is asked.</summary>
-    private sealed class AnsweringGit(bool tracked, bool ignored) : IProcessRunner
+    /// <summary>git as a test answers it: whether it tracks the source file and ignores <c>.env.keypaste</c>; nothing else is asked.</summary>
+    private sealed class AnsweringGit(bool? tracked, bool ignored, string source = ".env") : IProcessRunner
     {
         public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
         {
+            if (tracked is null)
+            {
+                return new ProcessResult(false, -1, string.Empty, string.Empty);
+            }
+
             var file = arguments[^1];
-            var yes = arguments.Contains("ls-files") ? tracked && file == ".env"
+            var yes = arguments.Contains("ls-files") ? tracked.Value && file == source
                 : arguments.Contains("check-ignore") && ignored && file == EnvReferenceFile.FileName;
             return new ProcessResult(true, yes ? 0 : 1, string.Empty, string.Empty);
         }

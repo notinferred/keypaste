@@ -428,7 +428,7 @@ public sealed class EntryActivityRowsTests
                 },
                 ago);
 
-        /// <summary>Appends the line for the person's browser filling the login at the vault's root, written <paramref name="ago"/> before now.</summary>
+        /// <summary>Appends the line for the person's browser filling the login in No folder, written <paramref name="ago"/> before now.</summary>
         internal void Fill(string title, string vaultKey, TimeSpan ago) =>
             Append(RequestRecords.BrowserFill(BrowserIdentity.ChromeWebStore, "Chrome on studio", new EntryName(string.Empty, title), "https://example.com", AuditDecision.Granted, AuditMethod.Picked, "you picked it in the page", Session, vaultKey), ago);
 

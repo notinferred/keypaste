@@ -38,6 +38,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     private readonly Action<string?, ToastTone> _announce;
     private readonly Action _saved;
 
+    internal required ProjectSetupViewModel Setup { get; init; }
+
     private SecretBuffer? _pendingText;
     private (string Key, SecretBuffer Value)? _pendingVariable;
     private string _newName = string.Empty;
@@ -600,7 +602,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         string? stopped = null;
 
         // Planned again on the vault as it is now: a key someone else added since the preview must not be replaced unseen.
-        var write = await _session.WriteAsync(
+        var save = Setup.PrepareSave();
+        var write = await save.WriteAsync(
             vault =>
             {
                 var store = new EnvStore(vault);
@@ -613,8 +616,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
                 }
 
                 return plan.WritesAnything && Applied(store, plan.Write, ref stopped);
-            },
-            changed => changed).ConfigureAwait(true);
+            }).ConfigureAwait(true);
 
         if (Stopped(stopped) || !Wrote(write))
         {
@@ -624,6 +626,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         var saved = shown.Count(row => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces);
         Cancel();
         _announce(UseText.Saved(saved, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
+        await Setup.SavedAsync(save).ConfigureAwait(true);
         _saved();
         AskForFocus();
     }
@@ -639,7 +642,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         using SecretBuffer held = new();
         held.Append(value.Value);
 
-        var write = await _session.WriteAsync(
+        var save = Setup.PrepareSave();
+        var write = await save.WriteAsync(
             vault =>
             {
                 var store = new EnvStore(vault);
@@ -652,8 +656,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
                 }
 
                 return plan.WritesAnything && Applied(store, plan, ref stopped);
-            },
-            changed => changed).ConfigureAwait(true);
+            }).ConfigureAwait(true);
 
         if (Stopped(stopped) || !Wrote(write))
         {
@@ -661,6 +664,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         _announce(UseText.SavedVariable(EntryNameSanitizer.Sanitize(key).Text, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
+        await Setup.SavedAsync(save).ConfigureAwait(true);
         _saved();
         return true;
     }

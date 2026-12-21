@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// One line of the entry list: a name, where it lives, its username and its web address, and nothing else.
 /// </summary>
 /// <param name="Title">The entry's title.</param>
-/// <param name="GroupPath">Its group, or empty at the root.</param>
+/// <param name="GroupPath">Its group, or empty for No folder.</param>
 /// <param name="Fields">
 /// Which of the entry's fields the current query was found in, or
 /// <see cref="MatchedFields.None"/> when there is no query.

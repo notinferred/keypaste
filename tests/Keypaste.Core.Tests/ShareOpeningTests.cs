@@ -297,7 +297,7 @@ public sealed class ShareOpeningTests : IDisposable
     public void What_is_not_a_share_link_is_refused(string link) => Assert.False(ShareAddress.TryRead(link, out _));
 
     [Fact]
-    public async Task Add_to_vault_makes_a_new_item_at_the_top_level_with_a_free_title()
+    public async Task Add_to_vault_makes_a_new_item_in_no_folder_with_a_free_title()
     {
         PlantCustomFields();
         var link = await ShareAsync(ShareService.WholeItem);

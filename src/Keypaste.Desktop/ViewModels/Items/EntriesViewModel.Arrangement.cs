@@ -177,7 +177,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// A group's section title: a folder by the name the sidebar gives it, a project's own group by the project's name marked as a project,
-    /// and empty for the vault's top level or a group the sidebar does not list as a folder.
+    /// and empty for No folder or a group the sidebar does not list as a folder.
     /// </summary>
     private static string FolderTitleOf(string groupPath) =>
         EnvConvention.ProjectOf(groupPath) is { } project ? EntryNameSanitizer.Sanitize(project).Text

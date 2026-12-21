@@ -57,13 +57,14 @@ public sealed class NewItemTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    /// <summary>From every item, a new item goes to the vault's top level; the form has no group field, since the folder chosen in the sidebar is where it goes.</summary>
+    /// <summary>A new item from All items goes to No folder. The sidebar chooses its folder.</summary>
     [Fact]
-    public void A_new_item_from_every_item_goes_to_the_vaults_top_level_and_offers_no_group_field()
+    public void A_new_item_from_all_items_goes_to_no_folder_and_offers_no_group_field()
     {
         var form = NewItemForm.Open(_entries, "gitlab");
 
         Assert.Equal(ItemTemplate.Login, form.Template);
+        Assert.Equal("No folder", form.LocationLine);
         Assert.DoesNotContain(form.FieldOptions, option => option.Label == "Group");
         _entries.ConfirmAddCommand.Press();
 
@@ -733,7 +734,12 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(["On this Mac › vault", "On this Mac › work"], form.Places.Select(place => place.Label));
         Assert.Same(_session, form.SaveIn.Session);
 
+        Assert.Equal("vault › No folder", form.LocationLine);
+        var changed = false;
+        form.PropertyChanged += (_, args) => changed |= args.PropertyName == nameof(form.LocationLine);
         form.SaveIn = form.Places[1];
+        Assert.True(changed);
+        Assert.Equal("work › No folder", form.LocationLine);
         form.Title = "gcp";
         entries.ConfirmAddCommand.Press();
 

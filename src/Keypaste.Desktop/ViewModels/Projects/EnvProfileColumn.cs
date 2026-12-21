@@ -16,8 +16,10 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
     /// <summary>The row's icon: a lock for a protected stage, braces for any other.</summary>
     internal string Icon => IsProtected ? "lock" : "braces";
 
-    /// <summary>The word at the row's end, protected, or none.</summary>
-    internal string State => IsProtected ? Strings.ProtectedWord : string.Empty;
+    /// <summary>The initial dev row keeps the default label shown while naming the project.</summary>
+    internal bool ShowsDefault { get; init; }
+
+    internal string State => IsProtected ? Strings.ProtectedWord : ShowsDefault ? Strings.DefaultWord : string.Empty;
 
     /// <summary>How many variables another stage holds have no value here, which a screen reader hears as a count.</summary>
     internal int MissingCount { get; init; }
@@ -34,11 +36,11 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
 
     internal string MissingCountText => MissingCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
-    /// <summary>What a screen reader hears for the row: its name, protected, and how many values it lacks, which the row doesn't draw.</summary>
+    /// <summary>What a screen reader hears for the row, including the count of missing values.</summary>
     internal string Spoken => string.Join(", ", new[]
     {
         DisplayName,
-        IsProtected ? "protected" : string.Empty,
+        State,
         MissingCount == 0 ? string.Empty : UseText.MissingValues(MissingCount),
     }.Where(part => part.Length > 0));
 

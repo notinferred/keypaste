@@ -109,7 +109,7 @@
                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        ItemsSource="{Binding StageRows}"
-                       SelectedItem="{Binding SelectedStageRow}">
+                       SelectedItem="{Binding SelectedStageRow, Mode=OneWay}">
                 <ListBox.DataTemplates>
                   <DataTemplate DataType="vm:ProjectListHeading">
                     <TextBlock Classes="section-heading" Text="{Binding Title}" />
@@ -248,7 +248,7 @@
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
-                  <Button x:Name="CopyAsDotEnv" Classes="capsule" Command="{Binding Copy.CopyDotEnvCommand}"
+                  <Button x:Name="CopyAsDotEnv" Classes="capsule" IsVisible="{Binding !IsEmptySetup}" Command="{Binding Copy.CopyDotEnvCommand}"
                           AutomationProperties.Name="{x:Static res:Strings.CopyAsDotEnv}">
                     <StackPanel Classes="icon-words">
                       <ctl:KpIcon Classes="small" Icon="copy" />
@@ -427,6 +427,77 @@
             <DataTemplate DataType="vm:EnvProjectViewModel">
               <StackPanel Classes="project-page">
 
+                <StackPanel x:Name="ProjectSetup" Classes="fields-block" IsVisible="{Binding ShowsSetup}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
+                  </Grid>
+                  <Border Classes="boxed-table">
+                    <StackPanel>
+                      <Border Classes="project-step">
+                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
+                          <Border Classes="step-number"><TextBlock Text="1" /></Border>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.LinkThisFolder}" TextWrapping="Wrap" />
+                            <TextBlock Classes="mono caption" IsVisible="{Binding Setup.HasLink}" Text="{Binding Setup.Link.Shown, FallbackValue={x:Null}}"
+                                       TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Setup.Link.Shown, FallbackValue={x:Null}}" />
+                            <TextBlock Classes="caption" IsVisible="{Binding Setup.AlreadyLinked}" Text="{x:Static res:Strings.FolderAlreadyLinked}" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <Button Grid.Column="2" Name="ChooseProjectFolder" Classes="sm choose" VerticalAlignment="Center"
+                                  Content="{x:Static res:Strings.Choose}" Command="{Binding Setup.ChooseCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseTheProjectsDirectory}" />
+                        </Grid>
+                      </Border>
+                      <Border Classes="project-step next">
+                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
+                          <Border Classes="step-number"><TextBlock Text="2" /></Border>
+                          <ctl:HeaderRow Grid.Column="1" Classes="project-head" VerticalAlignment="Center">
+                            <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.RunWithProjectVariables}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border Classes="project-command" VerticalAlignment="Center">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Name="ProjectRunExample" Classes="mono" Text="{x:Static vm:ProjectSetupViewModel.Example}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Name="CopyProjectExample" Command="{Binding Setup.CopyCommand}" AutomationProperties.Name="{x:Static res:Strings.CopyRunCommand}" VerticalAlignment="Center">
+                                  <StackPanel Classes="icon-words">
+                                    <ctl:KpIcon Icon="copy" />
+                                    <TextBlock Text="{x:Static res:Strings.Copy}" />
+                                  </StackPanel>
+                                </Button>
+                              </Grid>
+                            </Border>
+                          </ctl:HeaderRow>
+                        </Grid>
+                      </Border>
+                      <Border Classes="project-step next">
+                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
+                          <Border Classes="step-number"><TextBlock Text="3" /></Border>
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.LoadAutomatically}" />
+                          <ToggleSwitch Grid.Column="2" Name="SetupAutomaticLoading" VerticalAlignment="Center"
+                                        IsChecked="{Binding Setup.Link.AutomaticLoading, Mode=OneWay, FallbackValue=False}"
+                                        Command="{Binding Setup.Link.ToggleLoadingCommand, FallbackValue={x:Null}}"
+                                        AutomationProperties.Name="{x:Static res:Strings.LoadAutomatically}">
+                            <ToggleSwitch.IsEnabled>
+                              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="Setup.HasLink" />
+                                <Binding Path="!Setup.IsLinking" />
+                              </MultiBinding>
+                            </ToggleSwitch.IsEnabled>
+                          </ToggleSwitch>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <StackPanel Classes="folder-list" IsVisible="{Binding Setup.IsPending}">
+                  <TextBlock Classes="mono caption" IsVisible="{Binding !ShowsSetup}" Text="{Binding Setup.Link.Shown, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+                  <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{x:Static res:Strings.PendingFolderLink}" ctl:Announcer.Says="{x:Static res:Strings.PendingFolderLink}" />
+                    <Button Grid.Column="1" Name="CancelProjectFolder" Classes="link" Content="{x:Static res:Strings.Cancel}"
+                            Command="{Binding Setup.CancelCommand}" IsEnabled="{Binding !Setup.IsLinking}" />
+                  </Grid>
+                  <SelectableTextBlock Classes="caption" IsVisible="{Binding Setup.Link.HasInstructions, FallbackValue=False}"
+                                       Text="{Binding Setup.Link.Instructions, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <!-- The folder's sealed file on this computer, and Seal or Seal again at the person's click. -->
                 <Border x:Name="SealLine" Classes="note" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
@@ -442,9 +513,16 @@
                   <ItemsControl ItemsSource="{Binding Seal.AllowedFolders}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:AllowedFolderRow">
-                        <StackPanel Classes="form-buttons">
-                          <TextBlock Classes="mono secondary size-12 folder-path" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
-                          <Button Classes="link" Content="{x:Static res:Strings.Remove}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Shown, StringFormat='Remove {0}'}" />
+                        <StackPanel Classes="folder-list">
+                          <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="mono secondary size-12 folder-path" Text="{Binding Shown}" ToolTip.Tip="{Binding Shown}" TextTrimming="PrefixCharacterEllipsis" HorizontalAlignment="Left" />
+                            <Button Grid.Column="1" Classes="link" Content="{x:Static res:Strings.Remove}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Shown, StringFormat='Remove {0}'}" />
+                          </Grid>
+                          <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{x:Static res:Strings.LoadAutomatically}" />
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticLoading, Mode=OneWay}" Command="{Binding ToggleLoadingCommand}" AutomationProperties.Name="{Binding SwitchName}" />
+                          </Grid>
+                          <SelectableTextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasInstructions}" Text="{Binding Instructions}" ctl:Announcer.Says="{Binding Instructions}" />
                         </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -480,10 +558,13 @@
                       </StackPanel>
                       <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.IsNamingStage}">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <TextBox Name="NewReviewStage" Classes="mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
-                                 AutomationProperties.Name="{x:Static res:Strings.StageName}" />
+                        <ctl:ReviewStageInput Name="NewReviewStage" Classes="mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
+                                 AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageProblem}" />
                       </StackPanel>
                     </WrapPanel>
+                    <TextBlock Name="NewReviewStageProblem" Classes="caption danger" TextWrapping="Wrap"
+                               Text="{Binding Folder.NewReviewStageProblem}" IsVisible="{Binding Folder.HasNewReviewStageProblem}"
+                               ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem}" />
                     <TextBlock Classes="caption danger" Text="{Binding Folder.MoveRefusal}" IsVisible="{Binding Folder.HasMoveRefusal}" TextWrapping="Wrap"
                                ctl:Announcer.Says="{Binding Folder.MoveRefusal}" />
                     <ItemsControl ItemsSource="{Binding Folder.MoveRows}" ItemTemplate="{StaticResource PasteRow}" />
@@ -503,14 +584,8 @@
                               ToolTip.Tip="{Binding Folder.DeleteWarning}" />
                     </WrapPanel>
                     <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
-                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste">
-                      <TextBlock.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                          <Binding Path="!Folder.HasMoveRefusal" />
-                          <Binding Path="!Folder.HasMoveOnlyRefusal" />
-                        </MultiBinding>
-                      </TextBlock.IsVisible>
-                    </TextBlock>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.InText="True"
+                               ctl:MachineRuns.Words=".env|.env.keypaste" IsVisible="{Binding Folder.CanConvert}" />
                   </StackPanel>
                 </Border>
 
@@ -591,7 +666,7 @@
                   <StackPanel Classes="fields-block">
                     <!-- The table's label, Variables, or that the stage holds none of them yet. -->
                     <TextBlock Classes="table-label" Classes.nothing-set="{Binding NothingSet}" Text="{Binding VariablesLabel}" />
-                    <Border Name="VariablesCard" Classes="fields" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
+                    <Border Name="VariablesCard" Classes="fields" Classes.empty-stage="{Binding IsEmptySetup}" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                       <ctl:GroupedRows>
                         <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                           <ItemsControl.ItemsPanel>
@@ -774,7 +849,7 @@
                       </ctl:GroupedRows>
                     </Border>
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNewProblem}" Text="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
-                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
+                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding ShowsEmptyStageHint}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
                                Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ProtectedStageAsksAgents}" />

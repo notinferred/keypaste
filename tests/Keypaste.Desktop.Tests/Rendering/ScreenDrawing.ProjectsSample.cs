@@ -66,14 +66,16 @@ internal static partial class ScreenDrawing
     // New project's page, whose states the seeder shows on the New project screen.
     private const string _newProjectPage = "app-additions-2026-12-19/screens/A83-new-project.html";
 
-    /// <summary>Whether a state draws New project: its page, the list headed New project.</summary>
+    /// <summary>New project while naming it or on the first selected stage after Blank.</summary>
     private static bool IsNewProject(string file, DrawnSample? sample) =>
-        file == _newProjectPage && sample?.List?.Title == Keypaste.Desktop.Resources.Strings.NewProject;
+        file == _newProjectPage && sample is { List: { } list, Item: { } item }
+        && (list.Title == Keypaste.Desktop.Resources.Strings.NewProject
+            || (ChoosesProject(sample) && list.Title == item.Sub && list.Rows?.Any(row => row.Selected && row.Name == item.Title) == true));
 
     /// <summary>Why the seeder can't show a state of New project's page, or null when it can.</summary>
     private static string? NewProjectUnseeded(string file, DrawnSample? sample) =>
         file != _newProjectPage || IsNewProject(file, sample) ? null
-        : "a new project's stage after Blank draws Use it in your code and the project's Linked folders, Rules for agents and Sharing, which the app doesn't build yet";
+        : "New project needs its name field or the selected project and stage opened by Blank";
 
     /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list, on a page the seeder shows.</summary>
     private static bool IsProjects(string file, DrawnSample? sample) => _projectPages.Contains(file) && ChoosesProject(sample);
@@ -317,8 +319,10 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            // The list is the new project's first stage, which the vault doesn't hold.
-            FillFromSample(path, sample with { List = sample.List! with { Rows = [] } });
+            // Blank creates the selected project. Neither it nor its first stage is in the vault yet.
+            var created = ChoosesProject(sample);
+            var sidebar = created ? sample.Sidebar!.Where(place => !place.Selected).ToList() : sample.Sidebar;
+            FillFromSample(path, sample with { Sidebar = sidebar, List = sample.List! with { Rows = [] } });
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
@@ -356,10 +360,21 @@ internal static partial class ScreenDrawing
             WindowInput.Drain();
 
             // Typed into the name, which New project gives the keyboard, as a person types it.
-            if (sample.Item!.Title != Keypaste.Desktop.Resources.Strings.ProjectName)
+            var name = created ? sample.List!.Title! : sample.Item!.Title;
+            if (name != Keypaste.Desktop.Resources.Strings.ProjectName)
             {
-                WindowInput.Type(window, sample.Item.Title);
-                Assert.Equal(sample.Item.Title, projects.NewProject);
+                WindowInput.Type(window, name);
+                Assert.Equal(name, projects.NewProject);
+            }
+
+            if (created)
+            {
+                Assert.True(projects.StartBlankCommand.CanExecute(null));
+                projects.StartBlankCommand.Execute(null);
+                var opened = Assert.IsType<EnvProjectViewModel>(projects.OpenProject);
+                Assert.Equal(sample.Item!.Title, opened.SelectedProfile);
+                Assert.True(opened.Setup.IsVisible);
+                Assert.Empty(opened.Rows);
             }
 
             // The folder start's line drawn as the reading words names the folder being read.

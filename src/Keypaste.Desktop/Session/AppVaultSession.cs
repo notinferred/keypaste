@@ -490,6 +490,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, edit => SessionHost.Saved(Write(edit, changed => changed)))
             : null;
 
+    /// <summary>A change to a folder choice belongs only to the unlock where the person chose it.</summary>
+    internal Core.Projects.FolderAllowances? FoldersFor(SessionLifetime lifetime) =>
+        Identity is { } identity && UnlockedFor(lifetime) is not null
+            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false)))
+            : null;
+
     /// <summary>Moves the open vault's 1.0.0 folder links out of <c>projects.json</c> into sealed files and this computer's Yes, saving through this session.</summary>
     /// <returns>What it did; nothing while locked.</returns>
     internal Core.Projects.ProjectsJsonMigrationResult MigrateProjectsJson() =>

@@ -13294,7 +13294,7 @@
     ],
     "sheet": {
      "title": "Import .env",
-     "note": ".env is in git history. Rotate its values.",
+     "note": "git tracks .env. Its values may be in the repository’s history. Treat them as leaked and rotate them.",
      "actions": [
       "Cancel",
       "Import and keep the file",
@@ -15341,6 +15341,7 @@
     "menus": [
      [
       "Folders",
+      "No folder",
       "CV 9",
       "Host",
       "imports 7",
@@ -23615,18 +23616,6 @@
       {
        "name": "Add a stage",
        "heading": "Stages"
-      },
-      {
-       "name": "Linked folders",
-       "heading": "Project"
-      },
-      {
-       "name": "Rules for agents",
-       "heading": "Project"
-      },
-      {
-       "name": "Sharing",
-       "heading": "Project"
       }
      ]
     },

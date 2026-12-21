@@ -601,7 +601,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         // The item's header and Location name its vault while several vaults' items are listed (A05, A13).
         Assert.Equal($"{items.Detail!.KindLabel} · acme", items.Detail.Subtitle);
-        Assert.Equal("acme", items.Detail.LocationLine);
+        Assert.Equal("acme › No folder", items.Detail.LocationLine);
 
         items.DeleteCommand.Press();
 

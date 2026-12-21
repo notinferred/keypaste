@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
@@ -11,7 +13,11 @@ namespace Keypaste.Core.Projects;
 /// <param name="ProjectId">The project ID its <c>.env.keypaste</c> named when the person allowed it.</param>
 /// <param name="VerifiedCopy">The folder's file as last verified on this computer, its seal line left out, or empty.</param>
 /// <param name="VerifiedAt">When that copy was verified.</param>
-public sealed record FolderAllowance(string Folder, string ProjectId, string VerifiedCopy, DateTimeOffset VerifiedAt);
+public sealed record FolderAllowance(string Folder, string ProjectId, string VerifiedCopy, DateTimeOffset VerifiedAt)
+{
+    /// <summary>Whether the shell hook may ask for this link. Each terminal still needs approval.</summary>
+    public bool AutomaticLoading { get; init; } = true;
+}
 
 /// <summary>
 /// The one Yes per folder: which folders this computer allowed to use which project, each with the copy of its file last verified
@@ -37,7 +43,7 @@ public sealed record FolderAllowance(string Folder, string ProjectId, string Ver
 public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save)
 {
     /// <summary>What a person is told while the file's allows are ignored.</summary>
-    public const string IgnoredText = "the folders this computer allowed were changed outside keypaste, so each folder asks again";
+    public const string IgnoredText = "keypaste can’t verify this computer’s folder permissions. Allow each folder again and check automatic loading.";
 
     /// <summary>The largest file read; a larger one counts as no Yes.</summary>
     internal const int MaximumBytes = 16 * 1024 * 1024;
@@ -48,7 +54,13 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <summary>The field of the same record that says this vault's 1.0.0 folder links finished moving out of <c>projects.json</c> in this home.</summary>
     internal const string MovedField = "projects-json";
 
-    private const string _domain = "keypaste folders 1";
+    // Older readers must reject the file when a link carries a choice they cannot enforce.
+    private const int _automatic = 1;
+    private const int _perFolder = 2;
+    private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
+
+    // A switch change and the owner's update of a verified copy can use different instances for the same open vault.
+    private static readonly ConditionalWeakTable<Vault, Lock> _writes = new();
 
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
     private readonly AgentRulesFile _home = home ?? throw new ArgumentNullException(nameof(home));
@@ -72,7 +84,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     /// <summary>Every allowed folder, while the file's seal holds; none otherwise.</summary>
     /// <returns>The folders.</returns>
-    public IReadOnlyList<FolderAllowance> All() => TryReadSealed(out var read) ? read.Folders : [];
+    public IReadOnlyList<FolderAllowance> All() => TryReadSealed(out var read, out _) ? read.Folders : [];
 
     /// <summary>The folder's allow, while the file's seal holds.</summary>
     /// <param name="folder">The folder holding the <c>.env.keypaste</c>.</param>
@@ -89,11 +101,44 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <param name="folder">The folder holding the <c>.env.keypaste</c>.</param>
     /// <param name="projectId">The project ID the verified file names.</param>
     /// <returns>True only for a sealed allow naming that project.</returns>
-    public bool Allows(string folder, string projectId)
+    public bool Allows(string folder, string projectId) => ForProject(folder, projectId) is not null;
+
+    /// <summary>The authenticated choice for this folder and project, including the project's other IDs.</summary>
+    /// <param name="folder">The folder holding the file.</param>
+    /// <param name="projectId">The project ID the file names.</param>
+    /// <returns>The matching allow or null.</returns>
+    public FolderAllowance? ForProject(string folder, string projectId)
     {
         ArgumentNullException.ThrowIfNull(projectId);
 
-        return Of(folder) is { } allow && SameProject(allow.ProjectId, projectId);
+        return Of(folder) is { } allow && SameProject(allow.ProjectId, projectId) ? allow : null;
+    }
+
+    // A new folder can ask for its first Yes. A lost or invalid file cannot tell us which links had automatic loading off.
+    internal bool MayAskHook(string folder, string projectId, out FolderAllowance? link)
+    {
+        link = null;
+
+        if (!TryReadSealed(out var read, out var intact))
+        {
+            return intact;
+        }
+
+        var canonical = PathIdentity.Canonical(folder);
+        foreach (var allow in read.Folders)
+        {
+            if (string.Equals(allow.Folder, canonical, PathIdentity.Comparison) && SameProject(allow.ProjectId, projectId))
+            {
+                if (!allow.AutomaticLoading)
+                {
+                    return false;
+                }
+
+                link = allow;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Another folder this computer allowed for the project, which a copied file's prompt names; null when none.</summary>
@@ -143,8 +188,9 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <param name="verifiedCopy">The verified file's text, from <see cref="VerifiedEnvFile.ShownText"/>.</param>
     /// <param name="verifiedAt">When it was verified.</param>
     /// <param name="problem">Why it was not recorded, otherwise empty.</param>
+    /// <param name="automaticLoading">The initial choice when creating a new link only. Omit when renewing a link to keep its choice.</param>
     /// <returns>Whether it was recorded.</returns>
-    public bool TryAllow(string folder, string projectId, string verifiedCopy, DateTimeOffset verifiedAt, out string problem)
+    public bool TryAllow(string folder, string projectId, string verifiedCopy, DateTimeOffset verifiedAt, out string problem, bool? automaticLoading = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(projectId);
@@ -152,7 +198,48 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
         return TryChange(
-            folders => [.. folders.Where(allow => !string.Equals(allow.Folder, canonical, PathIdentity.Comparison)), new FolderAllowance(canonical, projectId, verifiedCopy, verifiedAt)],
+            (folders, intact) =>
+            {
+                var previous = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
+                if (automaticLoading.HasValue && (previous is not null || !intact))
+                {
+                    return null;
+                }
+
+                var automatic = previous is not null && SameProject(previous.ProjectId, projectId)
+                    ? previous.AutomaticLoading : automaticLoading ?? intact;
+                var next = new FolderAllowance(canonical, projectId, verifiedCopy, verifiedAt) { AutomaticLoading = automatic };
+                return [.. folders.Where(allow => allow != previous), next];
+            },
+            counts: true,
+            out problem);
+    }
+
+    /// <summary>Changes what the hook may ask for without granting a folder or terminal permission.</summary>
+    /// <param name="folder">The folder the person chose.</param>
+    /// <param name="projectId">The project that folder was shown for.</param>
+    /// <param name="enabled">Whether to let the hook ask to load the folder.</param>
+    /// <param name="problem">Why the choice was not saved, otherwise empty.</param>
+    /// <returns>Whether the chosen setting holds on this computer.</returns>
+    public bool TrySetAutomaticLoading(string folder, string projectId, bool enabled, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(projectId);
+
+        var canonical = PathIdentity.Canonical(folder);
+        return TryChange(
+            (folders, _) =>
+            {
+                var held = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
+
+                if (held is null || !SameProject(held.ProjectId, projectId))
+                {
+                    return null;
+                }
+
+                return held.AutomaticLoading == enabled ? folders
+                    : [.. folders.Select(allow => allow == held ? allow with { AutomaticLoading = enabled } : allow)];
+            },
             counts: true,
             out problem);
     }
@@ -170,20 +257,19 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
 
-        if (Of(canonical) is not { } allow)
-        {
-            problem = "the folder is not allowed";
-            return false;
-        }
-
-        if (string.Equals(allow.VerifiedCopy, verifiedCopy, StringComparison.Ordinal))
-        {
-            problem = string.Empty;
-            return true;
-        }
-
         return TryChange(
-            folders => [.. folders.Select(held => string.Equals(held.Folder, canonical, PathIdentity.Comparison) ? held with { VerifiedCopy = verifiedCopy, VerifiedAt = verifiedAt } : held)],
+            (folders, _) =>
+            {
+                var held = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
+
+                if (held is null)
+                {
+                    return null;
+                }
+
+                return string.Equals(held.VerifiedCopy, verifiedCopy, StringComparison.Ordinal) ? folders
+                    : [.. folders.Select(allow => allow == held ? allow with { VerifiedCopy = verifiedCopy, VerifiedAt = verifiedAt } : allow)];
+            },
             counts: false,
             out problem);
     }
@@ -197,7 +283,27 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         ArgumentNullException.ThrowIfNull(folder);
 
         var canonical = PathIdentity.Canonical(folder);
-        return TryChange(folders => [.. folders.Where(allow => !string.Equals(allow.Folder, canonical, PathIdentity.Comparison))], counts: true, out problem);
+        return TryChange(
+            (folders, intact) => intact ? [.. folders.Where(allow => !string.Equals(allow.Folder, canonical, PathIdentity.Comparison))] : null,
+            counts: true,
+            out problem);
+    }
+
+    /// <summary>Removes the stored link shown to the person, even if its old path now leads somewhere else.</summary>
+    /// <param name="selected">The link from the authenticated list.</param>
+    /// <param name="problem">Why it was not removed, otherwise empty.</param>
+    /// <returns>Whether the selected link was removed.</returns>
+    public bool TryRemove(FolderAllowance selected, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(selected);
+
+        bool Matches(FolderAllowance link) => string.Equals(link.Folder, selected.Folder, PathIdentity.Comparison)
+            && string.Equals(link.ProjectId, selected.ProjectId, StringComparison.Ordinal);
+
+        return TryChange(
+            (folders, intact) => intact && folders.Any(Matches) ? [.. folders.Where(link => !Matches(link))] : null,
+            counts: true,
+            out problem);
     }
 
     private bool SameProject(string allowed, string named) =>
@@ -205,51 +311,96 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         || (_vault() is { } open && ProjectRecords.FindById(open, allowed) is { } left && ProjectRecords.FindById(open, named) is { } right
             && string.Equals(left.Id, right.Id, StringComparison.Ordinal));
 
-    private bool TryChange(Func<IReadOnlyList<FolderAllowance>, IReadOnlyList<FolderAllowance>> change, bool counts, out string problem)
+    private bool TryChange(Func<IReadOnlyList<FolderAllowance>, bool, IReadOnlyList<FolderAllowance>?> change, bool counts, out string problem)
     {
-        if (_vault() is null)
+        if (_vault() is not { } open)
         {
             problem = "the vault is locked";
             return false;
         }
 
-        var current = TryReadSealed(out var read) ? read.Folders : [];
+        lock (_writes.GetOrCreateValue(open))
+        {
+            var current = TryReadSealed(out var read, out var intact) ? read.Folders : [];
+            var folders = change(current, intact);
 
+            if (folders is null)
+            {
+                problem = "the folder permission changed. Check the folder and try again";
+                return false;
+            }
+
+            if (ReferenceEquals(current, folders))
+            {
+                problem = string.Empty;
+                return true;
+            }
+
+            return TrySave(folders, counts ? null : read?.Count, out problem);
+        }
+    }
+
+    private bool TrySave(IReadOnlyList<FolderAllowance> folders, ulong? keptCount, out string problem)
+    {
         if (!TryKey(out var key, out problem) || !_home.TryEnsureHomeId(out var home, out problem))
         {
             return false;
         }
 
-        if (Count(_vault(), home) is not { } count || count == ulong.MaxValue)
+        if (Count(_vault(), home) is not { } count || count == ulong.MaxValue || (keptCount.HasValue && keptCount != count))
         {
             problem = "the vault's count of folder allows cannot be read";
             return false;
         }
 
-        // A change that only keeps a copy reseals under the count the file holds, if its seal held; any other change counts first.
-        var next = counts || read is null ? count + 1 : read.Count;
+        // Only keeping a newer verified copy can reuse a count.
+        var next = keptCount ?? count + 1;
 
-        if (next != count)
-        {
-            var counted = next.ToString(CultureInfo.InvariantCulture);
-            var saved = _save(vault => vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted));
-
-            if (!saved.Holds)
-            {
-                problem = $"the change could not be saved in the vault: {saved.Reason}";
-                return false;
-            }
-        }
-
-        var folders = change(current);
+        var version = folders.All(allow => allow.AutomaticLoading) ? _automatic : _perFolder;
+        var advanced = false;
 
         try
         {
-            HomeFiles.Replace(_path, Encode(folders, next, Seal(key, home, next, folders)));
+            var buffer = new ArrayBufferWriter<byte>();
+            using var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true });
+            WriteFolders(writer, folders, next, version);
+            writer.Flush();
+
+            // A local write failure must leave the previous permissions usable while the vault still holds their count.
+            HomeFiles.CreateFolder(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_path))!);
+            var prefix = buffer.WrittenCount;
+            using var staged = HomeFiles.Stage(_path, buffer.WrittenSpan);
+
+            if (next != count)
+            {
+                var counted = next.ToString(CultureInfo.InvariantCulture);
+                var saved = _save(vault => vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted));
+
+                if (!saved.Holds)
+                {
+                    problem = $"the change could not be saved in the vault: {saved.Reason}";
+                    return false;
+                }
+
+                advanced = true;
+            }
+
+            // A signed file for a count the vault failed to save could be replayed when the next change uses that count.
+            writer.WriteString("seal", Seal(key, home, next, version, folders));
+            writer.WriteEndObject();
+            writer.Flush();
+            staged.Append(buffer.WrittenSpan[prefix..]);
+            staged.Commit();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             problem = $"{_path} could not be written: {ex.Message}";
+            if (advanced)
+            {
+                Ignored = IgnoredText;
+                problem = $"The previous folder permissions no longer apply. Allow each folder again on this computer and check automatic loading. {problem}";
+            }
+
             return false;
         }
 
@@ -261,8 +412,9 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     private sealed record SealedRead(IReadOnlyList<FolderAllowance> Folders, ulong Count);
 
     /// <summary>The file's folders when its seal holds under this vault's key, this home and the vault's count of its changes.</summary>
-    private bool TryReadSealed([NotNullWhen(true)] out SealedRead? read)
+    private bool TryReadSealed([NotNullWhen(true)] out SealedRead? read, out bool intact)
     {
+        intact = false;
         read = null;
 
         byte[] bytes;
@@ -271,7 +423,9 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         {
             if (!File.Exists(_path))
             {
-                Ignored = null;
+                // Re-allowing a folder after this home lost its choices must not quietly turn its hook on.
+                intact = _home.HomeId() is not { } homeId || Count(_vault(), homeId) == 0;
+                Ignored = intact ? null : IgnoredText;
                 return false;
             }
 
@@ -294,18 +448,19 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var open = _vault();
 
-        if (!TryDecode(bytes, out var folders, out var count, out var seal)
+        if (!TryDecode(bytes, out var folders, out var count, out var version, out var seal)
             || SealedAgentRules.KeyOf(open) is not { } key
             || _home.HomeId() is not { } home
             || Count(open, home) is not { } counted
             || counted != count
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(key, home, count, folders)), Encoding.ASCII.GetBytes(seal)))
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(key, home, count, version, folders)), Encoding.ASCII.GetBytes(seal)))
         {
             Ignored = IgnoredText;
             return false;
         }
 
         Ignored = null;
+        intact = true;
         read = new SealedRead(folders, count);
         return true;
     }
@@ -354,15 +509,20 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     }
 
     /// <summary>The seal over a home, a count and every folder, in order of folder, each part length-prefixed so no two lists cover alike.</summary>
-    private static string Seal(byte[] key, string home, ulong count, IReadOnlyList<FolderAllowance> folders)
+    private static string Seal(byte[] key, string home, ulong count, int version, IReadOnlyList<FolderAllowance> folders)
     {
-        var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"{_domain}\n{home}\n{count}\n"));
+        var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"keypaste folders {version}\n{home}\n{count}\n"));
 
         foreach (var allow in folders.OrderBy(allow => allow.Folder, StringComparer.Ordinal))
         {
             foreach (var part in new[] { allow.Folder, allow.ProjectId, allow.VerifiedCopy, Stamp(allow.VerifiedAt) })
             {
                 text.Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(part).Append('\n');
+            }
+
+            if (version == _perFolder)
+            {
+                text.Append(allow.AutomaticLoading ? "1:1\n" : "1:0\n");
             }
         }
 
@@ -371,48 +531,46 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     private static string Stamp(DateTimeOffset at) => at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
-    private static byte[] Encode(IReadOnlyList<FolderAllowance> folders, ulong count, string seal)
+    private static void WriteFolders(Utf8JsonWriter writer, IReadOnlyList<FolderAllowance> folders, ulong count, int version)
     {
-        using var buffer = new MemoryStream();
+        writer.WriteStartObject();
+        writer.WriteNumber("v", version);
+        writer.WriteNumber("count", count);
+        writer.WriteStartArray("folders");
 
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        foreach (var allow in folders)
         {
             writer.WriteStartObject();
-            writer.WriteNumber("v", 1);
-            writer.WriteNumber("count", count);
-            writer.WriteStartArray("folders");
+            writer.WriteString("folder", allow.Folder);
+            writer.WriteString("project", allow.ProjectId);
+            writer.WriteString("copy", allow.VerifiedCopy);
+            writer.WriteString("verified", Stamp(allow.VerifiedAt));
 
-            foreach (var allow in folders)
+            if (version == _perFolder)
             {
-                writer.WriteStartObject();
-                writer.WriteString("folder", allow.Folder);
-                writer.WriteString("project", allow.ProjectId);
-                writer.WriteString("copy", allow.VerifiedCopy);
-                writer.WriteString("verified", Stamp(allow.VerifiedAt));
-                writer.WriteEndObject();
+                writer.WriteBoolean("automatic", allow.AutomaticLoading);
             }
 
-            writer.WriteEndArray();
-            writer.WriteString("seal", seal);
             writer.WriteEndObject();
         }
 
-        return buffer.ToArray();
+        writer.WriteEndArray();
     }
 
-    private static bool TryDecode(byte[] bytes, out IReadOnlyList<FolderAllowance> folders, out ulong count, out string seal)
+    private static bool TryDecode(byte[] bytes, out IReadOnlyList<FolderAllowance> folders, out ulong count, out int version, out string seal)
     {
         folders = [];
         count = 0;
+        version = 0;
         seal = string.Empty;
 
         try
         {
-            using var document = JsonDocument.Parse(bytes);
+            using var document = JsonDocument.Parse(bytes, _strict);
             var root = document.RootElement;
 
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number || version.GetInt32() != 1
+            if (root.ValueKind != JsonValueKind.Object || root.GetPropertyCount() != 4
+                || !root.TryGetProperty("v", out var format) || !format.TryGetInt32(out version) || version is not (_automatic or _perFolder)
                 || !root.TryGetProperty("count", out var counted) || counted.ValueKind != JsonValueKind.Number || !counted.TryGetUInt64(out count)
                 || !root.TryGetProperty("seal", out var sealText) || sealText.ValueKind != JsonValueKind.String
                 || !root.TryGetProperty("folders", out var list) || list.ValueKind != JsonValueKind.Array)
@@ -424,7 +582,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
             foreach (var item in list.EnumerateArray())
             {
-                if (item.ValueKind != JsonValueKind.Object
+                if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != (version == _perFolder ? 5 : 4)
                     || !item.TryGetProperty("folder", out var folder) || folder.ValueKind != JsonValueKind.String
                     || !item.TryGetProperty("project", out var project) || project.ValueKind != JsonValueKind.String
                     || !item.TryGetProperty("copy", out var copy) || copy.ValueKind != JsonValueKind.String
@@ -434,7 +592,17 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
                     return false;
                 }
 
-                read.Add(new FolderAllowance(folder.GetString()!, project.GetString()!, copy.GetString()!, at));
+                var hasMode = item.TryGetProperty("automatic", out var mode);
+
+                if (hasMode != (version == _perFolder) || (hasMode && mode.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
+                {
+                    return false;
+                }
+
+                read.Add(new FolderAllowance(folder.GetString()!, project.GetString()!, copy.GetString()!, at)
+                {
+                    AutomaticLoading = !hasMode || mode.GetBoolean(),
+                });
             }
 
             folders = read;

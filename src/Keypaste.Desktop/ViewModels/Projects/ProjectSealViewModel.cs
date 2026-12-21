@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -42,6 +43,8 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
     }
 
     internal string Project { get; }
+
+    internal Func<bool> ShellHookNeedsLink { get; set; } = () => false;
 
     /// <summary>What the folder's file is now: sealed, changed, unsealed, or missing.</summary>
     [ObservableProperty]
@@ -91,9 +94,11 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
 
         (FileState, OffersSeal, SealLabel) = StateOf(vault);
         var record = ProjectRecords.Find(vault, Project);
-        AllowedFolders = record is null || _session.FoldersOf(vault) is not { } folders
+        AllowedFolders = record is null || _session.Lifetime is not { } lifetime || _session.FoldersOf(vault) is not { } folders
             ? []
-            : [.. folders.All().Where(allow => Names(vault, allow, record)).Select(allow => new AllowedFolderRow(allow.Folder, () => Remove(allow.Folder)))];
+            : [.. folders.All().Where(allow => Names(vault, allow, record)).Select(allow => new AllowedFolderRow(
+                allow.Folder, allow.AutomaticLoading, () => Remove(lifetime, allow),
+                enabled => SetAutomaticLoadingAsync(lifetime, allow.Folder, record.Id, enabled), () => ShellHookNeedsLink()))];
         OnPropertyChanged(nameof(HasAllowedFolders));
     }
 
@@ -249,17 +254,51 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         Refresh();
     }
 
-    private void Remove(string folder)
+    private async Task<bool> SetAutomaticLoadingAsync(SessionLifetime lifetime, string folder, string projectId, bool enabled)
+    {
+        var session = _session;
+        var project = Project;
+        var problem = await session.WritingAsync(() =>
+        {
+            using var read = session.Read();
+
+            if (read.Vault is not { } vault || !ReferenceEquals(vault, session.UnlockedFor(lifetime)) || session.FoldersFor(lifetime) is not { } folders
+                || !string.Equals(ProjectRecords.Find(vault, project)?.Id, projectId, StringComparison.Ordinal)
+                || !string.Equals(PathIdentity.Canonical(folder), folder, PathIdentity.Comparison))
+            {
+                return Strings.FolderLinkChanged;
+            }
+
+            return folders.TrySetAutomaticLoading(folder, projectId, enabled, out var why) ? null : why;
+        }).ConfigureAwait(true);
+
+        if (!lifetime.IsLive)
+        {
+            return false;
+        }
+
+        _report(problem);
+
+        if (problem is not null)
+        {
+            Refresh();
+        }
+
+        return problem is null;
+    }
+
+    private void Remove(SessionLifetime lifetime, FolderAllowance selected)
     {
         using var read = _session.Read();
 
-        if (read.Vault is { } vault && _session.FoldersOf(vault) is { } folders && !folders.TryRemove(folder, out var problem))
+        if (read.Vault is not { } vault || !ReferenceEquals(vault, _session.UnlockedFor(lifetime)) || _session.FoldersFor(lifetime) is not { } folders
+            || ProjectRecords.Find(vault, Project) is not { } record || !Names(vault, selected, record))
         {
-            _report(problem);
+            _report(Strings.FolderLinkChanged);
             return;
         }
 
-        _report(null);
+        _report(folders.TryRemove(selected, out var problem) ? null : problem);
         Refresh();
     }
 

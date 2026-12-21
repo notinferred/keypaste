@@ -398,7 +398,7 @@ internal static partial class ScreenDrawing
     private static string Title(DrawnRow row) =>
         row.Sub is { Length: > 0 } sub && row.Name.EndsWith(" " + sub, StringComparison.Ordinal) ? row.Name[..^(sub.Length + 1)] : row.Name;
 
-    // A listed item's folder where an open menu says it, "staging-environment in imports" as the search's menu words it; else the top level.
+    // A listed item's folder where an open menu says it, "staging-environment in imports" as the search's menu words it; else No folder.
     private static string DrawnFolder(DrawnSample sample, string title, IReadOnlyList<DrawnPlace> folders) =>
         folders.FirstOrDefault(folder => sample.Menus?.Any(menu => menu.Contains(title + " " + Keypaste.Desktop.Resources.UseText.InFolder(folder.Place))) == true)?.Place ?? string.Empty;
 
@@ -1333,7 +1333,7 @@ internal static partial class ScreenDrawing
                         entry.Tags.Add(found);
                     }
 
-                    // The app makes no second item of one name in a folder, so one is made at the top and moved there as another program would.
+                    // The app makes no second item of one name in a folder, so one is made in No folder and moved there as another program would.
                     var alike = !open && groupPath.Length > 0;
                     vault.CreateEntry(entry.Entry with { GroupPath = alike ? string.Empty : groupPath }, entry.Fields, entry.Tags);
 
@@ -1420,7 +1420,7 @@ internal static partial class ScreenDrawing
         // say, each row after it a minute older.
         var changed = _sampleNow.UtcDateTime - Ago(sample.Table("Changed"));
         // Each item's place in the order by its title and username, or its title alone; of items alike, each takes the next place, the vault's
-        // own order matching the sample's, the top level's items first.
+        // own order matching the sample's, items in No folder first.
         HashSet<int> placed = [];
         int Place(string key, string titleOnly)
         {

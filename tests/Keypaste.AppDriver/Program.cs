@@ -387,7 +387,7 @@ internal sealed class Driver(string home)
         });
 
     /// <summary>
-    /// Makes an item from a template through New item, at the vault's top level: the template, the title,
+    /// Makes an item from a template through New item, in No folder: the template, the title,
     /// the template's plain fields, tags and notes from <paramref name="options"/>,
     /// and the one secret, a password or a key's value, typed from <c>KEYPASTE_DRIVER_NEW_PASSWORD</c>.
     /// </summary>

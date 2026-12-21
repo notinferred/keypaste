@@ -10,18 +10,8 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The list pane's rows: the Stages heading, then each stage.</summary>
     internal IReadOnlyList<object> StageRows => [ProjectListHeading.Stages, .. Columns];
 
-    /// <summary>The chosen stage's row; choosing another row shows that stage.</summary>
-    internal object? SelectedStageRow
-    {
-        get => Columns.FirstOrDefault(column => column.IsSelected);
-        set
-        {
-            if (value is EnvProfileColumn { IsSelected: false } column)
-            {
-                column.Select.Execute(null);
-            }
-        }
-    }
+    /// <summary>The chosen stage's row in the current list.</summary>
+    internal EnvProfileColumn? SelectedStageRow => Columns.FirstOrDefault(column => column.IsSelected);
 
     /// <summary>The chosen stage's name, as its header draws it.</summary>
     internal string StageTitle => EntryNameSanitizer.Sanitize(SelectedProfile).Text;
@@ -31,6 +21,19 @@ internal sealed partial class EnvProjectViewModel
 
     /// <summary>The stage's tile: a lock for a protected stage, braces for any other.</summary>
     internal string StageIcon => SelectedIsProtected ? "lock" : "braces";
+
+    internal bool ShowsSetup => Setup.IsVisible && (Setup.NeedsFolderChoice || (ShowingKeys && string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal)));
+
+    internal bool ShowsEmptyStageHint => !HasRows && !ShowsSetup;
+
+    internal bool IsEmptySetup => !HasRows && ShowsSetup;
+
+    private void SetupChanged()
+    {
+        OnPropertyChanged(nameof(ShowsSetup));
+        OnPropertyChanged(nameof(ShowsEmptyStageHint));
+        OnPropertyChanged(nameof(IsEmptySetup));
+    }
 
     /// <summary>Whether the chosen stage holds none of the project's variables yet, as a stage just added doesn't.</summary>
     internal bool NothingSet => Rows.Count > 0 && Rows.All(row => row.IsMissingHere);
@@ -50,6 +53,11 @@ internal sealed partial class EnvProjectViewModel
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(Rows) or nameof(SelectedProfile) or nameof(ShowingItems))
+        {
+            SetupChanged();
+        }
 
         if (e.PropertyName == nameof(Rows))
         {

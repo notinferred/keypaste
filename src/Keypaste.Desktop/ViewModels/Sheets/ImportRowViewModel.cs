@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Import;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Sheets;
 
@@ -19,8 +20,8 @@ internal sealed partial class ImportRowViewModel : ObservableObject
     /// <summary>The row as the plan will copy it.</summary>
     internal ImportRow Row => _row;
 
-    /// <summary>The group in the file, or <c>(top level)</c> for the entries in its root.</summary>
-    internal string SourceGroup => _row.IsRootEntries ? "(top level)" : EntryNameSanitizer.SanitizePath(_row.SourceGroup).Text;
+    /// <summary>The group in the file, or <c>No folder</c> for items outside every folder.</summary>
+    internal string SourceGroup => _row.IsRootEntries ? Strings.NoFolder : EntryNameSanitizer.SanitizePath(_row.SourceGroup).Text;
 
     internal int Count => _row.EntryCount;
 
