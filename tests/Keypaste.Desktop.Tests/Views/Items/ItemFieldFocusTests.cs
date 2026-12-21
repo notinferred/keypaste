@@ -126,6 +126,52 @@ public sealed class ItemFieldFocusTests
     });
 
     [Fact]
+    public Task Holding_Return_on_Open_cannot_press_Close() => CheckHeldReturn(opening: true);
+
+    [Fact]
+    public Task Holding_Return_on_Close_cannot_reopen_the_note() => CheckHeldReturn(opening: false);
+
+    private static Task CheckHeldReturn(bool opening) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-note-return-", Seed);
+        var detail = Open(shell).Detail!;
+        var open = NoteCell(shell).OpenButton;
+        Assert.True(open.Focus(NavigationMethod.Tab));
+        if (!opening)
+        {
+            WindowInput.Enter(shell.Window);
+            shell.Settle();
+            Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
+        }
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Assert.Equal(opening, detail.ShowsOpenedNote);
+        Assert.True((opening ? shell.Named<Button>("CloseOpenedNote") : open).IsFocused);
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.Equal(opening, detail.ShowsOpenedNote);
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.Equal(!opening, detail.ShowsOpenedNote);
+        if (opening)
+        {
+            Assert.True(open.IsFocused);
+            WindowInput.Enter(shell.Window);
+            shell.Settle();
+        }
+
+        Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+        Assert.False(detail.ShowsOpenedNote);
+        Assert.True(open.IsFocused);
+        Assert.Null(RevealedValue.Shown);
+        Assert.Equal(0, shell.Clipboard.SetCount);
+    });
+
+    [Fact]
     public Task The_keyboard_stays_in_the_note_until_Close_returns_it_to_Open() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-note-keys-", Seed);

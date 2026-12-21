@@ -200,9 +200,10 @@ public sealed class ItemFieldActionTests
     });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task A_modified_click_opens_only_the_website_pressed(bool changeItem) => HeadlessSession.On(() =>
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public Task A_modified_click_must_end_on_the_same_website_and_item(bool changeItem, bool releaseElsewhere) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-link-", Seed);
         var entries = Open(shell);
@@ -210,7 +211,7 @@ public sealed class ItemFieldActionTests
         var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
         WindowInput.Reveal(shell.Window, text);
         shell.Hover(text);
-        shell.Window.MouseDown(TextPoint(), MouseButton.Left, command);
+        shell.Window.MouseDown(TextPoint(text), MouseButton.Left, command);
         shell.Settle();
         if (changeItem)
         {
@@ -219,11 +220,14 @@ public sealed class ItemFieldActionTests
 
         Assert.Same(text, shell.Named<SelectableValueText>("UrlText"));
         Assert.Null(entries.Detail!.OpenUrlCommand.ExecutionTask);
-        shell.Window.MouseUp(TextPoint(), MouseButton.Left, command);
+        var end = TextPoint(releaseElsewhere ? shell.Named<SelectableValueText>("UsernameText") : text);
+        Assert.Equal(releaseElsewhere, end != TextPoint(text));
+        shell.Window.MouseMove(end);
+        shell.Window.MouseUp(end, MouseButton.Left, command);
         shell.Settle();
-        Assert.Equal(!changeItem, entries.Detail!.OpenUrlCommand.ExecutionTask is not null);
+        Assert.Equal(!changeItem && !releaseElsewhere, entries.Detail!.OpenUrlCommand.ExecutionTask is not null);
 
-        Point TextPoint() => text.TranslatePoint(new Point(6, text.Bounds.Height / 2), shell.Window)!.Value;
+        Point TextPoint(Control target) => target.TranslatePoint(new Point(6, target.Bounds.Height / 2), shell.Window)!.Value;
     });
 
     [Theory]

@@ -471,6 +471,7 @@ internal sealed class CopyableValue : FieldCell
             && e.Source is Visual source
             && ReferenceEquals(pressed, source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true))
             && this.IsVisualAncestorOf(pressed)
+            && new Rect(pressed.Bounds.Size).Contains(e.GetPosition(pressed))
             && open.CanExecute(null))
         {
             open.Execute(null);

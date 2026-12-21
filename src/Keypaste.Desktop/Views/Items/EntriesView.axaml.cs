@@ -624,8 +624,15 @@ internal sealed partial class EntriesView : UserControl
             _noteOpener = _window?.FocusManager?.GetFocusedElement() as Button;
             var byKeyboard = _noteOpener?.Classes.Contains(":focus-visible") == true;
             child.GetVisualDescendants().OfType<RevealedValue>().FirstOrDefault()?.BeginReveal();
-            child.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CloseOpenedNote")
-                ?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+            if (child.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CloseOpenedNote") is { } close)
+            {
+                if (_noteOpener is FieldActionButton opener)
+                {
+                    RowKeys.ShareReturn(opener, close);
+                }
+
+                close.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+            }
         }
     }
 

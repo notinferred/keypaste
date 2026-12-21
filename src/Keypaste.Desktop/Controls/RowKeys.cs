@@ -28,6 +28,9 @@ internal sealed class RowKeys : AvaloniaObject
     private static readonly AttachedProperty<ReturnPress> _returnProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ReturnPress>("ReturnPress");
 
+    private static readonly AttachedProperty<Control?> _returnOwnerProperty =
+        AvaloniaProperty.RegisterAttached<RowKeys, Control, Control?>("ReturnOwner");
+
     private enum ReturnPress
     {
         None,
@@ -110,6 +113,29 @@ internal sealed class RowKeys : AvaloniaObject
         }
     }
 
+    // The close button disappears on Return, so the opener must wait for release in both directions.
+    internal static void ShareReturn(Control opener, Control close)
+    {
+        close.SetValue(_returnOwnerProperty, opener);
+        close.AddHandler(InputElement.KeyDownEvent, OnClosingKey, RoutingStrategies.Tunnel);
+        close.DetachedFromVisualTree += OnDetached;
+
+        void OnClosingKey(object? sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                WaitForRelease(opener);
+            }
+        }
+
+        void OnDetached(object? sender, EventArgs e)
+        {
+            close.ClearValue(_returnOwnerProperty);
+            close.RemoveHandler(InputElement.KeyDownEvent, OnClosingKey);
+            close.DetachedFromVisualTree -= OnDetached;
+        }
+    }
+
     // A press can move focus to another row or to an editor that would take a repeat as Save.
     internal static void WaitForRelease(Control row, Key held = Key.Enter)
     {
@@ -127,7 +153,13 @@ internal sealed class RowKeys : AvaloniaObject
         void OnFocusMoved(object? sender, FocusChangedEventArgs e)
         {
             // A menu can take the release in a different window.
-            if (e.NewFocusedElement is Visual target && (TopLevel.GetTopLevel(target) != window || target.FindAncestorOfType<FieldRow>(includeSelf: true) is null))
+            if (e.NewFocusedElement is not Visual target)
+            {
+                return;
+            }
+
+            var paired = held == Key.Enter && ReferenceEquals((target as Control)?.GetValue(_returnOwnerProperty), row);
+            if (TopLevel.GetTopLevel(target) != window || (!paired && target.FindAncestorOfType<FieldRow>(includeSelf: true) is null))
             {
                 Stop(sender, e);
             }
