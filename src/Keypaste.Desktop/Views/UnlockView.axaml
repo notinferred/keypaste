@@ -8,7 +8,7 @@
              x:Class="Keypaste.Desktop.Views.UnlockView"
              x:DataType="vm:UnlockViewModel">
 
-  <!-- The lock and the vault screen as one full-window vault screen: the wordmark, a centred 400 px column, and the foot's quiet links
+  <!-- The lock and the vault screen as one full-window vault screen: the combined logo, a centred 400 px column, and the foot's quiet links
        (DESIGN, Lock screen and full-window flows; app additions A01 to A04). -->
   <Panel DragDrop.AllowDrop="True">
     <ctl:VaultScreen ctl:ToastClearance.Foot="{Binding #CaptureNotices.Bounds.Height}">
@@ -72,7 +72,7 @@
 
     <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
     <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <views:ComputerRemovalDialog DataContext="{Binding Removal}" />
+      <views:ComputerRemovalDialog Classes="over-lock" DataContext="{Binding Removal}" />
     </Panel>
   </Panel>
 

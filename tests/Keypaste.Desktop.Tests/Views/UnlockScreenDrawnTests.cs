@@ -307,7 +307,7 @@ public sealed class UnlockScreenDrawnTests
         using var model = new UnlockViewModel(session, home.Path, new FakeVaultFilePicker(), () => { }, keePassXcConfigs: () => [ini]);
         var window = Show(model);
 
-        Assert.Single(window.GetVisualDescendants().OfType<BrandWordmark>(), mark => mark.IsEffectivelyVisible);
+        Assert.Single(window.GetVisualDescendants().OfType<BrandLockup>(), mark => mark.IsEffectivelyVisible);
         Assert.Equal(FirstRunStep.Choose, model.FirstRun!.Step);
         Assert.True(Named<Button>(window, "CreateVault").IsEffectivelyVisible);
         Assert.False(Named<Button>(window, "OpenAnotherVault").IsEffectivelyVisible, "the lock's vault menu showed on the vault screen");

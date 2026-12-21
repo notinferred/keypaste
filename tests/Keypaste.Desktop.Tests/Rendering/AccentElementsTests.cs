@@ -80,7 +80,7 @@ public sealed class AccentElementsTests
     [Fact]
     public Task The_mark_is_not_counted_beside_a_primary() => HeadlessSession.On(() =>
     {
-        Assert.Single(Count(Row(new BrandMark { Width = 32, Height = 32 }, Primary("Unlock"))));
+        Assert.Single(Count(Row(new BrandLockup(), Primary("Unlock"))));
     });
 
     [Fact]

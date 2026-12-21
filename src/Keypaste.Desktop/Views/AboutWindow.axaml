@@ -18,12 +18,9 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- About keypaste, from the app menu on macOS and the menu button elsewhere: the icon alone, never beside
-       the wordmark, what this copy is, and Close as its default. -->
-
   <Border Classes="prompt">
     <StackPanel Spacing="16">
-      <ctl:BrandMark Width="56" HorizontalAlignment="Center" />
+      <ctl:BrandMark />
 
       <StackPanel Spacing="4" HorizontalAlignment="Center">
         <TextBlock Classes="prompt-title size-15" Text="keypaste" HorizontalAlignment="Center" />

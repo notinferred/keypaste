@@ -1,60 +1,90 @@
 #!/usr/bin/env python3
-"""Writes the geometry BrandMark and BrandWordmark draw from the brand's own artwork.
-
-Reads assets/brand/iris.svg, the Iris mark in one inherited colour, and assets/brand/wordmark.svg, the outlined
-wordmark with its lettering and its square dot, and writes src/Keypaste.Desktop/Theme/Icons/BrandOutlines.axaml: each
-mark's paths as written, and its full view box, so the clear space around the mark stays part of its size.
+"""Write the desktop logo outlines from the SVGs in assets/brand/desktop.
 
     python3 scripts/brand-outlines.py
+
+The mark, combined logo and wordmark have different canvases and transforms.
+Keep each file's own placement, including the lettering's inner translation.
 """
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BRAND = ROOT / "assets" / "brand"
+BRAND = ROOT / "assets" / "brand" / "desktop"
 TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "BrandOutlines.axaml"
 SVG = "{http://www.w3.org/2000/svg}"
 
 
-def read(name):
-    """The file's view box and each path's fill and data."""
-    root = ET.parse(BRAND / name).getroot()
-    box = root.get("viewBox").split()
-    return box, [(path.get("fill"), path.get("d")) for path in root.iter(f"{SVG}path")]
+def outline(group, shape):
+    """Apply the SVG's path translation, group scale and group translation in that order."""
+    placement = re.fullmatch(r"translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)", group.get("transform", ""))
+    shift = re.fullmatch(r"translate\(([^ ]+) ([^)]+)\)", shape.get("transform", "translate(0 0)"))
+    if not placement or not shift:
+        raise ValueError("Expected a translated path in a translated, uniformly scaled group")
+    left, top, scale = map(float, placement.groups())
+    dx, dy = map(float, shift.groups())
+    offset = (left + dx * scale, top + dy * scale)
+
+    if shape.tag == SVG + "rect":
+        x, y, w, h = (float(shape.attrib[key]) for key in ("x", "y", "width", "height"))
+        data = f"M{x} {y}H{x+w}V{y+h}H{x}Z"
+    elif shape.tag == SVG + "path":
+        data = shape.attrib["d"]
+    else:
+        raise ValueError(f"Unexpected logo element: {shape.tag}")
+
+    # These masters use only absolute coordinates. H and V take one axis, all other points come in pairs.
+    pieces = []
+    for token in re.findall(r"[MLQHVZ]|-?\d+(?:\.\d+)?|\S", data):
+        if token in "MLQHVZ":
+            command = token
+            axis = int(command == "V")
+            pieces.append(command)
+        else:
+            pieces.append(f"{float(token) * scale + offset[axis]:.6f}".rstrip("0").rstrip("."))
+            if command not in "HV":
+                axis = 1 - axis
+    return " ".join(pieces)
 
 
-def geometry(key, d):
-    # F1 is SVG's default nonzero fill rule; Avalonia's path markup otherwise fills even-odd.
-    return f'  <StreamGeometry x:Key="{key}">F1 {d}</StreamGeometry>\n'
+def logo(kind, key):
+    svg = ET.parse(BRAND / f"keypaste-{kind}-dark.svg").getroot()
+    box = svg.attrib["viewBox"].split()
+    paths = {"#F2F2F0": [], "#4B93FF": []}
+    for group in svg:
+        if group.tag == SVG + "title":
+            continue
+        if group.tag != SVG + "g":
+            raise ValueError(f"Unexpected logo group: {group.tag}")
+        for shape in group:
+            paths[shape.attrib["fill"]].append(outline(group, shape))
 
-
-def view_box(key, box):
-    return f'  <Rect x:Key="{key}">{",".join(box)}</Rect>\n'
+    ink, stop = paths["#F2F2F0"], paths["#4B93FF"]
+    if len(ink) != (2 if kind == "combined" else 1) or len(stop) != (0 if kind == "symbol" else 1):
+        raise ValueError(f"Unexpected ink or square in {kind}")
+    yield f'  <Rect x:Key="Kp{key}ViewBox">{",".join(box)}</Rect>'
+    # F1 preserves SVG's default nonzero fill rule, including the counters inside the letters.
+    yield f'  <StreamGeometry x:Key="Kp{key}InkGeometry">F1 {" ".join(ink)}</StreamGeometry>'
+    if stop:
+        yield f'  <StreamGeometry x:Key="Kp{key}DotGeometry">F1 {stop[0]}</StreamGeometry>'
 
 
 def main():
-    iris_box, iris = read("iris.svg")
-    if len(iris) != 1 or iris[0][0] != "currentColor":
-        raise SystemExit("iris.svg must be one path in currentColor")
-    wordmark_box, wordmark = read("wordmark.svg")
-    if len(wordmark) != 2:
-        raise SystemExit("wordmark.svg must be two paths: the lettering, then the dot")
-
-    TARGET.write_text(
-        '<ResourceDictionary xmlns="https://github.com/avaloniaui"\n'
-        '                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n\n'
-        "  <!-- Written by scripts/brand-outlines.py from assets/brand/iris.svg and wordmark.svg; regenerate rather than edit.\n"
-        "       Units are each file's own, and each view box keeps the mark's clear space. -->\n"
-        + view_box("KpIrisViewBox", iris_box)
-        + geometry("KpIrisGeometry", iris[0][1])
-        + view_box("KpWordmarkViewBox", wordmark_box)
-        + geometry("KpWordmarkInkGeometry", wordmark[0][1])
-        + geometry("KpWordmarkDotGeometry", wordmark[1][1])
-        + "\n</ResourceDictionary>\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    lines = [
+        '<ResourceDictionary xmlns="https://github.com/avaloniaui"',
+        '                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">',
+        "",
+        "  <!-- Generated by scripts/brand-outlines.py from assets/brand/desktop. -->",
+        *logo("symbol", "Iris"),
+        *logo("combined", "Lockup"),
+        *logo("wordmark", "Wordmark"),
+        "",
+        "</ResourceDictionary>",
+    ]
+    with TARGET.open("w", encoding="utf-8", newline="\n") as target:
+        target.write("\n".join(lines) + "\n")
     print(f"wrote {TARGET.relative_to(ROOT)}")
 
 

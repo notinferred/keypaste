@@ -4,10 +4,10 @@ using Avalonia.Controls;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A full-window vault screen (lock, unlock, create, restore): the item pane's tint over the backdrop, the wordmark at its one place
+/// A full-window vault screen (lock, unlock, create, restore): the item pane's tint over the backdrop, the combined logo
 /// above, the screen's column centred under the title bar as its content, and a row of quiet links at its foot.
 /// </summary>
-/// <remarks>A lock inside the main window shows no wordmark, since the sidebar already names the vault.</remarks>
+/// <remarks>A lock inside the main window shows no logo, since the sidebar already names the vault.</remarks>
 internal sealed class VaultScreen : ContentControl
 {
     internal static readonly StyledProperty<object?> FootProperty =
@@ -23,7 +23,7 @@ internal sealed class VaultScreen : ContentControl
         set => SetValue(FootProperty, value);
     }
 
-    /// <summary>Whether the screen heads with the wordmark: every full-window vault screen does.</summary>
+    /// <summary>Whether the screen heads with the combined logo: every full-window vault screen does.</summary>
     internal bool ShowsMark
     {
         get => GetValue(ShowsMarkProperty);

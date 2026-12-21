@@ -1,6 +1,6 @@
 # Literal values each view held when the rule began: <view> <property> <count>. ThemeLiteralsTests holds views to it; lower a line as its view moves values into Theme, and remove it at 0.
 AboutWindow.axaml Spacing 3
-AboutWindow.axaml Width 2
+AboutWindow.axaml Width 1
 Cards/ApprovalWindow.axaml Width 1
 Cards/ClashPickerWindow.axaml Width 1
 ComputerRemovalDialog.axaml Padding 1
