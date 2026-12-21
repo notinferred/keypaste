@@ -58,8 +58,12 @@ public sealed class LockedAppTests
         element.TryGetProperty(name, out var value) ? value.GetString() : null;
 
     // An approver nobody runs, so every call finds nothing holding the vault, a listing included; in its own home, so a change for less has ceilings to lower.
-    private static McpHarness WithNobodyHoldingTheVault() =>
-        new("keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))) { InItsOwnHome = true };
+    private static McpHarness WithNobodyHoldingTheVault(TimeProvider? clock = null) =>
+        new("keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)))
+        {
+            InItsOwnHome = true,
+            Clock = clock ?? TimeProvider.System,
+        };
 
     // A request for a value, a run and a listing, in that order.
     private static async Task<List<CallToolResult>> AskEveryWayAsync(McpClient client, McpHarness harness)
@@ -1356,11 +1360,12 @@ public sealed class LockedAppTests
     [InlineData(2, true, true, true)]
     public async Task ConcurrentWithdrawals_ConfirmEachWriteEvenWhenOneIsSlow(int count, bool stopOriginal, bool slowFirst, bool failSecond)
     {
-        await using var harness = WithNobodyHoldingTheVault();
+        // A status poll after the listener stops would release the wait before cancellation reaches it.
+        var clock = new ManualClock();
+        await using var harness = WithNobodyHoldingTheVault(stopOriginal ? clock : null);
         var channels = harness.Serve();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "owner"));
-        var clock = new ManualClock();
         var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attempts = 0;

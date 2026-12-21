@@ -74,7 +74,7 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>Whether the server is started with this harness's directory as its <c>KEYPASTE_HOME</c>, whose log <see cref="AuditPath"/> is.</summary>
     internal bool InItsOwnHome { get; init; }
 
-    /// <summary>The clock and time zone the bridge reads an agent's end time on.</summary>
+    /// <summary>The clock for connection deadlines and polls of the locked app.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
@@ -272,6 +272,7 @@ internal sealed class McpHarness : IAsyncDisposable
         new(pipeName, vaultPath)
         {
             InputEnded = _inputEnded.Token,
+            Clock = Clock,
             LockedAppName = lockedAppName,
             ClosedApp = closedApp,
             Identity = () => _identity?.Invoke(),
