@@ -695,6 +695,20 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
     </Style>
+    <Style Selector="^.count">
+      <Setter Property="MinWidth" Value="{StaticResource KpCountTagSize}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpCountTagSize}" />
+      <Setter Property="Height" Value="{StaticResource KpCountTagSize}" />
+      <Setter Property="Padding" Value="{StaticResource KpCountTagPadding}" />
+      <Setter Property="CornerRadius" Value="{StaticResource KpCountTagRadius}" />
+      <Setter Property="FontSize" Value="{StaticResource KpCountTagFontSize}" />
+      <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+      <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpCountTagInk}" />
+    </Style>
+    <Style Selector="^.count /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
     <!-- Guessed sits inside the field's type button or menu option, which already supplies the fill. -->
     <Style Selector="^.guessed">
       <Setter Property="Background" Value="Transparent" />

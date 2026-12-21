@@ -54,6 +54,8 @@
       <SolidColorBrush x:Key="KpMarkInk" Color="{StaticResource KpPaper95}" />
       <!-- Text and icons on an accent fill: the primary button's white. -->
       <SolidColorBrush x:Key="KpOnAccent" Color="{StaticResource KpWhite}" />
+      <!-- Small digits need text contrast on the accent. -->
+      <SolidColorBrush x:Key="KpCountTagInk" Color="{StaticResource KpNight29}" />
 
       <!-- Effect. -->
       <!-- line as a field's underline: Avalonia draws no BoxShadow on a Border whose sides differ in thickness, so an underlined field draws its hairline as edit-line's rest. -->
@@ -233,6 +235,10 @@
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
+  <x:Double x:Key="KpCountTagSize">15</x:Double>
+  <Thickness x:Key="KpCountTagPadding">4,0</Thickness>
+  <CornerRadius x:Key="KpCountTagRadius">8</CornerRadius>
+  <x:Double x:Key="KpCountTagFontSize">11</x:Double>
   <Thickness x:Key="KpDiffTagMargin">6,0,0,0</Thickness>
   <!-- The full remove target occupies six of the seven pixels after a tag's words. -->
   <Thickness x:Key="KpRemovableTagPadding">7,0,1,0</Thickness>

@@ -120,6 +120,40 @@ public sealed class SurfaceTests
         });
     });
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("123")]
+    public Task A_count_grows_to_fit_its_digits_and_centres_them_on_the_accent(string digits) => HeadlessSession.On(() =>
+    {
+        var tag = new TagChip { Classes = { "count" }, Content = digits };
+        Show(tag, () =>
+        {
+            var text = Assert.Single(tag.GetVisualDescendants().OfType<TextBlock>());
+            Assert.Equal(digits, text.Text);
+            Assert.True(text.IsEffectivelyVisible && text.Bounds.Width > 0);
+            Assert.Equal(11, text.FontSize);
+            Assert.Equal(FontWeight.SemiBold, text.FontWeight);
+            AssertColour("KpAccent", tag.Background);
+            AssertColour("KpCountTagInk", text.Foreground);
+            Assert.Equal(15, tag.MinWidth);
+            Assert.Equal(15, tag.Bounds.Height);
+            Assert.Equal(new CornerRadius(8), tag.CornerRadius);
+            Assert.Equal(new Thickness(4, 0), tag.Padding);
+            Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(tag.Bounds.Width >= text.Bounds.Width + 8);
+
+            // Extra room makes a leading alignment distinguishable from a centred one.
+            var width = text.Bounds.Width;
+            tag.Width = tag.Bounds.Width + 20;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(tag.Width, tag.Bounds.Width);
+            Assert.Equal(width, text.Bounds.Width);
+            var centre = text.TranslatePoint(new Rect(text.Bounds.Size).Center, tag)!.Value;
+            Assert.InRange(Math.Abs(centre.X - (tag.Bounds.Width / 2)), 0, 0.5);
+            Assert.InRange(Math.Abs(centre.Y - (tag.Bounds.Height / 2)), 0, 0.5);
+        });
+    });
+
     [Fact]
     public Task A_guessed_secret_keeps_the_warning_that_it_starts_hidden() => HeadlessSession.On(() =>
     {
