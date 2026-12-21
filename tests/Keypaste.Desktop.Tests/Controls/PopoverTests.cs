@@ -8,9 +8,11 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views;
 using Xunit;
@@ -95,6 +97,30 @@ public sealed class PopoverTests
             shell.Settle();
             return detail.Fields.Single(field => field.Name == "Department") is { Type: FieldType.Secret, IsProtected: true };
         }, TimeSpan.FromSeconds(10), "the type chosen in the menu was not saved");
+    });
+
+    [Fact]
+    public Task The_empty_projects_tip_opens_from_the_keyboard_and_returns_to_its_link() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-projects-tip-", vault =>
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(ProjectVariables.Home("billing"))));
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        Assert.True(projects.IsEmpty);
+        var link = shell.Window.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && AutomationProperties.GetName(button) == Strings.LearnMoreAboutProjects);
+        Assert.True(link.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        var tip = Assert.IsType<Popover>(link.Flyout);
+        Assert.True(tip.IsOpen);
+        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(tip));
+        AssertFlyout(presenter);
+        Assert.Contains(presenter.GetVisualDescendants().OfType<TextBlock>(), text =>
+            text.IsEffectivelyVisible && text.IsFocused && text.Text == Strings.AProjectIsTheItemsInYourX4fbb7f);
+        WindowInput.Escape(TopLevel.GetTopLevel(presenter)!);
+        shell.Settle();
+        Assert.False(tip.IsOpen);
+        Assert.True(link.IsKeyboardFocusWithin);
     });
 
     [Fact]
