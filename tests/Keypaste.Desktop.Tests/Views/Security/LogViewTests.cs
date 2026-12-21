@@ -1,9 +1,13 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Security;
 using Xunit;
@@ -45,6 +49,37 @@ public sealed class LogViewTests
         Assert.Contains("STRIPE_KEY", model.Rows[0].Sentence, StringComparison.Ordinal);
         Assert.EndsWith(model.Rows[0].Result, model.Rows[0].Sentence, StringComparison.Ordinal);
         Assert.Equal(model.LogPath, ToolTip.GetTip(window.GetVisualDescendants().OfType<Grid>().Single(panel => panel.Name == "LogStatus")));
+    });
+
+    [Fact]
+    public Task The_log_divider_follows_the_whole_expanded_row() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/STRIPE_KEY");
+        var window = new Window { Width = 1100, Height = 800, Content = new LogView { DataContext = new LogViewModel(home.Home) } };
+        window.Show();
+        DrawnFrame.AssertDrawn(window);
+        var rows = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows");
+        var row = Assert.IsType<ListBoxItem>(rows.ContainerFromIndex(0));
+        Assert.Equal(34, row.Bounds.Height);
+
+        rows.SelectedIndex = 0;
+        DrawnFrame.AssertDrawn(window);
+        Assert.True(row.IsSelected);
+        var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        Assert.True(window.TryFindResource("KpSel", window.ActualThemeVariant, out var token));
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)fill.Background!).Color);
+        var summary = row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("log-row"));
+        var detail = row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("log-detail"));
+        Assert.True(detail.IsEffectivelyVisible);
+        var bottom = fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y;
+        Assert.Equal(0, summary.BorderThickness.Bottom);
+        var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
+        Assert.True(rule.TranslatePoint(default, row)!.Value.Y >= bottom);
+        Assert.Equal(1, rule.Bounds.Height);
+        Assert.Equal(summary.TranslatePoint(default, row)!.Value.X, rule.TranslatePoint(default, row)!.Value.X);
+        Assert.Equal(summary.Bounds.Width, rule.Bounds.Width);
+        window.Close();
     });
 
     /// <summary>The unread reason's warning carries its sentence itself, beside the result, so no footnote explains it.</summary>

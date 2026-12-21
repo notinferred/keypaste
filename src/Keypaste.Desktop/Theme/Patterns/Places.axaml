@@ -70,7 +70,7 @@
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
       Border.log-verdict          Check history's verdict, a boxed note over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
-      ListBox.log-rows            the rows, each a Border.log-row 34 high, more when its sentence wraps, under a hairline; edited for a record the chain says was changed,
+      ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider, more when its sentence wraps; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
                                   TextBlock.log-text
@@ -558,11 +558,12 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
-  <Style Selector="Border.log-row">
-    <Setter Property="MinHeight" Value="{StaticResource KpLogRowHeight}" />
+  <Style Selector="ListBox.log-rows > ListBoxItem /template/ Separator#PART_GroupRule">
     <Setter Property="Margin" Value="{StaticResource KpLogEditedPad}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineBottom}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="Border.log-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpLogSummaryHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedPad}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Border.log-row.alone">
