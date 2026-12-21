@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -220,6 +221,80 @@ public sealed class SecretEditorTests
         WindowInput.Deactivate(shell.Window);
 
         Assert.Equal("•••", editor.Drawn);
+    });
+
+    [Fact]
+    public Task The_stored_mask_stays_in_place_for_a_value_wider_than_the_editor() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var (detail, editor) = EditPassword(shell);
+        Assert.True(shell.Named<Control>("DraftUrl").Focus());
+        detail.MaskEdit(EditMasks.Timer);
+
+        var style = TextStyle.Of(editor);
+        var mask = new string('•', 12);
+        var first = shell.Frame();
+        Assert.True(first.Shows(mask, style, first.Of(editor, shell.Window)));
+
+        detail.NewPassword.Replace(new string('a', 360));
+        var second = shell.Frame();
+        Assert.Equal(mask, editor.Drawn);
+        Assert.True(second.Shows(mask, style, second.Of(editor, shell.Window)));
+    });
+
+    [Fact]
+    public Task Masked_notes_take_one_line_even_when_disabled() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var (detail, _) = EditPassword(shell);
+        var notes = shell.Named<SecretEditor>("DraftNotes");
+        detail.NewNotes.Replace("one");
+        shell.Settle();
+        var single = notes.DesiredSize;
+
+        detail.NewNotes.Replace("one\ntwo\nthree\nfour");
+        shell.Settle();
+        Assert.True(notes.DesiredSize.Height > single.Height);
+        detail.MaskEdit(EditMasks.Timer);
+        shell.Settle();
+        Assert.False(notes.ShowsValue);
+        Assert.Equal(single, notes.DesiredSize);
+
+        detail.EditTouched();
+        shell.Settle();
+        Assert.True(notes.DesiredSize.Height > single.Height);
+        notes.IsEnabled = false;
+        shell.Settle();
+        Assert.False(notes.ShowsValue);
+        Assert.Equal(single, notes.DesiredSize);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Clicking_the_end_of_a_scrolled_value_keeps_the_caret_at_the_end(bool multiline) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var (detail, password) = EditPassword(shell);
+        var editor = multiline ? shell.Named<SecretEditor>("DraftNotes") : password;
+        var value = multiline ? string.Join('\n', Enumerable.Repeat("line", 60)) : new string('a', 360);
+        var buffer = multiline ? detail.NewNotes : detail.NewPassword;
+        buffer.Replace(value);
+        shell.Settle();
+        WindowInput.Reveal(shell.Window, editor);
+        Assert.True(editor.Focus());
+        shell.Settle();
+        Assert.Equal(value.Length, editor.Caret);
+
+        var end = editor.TranslatePoint(new Point(editor.Bounds.Width - 3, editor.Bounds.Height - 5), shell.Window)!.Value;
+        shell.Window.MouseDown(end, MouseButton.Left);
+        shell.Window.MouseUp(end, MouseButton.Left);
+        RenderedShell.Drain();
+
+        Assert.True(editor.IsFocused);
+        Assert.Equal(value.Length, editor.Caret);
+        WindowInput.Type(shell.Window, "z");
+        Assert.True(buffer.Holds(value + "z"));
     });
 
     private static (EntryDetailViewModel Detail, SecretEditor Editor) EditPassword(RenderedShell shell, bool open = true)

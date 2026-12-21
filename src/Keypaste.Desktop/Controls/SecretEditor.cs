@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -80,7 +81,7 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<string?> PlaceholderTextProperty =
         AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
 
-    /// <summary>The room after each dot of what is typed, as the design's letter spacing sets a mask's dots apart (DESIGN, mask).</summary>
+    /// <summary>The space between the dots of a mask.</summary>
     internal static readonly StyledProperty<double> MaskSpacingProperty =
         AvaloniaProperty.Register<SecretEditor, double>(nameof(MaskSpacing));
 
@@ -117,8 +118,12 @@ internal sealed class SecretEditor : Control
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
-        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty, ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty);
-        AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty, AcceptsReturnProperty, MaskedProperty);
+        AffectsRender<SecretEditor>(
+            IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty,
+            PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
+            ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty);
+        AffectsMeasure<SecretEditor>(
+            FontFamilyProperty, FontSizeProperty, AcceptsReturnProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
     }
 
     public SecretEditor()
@@ -267,8 +272,9 @@ internal sealed class SecretEditor : Control
 
     private bool InFront => _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
 
-    /// <summary>How many dots the mask draws: one per character where the keyboard is, a stored value's 12 for Edit's other secrets.</summary>
-    private int DotCount => ShowsWhileInFront && !IsKeyboardFocusWithin && !_typing && Length > 0 ? Mask.StoredDots : Length;
+    private bool UsesStoredMask => ShowsWhileInFront && !IsKeyboardFocusWithin && !_typing && Length > 0;
+
+    private int DotCount => UsesStoredMask ? Mask.StoredDots : Length;
 
     /// <summary>Whether the paste gesture or the Edit menu's Paste would paste here.</summary>
     internal bool CanPaste => Sink is not null;
@@ -392,8 +398,6 @@ internal sealed class SecretEditor : Control
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
-
-
         InvalidateVisual();
     }
 
@@ -541,8 +545,8 @@ internal sealed class SecretEditor : Control
         }
 
         using var text = Lines(shown, Bounds.Width);
-        var hit = text.HitTestPoint(at);
-        return Math.Clamp(hit.TextPosition + (hit.IsTrailing ? 1 : 0), 0, shown.Length);
+        var (_, offset) = WrappedCaret(text, shown.Length);
+        return Hit(text, new Point(at.X, at.Y - offset), shown.Length);
     }
 
     private int CaretAt(double x)
@@ -560,10 +564,20 @@ internal sealed class SecretEditor : Control
             return 0;
         }
 
+        using var line = shown is null ? null : SingleLine(shown);
+        var step = DotStep(Layout("•"));
+        var (_, offset) = SingleLineCaret(line, count, step);
+        x -= offset;
+
+        if (line is not null)
+        {
+            return Hit(line, new Point(x, 0), count);
+        }
+
         for (var i = 1; i <= count; i++)
         {
-            var left = Before(shown, i - 1);
-            var right = Before(shown, i);
+            var left = DotWidth(i - 1, step);
+            var right = DotWidth(i, step);
 
             if (x < (left + right) / 2)
             {
@@ -574,14 +588,41 @@ internal sealed class SecretEditor : Control
         return count;
     }
 
-    /// <summary>How far the caret stands after <paramref name="count"/> characters: of the value shown, or of the dots, each a step apart.</summary>
-    private double Before(string? shown, int count) =>
-        shown is not null ? Layout(shown[..count]).WidthIncludingTrailingWhitespace
-        : count == 0 ? 0
-        : (count * DotStep()) - MaskSpacing;
+    private static int Hit(TextLayout text, Point at, int length)
+    {
+        var hit = text.HitTestPoint(at).CharacterHit;
+        return Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, 0, length);
+    }
 
-    // How far each dot starts from the one before: its width and the mask's spacing.
-    private double DotStep() => Layout("•").WidthIncludingTrailingWhitespace + MaskSpacing;
+    // Drawing and clicks share the same origin, including the scroll that keeps the caret in view.
+    private (double X, double Offset) SingleLineCaret(TextLayout? line, int length, double step)
+    {
+        // A stored mask always starts at the cell's edge, regardless of the secret's length or last caret position.
+        if (line is null && UsesStoredMask)
+        {
+            return (0, 0);
+        }
+
+        var at = Math.Min(Caret, length);
+        var x = line is null ? DotWidth(at, step) : line.HitTestTextPosition(at).Left;
+        return (x, Math.Min(0, Bounds.Width - _caretWidth - x));
+    }
+
+    private (Rect Caret, double Offset) WrappedCaret(TextLayout text, int length)
+    {
+        var caret = text.HitTestTextPosition(Math.Min(Caret, length));
+
+        if (caret.Height <= 0)
+        {
+            caret = caret.WithHeight(Layout("•").Height);
+        }
+
+        return (caret, Math.Min(0, Bounds.Height - caret.Bottom));
+    }
+
+    private double DotWidth(int count, double step) => count == 0 ? 0 : (count * step) - MaskSpacing;
+
+    private double DotStep(FormattedText dot) => dot.WidthIncludingTrailingWhitespace + MaskSpacing;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -620,6 +661,7 @@ internal sealed class SecretEditor : Control
             RenderLines(context, bounds, shown);
             return;
         }
+
         var text = shown is not null ? Layout(shown) : null;
 
         if (text is not null)
@@ -627,12 +669,11 @@ internal sealed class SecretEditor : Control
             RevealedValue.Colour(text, shown!, DigitBrush, SymbolBrush);
         }
 
-        var caretX = Before(shown, Math.Min(Caret, shown?.Length ?? length));
-
-        // A value longer than the cell scrolls so the caret stays in it.
-        var offset = Math.Min(0, bounds.Width - _caretWidth - caretX);
-        // An empty field lays out no line, so its caret takes a dot's line height, as the field measures itself by.
+        // An empty field takes a dot's line height.
         var dot = Layout("•");
+        var step = DotStep(dot);
+        using var layout = shown is null ? null : SingleLine(shown);
+        var (caretX, offset) = SingleLineCaret(layout, shown?.Length ?? length, step);
         var lineHeight = text is { } line && shown!.Length > 0 ? line.Height : dot.Height;
         var top = (bounds.Height - lineHeight) / 2;
 
@@ -645,8 +686,6 @@ internal sealed class SecretEditor : Control
             else
             {
                 // The dots of what is typed, each a step apart, as a stored value's mask spaces them.
-                var step = dot.WidthIncludingTrailingWhitespace + MaskSpacing;
-
                 for (var i = 0; i < DotCount; i++)
                 {
                     context.DrawText(dot, new Point(offset + (i * step), top));
@@ -665,9 +704,7 @@ internal sealed class SecretEditor : Control
     private void RenderLines(DrawingContext context, Rect bounds, string shown)
     {
         using var text = Lines(shown, bounds.Width);
-        var caret = text.HitTestTextPosition(Math.Min(Caret, shown.Length));
-        var caretHeight = caret.Height > 0 ? caret.Height : Layout("•").Height;
-        var offset = Math.Min(0, bounds.Height - (caret.Top + caretHeight));
+        var (caret, offset) = WrappedCaret(text, shown.Length);
 
         using (context.PushClip(bounds))
         {
@@ -675,13 +712,15 @@ internal sealed class SecretEditor : Control
 
             if (HasCaret)
             {
-                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(caret.Left, offset + caret.Top, _caretWidth, caretHeight));
+                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(caret.Left, offset + caret.Top, _caretWidth, caret.Height));
             }
         }
     }
 
+    private TextLayout SingleLine(string shown) => new(shown, new Typeface(FontFamily), FontSize, Foreground);
+
     // The value's lines wrapped to the editor's width, in its face, leaving room for the caret at a line's end.
-    private Avalonia.Media.TextFormatting.TextLayout Lines(string shown, double width) =>
+    private TextLayout Lines(string shown, double width) =>
         new(shown, new Typeface(FontFamily), FontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, width - _caretWidth));
 
     private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>

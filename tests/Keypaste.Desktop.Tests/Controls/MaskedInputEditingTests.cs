@@ -74,6 +74,23 @@ public sealed class MaskedInputEditingTests
     });
 
     [Fact]
+    public Task A_click_accounts_for_the_scroll_of_long_masks() => HeadlessSession.On(() =>
+    {
+        using var buffer = new SecretBuffer();
+        var (window, field) = Show(buffer);
+        var editor = field.Editor!;
+        WindowInput.Click(window, field);
+        WindowInput.Type(window, new string('a', 100));
+        DrawnFrame.Capture(window);
+
+        var end = editor.TranslatePoint(new Point(editor.Bounds.Width - 2, editor.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(end, MouseButton.Left);
+        window.MouseUp(end, MouseButton.Left);
+        WindowInput.Drain();
+        Assert.Equal(buffer.Length, editor.Caret);
+    });
+
+    [Fact]
     public Task Nothing_selects_copies_cuts_or_undoes() => HeadlessSession.On(() =>
     {
         using var buffer = new SecretBuffer();
