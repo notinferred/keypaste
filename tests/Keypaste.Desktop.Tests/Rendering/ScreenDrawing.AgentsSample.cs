@@ -78,6 +78,23 @@ internal static partial class ScreenDrawing
     // An AI tool keypaste knows, by the name the list draws.
     private static McpClient? Tool(string name) => McpClientCatalog.All.FirstOrDefault(client => client.DisplayName == name);
 
+    private sealed record DrawnAgentRequest(McpClient Tool, string Item, string Field);
+
+    // A sidebar count alone gives no item or field to ask for.
+    private static DrawnAgentRequest? PendingRequest(DrawnSample sample)
+    {
+        const string wants = " wants";
+        return sample.Text.SkipWhile(run => !run.EndsWith(wants, StringComparison.Ordinal)).Take(4).ToArray() is [var who, var field, "from", var item]
+            && Tool(who[..^wants.Length]) is { } tool ? new(tool, item, field) : null;
+    }
+
+    // The open tool's access row names the field it used, while a strip alone names no field.
+    private static DrawnAgentRequest? GrantedRequest(DrawnSample sample) =>
+        sample.Item is { } agent && Tool(agent.Title) is { } tool
+        && sample.Text.SkipWhile(run => run != Keypaste.Desktop.Resources.Strings.AccessRightNow).Take(6).ToArray() is [_, "until lock", "End", var item, "used", var field]
+            ? new(tool, item, field)
+            : null;
+
     private static void DrawAgentsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
@@ -89,29 +106,19 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(Directory.CreateDirectory(Path.Combine(tools.Home, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample);
+            var pending = PendingRequest(sample);
+            var granted = GrantedRequest(sample);
+            FillFromSample(path, sample, pending, granted);
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            var person = new AllowsOneUntilLock();
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => person);
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new AllowsOneUntilLock(granted));
 #pragma warning restore CA2000
             var session = authority.Session;
 
             using (var master = TempVault.Secret(_master))
             {
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
-            }
-
-            string first;
-
-            using (var read = session.Read())
-            {
-                var entries = read.Vault!.ReadEntries();
-                // A waiting request asks for a login's password, which no rule saved for a project the drawing names answers unasked.
-                first = entries.First(entry => !string.IsNullOrEmpty(entry.Password)).Title;
-                // An item with a password other than the one waiting requests ask for, which the person allows until the vault locks.
-                person.Allowed = entries.First(entry => entry.Title != first && !string.IsNullOrEmpty(entry.Password)).Title;
             }
 
             var rows = sample.List?.Rows?.Where(row => row.Name != Keypaste.Desktop.Resources.Strings.EveryAgent).ToList() ?? [];
@@ -153,10 +160,9 @@ internal static partial class ScreenDrawing
                 Attach(serving, path, Tool(row.Name)!, folder, held.Token);
             }
 
-            // "Claude Code has access until lock": the person allowed it an item until the vault locks, and it used it.
-            if (sample.Strip?.Split(" has access until lock") is [var holder, ""] && Tool(holder) is { } holding)
+            if (granted is not null)
             {
-                AllowUntilLock(serving, path, holding, person.Allowed);
+                AllowUntilLock(serving, path, granted);
             }
 
             // The vault a registration naming none reaches: the one keypaste chose, the vault in view.
@@ -166,8 +172,7 @@ internal static partial class ScreenDrawing
             {
                 Tools = () => tools.Connector(),
             };
-            // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
-            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents)?.Count) ?? 0, [], first, rows.Where(row => row.Sub == _inSession).Select(row => Tool(row.Name)!.Id).FirstOrDefault());
+            using var waiting = pending is null ? null : RequestsWaiting(authority, path, 1, [], pending.Item, pending.Tool.Id, pending.Field);
 
             clock.Advance(TimeSpan.FromSeconds(1));
             var window = new MainWindow { Width = width, Height = _height };
@@ -192,6 +197,7 @@ internal static partial class ScreenDrawing
             Save(window, output, id);
             check?.Invoke(window, id);
             window.Close();
+            waiting?.Cancel();
             held.Cancel();
         }
         finally
@@ -222,9 +228,10 @@ internal static partial class ScreenDrawing
         }
     }
 
-    // A tool's request for an item, which the person allows until the vault locks.
-    private static void AllowUntilLock(AuthorityStatus.Serving serving, string vault, McpClient tool, string entry)
+    // An actual release populates both the access row and the activity log.
+    private static void AllowUntilLock(AuthorityStatus.Serving serving, string vault, DrawnAgentRequest request)
     {
+        var (tool, entry, field) = request;
         var reply = Task.Run(async () =>
         {
             await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
@@ -234,7 +241,7 @@ internal static partial class ScreenDrawing
                 new CredentialRequest
                 {
                     Entry = entry,
-                    Field = "password",
+                    Field = field,
                     Reason = "run the newsletter migration",
                     Exposure = ["**"],
                     ClientName = tool.Id,
@@ -254,15 +261,12 @@ internal static partial class ScreenDrawing
         Assert.True(reply.Result?.Value is not null, $"{tool.DisplayName} was not allowed {entry}: {reply.Result?.Reason}");
     }
 
-    /// <summary>The person, who allows one item until the vault locks and answers nothing else while a state is drawn.</summary>
-    private sealed class AllowsOneUntilLock : IApprovalChannel
+    /// <summary>Allows only the field the drawing shows granted and holds any other request open.</summary>
+    private sealed class AllowsOneUntilLock(DrawnAgentRequest? granted) : IApprovalChannel
     {
-        /// <summary>The item allowed.</summary>
-        internal string Allowed { get; set; } = string.Empty;
-
         public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
         {
-            if (prompt.Entry == Allowed && prompt.OffersAlways)
+            if (granted is not null && prompt.Label == granted.Tool.Id && prompt.Entry == granted.Item && prompt.Field == granted.Field && prompt.OffersAlways)
             {
                 return ApprovalAnswer.AlwaysAllowed;
             }
