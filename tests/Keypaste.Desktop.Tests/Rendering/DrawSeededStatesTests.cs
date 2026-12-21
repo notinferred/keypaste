@@ -29,9 +29,15 @@ public sealed class DrawSeededStatesTests
         {
             var copies = window.GetVisualDescendants().OfType<CopyableValue>().Where(cell => cell.IsEffectivelyVisible).ToList();
             var field = Assert.Single(copies, cell => cell.Subject == "Steps");
-            Assert.True(field.Masked);
-            Assert.Equal(new string('•', 12), Assert.IsType<RevealedValue>(field.Content).Rendered);
-            Assert.Same(Assert.IsType<EntryFieldRow>(field.DataContext).OpenNoteCommand, field.CommandClick);
+            var note = Assert.IsType<EntryFieldRow>(field.DataContext);
+            Assert.True(note.IsMasked);
+            var mask = Assert.IsType<RevealedValue>(field.Content);
+            Assert.Equal(new string('•', 12), mask.Rendered);
+            Assert.Null(mask.Source);
+            Assert.False(field.RevealToggle.IsVisible);
+            Assert.Null(field.RevealToggle.Target);
+            Assert.Same(note.OpenNoteCommand, field.CommandClick);
+            Assert.Same(note.CopyValueCommand, field.Command);
             var plain = Assert.Single(copies, cell => cell.Subject == "Region");
             Assert.False(plain.Masked);
             Assert.Equal("Example", Assert.IsType<SelectableValueText>(plain.Content).Text);
