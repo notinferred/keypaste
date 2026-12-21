@@ -29,6 +29,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     private readonly ITimer _timer;
     private readonly Func<string?> _read;
     private readonly string _label;
+    private readonly CopySource? _fieldSource;
     private long _step;
 
     /// <param name="owner">The pane.</param>
@@ -38,7 +39,16 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     /// <param name="period">How long a code lasts.</param>
     /// <param name="read">Computes the current code from the open vault, or null once what went wrong was reported; the item's own TOTP when null.</param>
     /// <param name="label">What a copy lands under: the field's name, or the item's TOTP.</param>
-    internal EntryTotpRow(EntryDetailViewModel owner, TimeProvider clock, Action<Action> post, int digits, TimeSpan period, Func<string?>? read = null, string? label = null)
+    /// <param name="fieldSource">The named field's copy marker, or null for the item's own code.</param>
+    internal EntryTotpRow(
+        EntryDetailViewModel owner,
+        TimeProvider clock,
+        Action<Action> post,
+        int digits,
+        TimeSpan period,
+        Func<string?>? read = null,
+        string? label = null,
+        CopySource? fieldSource = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(clock);
@@ -51,6 +61,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         AgentsGet = IsItemsOwn ? owner.AgentsGetLine(Core.FieldType.OneTimeCode, null) : null;
         _read = read ?? owner.ReadTotpCode;
         _label = label ?? Resources.Strings.TOTP;
+        _fieldSource = fieldSource;
         MaskedLength = digits;
 
         Tick();
@@ -144,7 +155,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     };
 
     /// <inheritdoc/>
-    public CopySource CopySource => _owner.CopySource;
+    public CopySource CopySource => _fieldSource ?? _owner.CodeField.CopySource;
 
     /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);

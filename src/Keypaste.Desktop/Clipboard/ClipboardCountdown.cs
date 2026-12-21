@@ -88,7 +88,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>Whether the toast names what was copied: for a secret while it counts down, for anything else for <see cref="PlainShownFor"/>.</summary>
     internal bool ShowsLabel => IsCounting || _plainShown is not null;
 
-    /// <summary>The label, request number and optional item marker let a field recognise its own successful copy.</summary>
+    /// <summary>The label, request number and optional field marker let a field recognise its own successful copy.</summary>
     internal event Action<string, long, CopySource?>? Landed;
 
     /// <summary>Includes requests still queued or waiting for the clipboard when a field is reused for another item.</summary>

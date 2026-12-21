@@ -82,16 +82,17 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly AttachedProperty<ClipboardCountdown?> ClipboardProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, ClipboardCountdown?>("Clipboard", null, inherits: true);
 
-    private readonly Button _copy;
+    private readonly FieldActionButton _copy;
     private readonly RevealButton _reveal;
-    private readonly Button _open;
+    private readonly FieldActionButton _open;
     private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Classes = { "small" } };
     private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Classes = { "small" }, IsVisible = false };
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
     private long _ignoreThrough;
     private long _feedbackVersion;
-    private IPointer? _buttonPress;
+    private IPointer? _pressedPointer;
+    private SelectableTextBlock? _pressedText;
 
     private readonly KpIcon _openGlyph = new() { Icon = "external-link", Classes = { "small" } };
     private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
@@ -103,13 +104,13 @@ internal sealed class CopyableValue : FieldCell
     public CopyableValue()
     {
         _reveal = new RevealButton { Name = "RevealToggle", IsVisible = false };
-        _open = new Button
+        _open = new FieldActionButton
         {
             Name = "OpenButton",
             IsVisible = false,
             Content = new StackPanel { Classes = { "action-words" }, Children = { _openGlyph, _openWord } },
         };
-        _copy = new Button
+        _copy = new FieldActionButton
         {
             Name = "CopyButton",
             Content = new StackPanel
@@ -234,7 +235,8 @@ internal sealed class CopyableValue : FieldCell
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == DataContextProperty || change.Property == CommandProperty || change.Property == SubjectProperty)
+        if (change.Property == DataContextProperty || change.Property == CommandProperty
+            || change.Property == CommandClickProperty || change.Property == SubjectProperty)
         {
             ResetField();
         }
@@ -309,13 +311,23 @@ internal sealed class CopyableValue : FieldCell
 
     private void ResetField()
     {
-        // A captured button would run its new command on release, even if the press belonged to another item.
-        if (_buttonPress?.Captured is Visual target && this.IsVisualAncestorOf(target))
+        // A release or an unfinished selection belongs to the item where it started.
+        if (_pressedPointer?.Captured is Visual target && this.IsVisualAncestorOf(target))
         {
-            _buttonPress.Capture(null);
+            _pressedPointer.Capture(null);
         }
 
-        _buttonPress = null;
+        _pressedPointer = null;
+        _pressedText = null;
+        _copy.CancelPress();
+        _reveal.CancelPress();
+        _open.CancelPress();
+        if (Content is SelectableTextBlock text)
+        {
+            text.SelectionStart = 0;
+            text.SelectionEnd = 0;
+        }
+
         _ignoreThrough = _clipboard?.CopyRequests ?? 0;
         _feedbackVersion++;
         ClearCheck();
@@ -334,22 +346,29 @@ internal sealed class CopyableValue : FieldCell
     // A menu, shortcut or selection can also send a copy under this field's label.
     private void OnLanded(string label, long request, CopySource? source)
     {
-        if (request > _ignoreThrough && Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        if (request <= _ignoreThrough)
         {
-            var version = ++_feedbackVersion;
-            Dispatcher.UIThread.Post(() => ShowCheck(version, source));
+            return;
+        }
+
+        // A later success supersedes even a check still waiting for the UI thread.
+        var version = ++_feedbackVersion;
+        var matches = Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal)
+            && ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource);
+        if (matches || ShowsCheck)
+        {
+            Dispatcher.UIThread.Post(() => UpdateCheck(version, matches));
         }
     }
 
-    private void ShowCheck(long version, CopySource? source)
+    private void UpdateCheck(long version, bool matches)
     {
         if (_feedbackVersion != version)
         {
             return;
         }
 
-        // Search can copy the same label from another item while this check is still on screen.
-        if (!ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource))
+        if (!matches)
         {
             ClearCheck();
             return;
@@ -432,22 +451,26 @@ internal sealed class CopyableValue : FieldCell
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is { } button && this.IsVisualAncestorOf(button))
+        if (e.Source is Visual source && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
         {
-            _buttonPress = e.Pointer;
+            _pressedPointer = e.Pointer;
+            _pressedText = source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true);
         }
     }
 
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.
     private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
     {
-        _buttonPress = null;
-        if (CommandClick is { } open
+        var pressed = _pressedText;
+        var samePointer = ReferenceEquals(_pressedPointer, e.Pointer);
+        _pressedPointer = null;
+        _pressedText = null;
+        if (samePointer && pressed is not null && CommandClick is { } open
             && e.InitialPressMouseButton == MouseButton.Left
             && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)
             && e.Source is Visual source
-            && (source as SelectableTextBlock ?? source.FindAncestorOfType<SelectableTextBlock>()) is { } text
-            && this.IsVisualAncestorOf(text)
+            && ReferenceEquals(pressed, source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true))
+            && this.IsVisualAncestorOf(pressed)
             && open.CanExecute(null))
         {
             open.Execute(null);

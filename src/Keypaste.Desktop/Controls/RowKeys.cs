@@ -111,7 +111,7 @@ internal sealed class RowKeys : AvaloniaObject
     }
 
     // A press can move focus to another row or to an editor that would take a repeat as Save.
-    private static void WaitForRelease(Control row)
+    internal static void WaitForRelease(Control row, Key held = Key.Enter)
     {
         if (TopLevel.GetTopLevel(row) is not Window window)
         {
@@ -133,14 +133,22 @@ internal sealed class RowKeys : AvaloniaObject
             }
         }
 
+        void OnRepeat(object? sender, KeyEventArgs e)
+        {
+            if (e.Key == held)
+            {
+                e.Handled = true;
+            }
+        }
+
         void OnRelease(object? sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter)
+            if (e.Key != held)
             {
                 return;
             }
 
-            var copied = row.GetValue(_returnProperty) == ReturnPress.Held;
+            var copied = held == Key.Enter && row.GetValue(_returnProperty) == ReturnPress.Held;
             Stop(sender, e);
             if (copied && ReferenceEquals(e.Source, row) && e.KeyModifiers == KeyModifiers.None)
             {
@@ -157,15 +165,10 @@ internal sealed class RowKeys : AvaloniaObject
             window.RemoveHandler(InputElement.LostFocusEvent, OnFocusMoved);
             window.Deactivated -= Stop;
             row.DetachedFromVisualTree -= Stop;
-            row.ClearValue(_returnProperty);
-        }
-    }
-
-    private static void OnRepeat(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
+            if (held == Key.Enter)
+            {
+                row.ClearValue(_returnProperty);
+            }
         }
     }
 
@@ -227,6 +230,7 @@ internal sealed class RowKeys : AvaloniaObject
             case Key.R when e.KeyModifiers == command:
                 if (row.GetVisualDescendants().OfType<RevealButton>().FirstOrDefault(eye => eye.IsEffectivelyVisible && eye.IsEffectivelyEnabled) is { } eye)
                 {
+                    WaitForRelease(row, Key.R);
                     eye.Toggle();
                     e.Handled = true;
                 }
