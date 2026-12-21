@@ -159,10 +159,6 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     /// <summary>This vault's names, asked so that a listing or search finding it locked in the app waits on its unlock screen (S-0008b).</summary>
     internal IEntryNameSource Waiting() => new ApproverEntryNameSource(approver, options, vault, waits: true);
 
-    /// <summary>Puts a row on the locked app's unlock screen saying the agent asked, waiting for nothing.</summary>
-    internal Task TellLockedAppAsync(CancellationToken cancellationToken) =>
-        LockedApp.TellAsync(vault, approver.Client, "item names", cancellationToken);
-
     /// <inheritdoc/>
     public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
     {

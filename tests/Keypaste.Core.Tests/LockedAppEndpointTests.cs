@@ -305,6 +305,106 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
     }
 
+    [Theory]
+    [InlineData("terminal", "item names", true)]
+    [InlineData("agent", "a value", true)]
+    [InlineData("agent", "item names", false)]
+    public void OnlyAnAgentLookupWithAReceipt_CanLeaveAnInformationalNotice(string from, string asked, bool receipts)
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        var reply = LockedAppEndpoint.Answer(new JsonObject
+        {
+            ["kind"] = "notice",
+            ["from"] = from,
+            ["requester"] = "editor",
+            ["asked"] = asked,
+            ["receipts"] = receipts,
+            ["reference"] = AgentWaitReceipts.NewReference(),
+        }, _vault, _waiting, app);
+
+        Assert.NotNull(reply["refusal"]);
+        Assert.Empty(_waiting.Waiting);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetryingAReceipt_OnlyRevealsTheNamedVaultsState(bool unlocked)
+    {
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, _waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        if (unlocked)
+        {
+            _waiting.Unlocked(_vault.Path);
+        }
+
+        var wrong = await LockedAppEndpoint.StateAsync(otherName, token, receipts, Token);
+        Assert.True(wrong.State is null or UnlockWaitState.Gone, $"another vault reported {wrong.State}");
+        Assert.Null(wrong.Recorded);
+        var right = await LockedAppEndpoint.StateAsync(_name, token, receipts, Token);
+        Assert.Equal(unlocked ? UnlockWaitState.Unlocked : UnlockWaitState.Waiting, right.State);
+        if (!unlocked)
+        {
+            Assert.False((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APausedBridge_RecoversOnlyItsOwnVaultsWriteResult_BeyondTheReceiptPipeLifetime(bool written)
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => written ? log.Log : null);
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        var active = await LockedAppEndpoint.WaitAsync(otherName, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.Equal(receipts, active.Receipts);
+        waiting.Refuse(token);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld + TimeSpan.FromSeconds(1));
+
+        Assert.Null((await LockedAppEndpoint.CancelAgentAsync(otherName, token, receipts)).Recorded);
+        Assert.Null((await LockedAppEndpoint.CancelAgentAsync(_name, "never held", receipts)).Recorded);
+        Assert.Equal(written, (await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        Assert.Equal(written ? 1 : 0, log.Lines().Count);
+        Assert.Equal(active.Token, Assert.Single(waiting.Waiting).Token);
+        waiting.Unlocked(other.Path);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+    }
+
+    [Fact]
+    public async Task RapidRefusals_CannotGrowTheHistoryOrEvictAPromisedReceipt()
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        _waiting.Refuse(token);
+
+        string? first = null;
+        for (var index = 0; index <= AgentWaitReceipts.MostPending; index++)
+        {
+            var row = _waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _);
+            Assert.NotNull(row);
+            first ??= row.Token;
+            _waiting.Refuse(row.Token);
+        }
+
+        Assert.NotNull(first);
+        Assert.Null(_waiting.AgentRecord(first, _vault.Key));
+        Assert.False((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+    }
+
     [Fact]
     public void AFullReceiptPipe_RefusesBeforeAdmission_AndTakesNewWaitsOnceOldResultsExpire()
     {
@@ -322,12 +422,14 @@ public sealed class LockedAppEndpointTests : IDisposable
         int admitted = 0;
         _waiting.Changed += (_, _) => admitted += _waiting.Waiting.Count;
         var limit = AgentWaitReceipts.MostPending;
+        string? oldest = null;
         for (var i = 0; i < limit; i++)
         {
             var reply = Ask();
             var token = EndpointLines.Text(reply, "token");
             Assert.NotNull(token);
             Assert.NotNull(EndpointLines.Text(reply, "receipts"));
+            oldest ??= token;
             _waiting.Refuse(token);
         }
 
@@ -339,8 +441,15 @@ public sealed class LockedAppEndpointTests : IDisposable
         _clock.Advance(WaitingToUnlock.UnlockedHeld);
         var after = Ask();
         Assert.NotNull(after["receipts"]);
-        Assert.Equal(EndpointLines.Text(after, "token"), Assert.Single(_waiting.Waiting).Token);
-        _clock.Advance(WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld);
+        var newest = Assert.Single(_waiting.Waiting).Token;
+        Assert.Equal(EndpointLines.Text(after, "token"), newest);
+        Assert.NotNull(oldest);
+        Assert.False(_waiting.AgentRecord(oldest, _vault.Key));
+        _waiting.Refuse(newest);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        Assert.Empty(_waiting.Waiting);
+        Assert.Null(_waiting.AgentRecord(oldest, _vault.Key));
+        Assert.False(_waiting.AgentRecord(newest, _vault.Key));
     }
 
     [Theory]

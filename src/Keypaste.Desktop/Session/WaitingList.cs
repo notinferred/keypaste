@@ -354,7 +354,18 @@ internal sealed class WaitingList : IDisposable
         }
 
         ShowRows();
+        // The wait can end while its display is still queued on the UI thread.
+        if (!_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         Joined?.Invoke(this, request);
+        if (_disposed || !_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         var now = _clock.GetUtcNow();
 
         if (_cameForward is null || (!IsShowing() && now - _cameForward >= ComesBackAtMost))

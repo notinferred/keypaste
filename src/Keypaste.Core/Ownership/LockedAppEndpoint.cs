@@ -14,7 +14,8 @@ namespace Keypaste.Core.Ownership;
 /// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. Each connection carries one line of JSON and gets one back:
 /// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
 /// a token while <see cref="WaitingToUnlock"/> holds it. A failed write withdraws and records the wait. <c>wait-state</c> asks
-/// where a token stands. <c>cancel-wait</c> ends an agent's wait and says whether the app recorded it. A line
+/// where a token stands. <c>notice</c> shows a lookup another vault answered. <c>cancel-wait</c> ends an agent's
+/// wait or withdraws a notice and says whether the app recorded it. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -105,14 +106,50 @@ public sealed class LockedAppEndpoint : IDisposable
         return (token, refusal);
     }
 
-    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null)
+    /// <summary>One locked vault's notice of a lookup that another vault answered.</summary>
+    public sealed class LookupNotice
+    {
+        private readonly string _name;
+        private readonly string _id;
+        private readonly string? _receipts;
+        private readonly bool _byReference;
+
+        internal LookupNotice(string name, string id, string? receipts, bool byReference) =>
+            (_name, _id, _receipts, _byReference) = (name, id, receipts, byReference);
+
+        /// <summary>Withdraws this notice and asks whether the app recorded the cancellation.</summary>
+        /// <returns>The app's write result, or null if unknown, and whether the app confirmed a write in progress.</returns>
+        public Task<(bool? Recorded, bool Pending)> CancelAsync() => CancelAgentAsync(_name, _id, _receipts, _byReference);
+    }
+
+    /// <summary>Shows that the agent asked for names, without waiting for the vault's unlock.</summary>
+    /// <param name="name">The locked vault's endpoint.</param>
+    /// <param name="requester">The agent's name.</param>
+    /// <param name="cancellationToken">Ends delivery if the lookup is cancelled.</param>
+    /// <returns>The notice to withdraw if the lookup is cancelled, or null if the app held nothing.</returns>
+    public static async Task<LookupNotice?> NotifyLookupAsync(string name, string requester, CancellationToken cancellationToken)
+    {
+        var reference = AgentWaitReceipts.NewReference();
+        var sent = false;
+        var (token, refusal, receipts) = await WaitAsync(name, UnlockWaitKind.Agent, requester, "item names", reference, cancellationToken, () => sent = true, notice: true).ConfigureAwait(false);
+        if (token is null)
+        {
+            return sent && refusal.Length == 0 ? new LookupNotice(name, reference, null, byReference: true) : null;
+        }
+
+        // This listener handles one connection at a time. The next reply follows delivery of the notice.
+        var state = await StateAsync(name, token, cancellationToken).ConfigureAwait(false);
+        return state is UnlockWaitState.Gone or UnlockWaitState.Unlocked ? null : new LookupNotice(name, token, receipts, byReference: false);
+    }
+
+    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null, bool notice = false)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
 
         var request = new JsonObject
         {
-            ["kind"] = "wait",
+            ["kind"] = notice ? "notice" : "wait",
             ["from"] = kind == UnlockWaitKind.Terminal ? "terminal" : "agent",
             ["requester"] = Capped(requester, WaitingToUnlock.LongestRequester),
             ["asked"] = Capped(asked, WaitingToUnlock.LongestAsked),
@@ -146,7 +183,7 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <summary>Withdraws a held agent request under its own bound and asks for the outcome of the append.</summary>
     internal static async Task<(bool? Recorded, bool Pending)> CancelAgentAsync(string name, string id, string? receipts, bool byReference = false)
     {
-        var request = new JsonObject { ["kind"] = "cancel-wait", [byReference ? "reference" : "token"] = id };
+        var request = new JsonObject { ["kind"] = "cancel-wait", [byReference ? "reference" : "token"] = id, ["progress"] = true };
         using var bound = new CancellationTokenSource(_lineBound + _lineBound);
         var unanswered = 0;
         var pending = false;
@@ -160,18 +197,23 @@ public sealed class LockedAppEndpoint : IDisposable
                 return (recorded, false);
             }
 
-            if (reply is null && ++unanswered < 2)
+            if (!pending)
             {
+                if (reply is null && ++unanswered < 2)
+                {
+                    continue;
+                }
+
+                if (reply is null || EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
+                {
+                    return default;
+                }
+
+                // Only this withdrawal reply confirms a write in progress. Later silence cannot take it back.
+                pending = true;
                 continue;
             }
 
-            if (reply is null || EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
-            {
-                return default;
-            }
-
-            // Another end has reserved the row and is still writing its line.
-            pending = true;
             try
             {
                 await Task.Delay(UnlockHold.Poll, bound.Token).ConfigureAwait(false);
@@ -216,8 +258,10 @@ public sealed class LockedAppEndpoint : IDisposable
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         either.CancelAfter(_stateConnectBound + bound);
         request["endpoint"] = name;
-        return await EndpointLines.ExchangeAsync(receipts, _stateConnectBound, bound, request, either.Token, acknowledge: true).ConfigureAwait(false)
-            ?? await EndpointLines.ExchangeAsync(name, _stateConnectBound, bound, request, either.Token).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(receipts, _stateConnectBound, bound, request, either.Token, acknowledge: true).ConfigureAwait(false);
+        return reply is null || reply.ContainsKey("refusal")
+            ? await EndpointLines.ExchangeAsync(name, _stateConnectBound, bound, request, either.Token).ConfigureAwait(false)
+            : reply;
     }
 
     /// <summary>Stops accepting waits. A bridge can still collect the outcome for a token it holds.</summary>
@@ -231,8 +275,22 @@ public sealed class LockedAppEndpoint : IDisposable
     internal static Task AnswerAsync(NamedPipeServerStream pipe, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, TimeProvider clock, CancellationToken stop, LockedAppEndpoint? source = null)
     {
         string? recovered = null;
-        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token),
-            _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting), reply =>
+        Action? complete = null;
+        void Finish(JsonObject reply, bool sent)
+        {
+            complete?.Invoke();
+            if (sent)
+            {
+                Delivered(reply, waiting, added);
+            }
+            else
+            {
+                Undelivered(reply, waiting);
+            }
+        }
+
+        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token, finish => complete = finish),
+            _lineBound, clock, stop, reply => Finish(reply, true), reply => Finish(reply, false), reply =>
             {
                 if (recovered is not null && reply["recorded"] is not null)
                 {
@@ -242,7 +300,7 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>The reply to one requester's line.</summary>
-    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null)
+    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null, Action<Action>? afterReply = null)
     {
         string? Text(string name) => EndpointLines.Text(line, name);
 
@@ -255,9 +313,15 @@ public sealed class LockedAppEndpoint : IDisposable
 
         switch (Text("kind"))
         {
-            case "wait" when From(Text("from")) is { } kind && Text("requester") is { } requester && Text("asked") is { } asked:
+            case "wait" or "notice" when From(Text("from")) is { } kind && Text("requester") is { } requester && Text("asked") is { } asked:
+                var notice = Text("kind") == "notice";
                 var reference = Text("reference");
                 var listener = kind == UnlockWaitKind.Agent && line["receipts"] is JsonValue value && value.TryGetValue<bool>(out var requested) && requested ? source : null;
+                if (notice && (listener is null || asked != "item names"))
+                {
+                    return new JsonObject { ["refusal"] = "keypaste did not understand the notice" };
+                }
+
                 if (listener is not null && (reference is null || !AgentWaitReceipts.IsReference(reference) || waiting.AgentReceipts.TokenFor(listener, reference) is not null))
                 {
                     return new JsonObject { ["refusal"] = "keypaste needs a new reference for this request" };
@@ -267,7 +331,7 @@ public sealed class LockedAppEndpoint : IDisposable
                 bool Reserve(UnlockWait request) => listener is null
                     || reference is not null && (receipts = waiting.AgentReceipts.Follow(request, listener, reference)) is not null;
 
-                if (waiting.TryAdd(kind, requester, vault, asked, null, out var refusal, Reserve) is not { } held)
+                if (waiting.TryAdd(kind, requester, vault, asked, null, out var refusal, Reserve, notice) is not { } held)
                 {
                     return new JsonObject { ["refusal"] = refusal };
                 }
@@ -280,10 +344,10 @@ public sealed class LockedAppEndpoint : IDisposable
 
                 return reply;
             case "cancel-wait" when Text("token") is { Length: > 0 } cancelled:
-                return Status(waiting, cancelled, vault.Key, withdraw: true);
+                return Status(waiting, cancelled, vault.Key, line, afterReply);
             case "cancel-wait" when source is not null && Text("reference") is { } lost && waiting.AgentReceipts.TokenFor(source, lost) is { } admitted:
                 recovered?.Invoke(admitted);
-                return Status(waiting, admitted, vault.Key, withdraw: true);
+                return Status(waiting, admitted, vault.Key, line, afterReply);
             case "wait-state" when Text("token") is { } token:
                 return Status(waiting, token, vault.Key);
             default:
@@ -292,9 +356,17 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>The same receipt answers a status check and a withdrawal, including one crossing another end.</summary>
-    internal static JsonObject Status(WaitingToUnlock waiting, string token, string vaultKey, bool withdraw = false)
+    internal static JsonObject Status(WaitingToUnlock waiting, string token, string vaultKey, JsonObject? withdrawal = null, Action<Action>? afterReply = null)
     {
-        var state = withdraw ? waiting.CancelAgent(token, vaultKey, released: false) : waiting.StateOf(token);
+        // Confirm ownership before a slow append can outlast the bridge. Even a dropped reply must finish the write.
+        if (afterReply is not null && withdrawal?["progress"] is JsonValue value && value.TryGetValue<bool>(out var progress)
+            && progress && waiting.ReserveCancellation(token, vaultKey))
+        {
+            afterReply(() => waiting.CancelAgent(token, vaultKey, released: false));
+            return new JsonObject { ["state"] = nameof(UnlockWaitState.Waiting) };
+        }
+
+        var state = withdrawal is null ? waiting.StateOf(token, vaultKey) : waiting.CancelAgent(token, vaultKey, released: false);
         return new JsonObject
         {
             ["state"] = state.ToString(),
@@ -307,6 +379,15 @@ public sealed class LockedAppEndpoint : IDisposable
     {
         if (EndpointLines.Text(reply, "token") is { } token && waiting.Waiting.FirstOrDefault(request => request.Token == token) is { } held)
         {
+            if (held.IsNotice)
+            {
+                waiting.NoticeDelivered();
+                if (!waiting.Waiting.Contains(held))
+                {
+                    return;
+                }
+            }
+
             added(held);
         }
     }

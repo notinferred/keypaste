@@ -134,6 +134,63 @@ public sealed class WaitingListTests
             Assert.Empty(screen.Waiting);
         });
 
+    [Theory]
+    [InlineData(UnlockWaitEnd.Cancelled)]
+    [InlineData(UnlockWaitEnd.Unlocked)]
+    [InlineData(UnlockWaitEnd.Locked)]
+    [InlineData(UnlockWaitEnd.Expired)]
+    public Task A_request_that_ended_before_the_UI_catches_up_brings_nothing_forward(UnlockWaitEnd end) =>
+        WithList(async (list, waiting, screen, home, vault, clock, forward, _) =>
+        {
+            var joined = 0;
+            list.Joined += (_, _) => joined++;
+            var name = NameOf(home, vault);
+            using var done = new ManualResetEventSlim();
+            var exchange = Task.Run(async () =>
+            {
+                try
+                {
+                    var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+                    Assert.NotNull(token);
+                    Assert.NotNull(receipts);
+                    // The original listener processes one connection at a time. It must have queued the display before answering this poll.
+                    Assert.Equal(UnlockWaitState.Waiting, await LockedAppEndpoint.StateAsync(name, token, Token));
+                    switch (end)
+                    {
+                        case UnlockWaitEnd.Unlocked:
+                            waiting.Unlocked(vault);
+                            break;
+                        case UnlockWaitEnd.Locked:
+                            waiting.Lock();
+                            break;
+                        case UnlockWaitEnd.Expired:
+                            clock.Advance(WaitingToUnlock.Expiry);
+                            break;
+                        default:
+                            var cancelled = await LockedAppEndpoint.CancelAgentAsync(name, token, receipts);
+                            Assert.False(cancelled.Recorded);
+                            break;
+                    }
+
+                    Assert.Empty(waiting.Waiting);
+                }
+                finally
+                {
+                    done.Set();
+                }
+            }, Token);
+
+            // Let the UI catch up only after the request has ended.
+            Assert.True(done.Wait(_wait, Token));
+            await exchange;
+            var drained = false;
+            UiThread.Post(() => drained = true);
+            await Until(() => drained);
+            Assert.Empty(screen.Waiting);
+            Assert.Empty(forward);
+            Assert.Equal(0, joined);
+        });
+
     [Fact]
     public Task A_request_for_a_vault_the_app_does_not_list_or_show_is_not_heard() =>
         WithList(async (_, _, screen, home, vault, _, forward, _) =>

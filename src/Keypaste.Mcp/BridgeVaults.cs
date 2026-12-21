@@ -129,7 +129,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <param name="waits">Whether vaults locked in the app wait on their unlock screens where no vault can answer: one vault, or every one reached locked; a lookup to route a request waits for none.</param>
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
-    internal static async Task<IReadOnlyList<VaultAnswer>> EachAsync(
+    internal async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
         Func<IEntryNameSource, ValueTask<EntryNameListing>> ask,
         CancellationToken cancellationToken,
@@ -147,18 +147,22 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
 
         var answers = await Task.WhenAll(routes.Select(route => OneAsync(route, route.Names, ask))).ConfigureAwait(false);
-        var locked = answers.Where(answer => answer.Listing.LockedInApp).ToList();
+        // Discovery can read names from an open vault, but it must never create a wait on a locked one.
+        if (!waits)
+        {
+            return answers;
+        }
 
+        var locked = answers.Where(answer => answer.Listing.LockedInApp).ToList();
         if (locked.Count == 0)
         {
             return answers;
         }
 
         // A vault that answered is not held up by one locked in the app, which only learns that the agent asked.
-        if (!waits || answers.Any(answer => answer.Listing.Availability == VaultAvailability.Available))
+        if (answers.Any(answer => answer.Listing.Availability == VaultAvailability.Available))
         {
-            await Task.WhenAll(locked.Select(answer => answer.Route.Names is ApproverEntryNameSource source ? source.TellLockedAppAsync(cancellationToken) : Task.CompletedTask)).ConfigureAwait(false);
-            return answers;
+            return await LockedApp.TellAsync(answers, cancellationToken, InputEnded).ConfigureAwait(false);
         }
 
         // No vault could answer, so those locked in the app wait on their unlock screens.
@@ -236,6 +240,11 @@ internal sealed class BridgeVaults : IAsyncDisposable
         if (holding.Count == 0)
         {
             unread = await LookAsync(cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested || InputEnded.IsCancellationRequested)
+            {
+                return new Routing(null, AuditMethod.Cancelled, "the agent withdrew the request", ToolText.Cancelled);
+            }
+
             holding = Holding(keys);
         }
 

@@ -59,6 +59,9 @@ internal sealed class McpHarness : IAsyncDisposable
     private Task? _serving;
     private int _callsEnded;
 
+    /// <summary>Set once a cancellation notification reaches an active tool call.</summary>
+    internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>How many tool calls the server has finished handling, whether or not their client still waited for the answer.</summary>
     internal int CallsEnded => Volatile.Read(ref _callsEnded);
 
@@ -233,6 +236,7 @@ internal sealed class McpHarness : IAsyncDisposable
         var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, listing);
         serverOptions.Filters.Request.CallToolFilters.Add(next => async (context, cancellationToken) =>
         {
+            using var registration = cancellationToken.Register(() => Cancelled.TrySetResult());
             try
             {
                 return await next(context, cancellationToken);

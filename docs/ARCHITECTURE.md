@@ -76,7 +76,8 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 - `Mcp/BridgeVaults.cs` holds a route to each `--vault`'s owner, or under `--all-vaults` each vault of the local account as `ServerOptions.cs` reads it at start, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
 - A request finding the vault locked in the app waits on its unlock screen (`ApproverConnection`, through `Core/Ownership/UnlockHold.cs`). With keypaste closed, `UnlockHold` first starts the app through `ClosedApp`, which `BridgeEntry` makes for the bridge's home. On Linux under `--allow-run`, `ChildContainment.Spare` keeps that app from the kill after each run.
-- A listing or search waits only where no other vault answers (`BridgeVaults.EachAsync`); otherwise it puts a row up (`Mcp/LockedApp.cs`), so a locked vault holds up no other.
+- A listing or search waits only where no other vault answers (`BridgeVaults.EachAsync`). Otherwise `Mcp/LockedApp.cs` puts up a notice for each locked vault. Looking up an item's route puts up no notice.
+- `Core/Ownership/LockedAppEndpoint.cs` accepts a wait or notice and its withdrawal. `AgentWaitReceipts.cs` lets the bridge confirm which waits the app recorded, even if the vault stops accepting requests ([THREATS](../THREATS.md) T-81).
 - It writes an audit line only for a call no owner recorded (`McpAudit.cs`).
 - `Program.StartsBridge` decides from the arguments alone.
 

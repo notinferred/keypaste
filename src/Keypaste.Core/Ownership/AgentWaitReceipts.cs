@@ -20,6 +20,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     internal static readonly int MostPending = WaitingToUnlock.MostWaiting * (int)(WaitingToUnlock.UnlockedHeld / UnlockHold.Poll);
     private readonly Lock _gate = new();
     private readonly List<Watch> _pending = [];
+    private readonly Queue<(string Token, string VaultKey, bool Recorded, long? WithoutReceipt)> _history = [];
     private TaskCompletionSource? _drained;
     private string? _name;
     private bool _closing;
@@ -27,6 +28,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     private sealed record Watch(string Token, string VaultKey, LockedAppEndpoint Source, string Reference, long Started)
     {
         internal long? Finished { get; set; }
+        internal bool? Recorded { get; set; }
     }
 
     /// <summary>The bridge's reference to withdraw just this wait if the app cannot write its token back.</summary>
@@ -75,15 +77,58 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
         }
     }
 
-    /// <summary>A quiet bridge has the same time to collect an early result as one that expires.</summary>
-    internal void Finished(string token)
+    /// <summary>Keep the promised receipt available through a change of vault and the last results on the original listener.</summary>
+    internal void Finished(UnlockWait request, bool? recorded)
+    {
+        if (request.IsNotice && recorded is null)
+        {
+            Forget(request.Token);
+            return;
+        }
+
+        lock (_gate)
+        {
+            var watch = _pending.FirstOrDefault(item => WaitingToUnlock.FixedEquals(item.Token, request.Token));
+            if (watch is not null)
+            {
+                watch.Finished = clock.GetTimestamp();
+                watch.Recorded = recorded;
+            }
+
+            if (recorded is { } written)
+            {
+                if (_history.Count == MostPending)
+                {
+                    _history.Dequeue();
+                }
+
+                _history.Enqueue((request.Token, request.VaultKey, written, watch is null ? clock.GetTimestamp() : null));
+            }
+        }
+    }
+
+    /// <summary>A paused bridge can still confirm an older write after the temporary listener closes.</summary>
+    internal bool? Recorded(string token, string vaultKey)
     {
         lock (_gate)
         {
-            if (_pending.FirstOrDefault(item => WaitingToUnlock.FixedEquals(item.Token, token)) is { } watch)
+            // Newer traffic cannot evict a result still promised to an active bridge.
+            var watch = _pending.FirstOrDefault(item => item.VaultKey == vaultKey && WaitingToUnlock.FixedEquals(item.Token, token));
+            if (watch is not null && !Expired(watch))
             {
-                watch.Finished = clock.GetTimestamp();
+                return watch.Recorded;
             }
+
+            foreach (var line in _history)
+            {
+                if (line.VaultKey == vaultKey && WaitingToUnlock.FixedEquals(line.Token, token)
+                    && (line.WithoutReceipt is not { } ended || clock.GetElapsedTime(ended) < WaitingToUnlock.UnlockedHeld))
+                {
+                    return line.Recorded;
+                }
+            }
+
+            return null;
         }
     }
 
@@ -163,6 +208,9 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     private Task AnswerAsync(NamedPipeServerStream pipe, CancellationToken stop)
     {
         string? finished = null;
+        Action? complete = null;
+        void Finish(JsonObject _) => complete?.Invoke();
+
         JsonObject Answer(JsonObject line)
         {
             var kind = EndpointLines.Text(line, "kind");
@@ -187,7 +235,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
                 waiting.CancelAgent(watch.Token, watch.VaultKey, released: true);
             }
 
-            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, withdraw: kind == "cancel-wait");
+            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, kind == "cancel-wait" ? line : null, finish => complete = finish);
             if (EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
             {
                 finished = watch.Token;
@@ -196,7 +244,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             return reply;
         }
 
-        return EndpointLines.AnswerAsync(pipe, Answer, _lineBound, TimeProvider.System, stop, acknowledged: _ =>
+        return EndpointLines.AnswerAsync(pipe, Answer, _lineBound, TimeProvider.System, stop, Finish, Finish, acknowledged: _ =>
         {
             if (finished is not null)
             {

@@ -1,6 +1,8 @@
 # The audit log
 
-The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record a refused or cancelled wait, the bridge records the refusal with the method `failed`. If the app is still writing after two seconds, the bridge refuses the request and says it could not confirm the entry. That write stays with the app.
+The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record a refused or cancelled wait, the bridge records the refusal with the method `failed`. If the app confirms it is writing but the bridge gets no result within two seconds, the request is refused. The write stays with the app.
+
+A search or listing records one answer for each vault asked. When another vault answers, the notice on a locked vault's screen adds no second entry. If a request leaves out the vault, the bridge may first read item names from open vaults to locate the item. Those reads have their own `list_entry_names` entries because the names crossed to the bridge.
 
 `KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 

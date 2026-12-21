@@ -1,32 +1,47 @@
 using Keypaste.Core.Ownership;
+using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;
 
-/// <summary>
-/// Puts a row on the unlock screen of the desktop app open and locked on a vault this bridge serves, so the person sees that an agent
-/// asked.
-/// </summary>
-/// <remarks>
-/// Called only where a call is about to be refused because nothing holds the vault, and it changes only what
-/// the agent reads: the call is still refused, and recorded as finding nothing holding the vault.
-/// </remarks>
+/// <summary>Shows a locked vault that the agent asked for names while another vault answered.</summary>
 internal static class LockedApp
 {
-    /// <summary>Asks the app listening for a vault this bridge serves, if one is, to list that an agent asked, waiting for nothing.</summary>
-    /// <param name="vault">The vault the call was for, which names where the app listens, or null without one.</param>
-    /// <param name="client">Who the agent says it is, which names its row, or null.</param>
-    /// <param name="asked">What it asked, in a few plain words.</param>
-    /// <param name="cancellationToken">The call's token; cancelled first, nothing is asked.</param>
-    /// <returns>Whether an app listening for this vault answered. False without a vault.</returns>
-    /// <remarks>For a listing or a search, which several vaults answer at once, so a locked one holds up none of the others.</remarks>
-    internal static async Task<bool> TellAsync(BridgeVault? vault, Core.Ipc.AttachClient? client, string asked, CancellationToken cancellationToken)
+    /// <summary>Returns each vault's own answer unless the agent withdrew the lookup during delivery.</summary>
+    internal static async Task<VaultAnswer[]> TellAsync(VaultAnswer[] answers, CancellationToken cancellationToken, CancellationToken inputEnded)
     {
-        if (vault is null)
+        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, inputEnded);
+
+        Task<LockedAppEndpoint.LookupNotice?> NotifyAsync(VaultAnswer answer)
         {
-            return false;
+            if (!answer.Listing.LockedInApp || answer.Route.Vault is not { } vault || answer.Route.Names is not ApproverEntryNameSource)
+            {
+                return Task.FromResult<LockedAppEndpoint.LookupNotice?>(null);
+            }
+
+            var client = answer.Route.Connection.Client;
+            return LockedAppEndpoint.NotifyLookupAsync(vault.LockedAppName, client?.Label ?? client?.Name ?? "an agent", withdrawn.Token);
         }
 
-        var (token, refusal) = await LockedAppEndpoint.WaitAsync(vault.LockedAppName, UnlockWaitKind.Agent, client?.Label ?? client?.Name ?? "an agent", asked, cancellationToken).ConfigureAwait(false);
-        return token is not null || refusal.Length > 0;
+        // A cancellation during the last delivery also withdraws notices already delivered to other vaults.
+        var notices = await Task.WhenAll(answers.Select(NotifyAsync)).ConfigureAwait(false);
+        return withdrawn.IsCancellationRequested
+            ? await Task.WhenAll(answers.Select((answer, index) => WithdrawAsync(answer, notices[index]))).ConfigureAwait(false)
+            : answers;
+    }
+
+    private static async Task<VaultAnswer> WithdrawAsync(VaultAnswer answer, LockedAppEndpoint.LookupNotice? notice)
+    {
+        if (answer.Listing.Availability != VaultAvailability.Available && !answer.Listing.LockedInApp)
+        {
+            return answer;
+        }
+
+        var (recorded, pending) = notice is null ? default : await notice.CancelAsync().ConfigureAwait(false);
+        var listing = pending
+            ? new EntryNameListing(VaultAvailability.Failed, [], ToolText.AuditPending, true) { Recording = true }
+            : recorded is false
+                ? new EntryNameListing(VaultAvailability.Unrecorded, [], ToolText.AuditUnavailable, true)
+                : new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true) { Recorded = recorded is true || answer.Listing.Recorded };
+        return answer with { Listing = listing };
     }
 }
