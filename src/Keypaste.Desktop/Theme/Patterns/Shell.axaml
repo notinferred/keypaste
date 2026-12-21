@@ -9,7 +9,6 @@
     Lists.axaml.
     Classes:
       Border.title-bar        the title bar, each pane's tint under it as under the pane
-      Button.bar              New and Lock in the title bar: quiet, no fill at rest, the meta size
       Button.vault-heading    the sidebar's heading: the vault's name in the label size, dim, with ⌄
       Border.side-pane        the sidebar and the rail, on the sidebar's tint with a hairline at their right
       Grid.content-column     the place in view, on the item pane's tint unless it draws its own panes (own-panes)
@@ -54,28 +53,6 @@
   </Style>
   <Style Selector="StackPanel.save-state.danger > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-
-  <Style Selector="Button.bar">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpBarPadding}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.bar > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpBarSpacing}" />
-  </Style>
-  <Style Selector="Button.bar ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
 
   <!-- The sidebar and the rail: the sidebar's tint, a hairline at the right, the rows inset from the pane's edges. -->

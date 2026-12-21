@@ -103,15 +103,6 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
-  <!-- A header button's icon and words, 7 apart. -->
-  <Style Selector="Button > StackPanel.icon-words">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
-  </Style>
-  <Style Selector="Button > StackPanel.icon-words > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
   <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
   <Style Selector="Button.favorite > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />

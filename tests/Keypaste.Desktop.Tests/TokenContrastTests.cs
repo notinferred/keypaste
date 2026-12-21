@@ -88,6 +88,16 @@ public sealed class TokenContrastTests
         AssertReads(Colour(token), Colour(ground), _text, $"{token} on {ground}"));
 
     [Fact]
+    public Task A_vault_access_change_keeps_both_actions_readable_on_the_tinted_confirmation() => HeadlessSession.On(() =>
+    {
+        var table = Over(TokenColour("KpFillTable"), Colour("KpPaneItem"));
+        var tint = TokenColour("KpDangerTint");
+        var form = Over(tint, table);
+        AssertReads(Colour("KpMuted"), form, _text, "Cancel on the confirmation");
+        AssertReads(Colour("KpDanger"), Over(tint, form), _text, "Change access on the confirmation");
+    });
+
+    [Fact]
     public Task Text_on_the_accent_reads() => HeadlessSession.On(() =>
     {
         foreach (var fill in _accentFills)
@@ -164,11 +174,12 @@ public sealed class TokenContrastTests
     }
 
     /// <summary>A resource's colour as it draws over the window, so a translucent one is measured as it shows.</summary>
-    private static Color Colour(string key)
+    private static Color Colour(string key) => Over(TokenColour(key), TokenColour("KpWindow"));
+
+    private static Color TokenColour(string key)
     {
         Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value), $"{key} is not a Dark resource");
-        Assert.True(Application.Current!.TryGetResource("KpWindow", ThemeVariant.Dark, out var window), $"KpWindow is not a Dark resource");
-        return Over(Assert.IsType<SolidColorBrush>(value).Color, Assert.IsType<SolidColorBrush>(window).Color);
+        return Assert.IsType<SolidColorBrush>(value).Color;
     }
 
     private static Color Over(Color tint, Color ground)

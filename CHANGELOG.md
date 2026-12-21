@@ -33,6 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Desktop buttons.** Links share a lighter blue in forms, strips and floating notices. End stays red where it ends an agent's access. Unavailable buttons keep their size and show dim text with a thin outline. A busy button keeps its usual colours.
 - **Desktop menus.** A ring shows keyboard focus even on the current choice. An action has the same icon when you right-click an item or project as it does in the ⋯ menu. Delete stays red when you point at it. Search suggestions and field choices highlight the row you point at or reach with the keyboard. Escape closes the Projects help tip and returns to Learn more.
 - **Counts in your language's format:** Counts follow your language and region, grouped as it groups thousands, such as 1,234 in English. The sidebar and several other places wrote counts without grouping before.
 - **New project:** The + beside the sidebar's Projects heading opens New project in the item pane: the name is typed in place in its header, and a name a project already has, or one with `/`, `\` or a control character, is refused under it as you type, with Open it for a project that exists. Three starts wait for the name: Blank opens the project's first stage and the sidebar lists it, Paste or drop a `.env` reviews the clipboard's lines before anything is saved, and Choose a repository folder reads the folder's `.env` files, showing it with a spinner, then reviews them. Nothing is written until the first variable is saved.
@@ -184,6 +185,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Request cards.** Deny and Always allow now change shade when you point at them or press them. So does Dismiss on an expired unlock card. A red tint sets Delete for good apart from Deny.
 - **The backdrop on a large window:** On a window larger than 1600 by 800, such as one full screen on a large display, the backdrop stopped short and the window's plain colour showed in bands at the foot, the side and behind the title bar; it now covers the window at any size.
 - **An empty box under the search:** The search, holding the keyboard with nothing to suggest, drew an empty dropdown under the field; it opens only with something to list.
 - **"1 items":** Counts of one item, such as Security's Left out of checks, say "1 item". The rest of the app now does the same: the search field's "Search 1 item", Share's "1 field", a project's "1 stage, 1 variable", a certificate's "warns at 1 day", the note after adding a shared item with one field left out, and the counts in Trash, imports, Security, Projects, Settings and request cards.

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -232,6 +233,12 @@ public sealed class UnlockFocusTests
 
         var unlocking = model.UnlockAsync();
         Eventually.Holds(() => { WindowInput.Drain(); return model.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
+
+        var slot = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "HardwareKeySlot");
+        Assert.False(slot.IsEffectivelyEnabled);
+        Assert.False(slot.IsHitTestVisible);
+        var face = slot.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+        Assert.Equal(0, face.BoxShadow.Count);
 
         // The field around the editor is what goes disabled, as the form binds it; the editor gives up the keyboard with it and draws its dots alone.
         Assert.False(password.IsEffectivelyEnabled, "the password took typing while the unlock ran");

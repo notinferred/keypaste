@@ -30,16 +30,6 @@
     <Style Selector="Border.diff-line.removed TextBlock.sign">
       <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     </Style>
-    <!-- The eye on a literal's line: as tall as the line, so showing a value never moves the box's rows. -->
-    <Style Selector="Button.diff-eye">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="2,0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="MinWidth" Value="0" />
-      <Setter Property="Height" Value="16" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
     <Style Selector="Border.diff-tag">
       <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -86,9 +76,9 @@
                         <WrapPanel Grid.Column="1">
                           <TextBlock Classes="mono size-12" Text="{Binding Text}" TextWrapping="Wrap" />
                           <TextBlock Classes="mono" Classes.size-12="{Binding !IsMasked}" Classes.mask="{Binding IsMasked}" Text="{Binding ShownLiteral}" IsVisible="{Binding IsLiteral}" TextWrapping="Wrap" />
-                          <Button Classes="diff-eye" Margin="6,0,0,0" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
+                          <Button Classes="ghost inline-icon" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
                                   AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
-                            <ctl:KpIcon Classes="claim-muted" Icon="{Binding EyeIcon}" Size="14" />
+                            <ctl:KpIcon Classes="small" Icon="{Binding EyeIcon}" />
                           </Button>
                           <Border Classes="diff-tag" IsVisible="{Binding IsLiteral}">
                             <TextBlock Classes="size-11" Text="literal" />
@@ -131,8 +121,8 @@
           <TextBlock Grid.Row="1" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Not now" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="{Binding SealLabel}" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Not now" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="{Binding SealLabel}" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>

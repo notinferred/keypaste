@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
@@ -7,6 +8,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -164,9 +166,19 @@ public sealed class DesktopFolderSealTests
             Assert.False(window.FindControl<TextBlock>("SealLineText")!.IsEffectivelyVisible);
             Assert.Equal(["Not now", "Seal"], Buttons(window).Where(button => button.Name is "Deny" or "AllowOnce").Select(button => button.Content as string));
 
-            Eye(window).Command!.Execute(null);
-            WindowInput.Drain();
+            var eye = Eye(window);
+            var target = eye.Bounds.Size;
+            Assert.Equal(16, target.Height);
+            Assert.Equal(14, Assert.IsType<KpIcon>(eye.Content).Size);
+            Assert.Equal("Show the value", AutomationProperties.GetName(eye));
+            Assert.Equal(AutomationProperties.GetName(eye), ToolTip.GetTip(eye));
+            WindowInput.Tap(window, eye);
             Assert.Equal("LOG_LEVEL=debug", DiffTexts(window)[1]);
+            Assert.Equal(target, eye.Bounds.Size);
+            Assert.Equal("Hide the value", AutomationProperties.GetName(eye));
+            Assert.Equal(AutomationProperties.GetName(eye), ToolTip.GetTip(eye));
+            WindowInput.Tap(window, eye);
+            Assert.Equal("LOG_LEVEL=••••••••••••", DiffTexts(window)[1]);
 
             await app.ArmAsync();
             Click(window, "AllowOnce");

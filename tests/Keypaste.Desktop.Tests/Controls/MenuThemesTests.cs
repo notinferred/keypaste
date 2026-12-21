@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -146,6 +147,9 @@ public sealed class MenuThemesTests
         shell.Hover(forget);
         AssertColor(recent, "KpSel", fill.Background);
         Assert.Equal(1, forget.Opacity);
+        Assert.Equal(new Size(24, 24), forget.Bounds.Size);
+        Assert.Equal(14, Assert.IsType<KpIcon>(forget.Content).Size);
+        Assert.Equal("Remove from recent searches", AutomationProperties.GetName(forget));
         shell.Hover(field);
         shell.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);

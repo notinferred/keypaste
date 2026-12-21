@@ -27,7 +27,7 @@
         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CanSee}">
           <TextBlock Name="EveryAgentCanSee" Classes="cell" Text="{Binding CanSee}" ToolTip.Tip="{Binding CanSee}" />
           <ctl:FieldRow.Actions>
-            <Button Name="CanSeeMenu" Classes="quiet-menu" AutomationProperties.Name="{x:Static res:Strings.CanSee}">
+            <Button Name="CanSeeMenu" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.CanSee}">
               <StackPanel>
                 <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
               </StackPanel>
@@ -48,7 +48,7 @@
         </ctl:FieldRow>
         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WhenAnAgentAsks}">
           <ctl:FieldRow.Actions>
-            <Button Name="EveryAgentAsks" Classes="quiet-menu" AutomationProperties.Name="{x:Static res:Strings.WhenAnAgentAsks}"
+            <Button Name="EveryAgentAsks" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.WhenAnAgentAsks}"
                     AutomationProperties.HelpText="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}"
                     ToolTip.Tip="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}">
               <StackPanel>
@@ -75,7 +75,7 @@
                 <DataTemplate x:DataType="agentsvm:CategoryRow">
                   <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
                     <ctl:FieldRow.Actions>
-                      <Button Name="CategoryAsks" Classes="quiet-menu" AutomationProperties.Name="{Binding Name}">
+                      <Button Name="CategoryAsks" Classes="quiet" AutomationProperties.Name="{Binding Name}">
                         <StackPanel>
                           <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
                           <TextBlock Classes="cell-small" Text="{x:Static res:Strings.DefaultWord}" IsVisible="{Binding IsDefault}" />
@@ -104,7 +104,7 @@
         <!-- How long a new Always allow lasts: no drawing has it, and nothing else sets it. -->
         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlwaysAllowLasts}">
           <ctl:FieldRow.Actions>
-            <Button Name="AlwaysAllowLasts" Classes="quiet-menu" AutomationProperties.Name="{x:Static res:Strings.AlwaysAllowLasts}"
+            <Button Name="AlwaysAllowLasts" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.AlwaysAllowLasts}"
                     AutomationProperties.HelpText="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}"
                     ToolTip.Tip="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}">
               <StackPanel>

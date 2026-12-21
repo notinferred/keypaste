@@ -19,9 +19,9 @@ Cards/EnvApprovalWindow.axaml Spacing 4
 Cards/EnvApprovalWindow.axaml Width 1
 Cards/FileSealWindow.axaml ColumnSpacing 2
 Cards/FileSealWindow.axaml Height 1
-Cards/FileSealWindow.axaml Margin 2
+Cards/FileSealWindow.axaml Margin 1
 Cards/FileSealWindow.axaml Padding 3
-Cards/FileSealWindow.axaml Size 3
+Cards/FileSealWindow.axaml Size 2
 Cards/FileSealWindow.axaml Spacing 1
 Cards/FileSealWindow.axaml Width 1
 Cards/FolderAllowWindow.axaml Width 1

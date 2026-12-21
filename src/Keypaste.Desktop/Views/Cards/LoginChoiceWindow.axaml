@@ -51,9 +51,9 @@
           </ListBox.ItemTemplate>
         </ListBox>
         <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="{x:Static res:Strings.Cancel}" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="{x:Static res:Strings.UpdateLogin}" Command="{Binding AllowOnceCommand}" />
-          <Button Name="SaveNew" Classes="claim" Content="{x:Static res:Strings.SaveAsNewLogin}" Command="{Binding SaveNewCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="{x:Static res:Strings.Cancel}" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="{x:Static res:Strings.UpdateLogin}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="SaveNew" Classes="answer" Content="{x:Static res:Strings.SaveAsNewLogin}" Command="{Binding SaveNewCommand}" />
         </StackPanel>
         <views:PromptFoot />
       </StackPanel>

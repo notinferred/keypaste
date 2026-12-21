@@ -143,17 +143,17 @@
 
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
             <StackPanel Grid.Column="0" Name="TitleActions" Classes="title-actions" IsVisible="{Binding ShowsVaultActions}">
-              <Button Name="NewButton" Classes="bar" WindowDecorationProperties.ElementRole="User"
+              <Button Name="NewButton" Classes="ghost" WindowDecorationProperties.ElementRole="User"
                       ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
-                <StackPanel>
+                <StackPanel Classes="icon-words">
                   <ctl:KpIcon Icon="plus" />
-                  <TextBlock Classes="size-12-5" Text="{x:Static res:Strings.NewLabel}" VerticalAlignment="Center" />
+                  <TextBlock Text="{x:Static res:Strings.NewLabel}" />
                 </StackPanel>
                 <Button.Flyout>
                   <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
                 </Button.Flyout>
               </Button>
-              <Button Name="LockButton" Classes="bar icon" WindowDecorationProperties.ElementRole="User"
+              <Button Name="LockButton" Classes="ghost icon" WindowDecorationProperties.ElementRole="User"
                       Command="{Binding LockCommand}"
                       ToolTip.Tip="{x:Static res:Strings.LockNow}"
                       AutomationProperties.Name="{x:Static res:Strings.LockNow}"
@@ -429,7 +429,7 @@
             <StackPanel Grid.Column="2" Classes="strip-links">
               <TextBlock Name="AccessSavedRules" Text="{Binding SavedRules}" IsVisible="{Binding HasSavedRules}" VerticalAlignment="Center" />
               <Button Name="ReviewAccess" Classes="link" Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />
-              <Button Name="EndAccess" Classes="link end" Content="{x:Static res:Strings.End}" IsVisible="{Binding OffersEnd}" Command="{Binding EndCommand}" />
+              <Button Name="EndAccess" Classes="link danger" Content="{x:Static res:Strings.End}" IsVisible="{Binding OffersEnd}" Command="{Binding EndCommand}" />
             </StackPanel>
           </Grid>
         </Border>

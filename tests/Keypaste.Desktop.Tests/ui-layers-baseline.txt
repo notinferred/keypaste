@@ -2,7 +2,7 @@
 Agents/AgentActivityView.axaml ControlTheme 1
 ComputerRemovalForms.axaml Style 3
 Projects/EnvSetsView.axaml ControlTheme 1
-Cards/FileSealWindow.axaml Style 7
+Cards/FileSealWindow.axaml Style 6
 Items/NewItemSheet.axaml ControlTheme 3
 MigrationSummaryWindow.axaml Style 3
 Search/SearchBarView.axaml ControlTheme 1

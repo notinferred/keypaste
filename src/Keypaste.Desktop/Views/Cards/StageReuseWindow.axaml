@@ -63,9 +63,9 @@
           <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
         <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="Enter another value" Command="{Binding AllowOnceCommand}" />
-          <Button Name="Reuse" Classes="claim" Content="{Binding ReuseLabel}" Command="{Binding ReuseCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="Enter another value" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Reuse" Classes="answer" Content="{Binding ReuseLabel}" Command="{Binding ReuseCommand}" />
         </StackPanel>
         <views:PromptFoot />
       </StackPanel>

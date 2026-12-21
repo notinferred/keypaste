@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -326,7 +327,16 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
 
         var box = Bounds(shell, Part<Border>(shell, "PART_BorderElement"));
-        Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), Part<Button>(shell, "PART_Clear") }, control => Assert.True(box.Contains(Bounds(shell, control)), $"{control.Name} runs out of the bar"));
+        var filter = shell.Named<Button>("FilterButton");
+        var clear = Part<Button>(shell, "PART_Clear");
+        Assert.All(new Control[] { shell.Named<Button>("Scope"), filter, clear }, control => Assert.True(box.Contains(Bounds(shell, control)), $"{control.Name} runs out of the bar"));
+        Assert.All([filter, clear], button =>
+        {
+            Assert.Equal(new Size(24, 24), button.Bounds.Size);
+            Assert.Equal(14, Assert.IsType<KpIcon>(button.Content).Size);
+        });
+        Assert.Equal(Strings.Filter, AutomationProperties.GetName(filter));
+        Assert.Equal(Strings.ClearSearch, AutomationProperties.GetName(clear));
     });
 
     [Fact]

@@ -60,7 +60,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Button Name="AddCondition" Classes="link accent saved-search-add" Command="{Binding AddConditionCommand}" AutomationProperties.Name="{x:Static res:Strings.AddCondition}">
+      <Button Name="AddCondition" Classes="link saved-search-add" Command="{Binding AddConditionCommand}" AutomationProperties.Name="{x:Static res:Strings.AddCondition}">
         <StackPanel Classes="icon-label">
           <ctl:KpIcon Icon="plus" />
           <TextBlock Text="{x:Static res:Strings.AddCondition}" />

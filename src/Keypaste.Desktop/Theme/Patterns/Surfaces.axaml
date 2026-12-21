@@ -106,33 +106,25 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
-  <Style Selector="Border.strip TextBlock">
+  <Style Selector="Border.strip > Grid > TextBlock, Border.strip > Grid > StackPanel > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Border.strip ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="Border.strip.warn TextBlock">
+  <Style Selector="Border.strip.warn > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector="Border.strip.warn ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector="Border.strip.danger TextBlock">
+  <Style Selector="Border.strip.danger > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Border.strip.danger ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
-  <Style Selector="Border.strip Button.link TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <!-- The access strip's End, in danger: it ends an agent's access. -->
-  <Style Selector="Border.strip Button.link.end TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-
   <Style Selector="ctl|ToastBox TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
   </Style>

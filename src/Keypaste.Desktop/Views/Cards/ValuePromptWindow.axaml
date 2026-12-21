@@ -120,7 +120,7 @@
                         <TextBlock Grid.Column="1" Name="SuggestionNote" Classes="claim-muted size-11" Text="{Binding Note}" TextWrapping="Wrap" />
                       </Grid>
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="claim sm" Content="Use this" VerticalAlignment="Center"
+                    <Button Grid.Column="1" Classes="answer" Content="Use this" VerticalAlignment="Center"
                             Command="{Binding $parent[ItemsControl].((vm:ValuePromptViewModel)DataContext).UseThisCommand}" CommandParameter="{Binding}"
                             AutomationProperties.Name="{Binding Title, StringFormat='Use {0}'}" />
                   </Grid>
@@ -197,10 +197,10 @@
           <TextBlock Grid.Row="3" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
         <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="{Binding PrimaryLabel}" IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
-          <Button Name="SaveStep" Classes="claim" Content="Save as a field…" IsVisible="{Binding OnValueStep}" Command="{Binding SaveStepCommand}" />
-          <Button Name="Back" Classes="claim" Content="Back" IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="{Binding PrimaryLabel}" IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="SaveStep" Classes="answer" Content="Save as a field…" IsVisible="{Binding OnValueStep}" Command="{Binding SaveStepCommand}" />
+          <Button Name="Back" Classes="answer" Content="Back" IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
         </StackPanel>
         <views:PromptFoot />
       </StackPanel>

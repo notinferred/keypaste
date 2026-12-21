@@ -166,6 +166,7 @@
   </Style>
   <!-- Its eye too stays as at rest, though the field it reveals takes nothing while it waits. -->
   <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Button#PART_Eye /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- A choice in the editing look, as the restore's Backups: its value where a field's starts, a 14 px chevron in dim at the field's end,
@@ -239,8 +240,7 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.fw-row > Grid > Button.fw-key-name /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.fw-row > Grid > Button.fw-key-name:disabled /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.fw-row > Grid > Button.fw-key-name /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- The row's ×, its 14 px icon 4 in from the row's end, as the kit's quiet button draws it, in a target that keeps its full size. -->
@@ -303,19 +303,12 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="Margin" Value="{StaticResource KpFlowWideMargin}" />
   </Style>
-  <Style Selector="Button.fw-touch /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.fw-touch:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-  <Style Selector="Button.fw-touch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.fw-touch:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <!-- Disabled, a vault screen's button has no fill, dim words and a 1 px line ring, and stays where it is, as the kit's .btn.dis draws it. -->
-  <Style Selector="views|UnlockForm Button.primary:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
   </Style>
   <Style Selector="Button > StackPanel.face">
     <Setter Property="Orientation" Value="Horizontal" />

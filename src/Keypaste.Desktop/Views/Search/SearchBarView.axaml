@@ -52,7 +52,7 @@
       </ctl:SearchField.InnerLeftContent>
       <ctl:SearchField.InnerRightContent>
         <Button Name="FilterButton"
-                Classes="icon ghost"
+                Classes="icon ghost xs"
                 Classes.on="{Binding IsFiltered}"
                 ToolTip.Tip="{x:Static res:Strings.Filter}"
                 AutomationProperties.Name="{x:Static res:Strings.Filter}">
@@ -114,7 +114,7 @@
                 <TextBlock Classes="label" Text="{x:Static res:Strings.OneTimeCode}" />
                 <ToggleSwitch Grid.Column="1" Name="FormOneTimeCode" IsChecked="{Binding FormOneTimeCode}" AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
               </Grid>
-              <Button Name="AddMoreOptions" Classes="link accent filter-more" Command="{Binding ShowMoreOptionsCommand}" IsVisible="{Binding !ShowsMoreOptions}" AutomationProperties.Name="{x:Static res:Strings.AddMoreOptions}">
+              <Button Name="AddMoreOptions" Classes="link filter-more" Command="{Binding ShowMoreOptionsCommand}" IsVisible="{Binding !ShowsMoreOptions}" AutomationProperties.Name="{x:Static res:Strings.AddMoreOptions}">
                 <StackPanel Classes="icon-label">
                   <ctl:KpIcon Icon="plus" />
                   <TextBlock Text="{x:Static res:Strings.AddMoreOptions}" />
@@ -186,7 +186,7 @@
                     </Button>
                     <!-- Forget has its own target so it can never choose the search underneath. -->
                     <Button Name="SuggestionAction"
-                            Classes="search-end"
+                            Classes="icon ghost xs"
                             Classes.active="{Binding IsActive}"
                             IsVisible="{Binding HasAction}"
                             Focusable="False"
