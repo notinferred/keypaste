@@ -235,9 +235,9 @@
   <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
     <Setter Property="AlignCell" Value="True" />
   </Style>
-  <!-- Five eighths of the narrow table fit a rule menu. The usual name column lines up with the facts at full width. -->
+  <!-- Leave room for a rule menu before the name takes its usual width. -->
   <Style Selector="ctl|BoxedTable.rule-editor > ctl|GroupedRows > ctl|FieldRow">
-    <Setter Property="LabelShare" Value="{StaticResource KpRuleNameShare}" />
+    <Setter Property="MinimumValueWidth" Value="{StaticResource KpNameColumnWidth}" />
   </Style>
   <Style Selector="ctl|BoxedTable.in-sheet">
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />

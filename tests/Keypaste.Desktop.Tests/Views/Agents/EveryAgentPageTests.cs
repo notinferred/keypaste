@@ -31,22 +31,40 @@ public sealed class EveryAgentPageTests
         agents.Model.OpenEveryAgentCommand.Press();
         agents.Settle();
 
-        var type = Shown<ComboBox>(agents.Window, "NewRuleType");
-        var row = type.FindAncestorOfType<FieldRow>()!;
-        Assert.True(type.TranslatePoint(new Point(type.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width);
+        CheckChoices(412);
 
-        var answer = Shown<ItemsControl>(agents.Window, "NewRuleAnswer");
-        var segments = answer.GetVisualDescendants().OfType<ChoiceSegment>().ToArray();
-        Assert.NotEmpty(segments);
-        Assert.All(segments, segment =>
-            Assert.True(segment.TranslatePoint(new Point(segment.Bounds.Width, 0), answer)!.Value.X <= answer.Bounds.Width));
+        agents.Window.Width = 960 - WindowChrome.RailWidth;
+        agents.Settle();
+        CheckChoices(512);
 
         agents.Window.Width = 1280 - WindowChrome.SidebarWidth;
         agents.Settle();
-        var wideType = Shown<ComboBox>(agents.Window, "NewRuleType");
-        var wideRow = wideType.FindAncestorOfType<FieldRow>()!;
-        Assert.Equal(644, wideRow.Bounds.Width);
-        Assert.Equal(242, wideType.TranslatePoint(default, wideRow)!.Value.X);
+        CheckChoices(644);
+
+        void CheckChoices(double rowWidth)
+        {
+            var menus = agents.Window.GetVisualDescendants().OfType<ComboBox>()
+                .Where(menu => menu.IsEffectivelyVisible && menu.Name is "NewRuleType" or "NewRuleAgent" or "NewRuleVault" or "NewRuleProject")
+                .ToArray();
+            Assert.Contains(menus, menu => menu.Name == "NewRuleType");
+            foreach (var menu in menus)
+            {
+                var row = menu.FindAncestorOfType<FieldRow>()!;
+                Assert.Equal(rowWidth, row.Bounds.Width);
+                var left = menu.TranslatePoint(default, row)!.Value.X;
+                Assert.True(left + menu.Bounds.Width <= rowWidth - 12);
+                if (rowWidth >= 512)
+                {
+                    Assert.Equal(242, left);
+                }
+            }
+
+            var answer = Shown<ItemsControl>(agents.Window, "NewRuleAnswer");
+            var segments = answer.GetVisualDescendants().OfType<ChoiceSegment>().ToArray();
+            Assert.NotEmpty(segments);
+            Assert.All(segments, segment =>
+                Assert.True(segment.TranslatePoint(new Point(segment.Bounds.Width, 0), answer)!.Value.X <= answer.Bounds.Width));
+        }
     });
 
     [Fact]

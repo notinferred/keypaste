@@ -95,17 +95,18 @@ internal sealed class FieldRow : ContentControl
         set => SetValue(AlignCellProperty, value);
     }
 
-    /// <summary>The space a label takes beside its value until it reaches the name column's limit.</summary>
-    internal static readonly StyledProperty<GridLength> LabelShareProperty =
-        AvaloniaProperty.Register<FieldRow, GridLength>(nameof(LabelShare));
+    /// <summary>The width kept for the value itself before the name can take its usual space.</summary>
+    internal static readonly StyledProperty<double> MinimumValueWidthProperty =
+        AvaloniaProperty.Register<FieldRow, double>(nameof(MinimumValueWidth));
 
-    internal GridLength LabelShare
+    internal double MinimumValueWidth
     {
-        get => GetValue(LabelShareProperty);
-        set => SetValue(LabelShareProperty, value);
+        get => GetValue(MinimumValueWidthProperty);
+        set => SetValue(MinimumValueWidthProperty, value);
     }
 
     private double _nameColumn;
+    private double _columnGap;
     private double _cellInset;
     private TextBlock? _label;
     private Grid? _columns;
@@ -132,7 +133,8 @@ internal sealed class FieldRow : ContentControl
 
         // Read the template's measures now, before detaching an editor clears its inherited styles and resources.
         _nameColumn = (double)this.FindResource("KpNameColumnWidth")!;
-        _cellInset = Left("KpFieldRowColumnGap") + Left("KpHairline") + Left("KpValueCellPadding");
+        _columnGap = Left("KpFieldRowColumnGap");
+        _cellInset = _columnGap + Left("KpHairline") + Left("KpValueCellPadding");
 
         double Left(string key) => ((Thickness)this.FindResource(key)!).Left;
 
@@ -173,11 +175,11 @@ internal sealed class FieldRow : ContentControl
         var width = GetValue(LabelWidthProperty);
         var fixedWidth = GetValue(FixedLabelWidthProperty);
 
-        if (_columns is { ColumnDefinitions.Count: > 0 } columns)
+        if (_columns is { ColumnDefinitions.Count: >= 2 } columns)
         {
             var name = double.IsNaN(fixedWidth) ? _nameColumn : fixedWidth;
             var inset = AlignCell ? _cellInset : 0;
-            columns.ColumnDefinitions[0].Width = LabelShare;
+            columns.ColumnDefinitions[1].MinWidth = MinimumValueWidth > 0 ? MinimumValueWidth + _columnGap : 0;
             columns.ColumnDefinitions[0].MaxWidth = double.IsNaN(width) ? Math.Max(0, name - inset) : width;
         }
 
@@ -246,7 +248,7 @@ internal sealed class FieldRow : ContentControl
         base.OnPropertyChanged(change);
 
         if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty ||
-            change.Property == LabelShareProperty || change.Property == AlignCellProperty)
+            change.Property == MinimumValueWidthProperty || change.Property == AlignCellProperty)
         {
             ShowLabelWidth();
         }

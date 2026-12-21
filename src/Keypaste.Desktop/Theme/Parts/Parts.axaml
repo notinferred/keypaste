@@ -654,7 +654,6 @@
   <!-- A field's row (ctl:FieldRow): its label in a fixed column, its value from one x after it, quiet actions and an optional detail under the label; the
        row's variants and states are classes and pseudo-classes in Theme/Patterns/Groups.axaml, where every screen's rows are described. -->
   <ControlTheme x:Key="{x:Type ctl:FieldRow}" TargetType="ctl:FieldRow">
-    <Setter Property="LabelShare" Value="{DynamicResource KpNameShare}" />
     <Setter Property="Margin" Value="{DynamicResource KpFieldRowMargin}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -667,7 +666,7 @@
         <Ellipse Name="ChangedDot" Width="{DynamicResource KpChangedDotSize}" Height="{DynamicResource KpChangedDotSize}" Margin="{DynamicResource KpChangedDotMargin}" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
         <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition />
+            <ColumnDefinition Width="{DynamicResource KpNameShare}" />
             <ColumnDefinition Width="{DynamicResource KpValueShare}" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
