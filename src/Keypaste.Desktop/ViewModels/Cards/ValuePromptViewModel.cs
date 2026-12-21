@@ -191,7 +191,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         ValuePromptStep.Save => _prompt.ForField ? $"Save {Variable} in {_prompt.Item}?" : $"Save {Variable} for {_prompt.Project} · {_prompt.Stage} in which item?",
         ValuePromptStep.Link => $"Which item already holds {Variable}?",
         _ when _prompt.Protected => $"{Variable} for {_prompt.Stage} needs its own value",
-        _ when _prompt.Command.Length > 0 => $"Run {_prompt.Command} with a value for {Variable}?",
+        _ when HasCommand => $"Run this command with a value for {Variable}?",
         _ when _prompt.Requester == ValueRequester.Hook => $"Load {Variable} into this terminal?",
         _ => $"{Agent} wants to use {Variable}",
     };
@@ -254,7 +254,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
             ? $"The item joins {_prompt.Project} · {_prompt.Stage}, and {link.Note}."
             : $"The item joins {_prompt.Project} · {_prompt.Stage}; nothing is typed or copied.") + AgentNeverReceives,
         _ when _prompt.Requester == ValueRequester.Hook => "Use in this terminal: it stays until the terminal leaves the folder, and keypaste keeps nothing.",
-        _ when _prompt.Command.Length > 0 => $"Use once: {_prompt.Command} gets it this time and keypaste keeps nothing.",
+        _ when HasCommand => "Use once: this command gets it this time and keypaste keeps nothing.",
         _ => $"Use once: {Agent}'s next run of {_prompt.Project} · {_prompt.Stage} gets it, within 2 minutes, and keypaste keeps nothing.",
     };
 
@@ -305,8 +305,8 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         ? base.RequesterExplained
         : "A terminal command. You likely typed it, but a script can run it too; keypaste can't check which.";
 
-    /// <inheritdoc/>
-    protected override string Asks => Title;
+    // The spoken question keeps the command. On screen the complete command fits in the scrolling box alone.
+    protected override string Asks => OnValueStep && !IsProtected && HasCommand ? $"Run {_prompt.Command} with a value for {Variable}?" : Title;
 
     /// <inheritdoc/>
     protected override bool CanAllow => Step switch

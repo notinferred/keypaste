@@ -253,7 +253,9 @@ public sealed class ValuePromptTests
             await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "QuestionText"));
+            Assert.Equal("Run this command with a value for STRIPE_KEY?", Text(window, "QuestionText"));
+            Assert.Equal("Use once: this command gets it this time and keypaste keeps nothing.", Text(window, "ConsequenceText"));
+            Assert.StartsWith("Run npm run seed with a value for STRIPE_KEY?", Assert.IsType<ValuePromptViewModel>(window.DataContext).Opening, StringComparison.Ordinal);
             Assert.Equal("$ npm run seed", Text(window, "BoxText"));
             Assert.Equal("in ~/code/myapp", Text(window, "BoxFolderText"));
             var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");
