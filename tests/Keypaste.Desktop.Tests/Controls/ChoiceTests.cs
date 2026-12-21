@@ -107,6 +107,7 @@ public sealed class ChoiceTests
         {
             DrawnFrame.AssertDrawn(window);
             Assert.Equal(new Size(260, 3), bar.Bounds.Size);
+            Assert.Equal(new CornerRadius(bar.Bounds.Height / 2), bar.CornerRadius);
             Assert.Equal(Resource("KpProgressTrack"), bar.Background);
             Assert.Equal(Resource("KpAccent"), bar.Foreground);
             var indicator = bar.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "PART_Indicator");

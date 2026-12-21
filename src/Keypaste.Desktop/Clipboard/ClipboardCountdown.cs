@@ -91,9 +91,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>Whether the toast should be on screen.</summary>
     internal bool IsVisible => !_dismissed && (IsCounting || _failure is not null || _plainShown is not null);
 
-    internal string? Message => Failure ?? (ShowsLabel ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.ValueCopied, Label) : null);
+    internal string? Message => Failure ?? (ShowsLabel ? Resources.UseText.FieldCopied(Label) : null);
 
-    internal string? Countdown => IsCounting ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.ClearsInValueS, SecondsLeft) : null;
+    internal string? Countdown => IsCounting ? Resources.UseText.ClipboardClearsIn(SecondsLeft) : null;
 
     // The close button only hides feedback. Ownership and the clear timer survive.
     internal RelayCommand DismissCommand { get; }

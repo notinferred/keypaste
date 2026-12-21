@@ -23,6 +23,12 @@ internal static class UseText
     /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
     internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
 
+    /// <summary>The field label is safe to show when its value is copied.</summary>
+    internal static string FieldCopied(string label) => string.Format(CultureInfo.CurrentCulture, Strings.ValueCopied, label);
+
+    /// <summary>Time remaining before the clipboard clears.</summary>
+    internal static string ClipboardClearsIn(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.ClearsInValueS, Count(seconds));
+
     /// <summary>The idle lock's countdown in the title bar: "Locking in 28 seconds" (A19).</summary>
     internal static string LockingIn(int seconds) =>
         seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);

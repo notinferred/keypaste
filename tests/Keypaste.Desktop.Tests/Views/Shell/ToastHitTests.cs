@@ -107,7 +107,16 @@ public sealed class ToastHitTests
         var buttons = notice.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToArray();
         Assert.Equal(2, buttons.Length);
         var undo = buttons.Single(button => button.Content as string == "Undo");
-        Assert.Equal("Dismiss", AutomationProperties.GetName(buttons.Single(button => button != undo)));
+        var close = buttons.Single(button => button != undo);
+        Assert.Equal("Dismiss", AutomationProperties.GetName(close));
+        var frame = Assert.Single(notice.GetVisualChildren().OfType<Border>());
+        Assert.Equal(36, notice.Bounds.Height);
+        Assert.Equal(new Size(26, 26), close.Bounds.Size);
+        Assert.Equal(14, frame.Padding.Left);
+        Assert.Equal(8, notice.Bounds.Width - close.TranslatePoint(new Point(close.Bounds.Width, 0), notice)!.Value.X);
+        Assert.Equal(0, frame.BorderThickness.Left);
+        Assert.Equal(2, frame.BoxShadow.Count);
+        Assert.Equal(1, frame.BoxShadow[1].Spread);
         var hit = Hit(shell.Window, undo);
         Assert.True(hit is Visual visual && (visual == undo || undo.IsVisualAncestorOf(visual)), $"Undo did not take the press: {hit}");
 

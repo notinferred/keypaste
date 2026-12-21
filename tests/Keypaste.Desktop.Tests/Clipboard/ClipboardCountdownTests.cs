@@ -40,7 +40,9 @@ public sealed class ClipboardCountdownTests
         Assert.True(countdown.IsCounting);
         Assert.True(countdown.IsVisible);
         Assert.Equal("Password", countdown.Label);
+        Assert.Equal("Password copied", countdown.Message);
         Assert.Equal(15, countdown.SecondsLeft);
+        Assert.Equal("Clears in 15 s", countdown.Countdown);
         Assert.Equal(1d, countdown.Fraction);
     }
 

@@ -163,6 +163,10 @@
         <Setter Property="Width" Value="{StaticResource KpButtonSmallHeight}" />
         <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
       </Style>
+      <Style Selector="^.icon.toast-close">
+        <Setter Property="Width" Value="{StaticResource KpToastButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource KpToastButtonSize}" />
+      </Style>
       <Style Selector="^.icon.xs">
         <Setter Property="Width" Value="{StaticResource KpButtonExtraSmallSize}" />
         <Setter Property="Height" Value="{StaticResource KpButtonExtraSmallSize}" />

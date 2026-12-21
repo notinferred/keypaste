@@ -71,6 +71,8 @@
       <!-- Avalonia paints shadows in order. The wider shadow goes first so both the ring and its gap stay visible. -->
       <BoxShadows x:Key="KpFocus">0 0 0 4 #4B93FF, 0 0 0 2 #03060C</BoxShadows>
       <BoxShadows x:Key="KpFocusInset">inset 0 0 0 4 #03060C, inset 0 0 0 2 #4B93FF</BoxShadows>
+      <!-- The surface ring sits outside the notice so the content keeps its full inset. -->
+      <BoxShadows x:Key="KpToastShadow">0 24 60 0 #99000000, 0 0 0 1 #17FFFFFF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
@@ -475,7 +477,8 @@
   <x:Double x:Key="KpRadioSelectedStroke">4</x:Double>
   <Thickness x:Key="KpRadioCaptionGap">10,0,0,0</Thickness>
   <Thickness x:Key="KpRadioRowPad">12,4</Thickness>
-  <CornerRadius x:Key="KpProgressRadius">2</CornerRadius>
+  <!-- The rounded ends meet at half the height of the progress track. -->
+  <CornerRadius x:Key="KpProgressRadius">1.5</CornerRadius>
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <Thickness x:Key="KpFieldFocusAboveError">0,0,0,3</Thickness>
@@ -726,7 +729,7 @@
   <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
   <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
-  <Thickness x:Key="KpToastPad">13,4,7,4</Thickness>
+  <Thickness x:Key="KpToastPad">14,5,8,5</Thickness>
   <Thickness x:Key="KpToastMarkGap">0,0,14,0</Thickness>
   <Thickness x:Key="KpToastGap">14,0,0,0</Thickness>
   <Thickness x:Key="KpToastActionPad">8,0</Thickness>
