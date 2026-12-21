@@ -203,11 +203,13 @@ public sealed class WindowLayoutTests
         using var shell = new RenderedShell("keypaste-window-narrow-");
         var sidebar = shell.Named<Border>("Sidebar");
         var rail = shell.Named<Border>("Rail");
-        shell.Window.Width = WindowChrome.RailBelow;
+        shell.Window.Width = 1100;
         DrawnFrame.AssertDrawn(shell.Window);
         Assert.True(sidebar.IsEffectivelyVisible);
+        Assert.False(rail.IsEffectivelyVisible);
+        Assert.False(shell.Shell.IsNarrow);
 
-        shell.Window.Width = WindowChrome.RailBelow - 1;
+        shell.Window.Width = 1099;
         DrawnFrame.AssertDrawn(shell.Window);
         Assert.False(sidebar.IsEffectivelyVisible);
         Assert.True(rail.IsEffectivelyVisible);
@@ -222,10 +224,15 @@ public sealed class WindowLayoutTests
         Assert.Equal(3, foot.Count);
         Assert.All(foot.Zip(["Security", "Agents", "Settings"]), pair => Assert.StartsWith(pair.Second, pair.First, StringComparison.Ordinal));
 
-        shell.Window.Width = 1200;
-        DrawnFrame.AssertDrawn(shell.Window);
-        Assert.True(sidebar.IsEffectivelyVisible);
-        Assert.False(rail.IsEffectivelyVisible);
+        foreach (var width in new[] { 1100, 1200 })
+        {
+            shell.Window.Width = width;
+            DrawnFrame.AssertDrawn(shell.Window);
+            Assert.True(sidebar.IsEffectivelyVisible);
+            Assert.False(rail.IsEffectivelyVisible);
+            Assert.False(shell.Shell.IsNarrow);
+            Assert.Equal(WindowChrome.SidebarWidth, sidebar.Bounds.Width);
+        }
     });
 
     [Fact]

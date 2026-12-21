@@ -62,7 +62,7 @@ internal static class ComponentSheet
         ("list-row-hover", 320, 46, () => ItemRow("Postgres - Default", hovered: true)),
         ("nav-row", 244, 44, () => NavRow("All items", count: "341")),
         ("nav-row-selected", 244, 44, () => NavRow("All items", count: "341", selected: true)),
-        ("section-header", 244, 40, () => Text("Folders", "row-section")),
+        ("section-header", 244, 40, () => Text("Folders", "section-heading")),
 
         ("switch-off", 60, 32, () => new ToggleSwitch { IsChecked = false, OnContent = null, OffContent = null }),
         ("switch-on", 60, 32, () => new ToggleSwitch { IsChecked = true, OnContent = null, OffContent = null }),
@@ -224,22 +224,31 @@ internal static class ComponentSheet
     // The sidebar's place row, its count at the end, in the sidebar's list.
     private static ListBox NavRow(string text, string count, bool selected = false)
     {
+        var title = Text(text);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(title, 1);
         var counted = Text(count, "place-count");
-        Grid.SetColumn(counted, 1);
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = text }, counted } };
+        Grid.SetColumn(counted, 2);
+        var content = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            Children = { new KpIcon { Icon = "layers", Classes = { "place-icon" } }, title, counted },
+        };
         return List("nav", content, selected, hovered: false);
     }
 
     // Items' list row as its list draws an entry: the kind's icon, then the name (ItemListView's EntryRow template).
     private static ListBox ItemRow(string text, bool selected = false, bool hovered = false)
     {
-        var title = Text(text, "row-title");
+        var title = new MatchText { Whole = text, Classes = { "row-title" } };
         Grid.SetColumn(title, 1);
+        var kind = new Panel { Children = { new ItemIcon { Icon = "database", Classes = { "row-kind" } } } };
+        Grid.SetRowSpan(kind, 2);
         var content = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto"),
             RowDefinitions = new RowDefinitions("*,Auto"),
-            Children = { new Panel { Children = { new KpIcon { Icon = "database", Classes = { "row-kind" } } } }, title },
+            Children = { kind, title },
         };
         content.Classes.Add("item-row");
         return List("items", content, selected, hovered);

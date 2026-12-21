@@ -93,15 +93,6 @@ internal sealed partial class PlaceFrame : UserControl
 
         var split = this.FindControl<ListDetail>("Split")!;
         _sections = this.FindControl<ListBox>("PlaceSections")!;
-        _sections.ContainerPrepared += (_, e) =>
-        {
-            // A heading names the rows under it and cannot be chosen.
-            var heading = e.Container.DataContext is PlaceSection { IsHeading: true };
-            e.Container.Focusable = !heading;
-            e.Container.IsEnabled = !heading;
-            e.Container.Classes.Set("heading", heading);
-            e.Container.Classes.Set("starts-group", e.Container.DataContext is PlaceSection { StartsGroup: true });
-        };
         _sections.SelectionChanged += (_, _) =>
         {
             if (!_choosing)

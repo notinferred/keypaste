@@ -6,12 +6,10 @@
     Places with a list of their own, Security and Agents: the list's
     headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
     Classes:
-      ListBoxItem.heading         a heading among the list's rows, Connected or Found on this Mac, which nothing chooses
-      TextBlock.list-section      its words: the label size in the dim text
       Grid.list-looking           the look in progress at the list's end, its turning mark and words
       ctl:EmptyState.list-empty   an empty list's line and link, 30 over its middle
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
-      Grid.list-row              an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
+      Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
       TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
@@ -81,17 +79,6 @@
       Border.tag                  a word on a row, danger for Edited
   -->
 
-  <Style Selector="ListBox.line-rows > ListBoxItem.heading">
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{StaticResource KpListSectionPad}" />
-  </Style>
-  <Style Selector="ListBox.line-rows > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector=":is(TextBlock).list-section">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
   <!-- An empty list's line and link, a little over its middle. -->
   <Style Selector="ctl|EmptyState.list-empty">
     <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
@@ -126,15 +113,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
-  <Style Selector="Border.list-rule">
-    <Setter Property="Height" Value="{StaticResource KpHairlineWidth}" />
-    <Setter Property="Margin" Value="{StaticResource KpListRuleMargin}" />
-    <Setter Property="Background" Value="{DynamicResource KpLine}" />
-  </Style>
-  <Style Selector="Grid.list-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
-  </Style>
   <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
     <Setter Property="Margin" Value="{StaticResource KpRowMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />

@@ -10,6 +10,8 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -205,10 +207,11 @@ public sealed class IconRailTests
     });
 
     [Theory]
-    [InlineData(true, false, 2, "ok", "Agents, Answering agents, 2 waiting", "Agents · Answering agents · 2 waiting · 1 connected")]
-    [InlineData(true, false, 0, "ok", "Agents, Answering agents", "Agents · Answering agents · 2 waiting · 1 connected")]
+    [InlineData(true, false, 2, null, "Agents, Answering agents, 2 waiting", "Agents · Answering agents · 2 waiting · 1 connected")]
+    [InlineData(true, false, 0, null, "Agents, Answering agents", "Agents · Answering agents · 2 waiting · 1 connected")]
     [InlineData(false, true, 0, "danger", "Agents, Refusing agents", "Agents · Refusing agents · 2 waiting · 1 connected")]
-    public Task Agents_keeps_its_mark_and_says_it_in_words(bool live, bool refusing, int waiting, string dotClass, string name, string tip) => HeadlessSession.On(() =>
+    [InlineData(false, false, 0, "stopped", "Agents, Not answering agents", "Agents · Not answering agents · 2 waiting · 1 connected")]
+    public Task Agents_marks_only_warnings_and_says_every_state_in_words(bool live, bool refusing, int waiting, string? dotClass, string name, string tip) => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-agents-");
         var agents = Foot(shell, DestinationKind.AgentActivity);
@@ -221,15 +224,20 @@ public sealed class IconRailTests
 
         var row = FootRow(shell, DestinationKind.AgentActivity);
         var dot = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot");
-        Assert.True(dot.IsEffectivelyVisible);
-        Assert.Contains(dotClass, dot.Classes);
+        Assert.Equal(dotClass is not null, dot.IsEffectivelyVisible);
+        if (dotClass is not null)
+        {
+            Assert.Contains(dotClass, dot.Classes);
+        }
+
+        Assert.DoesNotContain("ok", dot.Classes);
         Assert.Equal(name, AutomationProperties.GetName(row));
         Assert.Equal(tip, ToolTip.GetTip(row));
         Assert.Equal("2 waiting · 1 connected", AutomationProperties.GetHelpText(row));
         Assert.False(FootRow(shell, DestinationKind.Settings).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot").IsEffectivelyVisible);
     });
 
-    /// <summary>While an agent holds access, Agents draws the agent mark beside its dot, in the full sidebar and on the rail, and says it in words.</summary>
+    /// <summary>While an agent holds access, Agents draws the agent mark in the full sidebar and on the rail, and says it in words.</summary>
     [Theory]
     [InlineData(1280, "FootNav", "AgentsMark")]
     [InlineData(820, "RailFoot", "RailAgentsMark")]
@@ -245,11 +253,56 @@ public sealed class IconRailTests
         Assert.DoesNotContain(Resources.Strings.AnAgentHasAccess, AutomationProperties.GetName(row), StringComparison.Ordinal);
 
         agents.HasAgentMark = true;
+        agents.DotLive = true;
+        agents.Waiting = 2;
+        agents.Count = "2";
         RenderedShell.Drain();
 
         Assert.True(Mark().IsEffectivelyVisible);
+        Assert.Contains("Answering agents", AutomationProperties.GetName(row), StringComparison.Ordinal);
+        Assert.Contains("Answering agents", ToolTip.GetTip(row) as string, StringComparison.Ordinal);
+        Assert.Contains("2 waiting", AutomationProperties.GetName(row), StringComparison.Ordinal);
+        Assert.Equal(width == 1280, row.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible && text.Text == "2"));
         Assert.Contains(Resources.Strings.AnAgentHasAccess, AutomationProperties.GetName(row), StringComparison.Ordinal);
         Assert.Contains(Resources.Strings.AnAgentHasAccess, ToolTip.GetTip(row) as string, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task The_rail_shows_a_refusal_beside_access_that_lasts_until_lock() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(width: 860);
+        using var shell = new ShellViewModel(agents.Authority.Session, agents.Fixture.Home, agents.Authority, clock: agents.Clock);
+        var view = new ShellView { DataContext = shell };
+        agents.Window.Content = view;
+        agents.Person.AlwaysAllows = true;
+        Assert.NotNull((await agents.RequestAsync("password"))?.Value);
+        Assert.Single(agents.Authority.UntilLockedHeld());
+
+        var writeLock = KeypasteHome.AuditPath(agents.Fixture.Home) + ".lock";
+        using (new FileStream(writeLock, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            await SessionOwnershipTests.RefusedRequestAsync(agents.Authority, agents.Fixture.Path_);
+            agents.Clock.Advance(TimeSpan.FromSeconds(1));
+            DrawnFrame.AssertDrawn(agents.Window);
+            Assert.True(shell.AgentsRefusing);
+            Assert.True(shell.AccessStrip.IsShown);
+            var place = shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
+            var row = Assert.IsType<ListBoxItem>(view.FindControl<ListBox>("RailFoot")!.ContainerFromItem(place));
+            var name = AutomationProperties.GetName(row);
+            Assert.Contains("Refusing agents", name, StringComparison.Ordinal);
+            Assert.Contains(Resources.Strings.AnAgentHasAccess, name, StringComparison.Ordinal);
+
+            Rect Mark(string id)
+            {
+                var mark = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == id);
+                Assert.True(mark.IsEffectivelyVisible);
+                return new Rect(mark.Bounds.Size).TransformToAABB(mark.TransformToVisual(row)!.Value);
+            }
+
+            var access = Mark("RailAgentsMark");
+            var refusal = Mark("RailAgentsDot");
+            Assert.False(access.Intersects(refusal), $"access at {access}, refusal at {refusal}");
+        }
     });
 
     /// <summary>The rail hides the counts, so Security's says itself in its name and its tooltip.</summary>
@@ -269,32 +322,36 @@ public sealed class IconRailTests
     [Theory]
     [InlineData(820)]
     [InlineData(1280)]
-    public Task Agents_draws_a_different_shape_for_each_state_so_it_reads_without_colour(int width) => HeadlessSession.On(() =>
+    public Task Agents_warns_with_distinct_shapes_and_shows_no_dot_when_answering(int width) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-agents-marks-");
         shell.Window.Width = width;
         shell.Frame();
         var agents = Foot(shell, DestinationKind.AgentActivity);
 
-        bool[] ShapeWhile(bool live, bool refusing)
+        var row = Assert.IsType<ListBoxItem>(shell.Named<ListBox>(width == 820 ? "RailFoot" : "FootNav").ContainerFromItem(agents));
+        var mark = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name is "RailAgentsDot" or "AgentsDot");
+        bool[] ShapeWhile(bool live, bool refusing, string words)
         {
             agents.DotLive = live;
             agents.DotDanger = refusing;
             RenderedShell.Drain();
-            var mark = shell.Root.GetVisualDescendants().OfType<Border>().Single(border => border.Name is "RailAgentsDot" or "AgentsDot" && border.IsEffectivelyVisible);
+            Assert.Contains(words, AutomationProperties.GetName(row), StringComparison.Ordinal);
+            Assert.Contains(words, ToolTip.GetTip(row) as string, StringComparison.Ordinal);
+            Assert.Equal(!live, mark.IsEffectivelyVisible);
             var frame = shell.Frame();
-            return frame.Shape(frame.Of(mark, shell.Window));
+            return live ? [] : frame.Shape(frame.Of(mark, shell.Window));
         }
 
-        var running = ShapeWhile(live: true, refusing: false);
-        var refusing = ShapeWhile(live: false, refusing: true);
-        var stopped = ShapeWhile(live: false, refusing: false);
+        var refusing = ShapeWhile(live: false, refusing: true, "Refusing agents");
+        ShapeWhile(live: true, refusing: false, "Answering agents");
+        var stopped = ShapeWhile(live: false, refusing: false, "Not answering agents");
 
-        // One shape drawn three times differs by 0 pixels; the ring's hole is the smallest real difference.
+        // Both warnings must read against the background and differ even without colour.
         const int leastDifferentPixels = 3;
         int Difference(bool[] one, bool[] other) => one.Zip(other).Count(pair => pair.First != pair.Second);
-        Assert.True(Difference(running, stopped) >= leastDifferentPixels, $"running and stopped differ by {Difference(running, stopped)} pixels of shape");
-        Assert.True(Difference(running, refusing) >= leastDifferentPixels, $"running and refusing differ by {Difference(running, refusing)} pixels of shape");
+        Assert.True(stopped.Count(pixel => pixel) >= leastDifferentPixels);
+        Assert.True(refusing.Count(pixel => pixel) >= leastDifferentPixels);
         Assert.True(Difference(stopped, refusing) >= leastDifferentPixels, $"stopped and refusing differ by {Difference(stopped, refusing)} pixels of shape");
     });
 

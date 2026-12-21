@@ -651,7 +651,7 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <Border Classes="divider" />
+                      <Separator />
                       <Button x:Name="MoveNewFolder" Classes="menu-row" Command="{Binding NewFolderForChosenItemsCommand}"
                               AutomationProperties.Name="{x:Static res:Strings.NewFolderLabel}">
                         <StackPanel>
@@ -1035,7 +1035,7 @@
 
                     <!-- A database user's server: every Database item of the same engine, host and port, each one user, with Add another user… to make the next. Names, never a value. -->
                     <StackPanel x:Name="ServerCard" Classes="server-card" IsVisible="{Binding ShowsServer}">
-                      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.UsersOnThisServer}" />
+                      <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.UsersOnThisServer}" />
                       <Border Classes="group">
                         <ctl:GroupedRows>
                           <ctl:FieldRow Classes="item-field" Label="{Binding ServerAddress}">
@@ -1215,7 +1215,7 @@
                             </Panel>
                           </ctl:FieldRow>
                         </ctl:GroupedRows>
-                        <Border Classes="divider" />
+                        <Separator />
                         <Button x:Name="RestoreRevision"
                                 Classes="ghost sm restore-revision"
                                 HorizontalAlignment="Right"

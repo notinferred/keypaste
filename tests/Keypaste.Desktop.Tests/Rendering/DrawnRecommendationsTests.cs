@@ -78,7 +78,7 @@ public sealed class DrawnRecommendationsTests
         recommendations.ChosenSection = recommendations.Sections.Single(section => section.Finding?.Title == "Mail");
         RenderedShell.Drain();
         var card = shell.Named<ContentControl>("FindingPage");
-        var problem = shell.Named<ListBox>("PlaceSections").GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains("list-section") && block.Text == "Weak");
+        var problem = shell.Named<ListBox>("PlaceSections").GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains("section-heading") && block.Text == "Weak");
         var item = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "FindingLogin" && block.Text == "Mail");
         var where = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == "Short or predictable enough to be guessed");
         var frame = shell.Frame();

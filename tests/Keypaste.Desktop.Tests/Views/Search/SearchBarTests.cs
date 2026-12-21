@@ -420,6 +420,13 @@ public sealed class SearchBarTests
         Assert.Equal([SuggestionKind.Heading, SuggestionKind.Recent, SuggestionKind.Recent, SuggestionKind.Heading], rows.Take(4).Select(row => row.Kind));
         Assert.Equal([false, false, false, true], rows.Take(4).Select(row => row.StartsGroup));
         Assert.All(rows.Skip(4), row => Assert.Equal(SuggestionKind.Item, row.Kind));
+        var dropdown = shell.Named<Popup>("DropdownPopup").Child!;
+        var labels = dropdown.GetVisualDescendants().OfType<MatchText>().Where(text => text.Classes.Contains("section-heading")).ToList();
+        Assert.Equal(rows.Where(row => row.IsHeading).Select(row => row.Text), labels.Select(text => text.Whole));
+        Assert.All(labels, label => Assert.Equal(11.5, label.FontSize));
+        var line = dropdown.GetVisualDescendants().OfType<Separator>().Single(separator => separator.IsEffectivelyVisible);
+        Assert.Equal(new Thickness(4, 5), line.Margin);
+        Assert.Equal(1, line.Bounds.Height);
 
         bar.ActCommand.Execute(rows.First(row => row.Text == "netflix"));
         Assert.Equal(["gitlab"], shell.Shell.RecentSearches);

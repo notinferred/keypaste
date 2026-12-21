@@ -498,7 +498,7 @@
   <Style Selector="Border.move-box Button.menu-row ctl|KpIcon.current">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
-  <Style Selector="Border.move-box Border.divider">
+  <Style Selector="Border.move-box > StackPanel > Separator">
     <Setter Property="Margin" Value="{StaticResource KpPopoverDividerMargin}" />
   </Style>
 

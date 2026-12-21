@@ -1,4 +1,5 @@
 using System.Reflection;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.VisualTree;
@@ -47,9 +48,8 @@ public sealed class SeveralVaultsWindowTests
             Assert.Empty(app.Vaults!.Unlocked);
         });
 
-    /// <summary>While the vault in view is locked, the Agents row draws no dot and says nothing of one, since its lock screen says what agents get; unlocked, the dot is back.</summary>
     [Fact]
-    public Task The_Agents_dot_is_hidden_while_the_vault_in_view_is_locked_and_back_once_it_unlocks() =>
+    public Task The_Agents_status_is_hidden_while_the_vault_in_view_is_locked_and_back_once_it_unlocks() =>
         WithOneLockedBesideAnother(async (_, main, _, rebuilt) =>
         {
             var agents = rebuilt.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
@@ -67,9 +67,15 @@ public sealed class SeveralVaultsWindowTests
             await locked.Unlock.UnlockAsync();
             await Until(() => rebuilt.Content is LockedVaultViewModel ? null : rebuilt.Content);
 
-            Assert.True(agents.ShowsDot, "the Agents row's dot did not come back once the vault in view unlocked");
-            Assert.NotEmpty(agents.DotWords);
-            Assert.Contains(main.GetVisualDescendants().OfType<Border>(), dot => dot.Classes.Contains("place-mark") && dot.IsEffectivelyVisible);
+            var warning = !rebuilt.AgentsServing || rebuilt.AgentsRefusing;
+            var words = !rebuilt.AgentsServing ? "Not answering agents" : rebuilt.AgentsRefusing ? "Refusing agents" : "Answering agents";
+            var foot = Assert.IsType<ShellView>(Root(main)).FindControl<ListBox>("FootNav")!;
+            var row = Assert.IsType<ListBoxItem>(foot.ContainerFromItem(agents));
+            Assert.Equal(warning, agents.ShowsDot);
+            Assert.Equal(warning, row.GetVisualDescendants().OfType<Border>().Single(dot => dot.Name == "AgentsDot").IsEffectivelyVisible);
+            Assert.Equal(words, agents.DotWords);
+            Assert.Contains(words, AutomationProperties.GetName(row), StringComparison.Ordinal);
+            Assert.Contains(words, Assert.IsType<string>(ToolTip.GetTip(row)), StringComparison.Ordinal);
         });
 
     /// <summary>The window with two vaults open, the one it was built on then locked alone, so the other is the shell's and the locked one's form is in view.</summary>

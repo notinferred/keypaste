@@ -67,15 +67,16 @@ public sealed class SecurityRowsTests
         Assert.True(row.IsSelected);
 
         // The line is the row's frame's, above the presenter the selection fills, never inside it.
-        var rule = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_GroupRule");
+        var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.Name == "PART_GroupRule");
         var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(presenter => presenter.Name == "PART_ContentPresenter");
         Assert.True(rule.IsEffectivelyVisible);
-        Assert.DoesNotContain(fill.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("list-rule") && border.IsEffectivelyVisible);
+        Assert.DoesNotContain(fill.GetVisualDescendants().OfType<Separator>(), line => line.IsEffectivelyVisible);
+        Assert.Equal(1, rule.Bounds.Height);
         Assert.True(fill.TranslatePoint(default, row)!.Value.Y >= rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y);
 
         // No other row draws it.
         Assert.All(list.Items.OfType<PlaceSection>().Where(section => !section.StartsGroup).Select(list.ContainerFromItem).OfType<ListBoxItem>(),
-            other => Assert.False(other.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_GroupRule").IsEffectivelyVisible));
+            other => Assert.False(other.GetVisualDescendants().OfType<Separator>().Single(line => line.Name == "PART_GroupRule").IsEffectivelyVisible));
     });
 
     [Fact]

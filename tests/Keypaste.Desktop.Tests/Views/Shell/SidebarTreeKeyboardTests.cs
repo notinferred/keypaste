@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -74,6 +76,11 @@ public sealed class SidebarTreeKeyboardTests
         Assert.Equal("Folders", label.Title);
         var item = Assert.IsType<ListBoxItem>(nav.ContainerFromItem(label));
         Assert.False(item.Focusable);
+        Assert.Equal(11.5, item.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == label.Title).FontSize);
+        Assert.DoesNotContain(item.GetVisualDescendants().OfType<KpIcon>(), icon => icon.IsEffectivelyVisible);
+        var folder = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        var row = Assert.IsType<ListBoxItem>(nav.ContainerFromItem(folder));
+        Assert.Equal("folder", row.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.IsEffectivelyVisible).Icon);
 
         shell.Tap(item);
         RenderedShell.Drain();

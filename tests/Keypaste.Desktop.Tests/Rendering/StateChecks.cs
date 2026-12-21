@@ -162,7 +162,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
         }
     }
 
-    private static string Committed()
+    internal static string Committed()
     {
         var directory = AppContext.BaseDirectory;
 

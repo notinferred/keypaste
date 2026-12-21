@@ -13,7 +13,6 @@
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
       Button.search-end        a menu row's end button: 14 px icons in muted on 24 px targets
       Border.search-menu       the menu box and the filter, hung 3 under the field by SearchBarView
-      Border.search-separator  the line between a menu's groups
       Border.search-row        a menu row: 28 high, its icon 9 from its words, its end in dim; two, a second line in muted; heading,
                                the label size in dim; active, the selection's fill, ink and the icon in the accent
       Grid.filter-row          a filter row: the label in a 110 column, 36 high, at the meta size in text2
@@ -91,11 +90,6 @@
   <Style Selector="Border.search-menu > ScrollViewer">
     <Setter Property="MaxHeight" Value="{DynamicResource KpSearchMenuMaxHeight}" />
   </Style>
-  <Style Selector="Border.search-separator">
-    <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource KpLine}" />
-    <Setter Property="Margin" Value="{DynamicResource KpMenuSeparatorMargin}" />
-  </Style>
 
   <!-- A menu row, as the kit's .mi: one line 28 high, two lines 5 in from top and bottom. -->
   <Style Selector="Border.search-row">
@@ -143,10 +137,12 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.search-row > Grid > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.search-row:not(.heading) > Grid > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Border.search-row > Grid > StackPanel > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -160,10 +156,6 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{DynamicResource KpMenuRowSecondMargin}" />
-  </Style>
-  <Style Selector="Border.search-row.heading > Grid > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Border.search-row > Grid > TextBlock.trail">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />

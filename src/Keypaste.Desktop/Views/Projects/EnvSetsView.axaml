@@ -105,13 +105,14 @@
               <ListBox Name="StageRows"
                        AutomationProperties.Name="{x:Static res:Strings.Stages}"
                        Classes="line-rows"
+                       ctl:ListRow.HeadingType="{x:Type vm:ProjectListHeading}"
                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        ItemsSource="{Binding StageRows}"
                        SelectedItem="{Binding SelectedStageRow}">
                 <ListBox.DataTemplates>
                   <DataTemplate DataType="vm:ProjectListHeading">
-                    <TextBlock Classes="list-section" Text="{Binding Title}" />
+                    <TextBlock Classes="section-heading" Text="{Binding Title}" />
                   </DataTemplate>
                   <DataTemplate DataType="vm:EnvProfileColumn">
                     <Panel>
@@ -162,8 +163,8 @@
           <StackPanel>
             <ListBox Name="NewProjectStages" AutomationProperties.Name="{x:Static res:Strings.Stages}" Classes="line-rows" SelectedIndex="1" Focusable="False"
                      ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBoxItem Classes="heading" Focusable="False" IsEnabled="False">
-                <TextBlock Classes="list-section" Text="{x:Static res:Strings.Stages}" />
+              <ListBoxItem ctl:ListRow.IsHeading="True">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Stages}" />
               </ListBoxItem>
               <ListBoxItem Focusable="False">
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto">

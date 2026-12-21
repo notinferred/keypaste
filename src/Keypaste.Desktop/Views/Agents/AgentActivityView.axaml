@@ -84,13 +84,14 @@
           <ListBox Name="AgentRows"
                    AutomationProperties.Name="{x:Static res:Strings.Agents}"
                    Classes="line-rows"
+                   ctl:ListRow.HeadingType="{x:Type agentsvm:AgentListHeading}"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Listed}"
                    SelectedItem="{Binding Selected}">
             <ListBox.DataTemplates>
               <DataTemplate DataType="agentsvm:AgentListHeading">
                 <Panel>
-                  <TextBlock Classes="list-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
+                  <TextBlock Classes="section-heading" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
                   <!-- The look in progress, as a quiet last row where the tools it finds will appear. -->
                   <Grid Classes="list-looking" ColumnDefinitions="Auto,*" IsVisible="{Binding Spins}">
                     <ctl:KpIcon Classes="small muted" Icon="refresh-cw" Classes.spinning="{Binding Spins}" />

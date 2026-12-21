@@ -2,20 +2,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!--
-    Lists. Every ListBoxItem is a row: square-edged, as Outlook draws its lists, hover raises one step, selected takes the accent's
-    tint with no bar, focused from the keyboard draws a 2px accent ring inside its edge, and a KpIcon in a selected row takes the text's colour.
-    Classes:
-      ListBox.nav   the sidebar: its rows are SidebarRow, the foot's SidebarFootRow
-      ListBox.items Items' list: its rows are ItemRow
-      ListBox.rail  the icon rail the sidebar folds to: RailRow, the foot's RailFootRow
-      ListBox.rows  a tall list such as Secrets (52px rows); the default look, named for intent
-      ListBox.segmented  the items of the segmented list in Inputs.axaml: the chosen one raised on its track
-                    in every state; here so it follows the rules above
-  -->
-
+  <!-- A list's class chooses its row theme. The presenter owns the fill so it never reaches a group divider. -->
   <!-- Each control's default theme, Fluent's beneath it: its variants as classes and its states as pseudo-classes. -->
   <Styles.Resources>
+    <ControlTheme x:Key="{x:Type Separator}" TargetType="Separator">
+      <Setter Property="Height" Value="{StaticResource KpHairlineHeight}" />
+      <Setter Property="Background" Value="{DynamicResource KpLine}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
     <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
@@ -37,9 +38,7 @@
       </Style>
     </ControlTheme>
 
-    <!-- DESIGN's sidebar row (DX-024): 28 high, 1 apart, 12 in from their tint's edge; its parts are styled below (place-icon,
-         place-count, place-mark, place-label). A row says its place's title and is found by its id. Projects' and Folders' labels
-         (section) sit 16 above their rows and 6 over them; a label that is no place (heading) takes no tint. -->
+    <!-- A sidebar heading skips the list's focus but leaves the button beside Projects available. -->
     <ControlTheme x:Key="SidebarRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
@@ -60,7 +59,8 @@
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
-      <Style Selector="^.section">
+      <Style Selector="^.heading">
+        <Setter Property="Focusable" Value="False" />
         <Setter Property="Height" Value="{DynamicResource KpSidebarRowSectionHeight}" />
         <Setter Property="MinHeight" Value="{DynamicResource KpSidebarRowSectionMinHeight}" />
         <Setter Property="Padding" Value="{DynamicResource KpSidebarRowSectionPadding}" />
@@ -105,15 +105,13 @@
       <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
     </ControlTheme>
 
-    <!-- A place's row, as Settings and Security list their sections (PlaceFrame): its words and id from its section, and the hairline that sets
-         a group apart (starts-group) drawn above the presenter the selection fills, so choosing the row never fills the line. -->
-    <ControlTheme x:Key="PlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
-      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+    <!-- A divider belongs to the container, outside the row's hover, selection and keyboard focus. -->
+    <ControlTheme x:Key="RuledRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Template">
         <ControlTemplate>
           <DockPanel>
-            <Border Name="PART_GroupRule" DockPanel.Dock="Top" Classes="list-rule" IsVisible="False" />
+            <Separator Name="PART_GroupRule" IsVisible="{TemplateBinding (ctl:ListRow.HasDivider)}" />
             <ContentPresenter Name="PART_ContentPresenter"
                               Background="{TemplateBinding Background}"
                               BorderBrush="{TemplateBinding BorderBrush}"
@@ -128,31 +126,55 @@
           </DockPanel>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^.starts-group /template/ Border#PART_GroupRule">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
     </ControlTheme>
 
-    <!-- Items' row (DESIGN DX-025): one line 30 high, inset 6 from the pane's edges with rounded corners, no hairlines, in the secondary
-         text; chosen on the selection fill in the ink. A section's heading (heading) takes no fill (A12). What it holds is
-         styled in ItemList.axaml. -->
-    <ControlTheme x:Key="ItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+    <ControlTheme x:Key="LineRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-      <Setter Property="Margin" Value="{DynamicResource KpItemRowMargin}" />
-      <Setter Property="Padding" Value="{DynamicResource KpItemRowPadding}" />
-      <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Margin" Value="{StaticResource KpLineRowsMargin}" />
+      <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Style Selector="^ /template/ Separator#PART_GroupRule">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="Margin" Value="{StaticResource KpListRuleMargin}" />
+      </Style>
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
       <Style Selector="^.heading">
-        <Setter Property="Padding" Value="0" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsEnabled" Value="False" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="{StaticResource KpListSectionPad}" />
+      </Style>
+      <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
       </Style>
-      <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^.heading:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="PlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+      <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
+      <Setter Property="ctl:ListRow.HasDivider" Value="{ReflectionBinding StartsGroup}" />
+    </ControlTheme>
+
+    <!-- Items' headings fold with the keyboard, so they keep focus and give the whole row to the button. -->
+    <ControlTheme x:Key="ItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
+      <Style Selector="^.heading">
+        <Setter Property="IsEnabled" Value="True" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="HistoryRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
+      <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+      <Setter Property="ctl:ListRow.HasDivider" Value="True" />
+      <Style Selector="^ /template/ Separator#PART_GroupRule">
+        <Setter Property="DockPanel.Dock" Value="Bottom" />
       </Style>
     </ControlTheme>
 
@@ -160,6 +182,12 @@
       <Style Selector="^">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
+      </Style>
+      <Style Selector="^.line-rows">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource LineRow}" />
+      </Style>
+      <Style Selector="^.history">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource HistoryRow}" />
       </Style>
       <Style Selector="^.items">
         <Setter Property="ItemContainerTheme" Value="{StaticResource ItemRow}" />
@@ -203,19 +231,23 @@
     </ControlTheme>
   </Styles.Resources>
 
-
-  <Style Selector="ListBoxItem:selected ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  <!-- A menu's rule is inset equally from both ends, including in submenus and context menus. -->
+  <Style Selector="Separator.menu, MenuFlyoutPresenter > Separator, MenuItem > Separator, ContextMenu > Separator">
+    <Setter Property="Margin" Value="{StaticResource KpMenuSeparatorMargin}" />
   </Style>
 
-  <!-- A sidebar row's parts (SidebarRow): the icon 8 before the name, muted until chosen and the accent once chosen; the count dim;
-       a mark 8 before the count; a label's words in the heading's colour. -->
+  <Style Selector="Grid.list-row, Grid.item-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
+  </Style>
+  <Style Selector="ctl|KpIcon.row-kind, ctl|KpIcon.place-icon, ctl|KpIcon.rail-icon, ctl|ItemIcon.row-kind">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected ctl|KpIcon.row-kind, ListBoxItem:selected ctl|KpIcon.place-icon, ListBoxItem:selected ctl|KpIcon.rail-icon, ListBoxItem:selected ctl|ItemIcon.row-kind, ListBoxItem:selected ctl|KpIcon.claim-option-icon">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
   <Style Selector="ctl|KpIcon.place-icon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{DynamicResource KpPlaceIconMargin}" />
-  </Style>
-  <Style Selector="ListBoxItem:selected ctl|KpIcon.place-icon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="TextBlock.place-count">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
@@ -226,10 +258,6 @@
   <Style Selector="Border.place-mark">
     <Setter Property="Margin" Value="{DynamicResource KpPlaceMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="TextBlock.place-label">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <!-- The + beside Projects' label: a 20 target, its 12 icon over the counts' column and centred on the label, muted. -->
   <Style Selector="Button.place-add">
@@ -245,12 +273,8 @@
     <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
   </Style>
   <Style Selector="ctl|KpIcon.rail-icon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="ListBoxItem:selected ctl|KpIcon.rail-icon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Border.rail-mark">
     <Setter Property="Margin" Value="{DynamicResource KpRailMarkMargin}" />
@@ -261,17 +285,6 @@
   <!-- Muted text falls under 4.5:1 on a hovered or selected row, so it takes the secondary colour there. -->
   <Style Selector="ListBoxItem:pointerover :is(TextBlock).muted, ListBoxItem:pointerover :is(TextBlock).caption, ListBoxItem:selected :is(TextBlock).muted, ListBoxItem:selected :is(TextBlock).caption">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-
-  <Style Selector="ListBox.rows > ListBoxItem">
-    <Setter Property="MinHeight" Value="{DynamicResource KpRowsMinHeight}" />
-    <Setter Property="Padding" Value="{DynamicResource KpRowsPadding}" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-
-  <!-- Items' table: one line a row, as KeePassXC's entry table draws them. -->
-  <Style Selector="ListBox.rows.table > ListBoxItem">
-    <Setter Property="MinHeight" Value="{DynamicResource KpTableMinHeight}" />
   </Style>
 
   <Style Selector="ListBox.segmented > ListBoxItem">
@@ -300,24 +313,5 @@
        ring shows over a list's own rows, such as segmented's, which clear the shadow. -->
   <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
-  </Style>
-
-  <!-- One-line list rows (DESIGN, List row), as Agents and Trash list them: 30 high, inset 6 from the pane's edges, the icon muted until chosen. -->
-  <Style Selector="ListBox.line-rows > ListBoxItem">
-    <Setter Property="Margin" Value="{DynamicResource KpLineRowsMargin}" />
-    <Setter Property="Padding" Value="{DynamicResource KpLineRowsPadding}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpRowHeight}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="ListBox.line-rows > ListBoxItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="ListBox.line-rows ctl|KpIcon.row-kind">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ListBox.line-rows ListBoxItem:selected ctl|KpIcon.row-kind">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 </Styles>

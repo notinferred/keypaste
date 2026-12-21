@@ -37,22 +37,19 @@
           <TextBlock Name="ExplainedText" Classes="claim-line size-13" Text="{Binding Explained}" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Border Classes="claim-block" MaxHeight="220" Padding="4">
-          <ListBox Name="Logins" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" SelectionMode="Single"
-                   Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   AutomationProperties.Name="{x:Static res:Strings.SavedLoginsThatMatchThisSite}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:LoginChoiceRow">
-                <Grid Height="40" ColumnDefinitions="1.2*,1.5*,*,0.9*" ColumnSpacing="8" AutomationProperties.Name="{Binding Spoken}">
-                  <TextBlock Classes="row-title" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Username}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="{Binding LastChanged}" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="3" Classes="claim-muted size-13" Text="{Binding Folder}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Border>
+        <ListBox Name="Logins" Classes="claim-options" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}"
+                 AutomationProperties.Name="{x:Static res:Strings.SavedLoginsThatMatchThisSite}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:LoginChoiceRow">
+              <Grid Classes="claim-option" ColumnDefinitions="1.2*,1.5*,Auto,0.9*" AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Spoken}">
+                <TextBlock Classes="claim-option-text" Text="{Binding Title}" />
+                <TextBlock Grid.Column="1" Classes="claim-option-text" Text="{Binding Username}" />
+                <TextBlock Grid.Column="2" Classes="claim-option-small" Text="{Binding LastChanged}" />
+                <TextBlock Grid.Column="3" Classes="claim-option-small" Text="{Binding Folder}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
         <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="claim deny" Content="{x:Static res:Strings.Cancel}" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="{x:Static res:Strings.UpdateLogin}" Command="{Binding AllowOnceCommand}" />

@@ -39,7 +39,13 @@ public sealed class AgentActivityViewTests
         await model.Looking;
         WindowInput.Drain();
 
+        var rows = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "AgentRows");
+        var group = Assert.IsType<ListBoxItem>(rows.ContainerFromItem(AgentListHeading.Found));
+        Assert.False(group.IsEffectivelyEnabled);
+        Assert.False(group.Focusable);
+        Assert.Equal(11.5, group.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible).FontSize);
         var row = model.Rows.Single(row => row.Label == "claude-code");
+        Assert.True(Assert.IsType<ListBoxItem>(rows.ContainerFromItem(row)).Focusable);
         model.Choose(row);
         WindowInput.Drain();
         var connect = window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "ConnectTool", IsEffectivelyVisible: true } && button.DataContext == row);

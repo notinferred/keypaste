@@ -204,6 +204,34 @@ public sealed class CardFrameTests
     // The cards that keep no facts behind Details; every other card must offer it.
     private static readonly HashSet<string> _noDetails = ["a sign-in frame's trust", "a login to update"];
 
+    [Fact]
+    public Task Saved_logins_are_named_single_line_choices_and_scroll_without_picking_one() => HeadlessSession.On(() =>
+    {
+        var model = new LoginChoiceViewModel(new LoginChoicePrompt
+        {
+            Identity = Core.Browser.BrowserIdentity.ChromeWebStore,
+            Site = "example.com",
+            Username = "sam",
+            Logins = [.. Enumerable.Range(1, 8).Select(i => new LoginChoice(new string((char)('a' + i), 32), "Mail", "sam", AppClock.Start, $"Folder {i}"))],
+        });
+        var window = Shown(new LoginChoiceWindow(model));
+        var logins = Descendant<ListBox>(window, "Logins");
+        Assert.Null(model.Picked);
+        Assert.False(model.AllowOnceCommand.CanExecute(null));
+        Assert.Equal(170, logins.Bounds.Height);
+        logins.ScrollIntoView(model.Rows[^1]);
+        WindowInput.Drain();
+        var choice = Assert.IsType<ListBoxItem>(logins.ContainerFromItem(model.Rows[^1]));
+        Assert.Equal(34, choice.Bounds.Height);
+        Assert.Equal(model.Rows[^1].Spoken, Avalonia.Automation.AutomationProperties.GetName(choice));
+        Assert.True(choice.Focusable);
+        Assert.Null(logins.SelectedItem);
+        logins.SelectedItem = model.Rows[^1];
+        Assert.Same(model.Rows[^1], model.Picked);
+        Assert.False(model.IsAnswered);
+        window.Close();
+    });
+
     /// <summary>Every card a request raises, each with its view model, for the checks every card answers to.</summary>
     internal static IEnumerable<(string Name, Window Window)> EveryCard()
     {

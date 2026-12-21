@@ -55,6 +55,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A14-search-filter.html",
         "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
         "final-2026-12-13/screens/403-search-no-results.html",
+        "final-2026-12-13/screens/410-narrow-1100.html",
         "final-2026-12-13/screens/209-generator.html",
         "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
         "app-additions-2026-12-17/screens/A17-generator-history.html",

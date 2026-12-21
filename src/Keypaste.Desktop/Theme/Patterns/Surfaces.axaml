@@ -36,6 +36,10 @@
       </Style>
     </ControlTheme>
 
+    <DataTemplate x:Key="MenuHeading">
+      <TextBlock Classes="section-heading" Text="{ReflectionBinding}" />
+    </DataTemplate>
+
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
       <Style Selector="^">
         <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
@@ -49,10 +53,8 @@
       </Style>
       <!-- A menu's heading, such as "New in Personal": a caption over its rows, never a row that is off. -->
       <Style Selector="^.heading">
-        <Setter Property="MinHeight" Value="24" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpMenuHeadingHeight}" />
+        <Setter Property="HeaderTemplate" Value="{StaticResource MenuHeading}" />
       </Style>
       <Style Selector="^.danger">
         <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
@@ -74,9 +76,8 @@
       </Setter>
       <!-- Its headings, the rows no command follows: a group's label at the label size in dim, as in Sort by and Group by. -->
       <Style Selector="^:disabled">
-        <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeadingHeight}" />
-        <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpMenuHeadingHeight}" />
+        <Setter Property="HeaderTemplate" Value="{StaticResource MenuHeading}" />
       </Style>
     </ControlTheme>
     <!-- A menu row that is one of a group, with its own icon: the All kinds menu's kinds (KindChoice), the one in force on the selection fill
@@ -205,11 +206,6 @@
   </Style>
 
   <!-- History shows Restore on hover, selection or keyboard focus. -->
-  <Style Selector="ListBox.history > ListBoxItem">
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-  </Style>
   <Style Selector="ListBox.history Button.row-restore">
     <Setter Property="Opacity" Value="0" />
   </Style>
@@ -425,7 +421,7 @@
     <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpWaitingHalo}" />
   </Style>
-  <!-- Agents' mark: these two shapes, against a running agent's filled dot, tell its state without colour. -->
+  <!-- Agents' warnings differ in shape so both can be read without colour. -->
   <Style Selector="Border.dot.stopped">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
@@ -461,19 +457,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Border.divider">
-    <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource KpLine}" />
-  </Style>
-
   <Style Selector="Border.sidebar.overlay">
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
 
-  <!-- A separator spans the pointed row's fill, inside the menu's padding alike, so the two line up. -->
-  <Style Selector="MenuFlyoutPresenter.raised Separator">
-    <Setter Property="Margin" Value="0,4" />
-  </Style>
   <Style Selector="MenuItem.danger ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>

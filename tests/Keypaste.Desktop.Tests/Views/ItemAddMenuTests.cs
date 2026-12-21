@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -273,22 +274,55 @@ public sealed class ItemAddMenuTests
         Assert.True(ReferenceEquals(shell.Named<TextBox>("NewItemTitle"), focused), $"the keyboard went to {(focused as Avalonia.Controls.Control)?.Name ?? focused?.ToString()}, not the title");
     });
 
-    /// <summary>The pointed row's fill and the separator share their insets, and the fill's corners are the inputs' radius.</summary>
-    [Fact]
-    public Task The_menus_rows_and_separator_line_up() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData("NewButton", 1)]
+    [InlineData("SortMenu", 2)]
+    public Task A_menu_heading_is_a_dim_label(string button, int count) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-item-add-insets-");
+        using var shell = new RenderedShell("keypaste-menu-label-", secondVault: "acme");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("NewButton");
+        var (menu, _) = shell.OpenMenu(button);
+        var labels = Menus.Presenter(menu).GetVisualDescendants().OfType<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible && text.Classes.Contains("section-heading")).ToList();
+        Assert.Equal(count, labels.Count);
+        Assert.True(shell.Window.TryFindResource("KpDim", shell.Window.ActualThemeVariant, out var token));
+        Assert.All(labels, label =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(label.Text));
+            Assert.Equal(11.5, label.FontSize);
+            Assert.Equal(FontWeight.Normal, label.FontWeight);
+            Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)label.Foreground!).Color);
+        });
+    });
+
+    /// <summary>A menu divider sits equally inside both edges of the pointed row's fill.</summary>
+    [Theory]
+    [InlineData("NewButton")]
+    [InlineData("ProjectMore")]
+    public Task The_menu_divider_is_inset_from_both_ends_of_the_rows(string button) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-menu-insets-");
+        if (button == "ProjectMore")
+        {
+            shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        }
+        else
+        {
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        }
+
+        var (menu, _) = shell.OpenMenu(button);
         var presenter = Menus.Presenter(menu);
         var fill = Menus.Rows(menu).First(row => row.Focusable).GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LayoutRoot");
         var separator = presenter.GetVisualDescendants().OfType<Separator>().First(line => line.IsVisible);
         var fillLeft = fill.TranslatePoint(default, presenter)!.Value.X;
         var separatorLeft = separator.TranslatePoint(default, presenter)!.Value.X;
 
-        Assert.Equal(fillLeft, separatorLeft, 1);
-        Assert.Equal(fillLeft + fill.Bounds.Width, separatorLeft + separator.Bounds.Width, 1);
+        Assert.Equal(new Thickness(4, 5), separator.Margin);
+        Assert.Equal(1, separator.Bounds.Height);
+        Assert.Equal(fillLeft + 4, separatorLeft, 1);
+        Assert.Equal(fillLeft + fill.Bounds.Width - 4, separatorLeft + separator.Bounds.Width, 1);
         Assert.True(shell.Window.TryFindResource("KpRadiusSmall", out var radius));
         Assert.Equal(radius, fill.CornerRadius);
     });

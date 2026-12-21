@@ -26,28 +26,22 @@
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
                     ShowsDetail="{Binding HasSelection}">
 
-      <!-- The list: its header with the title and the sort, then the two-line rows. A row carries no field value, because RecycledEntry has none. -->
-      <Border x:Name="ListColumn" ZIndex="1" Background="{DynamicResource KpPaneList}" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
+      <!-- A recycled row carries the name, origin and age only. -->
+      <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
         <DockPanel>
-          <!-- The title and how many items it holds, then Empty Trash and the order. -->
-          <Grid DockPanel.Dock="Top" ZIndex="1" Height="{DynamicResource KpBarHeight}" Margin="22,0,12,4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="4">
-            <TextBlock x:Name="ListTitle"
-                       Classes="list-title size-14"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource KpInk}"
-                       Text="{Binding ListTitle}"
-                       VerticalAlignment="Center" />
-            <TextBlock x:Name="TrashCount" Grid.Column="1" Classes="size-14" Foreground="{DynamicResource KpDim}" Margin="4,0,0,0" Text="{Binding CountText}" VerticalAlignment="Center" />
-            <!-- Every row at once, so it is offered only while there is something to empty. -->
-            <Button Grid.Column="3" Name="EmptyButton" Classes="ghost sm" IsVisible="{Binding !IsEmpty}" Command="{Binding EmptyCommand}"
-                    Content="{x:Static res:Strings.EmptyTrash}" AutomationProperties.Name="{x:Static res:Strings.EmptyTrash}" />
+          <StackPanel DockPanel.Dock="Top" ZIndex="1" Classes="list-head">
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+              <TextBlock x:Name="ListTitle" Classes="list-title" Text="{Binding ListTitle}" />
+              <TextBlock x:Name="TrashCount" Grid.Column="1" Classes="list-count" Text="{Binding CountText}" />
+              <Button Grid.Column="3" Name="EmptyButton" Classes="ghost sm" IsVisible="{Binding !IsEmpty}" Command="{Binding EmptyCommand}"
+                      Content="{x:Static res:Strings.EmptyTrash}" AutomationProperties.Name="{x:Static res:Strings.EmptyTrash}" />
               <Button x:Name="SortMenu"
                       Grid.Column="4"
                       Classes="more"
                       IsVisible="{Binding !IsEmpty}"
                       ToolTip.Tip="{x:Static res:Strings.SortThisList}"
                       AutomationProperties.Name="{x:Static res:Strings.SortThisList}">
-                <ctl:KpIcon Icon="list-filter" Size="16" />
+                <ctl:KpIcon Icon="list-filter" />
                 <Button.Flyout>
                   <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding SortChoices}">
                     <ctl:ButtonMenu.ItemContainerTheme>
@@ -58,7 +52,7 @@
                         <Setter Property="CommandParameter" Value="{Binding Column}" />
                         <Setter Property="Icon">
                           <Template>
-                            <ctl:KpIcon Icon="{Binding Arrow}" Size="14" />
+                            <ctl:KpIcon Classes="small" Icon="{Binding Arrow}" />
                           </Template>
                         </Setter>
                       </ControlTheme>
@@ -66,13 +60,13 @@
                   </ctl:ButtonMenu>
                 </Button.Flyout>
               </Button>
-          </Grid>
+            </Grid>
+          </StackPanel>
           <Panel>
             <ctl:EmptyState x:Name="TrashEmpty" Text="{Binding EmptyNote}" IsVisible="{Binding IsEmpty}" />
 
             <ListBox Name="TrashRows" AutomationProperties.Name="{x:Static res:Strings.DeletedItems}"
                      Classes="line-rows"
-                     Padding="0,0,0,6"
                      IsVisible="{Binding !IsEmpty}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ItemsSource="{Binding Rows}"
@@ -82,10 +76,10 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:TrashRow">
                   <!-- One line: the name in the monospace, how long ago it went in the dim text at the end; where it came from on the tooltip. -->
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Height="{DynamicResource KpRowHeight}" ToolTip.Tip="{Binding Summary}">
-                    <ctl:KpIcon Classes="row-kind" Icon="file" Size="16" VerticalAlignment="Center" />
+                  <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Summary}">
+                    <ctl:KpIcon Classes="row-kind" Icon="file" />
                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="count size-12" Foreground="{DynamicResource KpDim}" Text="{Binding Age}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Age}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>

@@ -1,10 +1,16 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -21,6 +27,69 @@ public sealed class ItemListDrawnTests
         vault.AddEntry(new VaultEntry { Title = "forum", Username = "me", Password = _weak, Url = "https://forum.example.com" });
         vault.AddEntry(new VaultEntry { Title = "forum (old)", Username = "old me", Password = "Zr8$wq1Np0aE-long-enough", Url = "https://www.example.com" });
     }
+
+    [Fact]
+    public Task Trash_keeps_the_list_header_and_a_single_line_for_each_deleted_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-trash-list-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.DeleteCommand.Execute(null);
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        trash.Selected = Assert.Single(trash.Rows);
+        shell.Frame();
+
+        Assert.Equal(14, shell.Named<TextBlock>("ListTitle").FontSize);
+        Assert.Equal(13, shell.Named<TextBlock>("TrashCount").FontSize);
+        var list = shell.Named<ListBox>("TrashRows");
+        var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+        Assert.True(row.IsSelected);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Assert.Equal(30, row.Bounds.Height);
+        Assert.Equal(new Thickness(6, 0), row.Margin);
+        Assert.Equal(new Thickness(12, 0), row.Padding);
+        var grid = row.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("list-row"));
+        Assert.Equal(10, grid.ColumnSpacing);
+        Assert.Equal(12, grid.Children.OfType<TextBlock>().Single(text => text.Text == trash.Selected.Age).FontSize);
+        var icon = grid.Children.OfType<KpIcon>().Single();
+        Assert.Equal(16, icon.Size);
+        Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)icon.Foreground!).Color);
+    });
+
+    [Fact]
+    public Task Machine_names_use_the_monospace_size_and_words_keep_the_body_size() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-type-", vault =>
+        {
+            foreach (var title in new[] { ".env.newsletter", "release-checklist", ".env.release", "API_TOKEN", "github.com", "Work email" })
+            {
+                vault.AddEntry(new VaultEntry { Title = title, Password = _weak });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "API_TOKEN");
+        shell.Frame();
+
+        var list = shell.Named<ListBox>("Rows");
+        Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
+        var selected = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected));
+        var kind = selected.GetVisualDescendants().OfType<ItemIcon>().Single();
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)kind.Foreground!).Color);
+        var names = list.GetVisualDescendants().OfType<MatchText>()
+            .Where(text => text.IsEffectivelyVisible && text.Classes.Contains("row-title")).ToDictionary(text => text.Whole!, StringComparer.Ordinal);
+        foreach (var title in new[] { ".env.newsletter", "release-checklist", ".env.release", "API_TOKEN" })
+        {
+            Assert.Contains("mono", names[title].Classes);
+            Assert.Equal(12.5, names[title].FontSize);
+        }
+
+        foreach (var title in new[] { "github.com", "Work email" })
+        {
+            Assert.DoesNotContain("mono", names[title].Classes);
+            Assert.Equal(13, names[title].FontSize);
+        }
+    });
 
     [Fact]
     public Task Pressing_a_sections_heading_folds_it_and_chooses_nothing() => HeadlessSession.On(() =>
@@ -54,7 +123,9 @@ public sealed class ItemListDrawnTests
         var heading = Assert.IsType<ListSection>(listed[at - 1]);
         Assert.Equal(["forum", "forum (old)"], listed.Skip(at).Take(2).Cast<EntryRow>().Select(row => row.Title).Order(StringComparer.Ordinal));
 
-        Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading)).Focus(NavigationMethod.Tab);
+        var fold = Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading));
+        Assert.Equal(heading.Spoken, AutomationProperties.GetName(fold));
+        Assert.True(fold.Focus(NavigationMethod.Tab));
         RenderedShell.Drain();
         Press(shell, PhysicalKey.ArrowDown);
         var first = Assert.IsType<EntryRow>(entries.Selected);
@@ -104,6 +175,18 @@ public sealed class ItemListDrawnTests
         Assert.True(entries.Detail.History.IsOpen);
         Assert.True(shell.Named<Control>("HistoryForm").IsEffectivelyVisible, "History did not show");
         Assert.False(shell.Named<Border>("ItemFields").IsEffectivelyVisible, "the fields stayed beside the history");
+
+        var revisions = shell.Named<ListBox>("Revisions");
+        revisions.SelectedIndex = 0;
+        shell.Frame();
+        var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        Assert.True(row.IsSelected);
+        var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
+        Assert.Equal(1, rule.Bounds.Height);
+        Assert.Equal(0, fill.BorderThickness.Bottom);
+        Assert.True(fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y <= rule.TranslatePoint(default, row)!.Value.Y);
+        Assert.True(row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow").IsEffectivelyVisible);
     });
 
     /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>

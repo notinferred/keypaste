@@ -42,7 +42,6 @@ internal sealed partial class ShellView : UserControl
         Cue = this.FindControl<DropCue>(nameof(Cue))!;
 
         var nav = this.FindControl<ListBox>("Nav")!;
-        nav.ContainerPrepared += OnSidebarRowPrepared;
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
         var rail = this.FindControl<ListBox>("RailNav")!;
         rail.ContainerPrepared += OnRailRowPrepared;
@@ -190,15 +189,6 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
     internal IShellMenus? Commands { get; init; }
 
-    /// <summary>Projects' and Folders' labels name the rows under them and cannot be chosen, as the kit draws both (A70).</summary>
-    private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        var heading = e.Container.DataContext is SectionRow;
-        e.Container.Focusable = !heading;
-        e.Container.Classes.Set("heading", heading);
-        e.Container.Classes.Set("section", heading);
-    }
-
     /// <summary>The rail draws a place's icon only: the projects and folders under their labels give way to the labels, and each label starts a group.</summary>
     private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
@@ -210,7 +200,8 @@ internal sealed partial class ShellView : UserControl
     /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow }
+        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { } row
+            && ListRow.GetIsHeading(row)
             && !source.GetSelfAndVisualAncestors().OfType<Button>().Any())
         {
             e.Handled = true;
