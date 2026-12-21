@@ -100,7 +100,12 @@ public sealed class ItemFieldSpacingTests
         Assert.True(lines.IsRevealed);
         Assert.Equal(title.TranslatePoint(default, sheet)!.Value.X, lines.TranslatePoint(default, sheet)!.Value.X);
         Assert.Equal(lines.FindResource("KpSans"), lines.FontFamily);
-        Assert.Equal(lines.FindResource("KpFontSizeBody"), lines.FontSize);
+        Assert.Equal(lines.FindResource("KpFontSizeBody"), lines.RenderedFontSize);
         Assert.Equal(lines.FindResource(lines.ActualThemeVariant, "KpText2"), lines.Foreground);
+
+        lines.EndReveal();
+        Assert.False(lines.IsRevealed);
+        Assert.Equal(lines.FontSize, lines.RenderedFontSize);
+        Assert.True(lines.RenderedFontSize >= 14);
     });
 }

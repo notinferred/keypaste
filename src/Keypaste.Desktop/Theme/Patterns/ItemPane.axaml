@@ -501,7 +501,7 @@
   <Style Selector="ctl|SheetBox.opened-note ctl|RevealedValue">
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpText2}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpText2}" />
