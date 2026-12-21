@@ -162,7 +162,7 @@ public sealed class FieldScreensExport
             new FieldWrite("Renews", "2027-03-02", Type: FieldType.Date),
             new FieldWrite("Production", "true", Type: FieldType.Checkbox),
             new FieldWrite("API token", "demo-api-token-4f2a9c", Type: FieldType.Secret),
-            new FieldWrite("Runbook", "Rotate each quarter.\nOwner: Maya\nPager: #ops", Type: FieldType.Note),
+            new FieldWrite("Runbook", "Review each quarter.\nCheck the build.\nUpdate the runbook.", Type: FieldType.Note),
             new FieldWrite("Certificate", DemoCertificate("api.acme.dev", expires, "api.acme.dev", "acme.dev"), Type: FieldType.Certificate),
             new FieldWrite("2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode),
             new FieldWrite("SSH key", DemoKey, Type: FieldType.PrivateKey),

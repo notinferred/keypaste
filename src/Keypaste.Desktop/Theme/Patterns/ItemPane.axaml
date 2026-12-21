@@ -128,6 +128,13 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
+  <!-- The row's hover shadow reaches into the pane margin. Only the scroll viewport should clip it. -->
+  <Style Selector="Border#ItemFields ctl|GroupedRows > ContentControl,
+                   Border#ItemFields ctl|GroupedRows > ItemsControl,
+                   Border#ItemFields ItemsControl#CustomFields,
+                   Border#ItemFields ctl|FieldRow.item-field">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="0" />
     <Setter Property="Focusable" Value="True" />
@@ -159,8 +166,7 @@
   <Style Selector="ctl|FieldRow.item-field.editing:pointerover, ctl|FieldRow.item-field.draft:pointerover">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <!-- In Edit every row is open, and only the row with the caret draws the edit line, across the whole row, its name's column too, with no box
-       round the name or the value. A refused edit marks the cell, a refused draft marks its row. -->
+  <!-- A field error replaces the edit line under the whole row, keeping the message clear of the label and value. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,
                    Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
@@ -168,9 +174,33 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="none" />
   </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place:error /template/ Border#Cell,
+  <Style Selector="Border.fields ctl|FieldRow.item-field.editing:error /template/ Border#Surface,
                    Border.fields ctl|FieldRow.item-field.draft:error /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <!-- The value keeps its letter spacing when the text editor takes the place of the selection. -->
+  <Style Selector="ctl|FieldRow.item-field.editing ctl|FieldCell.in-place TextBox.bare:not(.mono),
+                   ctl|FieldRow.item-field.editing ctl|UsernameBox.bare /template/ TextBox#PART_TextBox">
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="ContentControl.item-field-problem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="ContentTemplate">
+      <DataTemplate x:DataType="x:String">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+            <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="1" Classes="field-problem" Text="{Binding}" />
+        </Grid>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ContentControl.item-field-problem TextBlock.field-problem">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="Margin" Value="{StaticResource KpFieldProblemMargin}" />
   </Style>
   <!-- A machine name's value, as a variable's, in the monospace at its size, as its name is. -->
   <Style Selector="ctl|FieldRow.mono-value :is(TextBlock).value">
@@ -467,6 +497,14 @@
   </Style>
   <Style Selector="ctl|SheetBox.opened-note Grid.opened-note-head">
     <Setter Property="Margin" Value="{StaticResource KpOpenedNoteHeadMargin}" />
+  </Style>
+  <Style Selector="ctl|SheetBox.opened-note ctl|RevealedValue">
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="DigitBrush" Value="{DynamicResource KpText2}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->
   <Style Selector="Border.type-and-rules">

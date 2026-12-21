@@ -16,6 +16,9 @@ internal sealed class RowClick : AvaloniaObject
     public static readonly AttachedProperty<ICommand?> CommandProperty =
         AvaloniaProperty.RegisterAttached<RowClick, Control, ICommand?>("Command");
 
+    private static readonly AttachedProperty<int?> _pressedPointerProperty =
+        AvaloniaProperty.RegisterAttached<RowClick, Control, int?>("PressedPointer");
+
     static RowClick() => CommandProperty.Changed.AddClassHandler<Control>(Listen);
 
     private RowClick()
@@ -28,28 +31,56 @@ internal sealed class RowClick : AvaloniaObject
 
     private static void Listen(Control row, AvaloniaPropertyChangedEventArgs change)
     {
+        row.ClearValue(_pressedPointerProperty);
+        row.PointerPressed -= OnPressed;
         row.RemoveHandler(InputElement.PointerReleasedEvent, OnReleased);
+        row.PointerCaptureLost -= OnCancelled;
+        row.DataContextChanged -= OnCancelled;
+        row.DetachedFromVisualTree -= OnCancelled;
 
         if (change.NewValue is not null)
         {
-            row.AddHandler(InputElement.PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble);
+            row.PointerPressed += OnPressed;
+            row.AddHandler(InputElement.PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+            row.PointerCaptureLost += OnCancelled;
+            row.DataContextChanged += OnCancelled;
+            row.DetachedFromVisualTree += OnCancelled;
+        }
+    }
+
+    private static void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control row && e.GetCurrentPoint(row).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed
+            && !OnButton(row, e.Source))
+        {
+            row.SetValue(_pressedPointerProperty, e.Pointer.Id);
+        }
+    }
+
+    private static void OnCancelled(object? sender, EventArgs e)
+    {
+        if (sender is Control row)
+        {
+            row.ClearValue(_pressedPointerProperty);
         }
     }
 
     private static void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
-        // A release off the row, or on one of its buttons, is not the row's click.
-        if (sender is not Control row || e.InitialPressMouseButton != MouseButton.Left || e.Handled
-            || !new Rect(row.Bounds.Size).Contains(e.GetPosition(row))
-            || ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && row.IsVisualAncestorOf(button)))
+        if (sender is not Control row || row.GetValue(_pressedPointerProperty) != e.Pointer.Id || e.InitialPressMouseButton != MouseButton.Left)
         {
             return;
         }
 
-        if (GetCommand(row) is { } command && command.CanExecute(null))
+        row.ClearValue(_pressedPointerProperty);
+        if (!e.Handled && new Rect(row.Bounds.Size).Contains(e.GetPosition(row)) && !OnButton(row, e.Source)
+            && GetCommand(row) is { } command && command.CanExecute(null))
         {
             e.Handled = true;
             command.Execute(null);
         }
     }
+
+    private static bool OnButton(Control row, object? source) =>
+        (source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && row.IsVisualAncestorOf(button);
 }

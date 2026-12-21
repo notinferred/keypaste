@@ -19,7 +19,7 @@ namespace Keypaste.Desktop.Controls;
 /// from <see cref="Subject"/>. It asks the cell to reveal and never sees the value, so nothing it says can
 /// hold one (T-22).
 /// </remarks>
-internal sealed class RevealButton : Button
+internal sealed class RevealButton : FieldActionButton
 {
     /// <summary>The cell it shows.</summary>
     internal static readonly StyledProperty<RevealedValue?> TargetProperty =
@@ -83,17 +83,15 @@ internal sealed class RevealButton : Button
         set => SetValue(ShowsWordProperty, value);
     }
 
-    protected override Type StyleKeyOverride => typeof(Button);
-
     private bool IsShowing =>
         RevealedValue.Shown is { } shown && (Target is { } target ? ReferenceEquals(shown, target) : ReferenceEquals(shown.Source, TargetSource));
 
     /// <summary>Shows or hides its value as a click does, for its row's ⌘R.</summary>
     internal void Toggle() => OnClick();
 
-    protected override void OnClick()
+    protected override void Activate()
     {
-        base.OnClick();
+        base.Activate();
         (Target ?? CellAsking(TargetSource))?.ToggleReveal();
     }
 

@@ -82,13 +82,17 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly AttachedProperty<ClipboardCountdown?> ClipboardProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, ClipboardCountdown?>("Clipboard", null, inherits: true);
 
-    private readonly Button _copy;
+    private readonly FieldActionButton _copy;
     private readonly RevealButton _reveal;
-    private readonly Button _open;
+    private readonly FieldActionButton _open;
     private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Classes = { "small" } };
     private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Classes = { "small" }, IsVisible = false };
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
+    private long _ignoreThrough;
+    private long _feedbackVersion;
+    private IPointer? _pressedPointer;
+    private SelectableTextBlock? _pressedText;
 
     private readonly KpIcon _openGlyph = new() { Icon = "external-link", Classes = { "small" } };
     private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
@@ -100,13 +104,13 @@ internal sealed class CopyableValue : FieldCell
     public CopyableValue()
     {
         _reveal = new RevealButton { Name = "RevealToggle", IsVisible = false };
-        _open = new Button
+        _open = new FieldActionButton
         {
             Name = "OpenButton",
             IsVisible = false,
             Content = new StackPanel { Classes = { "action-words" }, Children = { _openGlyph, _openWord } },
         };
-        _copy = new Button
+        _copy = new FieldActionButton
         {
             Name = "CopyButton",
             Content = new StackPanel
@@ -119,6 +123,7 @@ internal sealed class CopyableValue : FieldCell
         Actions = new StackPanel { Classes = { "slot-buttons" }, Children = { _reveal, _open, _copy } };
         DressButtons();
 
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
         NameIcons();
@@ -220,10 +225,7 @@ internal sealed class CopyableValue : FieldCell
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _check?.Dispose();
-        _check = null;
         Listen(null);
-        HideCheck();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -232,6 +234,12 @@ internal sealed class CopyableValue : FieldCell
         ArgumentNullException.ThrowIfNull(change);
 
         base.OnPropertyChanged(change);
+
+        if (change.Property == DataContextProperty || change.Property == CommandProperty
+            || change.Property == CommandClickProperty || change.Property == SubjectProperty)
+        {
+            ResetField();
+        }
 
         if (change.Property == SubjectProperty || change.Property == CopyTipProperty || change.Property == ClickVerbProperty)
         {
@@ -293,6 +301,7 @@ internal sealed class CopyableValue : FieldCell
         }
 
         _clipboard = clipboard;
+        ResetField();
 
         if (_clipboard is not null)
         {
@@ -300,24 +309,84 @@ internal sealed class CopyableValue : FieldCell
         }
     }
 
-    // A copy lands under the label it was made with, which is the field's own, so whichever route copied it the field's icon says so.
-    private void OnLanded(string label)
+    private void ResetField()
     {
-        if (Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        // A release or an unfinished selection belongs to the item where it started.
+        if (_pressedPointer?.Captured is Visual target && this.IsVisualAncestorOf(target))
         {
-            Dispatcher.UIThread.Post(ShowCheck);
+            _pressedPointer.Capture(null);
+        }
+
+        _pressedPointer = null;
+        _pressedText = null;
+        _copy.CancelPress();
+        _reveal.CancelPress();
+        _open.CancelPress();
+        if (Content is SelectableTextBlock text)
+        {
+            text.SelectionStart = 0;
+            text.SelectionEnd = 0;
+        }
+
+        _ignoreThrough = _clipboard?.CopyRequests ?? 0;
+        _feedbackVersion++;
+        ClearCheck();
+    }
+
+    private void ClearCheck()
+    {
+        _check?.Dispose();
+        _check = null;
+        if (ShowsCheck)
+        {
+            HideCheck();
         }
     }
 
-    private void ShowCheck()
+    // A menu, shortcut or selection can also send a copy under this field's label.
+    private void OnLanded(string label, long request, CopySource? source)
     {
+        if (request <= _ignoreThrough)
+        {
+            return;
+        }
+
+        // A later success supersedes even a check still waiting for the UI thread.
+        var version = ++_feedbackVersion;
+        var matches = Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal)
+            && ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource);
+        if (matches || ShowsCheck)
+        {
+            Dispatcher.UIThread.Post(() => UpdateCheck(version, matches));
+        }
+    }
+
+    private void UpdateCheck(long version, bool matches)
+    {
+        if (_feedbackVersion != version)
+        {
+            return;
+        }
+
+        if (!matches)
+        {
+            ClearCheck();
+            return;
+        }
+
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
         UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(HideCheck),
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (_feedbackVersion == version)
+                {
+                    HideCheck();
+                }
+            }),
             null,
             CheckShownFor,
             Timeout.InfiniteTimeSpan);
@@ -380,15 +449,29 @@ internal sealed class CopyableValue : FieldCell
         RemeasureWords();
     }
 
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Visual source && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+        {
+            _pressedPointer = e.Pointer;
+            _pressedText = source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true);
+        }
+    }
+
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.
     private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
     {
-        if (CommandClick is { } open
+        var pressed = _pressedText;
+        var samePointer = ReferenceEquals(_pressedPointer, e.Pointer);
+        _pressedPointer = null;
+        _pressedText = null;
+        if (samePointer && pressed is not null && CommandClick is { } open
             && e.InitialPressMouseButton == MouseButton.Left
             && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)
             && e.Source is Visual source
-            && (source as SelectableTextBlock ?? source.FindAncestorOfType<SelectableTextBlock>()) is { } text
-            && this.IsVisualAncestorOf(text)
+            && ReferenceEquals(pressed, source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true))
+            && this.IsVisualAncestorOf(pressed)
+            && new Rect(pressed.Bounds.Size).Contains(e.GetPosition(pressed))
             && open.CanExecute(null))
         {
             open.Execute(null);
@@ -401,7 +484,7 @@ internal sealed class CopyableValue : FieldCell
         {
             e.Handled = true;
             _ = DataContext is ICountsCopies item
-                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection, item.CopySource))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
     }

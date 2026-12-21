@@ -162,7 +162,7 @@ public sealed class ItemKindTests : IDisposable
 
         var db = context.Open(_db).Fields.ToDictionary(row => row.Name);
         Assert.Equal(("5432", "DB.acme.internal", "PostgreSQL"), (db["Port"].Value, db["Host"].Value, db["Engine"].Value));
-        // Access is a note, which starts hidden like any note: its lines are read only when its eye shows them.
+        // Access is a named Note. Only its dialog shows the lines.
         Assert.True(db["Access"].IsMultiline);
         Assert.False(db["Access"].ShowsInClear);
         Assert.Null(db["Access"].Value);

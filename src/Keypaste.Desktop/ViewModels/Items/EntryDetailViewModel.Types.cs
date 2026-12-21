@@ -59,7 +59,7 @@ internal sealed partial class EntryDetailViewModel
 
             return spec is null
                 ? (null, FieldCodeProblem(row, refusal))
-                : (new EntryTotpRow(this, _session.Clock, _post, spec.Digits, spec.Period, () => ReadFieldCode(row), row.DisplayName), null);
+                : (new EntryTotpRow(this, _session.Clock, _post, spec.Digits, spec.Period, () => ReadFieldCode(row), row.DisplayName, row.CopySource), null);
         }
         catch (VaultException e)
         {

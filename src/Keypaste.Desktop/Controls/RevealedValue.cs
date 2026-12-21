@@ -63,6 +63,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize), 14d);
 
+    /// <summary>Optional type size for the revealed text, leaving the mask at its own size.</summary>
+    internal static readonly StyledProperty<double?> ShownFontSizeProperty =
+        AvaloniaProperty.Register<RevealedValue, double?>(nameof(ShownFontSize));
+
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(Foreground));
 
@@ -124,8 +128,8 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -167,6 +171,14 @@ internal sealed class RevealedValue : Control
         get => GetValue(FontSizeProperty);
         set => SetValue(FontSizeProperty, value);
     }
+
+    internal double? ShownFontSize
+    {
+        get => GetValue(ShownFontSizeProperty);
+        set => SetValue(ShownFontSizeProperty, value);
+    }
+
+    internal double RenderedFontSize => IsRevealed ? ShownFontSize ?? FontSize : FontSize;
 
     internal IBrush? Foreground
     {
@@ -605,7 +617,7 @@ internal sealed class RevealedValue : Control
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
             new Typeface(FontFamily),
-            FontSize,
+            drawn is null ? RenderedFontSize : FontSize,
             _shown is null ? MaskBrush ?? Foreground : Foreground);
 
         if (drawn is null && _shown is { } shown)

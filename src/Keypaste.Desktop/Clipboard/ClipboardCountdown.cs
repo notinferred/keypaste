@@ -88,8 +88,11 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>Whether the toast names what was copied: for a secret while it counts down, for anything else for <see cref="PlainShownFor"/>.</summary>
     internal bool ShowsLabel => IsCounting || _plainShown is not null;
 
-    /// <summary>A copy reached the clipboard, with what it was, the field's label, never its value.</summary>
-    internal event Action<string>? Landed;
+    /// <summary>The label, request number and optional field marker let a field recognise its own successful copy.</summary>
+    internal event Action<string, long, CopySource?>? Landed;
+
+    /// <summary>Includes requests still queued or waiting for the clipboard when a field is reused for another item.</summary>
+    internal long CopyRequests { get; private set; }
 
     /// <summary>What was copied — a field name, never a value.</summary>
     internal string Label => _label;
@@ -147,32 +150,36 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>Copies a secret and starts the countdown.</summary>
     /// <param name="secret">The value. Never stored on this object.</param>
     /// <param name="label">What it was — "Password", "STRIPE_KEY". Never a value.</param>
+    /// <param name="source">Which item's field can confirm the copy, if any.</param>
     /// <returns>A task that completes when the copy has been attempted.</returns>
     /// <remarks>
     /// A second copy supersedes the first: the running countdown ends without clearing, because
     /// what is on the clipboard once this returns is the new secret and the new countdown owns it.
     /// </remarks>
-    internal Task CopyAsync(string secret, string label)
+    internal Task CopyAsync(string secret, string label, CopySource? source = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Run(() => CopyCoreAsync(secret, label));
+        var request = ++CopyRequests;
+        return Run(() => CopyCoreAsync(secret, label, request, source));
     }
 
     /// <summary>Copies something that is not a secret, with no countdown and no clear.</summary>
     /// <param name="text">The text.</param>
     /// <param name="label">What it was.</param>
+    /// <param name="source">Which item's field can confirm the copy, if any.</param>
     /// <returns>A task that completes when the copy has been attempted.</returns>
     /// <remarks>
     /// The <c>keypaste run &lt;project&gt; --</c> helper. Taking a command line back seconds
     /// after somebody asked for it would be a small hostility, and there is nothing to protect. It
     /// is not owned, so a lock arriving a moment later leaves it exactly where it landed.
     /// </remarks>
-    internal Task CopyPlainAsync(string text, string label)
+    internal Task CopyPlainAsync(string text, string label, CopySource? source = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Run(() => PlainCoreAsync(text, label));
+        var request = ++CopyRequests;
+        return Run(() => PlainCoreAsync(text, label, request, source));
     }
 
     /// <summary>
@@ -323,7 +330,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
     }
 
-    private async Task CopyCoreAsync(string secret, string label)
+    private async Task CopyCoreAsync(string secret, string label, long request, CopySource? source)
     {
         var previous = Take();
         var epoch = _epoch;
@@ -370,10 +377,10 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
             TimeSpan.FromSeconds(1));
 
         RaiseEverything();
-        Landed?.Invoke(label);
+        Landed?.Invoke(label, request, source);
     }
 
-    private async Task PlainCoreAsync(string text, string label)
+    private async Task PlainCoreAsync(string text, string label, long request, CopySource? source)
     {
         var previous = Take();
         var epoch = _epoch;
@@ -400,7 +407,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         {
             _plainShown = _clock.CreateTimer(_ => _post(() => EndPlain(epoch)), null, PlainShownFor, Timeout.InfiniteTimeSpan);
             RaiseEverything();
-            Landed?.Invoke(label);
+            Landed?.Invoke(label, request, source);
         }
     }
 

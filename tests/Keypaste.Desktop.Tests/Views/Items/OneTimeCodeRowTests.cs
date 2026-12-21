@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -11,6 +12,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -34,8 +36,23 @@ public sealed class OneTimeCodeRowTests
         vault.SetFields(box, [new FieldWrite("GitHub 2FA", _fieldSetup, Type: FieldType.OneTimeCode)]);
     }
 
+    private static void SeedTwo(Vault vault)
+    {
+        Seed(vault);
+        vault.AddEntry(new VaultEntry { Title = "other", Username = "dev" });
+        Assert.True(vault.SetTotp(new EntryName(string.Empty, "other"), _fieldSetup));
+    }
+
     private static FieldRow Row(RenderedShell shell, string label) =>
         shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.IsEffectivelyVisible && row.Label == label);
+
+    private static EntriesViewModel OpenBox(RenderedShell shell)
+    {
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+        return entries;
+    }
 
     [Fact]
     public Task Both_code_rows_are_ordinary_rows_with_a_ring_at_the_end_and_no_line_under() => HeadlessSession.On(() =>
@@ -163,6 +180,265 @@ public sealed class OneTimeCodeRowTests
         shell.Tap(reason);
         shell.Settle();
         Assert.Equal(copies, shell.Clipboard.SetCount);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task Return_copies_only_the_displayed_code_and_a_second_Return_opens_the_item_edit(bool custom, bool hold) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-keyboard-", Seed);
+        var entries = OpenBox(shell);
+
+        var row = Row(shell, custom ? "GitHub 2FA" : Strings.TOTP);
+        var field = Assert.IsAssignableFrom<ItemField>(row.DataContext);
+        Assert.Equal(FieldType.OneTimeCode, field.Type);
+        Assert.Null(field.RevealSource);
+        Assert.Same(field.Code!.CopyCommand, RowClick.GetCommand(row));
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        if (hold)
+        {
+            // Auto-repeat sends another key-down before the first release.
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Settle();
+            AssertCodeCopied(shell, field, 1);
+        }
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        AssertCodeCopied(shell, field, 1);
+
+        if (hold)
+        {
+            // The second press moves focus to an editor. Its repeats must not also confirm the edit.
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Settle();
+            Assert.True(entries.Detail!.IsEditing);
+        }
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.True(entries.Detail!.IsEditing);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Assert.Empty(row.GetVisualDescendants().OfType<SecretEditor>());
+        Assert.False(DrawsSetup(shell, _setup));
+        AutomationSurface.AssertNothingExposes(shell.Window, _setup);
+        AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
+    });
+
+    private static (EntriesViewModel Entries, FieldRow Row) CopyItemCode(RenderedShell shell, bool hold)
+    {
+        var entries = OpenBox(shell);
+        var row = Row(shell, Strings.TOTP);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        if (!hold)
+        {
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        }
+
+        shell.Settle();
+        AssertCodeCopied(shell, entries.Detail!.CodeField, 1);
+        return (entries, row);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_first_Return_on_a_reused_code_row_copies_the_new_items_code(bool heldAcrossItems) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-reused-", SeedTwo);
+        var (entries, row) = CopyItemCode(shell, heldAcrossItems);
+
+        entries.Selected = entries.Rows.Single(row => row.Title == "other");
+        shell.Settle();
+        Assert.Same(row, Row(shell, Strings.TOTP));
+        Assert.True(row.IsFocused);
+        Assert.Same(entries.Detail!.CodeField, row.DataContext);
+        if (heldAcrossItems)
+        {
+            WindowInput.Enter(shell.Window);
+            Assert.False(entries.Detail.IsEditing);
+            Assert.Equal(1, shell.Clipboard.SetCount);
+        }
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        AssertCodeCopied(shell, entries.Detail.CodeField, 2);
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.True(entries.Detail.IsEditing);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_focus_change_or_another_key_breaks_the_two_Returns_on_the_code_row(bool moveFocus) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-interrupted-", Seed);
+        var (entries, row) = CopyItemCode(shell, hold: false);
+
+        if (moveFocus)
+        {
+            Assert.True(Row(shell, Strings.Username).Focus(NavigationMethod.Tab));
+            Assert.True(row.Focus(NavigationMethod.Tab));
+        }
+        else
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.A, RawInputModifiers.None);
+        }
+
+        Assert.True(row.IsFocused);
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        AssertCodeCopied(shell, entries.Detail!.CodeField, 2);
+    });
+
+    [Fact]
+    public Task A_held_Return_cannot_copy_another_code_when_focus_moves() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-focus-", Seed);
+        var (entries, _) = CopyItemCode(shell, hold: true);
+
+        var next = Row(shell, "GitHub 2FA");
+        Assert.True(next.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        AssertCodeCopied(shell, entries.Detail!.CodeField, 1);
+        WindowInput.Enter(shell.Window);
+        AssertCodeCopied(shell, Assert.IsType<EntryFieldRow>(next.DataContext), 2);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Returning_to_the_window_does_not_complete_a_previous_edit_shortcut(bool held) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-window-", Seed);
+        var (entries, row) = CopyItemCode(shell, held);
+        WindowInput.Deactivate(shell.Window);
+        shell.Window.Activate();
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        AssertCodeCopied(shell, entries.Detail!.CodeField, 2);
+    });
+
+    [Fact]
+    public Task Releasing_Return_in_a_menu_does_not_trap_the_next_press_in_the_item() => HeadlessSession.On(() =>
+    {
+        using var motion = new DrivenMenuMotion(reduced: true);
+        using var shell = new RenderedShell("keypaste-code-menu-", Seed);
+        var (entries, row) = CopyItemCode(shell, hold: true);
+        var (menu, popup) = shell.OpenMenu("EntryMenu");
+        Assert.True(Menus.Rows(menu).First(item => item.IsEffectivelyVisible && item.IsEffectivelyEnabled).Focus(NavigationMethod.Tab));
+        popup.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        menu.Hide();
+        shell.Settle();
+        Assert.False(menu.IsOpen);
+
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        AssertCodeCopied(shell, entries.Detail!.CodeField, 2);
+    });
+
+    [Fact]
+    public Task A_lock_detaches_the_pressed_row_and_the_unlock_screen_gets_its_own_Return() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-lock-", Seed);
+        var (_, row) = CopyItemCode(shell, hold: true);
+        shell.PressLock();
+        Assert.False(row.IsAttachedToVisualTree());
+        Assert.True(shell.Clipboard.Content is null);
+
+        var button = shell.Named<Button>("OpenAnotherVault");
+        var clicked = false;
+        button.Click += (_, _) => clicked = true;
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        Assert.True(clicked);
+    });
+
+    private static void AssertCodeCopied(RenderedShell shell, ItemField field, int copies)
+    {
+        Assert.False(field.Owner.IsEditing);
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount >= copies; }, TimeSpan.FromSeconds(5), "Return did not copy a code");
+        Assert.Equal(copies, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == field.Code!.Code.Replace(" ", string.Empty, StringComparison.Ordinal));
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.False(DrawsSetup(shell, _setup));
+        Assert.False(DrawsSetup(shell, _fieldSetup));
+        AutomationSurface.AssertNothingExposes(shell.Window, _setup);
+        AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
+    }
+
+    // A separate editor can show a named field during whole-item Edit. Check the whole window before that second press.
+    private static bool DrawsSetup(RenderedShell shell, string setup) => shell.Window.GetVisualDescendants().OfType<SecretEditor>().Any(editor =>
+        editor.IsEffectivelyVisible && editor.ShowsValue && string.Equals(editor.Sink?.RevealEntered()?.Reveal(), setup, StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task A_press_and_release_on_different_codes_never_copies(bool switchItem, bool onButton) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-press-", SeedTwo);
+        var entries = OpenBox(shell);
+
+        var before = Row(shell, Strings.TOTP);
+        shell.Hover(before);
+        shell.Press(Target(before));
+        if (switchItem)
+        {
+            entries.Selected = entries.Rows.Single(row => row.Title == "other");
+            shell.Settle();
+        }
+
+        var after = Row(shell, switchItem ? Strings.TOTP : "GitHub 2FA");
+        if (switchItem)
+        {
+            Assert.Same(before, after);
+            Assert.Same(entries.Detail!.CodeField, after.DataContext);
+        }
+
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        shell.Release(Target(after));
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        Assert.False(entries.Detail!.IsEditing);
+
+        shell.Hover(after);
+        shell.Tap(Target(after));
+        AssertCodeCopied(shell, Assert.IsAssignableFrom<ItemField>(after.DataContext), 1);
+
+        Control Target(FieldRow row) => onButton
+            ? row.GetVisualDescendants().OfType<CopyableValue>().Single().CopyButton
+            : row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label" && text.IsEffectivelyVisible);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Search_confirms_a_code_copy_only_on_the_same_item(bool sameItem) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-code-search-", SeedTwo);
+        var entries = OpenBox(shell);
+        var value = Row(shell, Strings.TOTP).GetVisualDescendants().OfType<CopyableValue>().Single();
+        var search = (ISearchBarHost)shell.Shell;
+        var title = sameItem ? "box" : "other";
+        var target = search.Find(title, SearchScope.ThisVault).Single(row => row.Title == title);
+        Assert.True(await search.CopyAsync(target, SearchCopy.OneTimeCode).ConfigureAwait(true));
+        shell.Settle();
+
+        // The other item uses the named code's setup.
+        var expected = sameItem ? entries.Detail!.CodeField.Code : entries.Detail!.Fields.Single(field => field.Name == "GitHub 2FA").Code;
+        Assert.True(shell.Clipboard.Content == expected!.Code.Replace(" ", string.Empty, StringComparison.Ordinal));
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.Equal(sameItem, value.ShowsCheck);
+        AutomationSurface.AssertNothingExposes(shell.Window, _setup);
+        AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
     });
 
     [Fact]

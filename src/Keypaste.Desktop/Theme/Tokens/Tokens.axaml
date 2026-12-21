@@ -387,6 +387,7 @@
   <x:Double x:Key="KpFieldLinesSpacing">2</x:Double>
   <x:Double x:Key="KpCellActionsSpacing">4</x:Double>
   <!-- A field's note, at the value's 8 inset and 4 under it. -->
+  <Thickness x:Key="KpFieldProblemMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpFieldNoteMargin">8,4,0,0</Thickness>
   <!-- What agents get, and a type held for confirmation, under a field's value at its 8 inset. -->
   <Thickness x:Key="KpAgentsGetMargin">8,0,0,4</Thickness>

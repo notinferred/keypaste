@@ -52,8 +52,8 @@ internal static class ComponentSheet
         ("boxed-table", 660, 92, Details),
         ("field-row", 660, 54, () => FieldRows(Row("Username", Plain("news@acme.dev")))),
         ("field-row-hover", 660, 54, () => FieldRows(Pointed(Row("Password", Masked())))),
-        ("field-row-editing", 660, 54, () => FieldRows(Row("Username", Editor("news@acme.dev", problem: null), editing: true))),
-        ("field-row-error", 660, 76, () => FieldRows(Row("Username", Editor("news@acme.dev", problem: "The vault could not be saved."), editing: true))),
+        ("field-row-editing", 660, 54, () => FieldRows(Editor("news@acme.dev", problem: null))),
+        ("field-row-error", 660, 76, () => FieldRows(Editor("news@acme.dev", problem: "The vault could not be saved."))),
 
         ("field-rest", 420, 50, () => Field("news@acme.dev")),
         ("field-placeholder", 420, 50, () => Field(string.Empty, "Username or email")),
@@ -300,7 +300,7 @@ internal static class ComponentSheet
     };
 
     // The item pane holds its field rows in the fields' frame inside the scroller.
-    private static ScrollViewer FieldRows(params FieldRow[] rows)
+    private static ScrollViewer FieldRows(params Control[] rows)
     {
         var grouped = new GroupedRows();
         grouped.Children.AddRange(rows);
@@ -341,17 +341,17 @@ internal static class ComponentSheet
     };
 
     // A value being edited in place, holding the keyboard, and the line that says why it couldn't be kept when it couldn't.
-    private static StackPanel Editor(string value, string? problem)
+    private static Control Editor(string value, string? problem)
     {
         var input = Focused(new UsernameBox { Text = value, Classes = { "bare" }, ListsAsTyped = true });
-        var editor = new FieldCell { HasError = problem is not null, Content = input, Classes = { "in-place" } };
-        var cell = new StackPanel { Children = { editor } };
-        if (problem is not null)
+        var row = Row("Username", new FieldCell { Content = input, Classes = { "in-place" } }, editing: true);
+        if (problem is null)
         {
-            cell.Children.Add(Text(problem, "field-problem", "under"));
+            return row;
         }
 
-        return cell;
+        row.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        return new StackPanel { Children = { row, new ContentControl { Classes = { "item-field-problem" }, Content = problem } } };
     }
 
     // A menu as a button opens it: its rows, a separator where a row has no words, and each row's class, such as danger, or the pointer on it.
