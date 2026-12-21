@@ -235,8 +235,9 @@ function enabled(node, seconds) {
   return until(seconds, () => (ax.text(node.element, 'AXEnabled') === '0' ? null : true)) !== null;
 }
 
-function press(node, locator) {
+function press(node, locator, beforePress) {
   if (!enabled(node, 10)) throw new Refused(`'${locator}' stayed disabled for 10 s`);
+  if (beforePress) beforePress();
   // A press answers only once what it starts, such as a save, has run: wait as a person would, not the default 6 s.
   $.AXUIElementSetMessagingTimeout(node.element, 60);
   const began = Date.now();
@@ -268,7 +269,7 @@ function over(pid, node, point, trace, listHit) {
 }
 
 // A real pointer click at the element's centre, once the app has brought it into view.
-function click(pid, node, locator, kind, resolve) {
+function click(pid, node, locator, kind, resolve, beforePress) {
   $.AXUIElementPerformAction(node.element, $('AXScrollToVisible'));
   front(pid);
   const trace = resolve ? {} : null;
@@ -292,6 +293,10 @@ function click(pid, node, locator, kind, resolve) {
       const current = hitCentre();
       if (!current) throw new Refused(`field hit changed on hover (${trace.hit})`);
       if (current.x !== point.x || current.y !== point.y) throw new Refused('field centre moved on hover');
+    }
+    if (beforePress && type === mouse.down) {
+      beforePress();
+      if (!over(pid, node, point)) throw new Refused('the item menu moved before the click');
     }
     $.CGEventPost(HID_TAP, $.CGEventCreateMouseEvent(null, type, point, type === MOUSE_MOVED ? 0 : mouse.button));
     delay(0.08);
@@ -471,6 +476,32 @@ function sendKey(pid, chord) {
   else throw new Unimplemented(`the chord ${chord}`);
 }
 
+// AXSelected can add a row without changing the item shown in the detail pane.
+function itemSelection(pid, listId, name) {
+  const root = window(pid);
+  if (!root) return null;
+  const all = walk(root, () => false);
+  if (all.length >= LIMIT || all.some(n => n.depth >= DEPTH)) throw new Refused('incomplete item tree');
+  const lists = all.filter(n => n.identifier === listId && n.role === 'AXList');
+  if (lists.length !== 1) return null;
+  const rows = all.filter(node => {
+    if (node.role !== 'AXRow') return false;
+    for (let i = node.parent; i >= 0; i = all[i].parent) if (all[i].role === 'AXList') return all[i] === lists[0];
+    return false;
+  });
+  const matches = rows.filter(n => n.attribute('AXTitle').startsWith(name + ', '));
+  if (matches.length !== 1) return null;
+  const selected = rows.filter(n => n.attribute('AXSelected') === '1');
+  const title = all.filter(n => n.identifier === (listId === 'Rows' ? 'EntryTitle' : 'DetailTitle'));
+  const ready = selected.length === 1 && selected[0] === matches[0] && title.length === 1 && title[0].attribute('AXValue') === name;
+  return { row: matches[0], selected, ready };
+}
+
+function requireItem(pid, listId, name) {
+  const current = itemSelection(pid, listId, name);
+  if (!current || !current.ready) throw new Refused('the requested item is not the sole selection and displayed detail');
+}
+
 function act(pid, action, args) {
   switch (action) {
     case 'window': {
@@ -532,6 +563,23 @@ function act(pid, action, args) {
       const [title, value, description] = found.node.texts;
       return value || title || description;
     }
+    case 'select-item': {
+      const read = () => itemSelection(pid, args[1], args[0]);
+      const state = until(10, read);
+      if (!state) throw new Refused('no unique matching item in the list');
+      const set = (node, selected) => {
+        const status = ax.set(node.element, 'AXSelected', $.NSNumber.numberWithBool(selected));
+        if (status !== 0) throw new Refused(`the item refused selection (${status})`);
+      };
+      for (const row of state.selected) if (row !== state.row) set(row, false);
+      const current = until(5, read);
+      if (!current) throw new Refused('the item went away during selection');
+      if (!current.selected.includes(current.row)) set(current.row, true);
+      if (!until(5, () => { const item = read(); return item && item.ready ? item : null; })) {
+        throw new Refused('the sole selected row and the detail pane did not settle on the requested item');
+      }
+      return 'verified the sole selected item and its detail';
+    }
     case 'select': {
       const found = located(pid, args[0]);
       if (!found) throw new Refused(`no text '${args[0]}' to select`);
@@ -571,13 +619,15 @@ function act(pid, action, args) {
       }
       return `selected item ${wanted} of '${args[0]}'`;
     }
+    case 'invoke-item':
     case 'invoke':
     case 'toggle': {
       // Avalonia lists no actions on macOS, yet performs AXPress.
       const found = located(pid, args[0], node => PRESSABLE.test(node.role));
       if (!found) throw new Refused(`no button '${args[0]}'`);
-      press(found.node, args[0]);
-      return `${action === 'invoke' ? 'invoked' : 'toggled'} '${args[0]}'`;
+      const guard = action === 'invoke-item' ? () => requireItem(pid, args[1], args[2]) : null;
+      press(found.node, args[0], guard);
+      return `${action === 'toggle' ? 'toggled' : 'invoked'} '${args[0]}'`;
     }
     case 'toggle-state':
     case 'check': {
@@ -613,12 +663,14 @@ function act(pid, action, args) {
       if (!until(5, () => customField(pid, args[0], true))) throw new Refused('the named field editor did not have keyboard focus');
       return `clicked the field at ${point.x},${point.y} and verified its editor has focus`;
     }
+    case 'click-item':
     case 'click':
     case 'right-click': {
       const found = located(pid, args[0]);
       if (!found) throw new Refused(`nothing named '${args[0]}' to click`);
-      const point = click(pid, found.node, args[0], action === 'click' ? 'left' : 'right');
-      return `${action === 'click' ? 'clicked' : 'right-clicked'} '${args[0]}' at ${point.x},${point.y}`;
+      const guard = action === 'click-item' ? () => requireItem(pid, args[1], args[2]) : null;
+      const point = click(pid, found.node, args[0], action === 'right-click' ? 'right' : 'left', null, guard);
+      return `${action === 'right-click' ? 'right-clicked' : 'clicked'} '${args[0]}' at ${point.x},${point.y}`;
     }
     case 'focus': {
       const found = located(pid, args[0]);
@@ -691,9 +743,9 @@ function run(argv) {
       print(`${error.message} not implemented on macos`);
       $.exit(2);
     }
-    const field = argv[1] === 'edit-field';
-    const said = error instanceof Refused ? error.message : field ? 'could not verify the field editor' : `${argv[1]} failed: ${error.message}`;
-    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`, field), ''));
+    const structureOnly = argv[1] === 'edit-field' || argv[1].endsWith('-item');
+    const said = error instanceof Refused ? error.message : structureOnly ? `could not verify ${argv[1]}` : `${argv[1]} failed: ${error.message}`;
+    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`, structureOnly), ''));
     $.exit(1);
   }
   $.exit(0);

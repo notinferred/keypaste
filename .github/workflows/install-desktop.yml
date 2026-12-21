@@ -246,6 +246,7 @@ jobs:
         run: ./scripts/prepare-desktop-windows-arm64.ps1
 
       - name: Install and exercise the candidate
+        id: candidate
         if: ${{ matrix.rid != 'win-arm64' || steps.privacy.outcome == 'success' }}
         shell: bash
         env:
@@ -263,8 +264,7 @@ jobs:
             bash scripts/exercise-desktop-install.sh "$RID" "$candidate" "$VERSION" "$RUNNER_TEMP/cli" install-desktop
           fi
 
-      # The acts run in the app the install exercise left installed, whatever its checks found; each act says what it
-      # could not reach.
+      # On Windows ARM64 a failed install can mean the app never took focus. No later act may send input.
       - name: Install a terminal for the acts (Linux)
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         shell: bash
@@ -292,7 +292,7 @@ jobs:
 
       # Never with no version, which names the candidate the acts read, as when the rehearsal's could not be read.
       - name: Perform R.1a's acts in the installed app
-        if: ${{ !cancelled() && (matrix.rid != 'win-arm64' || steps.privacy.outcome == 'success') && (needs.inputs.outputs.version || steps.rv.outputs.version) != '' }}
+        if: ${{ !cancelled() && (matrix.rid != 'win-arm64' || steps.candidate.outcome == 'success') && (needs.inputs.outputs.version || steps.rv.outputs.version) != '' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

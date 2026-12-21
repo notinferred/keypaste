@@ -10,8 +10,6 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Name Setup -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
@@ -51,17 +49,9 @@ function RequireWindowIdentity($window, $owner) {
   if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
 }
 
-function RequireShellState([IntPtr]$desktop, [uint32]$explorerId, [IntPtr]$expectedFront) {
-  $shell = Get-Process -Id $explorerId
-  if ($shell.Id -ne $explorerId -or $shell.SessionId -ne $owner.SessionId -or $shell.ProcessName -ne 'explorer' -or
-      -not [string]::Equals($shell.Path, "$env:SystemRoot\explorer.exe", [StringComparison]::OrdinalIgnoreCase)) {
-    Refuse 'Could not verify the Explorer process in the setup session'
-  }
-  if ([Keypaste.Setup]::GetShellWindow() -ne $desktop -or (OwnerId $desktop) -ne $explorerId -or
-      -not [Keypaste.Setup]::IsWindowVisible($desktop) -or (OwnerId $handle) -ne $owner.Id -or
-      [Keypaste.Setup]::IsWindowVisible($handle) -or [Keypaste.Setup]::GetForegroundWindow() -ne $expectedFront) {
-    Refuse 'The Explorer desktop, hidden setup window or expected foreground changed'
-  }
+# The next step launches keypaste. Its driver must distinguish no setup from a missing preparation result.
+function RecordSetup([string]$state) {
+  [IO.File]::AppendAllText($env:GITHUB_ENV, "KEYPASTE_WINDOWS_SETUP=$state" + [Environment]::NewLine)
 }
 
 function Visible($info) {
@@ -71,7 +61,6 @@ function Visible($info) {
 }
 
 function RequireSetupWindow($window, $headings, [string]$text) {
-  if ($null -eq $headings) { Refuse 'The heading query returned no collection' }
   foreach ($heading in $headings) {
     if (Visible $heading.Current) { return }
   }
@@ -145,13 +134,14 @@ function RequireSetupWindow($window, $headings, [string]$text) {
 }
 
 $handle = [Keypaste.Setup]::GetForegroundWindow()
-if ($handle -eq [IntPtr]::Zero) { return }
+if ($handle -eq [IntPtr]::Zero) { RecordSetup 'none'; return }
 $auto = [System.Windows.Automation.AutomationElement]
 $window = $auto::FromHandle($handle)
 $headingText = 'Choose privacy settings for your device'
 $heading = New-Object System.Windows.Automation.PropertyCondition($auto::NameProperty, $headingText)
 $prompts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $heading)
-if ($prompts.Count -eq 0 -and $window.Current.Name -cne 'Microsoft account') { return }
+if ($null -eq $prompts) { Refuse 'The heading query returned no collection' }
+if ($prompts.Count -eq 0 -and $window.Current.Name -cne 'Microsoft account') { RecordSetup 'none'; return }
 
 $owner = Get-Process -Id (OwnerId $handle)
 $setupFamily = 'Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy'
@@ -173,64 +163,21 @@ RequireWindowIdentity $window $owner
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {
   Refuse 'The setup window or its owner changed'
 }
-# ShowWindow reports prior visibility. Verify the resulting visibility and focus separately.
+# ShowWindow reports prior visibility. The launched app must gain focus on its own.
 if (-not [Keypaste.Setup]::ShowWindow($handle, [Keypaste.Setup]::SW_HIDE)) {
   Refuse 'The Windows setup window was no longer visible at the hide request'
 }
-
-# A focus change can briefly leave no foreground window. Wait for a stable handoff to another process.
 $deadline = [DateTime]::UtcNow.AddSeconds(5)
-$hidden = $away = $false
-$previous = [IntPtr]::Zero
-$clear = 0
+$hidden = 0
 do {
-  $visible = [Keypaste.Setup]::IsWindowVisible($handle)
-  $front = [Keypaste.Setup]::GetForegroundWindow()
-  $foreground = $front -eq $handle
-  $frontVisible = $front -ne [IntPtr]::Zero -and [Keypaste.Setup]::IsWindowVisible($front)
-  $sameOwner = (OwnerId $handle) -eq $owner.Id
-  if (-not $sameOwner -or ($hidden -and $visible) -or ($away -and $foreground)) { break }
-  $hidden = -not $visible
-  $away = $away -or ($front -ne [IntPtr]::Zero -and -not $foreground)
-  if ($front -ne $previous) { $clear = 0 }
-  $previous = $front
-  if ($hidden -and $front -ne [IntPtr]::Zero -and -not $foreground) {
-    $currentOwner = OwnerId $front
-    if ($clear -gt 0 -and $frontOwner -ne $currentOwner) { Refuse 'The new foreground window changed owners' }
-    $frontOwner = $currentOwner
-    if ($frontOwner -eq 0 -or $frontOwner -eq $owner.Id) { Refuse 'The foreground did not pass to another process' }
-    if ($frontVisible) { $clear++ } else { $clear = 0 }
-    if ($clear -ge 5) {
-      $next = $auto::FromHandle($front)
-      if (-not $next -or $next.Current.ProcessId -ne $frontOwner -or $null -eq $next.Current.Name -or
-          $next.Current.Name -ceq 'Microsoft account') {
-        Refuse 'Could not rule out a replacement Windows setup window'
-      }
-      if ([Keypaste.Setup]::GetForegroundWindow() -ne $front -or [Keypaste.Setup]::IsWindowVisible($handle) -or
-          -not [Keypaste.Setup]::IsWindowVisible($front) -or (OwnerId $handle) -ne $owner.Id -or
-          (OwnerId $front) -ne $frontOwner) {
-        Refuse 'The desktop changed during the final setup check'
-      }
-      Write-Output 'Hid the verified Windows setup window without answering it.'
-      return
-    }
+  if ((OwnerId $handle) -ne $owner.Id) { Refuse 'The setup window changed owners after hiding' }
+  if ([Keypaste.Setup]::IsWindowVisible($handle)) {
+    if ($hidden) { Refuse 'Windows setup reappeared' }
+  } elseif (++$hidden -ge 5) {
+    RecordSetup "$($handle.ToInt64()):$($owner.Id)"
+    Write-Output 'The verified Windows setup window stayed hidden without an answer.'
+    return
   }
   Start-Sleep -Milliseconds 100
 } while ([DateTime]::UtcNow -lt $deadline)
-# A hidden setup window can retain focus. Only the verified shell desktop may receive one explicit request.
-if ($sameOwner -and $hidden -and -not $visible -and $foreground -and -not $frontVisible -and -not $away) {
-  $desktop = [Keypaste.Setup]::GetShellWindow()
-  if ($desktop -eq [IntPtr]::Zero -or $desktop -eq $handle) { Refuse 'No separate shell desktop is available' }
-  $explorerId = OwnerId $desktop
-  if ($explorerId -eq 0 -or $explorerId -eq $owner.Id) { Refuse 'No separate shell process is available' }
-  RequireWindowIdentity $window $owner
-  RequireShellState $desktop $explorerId $handle
-  if (-not [Keypaste.Setup]::SetForegroundWindow($desktop)) { Refuse 'Windows denied focus to the Explorer desktop' }
-  for ($sample = 0; $sample -lt 5; $sample++) {
-    Start-Sleep -Milliseconds 100
-    RequireShellState $desktop $explorerId $desktop
-  }
-  Write-Output 'The verified Explorer desktop took focus while Windows setup stayed hidden.'
-  return
-}
-Refuse "Windows setup did not stay clear (visible $visible, foreground $foreground, same owner $sameOwner, ever hidden $hidden, ever away $away, foreground visible $frontVisible)"
+Refuse 'The Windows setup window did not stay hidden'

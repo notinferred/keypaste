@@ -114,7 +114,15 @@ app_start() {
     windows)
       DRIVE_TREE_DIR="$(cygpath -w "$(dirname "$2")")"
       export DRIVE_TREE_DIR
-      windows_start "$1" "$2"
+      if [ "$RID" = win-arm64 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+        # A caller can continue after a failed launch. A failed focus check must stop the entire exercise.
+        windows_start "$1" "$2" || die 'Could not start the installed Windows ARM64 app'
+        local installed
+        installed="$(cygpath -w "$1")" || die 'Could not resolve the installed Windows ARM64 app'
+        drive launch-ready "$installed" || die 'Refusing desktop input without verified Keypaste focus'
+      else
+        windows_start "$1" "$2"
+      fi
       ;;
     macos)
       DRIVE_TREE_DIR="$(dirname "$2")"

@@ -20,6 +20,7 @@ Add-Type -Name Native -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
 [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
@@ -27,6 +28,11 @@ Add-Type -Name Native -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
 [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
 [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+public static bool OwnedBy(IntPtr window, uint expected) {
+    uint owner;
+    return window != IntPtr.Zero && GetWindowThreadProcessId(window, out owner) != 0 && owner == expected;
+}
 
 // A cursor move can be clipped or expose another window. Check the hit without activating an unfocused card.
 public static string Click(int x, int y, uint appPid, uint down, uint up) {
@@ -192,11 +198,86 @@ function Enabled($element, [string]$locator) {
   if (-not (Until 30 { if ($element.Current.IsEnabled) { $true } })) { Fail "'$locator' stayed disabled for 30 s" }
 }
 
+$hostedArm = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+  $env:RUNNER_OS -eq 'Windows' -and $env:RUNNER_ARCH -eq 'ARM64' -and $env:GITHUB_JOB -in @('install', 'exercise')
+# Each verb runs in a new process. A safety refusal must outlive the window that caused it.
+function RefuseInput([string]$why) {
+  if ($hostedArm) { [IO.File]::WriteAllText($refusal, 'refused') }
+  Fail $why
+}
+
+$setupHandle = [IntPtr]::Zero
+if ($hostedArm) {
+  if (-not [IO.Directory]::Exists($env:RUNNER_TEMP)) { Fail 'Missing runner directory for desktop input checks' }
+  $refusal = [IO.Path]::Combine($env:RUNNER_TEMP, 'keypaste-windows-input-refused')
+  if ([IO.File]::Exists($refusal)) { Fail 'Desktop input was already refused in this job' }
+  if ($env:KEYPASTE_WINDOWS_SETUP -cne 'none') {
+    if ($env:KEYPASTE_WINDOWS_SETUP -cnotmatch '\A([1-9][0-9]{0,18}):([1-9][0-9]{0,9})\z') {
+      RefuseInput 'Missing or invalid Windows setup preparation result'
+    }
+    try {
+      $setupHandle = [IntPtr][long]$Matches[1]
+      $setupOwner = [uint32]$Matches[2]
+    } catch { RefuseInput 'Windows setup handle or process ID outside supported range' }
+  }
+}
+
+function RequireHiddenSetup {
+  if ($setupHandle -eq [IntPtr]::Zero) { return }
+  if (-not [Keypaste.Native]::OwnedBy($setupHandle, $setupOwner) -or
+      [Keypaste.Native]::IsWindowVisible($setupHandle) -or
+      ($Action -ne 'launch-ready' -and [Keypaste.Native]::GetForegroundWindow() -eq $setupHandle)) {
+    RefuseInput 'Windows setup changed or returned. Refusing desktop input.'
+  }
+}
+
+# Observe the freshly launched app without trying to move focus, even if hidden setup still owns it.
+function WaitForLaunch {
+  if (-not $hostedArm -or $AppPid -le 0 -or $Title -cne 'keypaste' -or -not $First) {
+    Fail 'Expected a hosted Windows Arm keypaste launch and its installed executable'
+  }
+  $app = Get-Process -Id $AppPid
+  if ($app.Id -ne $AppPid -or $app.SessionId -ne (Get-Process -Id $PID).SessionId -or
+      -not [string]::Equals($app.Path, $First, [StringComparison]::OrdinalIgnoreCase)) {
+    Fail 'The launched process does not match the installed keypaste executable and desktop session'
+  }
+
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $previous = [IntPtr]::Zero
+  $stable = 0
+  do {
+    RequireHiddenSetup
+    if ($app.HasExited) { Fail 'keypaste exited before gaining focus' }
+    $front = [Keypaste.Native]::GetForegroundWindow()
+    if ($front -ne $previous) { $stable = 0 }
+    $previous = $front
+    $info = $null
+    if ([Keypaste.Native]::OwnedBy($front, $AppPid) -and [Keypaste.Native]::IsWindowVisible($front)) {
+      try { $info = $Auto::FromHandle($front).Current } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    }
+    if ($info -and $info.ProcessId -eq $AppPid -and [IntPtr]$info.NativeWindowHandle -eq $front -and
+        $info.ControlType -eq $Types::Window -and $info.Name -ceq $Title -and $info.IsOffscreen -eq $false -and
+        $info.BoundingRectangle.Width -gt 0 -and $info.BoundingRectangle.Height -gt 0 -and
+        [Keypaste.Native]::GetForegroundWindow() -eq $front) {
+      if (++$stable -ge 5) {
+        RequireHiddenSetup
+        if ($app.HasExited -or -not [Keypaste.Native]::OwnedBy($front, $AppPid) -or
+            -not [Keypaste.Native]::IsWindowVisible($front) -or [Keypaste.Native]::GetForegroundWindow() -ne $front -or
+            $clock.Elapsed.TotalSeconds -ge 120) { Fail 'Could not confirm stable keypaste focus at launch' }
+        Write-Output 'The installed keypaste window took focus without desktop input.'
+        return
+      }
+    } else { $stable = 0 }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.Elapsed.TotalSeconds -lt 120)
+  Fail 'The installed keypaste window did not gain stable focus within 120 s'
+}
+
 # If setup returns after the hosted runner's preflight, even an Alt key or an unfocused click could reach it.
 function CheckSetup([IntPtr]$front) {
   if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_ARCH -eq 'ARM64' -and
       $front -ne [IntPtr]::Zero -and $Auto::FromHandle($front).Current.Name -ceq 'Microsoft account') {
-    Fail 'Windows setup may be in front again. Refusing desktop input.'
+    RefuseInput 'Windows setup may be in front again. Refusing desktop input.'
   }
 }
 
@@ -210,13 +291,14 @@ function Foreground {
   $front = [Keypaste.Native]::GetForegroundWindow()
   if ($front -ne $handle) {
     CheckSetup $front
+    RequireHiddenSetup
     [Keypaste.Native]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
     [Keypaste.Native]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
     [void][Keypaste.Native]::SetForegroundWindow($handle)
     if (-not (Until 5 { if ([Keypaste.Native]::GetForegroundWindow() -eq $handle) { $true } })) {
       $front = $null
       try { $front = $Auto::FromHandle([Keypaste.Native]::GetForegroundWindow()).Current } catch { }
-      Fail "the window '$Title' did not come to the foreground; '$($front.Name)' of process $($front.ProcessId) holds it"
+      RefuseInput "the window '$Title' did not come to the foreground; '$($front.Name)' of process $($front.ProcessId) holds it"
     }
   }
 }
@@ -239,12 +321,15 @@ function Click($element, [string]$locator, [uint32]$down, [uint32]$up) {
   if ($r.IsEmpty -or $r.Width -le 0 -or $r.Height -le 0 -or $element.Current.IsOffscreen) { Fail "'$locator' is not on screen: $r" }
   $x = [int]($r.X + $r.Width / 2)
   $y = [int]($r.Y + $r.Height / 2)
+  RequireHiddenSetup
   $failure = [Keypaste.Native]::Click($x, $y, $AppPid, $down, $up)
-  if ($failure) { Fail "refused to click '$locator' at $x,$y for process $AppPid because $failure" }
+  if ($failure) { RefuseInput "refused to click '$locator' at $x,$y for process $AppPid because $failure" }
   return "$x,$y"
 }
 
+RequireHiddenSetup
 switch ($Action) {
+  'launch-ready' { WaitForLaunch }
   'window' {
     $window = Until ([int]$First) { Window }
     if (-not $window) { Fail "no window '$Title' for process $AppPid within $First s" }
@@ -264,13 +349,14 @@ switch ($Action) {
     # CopyFromScreen reads whatever covers these coordinates. Capturing a window must not change its focus.
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     if ($handle -eq [IntPtr]::Zero -or -not (Until 5 { [Keypaste.Native]::GetForegroundWindow() -eq $handle })) {
-      Fail "the window '$Title' is not in front to capture"
+      RefuseInput "the window '$Title' is not in front to capture"
     }
     $r = $window.Current.BoundingRectangle
     $bitmap = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    RequireHiddenSetup
     $graphics.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
-    if ([Keypaste.Native]::GetForegroundWindow() -ne $handle) { Fail "the window '$Title' lost focus during capture" }
+    if ([Keypaste.Native]::GetForegroundWindow() -ne $handle) { RefuseInput "the window '$Title' lost focus during capture" }
     $bitmap.Save($First, [System.Drawing.Imaging.ImageFormat]::Png)
     $colours = New-Object 'System.Collections.Generic.HashSet[int]'
     for ($x = 0; $x -lt $bitmap.Width; $x += 4) {
@@ -280,12 +366,14 @@ switch ($Action) {
   }
   'type' {
     Foreground
+    RequireHiddenSetup
     [System.Windows.Forms.SendKeys]::SendWait(($First -replace '[+^%~(){}\[\]]', '{$0}'))
     Write-Output "typed $($First.Length) characters"
   }
   'key' {
     $keys = Chord $First
     Foreground
+    RequireHiddenSetup
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Write-Output "sent $First"
   }
@@ -294,6 +382,7 @@ switch ($Action) {
     $seconds = [int]$Third
     Foreground
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    RequireHiddenSetup
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     # Each look walks the window, so the time is bounded by the last look that missed and the one that found it.
     $unseen = 0
@@ -353,6 +442,7 @@ switch ($Action) {
     if (-not $item) { Fail "'$First' is not inside a list item" }
     Enabled $item $First
     $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    RequireHiddenSetup
     $selection.Select()
     if (-not (Until 5 { if ($selection.Current.IsSelected) { $true } })) { Fail "the list item holding '$First' did not become selected" }
     Write-Output "selected '$First'"
@@ -370,6 +460,7 @@ switch ($Action) {
     if (-not $item) { Missing "'$First' holds no item $index" }
     Enabled $item "$First item $index"
     $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    RequireHiddenSetup
     $selection.Select()
     if (-not (Until 5 { if ($selection.Current.IsSelected) { $true } })) { Fail "item $index of '$First' did not become selected" }
     Write-Output "selected item $index of '$First'"
@@ -385,8 +476,10 @@ switch ($Action) {
     Enabled $element $First
     try {
       if (Has $element Invoke) {
+        RequireHiddenSetup
         $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
       } else {
+        RequireHiddenSetup
         $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
       }
       Write-Output "invoked '$First'"
@@ -401,6 +494,7 @@ switch ($Action) {
     $element = Until 30 { Named $First $Toggleable }
     if (-not $element) { Missing "no toggle '$First'" }
     Enabled $element $First
+    RequireHiddenSetup
     $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Write-Output "toggled '$First'"
   }
@@ -411,6 +505,7 @@ switch ($Action) {
     $toggle = $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     if ("$($toggle.Current.ToggleState)" -ne $want) {
       Enabled $element $First
+      RequireHiddenSetup
       $toggle.Toggle()
     }
     if (-not (Until 5 { if ("$($toggle.Current.ToggleState)" -eq $want) { $true } })) { Fail "'$First' is $($toggle.Current.ToggleState), not $Second" }
@@ -440,6 +535,7 @@ switch ($Action) {
     if (-not $element) { Missing "nothing named '$First' to focus" }
     Enabled $element $First
     Foreground
+    RequireHiddenSetup
     $element.SetFocus()
     if (-not (Until 5 { if (Holds $element) { $true } })) { Fail "'$First' did not take the keyboard focus" }
     Write-Output "focused '$First'"
@@ -451,6 +547,7 @@ switch ($Action) {
     while ($edit -and -not (Has $edit Value)) { $edit = $Walker.GetNextSibling($edit) }
     if (-not $edit) { Fail "no field after '$First'" }
     $value = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    RequireHiddenSetup
     $value.SetValue($Second)
     if ($value.Current.Value -ne $Second) { Fail "the field after '$First' reads '$($value.Current.Value)'" }
     Write-Output "set the field after '$First'"
@@ -460,6 +557,7 @@ switch ($Action) {
     if (-not $edit) { Missing "no field named '$First'" }
     Enabled $edit $First
     $value = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    RequireHiddenSetup
     $value.SetValue($Second)
     if ($value.Current.Value -ne $Second) { Fail "the field named '$First' reads '$($value.Current.Value)'" }
     Write-Output "set the field named '$First'"
