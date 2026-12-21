@@ -76,7 +76,7 @@
 
     <!-- A person's own field while the item is in Edit: its name typed in the label's place, its value in the cell its type takes where the item shows it,
          and its eye and menu in the slot, the menu holding Generate, its type, Move up and down, and Remove. A hidden value not read here is kept unless typed over. -->
-    <DataTemplate x:Key="NamedFieldRow" x:DataType="itemsvm:EditedFieldRow">
+    <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
       <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
@@ -261,7 +261,7 @@
     <!-- One custom field's row, drawn by its field type: a value it can show in the clear as the username's is; a Secret or a Note a fixed mask read
          only while its eye shows it or it is copied; a one-time code's current code with its time left; what identifies a private key or a certificate, never the key;
          a passkey's site and account with no Copy or Reveal; where a reference leads. Each Special type carries one line saying what agents get. -->
-    <DataTemplate x:Key="ItemFieldRow" x:DataType="itemsvm:EntryFieldRow">
+    <DataTemplate x:Key="ItemFieldRow" DataType="itemsvm:EntryFieldRow">
       <Panel>
       <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
                     Focusable="True" ctl:RowClick.Command="{Binding Code.CopyCommand, FallbackValue={x:Null}}"
@@ -456,7 +456,7 @@
                       Content="{Binding Detail}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="itemsvm:EntryDetailViewModel">
-            <DockPanel>
+            <DockPanel IsEnabled="{Binding !IsSaving}">
               <!-- The item's header: its 36 tile, its title in the monospace, typed in place in Edit, the kind and the vault under it, and its
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
@@ -996,12 +996,11 @@
                       </ctl:GroupedRows>
                       <!-- The person's own fields follow the item's rows in the same list, then a quiet Add field row, which opens Edit with an empty row. -->
                       <StackPanel x:Name="CustomFieldList">
-                        <ItemsControl x:Name="CustomFields" ItemsSource="{Binding ListedFields}" ItemTemplate="{StaticResource ItemFieldRow}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <ItemsControl x:Name="AddedFields" ItemsSource="{Binding AddedFields}" IsVisible="{Binding AddedFields.Count}" ItemTemplate="{StaticResource NamedFieldRow}">
+                        <ItemsControl x:Name="CustomFields" ItemsSource="{Binding CustomRows}">
+                          <ItemsControl.DataTemplates>
+                            <StaticResource ResourceKey="ItemFieldRow" />
+                            <StaticResource ResourceKey="NamedFieldRow" />
+                          </ItemsControl.DataTemplates>
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>

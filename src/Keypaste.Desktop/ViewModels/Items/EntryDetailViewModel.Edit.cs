@@ -38,6 +38,11 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(EmptyTemplateRows)));
         }
 
+        if (e.PropertyName is nameof(ListedFields) || (e.PropertyName is nameof(IsEditing) && !IsEditing))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(CustomRows)));
+        }
+
         if (e.PropertyName is nameof(IsEditing))
         {
             foreach (var shown in new[] { nameof(ShowsTagsRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl), nameof(ShowsNotesValue), nameof(ShowsAddNote), nameof(ShowsNotesRow) })
@@ -150,7 +155,7 @@ internal sealed partial class EntryDetailViewModel
     internal NewItemField? EditStartsAt { get; private set; }
 
     /// <summary>Cancel or Esc: closes the edit and shows what the item holds, writing nothing.</summary>
-    internal RelayCommand CancelCommand => _cancel ??= new RelayCommand(DiscardEdit, () => IsEditing);
+    internal RelayCommand CancelCommand => _cancel ??= new RelayCommand(DiscardEdit, () => IsEditing && !IsSaving);
 
     private RelayCommand? _cancel;
 
@@ -293,6 +298,7 @@ internal sealed partial class EntryDetailViewModel
         foreach (var row in Fields)
         {
             row.Editor = null;
+            row.RemovedInEdit = false;
         }
 
         foreach (var row in EmptyTemplateRows)

@@ -36,8 +36,12 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>Whether the field is open in Edit.</summary>
     internal bool IsEdited => Editor is not null;
 
-    /// <summary>Whether the row shows its value rather than its editor.</summary>
-    internal bool IsShown => Editor is null;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShown))]
+    internal partial bool RemovedInEdit { get; set; }
+
+    /// <summary>Whether the row shows its stored value.</summary>
+    internal bool IsShown => Editor is null && !RemovedInEdit;
 
     private readonly EntryDetailViewModel _owner;
 
