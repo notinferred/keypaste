@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -319,24 +320,90 @@ public sealed class PaneWidthsTests
         }
     });
 
-    [Fact]
-    public Task The_folder_title_leaves_room_for_its_count_and_the_sort_menu() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(null, 12, false)]
+    [InlineData(_folder, 1, false)]
+    [InlineData(_folder, 12, false)]
+    [InlineData("A long folder name for browser integration settings", 12, false)]
+    [InlineData("A long folder name for browser integration settings", 12, true)]
+    public Task The_folder_title_leaves_room_for_its_count_and_the_sort_menu(string? folder, int items, bool rightToLeft) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-list-menu-", Seed);
-        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(folder => folder.Name == _folder);
-        shell.Settle();
-        shell.Named<ListDetail>("Split").ListWidth = 232;
-        shell.Settle();
+        using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
+        using var shell = new RenderedShell("keypaste-list-menu-", vault =>
+        {
+            for (var i = 0; i < items; i++)
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = folder ?? _folder, Title = $"Example {i}" });
+            }
+        });
+        if (folder is not null)
+        {
+            shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == folder);
+            shell.Settle();
+        }
+
+        var entries = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
         var list = shell.Named<Border>("ListColumn");
         var title = shell.Named<TextBlock>("ListTitle");
         var count = shell.Named<TextBlock>("ListCount");
         var sort = shell.Named<Button>("SortMenu");
-        Assert.Equal(_folder, title.Text);
-        Assert.True(count.IsEffectivelyVisible);
-        Assert.True(Bounds(shell, list).Contains(Bounds(shell, sort)), $"Sort {Bounds(shell, sort)} leaves {Bounds(shell, list)}");
-        Assert.True(Bounds(shell, title).Right < Bounds(shell, count).Left);
-        Assert.True(Bounds(shell, count).Right <= Bounds(shell, sort).Left);
-        Assert.Equal(_folder, ToolTip.GetTip(title));
+        var order = sort.GetVisualDescendants().OfType<TextBlock>().Single();
+        var chevron = sort.GetVisualDescendants().OfType<KpIcon>().Single();
+        var name = folder ?? "All items";
+        var total = folder is null ? entries.Rows.Count : items;
+        Assert.Equal(name, title.Text);
+        Assert.Equal(name, ToolTip.GetTip(title));
+        Assert.Equal(total.ToString(System.Globalization.CultureInfo.InvariantCulture), count.Text);
+
+        CheckHeader(1280, "Recent");
+        CheckHeader(1100, "Recent");
+        Assert.True(sort.Focus(NavigationMethod.Tab));
+        shell.Tap(chevron);
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(sort.Flyout);
+        Assert.True(menu.IsOpen);
+        Menus.Choose(menu, Menus.Rows(menu).Single(row => Equals(row.Header, "Changed")));
+        CheckHeader(1100, "Changed");
+        shell.Tap(order);
+        Assert.True(menu.IsOpen);
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+        CheckHeader(1280, "Changed");
+
+        void CheckHeader(int width, string expectedOrder)
+        {
+            shell.Window.Width = width;
+            shell.Settle();
+            Assert.Equal(width, shell.Window.Bounds.Width);
+            Assert.Equal(width == 1100 ? 232 : 320, list.Bounds.Width);
+            var pane = Bounds(shell, list);
+            var header = Bounds(shell, sort.FindAncestorOfType<Grid>()!);
+            var heading = Bounds(shell, title);
+            var number = Bounds(shell, count);
+            var button = Bounds(shell, sort);
+            var where = $"at {width}, pane {pane}, title {heading}, count {number}, sort {button}, order {Bounds(shell, order)}, chevron {Bounds(shell, chevron)}";
+            Assert.True(pane.Contains(button) && header.Contains(button), where);
+            // A press briefly scales the drawn button. Its layout must still reach the trailing edge.
+            Assert.Equal(header.Width, sort.Bounds.Right);
+            Assert.Equal(rightToLeft ? header.Right : header.Left, rightToLeft ? heading.Right : heading.Left);
+            Assert.True(title.IsEffectivelyVisible && heading.Width > 0 && pane.Contains(heading), where);
+            Assert.True(count.IsEffectivelyVisible && number.Width > 0 && pane.Contains(number), where);
+            Assert.Equal(8, rightToLeft ? heading.Left - number.Right : number.Left - heading.Right);
+            Assert.True(rightToLeft ? number.Left >= button.Right : number.Right <= button.Left, where);
+            Assert.True(order.IsEffectivelyVisible && button.Contains(Bounds(shell, order)), where);
+            Assert.True(chevron.IsEffectivelyVisible && button.Contains(Bounds(shell, chevron)), where);
+            Assert.Equal(expectedOrder, order.Text);
+            Assert.Contains(expectedOrder, AutomationProperties.GetName(sort), StringComparison.Ordinal);
+            Assert.Equal(name, ControlAutomationPeer.CreatePeerForElement(title).GetName());
+            foreach (var label in new[] { count, order })
+            {
+                Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.True(label.TextLayout.Width <= label.Bounds.Width + 0.5, where);
+            }
+
+            var trimmed = folder is not null && (width == 1100 || folder != _folder);
+            Assert.Equal(trimmed, title.TextLayout.TextLines.Any(line => line.HasCollapsed));
+            Assert.True(trimmed || heading.Width <= Math.Ceiling(title.TextLayout.Width) + 1, where);
+        }
     });
 
     [Theory]

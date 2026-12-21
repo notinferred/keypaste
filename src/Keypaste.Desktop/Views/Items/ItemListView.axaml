@@ -16,19 +16,21 @@
     <DockPanel>
               <StackPanel DockPanel.Dock="Top" ZIndex="1" Classes="list-head">
                 <!-- The place's title and how many items it lists, then the order in force, which opens Group by and Sort by. -->
-                <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
-                  <TextBlock x:Name="ListTitle"
-                             Classes="list-title"
-                             Text="{Binding ListTitle}"
-                             ToolTip.Tip="{Binding ListTitle}" />
-                  <TextBlock x:Name="ListCount"
-                             Grid.Column="1"
-                             Classes="list-count"
-                             Text="{Binding ListCount}"
-                             IsVisible="{Binding ListCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                    <TextBlock x:Name="ListTitle"
+                               Classes="list-title"
+                               Text="{Binding ListTitle}"
+                               ToolTip.Tip="{Binding ListTitle}" />
+                    <TextBlock x:Name="ListCount"
+                               Grid.Column="1"
+                               Classes="list-count"
+                               Text="{Binding ListCount}"
+                               IsVisible="{Binding ListCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </Grid>
                   <!-- Group by, then Sort by, the ones in force marked (Interaction 14). -->
                   <Button x:Name="SortMenu"
-                          Grid.Column="3"
+                          Grid.Column="1"
                           Classes="ghost sm list-menu"
                           ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}">
                     <AutomationProperties.Name>
