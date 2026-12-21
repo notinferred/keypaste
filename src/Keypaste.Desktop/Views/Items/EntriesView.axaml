@@ -1519,9 +1519,7 @@
                         </Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                           <!-- Drawn, never a text control, as every hidden value is; shown from the moment it opens. -->
-                          <ctl:FieldCell Classes="words">
-                            <ctl:RevealedValue x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True" AutomationProperties.Name="{Binding Name}" />
-                          </ctl:FieldCell>
+                          <ctl:RevealedValue x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True" AutomationProperties.Name="{Binding Name}" />
                         </ScrollViewer>
                       </DockPanel>
                     </ctl:SheetBox>

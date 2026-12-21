@@ -128,6 +128,13 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
+  <!-- The row's hover shadow reaches into the pane margin. Only the scroll viewport should clip it. -->
+  <Style Selector="Border#ItemFields ctl|GroupedRows > ContentControl,
+                   Border#ItemFields ctl|GroupedRows > ItemsControl,
+                   Border#ItemFields ItemsControl#CustomFields,
+                   Border#ItemFields ctl|FieldRow.item-field">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="0" />
     <Setter Property="Focusable" Value="True" />
@@ -490,6 +497,14 @@
   </Style>
   <Style Selector="ctl|SheetBox.opened-note Grid.opened-note-head">
     <Setter Property="Margin" Value="{StaticResource KpOpenedNoteHeadMargin}" />
+  </Style>
+  <Style Selector="ctl|SheetBox.opened-note ctl|RevealedValue">
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="DigitBrush" Value="{DynamicResource KpText2}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->
   <Style Selector="Border.type-and-rules">

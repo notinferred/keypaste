@@ -105,7 +105,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal override bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
 
     /// <summary>Whether lines sit under its value, which puts its label level with the value's first line.</summary>
-    internal override bool HasLinesUnder => base.HasLinesUnder || IsMultiline || IsHeld;
+    internal override bool HasLinesUnder => base.HasLinesUnder || IsHeld;
 
     internal bool IsProtected { get; }
 
