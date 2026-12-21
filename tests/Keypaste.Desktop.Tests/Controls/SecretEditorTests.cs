@@ -404,7 +404,7 @@ public sealed class SecretEditorTests
 
     private static void Command(RenderedShell shell, PhysicalKey key)
     {
-        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        var command = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
         shell.Window.KeyPressQwerty(key, command);
         shell.Window.KeyReleaseQwerty(key, command);
         RenderedShell.Drain();
