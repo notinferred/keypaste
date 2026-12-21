@@ -10,6 +10,11 @@
     primary action at the end. Values are the final kit's .col, .lk, .fld, .wide, .acts2 and .usekey.
   -->
 
+  <!-- Only the sheet over the lock screen needs room for the logo. -->
+  <Style Selector="views|ComputerRemovalDialog.over-lock > Border > ctl|SheetBox.sheet">
+    <Setter Property="Margin" Value="{StaticResource KpVaultSheetMargin}" />
+  </Style>
+
   <!-- A heading: the title at 20, the line under it 12.5 in muted, 8 under the title; in the lock's centred head, 14 under the tile and 4 under the title. -->
   <Style Selector="TextBlock.fw-title">
     <Setter Property="TextWrapping" Value="Wrap" />

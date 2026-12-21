@@ -404,7 +404,7 @@ public sealed class MaskedInputAutomationTests
 
     /// <summary>
     /// <c>AutomationProperties.Name="{Binding …}"</c> compiles, renders identically and publishes
-    /// whatever it is bound to. The only names on this screen are these button and list labels and the wordmark's, each a literal
+    /// whatever it is bound to. The only names on this screen are these button and list labels and the logo's, each a literal
     /// in the view, so a screen reader does not announce a button by its content's type; a name
     /// that is not one of them, or any other attached metadata, fails here.
     /// </summary>
@@ -419,7 +419,7 @@ public sealed class MaskedInputAutomationTests
         {
             if (AutomationProperties.GetName(element) is { } name)
             {
-                Assert.True(element is Button or ListBox or ComboBox or MaskedInput or SecretEditor or BrandWordmark, $"{element.GetType().Name} is named {name}");
+                Assert.True(element is Button or ListBox or ComboBox or MaskedInput or SecretEditor or BrandLockup, $"{element.GetType().Name} is named {name}");
                 Assert.Contains(name, _unlockScreenLabels);
             }
 

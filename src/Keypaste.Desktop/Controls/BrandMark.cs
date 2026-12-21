@@ -1,18 +1,11 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>
-/// A keypaste mark drawn from its outlines: the ink, and for the wordmark its square dot.
-/// </summary>
-/// <remarks>
-/// The outlines are the brand's artwork, written into <c>Theme/Icons/BrandOutlines.axaml</c> by <c>scripts/brand-outlines.py</c>.
-/// The mark's size is its whole view box, clear space included, kept in proportion and centred in its bounds; a set Height
-/// gives its width, a set Width its height, and with neither it takes its default height. Geometry and brushes come from
-/// <c>Theme/Icons/Brand.axaml</c>.
-/// </remarks>
+/// <summary>The desktop logos keep the proportions and transparent margins of their SVG canvases.</summary>
 internal abstract class BrandOutline : Control
 {
     /// <summary>The mark reads one way under every culture.</summary>
@@ -70,32 +63,14 @@ internal abstract class BrandOutline : Control
         set => SetValue(DotBrushProperty, value);
     }
 
-    /// <summary>The height the mark takes when neither its Width nor its Height is set.</summary>
-    protected abstract double DefaultHeight { get; }
+    protected override AutomationPeer OnCreateAutomationPeer() => new LogoPeer(this);
 
-    protected override Size MeasureOverride(Size availableSize)
+    private sealed class LogoPeer(BrandOutline logo) : ControlAutomationPeer(logo)
     {
-        var box = ViewBox;
-
-        if (box.Width <= 0 || box.Height <= 0)
-        {
-            return default;
-        }
-
-        var aspect = box.Width / box.Height;
-
-        if (!double.IsNaN(Height))
-        {
-            return new Size(Height * aspect, Height);
-        }
-
-        if (!double.IsNaN(Width))
-        {
-            return new Size(Width, Width / aspect);
-        }
-
-        return new Size(DefaultHeight * aspect, DefaultHeight);
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
     }
+
+    protected override Size MeasureOverride(Size availableSize) => ViewBox.Size;
 
     public override void Render(DrawingContext context)
     {
@@ -128,20 +103,14 @@ internal abstract class BrandOutline : Control
     }
 }
 
-/// <summary>The Iris mark, one colour, the same artwork at every size. Never set beside the wordmark.</summary>
+/// <summary>Iris beside an existing title is decorative, so a screen reader hears the name once.</summary>
 internal sealed class BrandMark : BrandOutline
 {
-    /// <summary>The mark reads one way under every culture.</summary>
-    protected override bool BypassFlowDirectionPolicies => true;
-
-    protected override double DefaultHeight => 22;
+    protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
 }
 
-/// <summary>The wordmark: "keypaste" with its square dot. Never set beside the mark.</summary>
-internal sealed class BrandWordmark : BrandOutline
-{
-    /// <summary>The mark reads one way under every culture.</summary>
-    protected override bool BypassFlowDirectionPolicies => true;
+/// <summary>Iris and the name as one horizontal logo.</summary>
+internal sealed class BrandLockup : BrandOutline;
 
-    protected override double DefaultHeight => 20;
-}
+/// <summary>The outlined name and its square stop.</summary>
+internal sealed class BrandWordmark : BrandOutline;

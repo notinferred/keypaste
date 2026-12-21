@@ -3288,7 +3288,12 @@ internal static partial class ScreenDrawing
         var page = new StackPanel { Margin = new Thickness(32, 28), Spacing = 18 };
         page.Children.AddRange(
         [
-            Row(new BrandWordmark { Width = 104 }, new BrandMark { Width = 56 }, new BrandMark { Width = 22, Classes = { "mono" } }),
+            new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 24,
+                Children = { new BrandLockup(), new BrandMark(), new BrandWordmark() },
+            },
             Row(Text("Agents", "h1"), Text("New share link", "dialog-title"), Text("All items", "list-title"), Text("Always allowed", "dialog-title")),
             Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("TIME   ACTOR   RESULT", "th"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
             Row(Button("Connect", ""), Button("Allow once", "primary"), Button("Deny", "ghost"), Button("End", "danger"), Button("New token", "link"), Button("Disabled", "primary", enabled: false), Button("Small", "sm"), Button("Large", "lg primary"), new Button { Classes = { "icon" }, Content = new KpIcon { Icon = "ellipsis", Size = 14 } }),

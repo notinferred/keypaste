@@ -3,6 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
@@ -12,47 +15,88 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
-/// <summary>
-/// The wordmark alone on first run's welcome, drawn in the palette's ink with its blue dot at the end, as 101 draws it; the unlocked
-/// app and the lock screen show no mark.
-/// </summary>
+/// <summary>Full-window vault screens introduce keypaste. About already names it, and the open vault needs no logo.</summary>
 [Trait("Level", "UI")]
 public sealed class BrandMarksTests
 {
     [Fact]
-    public Task The_unlocked_app_shows_no_mark_and_the_lock_screen_heads_with_the_wordmark() => HeadlessSession.On(() =>
+    public Task Locking_the_open_vault_introduces_one_combined_logo() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-marks-");
-
-        Assert.Empty(Visible<BrandWordmark>(shell.Window));
-        Assert.Empty(Visible<BrandMark>(shell.Window));
+        Assert.Empty(Visible<BrandOutline>(shell.Window));
 
         shell.PressLock();
         Assert.True(shell.IsLocked);
-
-        // The logo rule: every full-window vault screen heads with the wordmark, 22 high and 64 from the window's top.
-        var wordmark = Assert.Single(Visible<BrandWordmark>(shell.Window));
-        Assert.Equal(22, wordmark.Bounds.Height);
-        Assert.Equal(64, wordmark.TranslatePoint(default, shell.Window)!.Value.Y);
-        Assert.Empty(Visible<BrandMark>(shell.Window));
+        AssertLockup(shell.Window);
     });
 
-    [Fact]
-    public Task The_vault_screen_shows_the_wordmark() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(960, 720, FlowDirection.LeftToRight)]
+    [InlineData(720, 520, FlowDirection.RightToLeft)]
+    public Task The_vault_form_and_the_sheet_above_it_keep_the_logo_clear(int width, int height, FlowDirection direction) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
-        var window = new Window { Width = 960, Height = 720, Content = new UnlockView { DataContext = model } };
+        var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? fixture.Home : null, McpClientMachine.CurrentPlatform);
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { })
+        {
+            ComputerRemoval = () => new ComputerRemovalViewModel(
+                () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem() },
+                fixture.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }),
+        };
+        var window = new Window { Width = width, Height = height, FlowDirection = direction, Content = new UnlockView { DataContext = model } };
         window.Show();
 
-        Assert.True(model.IsCreating);
-        Assert.NotNull(model.FirstRun);
-        var wordmark = Assert.Single(Visible<BrandWordmark>(window));
-        Assert.Empty(Visible<BrandMark>(window));
-        AssertDrawn(window, wordmark);
-        window.Close();
+        try
+        {
+            Assert.True(model.IsCreating);
+            Assert.NotNull(model.FirstRun);
+            var logo = AssertLockup(window);
+            AssertDrawn(window, logo);
+
+            model.AskRemoval();
+            RenderedShell.Drain();
+            var sheet = Assert.Single(Visible<SheetBox>(window));
+            Assert.Equal(108, sheet.TranslatePoint(default, window)!.Value.Y);
+            Assert.Same(logo, AssertLockup(window));
+        }
+        finally
+        {
+            window.Close();
+        }
     });
+
+    [Fact]
+    public Task About_uses_the_symbol_alone_with_clearance_above_the_title() => HeadlessSession.On(() =>
+    {
+        var about = new AboutWindow();
+        about.Show();
+
+        try
+        {
+            var symbol = Assert.IsType<BrandMark>(Assert.Single(Visible<BrandOutline>(about)));
+            Assert.Equal(new Size(34, 34), symbol.Bounds.Size);
+            var title = Assert.Single(Visible<TextBlock>(about), text => text.Text == "keypaste");
+            Assert.True(title.TranslatePoint(default, symbol)!.Value.Y - symbol.InkGeometry!.Bounds.Bottom >= 13);
+        }
+        finally
+        {
+            about.Close();
+        }
+    });
+
+    private static BrandLockup AssertLockup(TopLevel window)
+    {
+        var logo = Assert.IsType<BrandLockup>(Assert.Single(Visible<BrandOutline>(window)));
+        var origin = logo.TranslatePoint(default, window)!.Value;
+        Assert.Equal(34, logo.Bounds.Height);
+        Assert.Equal(134, logo.Bounds.Width);
+        Assert.Equal(64, origin.Y);
+        Assert.Equal(window.Bounds.Width / 2, origin.X + (logo.Bounds.Width / 2), 0.5);
+        var scroll = Assert.Single(Visible<ScrollViewer>(window), viewer => viewer.Name == "FormScroller");
+        Assert.True(scroll.TranslatePoint(default, logo)!.Value.Y - logo.InkGeometry!.Bounds.Bottom >= 12);
+        return logo;
+    }
 
     private static IEnumerable<T> Visible<T>(TopLevel window)
         where T : Control =>
@@ -96,7 +140,7 @@ public sealed class BrandMarksTests
         Assert.True(dotted > 8, $"{mark.GetType().Name} drew {dotted} pixels of its dot");
     }
 
-    /// <summary>The dot's system blue, #007AFF or #0A84FF, and its anti-aliased edge: a hue of 200° to 222° well away from grey.</summary>
+    /// <summary>The accent square and its anti-aliased edge: a hue of 200° to 222° well away from grey.</summary>
     private static bool IsDotBlue(byte r, byte g, byte b)
     {
         var (hue, chroma) = AccentElements.HueAndChroma(r, g, b);

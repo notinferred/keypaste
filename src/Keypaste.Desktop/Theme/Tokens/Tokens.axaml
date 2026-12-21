@@ -432,15 +432,15 @@
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
-  <!-- Vault screens (app additions' logo rule): the wordmark 22 high, 64 from the window's top; the column under the 44 px title bar; the foot 22 from the bottom. -->
-  <x:Double x:Key="KpVaultMarkHeight">22</x:Double>
   <!-- The unlock card's window: the card's 380 and its 24 px shadow band each side, as every card's; its requests 10 under its 20 px head row,
        where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
   <x:Double x:Key="KpUnlockCardWidth">428</x:Double>
   <Thickness x:Key="KpUnlockAsksMargin">0,10,0,0</Thickness>
   <x:Double x:Key="KpUnlockLiveSpacing">8</x:Double>
-  <Thickness x:Key="KpVaultMarkMargin">0,64,0,0</Thickness>
-  <Thickness x:Key="KpVaultBodyMargin">0,44,0,0</Thickness>
+  <!-- The 34 px logo starts 20 px below the title bar. The form and any sheet begin at least 10 px below its canvas. -->
+  <Thickness x:Key="KpVaultMarkMargin">0,20,0,0</Thickness>
+  <Thickness x:Key="KpVaultBodyMargin">0,64</Thickness>
+  <Thickness x:Key="KpVaultSheetMargin">0,84,0,0</Thickness>
   <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
   <CornerRadius x:Key="KpRadiusIcon">10</CornerRadius>
   <x:Double x:Key="KpToastHeight">36</x:Double>

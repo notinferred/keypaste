@@ -2,20 +2,30 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- The mark and the wordmark, drawn from Theme/BrandOutlines.axaml. They are never set side by side. -->
-  <ControlTheme x:Key="{x:Type ctl:BrandMark}" TargetType="ctl:BrandMark">
-    <Setter Property="ViewBox" Value="{DynamicResource KpIrisViewBox}" />
-    <Setter Property="InkGeometry" Value="{DynamicResource KpIrisGeometry}" />
+  <!-- The canvas carries the minimum size and the optical alignment of each SVG. -->
+  <ControlTheme x:Key="{x:Type ctl:BrandOutline}" TargetType="ctl:BrandOutline">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="InkBrush" Value="{DynamicResource KpMarkInk}" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:BrandMark}" TargetType="ctl:BrandMark" BasedOn="{StaticResource {x:Type ctl:BrandOutline}}">
+    <Setter Property="ViewBox" Value="{StaticResource KpIrisViewBox}" />
+    <Setter Property="InkGeometry" Value="{StaticResource KpIrisInkGeometry}" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:BrandLockup}" TargetType="ctl:BrandLockup" BasedOn="{StaticResource {x:Type ctl:BrandOutline}}">
+    <Setter Property="ViewBox" Value="{StaticResource KpLockupViewBox}" />
+    <Setter Property="InkGeometry" Value="{StaticResource KpLockupInkGeometry}" />
+    <Setter Property="DotGeometry" Value="{StaticResource KpLockupDotGeometry}" />
+    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
   </ControlTheme>
 
-  <!-- The lettering in the ink, the dot in the accent. -->
-  <ControlTheme x:Key="{x:Type ctl:BrandWordmark}" TargetType="ctl:BrandWordmark">
-    <Setter Property="ViewBox" Value="{DynamicResource KpWordmarkViewBox}" />
-    <Setter Property="InkGeometry" Value="{DynamicResource KpWordmarkInkGeometry}" />
-    <Setter Property="DotGeometry" Value="{DynamicResource KpWordmarkDotGeometry}" />
-    <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
+  <ControlTheme x:Key="{x:Type ctl:BrandWordmark}" TargetType="ctl:BrandWordmark" BasedOn="{StaticResource {x:Type ctl:BrandOutline}}">
+    <Setter Property="ViewBox" Value="{StaticResource KpWordmarkViewBox}" />
+    <Setter Property="InkGeometry" Value="{StaticResource KpWordmarkInkGeometry}" />
+    <Setter Property="DotGeometry" Value="{StaticResource KpWordmarkDotGeometry}" />
     <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
   </ControlTheme>
