@@ -1090,10 +1090,10 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// As many agent requests for the person as Agents counts, each for a row the drawing marks; held until the state is drawn, then
-    /// withdrawn. The requests come from <paramref name="asker"/>, the tool's label, or Claude Code by its name unless given.
+    /// Holds the drawn requests open until the frame is saved. The Agents page supplies the tool and field.
+    /// A marked item on another page receives a request for its password.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null)
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null, string field = "password")
     {
         CancellationTokenSource stop = new();
 
@@ -1108,6 +1108,8 @@ internal static partial class ScreenDrawing
         // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
         // agent acted on, first to last, or the first row whose title no other row shares, since the one asked now marks its row as in use and puts it first under Recent.
         var named = marked.Count > 0 ? marked : [first];
+        var clientName = asker ?? "claude-code";
+        var label = asker ?? "Claude Code";
 
         for (var i = 0; i < count; i++)
         {
@@ -1116,7 +1118,7 @@ internal static partial class ScreenDrawing
             {
                 var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
                 Assert.NotNull(connected);
-                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", asker ?? "Claude Code") }, stop.Token).ConfigureAwait(false))!.Attached);
+                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(clientName, "1", label) }, stop.Token).ConfigureAwait(false))!.Attached);
                 return connected;
             }).GetAwaiter().GetResult();
             stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
@@ -1124,11 +1126,11 @@ internal static partial class ScreenDrawing
                 new CredentialRequest
                 {
                     Entry = entry,
-                    Field = "password",
+                    Field = field,
                     Reason = "run the newsletter migration",
                     Exposure = ["**"],
-                    ClientName = "claude-code",
-                    ClientLabel = asker ?? "Claude Code",
+                    ClientName = clientName,
+                    ClientLabel = label,
                     Vault = vault,
                     Session = serving.Session,
                 },
@@ -1213,16 +1215,15 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// Fills a new vault with what a sample shows and nothing more: its listed rows newest first, the open item with its drawn fields and its
-    /// folders. The counts a drawing gives for a larger vault are shown by <see cref="ShowSampleCounts"/>, so the list holds the drawing's rows.
+    /// Fills a vault with the drawn rows, the open item's fields, folders and any fields the drawn requests need.
+    /// <see cref="ShowSampleCounts"/> supplies the counts for a larger vault without filling it with extra items.
     /// </summary>
-    private static void FillFromSample(string path, DrawnSample sample)
+    private static void FillFromSample(string path, DrawnSample sample, params DrawnAgentRequest?[] requests)
     {
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
         // A new item's row stands for the item being made, which the vault doesn't hold yet.
         IReadOnlyList<DrawnRow> rows = SectionOf(sample) is null && !IsAgents(sample) && !IsSecurity(sample) && !ChoosesProject(sample) ? [.. sample.List!.Rows!.Where(row => NewItemOf(sample) is null || !row.Selected)] : [];
-        var item = sample.Item!;
         var projects = places.Where(place => place.Section == "Projects" && !_fixedPlaces.Contains(place.Place)).ToList();
         var folders = places.Where(place => place.Section == "Folders" && !_fixedPlaces.Contains(place.Place)).ToList();
 
@@ -1251,6 +1252,7 @@ internal static partial class ScreenDrawing
 
             foreach (var row in rows)
             {
+                var item = sample.Item!;
                 var open = row == openRow;
                 var title = Title(row);
                 // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names; another row with a
@@ -1353,6 +1355,14 @@ internal static partial class ScreenDrawing
                 order.AddRange(AddFindings(vault, sample));
             }
 
+            foreach (var requested in requests.OfType<DrawnAgentRequest>().GroupBy(request => request.Item, StringComparer.Ordinal))
+            {
+                var fields = requested.Select(request => request.Field).Distinct(StringComparer.Ordinal)
+                    .Select(name => new FieldWrite(name, "demo-" + name, Protect: true, Type: FieldType.Secret));
+                vault.CreateEntry(new VaultEntry { Title = requested.Key }, [.. fields], []);
+                order.Add(ItemKey(requested.Key, null));
+            }
+
             vault.WriteSmartGroups(SavedSearches(sample));
 
             // The generator history's kept values, oldest first, each for the listed item of its name or, where none has it, for none.
@@ -1384,7 +1394,7 @@ internal static partial class ScreenDrawing
         }
 
         // The items drawn with a stored icon, each given one of the drawings' neutral marks in the order they first show, as another KeePass app stores it.
-        List<string> storedIcons = [.. rows.Where(row => row.Stored).Select(Title).Concat(item.Stored ? [item.Title] : []).Distinct(StringComparer.Ordinal)];
+        List<string> storedIcons = [.. rows.Where(row => row.Stored).Select(Title).Concat(sample.Item is { Stored: true } header ? [header.Title] : []).Distinct(StringComparer.Ordinal)];
 
         ForeignEdit.InFile(path, _master, database =>
         {
