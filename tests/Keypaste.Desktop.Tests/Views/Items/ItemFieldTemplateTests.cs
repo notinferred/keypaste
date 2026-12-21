@@ -265,6 +265,78 @@ public sealed class ItemFieldTemplateTests
     });
 
     [Fact]
+    public Task Changing_text_to_File_keeps_its_value_through_copy_rename_and_another_type_change() => HeadlessSession.On(async () =>
+    {
+        const string text = "sample report";
+        var item = new EntryName(string.Empty, "First");
+        using var shell = new RenderedShell("keypaste-file-rename-", vault => vault.CreateEntry(
+            new VaultEntry { Title = item.Title, Kind = ItemKind.Login },
+            [new FieldWrite("Export", text, Protect: false, Type: FieldType.Text)],
+            []));
+        var detail = Open(shell).Detail!;
+        Assert.Equal(FieldType.Text, detail.ListedFields.Single().Type);
+        ChangeType("Export", FieldType.File);
+
+        var row = ItemEditTests.FieldRowOf(shell, "Export");
+        var cell = Copy(row);
+        Assert.Equal(new string('•', 12), Assert.IsType<RevealedValue>(cell.Content).Rendered);
+        cell.Copy();
+        shell.Settle();
+        Assert.True(shell.Clipboard.Content == text);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(cell.ShowsCheck);
+        Assert.Empty(detail.Attachments.Rows);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Assert.True(RowKeys.Begin(row));
+        shell.Settle();
+
+        var draft = Assert.Single(detail.AllEditedFields, field => field.OpenedName == "Export");
+        var controls = shell.Window.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.IsEffectivelyVisible && control.IsEffectivelyEnabled && ReferenceEquals(control.DataContext, draft))
+            .ToList();
+        Assert.Contains(controls, control => control.Name == "EditedFieldType");
+        Assert.DoesNotContain(controls, control => control.Name is "EditedFieldText" or "EditedFieldValue" or "EditedFieldDate" or "EditedFieldCheck");
+        var name = Assert.IsType<TextBox>(controls.Single(control => control.Name == "EditedFieldName"));
+        Assert.True(name.Focus(NavigationMethod.Tab));
+        name.Text = "Report";
+        shell.Settle();
+        Assert.True(detail.SaveCommand.CanExecute(null));
+        await detail.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        shell.Settle();
+        Assert.False(detail.IsEditing);
+        AssertSaved(FieldType.File);
+
+        ChangeType("Report", FieldType.Secret);
+        AssertSaved(FieldType.Secret);
+        Assert.True(RowKeys.Begin(ItemEditTests.FieldRowOf(shell, "Report")));
+        shell.Settle();
+        Assert.Contains(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor =>
+            editor is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Name: "EditedFieldValue", DataContext: EditedFieldRow { OpenedName: "Report" } });
+
+        void ChangeType(string name, FieldType type)
+        {
+            detail.ListedFields.Single(field => field.Name == name).TypeAndRulesCommand.Execute(null);
+            var option = detail.TypeAndRules!.Menu.Options.Single(choice => choice.Type == type);
+            Assert.True(option.IsOffered && option.Command.CanExecute(option));
+            option.Command.Execute(option);
+            Eventually.Holds(() =>
+            {
+                shell.Settle();
+                return detail.ListedFields.Any(field => field.Name == name && field.Type == type);
+            }, TimeSpan.FromSeconds(5), "the new type was not saved");
+        }
+
+        void AssertSaved(FieldType type)
+        {
+            using var saved = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+            Assert.True(saved.ReadField(item, "Report") == text);
+            Assert.Equal(type, saved.Fields(item)!.Single(field => field.Name == "Report").Type);
+            Assert.Empty(detail.Attachments.Rows);
+            AutomationSurface.AssertNothingExposes(shell.Window, text);
+        }
+    });
+
+    [Fact]
     public Task A_name_error_marks_the_whole_row_and_preserves_the_field_and_caret() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-problem-", Seed);
