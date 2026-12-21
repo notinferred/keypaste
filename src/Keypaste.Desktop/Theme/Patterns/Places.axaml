@@ -7,7 +7,6 @@
     headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
     Classes:
       Grid.list-looking           the look in progress at the list's end, its turning mark and words
-      ctl:EmptyState.list-empty   an empty list's line and link, 30 over its middle
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
       Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
@@ -73,10 +72,6 @@
       ctl:TagChip.danger          the Edited label on a log row
   -->
 
-  <!-- An empty list's line and link, a little over its middle. -->
-  <Style Selector="ctl|EmptyState.list-empty">
-    <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
-  </Style>
   <Style Selector="Grid.list-looking">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
   </Style>

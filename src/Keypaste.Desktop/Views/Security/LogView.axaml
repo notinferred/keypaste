@@ -196,15 +196,14 @@
           </ListBox>
 
           <Border Classes="log-row alone" IsVisible="{Binding FilterEmpty}">
-            <StackPanel Classes="cell-words">
-              <TextBlock Classes="log-text muted" Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}" />
-              <Button Classes="sm"
+            <ctl:EmptyState Classes="table meta" Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}">
+              <Button Classes="link sm"
                       Name="ShowWholeLog"
                       Content="{Binding ShowWholeLogLabel}"
                       IsVisible="{Binding OffersShowAll}"
                       Command="{Binding ShowWholeLogCommand}"
                       AutomationProperties.Name="{Binding ShowWholeLogLabel}" />
-            </StackPanel>
+            </ctl:EmptyState>
           </Border>
           <Separator IsVisible="{Binding FilterEmpty}" />
         </StackPanel>

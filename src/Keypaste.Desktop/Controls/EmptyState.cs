@@ -4,13 +4,22 @@ using Avalonia.Controls;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// What a list or page shows while it has nothing: one muted line saying so and, as its content, the one next step as a link (DESIGN, Empty and error states).
+/// A muted line for an empty pane or table, with its available actions as content.
 /// </summary>
-/// <remarks>It centres itself in the room the list leaves, so every empty place reads the same.</remarks>
 internal sealed class EmptyState : ContentControl
 {
     internal static readonly StyledProperty<string?> TextProperty =
         AvaloniaProperty.Register<EmptyState, string?>(nameof(Text));
+
+    internal static readonly StyledProperty<string?> MachineWordsProperty =
+        AvaloniaProperty.Register<EmptyState, string?>(nameof(MachineWords));
+
+    /// <summary>Terms such as .env that need the same type as a file name.</summary>
+    internal string? MachineWords
+    {
+        get => GetValue(MachineWordsProperty);
+        set => SetValue(MachineWordsProperty, value);
+    }
 
     internal string? Text
     {

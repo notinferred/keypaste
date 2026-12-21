@@ -64,6 +64,12 @@ internal static class ComponentSheet
         ("field-editing", 420, 50, () => Focused(Field("news@acme.dev"))),
         ("field-error", 420, 50, () => Field("news@acme", error: true)),
 
+        ("empty-state", 336, 116, () => new Panel
+        {
+            Width = 320,
+            Height = 100,
+            Children = { new EmptyState { Text = Keypaste.Desktop.Resources.Strings.NoFavoritesYet } },
+        }),
         ("list-row", 320, 46, () => ItemRow("Postgres - Default")),
         ("list-row-selected", 320, 46, () => ItemRow("Postgres - Default", selected: true)),
         ("list-row-hover", 320, 46, () => ItemRow("Postgres - Default", hovered: true)),
@@ -125,6 +131,7 @@ internal static class ComponentSheet
         ["field-placeholder"] = ["DX-036"],
         ["field-editing"] = ["DX-036", "DX-056"],
         ["field-error"] = ["DX-036", "DX-054"],
+        ["empty-state"] = ["DX-051"],
         ["list-row"] = ["DX-025"],
         ["list-row-selected"] = ["DX-025"],
         ["list-row-hover"] = ["DX-025"],

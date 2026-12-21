@@ -16,7 +16,7 @@
       <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" />
       <TextBlock Classes="sheet-sub generator-history-sub" Text="{x:Static res:Strings.GeneratedPasswordsYouUsedOrCopied}" />
 
-      <TextBlock Name="GeneratorHistoryEmpty" Classes="generator-history-empty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.GeneratorHistoryEmpty}" />
+      <ctl:EmptyState Name="GeneratorHistoryEmpty" Classes="table meta generator-history-empty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.GeneratorHistoryEmpty}" />
       <ctl:BoxedTable Classes="generator-history-table" IsVisible="{Binding !IsEmpty}">
         <ItemsControl Name="GeneratorHistoryRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>

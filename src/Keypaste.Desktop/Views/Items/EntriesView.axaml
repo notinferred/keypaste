@@ -564,11 +564,7 @@
         </Border>
 
         <Panel>
-        <TextBlock Classes="subtitle"
-                   Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   IsVisible="{Binding ShowsPlaceholder}" />
+        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding ShowsPlaceholder}" />
 
       <!-- The item's pane (DX-026): its header, its rows on the pane, each a name in the 220 column and its value, the health line and Details.
            The password is dots until its eye shows it, and no binding here carries it. A click selects; Edit opens every row. -->
@@ -1071,11 +1067,10 @@
                         <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
                       </Grid>
 
-                      <TextBlock x:Name="HistoryEmpty"
-                                 Classes="caption"
-                                 TextWrapping="Wrap"
-                                 IsVisible="{Binding History.ShowsEmptyNote}"
-                                 Text="{Binding History.EmptyNote}" />
+                      <ctl:EmptyState x:Name="HistoryEmpty"
+                                      Classes="table caption"
+                                      IsVisible="{Binding History.ShowsEmptyNote}"
+                                      Text="{Binding History.EmptyNote}" />
 
                       <ctl:BoxedTable IsVisible="{Binding History.Rows.Count}">
                         <ListBox x:Name="Revisions"

@@ -69,8 +69,8 @@
       <BoxShadows x:Key="KpRowHoverReach">-12 0 0 0 #09FFFFFF, 12 0 0 0 #09FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
-      <!-- focus drawn inside a row that fills a box clipping its edges, such as a boxed table's: the ring at the row's edge, the gap inside it. -->
-      <BoxShadows x:Key="KpFocusInset">inset 0 0 0 2 #4B93FF, inset 0 0 0 4 #03060C</BoxShadows>
+      <!-- Inset shadows paint in order. Paint the gap first so it leaves the ring visible at the edge. -->
+      <BoxShadows x:Key="KpFocusInset">inset 0 0 0 4 #03060C, inset 0 0 0 2 #4B93FF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
@@ -764,12 +764,13 @@
   <Thickness x:Key="KpLineRowsMargin">6,0</Thickness>
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
+  <x:Double x:Key="KpEmptyStateMaxWidth">380</x:Double>
+  <Thickness x:Key="KpEmptyStateMargin">24</Thickness>
+  <Thickness x:Key="KpEmptyStateActionMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpEmptyStateInlineMargin">6,0,0,0</Thickness>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
        The field is search-width, 30 high, 10 in at each side, drawn 4 inside its control for the focus ring's room, which the ring takes 4 outside it; its scope pill is 20 high on the control fill. -->
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>
-  <Thickness x:Key="KpSearchRingOutset">-4</Thickness>
-  <Thickness x:Key="KpSearchRingThickness">2</Thickness>
-  <CornerRadius x:Key="KpRadiusSearchRing">11</CornerRadius>
   <x:Double x:Key="KpSearchBarHeight">38</x:Double>
   <x:Double x:Key="KpSearchFieldHeight">30</x:Double>
   <!-- The shortcut at rest ends 10 from the field's edge, as the field's own 10 in would put it; the field keeps 5 for its end buttons' reach. -->
@@ -977,7 +978,6 @@
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
   <Thickness x:Key="KpSheetsOptionPad">10,0</Thickness>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
-  <x:Double x:Key="KpSheetsFocusRingStroke">3</x:Double>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
 </ResourceDictionary>

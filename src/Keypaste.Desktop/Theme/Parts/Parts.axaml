@@ -106,30 +106,66 @@
     </Style>
   </ControlTheme>
 
-  <!-- An empty pane (DESIGN, Empty and error states): one muted line centred in the pane, and under it the one action as an accent link; no icon, no further explanation. -->
+  <!-- A pane centres its message. A table keeps the message and any actions in the flow of its rows. -->
   <ControlTheme x:Key="{x:Type ctl:EmptyState}" TargetType="ctl:EmptyState">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="MaxWidth" Value="380" />
-    <Setter Property="Margin" Value="24" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Spacing="4">
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
           <TextBlock Name="PART_Text"
                      Text="{TemplateBinding Text}"
-                     FontSize="{DynamicResource KpFontSizeBody}"
                      TextAlignment="Center"
+                     VerticalAlignment="Center"
                      TextWrapping="Wrap"
                      ctl:MachineRuns.InText="True"
-                     Foreground="{DynamicResource KpMuted}" />
+                     ctl:MachineRuns.Words="{TemplateBinding MachineWords}"
+                     FontSize="{TemplateBinding FontSize}"
+                     Foreground="{TemplateBinding Foreground}" />
           <ContentPresenter Name="PART_ContentPresenter"
-                            HorizontalAlignment="Center"
+                            Grid.Row="1"
+                            Margin="{StaticResource KpEmptyStateActionMargin}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
+        </Grid>
       </ControlTemplate>
     </Setter>
+    <Style Selector="^:not(.table):not(.unselected)">
+      <Setter Property="MaxWidth" Value="{StaticResource KpEmptyStateMaxWidth}" />
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateMargin}" />
+    </Style>
+    <Style Selector="^.raised">
+      <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
+    </Style>
+    <Style Selector="^.unselected /template/ TextBlock#PART_Text">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
+    </Style>
+    <Style Selector="^.table">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="^.table /template/ TextBlock#PART_Text">
+      <Setter Property="TextAlignment" Value="Start" />
+    </Style>
+    <Style Selector="^.table /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateInlineMargin}" />
+    </Style>
+    <Style Selector="^.table.caption">
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    </Style>
+    <Style Selector="^.table.caption /template/ TextBlock#PART_Text">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    </Style>
+    <Style Selector="^.table.meta">
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    </Style>
   </ControlTheme>
 
   <!-- Equal insets under the title bar centre the form and keep scrolling content clear of the logo and links. -->
@@ -500,10 +536,8 @@
       <ControlTemplate>
         <Panel>
           <Border Name="PART_Ring"
-                  Margin="{DynamicResource KpSearchRingOutset}"
-                  CornerRadius="{DynamicResource KpRadiusSearchRing}"
-                  BorderThickness="{DynamicResource KpSearchRingThickness}"
-                  BorderBrush="{DynamicResource KpAccent}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource KpFocus}"
                   IsHitTestVisible="False"
                   Opacity="0" />
           <Border Name="PART_BorderElement"

@@ -312,6 +312,6 @@
   <!-- Inside the row, since the list scrolls and clips what is drawn outside it. A style, not part of ListBoxItem's theme, so the
        ring shows over a list's own rows, such as segmented's, which clear the shadow. -->
   <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
   </Style>
 </Styles>

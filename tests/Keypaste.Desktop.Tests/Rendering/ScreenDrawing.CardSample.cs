@@ -124,7 +124,7 @@ internal static partial class ScreenDrawing
             WindowDecorations = Avalonia.Controls.WindowDecorations.None,
         };
         desk.Show();
-        List<(PromptWindow Window, PromptViewModel? Card)> cards = [];
+        List<(PromptWindow Window, PromptViewModel? Card, ManualClock? UnlockClock)> cards = [];
         List<IDisposable> owned = [];
 
         try
@@ -136,7 +136,7 @@ internal static partial class ScreenDrawing
 
             foreach (var drawn in sample.Cards!)
             {
-                var (window, card) = CardWindow(drawn, owned);
+                var (window, card) = CardWindow(drawn, owned, out var unlockClock);
 
                 // Where the drawing places the card, on the desk's ground: a headless window's shadow band would otherwise be drawn on nothing.
                 var at = new PixelPoint((int)((drawn.Box[0] - CardShadow) * scaling), (int)((drawn.Box[1] - CardShadow) * scaling));
@@ -157,7 +157,7 @@ internal static partial class ScreenDrawing
                 }
 
                 Focus(window, drawn);
-                cards.Add((window, card));
+                cards.Add((window, card, unlockClock));
             }
 
             Save(desk, output, id, over: [.. cards.Select(card => (TopLevel)card.Window)]);
@@ -168,7 +168,7 @@ internal static partial class ScreenDrawing
                 File.WriteAllText(Path.Combine(output, id + ".boxes"), System.Text.Json.JsonSerializer.Serialize(cards.Select(card => CardBox(desk, card.Window, scaling))));
             }
 
-            foreach (var (window, _) in cards)
+            foreach (var (window, _, unlockClock) in cards)
             {
                 CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{id}: {problem}"));
 
@@ -177,13 +177,23 @@ internal static partial class ScreenDrawing
                     // The walk's keys go to the card in front, as a person's do.
                     window.Activate();
                     WindowInput.Drain();
+                    if (window is UnlockCardWindow unlock)
+                    {
+                        // Activation restarts the safety delay. Walk the card only once it accepts keys.
+                        Assert.False(unlock.IsArmed);
+                        Assert.NotNull(unlockClock);
+                        unlockClock.Advance(UnlockCardWindow.ArmingDelay);
+                        WindowInput.Drain();
+                        Assert.True(unlock.IsArmed);
+                    }
+
                     check(window, id);
                 }
             }
         }
         finally
         {
-            foreach (var (window, card) in cards)
+            foreach (var (window, card, _) in cards)
             {
                 window.Close();
                 (card as IDisposable)?.Dispose();
@@ -279,7 +289,7 @@ internal static partial class ScreenDrawing
 
     // The unlock card over a locked vault Touch ID can open, holding the request the drawing's words name, "Chrome asked to fill a login on
     // northwind.dev", waiting for the vault: its requester and what it asked.
-    private static UnlockCardWindow UnlockCard(DrawnCard card, List<IDisposable> owned)
+    private static UnlockCardWindow UnlockCard(DrawnCard card, List<IDisposable> owned, ManualClock clock)
     {
         if (AskedToUnlock().Match(card.Body ?? string.Empty) is not { Success: true } asked)
         {
@@ -289,7 +299,6 @@ internal static partial class ScreenDrawing
         var demo = new DemoVault();
         owned.Add(demo);
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
-        var clock = new ManualClock(AppClock.Start);
         var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
         owned.Add(session);
 
@@ -310,8 +319,9 @@ internal static partial class ScreenDrawing
     }
 
     // The card window the app shows for the drawn card's kind of request, with the drawing's names and words.
-    private static (PromptWindow Window, PromptViewModel? Card) CardWindow(DrawnCard card, List<IDisposable> owned)
+    private static (PromptWindow Window, PromptViewModel? Card) CardWindow(DrawnCard card, List<IDisposable> owned, out ManualClock? unlockClock)
     {
+        unlockClock = null;
         var identity = new RequesterIdentity(Requester(card), null);
         var reason = card.Why ?? string.Empty;
         var project = Project(card);
@@ -319,7 +329,8 @@ internal static partial class ScreenDrawing
         switch (Kind(card))
         {
             case CardKind.Unlock:
-                return (UnlockCard(card, owned), null);
+                unlockClock = new ManualClock(AppClock.Start);
+                return (UnlockCard(card, owned, unlockClock), null);
 
             case CardKind.Secret:
                 {

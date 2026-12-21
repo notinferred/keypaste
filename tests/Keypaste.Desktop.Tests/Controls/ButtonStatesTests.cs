@@ -83,6 +83,8 @@ public sealed class ButtonStatesTests
             WindowInput.Drain();
             var ring = Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(button)!.Children));
             Assert.False(AdornerLayer.GetIsClipEnabled(ring));
+            Assert.False(ring.IsHitTestVisible);
+            Assert.Equal(face.CornerRadius, ring.CornerRadius);
             Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
         });
 

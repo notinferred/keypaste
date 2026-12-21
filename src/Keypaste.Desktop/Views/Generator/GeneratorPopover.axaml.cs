@@ -109,7 +109,14 @@ internal sealed partial class GeneratorPopover : UserControl
             {
                 Place();
                 _preview.BeginReveal();
-                this.FindControl<Button>("RegenerateGenerated")?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+                Control? target = this.FindControl<Button>("RegenerateGenerated");
+                if (target is { IsEffectivelyEnabled: false })
+                {
+                    // Impossible settings disable New value. Keep Tab inside the popover where the settings can be changed.
+                    target = this.FindControl<RadioButton>(opened.Generator.UseWords ? "PassphraseKind" : "PasswordKind");
+                }
+
+                target?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
             },
             DispatcherPriority.Loaded);
     }
