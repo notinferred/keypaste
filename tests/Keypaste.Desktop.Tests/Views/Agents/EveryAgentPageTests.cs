@@ -25,7 +25,7 @@ namespace Keypaste.Desktop.Tests.Views.Agents;
 public sealed class EveryAgentPageTests
 {
     [Fact]
-    public Task Rule_choices_fit_the_every_agent_table_in_a_narrow_window() => HeadlessSession.On(async () =>
+    public Task Rule_choices_fit_the_narrow_window_and_align_with_the_facts_when_wide() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(860 - WindowChrome.RailWidth);
         agents.Model.OpenEveryAgentCommand.Press();
@@ -40,6 +40,13 @@ public sealed class EveryAgentPageTests
         Assert.NotEmpty(segments);
         Assert.All(segments, segment =>
             Assert.True(segment.TranslatePoint(new Point(segment.Bounds.Width, 0), answer)!.Value.X <= answer.Bounds.Width));
+
+        agents.Window.Width = 1280 - WindowChrome.SidebarWidth;
+        agents.Settle();
+        var wideType = Shown<ComboBox>(agents.Window, "NewRuleType");
+        var wideRow = wideType.FindAncestorOfType<FieldRow>()!;
+        Assert.Equal(644, wideRow.Bounds.Width);
+        Assert.Equal(242, wideType.TranslatePoint(default, wideRow)!.Value.X);
     });
 
     [Fact]
