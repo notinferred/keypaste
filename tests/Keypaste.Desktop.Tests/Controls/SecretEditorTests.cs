@@ -190,13 +190,19 @@ public sealed class SecretEditorTests
     {
         using var shell = new RenderedShell("keypaste-secret-editor-lock-");
         var (detail, _) = EditPassword(shell);
-        WindowInput.Type(shell.Window, _typed);
         var buffer = detail.NewPassword;
+        var source = buffer.RevealEntered();
+        Assert.NotNull(source);
+        Assert.Equal(RenderedShell.Current, source.Reveal());
+        WindowInput.Type(shell.Window, _typed);
+        Assert.Same(source, buffer.RevealEntered());
+        Assert.Equal(RenderedShell.Current + _typed, source.Reveal());
         var path = shell.Session.VaultPath!;
 
         shell.PressLock();
 
         Assert.True(buffer.IsZeroed, "the lock left the edited characters in memory");
+        Assert.Null(source.Reveal());
         // The notice after the unlock names the item, never what was typed.
         Assert.Equal("github", shell.EditDroppedByLock?.Item);
         Assert.DoesNotContain(_typed, Resources.UseText.ChangesNotSavedAtLock(shell.EditDroppedByLock!.Item), StringComparison.Ordinal);

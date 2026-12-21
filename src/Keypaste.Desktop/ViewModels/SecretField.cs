@@ -330,8 +330,11 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether it holds exactly <paramref name="value"/>, so a kept edit that changed nothing writes nothing.</summary>
     internal bool Holds(string value) => !_disposed && _buffer.Value.SequenceEqual(value);
 
+    // The source listens for changes to this field. Reuse its single subscription across frames.
+    private SecretFieldReveal? _entered;
+
     /// <inheritdoc/>
-    public IRevealSource? RevealEntered() => new SecretFieldReveal(this);
+    public IRevealSource? RevealEntered() => _entered ??= new SecretFieldReveal(this);
 
     /// <inheritdoc/>
     public void Clear()
