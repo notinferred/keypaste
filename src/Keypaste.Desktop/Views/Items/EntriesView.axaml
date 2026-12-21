@@ -936,6 +936,7 @@
                           <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
                                          AddCommand="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                             <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                             AutomationProperties.LabeledBy="{Binding #TagsRow.LabelElement}"
                                              Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
                           </ctl:TagEditor>
                           <!-- Each tag as written, a project's in the monospace; what a project's tag protects Details' Projects says. -->

@@ -54,6 +54,25 @@ public sealed class TagEditorTests
             Assert.True(input.IsKeyboardFocusWithin);
             Assert.InRange(row.Bounds.Height, 20, cell.Height - 16);
 
+            var label = CheckLabel();
+            var template = row.Template;
+            row.Template = null;
+            WindowInput.Drain();
+            row.Template = template;
+            WindowInput.Drain();
+            Assert.NotSame(label, CheckLabel());
+
+            TextBlock CheckLabel()
+            {
+                var visible = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label" && text.TemplatedParent == row);
+                Assert.True(visible.IsEffectivelyVisible);
+                Assert.Equal(Strings.Tags, visible.Text);
+                Assert.Same(visible, AutomationProperties.GetLabeledBy(input));
+                Assert.Same(visible, AutomationProperties.GetLabeledBy(Input(input)));
+                Assert.Empty(LabelledFields.Problems(window));
+                return visible;
+            }
+
             row.DataContext = next;
             WindowInput.Drain();
             var project = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());

@@ -416,6 +416,7 @@
     <Setter Property="PlaceholderText" Value="env:billing:prod" />
   </Style>
   <Style Selector="ctl|TagEditor > AutoCompleteBox /template/ TextBox#PART_TextBox">
+    <Setter Property="AutomationProperties.LabeledBy" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.LabeledBy)}" />
     <Setter Property="AutomationProperties.Name" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.Name)}" />
   </Style>
   <!-- A label over its table: the server's users, the history's versions. -->

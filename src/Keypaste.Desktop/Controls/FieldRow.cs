@@ -105,6 +105,12 @@ internal sealed class FieldRow : ContentControl
         set => SetValue(MinimumValueWidthProperty, value);
     }
 
+    /// <summary>The label drawn by the current template, for editors that name their own action.</summary>
+    internal static readonly DirectProperty<FieldRow, TextBlock?> LabelElementProperty =
+        AvaloniaProperty.RegisterDirect<FieldRow, TextBlock?>(nameof(LabelElement), row => row.LabelElement);
+
+    internal TextBlock? LabelElement => _label;
+
     private double _nameColumn;
     private double _columnGap;
     private double _cellInset;
@@ -128,7 +134,7 @@ internal sealed class FieldRow : ContentControl
         ArgumentNullException.ThrowIfNull(e);
 
         base.OnApplyTemplate(e);
-        _label = e.NameScope.Find<TextBlock>("Label");
+        SetAndRaise(LabelElementProperty, ref _label, e.NameScope.Find<TextBlock>("Label"));
         _columns = e.NameScope.Find<Grid>("Columns");
 
         // Read the template's measures now, before detaching an editor clears its inherited styles and resources.
