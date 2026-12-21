@@ -318,6 +318,11 @@ internal sealed class CopyableValue : FieldCell
         _buttonPress = null;
         _ignoreThrough = _clipboard?.CopyRequests ?? 0;
         _feedbackVersion++;
+        ClearCheck();
+    }
+
+    private void ClearCheck()
+    {
         _check?.Dispose();
         _check = null;
         if (ShowsCheck)
@@ -327,19 +332,26 @@ internal sealed class CopyableValue : FieldCell
     }
 
     // A menu, shortcut or selection can also send a copy under this field's label.
-    private void OnLanded(string label, long request)
+    private void OnLanded(string label, long request, CopySource? source)
     {
         if (request > _ignoreThrough && Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
         {
             var version = ++_feedbackVersion;
-            Dispatcher.UIThread.Post(() => ShowCheck(version));
+            Dispatcher.UIThread.Post(() => ShowCheck(version, source));
         }
     }
 
-    private void ShowCheck(long version)
+    private void ShowCheck(long version, CopySource? source)
     {
         if (_feedbackVersion != version)
         {
+            return;
+        }
+
+        // Search can copy the same label from another item while this check is still on screen.
+        if (!ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource))
+        {
+            ClearCheck();
             return;
         }
 
@@ -448,7 +460,7 @@ internal sealed class CopyableValue : FieldCell
         {
             e.Handled = true;
             _ = DataContext is ICountsCopies item
-                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection, item.CopySource))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
     }

@@ -9,9 +9,11 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -128,8 +130,8 @@ public sealed class CopyableValueTests
         var before = Open(shell, clock, "CopyPasswordValue");
         CopyableValue.SetClipboard(before, clipboard);
         var label = before.Subject!;
-        var delayed = Copy();
-        var queued = Copy();
+        var delayed = Copy(before);
+        var queued = Copy(before);
         Assert.Equal(1, held.WritesInFlight);
 
         var after = SwitchItem(shell, before);
@@ -142,13 +144,50 @@ public sealed class CopyableValueTests
         Assert.False(after.ShowsCheck);
 
         // A copy outside the control, such as a menu action, still checks the current field.
-        await Copy().ConfigureAwait(true);
+        await Copy(after).ConfigureAwait(true);
         RenderedShell.Drain();
         Assert.Equal(3, held.SetCount);
         Assert.True(after.ShowsCheck);
         Assert.Equal(secret, clipboard.IsCounting);
 
-        Task Copy() => secret ? clipboard.CopyAsync(RenderedShell.Current, label) : clipboard.CopyPlainAsync("typed text", label);
+        Task Copy(CopyableValue row)
+        {
+            var source = Assert.IsAssignableFrom<ICountsCopies>(row.DataContext).CopySource;
+            Assert.NotNull(source);
+            return secret ? clipboard.CopyAsync(RenderedShell.Current, label, source) : clipboard.CopyPlainAsync("typed text", label, source);
+        }
+    });
+
+    [Fact]
+    public Task A_row_without_an_item_marker_still_ignores_copies_queued_before_it_changed() => HeadlessSession.On(async () =>
+    {
+        var held = new HeldClipboard { HoldWrites = true };
+        using var clipboard = new ClipboardCountdown(held, new ManualClock());
+        const string label = "Variable";
+        var row = new CopyableValue { Subject = label };
+        CopyableValue.SetClipboard(row, clipboard);
+        var window = new Window { Content = row };
+        try
+        {
+            window.Show();
+            var delayed = clipboard.CopyAsync(RenderedShell.Current, label);
+            var queued = clipboard.CopyPlainAsync("typed text", label);
+            row.DataContext = new object();
+            held.HoldWrites = false;
+            held.ReleaseWrites();
+            await Task.WhenAll(delayed, queued).ConfigureAwait(true);
+            RenderedShell.Drain();
+            Assert.Equal(2, held.SetCount);
+            Assert.False(row.ShowsCheck);
+
+            await clipboard.CopyAsync(RenderedShell.Current, label).ConfigureAwait(true);
+            RenderedShell.Drain();
+            Assert.True(row.ShowsCheck);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -324,5 +363,96 @@ public sealed class CopyableValueTests
         shell.Frame();
         Assert.Equal(1, Icons(password).Opacity);
         Assert.All(values, pair => Assert.True(Math.Abs(Left(pair.Value) - atRest[pair.Key]) <= 0.5, $"{pair.Key} moved when the icons appeared"));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_search_suggestions_copy_checks_the_password_only_if_that_item_is_shown(bool sameItem) => HeadlessSession.On(() =>
+    {
+        using var shell = WithAnotherItem();
+        var shown = Open(shell, new ManualClock(), "CopyPasswordValue");
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        shell.Window.KeyPressQwerty(PhysicalKey.F, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.F, command);
+        WindowInput.Type(shell.Window, sameItem ? "github" : "other");
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, command);
+        shell.Settle();
+
+        Assert.True(shell.Clipboard.Content == (sameItem ? RenderedShell.Current : RenderedShell.FieldValue));
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.Equal("github", Assert.IsType<EntriesViewModel>(shell.Shell.Content).Selected!.Title);
+        Assert.True(shown.IsEffectivelyVisible);
+        Assert.Equal(sameItem, shown.ShowsCheck);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Equal_item_names_never_share_search_copy_feedback(bool twoVaults) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-names-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "example", Username = "shown", Password = RenderedShell.Current });
+            if (!twoVaults)
+            {
+                vault.AddEntry(new VaultEntry { Title = "example", Username = "ops", Password = RenderedShell.FieldValue });
+            }
+        }, secondVault: twoVaults ? "work" : null);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Username == "shown");
+        shell.Settle();
+        var shown = shell.Named<CopyableValue>("CopyPasswordValue");
+        var search = (ISearchBarHost)shell.Shell;
+        var results = search.Find("example", twoVaults ? SearchScope.AllVaults : SearchScope.ThisVault);
+        var target = results.Single(row => row.Username == "ops");
+        var current = results.Single(row => row.Username == "shown");
+        Assert.Equal(current.Name, target.Name);
+        Assert.Equal(twoVaults, !ReferenceEquals(current.Vault, target.Vault));
+
+        Assert.True(await search.CopyAsync(target, SearchCopy.Password).ConfigureAwait(true));
+        shell.Settle();
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Clipboard.Content is { Length: > 0 } && shell.Clipboard.Content != RenderedShell.Current);
+        Assert.False(shown.ShowsCheck);
+
+        Assert.True(await search.CopyAsync(current, SearchCopy.Password).ConfigureAwait(true));
+        shell.Settle();
+        Assert.True(shell.Clipboard.Content == RenderedShell.Current);
+        Assert.True(shown.ShowsCheck);
+
+        Assert.True(await search.CopyAsync(target, SearchCopy.Password).ConfigureAwait(true));
+        shell.Settle();
+        Assert.False(shown.ShowsCheck);
+
+        var username = shell.Named<CopyableValue>("CopyUsername");
+        Assert.True(await search.CopyAsync(target, SearchCopy.Username).ConfigureAwait(true));
+        shell.Settle();
+        Assert.True(shell.Clipboard.Content == target.Username);
+        Assert.False(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.False(username.ShowsCheck);
+
+        Assert.True(await search.CopyAsync(current, SearchCopy.Username).ConfigureAwait(true));
+        shell.Settle();
+        Assert.True(shell.Clipboard.Content == current.Username);
+        Assert.True(username.ShowsCheck);
+    });
+
+    [Fact]
+    public Task Selecting_part_of_a_value_still_checks_its_own_field() => HeadlessSession.On(() =>
+    {
+        using var shell = WithAnotherItem();
+        var shown = Open(shell, new ManualClock(), "CopyUsername");
+        var username = shell.Named<SelectableTextBlock>("UsernameText");
+        username.SelectionStart = 0;
+        username.SelectionEnd = 1;
+        username.Copy();
+        RenderedShell.Drain();
+
+        Assert.True(shell.Clipboard.Content == "m");
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shown.ShowsCheck);
+        Assert.False(shell.Named<CopyableValue>("CopyPasswordValue").ShowsCheck);
     });
 }

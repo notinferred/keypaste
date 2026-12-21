@@ -12,6 +12,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -415,6 +416,29 @@ public sealed class OneTimeCodeRowTests
         Control Target(FieldRow row) => onButton
             ? row.GetVisualDescendants().OfType<CopyableValue>().Single().CopyButton
             : row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label" && text.IsEffectivelyVisible);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Search_confirms_a_code_copy_only_on_the_same_item(bool sameItem) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-code-search-", SeedTwo);
+        var entries = OpenBox(shell);
+        var value = Row(shell, Strings.TOTP).GetVisualDescendants().OfType<CopyableValue>().Single();
+        var search = (ISearchBarHost)shell.Shell;
+        var title = sameItem ? "box" : "other";
+        var target = search.Find(title, SearchScope.ThisVault).Single(row => row.Title == title);
+        Assert.True(await search.CopyAsync(target, SearchCopy.OneTimeCode).ConfigureAwait(true));
+        shell.Settle();
+
+        // The other item uses the named code's setup.
+        var expected = sameItem ? entries.Detail!.CodeField.Code : entries.Detail!.Fields.Single(field => field.Name == "GitHub 2FA").Code;
+        Assert.True(shell.Clipboard.Content == expected!.Code.Replace(" ", string.Empty, StringComparison.Ordinal));
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.Equal(sameItem, value.ShowsCheck);
+        AutomationSurface.AssertNothingExposes(shell.Window, _setup);
+        AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
     });
 
     [Fact]

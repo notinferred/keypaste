@@ -131,7 +131,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     {
         if (_read() is { } code)
         {
-            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, _label)).ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, _label, CopySource)).ConfigureAwait(true);
         }
     }
 
@@ -142,6 +142,9 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         { Length: 6 or 8 } => string.Concat(code.AsSpan(0, code.Length / 2), " ", code.AsSpan(code.Length / 2)),
         _ => code,
     };
+
+    /// <inheritdoc/>
+    public CopySource CopySource => _owner.CopySource;
 
     /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);

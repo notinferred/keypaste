@@ -308,7 +308,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
         if ((Type == FieldType.OneTimeCode ? Owner.ReadFieldCode(this) : Owner.ReadFilledField(this)) is { } value)
         {
-            await Owner.CopyCountedAsync(() => Owner.Clipboard.CopyAsync(value, DisplayName)).ConfigureAwait(true);
+            await Owner.CopyCountedAsync(() => Owner.Clipboard.CopyAsync(value, DisplayName, CopySource)).ConfigureAwait(true);
         }
     }
 

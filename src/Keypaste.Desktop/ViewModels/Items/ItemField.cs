@@ -72,5 +72,8 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     internal bool HasAgentsGet => AgentsGet is not null;
 
     /// <inheritdoc/>
+    public CopySource CopySource => Owner.CopySource;
+
+    /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => Owner.CopyCountedAsync(clipboard, copy);
 }

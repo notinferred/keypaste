@@ -194,6 +194,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The countdown every copy on this pane goes through.</summary>
     internal ClipboardCountdown Clipboard => _clipboard;
 
+    /// <inheritdoc/>
+    public CopySource CopySource { get; private set; } = new();
+
+    // Search has its own detail. EntryName equality alone ignores UUIDs, and separate vaults can contain the same UUID.
+    internal void MatchCopyFeedback(EntryDetailViewModel? visible) =>
+        CopySource = visible is not null && ReferenceEquals(_session, visible._session)
+            && !string.IsNullOrEmpty(_uuid) && string.Equals(_uuid, visible._uuid, StringComparison.Ordinal) && Name == visible.Name
+            ? visible.CopySource
+            : new CopySource();
+
     /// <summary>Copies one of the item's values as <paramref name="copy"/> does, and counts it as the person's use of the item once it reached the clipboard.</summary>
     /// <param name="copy">The copy, through <see cref="Clipboard"/>.</param>
     /// <returns>Completes once the copy was attempted and any use counted.</returns>
@@ -1872,13 +1882,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (Filled(vault => vault.FillPlaceholders(Name, stored), "The password", "copied") is { } password)
         {
-            await CopyCountedAsync(() => _clipboard.CopyAsync(password, Strings.Password)).ConfigureAwait(true);
+            await CopyCountedAsync(() => _clipboard.CopyAsync(password, Strings.Password, CopySource)).ConfigureAwait(true);
         }
     }
 
     /// <summary>Copies the notes, cleared after the countdown as a copied password is, since a Note starts hidden.</summary>
     [RelayCommand]
-    private Task CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes));
+    private Task CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes, CopySource));
 
     private async Task CopyUsernameAsync() =>
         await CopyFilledAsync(Username, "The username", UsernameLabel).ConfigureAwait(true);
@@ -1938,8 +1948,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         await CopyCountedAsync(() => string.Equals(value, stored, StringComparison.Ordinal)
-            ? _clipboard.CopyPlainAsync(value, label)
-            : _clipboard.CopyAsync(value, label)).ConfigureAwait(true);
+            ? _clipboard.CopyPlainAsync(value, label, CopySource)
+            : _clipboard.CopyAsync(value, label, CopySource)).ConfigureAwait(true);
     }
 
     private async Task CopyReferenceAsync()

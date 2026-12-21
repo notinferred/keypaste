@@ -249,6 +249,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             return false;
         }
 
+        detail.MatchCopyFeedback(EntriesInView?.Detail);
         var landed = Clipboard.Landings;
         await command.ExecuteAsync(null).ConfigureAwait(true);
         return Clipboard.Landings > landed;
