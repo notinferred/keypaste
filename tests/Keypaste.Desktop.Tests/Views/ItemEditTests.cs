@@ -984,6 +984,40 @@ public sealed class ItemEditTests
         Assert.Empty(file.ReadField(_github, "API_TOKEN")!);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Second", "example", Type: FieldType.Secret)]));
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        MakePlain(detail.EditorOf("API_TOKEN"));
+        detail.SaveCommand.Press();
+        detail.Loosening!.Confirm.Press();
+        shell.Settle();
+        Assert.True(detail.IsConfirmingSave);
+
+        var second = detail.EditorOf("Second");
+        if (reuseName)
+        {
+            detail.EditorOf("API_TOKEN").RemoveCommand.Press();
+            second.Name = "API_TOKEN";
+        }
+
+        MakePlain(second);
+        Assert.False(detail.IsConfirmingSave);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.NotNull(detail.Loosening);
+        Assert.Contains(second.Name, detail.Loosening.Statement, StringComparison.Ordinal);
+        detail.Loosening.Cancel.Press();
+        Assert.True(detail.IsEditing);
+        Assert.Null(detail.Loosening);
+    });
+
     private static void MakePlain(EditedFieldRow row)
     {
         var option = row.TypeChooser.Options.Single(choice => choice.Type == FieldType.Text);

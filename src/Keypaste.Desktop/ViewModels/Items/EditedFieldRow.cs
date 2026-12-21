@@ -97,6 +97,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>The type the field had when the edit opened, which a looser one chosen now is confirmed against.</summary>
     internal FieldType OpenedType => _openedType;
 
+    /// <summary>Only this row can use an approval for its current name and type.</summary>
+    internal bool LooseningConfirmed { get; private set; }
+
+    internal void ConfirmLoosening(string name, FieldType type) =>
+        LooseningConfirmed = Name.Trim() == name && Type == type;
+
     /// <summary>The field's name as the item holds it, or null for a field the edit adds.</summary>
     internal string? OpenedName { get; }
 
@@ -121,6 +127,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
     {
+        LooseningConfirmed = false;
+
         if (!_opening && IsNamed && !IsReadOnly)
         {
             IsProtected = FieldWrite.ProtectsNew(newValue);
@@ -285,6 +293,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     partial void OnNameChanged(string value)
     {
+        LooseningConfirmed = false;
         OnPropertyChanged(nameof(TakesPaste));
         OnPropertyChanged(nameof(IsMachineName));
 

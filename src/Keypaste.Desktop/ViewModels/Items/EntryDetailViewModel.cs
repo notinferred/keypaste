@@ -63,8 +63,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private readonly Action<Action> _post;
     private readonly IVaultFilePicker? _picker;
 
-    // Set once the person confirmed the looser types an edit gives, until the edit ends.
-    private bool _looseningConfirmed;
     private EntryTotpRow? _totp;
     private string _entryPath;
     private string _title;
@@ -2581,7 +2579,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         CloseEditedRows();
         IsEditing = false;
-        _looseningConfirmed = false;
         Loosening = null;
         _usedInEdit = false;
         _passwordFromPopover = false;
@@ -2629,13 +2626,24 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        // A field given a type that lets agents get more is confirmed first, in the rules' sheet; Cancel leaves the edit open as it is.
-        if (!_looseningConfirmed
-            && AllEditedFields.Where(row => !row.IsNew && row.IsNamed && Loosens(row.OpenedType, row.Type)).Select(row => (row.Name.Trim(), row.OpenedType, row.Type)).ToList() is { Count: > 0 } looser)
+        // Bind approval to the row and the exact change shown, even if the edit changes while the question is open.
+        var looser = AllEditedFields.Where(row => !row.IsNew && row.IsNamed && !row.LooseningConfirmed && Loosens(row.OpenedType, row.Type))
+            .Select(row => (Row: row, Name: row.Name.Trim(), row.Type)).ToList();
+
+        if (looser.Count > 0)
         {
-            AskLoosening(looser, () =>
+            AskLoosening([.. looser.Select(change => (change.Name, change.Row.OpenedType, change.Type))], () =>
             {
-                _looseningConfirmed = true;
+                if (_disposed || !SaveCommand.CanExecute(null) || looser.Any(change => !AllEditedFields.Contains(change.Row)))
+                {
+                    return;
+                }
+
+                foreach (var change in looser)
+                {
+                    change.Row.ConfirmLoosening(change.Name, change.Type);
+                }
+
                 SaveCommand.Execute(null);
             });
             return;
@@ -2643,7 +2651,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var edit = ComposeEdit();
 
-        if (!IsConfirmingSave && EditReaches(edit) is { Count: > 0 } lines)
+        if (EditReaches(edit) is { Count: > 0 } lines && !lines.SequenceEqual(SaveLines, StringComparer.Ordinal))
         {
             SaveLines = lines;
             Report(null);
