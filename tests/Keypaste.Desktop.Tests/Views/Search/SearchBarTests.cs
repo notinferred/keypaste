@@ -644,6 +644,11 @@ public sealed class SearchBarTests
 
         var panel = OpenFilterPanel(shell);
         Assert.True(bar.IsFilterOpen);
+        var title = shell.Named<TextBox>("FormTitle");
+        Assert.Contains("field", title.Classes);
+        Assert.Equal(30, title.Bounds.Height);
+        Assert.True(title.IsFocused);
+        Assert.True(EditLine(title.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_BorderElement")));
         // The field draws no edit line while the form's own fields take the typing, and its filter no fill (A14).
         Assert.False(EditLine(Part<Border>(shell, "PART_BorderElement")), "the field drew its edit line under the open filter form");
         Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the filter form");
@@ -966,7 +971,9 @@ public sealed class SearchBarTests
         var rows = Menus.Rows(menu).ToList();
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.Equal(MenuItemToggleType.None, row.ToggleType));
-        Assert.Equal(["This vault"], bar.ScopeChoices.Where(choice => choice.Mark == "check").Select(choice => choice.Label));
+        Assert.Equal(["This vault"], bar.ScopeChoices.Where(choice => choice.IsChosen).Select(choice => choice.Label));
+        Assert.Equal("This vault", rows.Single(row => row.IsChecked).Header);
+        Assert.All(rows, row => Assert.Equal(row.IsChecked, row.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible));
 
         Menus.Choose(menu, rows.Single(row => Equals(row.Header, "This folder")));
         RenderedShell.Drain();

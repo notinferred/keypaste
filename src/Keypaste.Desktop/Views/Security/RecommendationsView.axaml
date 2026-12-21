@@ -146,7 +146,7 @@
                   <Border Classes="form" IsVisible="{Binding IsChoosingStage}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmMoveToStageCommand}" ctl:FormKeys.Cancel="{Binding CancelMoveToStageCommand}">
                     <StackPanel Classes="finding-stack">
                       <TextBlock Classes="label" Text="{x:Static res:Strings.StageLabel}" IsVisible="{Binding ChoosesStage}" />
-                      <ComboBox Name="RecommendationStage" Classes="finding-stage" IsVisible="{Binding ChoosesStage}" ItemsSource="{Binding Stages}" SelectedItem="{Binding ChosenStage}" AutomationProperties.Name="{x:Static res:Strings.StageLabel}" />
+                      <ComboBox Name="RecommendationStage" Classes="field finding-stage" IsVisible="{Binding ChoosesStage}" ItemsSource="{Binding Stages}" SelectedItem="{Binding ChosenStage}" AutomationProperties.Name="{x:Static res:Strings.StageLabel}" />
                       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding StagePreview}" />
                       <StackPanel Classes="finding-line">
                         <Button Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelMoveToStageCommand}" />

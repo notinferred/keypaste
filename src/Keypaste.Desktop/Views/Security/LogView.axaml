@@ -8,11 +8,10 @@
 
   <UserControl.Resources>
     <!-- Each menu's choices, the one in force checked. -->
-    <ControlTheme x:Key="LogChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="securityvm:LogChoice">
+    <ControlTheme x:Key="LogChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="securityvm:LogChoice">
       <Setter Property="Header" Value="{Binding Label}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
       <Setter Property="Command" Value="{Binding ChooseCommand}" />
-      <Setter Property="ToggleType" Value="Radio" />
-      <Setter Property="IsChecked" Value="{Binding IsChosen, Mode=OneWay}" />
     </ControlTheme>
   </UserControl.Resources>
 
@@ -74,7 +73,7 @@
 
         <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
         <WrapPanel Name="Filter" Classes="log-filters" IsVisible="{Binding HasTable}">
-          <Button Name="LogWho" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.Everyone}" AutomationProperties.HelpText="{Binding Who.Label}">
+          <Button Name="LogWho" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Who.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Who.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
@@ -83,7 +82,7 @@
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
             </Button.Flyout>
           </Button>
-          <Button Name="LogItem" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.AllItems}" AutomationProperties.HelpText="{Binding Item.Label}">
+          <Button Name="LogItem" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Item.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Item.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
@@ -92,7 +91,7 @@
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
             </Button.Flyout>
           </Button>
-          <Button Name="LogEvents" Classes="sm filter-menu" AutomationProperties.Name="{x:Static res:Strings.AllEvents}" AutomationProperties.HelpText="{Binding Event.Label}">
+          <Button Name="LogEvents" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Event.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Event.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />

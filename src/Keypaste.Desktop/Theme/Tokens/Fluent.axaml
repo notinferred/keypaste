@@ -127,7 +127,7 @@
       <SolidColorBrush x:Key="CalendarDatePickerBorderBrushDisabled" Color="{StaticResource KpWhiteA7}" />
       <SolidColorBrush x:Key="ComboBoxForeground" Color="{StaticResource KpSlate93}" />
       <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="KpDim" />
-      <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="{StaticResource KpSlate60}" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="KpDim" />
       <!-- A choice's list is DESIGN's menu-box (DX-030): surface, ring-surface. -->
       <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource KpNight76}" />
       <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource KpWhiteA9}" />

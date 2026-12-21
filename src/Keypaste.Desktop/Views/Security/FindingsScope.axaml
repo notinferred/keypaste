@@ -9,7 +9,7 @@
   <StackPanel Classes="field-stack list-scope" IsVisible="{Binding OffersVaultChoice}">
     <TextBlock Classes="label" Text="{x:Static res:Strings.VaultLabel}" />
     <ComboBox Name="SecurityVault"
-              Classes="finding-vault"
+              Classes="quiet finding-vault"
               AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
               ItemsSource="{Binding VaultChoices}"
               SelectedItem="{Binding ShownVault}" />

@@ -71,7 +71,8 @@ public sealed class EveryAgentPageTests
         Assert.Equal(canSee.Bounds.Width, arrow.TranslatePoint(default, canSee)!.Value.X + arrow.Bounds.Width);
         var button = Shown<Button>(window, "EveryAgentAsks");
         WindowInput.Reveal(window, button);
-        Assert.Equal("When an agent asks", AutomationProperties.GetName(button));
+        Assert.Equal("When an agent asks, Each type's default", AutomationProperties.GetName(button));
+        Assert.Equal($"Can see, {Shown<TextBlock>(window, "EveryAgentCanSee").Text}", AutomationProperties.GetName(canSee));
         Assert.Equal(28, button.Bounds.Height);
         var words = Assert.IsType<StackPanel>(button.Content);
         Assert.Equal(4, words.Spacing);

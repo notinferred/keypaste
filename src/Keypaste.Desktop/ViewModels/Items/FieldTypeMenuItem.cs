@@ -6,6 +6,4 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed record FieldTypeMenuItem(FieldTypeChoice Choice, bool IsChosen, ICommand Command)
 {
     internal string Label => Choice.Label;
-
-    internal string Mark => IsChosen ? "check" : string.Empty;
 }

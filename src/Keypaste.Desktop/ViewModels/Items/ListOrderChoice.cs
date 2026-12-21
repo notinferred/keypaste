@@ -11,6 +11,8 @@ internal sealed record ListOrderChoice(string Name, string Spoken, string? Mark,
     /// <summary>A line between the menu's groups, which a menu draws for a row named "-".</summary>
     internal static ListOrderChoice Line { get; } = new("-", string.Empty, null, null, null);
 
+    internal bool IsChosen => Mark == "check";
+
     internal bool IsChoice => Command is not null;
 
     /// <summary>Whether it is where the chosen items already are, which a choice of place checks.</summary>

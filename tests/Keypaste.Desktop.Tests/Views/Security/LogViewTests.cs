@@ -1,12 +1,17 @@
 using Avalonia;
-using Avalonia.Controls;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Security;
@@ -149,6 +154,129 @@ public sealed class LogViewTests
 
         Assert.Contains(model.Rows, row => row.IsLookup);
         Assert.Contains(Sentences(window), block => ((string)ToolTip.GetTip(block)!).StartsWith("Listed logins by name", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task A_refresh_while_the_item_filter_is_open_keeps_the_choice_on_the_same_item() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/MY_KEY");
+        var model = new LogViewModel(home.Home);
+        var window = new Window { Width = 1100, Height = 760, Content = new LogView { DataContext = model } };
+        window.Show();
+        WindowInput.Drain();
+
+        var filter = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LogItem");
+        var (menu, _) = Menus.Open(filter);
+        var target = model.ItemChoices.Single(choice => choice.Item is not null);
+        home.Append("env/dev/ANOTHER_KEY");
+        model.Refresh();
+        WindowInput.Drain();
+        Assert.Equal(3, model.ItemChoices.Count);
+        var current = model.ItemChoices.Single(choice => choice.Item == target.Item);
+        Assert.NotSame(target, current);
+        if (!menu.IsOpen)
+        {
+            (menu, _) = Menus.Open(filter);
+        }
+
+        var row = Menus.Rows(menu).Single(item => Equals(item.Header, target.Label));
+        Menus.Choose(menu, row);
+        Assert.Same(current, Assert.Single(model.ItemChoices, choice => choice.IsChosen));
+        Assert.Same(current, model.Item);
+        Assert.Contains("MY_KEY", Assert.Single(model.Rows).Subject, StringComparison.Ordinal);
+
+        model.Item = new LogChoice(LogFilter.All, "no-longer-listed", "old item", "old item only", _ => { });
+        Assert.Same(current, model.Item);
+        Assert.Same(current, Assert.Single(model.ItemChoices, choice => choice.IsChosen));
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_three_filter_names_and_checks_follow_the_selection_and_refresh() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/STRIPE_KEY");
+        var model = new LogViewModel(home.Home);
+        var window = new Window { Width = 1100, Height = 760, Content = new LogView { DataContext = model } };
+        window.Show();
+        WindowInput.Drain();
+
+        Button Filter(string name) => window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
+
+        var who = Filter("LogWho");
+        var item = Filter("LogItem");
+        var events = Filter("LogEvents");
+        foreach (var button in new[] { who, item, events })
+        {
+            Assert.Contains("quiet", button.Classes);
+            Assert.Equal(12, button.GetVisualDescendants().OfType<KpIcon>().Single().Size);
+            Assert.Equal(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, AutomationProperties.GetName(button));
+        }
+
+        Assert.True(who.Focus(NavigationMethod.Tab));
+        var (menu, windowOfMenu) = Menus.Open(who);
+        Menus.WaitOutTheEntrance();
+        var first = Menus.Rows(menu).First();
+        Assert.True(first.Focus(NavigationMethod.Tab));
+        windowOfMenu.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        windowOfMenu.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        WindowInput.Drain();
+        windowOfMenu.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        windowOfMenu.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WindowInput.Drain();
+        Menus.WaitOutTheExit(menu);
+        Assert.False(menu.IsOpen);
+        Assert.Equal(LogFilter.Agents, model.Who.Filter);
+        Assert.Equal(model.Who.Label, ControlAutomationPeer.CreatePeerForElement(who).GetName());
+
+        foreach (var button in new[] { item, events })
+        {
+            var (choices, _) = Menus.Open(button);
+            Menus.Choose(choices, Menus.Rows(choices).Skip(1).First());
+        }
+
+        Assert.Equal(LogFilter.Denied, model.Event.Filter);
+        Assert.Contains("STRIPE_KEY", model.Item.Label, StringComparison.Ordinal);
+        var previous = model.Item;
+        home.Append("env/dev/ANOTHER_KEY");
+        model.Refresh();
+        WindowInput.Drain();
+        Assert.NotSame(previous, model.Item);
+        Assert.Equal(previous.Item, model.Item.Item);
+        Assert.True(model.FilterEmpty);
+
+        foreach (var (button, choice) in new[] { (who, model.Who), (item, model.Item), (events, model.Event) })
+        {
+            Assert.Equal(choice.Label, ControlAutomationPeer.CreatePeerForElement(button).GetName());
+            var (choices, _) = Menus.Open(button);
+            if (button == item)
+            {
+                Assert.Equal(model.ItemChoices, Menus.Rows(choices).Select(row => Assert.IsType<LogChoice>(row.DataContext)));
+            }
+
+            var chosen = Menus.Rows(choices).Single(row => row.IsChecked);
+            Assert.Same(choice, chosen.DataContext);
+            Assert.Equal(choice.Label, ControlAutomationPeer.CreatePeerForElement(chosen).GetName());
+            Assert.Equal("Chosen", AutomationProperties.GetItemStatus(chosen));
+            var check = Menus.Presenter(choices).GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check" && icon.IsEffectivelyVisible);
+            Assert.Same(chosen, check.FindAncestorOfType<MenuItem>());
+            var words = chosen.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == choice.Label);
+            var mark = check.TranslatePoint(default, chosen)!.Value;
+            var label = words.TranslatePoint(default, chosen)!.Value;
+            Assert.Equal(10, mark.X);
+            Assert.Equal(14, check.Bounds.Width);
+            Assert.Equal(9, label.X - mark.X - check.Bounds.Width);
+            choices.Hide();
+            Menus.WaitOutTheExit(choices);
+        }
+
+        model.Show(LogFilter.All);
+        WindowInput.Drain();
+        Assert.Equal("Everyone", AutomationProperties.GetName(who));
+        Assert.Equal("All items", AutomationProperties.GetName(item));
+        Assert.Equal("All events", AutomationProperties.GetName(events));
+        window.Close();
     });
 
     private static List<TextBlock> Sentences(Window window) =>

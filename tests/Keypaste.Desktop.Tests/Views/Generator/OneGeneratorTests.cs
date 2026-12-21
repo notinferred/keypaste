@@ -121,6 +121,28 @@ public sealed class OneGeneratorTests
         Assert.Contains("primary", shell.Named<Button>("CopyGenerated").Classes);
     });
 
+    [Fact]
+    public Task A_typed_setting_and_a_minimum_use_the_field_line_at_the_compact_height() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-inputs-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Shell.GeneratorPopover!.Generator.IsAdvancedOpen = true;
+        RenderedShell.Drain();
+
+        var minimum = shell.Named<NumericUpDown>("MinimumDigitsNumber");
+        var symbols = shell.Named<TextBox>("SymbolSetBox");
+        Assert.Equal(26, minimum.Bounds.Height);
+        Assert.Equal(26, symbols.Bounds.Height);
+        var digits = minimum.GetVisualDescendants().OfType<TextBox>().Single();
+        var line = digits.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
+        Assert.True(digits.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        Assert.Equal(Application.Current!.FindResource(line.ActualThemeVariant, "KpEditLine"), line.BoxShadow);
+        Assert.True(symbols.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        Assert.Equal(Application.Current!.FindResource(line.ActualThemeVariant, "KpLineUnder"), line.BoxShadow);
+    });
+
     [Theory]
     [InlineData(100)]
     [InlineData(200)]

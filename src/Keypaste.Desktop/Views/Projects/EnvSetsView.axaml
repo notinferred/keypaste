@@ -128,7 +128,8 @@
                       <Grid Classes="list-row" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsRenaming}">
                         <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
                         <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="2" Name="StageRenameBox" Classes="bare mono"
+                        <TextBox Grid.Column="2" Name="StageRenameBox" Classes="field mono"
+                                 DataValidationErrors.HasErrors="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).HasStageRenameProblem, FallbackValue={x:False}}"
                                  Text="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameTo, FallbackValue={x:Null}}"
                                  ctl:FocusOn.Requests="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameFocusRequests, FallbackValue=0}"
                                  ctl:FormKeys.Confirm="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).ConfirmRenameStageCommand, FallbackValue={x:Null}}"
@@ -548,17 +549,18 @@
                     <WrapPanel Classes="projects-form-wrap wide">
                       <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.OffersFiles}">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.File}" VerticalAlignment="Center" />
-                        <ComboBox Name="ReviewFile" ItemsSource="{Binding Folder.ReviewFiles}" SelectedItem="{Binding Folder.ReviewFileName}" Classes="review-choice"
+                        <ComboBox Name="ReviewFile" ItemsSource="{Binding Folder.ReviewFiles}" SelectedItem="{Binding Folder.ReviewFileName}" Classes="field review-choice"
                                   AutomationProperties.Name="{x:Static res:Strings.File}" />
                       </StackPanel>
                       <StackPanel Classes="form-buttons">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.Stage}" VerticalAlignment="Center" />
-                        <ComboBox Name="ReviewStage" ItemsSource="{Binding Folder.ReviewStages}" SelectedItem="{Binding Folder.ReviewStage}" Classes="review-choice"
+                        <ComboBox Name="ReviewStage" ItemsSource="{Binding Folder.ReviewStages}" SelectedItem="{Binding Folder.ReviewStage}" Classes="field review-choice"
                                   AutomationProperties.Name="{x:Static res:Strings.Stage}" />
                       </StackPanel>
                       <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.IsNamingStage}">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <ctl:ReviewStageInput Name="NewReviewStage" Classes="mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
+                        <ctl:ReviewStageInput Name="NewReviewStage" Classes="field mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
+                                 DataValidationErrors.HasErrors="{Binding Folder.HasNewReviewStageProblem}"
                                  AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageProblem}" />
                       </StackPanel>
                     </WrapPanel>
@@ -638,7 +640,7 @@
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.RenameProject}" />
                     <TextBlock Classes="label" Text="{x:Static res:Strings.NewName}" />
-                    <TextBox Name="RenameTo" Classes="mono rename-input" Text="{Binding RenameTo}" HorizontalAlignment="Left"
+                    <TextBox Name="RenameTo" Classes="field mono rename-input" DataValidationErrors.HasErrors="{Binding HasRenameProblem}" Text="{Binding RenameTo}" HorizontalAlignment="Left"
                              ctl:FocusOn.Requests="{Binding RenameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.NewName}" />
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasRenameProblem}" Text="{Binding RenameProblem}" ctl:Announcer.Says="{Binding RenameProblem}" />
                     <ItemsControl ItemsSource="{Binding RenameLines}">
@@ -724,12 +726,12 @@
                                                                  RevealBackground="{DynamicResource KpSel}" />
                                             </Panel>
                                           </ctl:CopyableValue>
-                                          <!-- Edited in place, as an item's field is: a masked input with the control edge, empty until typed, then Generate, Cancel and Save. -->
+                                          <!-- Edited in place, as an item's field is: a masked input on its line, empty until typed, then Generate, Cancel and Save. -->
                                           <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"
                                                       ctl:FormKeys.Confirm="{Binding ConfirmReplaceCommand}" ctl:FormKeys.Cancel="{Binding CancelReplaceCommand}" ctl:FormKeys.Draft="{Binding ReplaceDraft}">
                                             <Grid Classes="projects-form-row" ColumnDefinitions="*,Auto,Auto">
-                                              <ctl:MaskedInput x:Name="ReplacementEnvValue"
-                                                               Classes="in-row"
+                                              <ctl:MaskedInput x:Name="ReplacementEnvValue" Classes="field"
+                                                               DataValidationErrors.HasErrors="{Binding $parent[ItemsControl].((vm:EnvProjectViewModel)DataContext).HasReplaceProblem, FallbackValue={x:False}}"
                                                                Sink="{Binding ReplacementValue}"
                                                                MaskedLength="{Binding ReplacementValue.MaskedLength}"
                                                                AutomationProperties.Name="{x:Static res:Strings.NewValue}" />
@@ -811,14 +813,14 @@
                             <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="3" Classes="label" Text="{x:Static res:Strings.Type}" TextTrimming="CharacterEllipsis" />
-                            <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="in-row mono" HorizontalAlignment="Stretch"
+                            <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="field mono" HorizontalAlignment="Stretch"
                                      Text="{Binding Paste.NewName}" PlaceholderText="API_KEY"
                                      ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"
                                      ctl:EnvNameInput.ValueInput="{Binding #NewVariableValue}"
                                      ctl:FocusOn.Requests="{Binding Paste.FocusRequests}"
                                      ToolTip.Tip="{x:Static res:Strings.NewVariableNameTip}"
                                      AutomationProperties.Name="{x:Static res:Strings.NewVariableName}" />
-                            <ctl:MaskedInput x:Name="NewVariableValue" Grid.Row="1" Grid.Column="1" Classes="in-row"
+                            <ctl:MaskedInput x:Name="NewVariableValue" Grid.Row="1" Grid.Column="1" Classes="field"
                                              Sink="{Binding Paste.NewValue}"
                                              MaskedLength="{Binding Paste.NewValue.MaskedLength}"
                                              ctl:FocusOn.Requests="{Binding Paste.ValueFocusRequests}"
@@ -828,7 +830,7 @@
                                     ToolTip.Tip="{x:Static res:Strings.GenerateAValue}" AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
                               <ctl:KpIcon Icon="wand-2" />
                             </Button>
-                            <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="in-row" VerticalAlignment="Center"
+                            <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="field" VerticalAlignment="Center"
                                       ItemsSource="{Binding Paste.Types}" SelectedItem="{Binding Paste.NewType}"
                                       ToolTip.Tip="{Binding Paste.NewType.Label}"
                                       AutomationProperties.Name="{x:Static res:Strings.Type}">
@@ -876,7 +878,7 @@
                                  Text="{x:Static res:Strings.LowercaseLettersDigitsAndDashesSuchAsX8d843c}" />
                       <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" />
                       <StackPanel Classes="form-buttons">
-                        <TextBox Classes="mono stage-input" Text="{Binding NewProfile}" PlaceholderText="staging" AutomationProperties.Name="{x:Static res:Strings.StageName}" />
+                        <TextBox Classes="field mono stage-input" DataValidationErrors.HasErrors="{Binding HasNewProfileProblem}" Text="{Binding NewProfile}" PlaceholderText="staging" AutomationProperties.Name="{x:Static res:Strings.StageName}" />
                         <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddProfileCommand}" />
                         <Button Classes="primary" Content="{x:Static res:Strings.AddStage}" Command="{Binding ConfirmAddProfileCommand}" />
                       </StackPanel>

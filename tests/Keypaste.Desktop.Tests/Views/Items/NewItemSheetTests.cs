@@ -102,6 +102,32 @@ public sealed class NewItemSheetTests
         Assert.True(save.IsEffectivelyEnabled);
     });
 
+    [Fact]
+    public Task An_invalid_key_name_marks_the_whole_row_until_corrected() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-key-name-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddOfKindCommand.Press(ItemTemplate.ApiKey);
+        RenderedShell.Drain();
+
+        var name = shell.Named<TextBox>("NewItemKeyName");
+        var row = name.FindAncestorOfType<FieldRow>()!;
+        var surface = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Surface");
+        name.Focus(NavigationMethod.Tab);
+        name.Text = "bad name";
+        RenderedShell.Drain();
+        Assert.Equal("bad name", name.Text);
+        Assert.True(shell.Named<TextBlock>("NewItemKeyNameProblem").IsEffectivelyVisible);
+        Assert.Contains(":error", row.Classes);
+        Assert.Equal(Application.Current!.FindResource(row.ActualThemeVariant, "KpDangerLine"), surface.BoxShadow);
+
+        name.Text = "EXAMPLE_KEY";
+        RenderedShell.Drain();
+        Assert.False(shell.Named<TextBlock>("NewItemKeyNameProblem").IsEffectivelyVisible);
+        Assert.DoesNotContain(":error", row.Classes);
+        Assert.Equal(Application.Current!.FindResource(row.ActualThemeVariant, "KpEditLine"), surface.BoxShadow);
+    });
+
     /// <summary>A database's connection string is a borderless masked row like the rest, still filling the rows under it when one is pasted.</summary>
     [Fact]
     public Task A_databases_connection_string_is_a_borderless_row_that_fills_the_rest() => HeadlessSession.On(async () =>

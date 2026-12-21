@@ -55,7 +55,7 @@
 
         <StackPanel Spacing="6">
           <TextBlock Classes="label size-13" Text="{x:Static res:Strings.WhereItIsSaved}" />
-          <ComboBox Name="TargetPicker" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Chosen}"
+          <ComboBox Name="TargetPicker" Classes="field" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Chosen}"
                     IsEnabled="{Binding OffersChoice}" AutomationProperties.Name="{x:Static res:Strings.WhereItIsSaved}" />
         </StackPanel>
 

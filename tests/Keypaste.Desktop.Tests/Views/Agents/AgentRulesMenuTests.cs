@@ -27,7 +27,7 @@ public sealed class AgentRulesMenuTests
         Open(agents);
 
         var asks = Single(agents, "AgentAsks");
-        Assert.Equal("When Claude Code asks", Avalonia.Automation.AutomationProperties.GetName(asks));
+        Assert.Equal("When Claude Code asks, Each type's default", Avalonia.Automation.AutomationProperties.GetName(asks));
         Assert.Contains(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When Claude Code asks", IsEffectivelyVisible: true });
         Assert.DoesNotContain(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When it asks", IsEffectivelyVisible: true });
         Assert.Equal(["Each type's default", "Ask every time", "Block"], Words(agents, asks));
@@ -39,6 +39,7 @@ public sealed class AgentRulesMenuTests
 
         Assert.False(Confirmation(agents).IsEffectivelyVisible);
         Assert.Equal("Block", Chosen(Single(agents, "AgentAsks")));
+        Assert.Equal("When Claude Code asks, Block", Avalonia.Automation.AutomationProperties.GetName(Single(agents, "AgentAsks")));
         Assert.Equal(["Block"], Checked(agents, Single(agents, "AgentAsks")));
         var rules = Sealed(agents);
         Assert.All(RuledType.All, category => Assert.Equal(AccessRule.Block, rules.RuleFor(category, _agent)));
@@ -77,7 +78,9 @@ public sealed class AgentRulesMenuTests
 
         Assert.Equal("Varies by type", Chosen(Single(agents, "AgentAsks")));
         Assert.True(PerKind(agents).IsExpanded);
-        var kinds = Visible(agents, "KindAsks").ToDictionary(menu => Avalonia.Automation.AutomationProperties.GetName(menu)!, Chosen);
+        var menus = Visible(agents, "KindAsks").ToList();
+        Assert.All(menus, menu => Assert.Equal($"{Label(menu)}, {Chosen(menu)}", Avalonia.Automation.AutomationProperties.GetName(menu)));
+        var kinds = menus.ToDictionary(Label, Chosen);
         Assert.Equal(RuledType.All.Count, kinds.Count);
         Assert.Equal("Block", kinds["Secrets"]);
         Assert.Equal("Ask every time", kinds["Notes"]);
@@ -100,14 +103,14 @@ public sealed class AgentRulesMenuTests
         Change(agents, "every agent", rules => rules.Allowing(FieldType.Note));
         Open(agents);
 
-        foreach (var menu in Visible(agents, "AgentAsks").Concat(Menus(agents)).Select(Avalonia.Automation.AutomationProperties.GetName).ToList())
+        foreach (var menu in Visible(agents, "AgentAsks").Concat(Menus(agents)).Select(Label).ToList())
         {
-            foreach (var words in Words(agents, Menu(agents, menu!)))
+            foreach (var words in Words(agents, Menu(agents, menu)))
             {
                 Reset(agents);
                 var before = Released(Sealed(agents));
 
-                Choose(agents, Menu(agents, menu!), words);
+                Choose(agents, Menu(agents, menu), words);
 
                 var after = Released(Sealed(agents));
                 if (Confirmation(agents).IsEffectivelyVisible)
@@ -156,6 +159,47 @@ public sealed class AgentRulesMenuTests
         Assert.All(RuledType.All, category => Assert.Null(Sealed(agents).RuleFor(category, _agent)));
     });
 
+    [Fact]
+    public Task Clicking_another_agent_closes_the_menu_and_the_next_menu_targets_that_agent() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        await using var another = await agents.AttachAsync(new Core.Ipc.AttachClient("zed", "1.0", "zed"));
+        agents.Model.Refresh();
+        agents.Settle();
+        Open(agents);
+        var list = agents.Window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "AgentRows");
+        var other = agents.Model.Rows.Single(row => row.Key == "zed");
+        var target = Assert.IsType<ListBoxItem>(list.ContainerFromItem(other));
+        var menu = Single(agents, "AgentAsks");
+        var flyout = Assert.IsType<ButtonMenu>(menu.Flyout);
+        var previous = agents.Model.Selected!.Settings!;
+        WindowInput.Tap(agents.Window, menu);
+        Rendering.Menus.WaitOutTheEntrance();
+        Assert.True(flyout.IsOpen);
+        var choice = Rendering.Menus.Rows(flyout).Single(entry => Equals(entry.Header, "Block"));
+        Assert.Same(previous.ChooseRuleCommand, choice.Command);
+        WindowInput.Tap(agents.Window, target);
+        agents.Settle();
+        Rendering.Menus.WaitOutTheExit(flyout);
+        Assert.False(flyout.IsOpen);
+        if (agents.Model.Selected != other)
+        {
+            WindowInput.Tap(agents.Window, target);
+            agents.Settle();
+        }
+
+        Assert.Same(other, agents.Model.Selected);
+        var next = Single(agents, "AgentAsks");
+        WindowInput.Tap(agents.Window, next);
+        var opened = Assert.IsType<ButtonMenu>(next.Flyout);
+        Rendering.Menus.WaitOutTheEntrance();
+        var current = Rendering.Menus.Rows(opened).Single(entry => Equals(entry.Header, "Block"));
+        Assert.Same(other.Settings!.ChooseRuleCommand, current.Command);
+        Assert.NotSame(previous.ChooseRuleCommand, current.Command);
+        opened.Hide();
+        Rendering.Menus.WaitOutTheExit(opened);
+    });
+
     /// <summary>Notes held Block for the agent while every agent's default for them is Allow; passwords follow the default.</summary>
     private static void Reset(AgentsFirstLevelTests.Agents agents)
     {
@@ -198,8 +242,10 @@ public sealed class AgentRulesMenuTests
 
     private static IEnumerable<Button> Menus(AgentsFirstLevelTests.Agents agents) => Visible(agents, "KindAsks");
 
+    private static string Label(Button menu) => menu.FindAncestorOfType<FieldRow>()!.Label!;
+
     private static Button Menu(AgentsFirstLevelTests.Agents agents, string name) =>
-        Visible(agents, "AgentAsks").Concat(Menus(agents)).Single(menu => Avalonia.Automation.AutomationProperties.GetName(menu) == name);
+        Visible(agents, "AgentAsks").Concat(Menus(agents)).Single(menu => Label(menu) == name);
 
     private static Expander PerKind(AgentsFirstLevelTests.Agents agents) =>
         agents.Window.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "PerKind", IsEffectivelyVisible: true });
@@ -236,7 +282,12 @@ public sealed class AgentRulesMenuTests
     /// <summary>The entries the open menu draws a check beside.</summary>
     private static List<string> Checked(AgentsFirstLevelTests.Agents agents, Button menu) =>
         WithEntries(agents, menu, entries => entries
-            .Where(entry => entry.GetVisualDescendants().OfType<KpIcon>().Any(icon => icon.IsEffectivelyVisible))
+            .Where(entry =>
+            {
+                var mark = entry.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check");
+                Assert.Equal(entry.IsChecked, mark.IsEffectivelyVisible);
+                return entry.IsChecked;
+            })
             .Select(entry => (string)entry.Header!)
             .ToList());
 

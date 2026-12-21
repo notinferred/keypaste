@@ -86,6 +86,9 @@ public sealed partial class BrowserPairingTests
         window.FindControl<TextBox>("NameBox")!.Text = "work laptop";
         app.Clock.Advance(PromptViewModel.ArmingDelay);
         await PromptedApp.UntilAsync(() => Text(window, "NameProblemText") == "Another pairing has this name.");
+        var name = window.FindControl<TextBox>("NameBox")!;
+        Assert.Contains(":error", name.Classes);
+        Assert.Equal(34, name.Bounds.Height);
         await PromptedApp.UntilAsync(() => IsArmed(window));
         Assert.False(window.FindControl<Button>("Allow")!.IsEffectivelyEnabled);
 

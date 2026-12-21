@@ -84,7 +84,7 @@
       <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
-                   Classes="field-name"
+                   Classes="bare field-name"
                    Classes.mono="{Binding IsMachineName}"
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
@@ -1472,7 +1472,7 @@
                         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
                         <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
                         <ctl:MaskedInput x:Name="NewTotp"
-                                         Classes="setup-key"
+                                         Classes="field setup-key" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem}"
                                          HorizontalAlignment="Left"
                                          Sink="{Binding NewTotp}"
                                          MaskedLength="{Binding NewTotp.MaskedLength}"

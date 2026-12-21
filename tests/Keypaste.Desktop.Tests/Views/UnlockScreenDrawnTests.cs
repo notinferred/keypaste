@@ -158,7 +158,7 @@ public sealed class UnlockScreenDrawnTests
             UnlockForm.RequestFrame = (window, frame) => window.RequestAnimationFrame(frame);
         }
 
-        Assert.Contains("refused", password.Classes);
+        Assert.Contains(":error", password.Classes);
         var message = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PasswordMessage");
         Assert.True(message.IsEffectivelyVisible);
         Assert.True(message.TranslatePoint(default, window)!.Value.Y > password.TranslatePoint(default, window)!.Value.Y);
@@ -186,7 +186,7 @@ public sealed class UnlockScreenDrawnTests
             Thread.Sleep(5);
         }
 
-        Assert.Contains("refused", password.Classes);
+        Assert.Contains(":error", password.Classes);
     });
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class UnlockScreenDrawnTests
 
         model.Type('y');
         WindowInput.Drain();
-        Assert.DoesNotContain("refused", password.Classes);
+        Assert.DoesNotContain(":error", password.Classes);
     });
 
     [Fact]

@@ -56,16 +56,19 @@
             <TextBlock Text="{Binding QuickUnlockButtonLabel}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <ctl:MaskedInput Name="Password"
-                         Sink="{Binding MasterInput}"
-                         Classes="fw-field"
-                         Classes.refused="{Binding IsPasswordRefused}"
-                         Classes.busy="{Binding Busy}"
-                         MaskedLength="{Binding MaskedLength}"
-                         StaysMasked="True"
-                         PlaceholderText="{Binding CardPlaceholder}"
-                         IsEnabled="{Binding CanTypePassword}"
-                         AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
+        <StackPanel Classes="labelled">
+          <TextBlock Name="CardPasswordPrompt" Classes="label field-label" Text="{Binding CardPasswordLabel}" />
+          <ctl:MaskedInput Name="Password"
+                           Sink="{Binding MasterInput}"
+                           Classes="field"
+                           DataValidationErrors.HasErrors="{Binding IsPasswordRefused}"
+                           Classes.busy="{Binding Busy}"
+                           MaskedLength="{Binding MaskedLength}"
+                           StaysMasked="True"
+                           IsEnabled="{Binding CanTypePassword}"
+                           AutomationProperties.LabeledBy="{Binding #CardPasswordPrompt}"
+                           AutomationProperties.Name="{Binding CardPasswordLabel}" />
+        </StackPanel>
         <TextBlock Name="CardMessage" Classes="claim-line unlock-message" Classes.error="{Binding IsError}" TextWrapping="Wrap"
                    IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                    ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />

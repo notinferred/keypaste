@@ -46,12 +46,12 @@
             </Panel>
             <StackPanel IsVisible="{Binding AsksLink}">
               <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
-              <TextBox x:Name="ReceiveLink" Classes="fw-field mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
+              <TextBox x:Name="ReceiveLink" Classes="field mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
             </StackPanel>
             <StackPanel IsVisible="{Binding NeedsPassphrase}">
               <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Passphrase}" />
               <ctl:MaskedInput x:Name="ReceivePassphrase"
-                               Classes="fw-field"
+                               Classes="field"
                                Sink="{Binding Passphrase}"
                                MaskedLength="{Binding Passphrase.MaskedLength}"
                                AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />

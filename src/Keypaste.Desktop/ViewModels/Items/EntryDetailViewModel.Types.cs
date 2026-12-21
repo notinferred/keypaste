@@ -175,6 +175,7 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
+        TotpSetupProblem = null;
         SetupCode = EntryTotpRow.Grouped(code.Value);
         SetupCodeLeft = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(int)Math.Ceiling(code.Remaining.TotalSeconds)} s");
     }

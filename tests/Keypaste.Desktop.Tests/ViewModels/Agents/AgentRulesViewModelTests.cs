@@ -55,7 +55,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
     public void When_an_agent_asks_sets_every_type_and_its_defaults_come_back_once_confirmed()
     {
         using var model = new AgentRulesViewModel(_authority);
-        Assert.Equal(("Each type's default", "check"), (model.AsksHeld, model.AsksMenu[0].Mark));
+        Assert.Equal(("Each type's default", true), (model.AsksHeld, model.AsksMenu[0].IsChosen));
 
         model.ChooseEveryTypeCommand.Press((RuleChoice)model.AsksMenu[2].Parameter!);
         Assert.Equal((AccessRule.Block, AccessRule.Block, "Block"), (Held(FieldType.Text), Held(FieldType.Secret), model.AsksHeld));
@@ -82,7 +82,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
         model.ChooseCommand.Press(model.CanSeeMenu[0].Parameter);
         Assert.True(model.IsConfirming);
         model.ConfirmGrantCommand.Press();
-        Assert.Equal((AccessRule.Allow, "check"), (Held(FieldType.Text), model.CanSeeMenu[0].Mark));
+        Assert.Equal((AccessRule.Allow, true), (Held(FieldType.Text), model.CanSeeMenu[0].IsChosen));
     }
 
     [Fact]

@@ -58,6 +58,78 @@ public sealed class ItemListDrawnTests
     });
 
     [Fact]
+    public Task The_list_marks_each_order_group_and_the_kind_on_reopening() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-choices-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var sort = shell.Named<Button>("SortMenu");
+        var (menu, _) = Menus.Open(sort);
+        var rows = Menus.Rows(menu).ToList();
+        Assert.Equal(["Recent", "Descending", "None"], rows.Where(row => row.IsChecked).Select(row => row.Header));
+        Assert.False(rows.Single(row => Equals(row.Header, "Sort by")).Focusable);
+        Menus.Choose(menu, rows.Single(row => Equals(row.Header, "Name")));
+        Assert.Equal("Name", entries.OrderTitle);
+        Assert.Contains(entries.OrderTitle, AutomationProperties.GetName(sort), StringComparison.Ordinal);
+        (menu, _) = Menus.Open(sort);
+        var marked = Menus.Rows(menu).Where(row => row.IsChecked).ToList();
+        Assert.Equal(["Name", "Ascending", "None"], marked.Select(row => row.Header));
+        Assert.All(marked, row => Assert.True(row.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible));
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+
+        var kinds = shell.Named<Button>("KindMenu");
+        (menu, _) = Menus.Open(kinds);
+        var first = Menus.Rows(menu).First(row => row.DataContext is KindChoice { IsChosen: false, IsLine: false });
+        var kind = Assert.IsType<KindChoice>(first.DataContext);
+        Menus.Choose(menu, first);
+        Assert.Equal(kind.Kind, entries.Kind);
+        Assert.Equal(kind.Title, AutomationProperties.GetName(kinds));
+        (menu, _) = Menus.Open(kinds);
+        var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
+        Assert.Equal(kind.Title, chosen.Header);
+        Assert.Equal("Chosen", AutomationProperties.GetItemStatus(chosen));
+        Assert.Equal(kind.Icon, Assert.IsType<KpIcon>(chosen.Icon).Icon);
+        Assert.True(chosen.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible);
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+    });
+
+    [Fact]
+    public Task Trash_marks_the_active_sort_and_keeps_its_direction_and_selection() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-trash-sort-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.DeleteCommand.Execute(null);
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        var selected = trash.Selected = Assert.Single(trash.Rows);
+        shell.Frame();
+        var button = shell.Named<Button>("SortMenu");
+        var original = AutomationProperties.GetName(button);
+        var (menu, _) = Menus.Open(button);
+        var current = Menus.Rows(menu).Single(row => row.IsChecked);
+        var sort = Assert.IsType<SortChoice>(current.DataContext);
+        Assert.Contains(sort.Spoken, original, StringComparison.Ordinal);
+        Assert.Equal(sort.Arrow, Assert.IsType<KpIcon>(current.Icon).Icon);
+        Assert.True(current.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible);
+        Menus.Choose(menu, current);
+        Assert.Same(selected, trash.Selected);
+        var reversed = trash.SortChoices.Single(choice => choice.IsChosen);
+        Assert.Equal(sort.Column, reversed.Column);
+        Assert.NotEqual(sort.Arrow, reversed.Arrow);
+        Assert.Contains(reversed.Spoken, AutomationProperties.GetName(button), StringComparison.Ordinal);
+        Assert.NotEqual(original, AutomationProperties.GetName(button));
+
+        (menu, _) = Menus.Open(button);
+        var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
+        Assert.Equal(reversed, Assert.IsType<SortChoice>(chosen.DataContext));
+        Assert.Equal(reversed.Arrow, Assert.IsType<KpIcon>(chosen.Icon).Icon);
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+    });
+
+    [Fact]
     public Task Machine_names_use_the_monospace_size_and_words_keep_the_body_size() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-list-type-", vault =>

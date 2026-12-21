@@ -211,7 +211,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private static readonly string[] _columnShows =
     [
         nameof(ShowsUnlockButton), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
-        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile), nameof(CardPlaceholder),
+        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile), nameof(CardPasswordLabel),
     ];
 
     // What decides where Return goes, so both answers are raised whenever one of these changes.

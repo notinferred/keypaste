@@ -83,17 +83,17 @@
           <StackPanel Name="AdvancedSettings" IsVisible="{Binding IsAdvancedOpen}">
             <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
               <TextBlock Classes="label" Text="{x:Static res:Strings.Symbols}" />
-              <TextBox Grid.Column="1" Name="SymbolSetBox" Classes="generator-input" Text="{Binding SymbolSet}" AutomationProperties.Name="{x:Static res:Strings.SymbolSet}" />
+              <TextBox Grid.Column="1" Name="SymbolSetBox" Classes="field generator-input" Text="{Binding SymbolSet}" AutomationProperties.Name="{x:Static res:Strings.SymbolSet}" />
             </Grid>
             <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
               <TextBlock Classes="label" Text="{x:Static res:Strings.LeaveOut}" />
-              <TextBox Grid.Column="1" Name="LeaveOutBox" Classes="generator-input" Text="{Binding LeaveOut}" AutomationProperties.Name="{x:Static res:Strings.LeaveOut}" />
+              <TextBox Grid.Column="1" Name="LeaveOutBox" Classes="field generator-input" Text="{Binding LeaveOut}" AutomationProperties.Name="{x:Static res:Strings.LeaveOut}" />
             </Grid>
             <Grid Classes="generator-row" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto">
               <TextBlock Classes="label" Text="{x:Static res:Strings.AtLeast}" />
-              <NumericUpDown Grid.Column="1" Name="MinimumDigitsNumber" Classes="generator-input" Minimum="0" Maximum="{Binding MaximumLength}" Value="{Binding MinimumDigits}" AutomationProperties.Name="{x:Static res:Strings.MinimumDigits}" />
+              <NumericUpDown Grid.Column="1" Name="MinimumDigitsNumber" Classes="field generator-input" Minimum="0" Maximum="{Binding MaximumLength}" Value="{Binding MinimumDigits}" AutomationProperties.Name="{x:Static res:Strings.MinimumDigits}" />
               <TextBlock Grid.Column="2" Classes="label inline" Text="{x:Static res:Strings.DigitsLower}" />
-              <NumericUpDown Grid.Column="3" Name="MinimumSymbolsNumber" Classes="generator-input" Minimum="0" Maximum="{Binding MaximumLength}" Value="{Binding MinimumSymbols}" AutomationProperties.Name="{x:Static res:Strings.MinimumSymbols}" />
+              <NumericUpDown Grid.Column="3" Name="MinimumSymbolsNumber" Classes="field generator-input" Minimum="0" Maximum="{Binding MaximumLength}" Value="{Binding MinimumSymbols}" AutomationProperties.Name="{x:Static res:Strings.MinimumSymbols}" />
               <TextBlock Grid.Column="4" Text="{x:Static res:Strings.SymbolsLower}" />
             </Grid>
           </StackPanel>
@@ -115,7 +115,7 @@
           </Grid>
           <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
             <TextBlock Classes="label" Text="{x:Static res:Strings.Separator}" />
-            <TextBox Grid.Column="1" Name="SeparatorBox" Classes="generator-input number" MaxLength="1" Text="{Binding Separator}" AutomationProperties.Name="{x:Static res:Strings.Separator}" />
+            <TextBox Grid.Column="1" Name="SeparatorBox" Classes="field generator-input number" MaxLength="1" Text="{Binding Separator}" AutomationProperties.Name="{x:Static res:Strings.Separator}" />
           </Grid>
           <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
             <TextBlock Classes="label" Text="{x:Static res:Strings.Options}" />

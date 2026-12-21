@@ -50,8 +50,8 @@
           <StackPanel IsVisible="{Binding ShowsUnlockForm}">
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.PasswordForThisFile}" />
             <ctl:MaskedInput x:Name="ImportPassword"
-                             Classes="fw-field"
-                             Classes.refused="{Binding HasMessage}"
+                             Classes="field"
+                             DataValidationErrors.HasErrors="{Binding HasMessage}"
                              Classes.busy="{Binding Busy}"
                              Sink="{Binding PasswordInput}"
                              MaskedLength="{Binding PasswordLength}"
@@ -150,7 +150,8 @@
                         </StackPanel>
                         <ctl:KpIcon Grid.Column="2" Icon="chevron-right" />
                         <TextBox Grid.Column="3"
-                                 Classes.blocked="{Binding Blocks}"
+                                 Classes="field mono"
+                                 DataValidationErrors.HasErrors="{Binding Blocks}"
                                  Text="{Binding Destination}"
                                  AutomationProperties.Name="{Binding SourceGroup, StringFormat={x:Static res:Strings.WhereValueGoes}}"
                                  IsEnabled="{Binding Include}" />

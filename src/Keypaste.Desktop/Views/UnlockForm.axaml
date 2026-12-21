@@ -86,8 +86,8 @@
         <TextBlock Name="PasswordLabel" Classes="fw-label lead label" Text="{x:Static res:Strings.MasterPassword}" />
         <ctl:MaskedInput Name="Password"
                          Sink="{Binding MasterInput}"
-                         Classes="fw-field"
-                         Classes.refused="{Binding IsPasswordRefused}"
+                         Classes="field"
+                         DataValidationErrors.HasErrors="{Binding IsPasswordRefused}"
                          Classes.busy="{Binding Busy}"
                          MaskedLength="{Binding MaskedLength}"
                          RevealSource="{Binding MasterRevealed}"
@@ -129,7 +129,7 @@
         <!-- A key chosen, or remembered from the last unlock here: its row, with × to stop using it. -->
         <StackPanel IsVisible="{Binding HasKeyfile}">
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
-          <Border Classes="fw-row" Classes.refused="{Binding IsKeyfileRefused}" ToolTip.Tip="{Binding KeyfilePath}">
+          <Border Classes="fw-row" DataValidationErrors.HasErrors="{Binding IsKeyfileRefused}" ToolTip.Tip="{Binding KeyfilePath}">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="file" />
               <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding KeyfileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -159,7 +159,7 @@
 
         <StackPanel IsVisible="{Binding UsesHardwareKey}">
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.HardwareKey}" />
-          <Border Classes="fw-row" Classes.refused="{Binding IsHardwareKeyRefused}">
+          <Border Classes="fw-row" DataValidationErrors.HasErrors="{Binding IsHardwareKeyRefused}">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="usb" />
               <Button Name="HardwareKeySlot" Grid.Column="1" Classes="ghost fw-key-name" Classes.busy="{Binding IsWaitingForTouch}" HorizontalAlignment="Left" Content="{x:Static res:Strings.YubiKey}" IsEnabled="{Binding !IsWaitingForTouch}">
@@ -236,7 +236,7 @@
       <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.AKeePassFileOnThisComputer}" />
 
       <TextBlock Name="NewVaultTitleLabel" Classes="fw-label section label" Text="{x:Static res:Strings.Name}" />
-      <TextBox Name="NewVaultTitle" Classes="fw-field" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
+      <TextBox Name="NewVaultTitle" Classes="field" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
 
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.SavedIn}" />
       <Border Classes="fw-row">
@@ -249,7 +249,7 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" />
       <ctl:MaskedInput Name="NewPassword"
                        Sink="{Binding NewInput}"
-                       Classes="fw-field"
+                       Classes="field"
                        MaskedLength="{Binding NewMaskedLength}"
                        RevealSource="{Binding NewRevealed}"
                        AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
@@ -268,8 +268,8 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.TypeItAgain}" />
       <ctl:MaskedInput Name="ConfirmPassword"
                        Sink="{Binding ConfirmInput}"
-                       Classes="fw-field"
-                       Classes.refused="{Binding IsConfirmRefused}"
+                       Classes="field"
+                       DataValidationErrors.HasErrors="{Binding IsConfirmRefused}"
                        PlaceholderText="{x:Static res:Strings.MasterPassword}"
                        MaskedLength="{Binding ConfirmMaskedLength}"
                        RevealSource="{Binding ConfirmRevealed}"
@@ -358,7 +358,7 @@
         <StackPanel IsVisible="{Binding IsChoosing}">
           <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.Backups}" />
           <ComboBox Name="BackupList"
-                    Classes="fw-select backups"
+                    Classes="field backups"
                     HorizontalAlignment="Stretch"
                     ItemsSource="{Binding Rows}"
                     SelectedItem="{Binding Selected}"
@@ -383,7 +383,7 @@
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />
           <ctl:MaskedInput Name="BackupPassword"
                            Sink="{Binding PasswordInput}"
-                           Classes="fw-field"
+                           Classes="field"
                            MaskedLength="{Binding MaskedLength}"
                            RevealSource="{Binding Revealed}"
                            ToolTip.Tip="{Binding Note}"

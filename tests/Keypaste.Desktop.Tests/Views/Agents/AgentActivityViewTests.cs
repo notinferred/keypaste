@@ -290,6 +290,13 @@ public sealed class AgentActivityViewTests
         Assert.True(byHand.IsEffectivelyVisible);
         var name = sheet.GetVisualDescendants().OfType<TextBox>().Single(box => box is { Name: "ConnectName", IsEffectivelyVisible: true });
         Assert.Equal("zed", name.Text);
+        Assert.Equal(34, name.Bounds.Height);
+        name.Text = "bad/name";
+        agents.Settle();
+        Assert.Contains(":error", name.Classes);
+        name.Text = "zed";
+        agents.Settle();
+        Assert.DoesNotContain(":error", name.Classes);
     });
 
     /// <summary>Whether the named text is on screen; a closed disclosure may not have made it at all.</summary>

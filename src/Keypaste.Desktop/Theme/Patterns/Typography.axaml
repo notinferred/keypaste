@@ -80,6 +80,13 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
+  <Style Selector="TextBlock.label.field-label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <!-- A form's heading that names its one field is that field's label, in the heading's face. -->
   <Style Selector=":is(TextBlock).dialog-title.label">
     <Setter Property="FontSize" Value="15" />
