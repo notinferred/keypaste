@@ -140,7 +140,10 @@ internal sealed partial class EntryDetailViewModel
     internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
 
     /// <summary>The item whose changes a lock is about to drop, never a value; null while no edit holds a change.</summary>
-    internal DroppedEdit? EditDroppedByLock => EditDraft() is not null ? new DroppedEdit(DisplayTitle, Name, _session) : null;
+    internal DroppedEdit? EditDroppedByLock =>
+        _vaultKey is not null && _session.Identity?.Key != _vaultKey && _uuid is not null && EditDraft() is not null
+            ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
+            : null;
 
     /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
     internal RelayCommand<NewItemField?> EditCommand => _edit ??= new RelayCommand<NewItemField?>(

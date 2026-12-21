@@ -974,7 +974,16 @@ internal static partial class ScreenDrawing
                 break;
             // An item's changes a lock dropped, which the notice after the unlock names: the listed item whose name its words carry.
             case { Icon: "info" } dropped when sample.List?.Rows?.FirstOrDefault(row => Keypaste.Desktop.Resources.UseText.ChangesNotSavedAtLock(Title(row)) == dropped.Words) is { } lost:
-                shell.SayEditDropped(new DroppedEdit(Title(lost), new EntryName(string.Empty, Title(lost)), shell.Account.Vaults[0].Session));
+                var source = shell.Account.Vaults[0].Session;
+                var name = new EntryName(string.Empty, Title(lost));
+
+                if (source.Identity is not { } identity || source.Read(vault => vault.EntryUuid(name), null) is not { } uuid)
+                {
+                    unshown = "the item named by the lock notice is missing";
+                    return false;
+                }
+
+                shell.SayEditDropped(new DroppedEdit(Title(lost), uuid, identity.Key));
                 break;
             case { Icon: "other" } other when ToastBefore(sample, out var acts) is null && acts is null:
                 unshown = $"its toast \"{other.Words}\" comes from an action the seeder doesn't do";

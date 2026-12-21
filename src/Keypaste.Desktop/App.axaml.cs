@@ -1374,9 +1374,14 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
+                    shell.RememberDroppedEdit();
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
                     _shell?.ShowVaultOf(shell.Anchor);
+                }
+                else
+                {
+                    shell.CountWhenAVaultChanged();
                 }
 
                 return;
@@ -1476,8 +1481,8 @@ internal sealed partial class App : Application, IDisposable
     internal const string ReloadRefusedMessage =
         "Another program changed this vault's password or key file, so it locked instead of reloading. Unlock it with the new ones.";
 
-    // The field whose edit the last lock dropped, said in one line once the vault is unlocked again.
-    private Keypaste.Desktop.ViewModels.Items.DroppedEdit? _editDroppedByLock;
+    // Each notice waits for the vault that held its draft.
+    private readonly Dictionary<string, Keypaste.Desktop.ViewModels.Items.DroppedEdit> _droppedEdits = new(StringComparer.Ordinal);
 
     private void ShowUnlock(string? home, string? message = null, VaultLockReason? reason = null)
     {
@@ -1490,7 +1495,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _editDroppedByLock = _shell?.EditDroppedByLock ?? _editDroppedByLock;
+        _shell?.RememberDroppedEdit();
         _shell?.Dispose();
         _shell = null;
 
@@ -1619,8 +1624,6 @@ internal sealed partial class App : Application, IDisposable
         }
 
         notice = SayDroppedShare(notice);
-        var dropped = _editDroppedByLock;
-        _editDroppedByLock = null;
         notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.Desktop.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.Desktop.Resources.Strings.UsesNotSaved) : notice;
         _shell?.Dispose();
         _lockedAll = false;
@@ -1653,16 +1656,14 @@ internal sealed partial class App : Application, IDisposable
             Crashes = Crashes,
             Updates = _updates,
             Terms = _terms,
+            DroppedEdits = _droppedEdits,
             Vaults = _vaults,
         };
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };
 
-        if (dropped is not null)
-        {
-            _shell.SayEditDropped(dropped);
-        }
+        _shell.ShowDroppedEdits();
 
         if (_heldLink is { } held)
         {

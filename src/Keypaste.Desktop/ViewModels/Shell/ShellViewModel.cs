@@ -836,7 +836,37 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         go();
     }
 
-    /// <summary>The item whose changes a lock is about to drop, which the notice after the next unlock names, or null when no edit holds a change.</summary>
+    // The app shares these notices across shell replacements. A partial lock may keep the same shell.
+    internal Dictionary<string, DroppedEdit> DroppedEdits { get; init; } = new(StringComparer.Ordinal);
+
+    private (string VaultKey, ToastAction Open)? _droppedNotice;
+
+    internal void RememberDroppedEdit()
+    {
+        if (EditDroppedByLock is { } dropped)
+        {
+            DroppedEdits[dropped.VaultKey] = dropped;
+        }
+
+        if (_droppedNotice is { } shown && !UnlockedSections.Any(section => section.Session.Identity?.Key == shown.VaultKey))
+        {
+            Toasts.Withdraw(shown.Open);
+            _droppedNotice = null;
+        }
+    }
+
+    internal void ShowDroppedEdits()
+    {
+        foreach (var section in UnlockedSections)
+        {
+            if (section.Session.Identity is { } vault && DroppedEdits.Remove(vault.Key, out var dropped))
+            {
+                SayEditDropped(dropped);
+            }
+        }
+    }
+
+    /// <summary>An edit whose source vault just locked.</summary>
     internal DroppedEdit? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
 
     /// <summary>
@@ -847,8 +877,22 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(dropped);
 
-        var vault = UnlockedSections.Any(section => ReferenceEquals(section.Session, dropped.Vault)) ? dropped.Vault : _session;
-        ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information, new ToastAction(Resources.Strings.OpenItem, () => OpenEntry(dropped.Name, vault)));
+        if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source
+            || dropped.FindIn(source.Session) is null)
+        {
+            return;
+        }
+
+        // Opening the item can wait behind a discard prompt. Check the vault and the item again at the point of use.
+        var offer = new ToastAction(Resources.Strings.OpenItem, () => Leave(() =>
+        {
+            if (!_disposed && UnlockedSections.Contains(source) && dropped.FindIn(source.Session) is { } item)
+            {
+                OpenEntry(item, source.Session);
+            }
+        }));
+        _droppedNotice = (dropped.VaultKey, offer);
+        ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information, offer);
     }
 
     /// <summary>The current destination's title, for the content header.</summary>

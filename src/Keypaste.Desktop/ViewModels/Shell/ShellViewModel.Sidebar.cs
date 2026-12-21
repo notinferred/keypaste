@@ -854,7 +854,7 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Counts again when another vault opened, locked or closed since the last count; the status tick asks.</summary>
-    private void CountWhenAVaultChanged()
+    internal void CountWhenAVaultChanged()
     {
         // The share dialog holds its item's title and a typed passphrase, so it closes with its vault's lock whichever count saw the lock first.
         if (_shareVault is { IsUnlocked: false })
@@ -866,6 +866,8 @@ internal sealed partial class ShellViewModel
         {
             return;
         }
+
+        RememberDroppedEdit();
 
         if (_itemsVault.IsLocked)
         {
@@ -892,6 +894,7 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(SearchPlaceholder));
         OnPropertyChanged(nameof(NewItemHeading));
         OnPropertyChanged(nameof(SelectedSidebarRow));
+        ShowDroppedEdits();
     }
 
     private static string LockStates(IReadOnlyList<VaultSection> sections) =>

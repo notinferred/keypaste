@@ -56,6 +56,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private bool _disposed;
     private GeneratorPopoverViewModel? _generatorPopover;
     private readonly AppVaultSession _session;
+    private readonly string? _vaultKey;
     private UsernameSuggestions _usernames = new(null);
     private readonly ClipboardCountdown _clipboard;
     private readonly Action<EntryName> _restored;
@@ -92,6 +93,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ArgumentNullException.ThrowIfNull(restored);
 
         _session = session;
+        _vaultKey = session.Identity?.Key;
         _clipboard = clipboard;
         _entryPath = entry.Path;
         _web = web;
