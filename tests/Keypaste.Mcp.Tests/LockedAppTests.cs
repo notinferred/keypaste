@@ -1251,4 +1251,165 @@ public sealed class LockedAppTests
 
         Assert.Equal(0, await RowsBeforeOursAsync(another, waiting));
     }
+
+    private static async Task SendWaitsAsync(McpHarness harness, HarnessChannels channels, int count, Func<int> delivered)
+    {
+        await InitializeAsync(channels);
+        string[] tools = [ToolText.CredentialToolName, ToolText.SaveToolName, ToolText.ItemChangeToolName];
+        for (var i = 0; i < count; i++)
+        {
+            var name = tools[i];
+            await SendAsync(channels, new { jsonrpc = "2.0", id = 11 + i, method = "tools/call", @params = new { name, arguments = Arguments(name, harness) } });
+            var expected = i + 1;
+            await Eventually.HoldsAsync(() => delivered() == expected, _wait, "the request did not reach the app");
+        }
+    }
+
+    [Theory]
+    [InlineData(2, true, false, false)]
+    [InlineData(2, true, true, false)]
+    [InlineData(2, false, true, false)]
+    [InlineData(3, false, true, false)]
+    [InlineData(3, true, true, false)]
+    [InlineData(2, true, true, true)]
+    public async Task ConcurrentWithdrawals_ConfirmEachWriteEvenWhenOneIsSlow(int count, bool stopOriginal, bool slowFirst, bool failSecond)
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var channels = harness.Serve();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var clock = new ManualClock();
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = 0;
+        var waiting = new WaitingToUnlock(clock, () => Interlocked.Increment(ref attempts) == 2 && failSecond ? null : log.Log);
+        var starts = 0;
+        var ends = 0;
+        waiting.Ended += (_, _) => Interlocked.Increment(ref ends);
+        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath),
+            waiting, _ => Interlocked.Increment(ref starts), _ => { });
+        log.Log.AppendFinished += _ =>
+        {
+            if (writing.TrySetResult() && slowFirst && !resume.Task.Wait(_wait))
+            {
+                throw new TimeoutException("The first test writer never resumed.");
+            }
+        };
+        await SendWaitsAsync(harness, channels, count, () => Volatile.Read(ref starts));
+
+        if (stopOriginal)
+        {
+            app.Dispose();
+        }
+
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 11 + i } });
+                if (i == 0)
+                {
+                    await writing.Task.WaitAsync(_wait, Token);
+                }
+            }
+
+            await Eventually.HoldsAsync(() => harness.CallsEnded == count, _wait, "the cancelled calls did not finish");
+            if (slowFirst)
+            {
+                // The first append holds its own completion. Every other request must already have an answer.
+                Assert.Equal(count - 1, Volatile.Read(ref ends));
+            }
+
+            Assert.Equal(failSecond ? new[] { "failed" } : [], harness.AuditLines().Select(line => Text(Line(line), "method")));
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+
+        await Eventually.HoldsAsync(() => Volatile.Read(ref ends) == count, _wait, "missing wait completion");
+        clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Equal(count, Volatile.Read(ref attempts));
+        Assert.Equal(Enumerable.Repeat("cancelled", failSecond ? count - 1 : count), log.Lines().Select(line => Text(line, "method")));
+        Assert.Empty(waiting.Waiting);
+    }
+
+    [Theory]
+    [InlineData(ToolText.ListToolName, false)]
+    [InlineData(ToolText.FindToolName, true)]
+    public async Task ACancelledLookupAcrossLockedVaults_HasOneRecordPerVault(string tool, bool failWrite)
+    {
+        await using var harness = McpHarness.OfVaults("North", "East", "West");
+        var channels = harness.Serve();
+        var clock = new ManualClock();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var other = new WaitingToUnlock(clock, () => failWrite ? null : log.Log);
+        using var north = ListenFor(harness, "North", waiting, TimeProvider.System);
+        using var east = ListenFor(harness, "East", other, TimeProvider.System);
+        using var west = ListenFor(harness, "West", waiting, TimeProvider.System);
+        await InitializeAsync(channels);
+        await SendAsync(channels, new { jsonrpc = "2.0", id = 32, method = "tools/call", @params = new { name = tool, arguments = Arguments(tool, harness) } });
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2 && other.Waiting.Count == 1, _wait, "did not admit all three waits");
+        var expected = waiting.Waiting.Concat(other.Waiting).Select(row => row.VaultKey).Order().ToList();
+        await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 32 } });
+        await Eventually.HoldsAsync(() => harness.CallsEnded == 1, _wait, "the cancelled call did not finish");
+        Assert.Empty(waiting.Waiting);
+        Assert.Empty(other.Waiting);
+        clock.Advance(WaitingToUnlock.Expiry);
+        var lines = log.Lines();
+        var bridge = harness.AuditLines().Select(Line).ToArray();
+        Assert.Equal(expected, lines.Concat(bridge).Select(row => Text(row, "vault")).Order());
+        Assert.All(lines, row => Assert.Equal(("cancelled", "denied", AuditTools.WaitForUnlock),
+            (Text(row, "method"), Text(row, "decision"), Text(row, "tool"))));
+        Assert.Equal(failWrite ? new[] { "failed" } : [], bridge.Select(row => Text(row, "method")));
+    }
+
+    [Fact]
+    public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_KeepConfirmedFailuresDistinct()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var channels = harness.Serve();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var starts = 0;
+        var ends = 0;
+        var failures = 0;
+        waiting.Ended += (_, _) => Interlocked.Increment(ref ends);
+        log.Log.AppendFinished += error =>
+        {
+            if (error is not null)
+            {
+                Interlocked.Increment(ref failures);
+            }
+        };
+        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath),
+            waiting, _ => Interlocked.Increment(ref starts), _ => { });
+        const int count = 3;
+        await SendWaitsAsync(harness, channels, count, () => Volatile.Read(ref starts));
+
+        using (var locked = AuditLog.AcquireWriteLock(log.Path))
+        {
+            Assert.NotNull(locked);
+            for (var i = 0; i < count; i++)
+            {
+                await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 11 + i } });
+            }
+
+            await Eventually.HoldsAsync(() => harness.CallsEnded == count, _wait, "cancelled calls did not finish");
+        }
+
+        clock.Advance(WaitingToUnlock.Expiry);
+        await Eventually.HoldsAsync(() => Volatile.Read(ref ends) == count, _wait, "missing wait completion");
+        var appMethods = log.Lines().Select(line => "app/" + Text(line, "method")).ToArray();
+        var bridgeMethods = harness.AuditLines().Select(line => "bridge/" + Text(Line(line), "method")).ToArray();
+        var observed = string.Join(", ", appMethods.Concat(bridgeMethods));
+        Assert.True(appMethods.Length + bridgeMethods.Length == count, $"Observed {failures} failed writes and records {observed}");
+        Assert.All(appMethods, method => Assert.Equal("app/cancelled", method));
+        Assert.All(bridgeMethods, method => Assert.Equal("bridge/failed", method));
+        Assert.Empty(waiting.Waiting);
+    }
 }

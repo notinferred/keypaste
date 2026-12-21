@@ -127,8 +127,15 @@ public sealed class WaitingToUnlock
     private readonly Dictionary<string, ITimer> _expiries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string VaultKey, DateTimeOffset Until)> _unlocked = new(StringComparer.Ordinal);
     // A batch reserves its outcomes together. Only one thread can claim each write.
-    private readonly Dictionary<string, (UnlockWaitEnd Outcome, bool Claimed)> _ending = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Ending> _ending = new(StringComparer.Ordinal);
     private bool _closing;
+
+    private sealed class Ending(UnlockWaitEnd outcome)
+    {
+        internal UnlockWaitEnd Outcome { get; } = outcome;
+        internal bool Claimed { get; set; }
+        internal Task? Writer { get; set; }
+    }
 
     /// <summary>Holds nothing until a requester asks.</summary>
     /// <param name="clock">What time it is, which each request's expiry runs on.</param>
@@ -288,8 +295,8 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Withdrawn);
     }
 
-    /// <summary>Claim the cancellation before confirming progress. An earlier end keeps its outcome.</summary>
-    internal bool ReserveCancellation(string token, string vaultKey)
+    /// <summary>Claim one write before confirming progress. An earlier end keeps its outcome.</summary>
+    internal bool StartCancellation(string token, string vaultKey)
     {
         lock (_gate)
         {
@@ -299,9 +306,26 @@ public sealed class WaitingToUnlock
                 return false;
             }
 
-            var end = _clock.GetUtcNow() >= request.Expires ? UnlockWaitEnd.Expired : UnlockWaitEnd.Cancelled;
-            _ending.TryAdd(request.Token, (end, false));
-            return NeedsRecord(request, _ending[request.Token].Outcome);
+            if (!_ending.TryGetValue(request.Token, out var ending))
+            {
+                ending = new Ending(_clock.GetUtcNow() >= request.Expires ? UnlockWaitEnd.Expired : UnlockWaitEnd.Cancelled);
+                _ending.Add(request.Token, ending);
+            }
+
+            if (!NeedsRecord(request, ending.Outcome))
+            {
+                return false;
+            }
+
+            // Each pipe answers one connection at a time. A slow append must leave it free to confirm other withdrawals.
+            if (!ending.Claimed)
+            {
+                ending.Claimed = true;
+                // The row still counts toward MostWaiting until its result is published.
+                ending.Writer = Task.Run(() => Notify([Publish(request, ending.Outcome)]));
+            }
+
+            return true;
         }
     }
 
@@ -340,7 +364,13 @@ public sealed class WaitingToUnlock
         }
 
         Lock();
-        AgentReceipts.Drain();
+        Task[] writers;
+        lock (_gate)
+        {
+            writers = [.. _ending.Values.Select(ending => ending.Writer).OfType<Task>()];
+        }
+
+        AgentReceipts.Drain(writers);
     }
 
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
@@ -374,7 +404,7 @@ public sealed class WaitingToUnlock
                 }
                 else if (which(request))
                 {
-                    _ending.Add(request.Token, (end, false));
+                    _ending.Add(request.Token, new Ending(end));
                     ending.Add(request);
                 }
             }
@@ -397,34 +427,44 @@ public sealed class WaitingToUnlock
                 }
 
                 outcome = reserved.Outcome;
-                _ending[request.Token] = (outcome, true);
+                reserved.Claimed = true;
             }
 
-            // Publish the result and remove this row together, before starting another write.
-            bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome) : null;
-            lock (_gate)
-            {
-                if (request.Kind == UnlockWaitKind.Agent)
-                {
-                    AgentReceipts.Finished(request, recorded);
-                }
-
-                _waiting.Remove(request);
-                _ending.Remove(request.Token);
-                if (_expiries.Remove(request.Token, out var expiry))
-                {
-                    expiry.Dispose();
-                }
-
-                if (outcome == UnlockWaitEnd.Unlocked)
-                {
-                    _unlocked[request.Token] = (request.VaultKey, _clock.GetUtcNow() + UnlockedHeld);
-                }
-            }
-
-            finished.Add(new UnlockWaitEnded(request, outcome));
+            finished.Add(Publish(request, outcome));
         }
 
+        Notify(finished);
+    }
+
+    private UnlockWaitEnded Publish(UnlockWait request, UnlockWaitEnd outcome)
+    {
+        // A reader must see the write result as soon as the row is gone.
+        bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome) : null;
+        lock (_gate)
+        {
+            if (request.Kind == UnlockWaitKind.Agent)
+            {
+                AgentReceipts.Finished(request, recorded);
+            }
+
+            _waiting.Remove(request);
+            _ending.Remove(request.Token);
+            if (_expiries.Remove(request.Token, out var expiry))
+            {
+                expiry.Dispose();
+            }
+
+            if (outcome == UnlockWaitEnd.Unlocked)
+            {
+                _unlocked[request.Token] = (request.VaultKey, _clock.GetUtcNow() + UnlockedHeld);
+            }
+        }
+
+        return new UnlockWaitEnded(request, outcome);
+    }
+
+    private void Notify(List<UnlockWaitEnded> finished)
+    {
         foreach (var result in finished)
         {
             Ended?.Invoke(this, result);

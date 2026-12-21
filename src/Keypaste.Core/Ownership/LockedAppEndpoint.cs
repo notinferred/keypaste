@@ -271,26 +271,12 @@ public sealed class LockedAppEndpoint : IDisposable
         _listener.Dispose();
     }
 
-    /// <summary>Answers one connection and completes any withdrawal before returning.</summary>
+    /// <summary>Answers one connection. A withdrawal can report progress before the app finishes its write.</summary>
     internal static Task AnswerAsync(NamedPipeServerStream pipe, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, TimeProvider clock, CancellationToken stop, LockedAppEndpoint? source = null)
     {
         string? recovered = null;
-        Action? complete = null;
-        void Finish(JsonObject reply, bool sent)
-        {
-            complete?.Invoke();
-            if (sent)
-            {
-                Delivered(reply, waiting, added);
-            }
-            else
-            {
-                Undelivered(reply, waiting);
-            }
-        }
-
-        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token, finish => complete = finish),
-            _lineBound, clock, stop, reply => Finish(reply, true), reply => Finish(reply, false), reply =>
+        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token),
+            _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting), reply =>
             {
                 if (recovered is not null && reply["recorded"] is not null)
                 {
@@ -300,7 +286,7 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>The reply to one requester's line.</summary>
-    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null, Action<Action>? afterReply = null)
+    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null)
     {
         string? Text(string name) => EndpointLines.Text(line, name);
 
@@ -344,10 +330,10 @@ public sealed class LockedAppEndpoint : IDisposable
 
                 return reply;
             case "cancel-wait" when Text("token") is { Length: > 0 } cancelled:
-                return Status(waiting, cancelled, vault.Key, line, afterReply);
+                return Status(waiting, cancelled, vault.Key, line);
             case "cancel-wait" when source is not null && Text("reference") is { } lost && waiting.AgentReceipts.TokenFor(source, lost) is { } admitted:
                 recovered?.Invoke(admitted);
-                return Status(waiting, admitted, vault.Key, line, afterReply);
+                return Status(waiting, admitted, vault.Key, line);
             case "wait-state" when Text("token") is { } token:
                 return Status(waiting, token, vault.Key);
             default:
@@ -356,13 +342,11 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>The same receipt answers a status check and a withdrawal, including one crossing another end.</summary>
-    internal static JsonObject Status(WaitingToUnlock waiting, string token, string vaultKey, JsonObject? withdrawal = null, Action<Action>? afterReply = null)
+    internal static JsonObject Status(WaitingToUnlock waiting, string token, string vaultKey, JsonObject? withdrawal = null)
     {
-        // Confirm ownership before a slow append can outlast the bridge. Even a dropped reply must finish the write.
-        if (afterReply is not null && withdrawal?["progress"] is JsonValue value && value.TryGetValue<bool>(out var progress)
-            && progress && waiting.ReserveCancellation(token, vaultKey))
+        if (withdrawal?["progress"] is JsonValue value && value.TryGetValue<bool>(out var progress)
+            && progress && waiting.StartCancellation(token, vaultKey))
         {
-            afterReply(() => waiting.CancelAgent(token, vaultKey, released: false));
             return new JsonObject { ["state"] = nameof(UnlockWaitState.Waiting) };
         }
 

@@ -245,6 +245,63 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.DoesNotContain(token, log.Text(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARepeatedWithdrawal_ConfirmsTheSameWriter_AndCannotHoldUpShutdown(bool useReceipt)
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource<UnlockWaitEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes = 0;
+        waiting.Ended += (_, result) => ended.TrySetResult(result.End);
+        log.Log.AppendFinished += _ =>
+        {
+            Interlocked.Increment(ref writes);
+            writing.TrySetResult();
+            if (!resume.Task.Wait(_wait))
+            {
+                throw new TimeoutException("The cancellation writer was never released.");
+            }
+        };
+
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        async Task ConfirmPendingAsync()
+        {
+            var request = new JsonObject { ["kind"] = "cancel-wait", ["token"] = token, ["endpoint"] = _name, ["progress"] = true };
+            var reply = await EndpointLines.ExchangeAsync(useReceipt ? receipts : _name, _wait, TimeSpan.FromSeconds(1), request, Token);
+            Assert.NotNull(reply);
+            Assert.Equal(nameof(UnlockWaitState.Waiting), EndpointLines.Text(reply, "state"));
+            Assert.Null(reply["recorded"]);
+        }
+
+        try
+        {
+            await ConfirmPendingAsync();
+            await writing.Task.WaitAsync(_wait, Token);
+            await ConfirmPendingAsync();
+            await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);
+            Assert.Equal(1, Volatile.Read(ref writes));
+            Assert.Null(waiting.AgentRecord(token, _vault.Key));
+            Assert.Empty(waiting.Waiting);
+        }
+        finally
+        {
+            resume.TrySetResult();
+            await ended.Task.WaitAsync(_wait, Token);
+        }
+
+        Assert.Equal(UnlockWaitEnd.Cancelled, await ended.Task);
+        Assert.True(waiting.AgentRecord(token, _vault.Key));
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Single(log.Lines());
+    }
+
     [Fact]
     public async Task EachBridgeAtTheWaitingLimit_GetsItsOwnReceiptAndOnlyOneLine()
     {

@@ -146,8 +146,8 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
         }
     }
 
-    /// <summary>Allows a bridge to collect a shutdown refusal before the process exits. A silent peer cannot prevent exit.</summary>
-    internal void Drain()
+    /// <summary>Give outstanding writes and their acknowledgements one shared, bounded shutdown grace.</summary>
+    internal void Drain(Task[] writers)
     {
         string? name;
         Task? drained;
@@ -158,7 +158,8 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             drained = _drained?.Task;
         }
 
-        if (name is not null && drained?.Wait(_lineBound) is false)
+        Task[] pending = drained is null ? writers : [.. writers, drained];
+        if (!Task.WaitAll(pending, _lineBound) && name is not null)
         {
             Stop(name);
         }
@@ -208,8 +209,6 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     private Task AnswerAsync(NamedPipeServerStream pipe, CancellationToken stop)
     {
         string? finished = null;
-        Action? complete = null;
-        void Finish(JsonObject _) => complete?.Invoke();
 
         JsonObject Answer(JsonObject line)
         {
@@ -235,7 +234,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
                 waiting.CancelAgent(watch.Token, watch.VaultKey, released: true);
             }
 
-            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, kind == "cancel-wait" ? line : null, finish => complete = finish);
+            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, kind == "cancel-wait" ? line : null);
             if (EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
             {
                 finished = watch.Token;
@@ -244,7 +243,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             return reply;
         }
 
-        return EndpointLines.AnswerAsync(pipe, Answer, _lineBound, TimeProvider.System, stop, Finish, Finish, acknowledged: _ =>
+        return EndpointLines.AnswerAsync(pipe, Answer, _lineBound, TimeProvider.System, stop, acknowledged: _ =>
         {
             if (finished is not null)
             {
