@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -86,6 +87,45 @@ public sealed class ButtonStatesTests
             Assert.False(ring.IsHitTestVisible);
             Assert.Equal(face.CornerRadius, ring.CornerRadius);
             Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
+        });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public Task A_dark_gap_separates_the_primary_button_from_its_focus_ring(int scale) =>
+        Draw("primary", (window, button, _) =>
+        {
+            var surface = ColorOf("KpSurface");
+            var accent = ColorOf("KpAccent");
+            var gap = ColorOf("KpWindow");
+            // A transparent gap would show the surface beneath the ring.
+            window.Background = new SolidColorBrush(surface);
+            window.SetRenderScaling(scale);
+            WindowInput.Drain();
+            var bounds = button.Bounds;
+            Assert.True(button.Focus(NavigationMethod.Tab));
+            WindowInput.Drain();
+            Assert.Equal(bounds, button.Bounds);
+
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(5);
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            var origin = button.TranslatePoint(default, window)!.Value;
+            var edge = PixelRect.FromRect(new Rect(origin, bounds.Size), window.RenderScaling);
+            var expected = new[] { surface, accent, accent, gap, gap, accent };
+            var left = FramePixels.Read(frame, pixels =>
+            {
+                var row = pixels.Row(edge.Y + (edge.Height / 2));
+                var colours = new Color[expected.Length * scale];
+                for (var i = 0; i < colours.Length; i++)
+                {
+                    var at = (edge.X - (5 * scale) + i) * 4;
+                    colours[i] = Color.FromRgb(row[at + 2], row[at + 1], row[at]);
+                }
+
+                return colours;
+            });
+            Assert.Equal(expected.SelectMany(colour => Enumerable.Repeat(colour, scale)), left);
         });
 
     [Fact]
