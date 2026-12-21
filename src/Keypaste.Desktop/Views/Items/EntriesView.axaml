@@ -264,7 +264,7 @@
     <DataTemplate x:Key="ItemFieldRow" DataType="itemsvm:EntryFieldRow">
       <Panel>
       <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
-                    Focusable="True" ctl:RowClick.Command="{Binding Code.CopyCommand, FallbackValue={x:Null}}"
+                    Focusable="True" ctl:RowClick.Command="{Binding CopyCodeCommand}"
                     ctl:RowKeys.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditCommand, FallbackValue={x:Null}}" ctl:RowKeys.Part="{Binding}"
                     ctl:RowKeys.Delete="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.DeleteFieldCommand, FallbackValue={x:Null}}">
         <StackPanel Classes="field-lines">
@@ -293,7 +293,11 @@
               </Panel>
             </ctl:CopyableValue>
 
-            <ContentControl Content="{Binding Code}" ContentTemplate="{StaticResource OneTimeCodeValue}" IsVisible="{Binding IsCode}" />
+            <ContentControl Content="{Binding Code}" ContentTemplate="{StaticResource OneTimeCodeValue}" IsVisible="{Binding HasCode}" />
+            <ctl:FieldCell IsVisible="{Binding HasCodeProblem}">
+              <TextBlock x:Name="FieldCodeRefusal" Classes="value" TextWrapping="Wrap"
+                         ctl:Announcer.Says="{Binding CodeProblem}" Text="{Binding CodeProblem}" />
+            </ctl:FieldCell>
 
             <!-- A checkbox toggles on a click and has no editing state. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsCheckbox}">

@@ -747,9 +747,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
             if (spec is null)
             {
-                Report(refusal is null
-                    ? $"{row.DisplayName} could not be read. The vault may have locked: unlock it, then try again."
-                    : $"{row.DisplayName} is not a one-time code keypaste can compute: {refusal}");
+                Report(FieldCodeProblem(row, refusal));
                 return null;
             }
 

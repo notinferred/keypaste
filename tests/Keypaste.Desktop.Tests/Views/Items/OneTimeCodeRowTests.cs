@@ -7,6 +7,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
@@ -14,7 +15,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
-/// A one-time code's row, the item's own and a field's, is an ordinary field row (DESIGN, Field types): the code at the values' size, a ring
+/// A one-time code's row, the item's own and a field's, is an ordinary field row: the code at the values' size, a ring
 /// at the row's end beside Copy, no line under it, and a click on the row copies the code; its setup key never shows or reaches the
 /// accessibility layer.
 /// </summary>
@@ -70,6 +71,38 @@ public sealed class OneTimeCodeRowTests
             Assert.Matches("^Next code in [0-9]+ s$", ControlAutomationPeer.CreatePeerForElement(ring).GetName());
             Assert.DoesNotContain(drawn.OfType<TextBlock>(), text => text.Text?.Contains(label == Strings.TOTP ? _setup : _fieldSetup, StringComparison.Ordinal) == true);
         }
+    });
+
+    [Fact]
+    public Task A_refused_custom_code_explains_why_and_never_offers_the_setup_value() => HeadlessSession.On(() =>
+    {
+        const string invalid = "synthetic invalid! field setup";
+        using var shell = new RenderedShell("keypaste-code-refusal-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Other code", invalid, Type: FieldType.OneTimeCode)]));
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+
+        Assert.NotNull(entries.Detail!.Totp);
+        var row = Row(shell, "Other code");
+        var field = Assert.IsType<EntryFieldRow>(row.DataContext);
+        var drawn = row.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        var reason = Assert.Single(drawn.OfType<TextBlock>(), text => text.Text?.Contains("base32", StringComparison.Ordinal) == true);
+        Assert.Equal(reason.Text, ControlAutomationPeer.CreatePeerForElement(reason).GetName());
+        Assert.DoesNotContain(invalid, reason.Text, StringComparison.Ordinal);
+        AutomationSurface.AssertNothingExposes(shell.Window, invalid);
+        Assert.Null(field.Code);
+        Assert.False(field.CopyValueCommand.CanExecute(null));
+        Assert.Empty(drawn.OfType<CodeRing>());
+        Assert.Empty(drawn.OfType<CopyableValue>());
+
+        var copies = shell.Clipboard.SetCount;
+        shell.Tap(reason);
+        shell.Settle();
+        Assert.Equal(copies, shell.Clipboard.SetCount);
     });
 
     [Fact]
