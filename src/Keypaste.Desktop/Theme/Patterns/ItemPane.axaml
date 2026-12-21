@@ -347,6 +347,9 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpValueLineSpacing}" />
   </Style>
+  <Style Selector="Grid.value-line">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpValueLineSpacing}" />
+  </Style>
   <!-- A one-time code: its value with Copy, then its ring 8 after, at the row's end. -->
   <Style Selector="Grid.code-value">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpCodeRingGap}" />

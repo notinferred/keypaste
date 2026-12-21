@@ -71,7 +71,7 @@
     <Setter Property="Margin" Value="{StaticResource KpNewItemRowsMargin}" />
   </Style>
   <!-- A new item's value takes its cell's width: its buttons are the row's, so the cell keeps no slot for icons. -->
-  <Style Selector="ctl|FieldCell.no-slot /template/ ContentPresenter#Slot">
+  <Style Selector="ctl|FieldCell.no-slot /template/ ctl|HoverActions#Slot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <!-- A bare secret field keeps room at its end for its eye, which reaches past its words. -->
@@ -82,14 +82,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
-  <!-- A × shows only while its row is pointed at or holds the keyboard. -->
-  <Style Selector="Button.remove-row">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow:pointerover Button.remove-row, ctl|FieldRow:focus-within Button.remove-row">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-
   <!-- A line under a row, its words past the name column, where the value's start. -->
   <Style Selector="Grid.row-help">
     <Setter Property="Margin" Value="{StaticResource KpRowHelpMargin}" />

@@ -148,60 +148,6 @@
   <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
     <Setter Property="Opacity" Value="0.5" />
   </Style>
-  <Style Selector="ctl|FieldCell /template/ ContentPresenter#Slot Button.icon">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-  </Style>
-  <!-- The slot's icons are faint at rest and full while the row is pointed at or holds the keyboard, or a copy just landed; only their opacity changes. -->
-  <Style Selector="ctl|FieldCell /template/ ContentPresenter#Slot">
-    <Setter Property="Opacity" Value="0.35" />
-  </Style>
-  <Style Selector="ctl|FieldRow:pointerover ctl|FieldCell /template/ ContentPresenter#Slot,
-                   ctl|FieldRow:focus-within ctl|FieldCell /template/ ContentPresenter#Slot,
-                   ctl|FieldCell:pointerover /template/ ContentPresenter#Slot,
-                   ctl|FieldCell:focus-within /template/ ContentPresenter#Slot,
-                   ctl|FieldCell:copied /template/ ContentPresenter#Slot">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-
-  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write), shown only while the row is pointed at
-       or holds the keyboard; the slot takes their width, so they never lie over the value. -->
-  <Style Selector="ctl|FieldCell.words /template/ ContentPresenter#Slot">
-    <Setter Property="Width" Value="NaN" />
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow:pointerover ctl|FieldCell.words /template/ ContentPresenter#Slot,
-                   ctl|FieldRow:focus-within ctl|FieldCell.words /template/ ContentPresenter#Slot,
-                   ctl|FieldCell.words:pointerover /template/ ContentPresenter#Slot,
-                   ctl|FieldCell.words:focus-within /template/ ContentPresenter#Slot,
-                   ctl|FieldCell.words:copied /template/ ContentPresenter#Slot">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <Style Selector="Button.hover-button">
-    <Setter Property="Height" Value="26" />
-    <Setter Property="Padding" Value="8,0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="FontSize" Value="12" />
-  </Style>
-  <!-- The button's ground is the control fill whatever its ghost look says, a step up while pointed at. -->
-  <Style Selector="Button.hover-button /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="Button.hover-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <!-- Copied reads in success, its word as its check; the presenter's own colour above would hold the word in text2. -->
-  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
-    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-  </Style>
-  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-  </Style>
-
   <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
   <Style Selector="TextBox.bare">
     <Setter Property="MinHeight" Value="26" />
@@ -401,16 +347,10 @@
     <Setter Property="Spacing" Value="{StaticResource KpIconNameGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- A boxed row's own button, 26 high; on-hover shows only while the row is pointed at or holds the keyboard, and the row takes the hover fill then. -->
+  <!-- The paired device row takes the hover fill beneath its button. -->
   <Style Selector="Button.row">
     <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
     <Setter Property="Height" Value="{StaticResource KpRowButtonHeight}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.reveals-actions Button.on-hover">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow.reveals-actions:pointerover Button.on-hover, ctl|FieldRow.reveals-actions:focus-within Button.on-hover">
-    <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed.reveals-actions:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />

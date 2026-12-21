@@ -41,11 +41,11 @@ internal sealed class RevealButton : Button
     internal static readonly StyledProperty<string?> KeyHintProperty =
         AvaloniaProperty.Register<RevealButton, string?>(nameof(KeyHint));
 
-    private readonly KpIcon _icon = new() { Size = 14 };
+    private readonly KpIcon _icon = new() { Classes = { "small" } };
 
     private readonly TextBlock _hint = new() { VerticalAlignment = VerticalAlignment.Center, Classes = { "key-hint" } };
 
-    private readonly ToggleWord _word = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly ToggleWord _word = new() { Classes = { "gives-way" } };
 
     public RevealButton()
     {
@@ -88,9 +88,6 @@ internal sealed class RevealButton : Button
     private bool IsShowing =>
         RevealedValue.Shown is { } shown && (Target is { } target ? ReferenceEquals(shown, target) : ReferenceEquals(shown.Source, TargetSource));
 
-    /// <summary>How much room its key hint takes after its word, with the gap before it; 0 while it shows none.</summary>
-    internal double HintWidth => _hint.Parent is null ? 0 : _hint.DesiredSize.Width + 6;
-
     /// <summary>Shows or hides its value as a click does, for its row's ⌘R.</summary>
     internal void Toggle() => OnClick();
 
@@ -121,15 +118,13 @@ internal sealed class RevealButton : Button
 
         if (change.Property == ShowsWordProperty || change.Property == KeyHintProperty)
         {
-            _icon.Size = ShowsWord ? 14 : 13;
             _hint.Text = KeyHint;
             Content = null;
-            // The icon and word leave their old stack at once, since the button can take its word back within one layout pass.
             (_icon.Parent as StackPanel)?.Children.Clear();
             Content = ShowsWord
                 ? KeyHint is { Length: > 0 }
-                    ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _icon, _word, _hint } }
-                    : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _icon, _word } }
+                    ? new StackPanel { Classes = { "action-words" }, Children = { _icon, _word, _hint } }
+                    : new StackPanel { Classes = { "action-words" }, Children = { _icon, _word } }
                 : _icon;
         }
         else if (change.Property == TargetProperty || change.Property == TargetSourceProperty || change.Property == SubjectProperty)

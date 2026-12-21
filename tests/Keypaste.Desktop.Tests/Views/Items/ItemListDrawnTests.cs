@@ -260,7 +260,9 @@ public sealed class ItemListDrawnTests
         Assert.Equal(1, rule.Bounds.Height);
         Assert.Equal(0, fill.BorderThickness.Bottom);
         Assert.True(fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y <= rule.TranslatePoint(default, row)!.Value.Y);
-        Assert.True(row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow").IsEffectivelyVisible);
+        var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
+        Assert.True(restore.IsEffectivelyVisible);
+        Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);
     });
 
     /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>

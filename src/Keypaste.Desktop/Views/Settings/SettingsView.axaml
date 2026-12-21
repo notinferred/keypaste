@@ -591,10 +591,12 @@
                                           IsVisible="{Binding CanUpdate}"
                                           Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).UpdateCommand}"
                                           CommandParameter="{Binding}" />
-                                  <Button Classes="row on-hover" Content="{x:Static res:Strings.UnpairEllipsis}"
-                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
-                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
-                                          CommandParameter="{Binding}" />
+                                  <ctl:HoverActions>
+                                    <Button Classes="row" Content="{x:Static res:Strings.UnpairEllipsis}"
+                                            AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
+                                            Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
+                                            CommandParameter="{Binding}" />
+                                  </ctl:HoverActions>
                                 </StackPanel>
                                 <StackPanel Classes="cell-actions" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
                                   <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}"

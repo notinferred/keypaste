@@ -81,7 +81,6 @@ public sealed partial class DesignScaleTests
         ["ShellView -2"] = "A fold's 20 by 20 target in the tree's 16 column keeps the row's height.",
         ["ShellView -4,0,2,0"] = "A vault's fold sits in the row's start padding, so its title lines up with the places' icons.",
         ["ShellView 2,0,-6,0"] = "The Groups row's fold sits in the row's end padding, under the counts above it.",
-        ["Surfaces 0,-2,-6,-2"] = "A chip's remove, a 20 by 20 target, keeps the chip's height.",
         ["LogView 12,-4,-6,-4"] = "Copy, 24 tall, keeps the verdict's line height and sits in the card's padding.",
         ["EnvSetsView -6,-4"] = "A value's press face stands out from its text, so the text lines up with its column's head.",
         ["KdbxImportView -8,0,0,0"] = "A destination is text until hovered, and its field's face stands out from that text.",

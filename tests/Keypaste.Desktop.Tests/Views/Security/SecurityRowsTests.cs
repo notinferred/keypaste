@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -101,22 +103,30 @@ public sealed class SecurityRowsTests
         }
     });
 
-    /// <summary>A login's Generate shows on the row under the pointer, so the page says each action once (Q.19, D.6).</summary>
+    /// <summary>A login's Generate shows while its row has the pointer or keyboard.</summary>
     [Fact]
-    public Task A_logins_Generate_shows_only_under_the_pointer() => HeadlessSession.On(async () =>
+    public Task A_logins_Generate_shows_under_the_pointer_and_with_the_keyboard() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-once-");
         await ShowSecurity(shell);
         Open(shell, "Mail");
 
-        Button Generate() => shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, "Generate"));
-
-        Assert.Equal(0, Generate().Opacity);
+        var generate = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, "Generate"));
+        var actions = generate.FindAncestorOfType<HoverActions>()!;
+        Assert.Equal(0, actions.Opacity);
 
         WindowInput.Hover(shell.Window, LoginOf(shell, "Mail").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Mail"));
         RenderedShell.Drain();
 
-        Assert.Equal(1, Generate().Opacity);
+        Assert.Equal(1, actions.Opacity);
+        Assert.Equal(1, generate.Opacity);
+
+        WindowInput.Leave(shell.Window);
+        Assert.Equal(0, actions.Opacity);
+        Assert.True(generate.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        Assert.Equal(1, actions.Opacity);
+        Assert.Equal(1, generate.Opacity);
     });
 
     [Fact]

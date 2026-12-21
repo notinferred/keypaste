@@ -420,12 +420,6 @@
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.wide Button.on-point">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow.wide:pointerover Button.on-point, ctl|FieldRow.wide:focus-within Button.on-point">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
   <Style Selector="StackPanel.flyout-stack">
     <Setter Property="MaxWidth" Value="{StaticResource KpFlyoutTextWidth}" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
@@ -436,12 +430,6 @@
     <Setter Property="MinHeight" Value="{StaticResource KpShareRowHeight}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineBottom}" />
-  </Style>
-  <Style Selector="Border.share-row Button.row-action.ghost">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="Border.share-row:pointerover Button.row-action.ghost, Border.share-row:focus-within Button.row-action.ghost">
-    <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="Grid.share-cells">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />

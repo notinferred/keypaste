@@ -39,7 +39,7 @@
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="securityvm:SharingRow">
-                  <Border Classes="share-row">
+                  <Border Classes="share-row action-row">
                     <Panel VerticalAlignment="Center">
                       <Grid Classes="share-cells confirming" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}">
                         <TextBlock Name="RevokeQuestion" Text="{Binding ConfirmText}" Classes="form-text" VerticalAlignment="Center" />
@@ -60,15 +60,15 @@
                           <Border Classes="dot" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" />
                           <TextBlock Classes="status label" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
                         </StackPanel>
-                        <Button Grid.Column="2"
-                                Name="RevokeRow"
-                                Classes="sm row-action"
-                                Classes.ghost="{Binding !Opens}"
-                                Classes.danger="{Binding Opens}"
-                                VerticalAlignment="Center"
-                                Content="{Binding RevokeLabel}"
-                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).RevokeRowCommand}"
-                                CommandParameter="{Binding}" />
+                        <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center" Classes.persistent="{Binding Opens}">
+                          <Button Name="RevokeRow"
+                                  Classes="sm row-action"
+                                  Classes.ghost="{Binding !Opens}"
+                                  Classes.danger="{Binding Opens}"
+                                  Content="{Binding RevokeLabel}"
+                                  Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).RevokeRowCommand}"
+                                  CommandParameter="{Binding}" />
+                        </ctl:HoverActions>
                       </Grid>
                     </Panel>
                   </Border>

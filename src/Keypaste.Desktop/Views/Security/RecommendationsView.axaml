@@ -37,7 +37,9 @@
                                                         </StackPanel>
                                       </Grid>
                                       <ctl:FieldRow.Actions>
-                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        <ctl:HoverActions>
+                                          <Button Classes="sm" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        </ctl:HoverActions>
                                       </ctl:FieldRow.Actions>
                                     </ctl:FieldRow>
                       </DataTemplate>
@@ -77,7 +79,9 @@
                                         </StackPanel>
                                       </Grid>
                                       <ctl:FieldRow.Actions>
-                                        <Button Classes="sm on-point" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        <ctl:HoverActions>
+                                          <Button Classes="sm" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        </ctl:HoverActions>
                                       </ctl:FieldRow.Actions>
                                     </ctl:FieldRow>
                   </ctl:GroupedRows>
@@ -122,12 +126,14 @@
                       </StackPanel>
                       <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Classes="finding-line">
-                      <Button Classes="sm on-point" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
-                      <Button Classes="sm on-point" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
-                      <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                      <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
-                    </StackPanel>
+                    <ctl:HoverActions Grid.Column="2">
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
+                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                      </StackPanel>
+                    </ctl:HoverActions>
                   </Grid>
                   <!-- Each key, ticked to move with the rest. -->
                   <ItemsControl Name="RecommendationKeys" ItemsSource="{Binding Keys}" IsVisible="{Binding IsExpanded}" Classes="finding-keys">
@@ -177,11 +183,13 @@
                       </StackPanel>
                       <TextBlock Classes="caption" Text="{Binding Where}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Classes="finding-line">
-                      <Button Classes="sm on-point" Content="{x:Static res:Strings.RestoreTag}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.RestoreValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding RestoreCommand}" />
-                      <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                      <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
-                    </StackPanel>
+                    <ctl:HoverActions Grid.Column="1">
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm" Content="{x:Static res:Strings.RestoreTag}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.RestoreValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding RestoreCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                      </StackPanel>
+                    </ctl:HoverActions>
                   </Grid>
                   <Border Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding CancelRestoreCommand}">
                     <StackPanel Classes="finding-stack">
@@ -217,12 +225,14 @@
                     </StackPanel>
                     <TextBlock Classes="caption" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                   </StackPanel>
-                  <StackPanel Grid.Column="2" Classes="finding-line">
-                    <Button Name="OpenReminderPage" Classes="sm ghost on-point" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
-                            ToolTip.Tip="{Binding PageAddress}" AutomationProperties.Name="{Binding PageDescription}" />
-                    <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                    <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
-                  </StackPanel>
+                  <ctl:HoverActions Grid.Column="2">
+                    <StackPanel Classes="finding-line">
+                      <Button Name="OpenReminderPage" Classes="sm ghost" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
+                              ToolTip.Tip="{Binding PageAddress}" AutomationProperties.Name="{Binding PageDescription}" />
+                      <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                      <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                    </StackPanel>
+                  </ctl:HoverActions>
                   <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
                 </Grid>
               </ctl:FieldRow>
@@ -243,8 +253,10 @@
                     </StackPanel>
                     <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <Button Grid.Column="2" Name="ConfirmGuessedType" Classes="sm ghost on-point" Content="{Binding ConfirmLabel}" VerticalAlignment="Center"
-                          AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
+                  <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                    <Button Name="ConfirmGuessedType" Classes="sm ghost" Content="{Binding ConfirmLabel}"
+                            AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
+                  </ctl:HoverActions>
                   <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
                 </Grid>
               </ctl:FieldRow>
@@ -284,7 +296,9 @@
                       <Grid Classes="finding-row" ColumnDefinitions="Auto,*,Auto">
                         <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
                         <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="sm ghost on-point" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}" VerticalAlignment="Center" />
+                        <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                          <Button Classes="sm ghost" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}"  />
+                        </ctl:HoverActions>
                       </Grid>
                     </ctl:FieldRow>
                   </DataTemplate>
@@ -304,7 +318,9 @@
                     <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
                       <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Button Name="DismissFragileKeyFile" Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding FragileKeyFileNeedsReview}" Command="{Binding DismissFragileKeyFileCommand}" />
+                        <ctl:HoverActions>
+                          <Button Name="DismissFragileKeyFile" Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding FragileKeyFileNeedsReview}" Command="{Binding DismissFragileKeyFileCommand}" />
+                        </ctl:HoverActions>
                         <Button Name="ReviewFragileKeyFileAgain" Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" IsVisible="{Binding FragileKeyFileDismissed}" Command="{Binding ReviewFragileKeyFileAgainCommand}" />
                       </StackPanel>
                     </Grid>
@@ -327,7 +343,9 @@
                         </StackPanel>
                       </StackPanel>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Button Name="DismissKeyDerivation" Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding KeyDerivationNeedsReview}" Command="{Binding DismissKeyDerivationCommand}" />
+                        <ctl:HoverActions>
+                          <Button Name="DismissKeyDerivation" Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding KeyDerivationNeedsReview}" Command="{Binding DismissKeyDerivationCommand}" />
+                        </ctl:HoverActions>
                         <Button Name="ReviewKeyDerivationAgain" Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" IsVisible="{Binding KeyDerivationDismissed}" Command="{Binding ReviewKeyDerivationAgainCommand}" />
                       </StackPanel>
                     </Grid>

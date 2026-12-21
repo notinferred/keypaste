@@ -240,6 +240,9 @@
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
+  <!-- The full remove target occupies six of the seven pixels after a tag's words. -->
+  <Thickness x:Key="KpRemovableTagPadding">7,0,1,0</Thickness>
+  <CornerRadius x:Key="KpTagRemoveRadius">10</CornerRadius>
   <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
   <x:Double x:Key="KpTagSpacing">4</x:Double>
 
@@ -316,6 +319,7 @@
   <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
   <!-- Hover buttons side by side, 2 apart. -->
   <x:Double x:Key="KpHoverButtonGap">2</x:Double>
+  <Thickness x:Key="KpEditHintMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpHairline">1</Thickness>
   <Thickness x:Key="KpHairlineTop">0,1,0,0</Thickness>
   <x:Double x:Key="KpHealthGap">14</x:Double>

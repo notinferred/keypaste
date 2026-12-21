@@ -93,9 +93,9 @@ internal sealed class RowKeys : AvaloniaObject
 
     private static void ShowKeys(Control row, bool shown)
     {
-        foreach (var cell in row.GetVisualDescendants().OfType<CopyableValue>())
+        foreach (var cell in row.GetVisualDescendants().OfType<FieldCell>())
         {
-            cell.KeyHints = shown;
+            cell.KeyHints = shown && cell.Actions is not null && cell.Classes.Contains("words");
         }
     }
 
@@ -118,14 +118,14 @@ internal sealed class RowKeys : AvaloniaObject
                 break;
 
             // Return copies, as the row's hint says; Return again straight after edits.
-            case Key.Enter when e.KeyModifiers == KeyModifiers.None && returned:
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, row) && returned:
                 e.Handled = Begin(row);
                 break;
 
-            case Key.Enter when e.KeyModifiers == KeyModifiers.None:
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, row):
                 row.SetValue(_returnedProperty, true);
 
-                if (ReferenceEquals(e.Source, row) && row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible) is { } copies)
+                if (row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible) is { } copies)
                 {
                     copies.Copy();
                     e.Handled = true;
@@ -134,7 +134,7 @@ internal sealed class RowKeys : AvaloniaObject
                 break;
 
             case Key.R when e.KeyModifiers == command:
-                if (row.GetVisualDescendants().OfType<RevealButton>().FirstOrDefault(eye => eye.IsEffectivelyVisible) is { } eye)
+                if (row.GetVisualDescendants().OfType<RevealButton>().FirstOrDefault(eye => eye.IsEffectivelyVisible && eye.IsEffectivelyEnabled) is { } eye)
                 {
                     eye.Toggle();
                     e.Handled = true;
