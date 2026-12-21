@@ -64,6 +64,8 @@ public sealed class ItemListDrawnTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
         var sort = shell.Named<Button>("SortMenu");
+        Assert.Equal(12.5, sort.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
+        Assert.Equal(new Thickness(8, 0), sort.Padding);
         var (menu, _) = Menus.Open(sort);
         var rows = Menus.Rows(menu).ToList();
         Assert.Equal(["Recent", "Descending", "None"], rows.Where(row => row.IsChecked).Select(row => row.Header));

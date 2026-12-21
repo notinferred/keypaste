@@ -210,6 +210,8 @@ public sealed class LogViewTests
         foreach (var button in new[] { who, item, events })
         {
             Assert.Contains("quiet", button.Classes);
+            Assert.Equal(12.5, button.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
+            Assert.Equal(12, button.Padding.Left);
             Assert.Equal(12, button.GetVisualDescendants().OfType<KpIcon>().Single().Size);
             Assert.Equal(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, AutomationProperties.GetName(button));
         }

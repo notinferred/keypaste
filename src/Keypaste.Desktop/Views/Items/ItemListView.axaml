@@ -29,7 +29,7 @@
                   <!-- Group by, then Sort by, the ones in force marked (Interaction 14). -->
                   <Button x:Name="SortMenu"
                           Grid.Column="3"
-                          Classes="quiet sm list-menu"
+                          Classes="ghost sm list-menu"
                           ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}">
                     <AutomationProperties.Name>
                       <MultiBinding StringFormat="{}{0}, {1}">
@@ -49,7 +49,7 @@
                 <!-- All kinds: narrows the list to one kind of item, inside whatever place it shows. -->
                 <!-- The design's kinds row: 36 high, its words in the body size. -->
                 <Button x:Name="KindMenu"
-                        Classes="quiet kinds-menu"
+                        Classes="ghost kinds-menu"
                         AutomationProperties.Name="{Binding KindTitle}">
                   <StackPanel>
                     <TextBlock Text="{Binding KindTitle}" />
