@@ -2693,6 +2693,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return result;
         }
 
+        CancelEditPastes();
+
         // Keep the draft still and the write queue occupied through the matching type confirmations.
         var write = await SavingAsync(_session.WritingAsync(() =>
         {

@@ -137,6 +137,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         // A new field's value moves with its type, into the drawn editor when the type masks and out to the text box when it does not.
         if (!_opening)
         {
+            Value.CancelPaste();
             Value.TakesLines = newValue == FieldType.Note;
         }
 

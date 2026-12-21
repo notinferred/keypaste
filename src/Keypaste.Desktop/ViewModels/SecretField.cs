@@ -42,6 +42,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     private readonly SecretBuffer _buffer = new();
 
     private bool _disposed;
+    private object? _pendingPaste;
 
     /// <summary>How many characters have been entered, which is all a screen may know.</summary>
     internal int MaskedLength => _disposed ? 0 : _buffer.Length;
@@ -207,6 +208,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
+    /// <summary>Any outstanding read belongs to the earlier edit or value.</summary>
+    internal void CancelPaste() => _pendingPaste = null;
+
     /// <inheritdoc/>
     public async Task<int> PasteAt(int at)
     {
@@ -215,17 +219,20 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return 0;
         }
 
-        // Read into a buffer of its own, so a refused paste changes nothing here, then moved in where the caret stands.
+        // A discarded reply must never land in the field, even briefly.
+        var request = new object();
+        _pendingPaste = request;
         using var pasted = new SecretBuffer();
         var outcome = TakesLines
             ? await clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true)
             : await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
 
-        if (_disposed)
+        if (_disposed || !ReferenceEquals(_pendingPaste, request))
         {
             return 0;
         }
 
+        CancelPaste();
         Note = NoteFor(outcome);
 
         if (outcome != PasteOutcome.Pasted)
@@ -365,32 +372,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     }
 
     /// <inheritdoc/>
-    public async Task Paste()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ReplaceGenerated();
-        var outcome = await clipboard.TryPasteIntoAsync(_buffer).ConfigureAwait(true);
-
-        if (_disposed)
-        {
-            // The vault locked while the windowing system was answering. Whatever landed in the
-            // buffer has already been zeroed by Dispose; saying anything about it now would put a
-            // message on a screen that no longer exists.
-            return;
-        }
-
-        Note = NoteFor(outcome);
-        Changed();
-
-        if (outcome == PasteOutcome.Pasted)
-        {
-            Pasted?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    public Task Paste() => PasteAt(Length);
 
     /// <summary>Replaces the value with part of another secret the person entered, such as a pasted connection string's password.</summary>
     internal void Replace(string value)
@@ -441,6 +423,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         }
 
         ForgetOpening();
+        CancelPaste();
         _buffer.Dispose();
         _disposed = true;
         Note = string.Empty;
@@ -466,6 +449,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     private void Changed(bool loaded = false)
     {
+        CancelPaste();
         _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));

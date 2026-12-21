@@ -301,7 +301,10 @@ internal sealed class SecretEditor : Control
     {
         var at = Caret;
         var added = await sink.PasteAt(at).ConfigureAwait(true);
-        MoveCaret(at + added);
+        if (added > 0 && ReferenceEquals(sink, Sink))
+        {
+            MoveCaret(at + added);
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

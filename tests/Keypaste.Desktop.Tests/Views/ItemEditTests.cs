@@ -8,10 +8,12 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
@@ -1016,6 +1018,88 @@ public sealed class ItemEditTests
         detail.Loosening.Cancel.Press();
         Assert.True(detail.IsEditing);
         Assert.Null(detail.Loosening);
+    });
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("save")]
+    [InlineData("idle")]
+    [InlineData("saving")]
+    public Task A_delayed_paste_cannot_outlive_the_open_edit_or_its_idle_limit(string action) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var clipboard = new HeldClipboard { HoldReads = true };
+        clipboard.ReplaceExternally("delayed");
+        using var countdown = new ClipboardCountdown(clipboard, shell.Clock);
+        using var entries = new EntriesViewModel(shell.Session, countdown) { Clock = shell.Clock };
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        var password = detail.NewPassword.PasteAt(0);
+        var notes = detail.NewNotes.PasteAt(0);
+        Assert.Equal(2, clipboard.ReadsInFlight);
+
+        if (action == "saving")
+        {
+            detail.DraftUsername = "changed";
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var timeout = TimeSpan.FromSeconds(5);
+            var holding = shell.Session.WritingAsync(() =>
+            {
+                held.Set();
+                release.Wait(timeout, TestContext.Current.CancellationToken);
+                return false;
+            });
+            Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
+            var saving = detail.SaveCommand.ExecuteAsync(null);
+            try
+            {
+                Assert.True(detail.IsSaving);
+                clipboard.ReleaseReads();
+                Assert.Equal(0, password.Finish());
+                Assert.Equal(0, notes.Finish());
+                Assert.False(holding.IsCompleted);
+            }
+            finally
+            {
+                release.Set();
+                holding.Finish();
+                saving.Finish();
+            }
+
+            Assert.False(detail.IsEditing);
+            return;
+        }
+
+        if (action == "idle")
+        {
+            shell.Clock.Advance(TimeSpan.FromMinutes(1));
+            shell.Settle();
+            Assert.True(detail.IsEditMasked);
+        }
+        else
+        {
+            if (action == "save")
+            {
+                detail.DraftUsername = "changed";
+                detail.SaveCommand.Press();
+            }
+            else
+            {
+                detail.CancelCommand.Press();
+            }
+
+            Assert.False(detail.IsEditing);
+            detail.EditCommand.Press();
+        }
+
+        clipboard.ReleaseReads();
+        Assert.Equal(0, password.Finish());
+        Assert.Equal(0, notes.Finish());
+        Assert.True(detail.NewPassword.Holds(RenderedShell.Current));
+        Assert.False(detail.NewNotes.HasValue);
+        Assert.Null(detail.UnsavedDraft);
     });
 
     private static void MakePlain(EditedFieldRow row)

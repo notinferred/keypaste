@@ -223,11 +223,27 @@ internal sealed partial class EntryDetailViewModel
 
     private ITimer? _editShows;
 
+    private void CancelEditPastes()
+    {
+        NewPassword.CancelPaste();
+        NewNotes.CancelPaste();
+
+        foreach (var row in AllEditedFields)
+        {
+            row.Value.CancelPaste();
+        }
+    }
+
     /// <summary>Masks every secret of the open edit for <paramref name="why"/>, leaving it open.</summary>
     internal void MaskEdit(EditMasks why)
     {
         if (IsEditing)
         {
+            if (why == EditMasks.Timer)
+            {
+                CancelEditPastes();
+            }
+
             SetMasks(_maskedBy | why);
         }
     }
