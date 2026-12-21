@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
 readonly SUBJECT="${KEYPASTE_COMPLETION:-$ROOT/scripts/release-completion.sh}"
 readonly DEFINITION="$ROOT/release-targets.json"
-readonly VERSION="0.2.0"
+readonly VERSION="9.9.9"
 readonly CR=$'\r'
 
 cases=0
@@ -183,6 +183,18 @@ serve_from_dist
 jq '.assets |= .[1:]' "$WORK/record.json" > "$WORK/short.json"
 expect_refusal "omitted-target-in-the-record" "a record of an incomplete release" \
   run_subject verify "$VERSION" "$WORK/short.json"
+
+jq '.assets[0] = .assets[1]' "$WORK/record.json" > "$WORK/duplicate.json"
+expect_refusal "same-count-duplicate-in-the-record" "does not name exactly" \
+  run_subject verify "$VERSION" "$WORK/duplicate.json"
+
+jq '.assets[0] |= (.sha256 = null)' "$WORK/record.json" > "$WORK/no-digest.json"
+expect_refusal "missing-digest-in-the-record" "invalid digest" \
+  run_subject verify "$VERSION" "$WORK/no-digest.json"
+
+jq '.assets[0].url |= sub("fixture.invalid"; "elsewhere.invalid")' "$WORK/record.json" > "$WORK/repointed.json"
+expect_refusal "asset-at-another-origin" "unexpected URL" \
+  run_subject verify "$VERSION" "$WORK/repointed.json"
 
 # ---------------------------------------------------------------------------
 echo "== fixtures: the desktop component's own record, in the same prefix"

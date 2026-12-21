@@ -8,10 +8,12 @@
 # before anything else. A page may claim only what a gate or a citation can hold.
 #
 # Usage:
-#   verify-install.sh <linux|macos|windows>
+#   verify-install.sh <linux|linux-arm64|macos|macos-intel|windows|windows-arm64>
+#   verify-install.sh --selftest          check the install page's CPU substitutions offline
 #   verify-install.sh <os> --negative     corrupt the download and require the block to reject it
 #
 # Environment:
+#   KEYPASTE_RID           expected package from the install matrix
 #   KEYPASTE_INSTALL_DOC   document to read the block out of  (default: docs/install.md)
 #   KEYPASTE_EXPECT_VERSION  version the installed binary must print (default: from the csproj)
 #
@@ -27,6 +29,70 @@ readonly DOC="${KEYPASTE_INSTALL_DOC:-docs/install.md}"
 
 die() { echo "::error::$*" >&2; exit 1; }
 
+# shellcheck source=scripts/lib/rid.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/rid.sh"
+# shellcheck source=scripts/lib/installed-cpu.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/installed-cpu.sh"
+
+# Each platform has one block. The other CPU uses the same commands with the filename substitution on the page.
+install_target() {
+  case "$1" in
+    linux|linux-arm64) BLOCK_OS=linux; BASE_RID=linux-x64 ;;
+    macos|macos-intel) BLOCK_OS=macos; BASE_RID=osx-arm64 ;;
+    windows|windows-arm64) BLOCK_OS=windows; BASE_RID=win-x64 ;;
+    *) die "unknown install target '$1'" ;;
+  esac
+  case "$1" in
+    linux-arm64) RID=linux-arm64 ;;
+    macos-intel) RID=osx-x64 ;;
+    windows-arm64) RID=win-arm64 ;;
+    *) RID="$BASE_RID" ;;
+  esac
+}
+
+# Substitution that works on both seds, because `sed -i` does not: GNU takes the backup suffix
+# attached to the flag, BSD requires it as a separate argument, so `sed -i "s/a/b/" file` on macOS
+# reads the script itself as the suffix and dies with "invalid command code". That failed the
+# macos-15 leg of install run 34544270892 before it reached the binary at all.
+subst_in_block() {
+  local expr="$1" tmp
+  tmp="$(mktemp)"
+  sed "$expr" "$BLOCK" > "$tmp" && mv "$tmp" "$BLOCK"
+}
+
+select_archive() {
+  grep -qF -- "-$BASE_RID." "$BLOCK" || die "the $BLOCK_OS block names no $BASE_RID archive"
+  if [ "$RID" != "$BASE_RID" ]; then
+    subst_in_block "s/$BASE_RID/$RID/g"
+    echo "Using $RID in place of $BASE_RID as the install page instructs."
+  fi
+}
+
+if [ "${1:-}" = --selftest ]; then
+  BLOCK="$(mktemp)"
+  trap 'rm -f "$BLOCK"' EXIT
+  while read -r target block base expected extension; do
+    install_target "$target"
+    [ "$BLOCK_OS" = "$block" ] && [ "$RID" = "$expected" ] || die "wrong install target for $target"
+    echo "keypaste-1.2.3-$base.$extension keypaste-1.2.3-$base.$extension.sha256" > "$BLOCK"
+    select_archive
+    file="keypaste-1.2.3-$expected.$extension"
+    [ "$(cat "$BLOCK")" = "$file $file.sha256" ] || die "wrong archive for $target"
+  done <<'CASES'
+linux linux linux-x64 linux-x64 tar.gz
+linux-arm64 linux linux-x64 linux-arm64 tar.gz
+macos macos osx-arm64 osx-arm64 tar.gz
+macos-intel macos osx-arm64 osx-x64 tar.gz
+windows windows win-x64 win-x64 zip
+windows-arm64 windows win-x64 win-arm64 zip
+CASES
+  install_target macos-intel
+  echo 'keypaste-1.2.3-osx-x64.tar.gz' > "$BLOCK"
+  if (select_archive) 2>/dev/null; then die "accepted a block without the base architecture"; fi
+  echo "Each install target uses its platform's block and its CPU's archive and checksum."
+  exit 0
+fi
+
 OS="${1:-}"
 shift || true
 NEGATIVE=""
@@ -39,17 +105,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# linux-arm64 is not a fourth block. The install page publishes ONE Linux block, naming linux-x64, and tells
-# an arm64 reader to substitute the filename - so the arm64 instruction IS that block plus that
-# substitution, and testing anything else would be testing a page nobody reads. BLOCK_OS is which
-# block to extract; OS stays what is being checked.
-BLOCK_OS="$OS"
-SUBSTITUTE_RID=""
-case "$OS" in
-  linux|macos|windows) ;;
-  linux-arm64) BLOCK_OS="linux"; SUBSTITUTE_RID="linux-arm64" ;;
-  *) die "usage: verify-install.sh <linux|linux-arm64|macos|windows> [--negative] [--version <v>]" ;;
-esac
+install_target "$OS"
+[ "${KEYPASTE_RID:-$RID}" = "$RID" ] || die "$OS installs $RID, but the job requires $KEYPASTE_RID"
+require_host_rid "$RID"
 [ -f "$DOC" ] || die "no such document: $DOC"
 
 # ---------------------------------------------------------------------------
@@ -76,16 +134,6 @@ awk -v o="$open" -v c="$close" '
 
 grep -q '[^[:space:]]' "$BLOCK" || die "the $BLOCK_OS install block in $DOC is empty"
 
-# Substitution that works on both seds, because `sed -i` does not: GNU takes the backup suffix
-# attached to the flag, BSD requires it as a separate argument, so `sed -i "s/a/b/" file` on macOS
-# reads the script itself as the suffix and dies with "invalid command code". That failed the
-# macos-15 leg of install run 34544270892 before it reached the binary at all.
-subst_in_block() {
-  local expr="$1" tmp
-  tmp="$(mktemp)"
-  sed "$expr" "$BLOCK" > "$tmp" && mv "$tmp" "$BLOCK"
-}
-
 EXPECT="${KEYPASTE_EXPECT_VERSION:-}"
 if [ -z "$EXPECT" ]; then
   EXPECT="$(dotnet msbuild src/Keypaste.Cli/Keypaste.Cli.csproj -getProperty:VersionPrefix -nologo 2>/dev/null | tr -d '[:space:]')"
@@ -99,7 +147,7 @@ fi
 #               a candidate has no page of its own by design, so the only way to exercise its assets
 #               through the documented shape is to rewrite the version in the block. That is a
 #               narrower claim than a verbatim run and the output says so.
-#   arm64       exactly the substitution the install page instructs, and nothing else.
+#   CPU         exactly the substitution the install page instructs, and nothing else.
 if [ -n "$RETARGET" ] && [ "$RETARGET" != "$EXPECT" ]; then
   die "--version $RETARGET disagrees with KEYPASTE_EXPECT_VERSION $EXPECT; the binary would be checked against the wrong number"
 fi
@@ -114,11 +162,7 @@ if [ -n "$RETARGET" ]; then
     echo "!!! It is not evidence that $DOC is correct - verify-release-matrix.sh owns that."
   fi
 fi
-if [ -n "$SUBSTITUTE_RID" ]; then
-  subst_in_block "s/linux-x64/$SUBSTITUTE_RID/g"
-  echo "!!! ARM64 RUN: linux-x64 rewritten to $SUBSTITUTE_RID, the substitution $DOC instructs an"
-  echo "!!! arm64 reader to make. The block is otherwise untouched."
-fi
+select_archive
 
 echo "--- the $BLOCK_OS block as it will be run ---"
 cat "$BLOCK"
@@ -149,7 +193,7 @@ run_block() {
     # shellcheck disable=SC2030 # the scratch machine's HOME ends with its subshell, by design
     export HOME="$SCRATCH/home"
     [ -n "$shim" ] && export PATH="$shim:$PATH"
-    if [ "$OS" = "windows" ]; then
+    if [ "$BLOCK_OS" = "windows" ]; then
       # As a person's paste runs: no stop-on-error preference, so the block must stop itself.
       pwsh -NoProfile -NonInteractive -Command "$(cat "$BLOCK"); if (-not \$?) { exit 1 }"
     else
@@ -181,14 +225,15 @@ WORK="$(cat "$SCRATCH/last-work")"
 # ---------------------------------------------------------------------------
 found=""
 # $SCRATCH/home, not $HOME: the block ran with HOME reassigned, so that is where ~ resolved to.
-for cand in "$WORK/keypaste" "$WORK/keypaste.exe" \
-            /usr/local/bin/keypaste "$SCRATCH/home/.local/bin/keypaste"; do
+for cand in "$WORK/keypaste.exe" "$WORK/keypaste" \
+            "$SCRATCH/home/.local/bin/keypaste" /usr/local/bin/keypaste; do
   [ -x "$cand" ] && { found="$cand"; break; }
 done
 [ -n "$found" ] || found="$(command -v keypaste 2>/dev/null || true)"
 [ -n "$found" ] || die "the $OS block ran cleanly but left no keypaste on PATH or in the working directory"
 
-printed="$("$found" --version)"
+require_installed_cpu "$RID" "$found"
+printed="$("$found" --version | tr -d '\r')"
 [ "$printed" = "$EXPECT" ] \
   || die "installed binary reports '$printed', the documentation installs '$EXPECT'"
 
@@ -234,7 +279,7 @@ exercise() {
 
   # pwsh rather than cmd: MSYS rewrites a leading /flag into a Windows path, so `cmd /c` arrives at
   # the child as `cmd C:/...`, which starts an interactive shell that prints a banner and no value.
-  if [ "$OS" = "windows" ]; then
+  if [ "$BLOCK_OS" = "windows" ]; then
     # shellcheck disable=SC2016 # the child shell expands its own variable
     out="$(printf '%s\n' "$pw" | "$bin" run proj -- pwsh -NoProfile -NonInteractive -Command '[Console]::Out.Write($env:TOKEN)' 2>/dev/null | tr -d '\r')"
   else
@@ -267,7 +312,7 @@ echo "and the installed binary creates a vault and injects into a child process.
 echo
 echo "NEGATIVE CONTROL: same block, the archive swapped for a different but VALID one."
 
-if [ "$OS" = "windows" ]; then
+if [ "$BLOCK_OS" = "windows" ]; then
   die "the windows negative control is not implemented; it needs an Invoke-WebRequest shim"
 fi
 
@@ -283,6 +328,8 @@ cat > "$DECOY/payload/keypaste" <<'DEC'
 echo "9.9.9-decoy"
 DEC
 cp "$DECOY/payload/keypaste" "$DECOY/payload/keypaste-mcp"
+# The macOS block moves both files together. A missing library would fail even without a checksum check.
+if [ "$BLOCK_OS" = macos ]; then : > "$DECOY/payload/libargon2.1.dylib"; fi
 chmod +x "$DECOY/payload/keypaste" "$DECOY/payload/keypaste-mcp"
 tar -czf "$DECOY/decoy.tar.gz" -C "$DECOY/payload" .
 
@@ -315,8 +362,10 @@ if [ "$NRC" -eq 0 ]; then
 fi
 
 NWORK="$(cat "$SCRATCH/last-work")"
-if [ -x "$NWORK/keypaste" ] && [ "$("$NWORK/keypaste" --version 2>/dev/null)" = "9.9.9-decoy" ]; then
-  die "the $OS block exited non-zero but still left the decoy binary in place"
-fi
+for destination in "$NWORK/keypaste" "$SCRATCH/home/.local/bin/keypaste"; do
+  if cmp -s "$DECOY/payload/keypaste" "$destination"; then
+    die "the $OS block exited non-zero but still left the decoy binary at $destination"
+  fi
+done
 
 echo "negative control passed: the checksum rejected a valid decoy and nothing was installed."

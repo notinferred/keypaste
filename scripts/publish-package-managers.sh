@@ -454,7 +454,6 @@ render_winget() {
   write_winget "$(jq --arg manifest "$WINGET_MANIFEST_VERSION" --arg origin "$ORIGIN" --arg hash "$msi" --arg arm "$msi_arm" \
     --arg name "$MSI_DISPLAY_NAME" --arg publisher "$MSI_PUBLISHER" --arg upgrade "$MSI_UPGRADE_CODE" '. + {
       Platform: ["Windows.Desktop"],
-      MinimumOSVersion: "10.0.17763.0",
       InstallerType: "wix",
       Scope: "user",
       UpgradeBehavior: "install",
@@ -464,10 +463,12 @@ render_winget() {
       AppsAndFeaturesEntries: [{DisplayName: $name, Publisher: $publisher, UpgradeCode: $upgrade}],
       Installers: ([{
         Architecture: "x64",
+        MinimumOSVersion: "10.0.17763.0",
         InstallerUrl: "\($origin)/v\(.PackageVersion)/keypaste-app-\(.PackageVersion)-win-x64.msi",
         InstallerSha256: $hash
       }] + if $arm == "" then [] else [{
         Architecture: "arm64",
+        MinimumOSVersion: "10.0.22000.0",
         InstallerUrl: "\($origin)/v\(.PackageVersion)/keypaste-app-\(.PackageVersion)-win-arm64.msi",
         InstallerSha256: $arm
       }] end),
@@ -663,6 +664,14 @@ CURL
   has "$winget/$WINGET_ID.installer.yaml" 'Architecture: "arm64"'
   has "$winget/$WINGET_ID.installer.yaml" 'InstallerUrl: "https://dl.example.test/v9.9.9/keypaste-app-9.9.9-win-arm64.msi"'
   has "$winget/$WINGET_ID.installer.yaml" "InstallerSha256: \"$(digest 9)\""
+  if ! awk -F'"' '
+      /^- Architecture:/ { cpu = $2 }
+      /^  MinimumOSVersion:/ { floor[cpu] = $2 }
+      END { exit !(floor["x64"] == "10.0.17763.0" && floor["arm64"] == "10.0.22000.0") }
+    ' "$winget/$WINGET_ID.installer.yaml"; then
+    echo "FAIL: winget must offer x64 from Windows 10 1809 and arm64 from Windows 11" >&2
+    failed=1
+  fi
   has "$winget/$WINGET_ID.installer.yaml" 'Scope: "user"'
   has "$winget/$WINGET_ID.installer.yaml" "UpgradeCode: \"$MSI_UPGRADE_CODE\""
   has "$winget/$WINGET_ID.locale.en-US.yaml" 'ReleaseNotesUrl: "https://github.com/notinferred/keypaste/blob/main/CHANGELOG.md#999"'
@@ -676,6 +685,10 @@ CURL
   else
     echo "winget's schemas: skipped, since pwsh or ruby is not installed"
   fi
+  expect accepted "winget before Windows on Arm" https://dl.example.test winget 9.9.6 "$WORK/older"
+  file="$WORK/older/winget-pkgs/manifests/k/keypaste/keypaste/9.9.6/$WINGET_ID.installer.yaml"
+  has "$file" 'MinimumOSVersion: "10.0.17763.0"'
+  if grep -qF 'arm64' "$file"; then echo "FAIL: winget offers arm64 for a release without it" >&2; failed=1; fi
   expect refused "winget's manifests from a file:/// folder" "file://$fixtures" winget 9.9.9 "$WORK/winget-folder"
   expect refused "winget's manifests of a prerelease" https://dl.example.test winget 9.9.9-rc.1 "$WORK/winget-prerelease"
   grep -q 'prerelease' "$WORK/out" || { echo "FAIL: a prerelease's winget manifests were refused for another reason" >&2; failed=1; }

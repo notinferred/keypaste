@@ -26,6 +26,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Import as variables:** An item whose notes or `.env` attachment hold a `.env` offers Import as variables in its menu, which reviews it in a project like a paste; `keypaste project import --from-item <item>` does the same from a terminal.
 - **Intel Macs:** The app and the `keypaste` command now come for Intel Macs too, as a DMG and an archive of their own, signed and notarized as Apple silicon's are, and Homebrew's cask and formula install them there. They need macOS 15 or later.
 - **Windows on Arm:** The app and the `keypaste` command now come for Windows on Arm, as an MSI and a ZIP of their own, signed as x64's are, and Scoop and winget install them there. They need Windows 11.
+- **Linux on Arm:** The app now comes for 64-bit Arm Linux too, as an AppImage, a `.deb` and an `.rpm` of their own; keypaste's apt and dnf repository serves the Arm packages beside x64's, and the AppImage updates itself to the Arm AppImage. The Arm AppImage is not signed, as x64's AppImage is not signed: check it with its published hash and build attestation. They need glibc 2.39, as on Ubuntu 24.04, Debian 13 and Fedora 43.
 
 ### Improved
 

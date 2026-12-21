@@ -587,7 +587,7 @@ field_hash() {
 listed() {
   local all
   all="$(printf '%s\n' "$PASSWORD" | "$KP" ls --flat --vault "${2:-$VAULT_NATIVE}" 2> /dev/null | tr -d "$CR")" || { echo unread; return; }
-  if printf '%s\n' "$all" | grep -vi 'recycle' | grep -qE "(^|/)$1\$"; then echo true; else echo false; fi
+  if printf '%s\n' "$all" | grep -vi 'recycle' | grep -E "(^|/)$1\$" > /dev/null; then echo true; else echo false; fi
 }
 
 opens_with() {
@@ -602,7 +602,7 @@ opens_with() {
 notes_hold_line() {
   local notes
   notes="$(kx show "$VAULT" "$ENTRY_NOTES" -a Notes 2>&1)" || { echo "unread: $notes"; return; }
-  if printf '%s' "$notes" | grep -qF "$NOTE_KEY="; then echo true; else echo false; fi
+  if printf '%s' "$notes" | grep -F "$NOTE_KEY=" > /dev/null; then echo true; else echo false; fi
 }
 
 # What the CLI reads in a vault file: the field, whether the scratch item is listed, and the moved note key.
@@ -660,7 +660,7 @@ keepassxc_create() {
   # Until Git Bash's fork has started KeePassXC, the process's Windows pid is the fork's.
   for _ in $(seq 1 120); do
     KPXC_PID="$(cat "/proc/$pid/winpid" 2> /dev/null || true)"
-    tasklist //FI "PID eq ${KPXC_PID:-0}" //FO CSV //NH 2> /dev/null | grep -qi '"KeePassXC.exe"' && break
+    tasklist //FI "PID eq ${KPXC_PID:-0}" //FO CSV //NH 2> /dev/null | grep -i '"KeePassXC.exe"' > /dev/null && break
     sleep 0.25
   done
   DRIVE_TREE_DIR="$(native "$OUT")"
@@ -900,7 +900,7 @@ mac_kpxc_choose() {
 mac_kpxc_listed() {
   local i
   for i in $(seq 1 10); do
-    if mac_kpxc "$1" windows 2> /dev/null | grep -q '^$'; then return 0; fi
+    if mac_kpxc "$1" windows 2> /dev/null | grep '^$' > /dev/null; then return 0; fi
     sleep 0.5
   done
   return 1
@@ -931,7 +931,7 @@ mac_keepassxc_kdf() {
   mac_kpxc "$pid" invoke OK || return 1
   # KeePassXC saves after every change unless told otherwise; Save Database is asked for once when it has not.
   for i in $(seq 1 60); do
-    if kx db-info "$VAULT" 2> /dev/null | grep -q 'KDF: Argon2d'; then
+    if kx db-info "$VAULT" 2> /dev/null | grep 'KDF: Argon2d' > /dev/null; then
       echo "KeePassXC's Database Security set $KPXC_ARGON2D and saved $VAULT_NAME: $(kx db-info "$VAULT" 2>&1 | grep 'KDF')"
       return 0
     fi
@@ -1159,11 +1159,13 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on the Tags row edits the tags in place. Clicking away keeps them: the first keep only says which project the tag
-  # puts the item in, and the second writes it. The edit hint above the rows is a click away that starts no other edit.
-  attempt edit drive click id:TagsRow || return 1
+  # On macOS the Add tag prompt is the click target because the row centre can miss it.
+  local tags_target=id:TagsRow
+  if [ "$PLATFORM" = macos ]; then tags_target=id:NoTags; fi
+  attempt edit drive click "$tags_target" || return 1
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
+  # The first click away names the project. The second saves without starting another edit.
   attempt save-asks drive click id:EditHint || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
   saved tagged_ms confirm-tag drive click id:EditHint || return 1
@@ -1186,9 +1188,10 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A click on the item's one custom field, by its name since its hidden value is drawn with no accessible element, edits it
-  # in place with the stored value loaded and the keyboard after it; the value is emptied, the new one typed, and Return keeps it.
-  attempt edit drive click "$FIELD" || return 1
+  # macOS checks the named row owns the click and its editor has focus before typing.
+  local edit_action=click
+  if [ "$PLATFORM" = macos ]; then edit_action=edit-field; fi
+  attempt edit drive "$edit_action" "$FIELD" || return 1
   attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1
@@ -1269,6 +1272,14 @@ act_approve_deny() {
   mcp_finish
 }
 
+# The Mac lists allow several selected rows. The detail pane decides which item the menu acts on.
+scratch_action() {
+  local list="$1" action="$2" target="${3:-$ENTRY_SCRATCH}"
+  if [ "$PLATFORM" = macos ]; then drive "$action-item" "$target" "$list" "$ENTRY_SCRATCH"
+  else drive "$action" "$target"
+  fi
+}
+
 act_restore() {
   local file
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
@@ -1283,13 +1294,13 @@ act_restore() {
   fact revision_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt hide-history drive invoke id:HistoryToggle || return 1
   # A deletion: the scratch item deleted, then restored from Trash.
-  attempt choose-scratch drive select "$ENTRY_SCRATCH" || return 1
-  attempt scratch-actions drive invoke id:EntryMenu || return 1
-  saved deleted_ms delete drive click id:DeleteEntry || return 1
+  attempt choose-scratch scratch_action Rows select || return 1
+  attempt scratch-actions scratch_action Rows invoke id:EntryMenu || return 1
+  saved deleted_ms delete scratch_action Rows click id:DeleteEntry || return 1
   fact deleted_listed "$(listed "$ENTRY_SCRATCH")"
   attempt trash go PlaceTrash || return 1
-  attempt choose-trashed drive select "$ENTRY_SCRATCH" || return 1
-  saved untrashed_ms restore-trashed drive invoke id:RestoreButton || return 1
+  attempt choose-trashed scratch_action TrashRows select || return 1
+  saved untrashed_ms restore-trashed scratch_action TrashRows invoke id:RestoreButton || return 1
   fact restored_listed "$(listed "$ENTRY_SCRATCH")"
   # A backup: what each backup and the vault hold, then the first the unlock screen lists restored.
   attempt backups backups || return 1

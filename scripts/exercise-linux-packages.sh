@@ -27,6 +27,10 @@ set -euo pipefail
 die() { echo "::error::$*" >&2; exit 1; }
 # shellcheck source=scripts/lib/registrations.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/registrations.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/rid.sh"
+# shellcheck source=scripts/lib/installed-cpu.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/installed-cpu.sh"
 usage() { die "usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version> | --public <deb|rpm> <version> <key-fingerprint>"; }
 
 [ "$(id -u)" = 0 ] || die "run as root inside a throwaway container"
@@ -156,7 +160,7 @@ SERVE
   case "$kind" in
     deb)
       add_source
-      tamper "$root/dists/stable/main/binary-amd64/Packages"
+      tamper "$root/dists/stable/main/binary-$(dpkg --print-architecture)/Packages"
       tamper "$root/dists/stable/InRelease"
       tamper "$root/dists/stable/Release"
       apt-get update -qq >/tmp/tampered.log 2>&1 || true
@@ -165,7 +169,7 @@ SERVE
       if grep -q 'Candidate: [0-9]' <<<"$(apt-cache policy keypaste 2>/dev/null)"; then
         cat /tmp/tampered.log >&2; die "apt accepted a repository whose signed files were changed"
       fi
-      untamper "$root/dists/stable/Release"; untamper "$root/dists/stable/InRelease"; untamper "$root/dists/stable/main/binary-amd64/Packages"
+      untamper "$root/dists/stable/Release"; untamper "$root/dists/stable/InRelease"; untamper "$root/dists/stable/main/binary-$(dpkg --print-architecture)/Packages"
       rm -rf /var/lib/apt/lists/dl.keypaste.com_*
       apt-get update -qq || { apt-get update || true; unreachable; }
       apt-get install -y -qq --no-install-recommends keypaste
@@ -189,6 +193,10 @@ SERVE
   grep -q "GET /v$version/$(basename "$package")" /tmp/origin.log || die "the package was not fetched from v$version/ at the origin"
 fi
 
+rid="${KEYPASTE_RID:-$(host_rid)}"
+require_host_rid "$rid"
+require_installed_cpu "$rid" /usr/bin/keypaste
+require_installed_cpu "$rid" /usr/bin/keypaste-app
 reported="$(keypaste --version | tr -d '[:space:]')"
 [ "$reported" = "$binary_version" ] || die "keypaste reports $reported, expected $binary_version"
 selftest="$(keypaste-app --selftest)" || die "keypaste-app --selftest failed"
