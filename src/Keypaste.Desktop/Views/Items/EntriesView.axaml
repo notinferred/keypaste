@@ -1510,6 +1510,7 @@
                     <ctl:SheetBox x:Name="OpenedNote" Classes="opened-note" Width="{DynamicResource KpSheetWidth}"
                             DataContext="{Binding OpenedNote}" x:DataType="itemsvm:OpenedNote"
                             AutomationProperties.Name="{Binding Name}"
+                            KeyboardNavigation.TabNavigation="Cycle"
                             ctl:FormKeys.Cancel="{Binding Close}">
                       <DockPanel>
                         <Grid DockPanel.Dock="Top" Classes="opened-note-head" ColumnDefinitions="*,Auto">

@@ -26,6 +26,7 @@ internal sealed partial class EntriesView : UserControl
     private EntriesViewModel? _entries;
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
+    private Button? _noteOpener;
 
     public EntriesView()
     {
@@ -500,13 +501,33 @@ internal sealed partial class EntriesView : UserControl
             },
             DispatcherPriority.Background);
 
-    /// <summary>A rebuilt row took the keyboard's place with it, so its new value takes it, keeping the Item menu's field commands on.</summary>
-    private void FocusField(string field) =>
+    /// <summary>Focus returns to Copy, the checkbox or the row itself so the Item menu still acts on the rebuilt field.</summary>
+    private void FocusField(string field)
+    {
+        // Another item can have the same field name by the time the new row is drawn.
+        if (_detail?.Fields.FirstOrDefault(row => row.Name == field) is not { } rebuilt)
+        {
+            return;
+        }
+
         Dispatcher.UIThread.Post(
-            () => this.GetVisualDescendants().OfType<CopyableValue>()
-                .FirstOrDefault(value => value.Name == "CopyFieldValue" && value.DataContext is EntryFieldRow row && row.Name == field)
-                ?.CopyButton.Focus(NavigationMethod.Tab),
+            () =>
+            {
+                var row = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, rebuilt));
+                if (row is null)
+                {
+                    return;
+                }
+
+                var action = row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
+                    ?? row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
+                if (action?.Focus(NavigationMethod.Tab) != true)
+                {
+                    row.Focus(NavigationMethod.Tab);
+                }
+            },
             DispatcherPriority.Loaded);
+    }
 
     private void OnEntriesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -586,7 +607,6 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
-    /// <summary>A Note opened to read shows its lines at once, as Open asked; every way a revealed value hides still hides them.</summary>
     // The Move popover opens with its query holding the keyboard, shown by its edit line; no Tab brought it there, so it takes no ring.
     private void OnMovePopoverOpened(object? sender, EventArgs e)
     {
@@ -596,20 +616,32 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
+    /// <summary>Open reveals only the dialog's lines and moves the keyboard inside so Escape reaches Close.</summary>
     private void OnOpenedNoteShown(object? sender, EventArgs e)
     {
         if (sender is Popup { Child: { } child })
         {
+            _noteOpener = _window?.FocusManager?.GetFocusedElement() as Button;
+            var byKeyboard = _noteOpener?.Classes.Contains(":focus-visible") == true;
             child.GetVisualDescendants().OfType<RevealedValue>().FirstOrDefault()?.BeginReveal();
+            child.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CloseOpenedNote")
+                ?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
         }
     }
 
     /// <summary>A Note closed by a click outside it drops its lines in the pane too.</summary>
     private void OnOpenedNoteClosed(object? sender, EventArgs e)
     {
+        var opener = _noteOpener;
+        _noteOpener = null;
         if (sender is Popup { DataContext: EntryDetailViewModel { OpenedNote: { } open } })
         {
             open.Close.Execute(null);
+        }
+
+        if (opener is { DataContext: EntryFieldRow row } && _detail?.Fields.Contains(row) == true && ReferenceEquals(opener.Command, row.OpenNoteCommand))
+        {
+            opener.Focus(NavigationMethod.Tab);
         }
     }
 }
