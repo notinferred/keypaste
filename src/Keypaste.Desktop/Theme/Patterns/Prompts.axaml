@@ -219,6 +219,10 @@
     <Setter Property="Margin" Value="{StaticResource KpCardHeadMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="Grid.claim-head-row > DockPanel > Panel > Border.agent-mark">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Grid.claim-head-row > DockPanel > Panel > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
   </Style>
@@ -259,15 +263,6 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Border.agent-mark">
-    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpAgentMarkSize}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusAgentMark}" />
-    <Setter Property="Background" Value="{DynamicResource KpAgent}" />
-    <Setter Property="RenderTransform" Value="rotate(45deg)" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- The headline: what the card is about, in the mono, one line; the meta line under it. -->

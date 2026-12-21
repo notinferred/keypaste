@@ -372,18 +372,20 @@
     <Setter Property="Spacing" Value="{StaticResource KpCellActionGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- A note under a table (DESIGN, Form field, switch, checkbox, radio, note): note-box.warn on the warning tint in its line, its icon 9 before the words. -->
-  <Style Selector="Border.note-box">
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  <Style Selector="ctl|Note > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
   </Style>
-  <Style Selector="Border.note-box.warn">
-    <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  <Style Selector="ctl|Note > TextBlock, ctl|Note > Grid > TextBlock, ctl|Note > Grid > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
   </Style>
-  <Style Selector="Border.note-box > DockPanel > ctl|KpIcon">
+  <Style Selector="ctl|Note.warn > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="ctl|Note > DockPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
     <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>

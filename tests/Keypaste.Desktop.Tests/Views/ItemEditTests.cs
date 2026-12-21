@@ -629,6 +629,13 @@ public sealed class ItemEditTests
 
         Assert.True(entries.Detail!.IsRemovingField, "Delete did not ask first");
         Assert.Equal("Delete Region?", entries.Detail.RemoveFieldPrompt);
+        shell.Settle();
+        var card = Assert.Single(shell.Window.GetVisualDescendants().OfType<Card>(), panel => panel.IsEffectivelyVisible);
+        Assert.Contains("danger", card.Classes);
+        Assert.Same(entries.Detail.CancelRemoveFieldCommand, FormKeys.GetCancel(card));
+        Assert.Null(FormKeys.GetConfirm(card));
+        var remove = Assert.Single(card.GetVisualDescendants().OfType<Button>(), button => button.Command == entries.Detail.ConfirmRemoveFieldCommand);
+        Assert.True(remove.IsEffectivelyVisible);
         entries.Detail.ConfirmRemoveFieldCommand.Press();
         shell.Settle();
 
@@ -833,7 +840,7 @@ public sealed class ItemEditTests
 
         Assert.True(entries.Detail.IsEditing, "a rename that breaks a reference was kept without saying so");
         Assert.Contains(entries.Detail.SaveLines, line => line.Contains("kp:///github#API_TOKEN", StringComparison.Ordinal));
-        Assert.True(shell.Named<Border>("SaveLines").IsEffectivelyVisible);
+        Assert.True(shell.Named<Note>("SaveLines").IsEffectivelyVisible);
 
         entries.Detail.SaveCommand.Press();
         shell.Settle();

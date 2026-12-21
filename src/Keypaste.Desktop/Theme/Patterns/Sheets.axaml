@@ -25,7 +25,7 @@
       TextBlock.sheets-line             a sentence of the sheet's own, meta size in the second ink, 16 under what precedes it
       StackPanel.sheets-done            what an import did: a mark and its words 8 apart, meta size, 14 under the card; sheets-left-out the
                                         line under it, 8 under it
-      Border.sheets-warning             a statement that must be read, 16 under what precedes it: .warn on the warning tint, .danger on the
+      ctl:Note.sheets-warning             a statement that must be read, 16 under what precedes it: .warn on the warning tint, .danger on the
                                         danger tint, its icon 14 in the tone and its words in the second ink
       StackPanel.sheets-waiting         a wait: the spinner and its words in muted, 16 under what precedes it
       Grid.sheets-code                  a code typed on the field's line, its Confirm at the end of the line
@@ -243,24 +243,24 @@
     <Setter Property="Margin" Value="{StaticResource KpSheetsLeftOutMargin}" />
   </Style>
 
-  <Style Selector="Border.statement.sheets-warning">
+  <Style Selector="ctl|Note.sheets-warning">
     <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
   </Style>
 
-  <Style Selector="Border.statement.sheets-warning > Grid > ctl|KpIcon">
+  <Style Selector="ctl|Note.sheets-warning > Grid > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
   </Style>
-  <Style Selector="Border.statement.sheets-warning > Grid > TextBlock">
+  <Style Selector="ctl|Note.sheets-warning > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Border.statement.sheets-warning > Grid > StackPanel > TextBlock">
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Border.statement.sheets-warning > Grid > StackPanel > TextBlock.muted">
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
@@ -400,7 +400,7 @@
   <Style Selector="TextBlock.sheets-warning-head">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
   </Style>
-  <Style Selector="Border.statement.sheets-warning > Grid > StackPanel > TextBlock.sheets-warning-head">
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock.sheets-warning-head">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out">

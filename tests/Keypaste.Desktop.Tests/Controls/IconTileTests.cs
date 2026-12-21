@@ -15,9 +15,9 @@ namespace Keypaste.Desktop.Tests.Controls;
 /// control fill and the kind's icon on the accent's tint.
 /// </summary>
 [Trait("Level", "UI")]
-public sealed class ItemIconTests
+public sealed class IconTileTests
 {
-    private static (bool Stored, bool KindShown, bool PictureShown, Size Picture, string? Tile) Shown(ItemIcon icon)
+    private static (bool Stored, bool KindShown, bool PictureShown, Size Picture, string? Tile) Shown(IconTile icon)
     {
         var window = new Window { Width = 200, Height = 200, Content = icon };
         window.Show();
@@ -40,7 +40,7 @@ public sealed class ItemIconTests
     [Fact]
     public Task A_stored_icon_shows_in_place_of_the_kinds_on_the_plain_fill() => HeadlessSession.On(() =>
     {
-        var (stored, kindShown, pictureShown, picture, tile) = Shown(new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = Icon(StoredIconPictureTests.Png(64, 64, SKColors.SeaGreen)) });
+        var (stored, kindShown, pictureShown, picture, tile) = Shown(new IconTile { Icon = "globe", Stored = Icon(StoredIconPictureTests.Png(64, 64, SKColors.SeaGreen)) });
 
         Assert.True(stored);
         Assert.False(kindShown);
@@ -52,7 +52,7 @@ public sealed class ItemIconTests
     [Fact]
     public Task A_refused_stored_icon_leaves_the_kinds_on_its_tint() => HeadlessSession.On(() =>
     {
-        var (stored, kindShown, pictureShown, _, tile) = Shown(new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = Icon(StoredIconPictureTests.Encoded(SKEncodedImageFormat.Jpeg)) });
+        var (stored, kindShown, pictureShown, _, tile) = Shown(new IconTile { Icon = "globe", Stored = Icon(StoredIconPictureTests.Encoded(SKEncodedImageFormat.Jpeg)) });
 
         Assert.False(stored);
         Assert.True(kindShown);
@@ -64,7 +64,7 @@ public sealed class ItemIconTests
     [Fact]
     public Task A_stored_icon_the_decoder_fails_on_leaves_the_kinds() => HeadlessSession.On(() =>
     {
-        var (stored, kindShown, pictureShown, _, tile) = Shown(new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = Icon(StoredIconPictureTests.CorruptImageData(StoredIconPictureTests.Png(32, 32, SKColors.SeaGreen))) });
+        var (stored, kindShown, pictureShown, _, tile) = Shown(new IconTile { Icon = "globe", Stored = Icon(StoredIconPictureTests.CorruptImageData(StoredIconPictureTests.Png(32, 32, SKColors.SeaGreen))) });
 
         Assert.False(stored);
         Assert.True(kindShown);
@@ -77,9 +77,9 @@ public sealed class ItemIconTests
     public Task An_icon_is_decoded_once_per_size_and_shared() => HeadlessSession.On(() =>
     {
         var icon = Icon(StoredIconPictureTests.Png(64, 64, SKColors.SeaGreen));
-        var one = new ItemIcon { Icon = "globe", Stored = icon };
-        var other = new ItemIcon { Icon = "globe", Stored = icon };
-        var tile = new ItemIcon { Classes = { "tile" }, Icon = "globe", Stored = icon };
+        var one = new IconTile { Classes = { "row-kind" }, Icon = "globe", Stored = icon };
+        var other = new IconTile { Classes = { "row-kind" }, Icon = "globe", Stored = icon };
+        var tile = new IconTile { Icon = "globe", Stored = icon };
         Shown(one);
         Shown(other);
         Shown(tile);
@@ -96,7 +96,7 @@ public sealed class ItemIconTests
     [Fact]
     public Task A_row_draws_a_stored_icon_at_the_row_icons_size() => HeadlessSession.On(() =>
     {
-        var (stored, kindShown, _, picture, _) = Shown(new ItemIcon { Icon = "globe", Stored = Icon(StoredIconPictureTests.Png(128, 128, SKColors.SeaGreen)) });
+        var (stored, kindShown, _, picture, _) = Shown(new IconTile { Classes = { "row-kind" }, Icon = "globe", Stored = Icon(StoredIconPictureTests.Png(128, 128, SKColors.SeaGreen)) });
 
         Assert.True(stored);
         Assert.False(kindShown);

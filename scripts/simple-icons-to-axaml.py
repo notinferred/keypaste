@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Vendors the Simple Icons keypaste draws and writes src/Keypaste.Desktop/Theme/Icons/ServiceIcons.axaml from them.
+"""Vendors the selected Simple Icons and writes src/Keypaste.Desktop/Theme/Icons/ServiceIcons.axaml from them.
 
 Each icon becomes a StreamGeometry keyed Service.<slug> on Simple Icons' 24-unit grid, filled with the
-non-zero rule its SVG uses, and its brand colour a Color keyed ServiceColor.<slug>. Draw them with
-Controls/Monogram, which ItemMarks tells which service an item's website belongs to.
+non-zero rule its SVG uses, and its brand colour a Color keyed ServiceColor.<slug>. The desktop build
+excludes this catalog. Item icons come from the vault or the item kind.
 
     python scripts/simple-icons-to-axaml.py                    # regenerate from third_party/simple-icons
     python scripts/simple-icons-to-axaml.py --from <package>   # first vendor ICONS from an unpacked simple-icons npm package
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VENDORED = ROOT / "third_party" / "simple-icons"
 TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "ServiceIcons.axaml"
 
-# The services ItemMarks matches; no other password manager's mark is drawn.
+# Services in the vendored catalog.
 ICONS = """
 airbnb anthropic apple asana atlassian auth0 backblaze bitbucket bluesky cashapp circleci claude cloudflare coinbase datadog
 digitalocean discord docker dropbox duckduckgo ebay epicgames etsy facebook figma firebase flydotio github gitlab gmail

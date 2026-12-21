@@ -5,10 +5,6 @@ Cards/ApprovalWindow.axaml Width 1
 Cards/ClashPickerWindow.axaml Width 1
 ComputerRemovalDialog.axaml Padding 1
 ComputerRemovalDialog.axaml Spacing 3
-ComputerRemovalForms.axaml ColumnSpacing 1
-ComputerRemovalForms.axaml Margin 2
-ComputerRemovalForms.axaml Size 1
-ComputerRemovalForms.axaml Spacing 7
 Cards/EnvApprovalWindow.axaml ColumnSpacing 3
 Cards/EnvApprovalWindow.axaml Height 3
 Cards/EnvApprovalWindow.axaml ItemSpacing 1

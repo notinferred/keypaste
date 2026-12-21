@@ -67,11 +67,9 @@
       <!-- The open section's header: its tile, its name and one muted line, its buttons at the right, all centred on one line as the design draws them; then its tables. -->
       <Border x:Name="PlaceHeader" DockPanel.Dock="Top" Classes="place-header">
         <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
-          <Border x:Name="PlaceTile" Classes="place-tile" VerticalAlignment="Center"
-                  Classes.plain="{Binding $parent[views:PlaceFrame].PlainTile}"
-                  Classes.warn="{Binding $parent[views:PlaceFrame].WarnTile}">
-            <ctl:KpIcon Icon="{Binding $parent[views:PlaceFrame].SectionIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
+          <ctl:IconTile x:Name="PlaceTile" Icon="{Binding $parent[views:PlaceFrame].SectionIcon}"
+                        Classes.plain="{Binding $parent[views:PlaceFrame].PlainTile}"
+                        Classes.warn="{Binding $parent[views:PlaceFrame].WarnTile}" />
           <StackPanel Grid.Column="1" Classes="place-heading">
             <TextBlock x:Name="PlaceHeading"
                        Classes="place-title"

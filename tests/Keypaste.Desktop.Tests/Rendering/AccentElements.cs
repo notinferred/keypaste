@@ -204,7 +204,7 @@ internal static class AccentElements
         var centre = new Point((box.X + (box.Width / 2d)) / scaling, (box.Y + (box.Height / 2d)) / scaling);
 
         return window.GetVisualAt(centre)?.GetSelfAndVisualAncestors().FirstOrDefault(ancestor =>
-                ancestor is SheetBox || ancestor is Border border && border.Classes.Contains("form")
+                ancestor is SheetBox or Card
                 || ancestor is Control control && (FormKeys.GetConfirm(control) is not null || FormKeys.GetCancel(control) is not null)
                 || ancestor is TopLevel)
             ?? window;

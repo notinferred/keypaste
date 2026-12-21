@@ -202,7 +202,7 @@
       <Border x:Name="NewProjectHeader" DockPanel.Dock="Top" Classes="item-header" IsVisible="{Binding IsAdding}"
               ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewProjectDraft}">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <ctl:ItemIcon Classes="tile" Icon="box" />
+          <ctl:IconTile Icon="box" />
           <StackPanel Grid.Column="1" Classes="item-heading">
             <Grid Classes="new-title">
               <Grid.ColumnDefinitions>
@@ -243,7 +243,7 @@
           <DataTemplate DataType="vm:EnvProjectViewModel">
             <Border x:Name="StageHeader" Classes="item-header">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <ctl:ItemIcon x:Name="StageTile" Classes="tile" Icon="{Binding StageIcon}" />
+                <ctl:IconTile x:Name="StageTile" Icon="{Binding StageIcon}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
                   <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" />
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />
@@ -362,7 +362,7 @@
               <Button x:Name="StartBlank" Classes="projects-start" Command="{Binding StartBlankCommand}"
                       AutomationProperties.Name="{x:Static res:Strings.StartBlank}" AutomationProperties.HelpText="{x:Static res:Strings.StartBlankLine}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:ItemIcon Classes="start-tile" Icon="plus" />
+                  <ctl:IconTile Classes="start" Icon="plus" />
                   <StackPanel Grid.Column="1" Classes="start-lines">
                     <TextBlock Text="{x:Static res:Strings.StartBlank}" />
                     <TextBlock Classes="start-line" Text="{x:Static res:Strings.StartBlankLine}" />
@@ -373,7 +373,7 @@
               <Button x:Name="StartDotEnv" Classes="projects-start next" Command="{Binding StartDotEnvCommand}"
                       AutomationProperties.Name="{x:Static res:Strings.StartDotEnv}" AutomationProperties.HelpText="{x:Static res:Strings.StartDotEnvLine}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:ItemIcon Classes="start-tile" Icon="braces" />
+                  <ctl:IconTile Classes="start" Icon="braces" />
                   <StackPanel Grid.Column="1" Classes="start-lines">
                     <TextBlock ctl:MachineRuns.InText="True" Text="{x:Static res:Strings.StartDotEnv}" />
                     <TextBlock Classes="start-line" Text="{x:Static res:Strings.StartDotEnvLine}" />
@@ -384,7 +384,7 @@
               <Button x:Name="StartFolder" Classes="projects-start next" Classes.busy="{Binding IsReadingFolder}" Command="{Binding StartFolderCommand}"
                       AutomationProperties.Name="{x:Static res:Strings.StartFolder}" AutomationProperties.HelpText="{Binding FolderLine}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:ItemIcon Classes="start-tile" Icon="folder" />
+                  <ctl:IconTile Classes="start" Icon="folder" />
                   <StackPanel Grid.Column="1" Classes="start-lines">
                     <TextBlock Text="{x:Static res:Strings.StartFolder}" />
                     <TextBlock Classes="start-line" ctl:MachineRuns.InText="True" Text="{Binding FolderLine}" TextTrimming="CharacterEllipsis" />
@@ -500,13 +500,13 @@
                 </StackPanel>
 
                 <!-- The folder's sealed file on this computer, and Seal or Seal again at the person's click. -->
-                <Border x:Name="SealLine" Classes="note" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <ctl:Note x:Name="SealLine" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Classes="muted small" Icon="folder" />
                     <TextBlock Grid.Column="1" Name="SealState" Text="{Binding Seal.FileState}" TextWrapping="Wrap" />
                     <Button Grid.Column="2" Name="SealFile" Classes="link" Content="{Binding Seal.SealLabel}" Command="{Binding Seal.SealCommand}" IsVisible="{Binding Seal.OffersSeal}" />
                   </Grid>
-                </Border>
+                </ctl:Note>
 
                 <!-- The folders this computer allowed to use the project, each with Remove, and Rotate seal key's confirmation. -->
                 <StackPanel Name="AllowedFolders" Classes="folder-list" IsVisible="{Binding Seal.HasAllowedFolders}">
@@ -529,7 +529,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
-                <Border Name="RotateConfirm" Classes="card filled" IsVisible="{Binding Seal.IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Seal.RotateCommand}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand}">
+                <ctl:Card Name="RotateConfirm" IsVisible="{Binding Seal.IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Seal.RotateCommand}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="size-13 primary" Text="{x:Static res:Strings.RotateSealKeyQuestion}" TextWrapping="Wrap" />
                     <StackPanel Classes="form-buttons" HorizontalAlignment="Right">
@@ -537,12 +537,12 @@
                       <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
 
 
                 <!-- A .env, the folder's or one chosen from anywhere: what bringing it in does, by name, and what git says first; then its two choices,
                      Import and keep the file, which leaves it exactly as it is, or Import and convert to references, which replaces it with .env.keypaste. -->
-                <Border Name="MoveReview" Classes="card filled" IsVisible="{Binding Folder.IsReviewingMove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand}">
+                <ctl:Card Name="MoveReview" IsVisible="{Binding Folder.IsReviewingMove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="dialog-title" Text="{Binding Folder.ReviewTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
                     <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the rows below follow. -->
@@ -589,11 +589,11 @@
                     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.InText="True"
                                ctl:MachineRuns.Words=".env|.env.keypaste" IsVisible="{Binding Folder.CanConvert}" />
                   </StackPanel>
-                </Border>
+                </ctl:Card>
 
                 <!-- Undo import: what undoing the latest conversion does to each file, what changed since and stays, and the variables
                      still as it wrote them, removed only when chosen; nothing is written until Undo import. -->
-                <Border Name="UndoReview" Classes="card filled" IsVisible="{Binding Folder.IsReviewingUndo}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmUndoCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelUndoCommand}">
+                <ctl:Card Name="UndoReview" IsVisible="{Binding Folder.IsReviewingUndo}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmUndoCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelUndoCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="dialog-title" Text="{Binding Folder.UndoTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
                     <TextBlock Classes="caption danger" Text="{Binding Folder.UndoRefusal}" IsVisible="{Binding Folder.HasUndoRefusal}" TextWrapping="Wrap"
@@ -613,11 +613,11 @@
                       <Button Name="ConfirmUndo" Classes="primary" Content="{x:Static res:Strings.UndoImport}" Command="{Binding Folder.ConfirmUndoCommand}" />
                     </WrapPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
 
 
                 <!-- A stage renamed in place: what it changes, protection included, and the folder's references, written only on Rename. -->
-                <Border Name="StageRenameForm" Classes="card filled" IsVisible="{Binding IsRenamingStage}" ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameStageCommand}">
+                <ctl:Card Name="StageRenameForm" IsVisible="{Binding IsRenamingStage}" ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameStageCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasStageRenameProblem}" Text="{Binding StageRenameProblem}" ctl:Announcer.Says="{Binding StageRenameProblem}" />
                     <ItemsControl ItemsSource="{Binding StageRenameLines}">
@@ -633,10 +633,10 @@
                       <Button Name="ConfirmStageRename" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding ConfirmRenameStageCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
 
                 <!-- Rename…: the new name, what it changes, and the folder's references, written only on Rename. -->
-                <Border Name="RenameForm" Classes="card filled" IsVisible="{Binding IsRenaming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand}">
+                <ctl:Card Name="RenameForm" IsVisible="{Binding IsRenaming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.RenameProject}" />
                     <TextBlock Classes="label" Text="{x:Static res:Strings.NewName}" />
@@ -656,7 +656,7 @@
                       <Button Name="ConfirmRename" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding ConfirmRenameCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
 
 
 
@@ -860,7 +860,7 @@
                   </StackPanel>
 
                   <!-- What saving a paste does, a line for each name and never a value; written only on its button. -->
-                  <Border Name="PastePreview" Classes="card filled" IsVisible="{Binding Paste.IsPreviewing}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Paste.ConfirmCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelCommand}">
+                  <ctl:Card Name="PastePreview" IsVisible="{Binding Paste.IsPreviewing}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Paste.ConfirmCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelCommand}">
                     <StackPanel Classes="form-body">
                       <TextBlock Classes="dialog-title" Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.PasteIntoValue}}" TextWrapping="Wrap" />
                       <ItemsControl ItemsSource="{Binding Paste.Rows}" ItemTemplate="{StaticResource PasteRow}" />
@@ -870,10 +870,10 @@
                         <Button Name="SavePaste" Classes="primary" Content="{Binding Paste.SaveLabel}" Command="{Binding Paste.ConfirmCommand}" />
                       </StackPanel>
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
 
                   <!-- A form opens under the table, beside the rows that open it. -->
-                  <Border Classes="card filled" IsVisible="{Binding IsAddingProfile}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddProfileCommand}" ctl:FormKeys.Cancel="{Binding CancelAddProfileCommand}" ctl:FormKeys.Draft="{Binding ProfileDraft}">
+                  <ctl:Card IsVisible="{Binding IsAddingProfile}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddProfileCommand}" ctl:FormKeys.Cancel="{Binding CancelAddProfileCommand}" ctl:FormKeys.Draft="{Binding ProfileDraft}">
                     <StackPanel Classes="form-body">
                       <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.NewStage}" />
                       <TextBlock Classes="caption"
@@ -890,7 +890,7 @@
                                  IsVisible="{Binding HasNewProfileProblem}"
                                  ctl:Announcer.Says="{Binding NewProfileProblem}" Text="{Binding NewProfileProblem}" />
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
 
 
                 </StackPanel>
@@ -967,7 +967,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Border Classes="card filled" IsVisible="{Binding IsAddingEntry}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelAddEntryCommand}">
+                  <ctl:Card IsVisible="{Binding IsAddingEntry}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelAddEntryCommand}">
                     <StackPanel Classes="form-body">
                       <TextBlock Classes="dialog-title" Text="{Binding AddEntryTitle}" />
                       <StackPanel Classes="field-stack">
@@ -988,9 +988,9 @@
                       <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddEntryCommand}"
                               IsVisible="{Binding !IsConfirmingTagChange}" HorizontalAlignment="Left" />
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
                   <!-- What a tag change reaches, asked before it is written, as the item pane asks it. -->
-                  <Border Classes="card" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding TagChangeReturnCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
+                  <ctl:Card Classes="outline" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding TagChangeReturnCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
                     <StackPanel Classes="form-body">
                       <ItemsControl ItemsSource="{Binding TagChangeLines}">
                         <ItemsControl.ItemTemplate>
@@ -1006,7 +1006,7 @@
                                 Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
                       </StackPanel>
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
                 </StackPanel>
 
               </StackPanel>
@@ -1026,12 +1026,12 @@
       <StackPanel Name="DeleteQuestion" Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
                   ctl:FormKeys.Cancel="{Binding CancelDeleteCommand, FallbackValue={x:Null}}">
         <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DeleteQuestion, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding DeleteQuestion, FallbackValue={x:Null}}" />
-        <Border Classes="statement">
+        <ctl:Note>
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
             <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
           </Grid>
-        </Border>
+        </ctl:Note>
         <ctl:BoxedTable>
           <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
             <ItemsControl.ItemTemplate>
@@ -1064,12 +1064,12 @@
       <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
                   ctl:FormKeys.Confirm="{Binding Copy.ConfirmCopyCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Copy.CancelCopyCommand, FallbackValue={x:Null}}">
         <TextBlock Name="CopyQuestion" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Copy.CopyQuestion, FallbackValue={x:Null}}" />
-        <Border Classes="statement">
+        <ctl:Note>
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="muted" Icon="info" />
             <TextBlock Grid.Column="1" Classes="form-text" Text="{Binding Copy.CopyNote, FallbackValue={x:Null}}" />
           </Grid>
-        </Border>
+        </ctl:Note>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelCopy" Content="{x:Static res:Strings.Cancel}" Command="{Binding Copy.CancelCopyCommand, FallbackValue={x:Null}}" />

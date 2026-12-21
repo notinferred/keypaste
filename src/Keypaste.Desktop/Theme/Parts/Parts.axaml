@@ -195,18 +195,67 @@
     </Setter>
   </ControlTheme>
 
-  <ControlTheme x:Key="KpCard" TargetType="Border">
+  <!-- Inline forms keep their frame inside the pane. Approval windows and sheets have their own surfaces. -->
+  <ControlTheme x:Key="{x:Type ctl:Card}" TargetType="ctl:Card">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{StaticResource KpFormPad}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                          Padding="{TemplateBinding Padding}" />
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.outline">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+    </Style>
   </ControlTheme>
 
-  <!-- An item's icon (DESIGN, List row and Item header): the vault's stored icon in its own colours, else its kind's icon in the inherited
-       foreground. As the header's tile, 36 on the selection fill with the kind's icon in the accent, or the stored icon at 20 on the
-       plain control fill, no accent behind it. -->
-  <ControlTheme x:Key="{x:Type ctl:ItemIcon}" TargetType="ctl:ItemIcon">
+  <!-- An inset ring leaves room for the same words when the tone changes. -->
+  <ControlTheme x:Key="{x:Type ctl:Note}" TargetType="ctl:Note">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" />
+          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource KpHairline}"
+                  CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
+    </Style>
+    <Style Selector="^.agent.access">
+      <Setter Property="Padding" Value="{StaticResource KpAccessNowPad}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Stored site icons keep their own colours. List rows show the same icon without a tile. -->
+  <ControlTheme x:Key="{x:Type ctl:IconTile}" TargetType="ctl:IconTile">
     <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
     <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
     <Setter Property="PictureSize" Value="{DynamicResource KpIconSize}" />
     <Setter Property="Template">
@@ -225,7 +274,7 @@
     <Style Selector="^:stored /template/ Image#PART_Picture">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <Style Selector="^.tile">
+    <Style Selector="^:not(.row-kind):not(.start)">
       <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
       <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
@@ -234,7 +283,29 @@
       <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
       <Setter Property="PictureSize" Value="{DynamicResource KpTileStoredIconSize}" />
     </Style>
-    <Style Selector="^.tile:stored">
+    <Style Selector="^.start">
+      <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />
+      <Setter Property="Height" Value="{DynamicResource KpStartTileSize}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusStartTile}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    </Style>
+    <Style Selector="^.finding">
+      <Setter Property="Width" Value="{StaticResource KpFindingTileSize}" />
+      <Setter Property="Height" Value="{StaticResource KpFindingTileSize}" />
+    </Style>
+    <Style Selector="^.plain">
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+    </Style>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="^:stored:not(.row-kind)">
       <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     </Style>
   </ControlTheme>

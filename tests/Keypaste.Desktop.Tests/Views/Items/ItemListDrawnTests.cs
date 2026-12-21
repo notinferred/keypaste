@@ -148,7 +148,7 @@ public sealed class ItemListDrawnTests
         var list = shell.Named<ListBox>("Rows");
         Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
         var selected = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected));
-        var kind = selected.GetVisualDescendants().OfType<ItemIcon>().Single();
+        var kind = selected.GetVisualDescendants().OfType<IconTile>().Single();
         Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)kind.Foreground!).Color);
         var names = list.GetVisualDescendants().OfType<MatchText>()
             .Where(text => text.IsEffectivelyVisible && text.Classes.Contains("row-title")).ToDictionary(text => text.Whole!, StringComparer.Ordinal);

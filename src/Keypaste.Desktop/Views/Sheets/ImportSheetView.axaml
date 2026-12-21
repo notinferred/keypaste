@@ -36,12 +36,12 @@
         <Button Grid.Column="1" Name="ChooseImportFile" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseCommand}" />
       </Grid>
 
-      <Border Name="ImportPlaintextWarning" Classes="statement warn sheets-warning" IsVisible="{Binding WarnsPlaintext}">
+      <ctl:Note Name="ImportPlaintextWarning" Classes="warn sheets-warning" IsVisible="{Binding WarnsPlaintext}">
         <Grid ColumnDefinitions="Auto,*">
           <ctl:KpIcon Icon="alert-triangle" />
           <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
         </Grid>
-      </Border>
+      </ctl:Note>
 
       <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="1">

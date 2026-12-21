@@ -64,7 +64,6 @@ public sealed class TokenContrastTests
         "KpDangerTintPressed", "KpWarnTint", "KpSuccessTint", "KpScrim", "KpTimerAgent", "KpTimerPlain", "KpProgressTrack", "KpSpinnerRing",
         "KpSkeleton", "KpCommandChip", "KpDropDim", "KpDropTarget", "KpDropTargetLine", "KpSettingWordLine", "KpShareOptionRing",
         "KpShareOptionFill", "KpBgActiveHover", "KpBgRaised", "KpBgSearch", "KpBgSearchHover", "KpBgSearchFocused", "KpMatch",
-        "KpMonogram1", "KpMonogram2", "KpMonogram3", "KpMonogram4", "KpMonogram5", "KpMonogram6", "KpMonogram7", "KpOnMonogram",
     ];
 
     public static TheoryData<string, string> TextPairs()

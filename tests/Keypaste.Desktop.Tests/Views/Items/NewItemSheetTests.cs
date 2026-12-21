@@ -64,6 +64,10 @@ public sealed class NewItemSheetTests
         Assert.Contains("in-place", title.FindAncestorOfType<FieldCell>()!.Classes);
         var tile = shell.Named<Button>("NewItemTile");
         Assert.Equal(36, tile.Bounds.Width);
+        var icon = Assert.Single(tile.GetVisualDescendants().OfType<IconTile>());
+        Assert.Equal(tile.Bounds.Size, icon.Bounds.Size);
+        Assert.False(icon.Focusable);
+        Assert.True(tile.Focusable);
         Assert.True(Left(tile, shell) + tile.Bounds.Width <= Left(title, shell), "the tile is not before the title");
 
         var rows = shell.Named<ScrollViewer>("NewItemRows").GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible).ToList();

@@ -17,15 +17,13 @@
       StackPanel.place-actions    the header's buttons, 8 apart
       Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
       Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
-      Border.note-box.agent       a note about an agent, on the agent's tint in its line
-      Border.note-box.danger      a note about a refusal, on the danger tint
       Grid.note-row               a note's mark or icon, words and actions, 9 apart
       StackPanel.status-line      a status's dot 7 before its words
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
       Grid.section-head           a table's label with a link at its end
       TextBlock.label-words       a boxed row's label set in runs, a project's name in mono, as the row's label reads
-      Border.access-now           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
+      ctl:Note.agent.access           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
                                   name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
       ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
       TextBlock.terminal-text     an entry to paste, in a Border.terminal, 16 in and 12 down
@@ -51,7 +49,6 @@
       StackPanel.finding-groups   a kind of finding's groups, 20 apart
       StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
       Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
-      ctl:Monogram.finding-mono   its item's monogram, 30 square
       ItemsControl.finding-keys   the keys a finding names, under it, 32 in
       ComboBox.finding-stage, finding-vault   the stage a key moves to, at least 200 wide; the vault the page shows, at least 140
       ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
@@ -62,12 +59,10 @@
       StackPanel.share-lines      what was shared, to whom and its receipt, 2 apart
       TextBlock.status            a link's state, muted, in the success or info tone
       TextBlock.table-inset       a line beside or under a table, 14 in as its rows' words
-      Border.place-tile.plain     a place's tile in the control fill, its icon muted, as Every agent's and Settings' (the kit's .ico.n)
-      Border.place-tile.warn      a place's tile on the warning tint, its icon in the warning tone, as a finding's (.ico.warn)
     The activity log:
       Grid.log-page               the log's page, 36 from the pane's end
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
-      Border.log-verdict          Check history's verdict, a boxed note over the menus
+      ctl:Note.verdict            Check history's verdict over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
       ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider, more when its sentence wraps; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
@@ -167,14 +162,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpPlaceNoticesGap}" />
   </Style>
 
-  <Style Selector="Border.note-box.agent">
-    <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-  </Style>
-  <Style Selector="Border.note-box.danger">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-  </Style>
   <Style Selector="Grid.note-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
   </Style>
@@ -202,13 +189,6 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.access-now">
-    <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{StaticResource KpAccessNowPad}" />
   </Style>
   <Style Selector="Grid.access-who">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
@@ -399,10 +379,6 @@
   <Style Selector="Grid.finding-row.tight">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <Style Selector="ctl|Monogram.finding-mono">
-    <Setter Property="Size" Value="{StaticResource KpFindingMonogramSize}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <Style Selector="ItemsControl.finding-keys">
     <Setter Property="Margin" Value="{StaticResource KpFindingKeysIndent}" />
   </Style>
@@ -456,18 +432,6 @@
   <Style Selector=":is(TextBlock).table-inset">
     <Setter Property="Margin" Value="{StaticResource KpTableInset}" />
   </Style>
-  <Style Selector="Border.place-tile.plain">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-  </Style>
-  <Style Selector="Border.place-tile.plain > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Border.place-tile.warn">
-    <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
-  </Style>
-  <Style Selector="Border.place-tile.warn > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-  </Style>
   <Style Selector=":is(TextBlock).note-text.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -486,12 +450,7 @@
   <Style Selector="SelectableTextBlock.terminal-text">
     <Setter Property="IsTabStop" Value="False" />
   </Style>
-  <Style Selector="Border.log-verdict">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
+  <Style Selector="ctl|Note.verdict">
     <Setter Property="Margin" Value="{StaticResource KpLogVerdictMargin}" />
   </Style>
   <Style Selector="WrapPanel.log-filters">

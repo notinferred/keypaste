@@ -16,7 +16,7 @@ internal sealed class ReminderRow : IRecommendationRow
         Finding = finding;
         IsDismissed = isDismissed;
         Entry = owner.Named(finding.Entry);
-        Mark = owner.MarkOf(finding.EntryUuid);
+        Icon = owner.IconOf(finding.EntryUuid);
 
         OpenCommand = new RelayCommand(() => owner.Open(this));
         OpenPageCommand = new AsyncRelayCommand(() => owner.OpenPageAsync(this), () => HasPage);
@@ -30,10 +30,7 @@ internal sealed class ReminderRow : IRecommendationRow
     internal string Entry { get; }
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal Controls.ItemMark Mark { get; }
-
-    /// <summary>What picks the tile's hue, as Items picks it: the item's UUID.</summary>
-    internal Guid Hue => Guid.TryParseExact(Finding.EntryUuid, "N", out var id) ? id : Guid.Empty;
+    internal FindingIcon Icon { get; }
 
     /// <summary>The row's muted second line: when it expires or was marked, or empty.</summary>
     internal string Detail => Finding.When is { } when

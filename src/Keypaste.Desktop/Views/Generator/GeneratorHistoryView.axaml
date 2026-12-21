@@ -50,12 +50,12 @@
         </ItemsControl>
       </ctl:BoxedTable>
 
-      <Border Classes="note-box warn generator-history-note" IsVisible="{Binding IsConfirmingClear}">
+      <ctl:Note Classes="warn generator-history-note" IsVisible="{Binding IsConfirmingClear}">
         <DockPanel>
           <ctl:KpIcon DockPanel.Dock="Left" Classes="warn" Icon="alert-triangle" />
           <TextBlock Classes="note-text" Text="{Binding ClearQuestion}" />
         </DockPanel>
-      </Border>
+      </ctl:Note>
       <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
 
       <Grid Classes="generator-history-foot" ColumnDefinitions="Auto,*,Auto">

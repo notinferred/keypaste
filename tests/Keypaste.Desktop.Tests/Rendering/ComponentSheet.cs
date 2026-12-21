@@ -80,14 +80,14 @@ internal static class ComponentSheet
         ("tag-danger", 120, 36, () => Chip("Leaked", "danger")),
         ("tag-agent", 120, 36, () => Chip("Agent", "agent")),
         ("keycap", 80, 34, () => new KeyHint { Content = new TextBlock { Text = "⌘K" } }),
-        ("agent-mark", 40, 32, () => Surface("agent-mark", null, new Thickness(4))),
-        ("icon-tile", 60, 52, () => Surface("item-tile", null)),
-        ("icon-tile-agent", 60, 52, () => Surface("place-tile agent", null)),
-        ("icon-tile-quiet", 60, 52, () => Surface("place-tile plain", null)),
-        ("icon-tile-warn", 60, 52, () => Surface("place-tile warn", null)),
+        ("agent-mark", 40, 32, () => new Border { Classes = { "agent-mark" }, Margin = new Thickness(4) }),
+        ("icon-tile", 60, 52, () => new IconTile()),
+        ("icon-tile-agent", 60, 52, () => new IconTile { Classes = { "agent" } }),
+        ("icon-tile-quiet", 60, 52, () => new IconTile { Classes = { "plain" } }),
+        ("icon-tile-warn", 60, 52, () => new IconTile { Classes = { "warn" } }),
 
-        ("note-warn", 420, 56, () => Surface("statement warn", Text("The vault was changed on another computer."), stretch: true)),
-        ("note-info", 420, 56, () => Surface("statement", Text("The vault was changed on another computer."), stretch: true)),
+        ("note-warn", 420, 56, () => new Note { Classes = { "warn" }, Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
+        ("note-info", 420, 56, () => new Note { Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
         ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "link") } } }),
         ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
@@ -261,7 +261,7 @@ internal static class ComponentSheet
     {
         var title = new MatchText { Whole = text, Classes = { "row-title" } };
         Grid.SetColumn(title, 1);
-        var kind = new Panel { Children = { new ItemIcon { Icon = "database", Classes = { "row-kind" } } } };
+        var kind = new Panel { Children = { new IconTile { Icon = "database", Classes = { "row-kind" } } } };
         Grid.SetRowSpan(kind, 2);
         var content = new Grid
         {
@@ -389,13 +389,6 @@ internal static class ComponentSheet
         }
 
         return chip;
-    }
-
-    private static Border Surface(string classes, Control? child, Thickness margin = default, bool stretch = false)
-    {
-        var border = new Border { Child = child, Margin = margin, Tag = stretch ? "stretch" : null };
-        border.Classes.AddRange(classes.Split(' '));
-        return border;
     }
 
     // Marks a part to take keyboard focus once its window shows, which is what draws the theme's focus look.

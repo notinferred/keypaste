@@ -53,13 +53,13 @@
       <TextBlock Classes="fw-help" Text="{x:Static res:Strings.OpenedItOnAnotherComputer}" />
     </StackPanel>
 
-    <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
+    <ctl:Note Classes="danger sheets-warning" IsVisible="{Binding HasError}">
       <Grid ColumnDefinitions="Auto,*">
         <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
         <TextBlock Grid.Column="1"
                    x:Name="SignInError"
                    ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
       </Grid>
-    </Border>
+    </ctl:Note>
   </StackPanel>
 </UserControl>

@@ -115,9 +115,7 @@
             <StackPanel Margin="36,30,36,24" Spacing="16" IsVisible="{Binding HasSelection}">
               <!-- The item's tile and title, as Items heads it, with Restore and Delete forever at the header's right; read-only while in the bin. -->
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                <Border Classes="place-tile" VerticalAlignment="Top">
-                  <ctl:KpIcon Icon="file" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <ctl:IconTile VerticalAlignment="Top" Icon="file" />
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                   <TextBlock x:Name="DetailTitle"
                              Classes="item-title"
@@ -168,12 +166,12 @@
             KeyboardNavigation.TabNavigation="Cycle">
       <StackPanel Spacing="12">
         <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
-        <Border Classes="statement">
+        <ctl:Note>
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
             <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
             <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
           </Grid>
-        </Border>
+        </ctl:Note>
         <ctl:BoxedTable>
           <StackPanel>
             <ItemsControl Name="TrashConfirmNames" ItemsSource="{Binding ConfirmNames}">

@@ -235,14 +235,14 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border Classes="note">
+            <ctl:Note>
               <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto,Auto">
                 <ctl:KpIcon Classes="muted small" Icon="braces" />
                 <TextBlock Grid.Column="1" Text="{Binding PastedSummary}" ctl:Announcer.Says="{Binding PastedSummary}" />
                 <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepPasteWholeCommand}" />
                 <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddPastedLabel}" Command="{Binding AddPastedLinesCommand}" />
               </Grid>
-            </Border>
+            </ctl:Note>
           </StackPanel>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
@@ -581,7 +581,7 @@
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:ItemIcon x:Name="ItemTile" Classes="tile" Icon="{Binding KindIcon}" Stored="{Binding StoredIcon}" ToolTip.Tip="{Binding KindLabel}" />
+                  <ctl:IconTile x:Name="ItemTile" Icon="{Binding KindIcon}" Stored="{Binding StoredIcon}" ToolTip.Tip="{Binding KindLabel}" />
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
@@ -781,12 +781,12 @@
                 </Grid>
               </Border>
               <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->
-              <Border x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="pane-note read-only-note" IsVisible="{Binding IsReadOnlyVault}">
+              <ctl:Note x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="read-only-note" IsVisible="{Binding IsReadOnlyVault}">
                 <StackPanel>
                   <ctl:KpIcon Classes="muted small" Icon="lock" VerticalAlignment="Center" />
                   <TextBlock Classes="size-13" Foreground="{DynamicResource KpText2}" Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding ReadOnlyReason}" />
                 </StackPanel>
-              </Border>
+              </ctl:Note>
 
             <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
               <Panel>
@@ -796,7 +796,7 @@
                   <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
                     <StackPanel Classes="fields-block">
                     <!-- What asks or tells before the rows: Save's lines, the server update, a shared title, Rotate's ask and the delete form. -->
-                      <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
+                      <ctl:Note x:Name="SaveLines" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
                         <ItemsControl ItemsSource="{Binding SaveLines}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
@@ -804,15 +804,15 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                      </Border>
-                      <Border x:Name="ServerUpdate" Classes="note" IsVisible="{Binding OffersServerUpdate}">
+                      </ctl:Note>
+                      <ctl:Note x:Name="ServerUpdate" IsVisible="{Binding OffersServerUpdate}">
                         <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
                           <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
                         </CheckBox>
-                      </Border>
+                      </ctl:Note>
 
                       <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which opens Edit. -->
-                      <Border x:Name="NothingTellsItApart" Classes="note" IsVisible="{Binding NothingTellsItApart}">
+                      <ctl:Note x:Name="NothingTellsItApart" IsVisible="{Binding NothingTellsItApart}">
                         <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
                           <ctl:KpIcon Classes="muted small" Icon="info" />
                           <TextBlock Grid.Column="1" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" />
@@ -822,10 +822,10 @@
                                   Content="{x:Static res:Strings.Rename}"
                                   Command="{Binding EditCommand}" />
                         </Grid>
-                      </Border>
+                      </ctl:Note>
 
                       <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
-                      <Border Classes="note" IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
+                      <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
                         <StackPanel Classes="form-body">
                           <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
                           <StackPanel Classes="form-buttons">
@@ -833,14 +833,14 @@
                             <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
                           </StackPanel>
                         </StackPanel>
-                      </Border>
+                      </ctl:Note>
 
                       <!-- The screen's form about this entry: deleting it. -->
                       <StackPanel x:DataType="itemsvm:EntriesViewModel"
                                   DataContext="{Binding $parent[items:EntriesView].DataContext}"
                                   IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
                         <!-- Asked only where the vault has its Trash turned off; with one, Delete moves the item there at once. -->
-                        <Border Classes="form danger">
+                        <ctl:Card Classes="danger">
                           <StackPanel Classes="form-body">
                             <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
                             <StackPanel Classes="form-buttons">
@@ -848,7 +848,7 @@
                               <Button Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmDeleteCommand}" />
                             </StackPanel>
                           </StackPanel>
-                        </Border>
+                        </ctl:Card>
                       </StackPanel>
                     <Border Classes="fields" x:Name="ItemFields">
                       <StackPanel>
@@ -1213,7 +1213,7 @@
 
                     <!-- A restore that puts back other project tags is written only after the person has seen what
                          it does to the item's projects, as every tag change is. -->
-                    <Border Classes="note" IsVisible="{Binding History.IsConfirmingRestore}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding History.ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding History.CancelRestoreCommand}">
+                    <ctl:Note IsVisible="{Binding History.IsConfirmingRestore}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding History.ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding History.CancelRestoreCommand}">
                       <StackPanel Classes="form-body">
                         <ItemsControl ItemsSource="{Binding History.RestoreLines}">
                           <ItemsControl.ItemTemplate>
@@ -1227,7 +1227,7 @@
                           <Button Classes="primary" Content="{x:Static res:Strings.Restore}" Command="{Binding History.ConfirmRestoreCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Note>
                   </StackPanel>
 
 
@@ -1388,7 +1388,7 @@
                   </StackPanel>
                   <!-- The pane's smaller forms: an attachment's removal, a project tag change, a field's removal and the one-time code's setup and removal. -->
                   <StackPanel Classes="pane-forms">
-                    <Border Classes="form danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
+                    <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
                       <StackPanel Classes="form-body">
                         <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
                         <StackPanel Classes="form-buttons">
@@ -1396,10 +1396,10 @@
                           <Button x:Name="RemoveAttachmentConfirm" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding Attachments.ConfirmRemoveCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
                     <!-- A kind change that gives agents fields more freely is written only after the person has seen
                          which fields and which rules. -->
-                    <Border Classes="form" IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
+                    <ctl:Card IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
                       <StackPanel Classes="form-body">
                         <ItemsControl ItemsSource="{Binding KindChangeLines}">
                           <ItemsControl.ItemTemplate>
@@ -1413,10 +1413,10 @@
                           <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
                     <!-- A project tag is written only after the person has seen the environment and the fields it
                          reaches. -->
-                    <Border Classes="form" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
+                    <ctl:Card IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
                       <StackPanel Classes="form-body">
                         <ItemsControl ItemsSource="{Binding TagChangeLines}">
                           <ItemsControl.ItemTemplate>
@@ -1430,8 +1430,8 @@
                           <Button Name="ConfirmTagChange" Classes="primary" Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
-                    <Border Classes="form danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
+                    </ctl:Card>
+                    <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
                       <StackPanel Classes="form-body">
                         <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
                         <StackPanel Classes="form-buttons">
@@ -1439,10 +1439,10 @@
                           <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
 
                     <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
-                    <Border Classes="form" IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
+                    <ctl:Card IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
                       <StackPanel Classes="form-body">
                         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
                         <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
@@ -1473,9 +1473,9 @@
                           <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
 
-                    <Border Classes="form danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
+                    <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
                       <StackPanel Classes="form-body">
                         <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
                         <StackPanel Classes="form-buttons">
@@ -1483,7 +1483,7 @@
                           <Button x:Name="ConfirmRemoveTotp" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveTotpCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
 
                   </StackPanel>
 

@@ -14,7 +14,6 @@
         <ResourceInclude Source="avares://keypaste-app/Theme/Tokens/Tokens.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Tokens/Fluent.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Icons/Icons.axaml" />
-        <ResourceInclude Source="avares://keypaste-app/Theme/Icons/ServiceIcons.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Icons/BrandOutlines.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Icons/Brand.axaml" />
         <ResourceInclude Source="avares://keypaste-app/Theme/Parts/Parts.axaml" />

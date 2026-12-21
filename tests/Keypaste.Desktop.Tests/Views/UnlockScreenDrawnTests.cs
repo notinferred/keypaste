@@ -77,10 +77,12 @@ public sealed class UnlockScreenDrawnTests
 
         Assert.Null(((UnlockView)window.FindControl<ContentControl>("Root")!.Content!).Background);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<ListBox>(), list => list.IsEffectivelyVisible);
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Monogram>(), tile => tile.IsEffectivelyVisible);
         Assert.Equal(400, Named<UnlockForm>(window, "Form").Bounds.Width);
 
-        var tile = Named<Border>(window, "LockTile");
+        var tile = Named<IconTile>(window, "LockTile");
+        Assert.Same(tile, Assert.Single(window.GetVisualDescendants().OfType<IconTile>(), icon => icon.IsEffectivelyVisible));
+        Assert.Null(tile.Picture);
+        Assert.Contains("plain", tile.Classes);
         Assert.Contains(tile.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "lock");
         Assert.Equal(Path.GetFileNameWithoutExtension(fixture.Path_), Named<TextBlock>(window, "UnlockHeading").Text);
         Assert.Equal("Locked", Named<TextBlock>(window, "UnlockFile").Text);

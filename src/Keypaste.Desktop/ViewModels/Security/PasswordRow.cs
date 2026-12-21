@@ -20,7 +20,6 @@ internal sealed class PasswordRow : IRecommendationRow
         Finding = finding;
         IsDismissed = isDismissed;
         Entry = owner.Named(finding.Entry);
-        Mark = owner.MarkOf(finding.EntryUuid);
 
         _owner = owner;
         OpenCommand = new RelayCommand(() => owner.Open(this));
@@ -49,12 +48,6 @@ internal sealed class PasswordRow : IRecommendationRow
             CultureInfo.InvariantCulture,
             $"on {Entry}, whose expiry date {(Finding.ExpiredUtc is { } expired ? PersonTime.Moment(expired.ToLocalTime()) : string.Empty)} has passed"),
     };
-
-    /// <summary>The tile Items draws for the item.</summary>
-    internal Controls.ItemMark Mark { get; }
-
-    /// <summary>What picks the tile's hue, as Items picks it: the item's UUID.</summary>
-    internal Guid Hue => Guid.TryParseExact(Finding.EntryUuid, "N", out var id) ? id : Guid.Empty;
 
     /// <summary>The row's muted second line: why the item is flagged.</summary>
     internal string Detail => Finding.Problem switch

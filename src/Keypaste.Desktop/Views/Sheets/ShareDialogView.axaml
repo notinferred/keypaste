@@ -160,19 +160,19 @@
 
       <StackPanel Grid.Row="2">
         <!-- Why no link was made, above the footer; where trying again could help, the primary is Try again. -->
-        <Border Classes="statement warn sheets-warning" IsVisible="{Binding IsUnavailable}">
+        <ctl:Note Classes="warn sheets-warning" IsVisible="{Binding IsUnavailable}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Icon="alert-triangle" />
             <TextBlock Grid.Column="1" x:Name="Unavailable" ctl:Announcer.Says="{Binding Unavailable}" Text="{Binding Unavailable}" />
           </Grid>
-        </Border>
+        </ctl:Note>
 
-        <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
+        <ctl:Note Classes="danger sheets-warning" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
             <TextBlock Grid.Column="1" x:Name="ShareError" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
           </Grid>
-        </Border>
+        </ctl:Note>
 
         <!-- Signed out, the footer sends the sign-in link, then sends it again. -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding NeedsAccount}">

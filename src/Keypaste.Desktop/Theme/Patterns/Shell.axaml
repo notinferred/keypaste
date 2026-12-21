@@ -231,16 +231,16 @@
     <Setter Property="Width" Value="{StaticResource KpTouchSheetWidth}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpTouchSheetWidth}" />
   </Style>
-  <Style Selector="Border.touch-key">
+  <Style Selector="ctl|Note.touch-key">
     <Setter Property="Margin" Value="{StaticResource KpTouchKeyMargin}" />
   </Style>
-  <Style Selector="Border.touch-key > Grid">
+  <Style Selector="ctl|Note.touch-key > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpTouchKeySpacing}" />
   </Style>
-  <Style Selector="Border.touch-key > Grid > :is(Control)">
+  <Style Selector="ctl|Note.touch-key > Grid > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.touch-key > Grid > ctl|KpIcon">
+  <Style Selector="ctl|Note.touch-key > Grid > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 </Styles>

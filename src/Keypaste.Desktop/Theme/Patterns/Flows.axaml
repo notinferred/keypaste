@@ -15,6 +15,25 @@
     <Setter Property="Margin" Value="{StaticResource KpVaultSheetMargin}" />
   </Style>
 
+  <!-- Removal is always inside a sheet, so the stages share that frame. -->
+  <Style Selector="StackPanel.removal-confirm">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetBodySpacing}" />
+  </Style>
+  <Style Selector="StackPanel.removal-stage">
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.removal-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetFooterGap}" />
+  </Style>
+  <Style Selector="TextBlock.removal-listed">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalListedMargin}" />
+  </Style>
+  <Style Selector="TextBlock.removal-left">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalLeftMargin}" />
+  </Style>
+
   <!-- A heading: the title at 20, the line under it 12.5 in muted, 8 under the title; in the lock's centred head, 14 under the tile and 4 under the title. -->
   <Style Selector="TextBlock.fw-title">
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -38,21 +57,6 @@
   </Style>
   <Style Selector="StackPanel.fw-lock-head > TextBlock.fw-sub">
     <Setter Property="Margin" Value="{StaticResource KpLockSubMargin}" />
-  </Style>
-
-  <!-- The lock's tile: the lock, 18 in muted, in a 36 px square of the control fill, radius 10. -->
-  <Style Selector="Border.fw-tile">
-    <Setter Property="Width" Value="{StaticResource KpTileSize}" />
-    <Setter Property="Height" Value="{StaticResource KpTileSize}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusIcon}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.fw-tile > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpTileIconSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- A field's label, 11.5, 4 above its field and 14 under what precedes it; lead, the first field under a heading, 24 under it. Muted, not the
@@ -333,21 +337,8 @@
   <Style Selector="ctl|BoxedTable.fw-section">
     <Setter Property="Margin" Value="{StaticResource KpFlowSectionMargin}" />
   </Style>
-  <Style Selector="Border.statement.fw-note-box">
+  <Style Selector="ctl|Note.fw-warning">
     <Setter Property="Margin" Value="{StaticResource KpFlowNoteBoxMargin}" />
-  </Style>
-  <Style Selector="Border.statement > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpStatementIconGap}" />
-  </Style>
-  <!-- A note's words at the meta size, 1.4 times as high, in the secondary text. -->
-  <Style Selector="Border.statement TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
-  </Style>
-  <Style Selector="Border.statement.warn ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="TextBlock.fw-centred">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />

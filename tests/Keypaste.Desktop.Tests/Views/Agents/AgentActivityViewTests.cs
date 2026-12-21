@@ -171,6 +171,9 @@ public sealed class AgentActivityViewTests
         Assert.True(row.HasAccessNow);
         var end = agents.Window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "EndAccess", IsEffectivelyVisible: true });
         Assert.True(end.IsEffectivelyEnabled);
+        var access = Assert.IsType<Note>(end.FindAncestorOfType<Note>());
+        Assert.Contains("agent", access.Classes);
+        Assert.Contains(access.GetVisualDescendants().OfType<Border>(), mark => mark.IsEffectivelyVisible && mark.Classes.Contains("agent-mark"));
         end.Command!.Execute(end.CommandParameter);
         agents.Settle();
 
@@ -201,20 +204,24 @@ public sealed class AgentActivityViewTests
 
         var tools = new FakeTools(Path.Combine(fixture.Home, "computer"));
         using var model = new AgentActivityViewModel(authority, fixture.Home, clock, UiThread.Post, tools.Connector());
-        var window = new Window { Content = new AgentActivityView { DataContext = model } };
+        var live = new TextBlock { Classes = { "live" } };
+        var view = new AgentActivityView { DataContext = model };
+        var window = new Window { Content = new Panel { Children = { view, live } } };
         window.Show();
         await model.Looking;
         WindowInput.Drain();
-        var message = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "AuditRefusalText");
-        Assert.False(message.IsEffectivelyVisible);
+        var message = Assert.IsType<TextBlock>(view.FindControl<TextBlock>("AuditRefusalText"));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Name == message.Name && block.IsEffectivelyVisible);
 
         Directory.CreateDirectory(log);
         await SessionOwnershipTests.RefusedRequestAsync(authority, fixture.Path_);
         model.Refresh();
         WindowInput.Drain();
 
-        Assert.True(message.IsEffectivelyVisible);
+        Assert.Same(message, Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Name == message.Name && block.IsEffectivelyVisible));
+        Assert.Contains("danger", Assert.IsType<Note>(message.FindAncestorOfType<Note>()).Classes);
         Assert.Equal(AgentActivityViewModel.Unrecorded(authority.LastAuditFailure!), message.Text);
+        Assert.Equal(message.Text, live.Text);
 
         Directory.Delete(log);
         await SessionOwnershipTests.ListedRequestAsync(authority, fixture.Path_);

@@ -699,13 +699,13 @@
         <StackPanel Classes="sheet-body">
           <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" />
           <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
-          <Border Classes="note-box touch-key">
+          <ctl:Note Classes="touch-key">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <ctl:KpIcon Classes="small muted" Icon="usb" />
               <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding TouchKeyLabel}" />
               <ctl:Spinner Grid.Column="2" />
             </Grid>
-          </Border>
+          </ctl:Note>
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="1">
               <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
@@ -723,9 +723,9 @@
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Classes="sheet-body">
           <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
-          <Border Classes="statement">
+          <ctl:Note>
             <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
-          </Border>
+          </ctl:Note>
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="1">
               <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
@@ -745,9 +745,9 @@
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Classes="sheet-body">
           <TextBlock Name="FolderPromptHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
-          <Border Classes="statement" IsVisible="{Binding HasDetail}">
+          <ctl:Note IsVisible="{Binding HasDetail}">
             <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding Detail}" />
-          </Border>
+          </ctl:Note>
           <StackPanel Classes="labelled" IsVisible="{Binding AsksName}">
             <TextBlock Classes="label" Text="{x:Static res:Strings.FolderName}" />
             <TextBox Name="FolderName" Classes="field" DataValidationErrors.HasErrors="{Binding HasProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />

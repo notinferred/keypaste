@@ -7,34 +7,33 @@ using Keypaste.Core;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// An item's icon (DESIGN, List row and Item header): the icon its vault stores, in its own colours, else its kind's icon; <c>:stored</c>
-/// while it shows the stored one, which <c>Classes="tile"</c> draws on the plain control fill in place of the kind's tint.
+/// A header tile or list icon. A stored site icon replaces the item's kind and sets <c>:stored</c> so its colours sit on a neutral fill.
 /// </summary>
 /// <remarks>
 /// Only a stored icon <see cref="StoredIconPicture"/> accepts and decodes is drawn, at no more than <see cref="PictureSize"/>; any other
 /// leaves the kind's icon. Nothing is ever fetched.
 /// </remarks>
-internal sealed class ItemIcon : TemplatedControl
+internal sealed class IconTile : TemplatedControl
 {
     /// <summary>The kind's icon, a library ID as <see cref="KpIcon.Icon"/> takes.</summary>
     internal static readonly StyledProperty<string?> IconProperty =
-        AvaloniaProperty.Register<ItemIcon, string?>(nameof(Icon));
+        AvaloniaProperty.Register<IconTile, string?>(nameof(Icon));
 
     /// <summary>The icon the vault stores for the item, or null for none.</summary>
     internal static readonly StyledProperty<StoredIcon?> StoredProperty =
-        AvaloniaProperty.Register<ItemIcon, StoredIcon?>(nameof(Stored));
+        AvaloniaProperty.Register<IconTile, StoredIcon?>(nameof(Stored));
 
     /// <summary>The drawn edge length of the kind's icon, in pixels.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
-        AvaloniaProperty.Register<ItemIcon, double>(nameof(Size), 16d);
+        AvaloniaProperty.Register<IconTile, double>(nameof(Size), 16d);
 
     /// <summary>The drawn edge length of the stored icon, in pixels, set apart from <see cref="Size"/> so showing it never decodes it twice.</summary>
     internal static readonly StyledProperty<double> PictureSizeProperty =
-        AvaloniaProperty.Register<ItemIcon, double>(nameof(PictureSize), 16d);
+        AvaloniaProperty.Register<IconTile, double>(nameof(PictureSize), 16d);
 
     /// <summary>The stored icon as decoded, or null while the kind's icon shows.</summary>
-    internal static readonly DirectProperty<ItemIcon, Bitmap?> PictureProperty =
-        AvaloniaProperty.RegisterDirect<ItemIcon, Bitmap?>(nameof(Picture), icon => icon.Picture);
+    internal static readonly DirectProperty<IconTile, Bitmap?> PictureProperty =
+        AvaloniaProperty.RegisterDirect<IconTile, Bitmap?>(nameof(Picture), icon => icon.Picture);
 
     private Bitmap? _picture;
 

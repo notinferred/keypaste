@@ -3,7 +3,6 @@ using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -58,7 +57,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<GuessedField> _guessed = [];
     private int _expiryDays;
     private SameNameTells? _tells;
-    private IReadOnlyDictionary<string, ItemMark> _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, FindingIcon> _icons = new Dictionary<string, FindingIcon>(StringComparer.Ordinal);
     private bool _disposed;
     private int _generation;
     private ITimer? _recheck;
@@ -546,7 +545,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _reminders = [];
             _guessed = [];
             _tells = null;
-            _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
+            _icons = new Dictionary<string, FindingIcon>(StringComparer.Ordinal);
             Show();
             Checking = Task.CompletedTask;
             return;
@@ -607,7 +606,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 passwords,
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
-                MarksOf(vault, entries),
+                IconsOf(vault, entries),
                 ItemReminderCheck.NextChange(vault, now, expiryDays),
                 GuessedField.Scan(vault, entries, session.ReadAgentRules(vault)));
         }
@@ -639,7 +638,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _reminders = found.Reminders;
         _guessed = found.Guessed;
         _tells = found.Tells;
-        _marks = found.Marks;
+        _icons = found.Icons;
         Show();
         // Once a check has shown its findings, without holding the window for the save it may need; the check ends with it.
         _moving = MoveWeakPasswordDismissalsAsync(found.Passwords.Items);
@@ -1324,25 +1323,22 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         };
     }
 
-    /// <summary>A finding's item by its title, as a sentence names it, with the tell two items of one name need to read apart.</summary>
-    /// <summary>The tile Items draws for the item with <paramref name="entryUuid"/>, or its title's letter for one the last check did not read.</summary>
-    internal ItemMark MarkOf(string entryUuid) => _marks.GetValueOrDefault(entryUuid) ?? ItemMark.Letter;
+    internal FindingIcon IconOf(string entryUuid) => _icons.GetValueOrDefault(entryUuid);
 
-    private static Dictionary<string, ItemMark> MarksOf(Vault vault, IReadOnlyList<VaultEntry> entries)
+    private static Dictionary<string, FindingIcon> IconsOf(Vault vault, IReadOnlyList<VaultEntry> entries)
     {
-        var tags = EntriesViewModel.TagsByName(vault);
-        Dictionary<string, ItemMark> marks = new(StringComparer.Ordinal);
+        var stored = vault.ReadStoredIcons();
+        Dictionary<string, FindingIcon> icons = new(StringComparer.Ordinal);
 
         foreach (var entry in entries)
         {
-            var tagged = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []);
-            var inProject = tagged.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
-            marks.TryAdd(entry.Uuid!, ItemMarks.Of(entry.Url, EntryKinds.Of(entry), inProject));
+            icons.TryAdd(entry.Uuid!, new FindingIcon(EntryKinds.Of(entry), stored.GetValueOrDefault(entry.Uuid!)));
         }
 
-        return marks;
+        return icons;
     }
 
+    /// <summary>A finding's item by its title, as a sentence names it, with the tell two items of one name need to read apart.</summary>
     internal string Named(EntryName entry) => SameNameTells.WithTell(EntryNameSanitizer.Sanitize(entry.Title).Text, _tells?.Of(entry));
 
     internal static string Shown(EntryName entry) =>
@@ -1354,7 +1350,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         PasswordHealthReport Passwords,
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
-        IReadOnlyDictionary<string, ItemMark> Marks,
+        IReadOnlyDictionary<string, FindingIcon> Icons,
         DateTimeOffset? NextChange,
         IReadOnlyList<GuessedField> Guessed);
 }

@@ -81,8 +81,8 @@
            edit line, the kind under it, then Cancel and Save; one line under the title says what a kind switch carried over. -->
       <Border x:Name="NewItemHeader" Classes="item-header" DockPanel.Dock="Top" ctl:ShowInView.OnShow="True">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button x:Name="NewItemTile" Classes="item-tile" ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
-            <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" />
+          <Button x:Name="NewItemTile" Classes="change-kind" ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
+            <ctl:IconTile Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" />
             <Button.Flyout>
               <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
                 <ctl:ButtonMenu.ItemContainerTheme>

@@ -7,7 +7,7 @@
     edit mode, and what only a new item draws.
     Classes:
       Border.new-item            the pane, on the item pane's ground
-      Button.item-tile           the header's tile as ItemIcon.tile draws it, a button that switches the kind
+      Button.change-kind         the header tile opens the kind menu
       FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
@@ -26,24 +26,16 @@
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 
-  <!-- The kind's tile, a button: as ItemIcon.tile, with the ring the buttons take from the keyboard. -->
-  <Style Selector="Button.item-tile">
-    <Setter Property="Width" Value="{StaticResource KpTileSize}" />
-    <Setter Property="Height" Value="{StaticResource KpTileSize}" />
-    <Setter Property="MinHeight" Value="0" />
+  <!-- The button owns the menu and the focus ring. The tile draws its own fill in every button state. -->
+  <Style Selector="Button.change-kind">
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.item-tile /template/ ContentPresenter#PART_ContentPresenter,
-                   Button.item-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   Button.item-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <Style Selector="Button.item-tile > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpTileIconSize}" />
+  <Style Selector="Button.change-kind /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.change-kind:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.change-kind:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- The title being named: the sans, on the edit line, no wider than the drawing's 420. -->

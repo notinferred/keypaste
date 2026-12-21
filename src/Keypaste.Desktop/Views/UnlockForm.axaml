@@ -17,9 +17,7 @@
     <StackPanel IsVisible="{Binding IsOpening}">
 
       <StackPanel Classes="fw-lock-head" IsVisible="{Binding ShowsLockedVault}">
-        <Border Name="LockTile" Classes="fw-tile" AutomationProperties.AccessibilityView="Raw">
-          <ctl:KpIcon Icon="lock" />
-        </Border>
+        <ctl:IconTile Name="LockTile" Classes="plain" Icon="lock" HorizontalAlignment="Center" />
         <TextBlock Name="UnlockHeading" Classes="h1 fw-title" TextTrimming="CharacterEllipsis" Text="{Binding Heading}" ToolTip.Tip="{Binding SelectedLocation}" />
         <TextBlock ctl:MachineRuns.InText="True" Name="UnlockFile" Classes="fw-sub" Classes.mono="{Binding LedeIsPath}" Text="{Binding Lede}" ToolTip.Tip="{Binding SelectedLocation}" ctl:Announcer.Says="{Binding NewFileNotice}" />
       </StackPanel>
@@ -306,22 +304,20 @@
     <!-- Before a vault's one-time upgrade, in the password's place: where the copy goes and to update every device first; locked until Upgrade now. -->
     <StackPanel Name="UpgradeAsk" IsVisible="{Binding IsAskingUpgrade}" ctl:Announcer.Says="{Binding UpgradeAsk}">
       <StackPanel Classes="fw-lock-head">
-        <Border Classes="fw-tile" AutomationProperties.AccessibilityView="Raw">
-          <ctl:KpIcon Icon="lock" />
-        </Border>
+        <ctl:IconTile Classes="plain" Icon="lock" HorizontalAlignment="Center" />
         <TextBlock Classes="h1 fw-title" TextTrimming="CharacterEllipsis" Text="{Binding Heading}" />
         <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.NeedsAOneTimeUpgrade}" />
       </StackPanel>
       <TextBlock Classes="fw-centred">
         <Run Text="{x:Static res:Strings.ACopyIsKeptIn}" /><Run Text=" " /><Run Classes="mono" Text="{Binding UpgradeCopyFolder}" /><Run Text="." />
       </TextBlock>
-      <Border Classes="statement warn fw-note-box">
+      <ctl:Note Classes="warn fw-warning">
         <Grid ColumnDefinitions="Auto,*">
           <ctl:KpIcon Icon="alert-triangle" />
           <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.UpdateKeypasteOnYourOtherDevicesFirst}" ToolTip.Tip="{Binding UpgradeAsk}" IsVisible="{Binding !UpgradeFailed}" />
           <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" IsVisible="{Binding UpgradeFailed}" ctl:Announcer.Says="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" />
         </Grid>
-      </Border>
+      </ctl:Note>
       <StackPanel Classes="fw-actions">
         <Button Name="NotNow" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
         <Button Name="UpgradeNow" Classes="primary" Classes.busy="{Binding Busy}" Command="{Binding UpgradeNowCommand}" AutomationProperties.Name="{x:Static res:Strings.UpgradeNow}">
@@ -463,12 +459,12 @@
               </ctl:FieldRow>
             </ctl:GroupedRows>
           </ctl:BoxedTable>
-          <Border Classes="statement warn fw-note-box">
+          <ctl:Note Classes="warn fw-warning">
             <Grid ColumnDefinitions="Auto,*">
               <ctl:KpIcon Icon="alert-triangle" />
               <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{Binding CloseOthersFirst}" ToolTip.Tip="{Binding Warning}" />
             </Grid>
-          </Border>
+          </ctl:Note>
           <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
             <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
             <Button Name="ConfirmRestore" Grid.Column="2" Classes="primary" Content="{x:Static res:Strings.Restore}" Command="{Binding ConfirmCommand}" />
