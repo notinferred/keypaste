@@ -1,0 +1,117 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- Keep Fluent's menu navigation, gesture labels, submenus and scrolling. Its items margin sets the menu inset in Fluent.axaml. -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+        <Setter Property="MinWidth" Value="{StaticResource KpMenuBoxMinWidth}" />
+      </Style>
+      <Style Selector="^.raised">
+        <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+        <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
+      </Style>
+      <Style Selector="^ /template/ Border#LayoutRoot">
+        <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A caption starts at the row's inset, clear of the menu's shared icon column. -->
+    <ControlTemplate x:Key="MenuHeading" TargetType="MenuItem">
+      <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" />
+    </ControlTemplate>
+
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Style Selector="^">
+        <Setter Property="MinHeight" Value="{StaticResource KpMenuHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpMenuRowPadding}" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+      </Style>
+      <Style Selector="^ /template/ ContentControl#PART_IconPresenter">
+        <Setter Property="Width" Value="{StaticResource KpMenuIconSize}" />
+        <Setter Property="Height" Value="{StaticResource KpMenuIconSize}" />
+      </Style>
+      <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+      </Style>
+      <Style Selector="^.heading">
+        <Setter Property="Focusable" Value="False" />
+      </Style>
+      <Style Selector="^[Focusable=False]:not(:separator)">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="AutomationProperties.ControlTypeOverride" Value="Text" />
+        <Setter Property="MinHeight" Value="{StaticResource KpMenuHeadingHeight}" />
+        <Setter Property="Template" Value="{StaticResource MenuHeading}" />
+      </Style>
+      <!-- A list of choices supplies a divider as a row headed "-". -->
+      <Style Selector="^:separator">
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Separator Classes="menu" />
+          </ControlTemplate>
+        </Setter>
+      </Style>
+    </ControlTheme>
+
+    <!-- A choice marks the active command with a check. Only a group's label has no command. -->
+    <ControlTheme x:Key="MarkedChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Setter Property="Header" Value="{ReflectionBinding Name}" />
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      <Setter Property="Command" Value="{ReflectionBinding Command}" />
+      <Setter Property="CommandParameter" Value="{ReflectionBinding Parameter}" />
+      <Setter Property="IsEnabled" Value="{ReflectionBinding IsChoice}" />
+      <Setter Property="Focusable" Value="{ReflectionBinding IsChoice}" />
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Icon="{ReflectionBinding Mark}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+
+    <!-- All kinds shows the current kind on the selection fill. -->
+    <ControlTheme x:Key="RadioChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Setter Property="Header" Value="{ReflectionBinding Title}" />
+      <Setter Property="Command" Value="{ReflectionBinding Command}" />
+      <Setter Property="CommandParameter" Value="{ReflectionBinding Kind}" />
+      <Setter Property="IsChecked" Value="{ReflectionBinding IsChosen, Mode=OneWay}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Icon="{ReflectionBinding Icon}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="TextBlock.menu-heading">
+    <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
+  </Style>
+  <Style Selector="MenuItem > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover, MenuItem:selected, MenuItem:checked:not(:radio):not(:toggle)">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover > ctl|KpIcon, MenuItem:selected > ctl|KpIcon, MenuItem:checked > ctl|KpIcon, MenuItem > ctl|KpIcon[Icon=check]">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="MenuItem.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="MenuItem.danger > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="MenuItem.danger:not(:disabled) /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="MenuItem:disabled > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForegroundDisabled}" />
+  </Style>
+</Styles>

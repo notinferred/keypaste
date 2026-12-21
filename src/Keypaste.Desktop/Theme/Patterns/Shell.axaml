@@ -117,13 +117,6 @@
 
   <!-- The vault menu's rows: each open vault's name, then its count or that it is locked at the small size in muted, 18 after; the vault in
        view on the selection fill in the ink, its check in the accent, as the kit's current choice. -->
-  <Style Selector="MenuItem.vault-choice:checked">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="MenuItem.vault-choice:checked /template/ ContentPresenter#PART_IconPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
   <Style Selector="Grid.vault-choice-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMenuDetailGap}" />
     <Setter Property="MinWidth" Value="{StaticResource KpVaultChoiceMinWidth}" />

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
@@ -21,12 +20,6 @@ internal static class NewItemMenu
 {
     public static readonly AttachedProperty<bool> OffersTemplatesProperty =
         AvaloniaProperty.RegisterAttached<MenuFlyout, bool>("OffersTemplates", typeof(NewItemMenu));
-
-    /// <summary>The room the raised menu's style keeps round it for its shadow, as its margin.</summary>
-    internal static readonly Thickness ShadowRoom = new(60, 36, 60, 84);
-
-    /// <summary>How far under its split button the menu opens.</summary>
-    private const double _gap = 4;
 
     // Slots for the kinds made last, filled as the menu opens: rows added while a flyout opens are never drawn.
     private const int _kindsMadeLast = 2;
@@ -60,9 +53,7 @@ internal static class NewItemMenu
 
         // A heading, not a command: read as text, passed over by the keyboard and drawn as a heading rather than as a row that is off; shown
         // only while several vaults are unlocked, since with one the item can go nowhere else.
-        var heading = new MenuItem { Name = "NewItemHeading", Focusable = false, IsHitTestVisible = false, IsVisible = false };
-        heading.Classes.Add("heading");
-        AutomationProperties.SetControlTypeOverride(heading, AutomationControlType.Text);
+        var heading = new MenuItem { Name = "NewItemHeading", Classes = { "heading" }, IsVisible = false };
         menu.Items.Add(heading);
 
         foreach (var kind in TemplateChoice.Common)
@@ -76,15 +67,15 @@ internal static class NewItemMenu
         }
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewMenuProject, Icon = new KpIcon { Icon = "box", Size = 14 } });
-        menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewMenuFolder, Icon = new KpIcon { Icon = "folder", Size = 14 } });
-        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input", Size = 14 }, IsVisible = false });
-        menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.NewMenuImport, Icon = new KpIcon { Icon = "download", Size = 14 } });
+        menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewMenuProject, Icon = new KpIcon { Icon = "box" } });
+        menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewMenuFolder, Icon = new KpIcon { Icon = "folder" } });
+        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input" }, IsVisible = false });
+        menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.NewMenuImport, Icon = new KpIcon { Icon = "download" } });
         menu.Items.Add(new MenuItem
         {
             Name = "Generate",
             Header = Strings.GeneratePassword,
-            Icon = new KpIcon { Icon = "wand-2", Size = 14 },
+            Icon = new KpIcon { Icon = "wand-2" },
             InputGesture = OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
         });
     }
@@ -99,7 +90,7 @@ internal static class NewItemMenu
     private static void Show(MenuItem row, TemplateChoice kind)
     {
         row.Header = kind.Label;
-        row.Icon = new KpIcon { Icon = kind.Icon, Size = 14 };
+        row.Icon = new KpIcon { Icon = kind.Icon };
         row.CommandParameter = kind.Template;
         AutomationProperties.SetName(row, kind.Label);
     }
@@ -162,7 +153,7 @@ internal static class NewItemMenu
         }
     }
 
-    // The menu hangs from New: its left edge under New's, _gap below it. The offsets are the window's own units, which the interface's zoom scales
+    // The menu hangs from New: its left edge under New's, a gap below it. The offsets are the window's own units, which the interface's zoom scales
     // the title bar within, so they are measured there.
     private static void Place(MenuFlyout menu)
     {
@@ -177,7 +168,9 @@ internal static class NewItemMenu
         // The popup sets its content's margin, the shadow's room, back by its unscaled size but draws it scaled with the window, so the rest is
         // taken off here.
         var zoom = button.Bounds.Height > 0 ? (bottom.Y - top.Y) / button.Bounds.Height : 1;
-        menu.HorizontalOffset = WindowChrome.ActionsAtEnd ? ShadowRoom.Right * (zoom - 1) : -(ShadowRoom.Left * (zoom - 1));
-        menu.VerticalOffset = (_gap * zoom) - (ShadowRoom.Top * (zoom - 1));
+        var shadow = (Thickness)button.FindResource("KpMenuShadowRoom")!;
+        var gap = (double)button.FindResource("KpNewMenuGap")!;
+        menu.HorizontalOffset = WindowChrome.ActionsAtEnd ? shadow.Right * (zoom - 1) : -(shadow.Left * (zoom - 1));
+        menu.VerticalOffset = (gap * zoom) - (shadow.Top * (zoom - 1));
     }
 }

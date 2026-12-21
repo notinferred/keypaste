@@ -28,6 +28,7 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Controls/Buttons.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Controls/Inputs.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Controls/Lists.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Controls/Menus.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Surfaces.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Shell.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Icons/IconTones.axaml" />

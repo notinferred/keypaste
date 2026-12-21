@@ -146,10 +146,18 @@
       <SolidColorBrush x:Key="ToolTipForeground" Color="{StaticResource KpSlate93}" />
 
       <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{StaticResource KpNight76}" />
-      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{StaticResource KpNight76}" />
-      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="{StaticResource KpWhiteA9}" />
-      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="{StaticResource KpBlue65A14}" />
-      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="{StaticResource KpWhiteA10}" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="KpSurface" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="KpRingSurface" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="KpSel" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="KpSel" />
+      <StaticResource x:Key="MenuFlyoutItemForeground" ResourceKey="KpText2" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPointerOver" ResourceKey="KpInk" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="KpInk" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="KpDim" />
 
       <!-- The accent: the design's, never the system's. -->
       <StaticResource x:Key="SystemAccentColor" ResourceKey="KpBlue65" />
@@ -213,6 +221,11 @@
   <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
   <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
   <Thickness x:Key="TextControlThemePadding">12,6</Thickness>
+
+  <!-- Fluent sets these directly on the menu's rows and columns, inside the presenter. -->
+  <StaticResource x:Key="MenuFlyoutScrollerMargin" ResourceKey="KpMenuBoxPad" />
+  <StaticResource x:Key="MenuIconPresenterMargin" ResourceKey="KpMenuIconMargin" />
+  <StaticResource x:Key="MenuInputGestureTextMargin" ResourceKey="KpMenuRowEndMargin" />
 
   <!-- A choice's list is DESIGN's menu-box: its rows 6 in from its edge, with no margin of Fluent's round them. The template sets these on its
        parts, where a style's setter can't reach. -->
