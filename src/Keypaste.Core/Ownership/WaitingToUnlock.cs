@@ -51,6 +51,9 @@ public enum UnlockWaitEnd
 
     /// <summary>The agent cancelled its request while the vault was locked.</summary>
     Cancelled = 5,
+
+    /// <summary>The app stopped listening for the vault. The bridge took the request back before it was recorded.</summary>
+    Released = 6,
 }
 
 /// <summary>A request to a locked vault waiting for its unlock, every word of it sanitized for display.</summary>
@@ -121,7 +124,8 @@ public sealed class WaitingToUnlock
     private readonly Dictionary<string, ITimer> _expiries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _unlocked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ending = new(StringComparer.Ordinal);
-    private readonly Queue<(string Token, string VaultKey, long Written)> _recorded = [];
+    private readonly Queue<(string Token, string VaultKey, bool Recorded, long Finished)> _receipts = [];
+    private bool _closing;
 
     /// <summary>Holds nothing until a requester asks.</summary>
     /// <param name="clock">What time it is, which each request's expiry runs on.</param>
@@ -130,7 +134,11 @@ public sealed class WaitingToUnlock
     {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _audit = audit;
+        AgentReceipts = new AgentWaitReceipts(this, clock);
     }
+
+    /// <summary>How a bridge learns the result even if the app stopped accepting waits for that vault.</summary>
+    internal AgentWaitReceipts AgentReceipts { get; }
 
     /// <summary>Raised, on whichever thread changed it, once a request is added or ends.</summary>
     public event EventHandler? Changed;
@@ -176,6 +184,12 @@ public sealed class WaitingToUnlock
 
         lock (_gate)
         {
+            if (_closing)
+            {
+                refusal = "keypaste is closing";
+                return null;
+            }
+
             if (_waiting.Count >= MostWaiting)
             {
                 refusal = "too many requests are waiting for keypaste to be unlocked; ask again once it is";
@@ -253,24 +267,48 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Withdrawn);
     }
 
-    /// <summary>Ends just the agent's wait on this vault. A competing end still writing its line has no answer yet.</summary>
-    internal bool? CancelAgent(string token, string vaultKey)
+    /// <summary>Ends only the agent's wait for this vault. A competing end keeps the row until it finishes writing.</summary>
+    internal UnlockWaitState CancelAgent(string token, string vaultKey, bool released)
     {
         bool Matches(UnlockWait request) =>
             request.Kind == UnlockWaitKind.Agent && request.VaultKey == vaultKey && FixedEquals(request.Token, token);
 
         ExpireDue();
-        End(Matches, UnlockWaitEnd.Cancelled);
+        End(Matches, released ? UnlockWaitEnd.Released : UnlockWaitEnd.Cancelled);
 
         lock (_gate)
         {
-            if (_recorded.Any(line => line.VaultKey == vaultKey && FixedEquals(line.Token, token)))
+            return _waiting.Any(Matches) ? UnlockWaitState.Waiting : UnlockWaitState.Gone;
+        }
+    }
+
+    /// <summary>Whether the app recorded the agent's refusal. Null means there was no write to report.</summary>
+    internal bool? AgentRecord(string token, string vaultKey)
+    {
+        lock (_gate)
+        {
+            foreach (var receipt in _receipts)
             {
-                return true;
+                if (receipt.VaultKey == vaultKey && FixedEquals(receipt.Token, token))
+                {
+                    return receipt.Recorded;
+                }
             }
 
-            return _waiting.Any(Matches) ? null : false;
+            return null;
         }
+    }
+
+    /// <summary>At shutdown stop admission, record the remaining waits and give their bridges one second to collect the results.</summary>
+    public void Close()
+    {
+        lock (_gate)
+        {
+            _closing = true;
+        }
+
+        Lock();
+        AgentReceipts.Drain();
     }
 
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
@@ -280,9 +318,9 @@ public sealed class WaitingToUnlock
     {
         lock (_gate)
         {
-            while (_recorded.TryPeek(out var line) && _clock.GetElapsedTime(line.Written) >= UnlockedHeld)
+            while (_receipts.TryPeek(out var line) && _clock.GetElapsedTime(line.Finished) >= UnlockedHeld)
             {
-                _recorded.Dequeue();
+                _receipts.Dequeue();
             }
         }
 
@@ -310,14 +348,15 @@ public sealed class WaitingToUnlock
         }
 
         // Recorded before the request leaves the list, so its requester cannot read that it is gone before the line is written.
-        foreach (var request in ending.Where(_ => end != UnlockWaitEnd.Unlocked))
+        foreach (var request in ending.Where(_ => end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released)))
         {
             // An agent cancelling across a refusal or a lost reply must learn of this same append.
-            if (Record(request, end) && request.Kind == UnlockWaitKind.Agent)
+            var recorded = Record(request, end);
+            if (request.Kind == UnlockWaitKind.Agent)
             {
                 lock (_gate)
                 {
-                    _recorded.Enqueue((request.Token, request.VaultKey, _clock.GetTimestamp()));
+                    _receipts.Enqueue((request.Token, request.VaultKey, recorded, _clock.GetTimestamp()));
                 }
             }
         }
@@ -382,6 +421,6 @@ public sealed class WaitingToUnlock
         }
     }
 
-    private static bool FixedEquals(string a, string b) =>
+    internal static bool FixedEquals(string a, string b) =>
         a.Length == b.Length && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 }

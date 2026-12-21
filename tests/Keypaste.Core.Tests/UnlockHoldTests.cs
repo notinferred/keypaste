@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Xunit;
@@ -123,6 +124,40 @@ public sealed class UnlockHoldTests : IDisposable
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
         _appClock.Advance(WaitingToUnlock.Expiry);
         Assert.Single(log.Lines());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_older_app_can_still_report_an_unlock_but_cannot_confirm_a_cancellation(bool cancel)
+    {
+        JsonObject Answer(JsonObject line) => EndpointLines.Text(line, "kind") switch
+        {
+            "wait" => new JsonObject { ["token"] = _waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)?.Token },
+            "wait-state" => new JsonObject { ["state"] = _waiting.StateOf(EndpointLines.Text(line, "token")!).ToString() },
+            _ => new JsonObject { ["refusal"] = "keypaste did not understand the request" },
+        };
+
+        using var endpoint = new KnockListener(_name, (pipe, stop) => EndpointLines.AnswerAsync(
+            pipe, Answer, TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
+        using var cancelWait = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var request = UnlockHold.WaitForAgentAsync(_name, "editor", "a value", TimeProvider.System, null, cancelWait.Token);
+        await Eventually.HoldsAsync(() => _waiting.Waiting.Count == 1, _wait, "the older app never held the wait");
+
+        if (cancel)
+        {
+            await cancelWait.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request.WaitAsync(_wait, Token));
+            Assert.Single(_waiting.Waiting);
+            _appClock.Advance(WaitingToUnlock.Expiry);
+        }
+        else
+        {
+            _waiting.Unlocked(_vault.Path);
+            Assert.Equal(UnlockHoldOutcome.Unlocked, (await request.WaitAsync(_wait, Token)).Outcome);
+        }
+
+        Assert.Empty(_waiting.Waiting);
     }
 
     // On the real clock, so advancing the waiting list's cannot cut a status check short at the endpoint's line bound.

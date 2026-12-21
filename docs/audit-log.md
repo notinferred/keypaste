@@ -1,8 +1,8 @@
 # The audit log
 
-The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line when it refuses a call itself, the app does not answer or the app says it could not write the line. In that last case the method is `failed`.
+The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record the cancellation, the bridge records the refusal with the method `failed`.
 
-`KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. The file keeps every line.
+`KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
 A call whose line cannot be written is refused. keypaste never writes a value to a line, but item names are logged, and so is text an agent wrote: the first 200 characters of its stated reason and a run's command, either of which could contain a secret the agent put there. Treat the log as sensitive. On Windows it inherits its folder's permissions, so keep `KEYPASTE_HOME` in a folder only you can read.
 

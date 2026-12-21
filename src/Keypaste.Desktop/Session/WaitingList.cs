@@ -185,6 +185,7 @@ internal sealed class WaitingList : IDisposable
         StopWatchingChoice();
         _ticker?.Dispose();
         _ticker = null;
+        _waiting.Close();
 
         foreach (var endpoint in _listening.Values)
         {
@@ -199,7 +200,6 @@ internal sealed class WaitingList : IDisposable
         }
 
         _unlockListening.Clear();
-        _waiting.Lock();
     }
 
     // The vault that opened lets its requests go on, and a browser's for any vault.

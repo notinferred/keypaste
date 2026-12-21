@@ -193,15 +193,21 @@ public sealed class WaitingToUnlockTests : IDisposable
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
         var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
         bool? duringAppend = false;
-        log.Log.AppendFinished += _ => duringAppend = waiting.CancelAgent(held.Token, _vault.Key);
+        log.Log.AppendFinished += _ =>
+        {
+            waiting.CancelAgent(held.Token, _vault.Key, released: false);
+            duringAppend = waiting.AgentRecord(held.Token, _vault.Key);
+        };
 
         _clock.Advance(WaitingToUnlock.Expiry);
 
         Assert.Null(duringAppend);
-        Assert.True(waiting.CancelAgent(held.Token, _vault.Key));
-        Assert.False(waiting.CancelAgent(held.Token, _other.Key));
+        waiting.CancelAgent(held.Token, _vault.Key, released: false);
+        Assert.True(waiting.AgentRecord(held.Token, _vault.Key));
+        Assert.Null(waiting.AgentRecord(held.Token, _other.Key));
         _clock.Advance(WaitingToUnlock.UnlockedHeld);
-        Assert.False(waiting.CancelAgent(held.Token, _vault.Key));
+        waiting.CancelAgent(held.Token, _vault.Key, released: false);
+        Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
         Assert.Equal("timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 

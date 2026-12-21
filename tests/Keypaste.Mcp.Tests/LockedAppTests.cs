@@ -431,6 +431,47 @@ public sealed class LockedAppTests
     }
 
     [Fact]
+    public async Task ACancelledCallWhoseFirstReplyCouldNotBeWritten_LeavesOneAppRecord()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "app"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource<UnlockWaitEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting.Changed += (_, _) =>
+        {
+            if (holding.TrySetResult() && !resume.Task.Wait(_wait))
+            {
+                throw new TimeoutException("The admission reply was never released.");
+            }
+        };
+        waiting.Ended += (_, result) => ended.TrySetResult(result.End);
+        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => { }, _ => { }, clock);
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        try
+        {
+            await holding.Task.WaitAsync(_wait, Token);
+            await harness.EndInputAsync();
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+
+        Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+        Assert.Equal(UnlockWaitEnd.Withdrawn, await ended.Task.WaitAsync(_wait, Token));
+        Assert.Empty(waiting.Waiting);
+        clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+        Assert.Empty(harness.AuditLines());
+    }
+
+    [Fact]
     public async Task ClosingInputAfterAdmission_WithTheFirstCancellationReplyLost_LeavesOneAppRecord()
     {
         await using var harness = WithNobodyHoldingTheVault();
@@ -454,9 +495,14 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AWaitCancelledAfterALostEndpointOrFailedWrite_LeavesOneBridgeRecord(bool writeFailed)
+    [InlineData("cancel", "cancelled", null)]
+    [InlineData("unlock", null, "cancelled")]
+    [InlineData("unlock-stop", null, "cancelled")]
+    [InlineData("stop", null, "cancelled")]
+    [InlineData("stop-lock", "vault-locked", null)]
+    [InlineData("close", "vault-locked", null)]
+    [InlineData("closed-log", null, "failed")]
+    public async Task AWaitEndingAcrossUnlockOrShutdown_HasOneRecord(string transition, string? appMethod, string? bridgeMethod)
     {
         await using var harness = WithNobodyHoldingTheVault();
         var client = await harness.StartAsync();
@@ -469,25 +515,45 @@ public sealed class LockedAppTests
         var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
         await delivered.Task.WaitAsync(_wait, Token);
 
-        if (writeFailed)
-        {
-            log.Dispose();
-        }
-        else
+        if (transition is "unlock" or "unlock-stop")
         {
             waiting.Unlocked(harness.VaultPath);
+        }
+
+        if (transition is "stop" or "stop-lock" or "unlock-stop")
+        {
             app.Dispose();
+        }
+
+        if (transition == "stop-lock")
+        {
+            waiting.Lock();
+        }
+
+        if (transition == "close")
+        {
+            await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);
+            app.Dispose();
+        }
+
+        if (transition == "closed-log")
+        {
+            log.Dispose();
         }
 
         await harness.EndInputAsync();
 
         Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
-        Assert.Empty(waiting.Waiting);
+        var remaining = waiting.Waiting.Count;
         clock.Advance(WaitingToUnlock.Expiry);
-        Assert.Empty(log.Lines());
-        var record = Line(Assert.Single(harness.AuditLines()));
-        Assert.Equal((AuditTools.Credential, "denied", writeFailed ? "failed" : "cancelled"),
-            (Text(record, "tool"), Text(record, "decision"), Text(record, "method")));
+        var appLines = log.Lines();
+        var bridgeLines = harness.AuditLines().Select(Line).ToArray();
+        Assert.Equal(appMethod is null ? [] : new[] { appMethod }, appLines.Select(line => Text(line, "method")));
+        Assert.Equal(bridgeMethod is null ? [] : new[] { bridgeMethod }, bridgeLines.Select(line => Text(line, "method")));
+        Assert.Equal(0, remaining);
+        var record = Assert.Single(appLines.Concat(bridgeLines));
+        Assert.Equal((appMethod is null ? AuditTools.Credential : AuditTools.WaitForUnlock, "denied"),
+            (Text(record, "tool"), Text(record, "decision")));
     }
 
     [Fact]
