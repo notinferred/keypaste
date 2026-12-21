@@ -469,39 +469,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
   </Style>
-  <Style Selector="Border.field-picker > StackPanel, Border.move-box > StackPanel">
-    <Setter Property="Spacing" Value="{StaticResource KpPopoverRowSpacing}" />
-  </Style>
-  <Style Selector="Border.field-picker Button.pick-option">
-    <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
-  </Style>
-  <Style Selector="Border.field-picker Button.pick-option > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpMenuIconSpacing}" />
-  </Style>
-  <Style Selector="Border.field-picker StackPanel.picker-note">
+  <Style Selector="Border.field-picker > StackPanel > StackPanel.picker-note">
     <Setter Property="Margin" Value="{StaticResource KpPickerNoteMargin}" />
   </Style>
   <!-- Move to…: its query, the folders as menu rows, a divider and New folder…. -->
   <Style Selector="Border.move-box">
     <Setter Property="Width" Value="{StaticResource KpMoveBoxWidth}" />
   </Style>
-  <Style Selector="Border.move-box Button.menu-row > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpMenuIconSpacing}" />
-  </Style>
-  <Style Selector="Border.move-box Button.menu-row">
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-  </Style>
-  <Style Selector="Border.move-box Button.menu-row > Grid">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuIconSpacing}" />
-  </Style>
-  <Style Selector="Border.move-box Button.menu-row ctl|KpIcon.current">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <Style Selector="Border.move-box > StackPanel > Separator">
-    <Setter Property="Margin" Value="{StaticResource KpPopoverDividerMargin}" />
-  </Style>
-
   <!-- History's heading and rows: its columns 12 apart, its list capped so the pane scrolls past it, a revision's time in a column of its own. -->
   <Style Selector="Grid.history-heading, Grid.revision-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpHistoryColumnSpacing}" />
@@ -591,51 +565,18 @@
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
   <!-- The grouped type menu (Views/Items/FieldTypeMenuView): two columns of 216, 8 apart; a group's label at the label size in
-       dim, 10 in; a type a 28 row, 10 in, its icon 14 in muted 10 from its words, the eye-off at its end, the chosen one on the selection fill;
+       dim, 10 in; a type a 28 row, 10 in, its icon 14 in muted 9 from its words, the eye-off at its end, the chosen one on the selection fill;
        the legend 10 under Special's rows in dim at the small size. -->
   <Style Selector="Grid.type-menu">
     <Setter Property="Width" Value="{StaticResource KpTypeMenuWidth}" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpTypeMenuColumnSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpTypeMenuMargin}" />
   </Style>
-  <Style Selector="TextBlock.type-group">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Margin" Value="{StaticResource KpTypeGroupMargin}" />
-  </Style>
-  <Style Selector="Button.type-option">
-    <Setter Property="Height" Value="{StaticResource KpMenuHeight}" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{StaticResource KpTypeOptionPadding}" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-  </Style>
-  <Style Selector="Button.type-option > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpTypeOptionSpacing}" />
-  </Style>
-  <Style Selector="Button.type-option > Grid > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.type-option > Grid > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Button.type-option > Grid > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
   <Style Selector="Button.type-option > Grid > TextBlock.guessed">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
-  <Style Selector="Button.type-option.chosen /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="Button.type-option:disabled > Grid > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector="Button.type-option:disabled > Grid > TextBlock">
+  <Style Selector="Button.type-option:disabled > Grid > TextBlock.guessed">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="StackPanel.type-legend">

@@ -188,7 +188,15 @@ internal static class AppMenu
     private static MenuItem Item(AppCommand command, List<Action> made)
     {
         var relay = command.MenuCommand();
-        var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown, IsVisible = command.IsShown };
+        var item = new MenuItem
+        {
+            Header = command.HeaderNow,
+            Icon = Icon(command),
+            Command = relay,
+            InputGesture = command.Shown,
+            IsVisible = command.IsShown,
+        };
+        item.Classes.Set("danger", command.IsDestructive);
         ShowTip(item, command);
         command.Reworded += () =>
         {
@@ -214,9 +222,11 @@ internal static class AppMenu
         AutomationProperties.SetHelpText(item, tip);
     }
 
+    private static KpIcon? Icon(AppMenuEntry entry) => entry.Icon is { } icon ? new KpIcon { Icon = icon } : null;
+
     private static MenuItem Submenu(AppSubmenu submenu, List<Action> made)
     {
-        var item = new MenuItem { Header = submenu.Header };
+        var item = new MenuItem { Header = submenu.Header, Icon = Icon(submenu) };
         var own = new List<Action>();
         var shown = submenu.Entries();
         AddItems(item, shown, own);

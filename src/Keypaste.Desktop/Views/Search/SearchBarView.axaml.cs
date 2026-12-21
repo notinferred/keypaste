@@ -65,7 +65,6 @@ internal sealed partial class SearchBarView : UserControl
         _field.LostFocus += (_, _) => SetFocused(_field.IsFocused);
         SizeChanged += (_, _) => FitTo();
         _scope.SizeChanged += (_, _) => FitTo();
-        this.FindControl<ItemsControl>("SuggestionRows")!.AddHandler(TappedEvent, OnSuggestionTapped);
         this.FindControl<Button>("FilterButton")!.Click += (_, _) => OpenFilter();
         this.FindControl<Border>("FilterPanel")!.AddHandler(KeyDownEvent, OnFilterKeyDown);
         AddHandler(KeyDownEvent, OnFilterKeyDown);
@@ -277,21 +276,6 @@ internal sealed partial class SearchBarView : UserControl
                 }
             },
             _leave);
-    }
-
-    /// <summary>A suggestion pressed chooses it; its end button does its own thing.</summary>
-    private void OnSuggestionTapped(object? sender, TappedEventArgs e)
-    {
-        if (e.Source is not Visual source || source.FindAncestorOfType<Button>(includeSelf: true) is not null)
-        {
-            return;
-        }
-
-        if ((source as StyledElement)?.DataContext is SearchSuggestion suggestion && _bar is not null)
-        {
-            _bar.ChooseCommand.Execute(suggestion);
-            e.Handled = true;
-        }
     }
 
     /// <summary>

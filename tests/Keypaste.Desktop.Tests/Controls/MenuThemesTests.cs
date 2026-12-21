@@ -1,11 +1,15 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -69,6 +73,50 @@ public sealed class MenuThemesTests
         AssertColor(chosen, "KpSel", Fill(chosen).Background);
         AssertTone(other, "KpInk", "KpAccent");
         AssertColor(other, "KpSel", Fill(other).Background);
+    });
+
+    [Fact]
+    public Task A_recent_search_lights_on_hover_and_on_Down_and_Forget_never_runs_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-menu-recent-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var host = (ISearchBarHost)shell.Shell;
+        host.RememberSearch("mail");
+        host.RememberSearch("stripe");
+        var field = shell.Named<TextBox>("TitleSearch");
+        field.Focus(NavigationMethod.Tab);
+        shell.Settle();
+        var recent = shell.Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Classes.Contains("menu-row") && button.DataContext is SearchSuggestion { Text: "stripe" });
+        var fill = recent.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+        var forget = shell.Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Name == "SuggestionAction" && button.DataContext == recent.DataContext);
+
+        shell.Hover(recent);
+        Assert.Equal(28, recent.Bounds.Height);
+        AssertColor(recent, "KpSel", fill.Background);
+        AssertColor(recent, "KpAccent", recent.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
+        shell.Hover(forget);
+        AssertColor(recent, "KpSel", fill.Background);
+        Assert.Equal(1, forget.Opacity);
+        shell.Hover(field);
+        shell.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        shell.Settle();
+        Assert.True(field.IsFocused);
+        Assert.Contains("active", recent.Classes);
+        AssertColor(recent, "KpSel", fill.Background);
+        Assert.Equal(1, forget.Opacity);
+
+        shell.Tap(forget);
+        Assert.True(field.IsFocused);
+        Assert.DoesNotContain("stripe", host.RecentSearches);
+        Assert.True(string.IsNullOrEmpty(field.Text));
+        var remaining = shell.Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Classes.Contains("menu-row") && button.DataContext is SearchSuggestion { Text: "mail" });
+        shell.Tap(remaining);
+        Assert.Equal("mail", field.Text);
+        Assert.Equal("mail", shell.Shell.Search);
     });
 
     private static Border Fill(MenuItem row) => row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_LayoutRoot");

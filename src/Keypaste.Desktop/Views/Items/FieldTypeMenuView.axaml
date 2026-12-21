@@ -10,8 +10,8 @@
              x:DataType="vm:FieldTypeMenu">
   <UserControl.Resources>
     <DataTemplate x:Key="TypeOption" x:DataType="vm:FieldTypeOption">
-      <Button Classes="ghost type-option"
-              Classes.chosen="{Binding IsChosen}"
+      <Button Classes="menu-row type-option"
+              Classes.active="{Binding IsChosen}"
               Command="{Binding Command}"
               CommandParameter="{Binding}"
               AutomationProperties.Name="{Binding Spoken}"
@@ -20,7 +20,7 @@
           <ctl:KpIcon Icon="{Binding Icon}" />
           <TextBlock Grid.Column="1" Text="{Binding Label}" />
           <TextBlock Grid.Column="2" Classes="guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" />
-          <ctl:KpIcon Grid.Column="3" Icon="eye-off" IsVisible="{Binding StartsHidden}" />
+          <ctl:KpIcon Grid.Column="3" Classes="detail" Icon="eye-off" IsVisible="{Binding StartsHidden}" />
         </Grid>
       </Button>
     </DataTemplate>
@@ -28,13 +28,13 @@
 
   <Grid Classes="type-menu" ColumnDefinitions="*,*">
     <StackPanel>
-      <TextBlock Classes="type-group" Text="{x:Static res:Strings.CanBeShown}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.CanBeShown}" />
       <ItemsControl ItemsSource="{Binding CanBeShown}" ItemTemplate="{StaticResource TypeOption}" />
-      <TextBlock Classes="type-group" Text="{x:Static res:Strings.Asked}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Asked}" />
       <ItemsControl ItemsSource="{Binding Asked}" ItemTemplate="{StaticResource TypeOption}" />
     </StackPanel>
     <StackPanel Grid.Column="1">
-      <TextBlock Classes="type-group" Text="{x:Static res:Strings.Special}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Special}" />
       <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
       <StackPanel Classes="type-legend">
         <ctl:KpIcon Icon="eye-off" />

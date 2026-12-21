@@ -54,7 +54,14 @@ public sealed class ContextMenuTests
         string[] offHere = ["Copy the one-time code", "Import as variables…"];
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => !offHere.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => offHere.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
+        var shared = menu.Items.OfType<MenuItem>().Skip(4).Select(Appearance).ToList();
+        Assert.Equal(["history", "tag", "copy", "folder-input", "braces", "link", "trash"], shared.Select(command => command.Icon));
+        Assert.Equal(["trash"], shared.Where(command => command.Danger).Select(command => command.Icon));
         menu.Hide();
+
+        var (more, _) = shell.OpenMenu("EntryMenu");
+        Assert.Equal(shared, more.Items.OfType<MenuItem>().Select(Appearance));
+        more.Hide();
 
         menu = FromTheKeyboard(shell.Window, row, PhysicalKey.F10, RawInputModifiers.Shift);
         Choose(menu, "Duplicate");
@@ -93,6 +100,7 @@ public sealed class ContextMenuTests
 
         var menu = RightClick(shell.Window, row);
         Assert.Equal(["Copy value", "Copy reference", "Replace value…", "-", "Remove key"], Headers(menu));
+        Assert.Equal(("trash", true), Appearance(Item(menu, "Remove key")));
         var reference = Item(menu, "Copy reference");
         Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, ToolTip.GetTip(reference));
         Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, AutomationProperties.GetHelpText(reference));
@@ -311,6 +319,21 @@ public sealed class ContextMenuTests
         Assert.Equal(
             ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Copy references", "Copy run command", "Import .env…", "Import from folder…", .. hiddenFiles, "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
             menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
+        var rows = menu.Items.OfType<MenuItem>().Where(row => row.Command is not null).ToList();
+        Assert.All(rows, row =>
+        {
+            var icon = Assert.IsType<KpIcon>(row.Icon);
+            Assert.True(icon.TryFindResource("Icon." + icon.Icon, out _), $"{row.Header} has no icon");
+        });
+        Assert.Equal(["trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
+        var commands = AppMenu.Context(shell.Commands.ContextMenu(screen.SelectedRow!)!);
+        string[] shared = ["ProjectExportEnv", "CopyReferences", "CopyRunCommand", "ProjectImportEnv", "ProjectPasteEnv", "ProjectRename", "ProjectDelete"];
+        foreach (var name in shared)
+        {
+            var row = Menus.Item(menu, name);
+            Assert.Equal(Appearance(row), Appearance(Item(commands, (string)row.Header!)));
+        }
+
         Choose(menu, "Rename project…");
         Assert.True(screen.OpenProject.IsRenaming);
         screen.OpenProject.CancelRenameCommand.Execute(null);
@@ -388,6 +411,42 @@ public sealed class ContextMenuTests
         Assert.False(disconnect.CanRun());
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Rename_takes_the_keyboard_whether_the_menu_closes_before_or_after_the_command(bool beforeClose) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-order-");
+        var project = shell.OpenProject();
+        var button = shell.Named<Button>("ProjectMore");
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        var (menu, _) = Menus.Open(button);
+        var row = Menus.Item(menu, "ProjectRename");
+        Assert.True(row.Focus());
+        var command = row.Command!;
+        if (beforeClose)
+        {
+            row.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(project.IsRenaming);
+            menu.Hide();
+        }
+        else
+        {
+            menu.Hide();
+            Assert.True(button.Focus());
+            Assert.False(project.IsRenaming);
+            command.Execute(null);
+        }
+
+        shell.Settle();
+        Assert.False(menu.IsOpen);
+        Assert.True(project.IsRenaming);
+        Assert.True(shell.Named<TextBox>("RenameTo").IsFocused);
+        WindowInput.Escape(shell.Window);
+        Assert.False(project.IsRenaming);
+        Assert.Equal("billing", project.Name);
+    });
+
     [Fact]
     public Task A_Control_click_opens_the_menu_on_macOS() => HeadlessSession.On(() =>
     {
@@ -453,6 +512,8 @@ public sealed class ContextMenuTests
         Assert.True(menu.IsOpen, "the context menu is not open");
         return menu;
     }
+
+    private static (string? Icon, bool Danger) Appearance(MenuItem row) => (Assert.IsType<KpIcon>(row.Icon).Icon, row.Classes.Contains("danger"));
 
     private static MenuItem Item(MenuFlyout menu, string header) =>
         menu.Items.OfType<MenuItem>().Single(item => item.Header as string == header);

@@ -13,8 +13,7 @@
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
       Button.search-end        a menu row's end button: 14 px icons in muted on 24 px targets
       Border.search-menu       the menu box and the filter, hung 3 under the field by SearchBarView
-      Border.search-row        a menu row: 28 high, its icon 9 from its words, its end in dim; two, a second line in muted; heading,
-                               the label size in dim; active, the selection's fill, ink and the icon in the accent
+      Button.search-row        a menu row with optional matched text, a second line and a trailing place, count or action
       Grid.filter-row          a filter row: the label in a 110 column, 36 high, at the meta size in text2
       TextBox.filter-field     a filter field: no box, a hairline under it, edit-line while typing
       ComboBox.filter-pick     a filter choice: its value in ink and a 12 px chevron in dim, no box
@@ -91,90 +90,42 @@
     <Setter Property="MaxHeight" Value="{DynamicResource KpSearchMenuMaxHeight}" />
   </Style>
 
-  <!-- A menu row, as the kit's .mi: one line 28 high, two lines 5 in from top and bottom. -->
-  <Style Selector="Border.search-row">
-    <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
-    <Setter Property="Padding" Value="{DynamicResource KpMenuRowPadding}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.search-row.two">
-    <Setter Property="Padding" Value="{DynamicResource KpMenuRowTwoPadding}" />
-  </Style>
-  <Style Selector="Border.search-row:pointerover">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="Border.search-row.active">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="Border.search-row.heading, Border.search-row.heading:pointerover">
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{DynamicResource KpMenuHeadingPadding}" />
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.search-row > Grid">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpMenuRowSpacing}" />
-  </Style>
-  <Style Selector="Border.search-row.heading > Grid">
-    <Setter Property="ColumnSpacing" Value="0" />
-  </Style>
-  <Style Selector="Border.search-row > Grid > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.search-row.two > Grid > ctl|KpIcon">
+  <!-- The second line starts under the first. The icon stays beside the first line. -->
+  <Style Selector="Button.search-row.two > Grid > ctl|KpIcon">
     <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Margin" Value="{DynamicResource KpMenuRowSecondMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpMenuRowSecondMargin}" />
   </Style>
-  <Style Selector="Border.search-row.active > Grid > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
-  <Style Selector="Border.search-row.heading > Grid > ctl|KpIcon">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.search-row > Grid > StackPanel">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.search-row > Grid > StackPanel > TextBlock">
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock">
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.search-row:not(.heading) > Grid > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="Border.search-row > Grid > StackPanel > TextBlock.mono">
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
   </Style>
-  <Style Selector="Border.search-row.active > Grid > StackPanel > TextBlock.first">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="Border.search-row > Grid > StackPanel > TextBlock.second">
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{DynamicResource KpMenuRowSecondMargin}" />
   </Style>
-  <Style Selector="Border.search-row > Grid > TextBlock.trail">
+  <Style Selector="Button.search-row > Grid > TextBlock.trail">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="Margin" Value="{DynamicResource KpMenuRowEndMargin}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- A recent search's ×, shown while its row is pointed at or chosen. -->
-  <Style Selector="Border.search-row > Grid > Button.search-end">
+  <!-- A recent search leaves room for Forget and shows it while pointed at or chosen. -->
+  <Style Selector="Button.search-row > Grid.with-action">
+    <Setter Property="Margin" Value="{StaticResource KpSearchActionRoom}" />
+  </Style>
+  <Style Selector="Grid.menu-actions > Button.search-end">
     <Setter Property="Opacity" Value="0" />
-    <Setter Property="Width" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="Height" Value="{DynamicResource KpIconSizeHover}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpIconSizeHover}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="{StaticResource KpSearchActionMargin}" />
   </Style>
-  <Style Selector="Border.search-row > Grid > Button.search-end > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
-  </Style>
-  <Style Selector="Border.search-row:pointerover > Grid > Button.search-end, Border.search-row.active > Grid > Button.search-end">
+  <Style Selector="Grid.menu-actions:pointerover > Button.search-end, Grid.menu-actions > Button.search-end.active">
     <Setter Property="Opacity" Value="1" />
   </Style>
 

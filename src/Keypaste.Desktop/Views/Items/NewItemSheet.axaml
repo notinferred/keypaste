@@ -31,6 +31,7 @@
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                   <MenuItem Header="{x:Static res:Strings.FieldType}" ItemsSource="{Binding TypeMenu}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+                    <MenuItem.Icon><ctl:KpIcon Icon="sliders" /></MenuItem.Icon>
                     <MenuItem.ItemContainerTheme>
                       <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:FieldTypeMenuItem">
                         <Setter Property="Header" Value="{Binding Label}" />
@@ -45,7 +46,9 @@
                     </MenuItem.ItemContainerTheme>
                   </MenuItem>
                   <Separator />
-                  <MenuItem Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" />
+                  <MenuItem Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
+                    <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                  </MenuItem>
                 </ctl:ButtonMenu>
               </Button.Flyout>
             </Button>

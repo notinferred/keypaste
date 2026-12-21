@@ -60,9 +60,13 @@
                   <ctl:KpIcon Classes="small" Icon="ellipsis" />
                   <Button.Flyout>
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                      <MenuItem x:Name="TemplateFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}" />
-                      <MenuItem x:Name="TemplateFieldRemove" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
-                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}" />
+                      <MenuItem x:Name="TemplateFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="TemplateFieldRemove" Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                      </MenuItem>
                     </ctl:ButtonMenu>
                   </Button.Flyout>
                 </Button>
@@ -138,11 +142,11 @@
                     <ItemsControl ItemsSource="{Binding PickOptions}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="itemsvm:FieldPick">
-                          <Button Classes="ghost pick-option" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          <Button Classes="menu-row pick-option"
                                   Command="{Binding $parent[ItemsControl].((itemsvm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Shown}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
-                              <ctl:KpIcon Classes="muted small" Icon="{Binding Icon}" VerticalAlignment="Center" />
+                              <ctl:KpIcon Icon="{Binding Icon}" />
                               <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
                             </Grid>
@@ -194,14 +198,22 @@
                   <ctl:KpIcon Classes="small" Icon="ellipsis" />
                   <Button.Flyout>
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                      <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}" />
+                      <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
                       <MenuItem x:Name="EditedFieldUp" Header="{x:Static res:Strings.MoveUp}" Command="{Binding MoveUpCommand}"
-                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueUp}}" />
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueUp}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="arrow-up" /></MenuItem.Icon>
+                      </MenuItem>
                       <MenuItem x:Name="EditedFieldDown" Header="{x:Static res:Strings.MoveDown}" Command="{Binding MoveDownCommand}"
-                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueDown}}" />
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueDown}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="arrow-down" /></MenuItem.Icon>
+                      </MenuItem>
                       <Separator />
-                      <MenuItem x:Name="EditedFieldRemove" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
-                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}" />
+                      <MenuItem x:Name="EditedFieldRemove" Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                      </MenuItem>
                     </ctl:ButtonMenu>
                   </Button.Flyout>
                 </Button>
@@ -635,7 +647,7 @@
                                        Text="{Binding MoveQuery}"
                                        PlaceholderText="{Binding MoveTitle}"
                                        AutomationProperties.Name="{Binding MoveTitle}" />
-                      <TextBlock Classes="menu-group" Text="{x:Static res:Strings.Folders}" />
+                      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Folders}" />
                       <!-- No folder first, then the folders; where the item is already is checked. -->
                       <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
                         <ItemsControl.ItemTemplate>
@@ -643,21 +655,21 @@
                             <Button Classes="menu-row" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
                                     AutomationProperties.Name="{Binding Spoken}">
                               <Grid ColumnDefinitions="Auto,*,Auto">
-                                <ctl:KpIcon Classes="small" Icon="{Binding Mark}" />
+                                <ctl:KpIcon Icon="{Binding Mark}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <ctl:KpIcon Grid.Column="2" Classes="small current" Icon="check" IsVisible="{Binding IsCurrent}" />
+                                <ctl:KpIcon Grid.Column="2" Classes="current" Icon="check" IsVisible="{Binding IsCurrent}" />
                               </Grid>
                             </Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <Separator />
+                      <Separator Classes="menu" />
                       <Button x:Name="MoveNewFolder" Classes="menu-row" Command="{Binding NewFolderForChosenItemsCommand}"
                               AutomationProperties.Name="{x:Static res:Strings.NewFolderLabel}">
-                        <StackPanel>
-                          <ctl:KpIcon Classes="small" Icon="folder-plus" />
-                          <TextBlock Text="{x:Static res:Strings.NewFolderLabel}" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*">
+                          <ctl:KpIcon Icon="folder-plus" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.NewFolderLabel}" />
+                        </Grid>
                       </Button>
                     </StackPanel>
                   </Border>

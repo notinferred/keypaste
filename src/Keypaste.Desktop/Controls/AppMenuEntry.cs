@@ -3,7 +3,11 @@ using Avalonia.Input;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>An entry in one of the app's menus.</summary>
-internal abstract record AppMenuEntry;
+internal abstract record AppMenuEntry
+{
+    /// <summary>The library drawing beside the entry in a menu the app draws.</summary>
+    internal string? Icon { get; init; }
+}
 
 /// <summary>The line between two groups of a menu's commands.</summary>
 internal sealed record AppMenuSeparator : AppMenuEntry;
@@ -21,6 +25,9 @@ internal sealed record AppMenuGroup(string Header, IReadOnlyList<AppMenuEntry> E
 /// <param name="Run">What it does.</param>
 internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys, Func<bool> CanRun, Action Run) : AppMenuEntry
 {
+    /// <summary>Whether choosing this command removes something, even if it asks first.</summary>
+    internal bool IsDestructive { get; init; }
+
     /// <summary>Whether a chord runs it, where that differs from <see cref="CanRun"/>: the text commands leave a field's own keys to the field.</summary>
     internal Func<bool>? ChordCanRun { get; init; }
 

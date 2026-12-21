@@ -24,13 +24,6 @@
     </ControlTemplate>
 
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-      <Style Selector="^">
-        <Setter Property="MinHeight" Value="{StaticResource KpMenuHeight}" />
-        <Setter Property="Padding" Value="{StaticResource KpMenuRowPadding}" />
-        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-      </Style>
       <Style Selector="^ /template/ ContentControl#PART_IconPresenter">
         <Setter Property="Width" Value="{StaticResource KpMenuIconSize}" />
         <Setter Property="Height" Value="{StaticResource KpMenuIconSize}" />
@@ -91,7 +84,30 @@
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
   </Style>
-  <Style Selector="MenuItem > ctl|KpIcon">
+  <!-- Menus and popovers share the row. A search can keep typing while its active suggestion shows keyboard focus. -->
+  <Style Selector="MenuItem[Focusable=True], Button.menu-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpMenuHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpMenuRowPadding}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+  </Style>
+  <Style Selector="Button.menu-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.menu-row.two">
+    <Setter Property="Padding" Value="{StaticResource KpMenuRowTwoPadding}" />
+  </Style>
+  <Style Selector="Button.menu-row > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpMenuRowGap}" />
+  </Style>
+  <Style Selector="Button.menu-row > Grid > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="MenuItem > ctl|KpIcon, Button.menu-row > Grid > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -99,7 +115,19 @@
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-  <Style Selector="MenuItem:pointerover > ctl|KpIcon, MenuItem:selected > ctl|KpIcon, MenuItem:checked > ctl|KpIcon, MenuItem > ctl|KpIcon[Icon=check]">
+  <Style Selector="Button.menu-row:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Grid.menu-actions:pointerover > Button.menu-row /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.menu-row:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.menu-row.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover > ctl|KpIcon, MenuItem:selected > ctl|KpIcon, MenuItem:checked > ctl|KpIcon, MenuItem > ctl|KpIcon[Icon=check],
+                   Button.menu-row:pointerover > Grid > ctl|KpIcon:not(.detail),
+                   Grid.menu-actions:pointerover > Button.menu-row > Grid > ctl|KpIcon:not(.detail),
+                   Button.menu-row:focus-visible > Grid > ctl|KpIcon:not(.detail),
+                   Button.menu-row.active > Grid > ctl|KpIcon:not(.detail),
+                   Button.menu-row > Grid > ctl|KpIcon.current">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="MenuItem.danger">
@@ -111,7 +139,11 @@
   <Style Selector="MenuItem.danger:not(:disabled) /template/ ContentPresenter#PART_HeaderPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
-  <Style Selector="MenuItem:disabled > ctl|KpIcon">
+  <Style Selector="Button.menu-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="MenuItem:disabled > ctl|KpIcon, Button.menu-row:disabled > Grid > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForegroundDisabled}" />
   </Style>
 </Styles>
