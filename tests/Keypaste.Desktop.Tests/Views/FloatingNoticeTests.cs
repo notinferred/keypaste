@@ -48,6 +48,7 @@ public sealed class FloatingNoticeTests
         shell.Settle();
         Assert.False(warning.IsEffectivelyVisible);
         Assert.Equal(Strings.CaptureHideFailed, settings.CaptureWarning.Error);
+        Assert.Equal(before, Placed(shell, "ContentArea"));
     });
 
     [Fact]
@@ -55,21 +56,29 @@ public sealed class FloatingNoticeTests
     {
         using var shell = new RenderedShell();
         shell.PressLock();
+        shell.Settle();
         var form = Assert.IsType<UnlockViewModel>(shell.Window.GetVisualDescendants().OfType<UnlockView>().Single().DataContext);
+        var links = shell.Named<StackPanel>("LockFoot");
+        var fields = shell.Named<UnlockForm>("Form");
+        var scroller = shell.Named<ScrollViewer>("FormScroller");
+        Rect BoundsOf(Control child) => new(child.TranslatePoint(default, shell.Window)!.Value, child.Bounds.Size);
+        var before = (BoundsOf(links), BoundsOf(fields), BoundsOf(scroller));
+        Assert.Equal(0, ToastClearance.GetFoot(scroller));
 
         form.CaptureWarning.Report(true);
         shell.Settle();
         var notice = shell.Named<TextBlock>("CaptureNotice");
-        var links = shell.Named<StackPanel>("LockFoot");
         Assert.True(notice.IsEffectivelyVisible);
         Assert.Equal(Strings.CaptureHideFailed, Announcer.GetSays(notice));
         Assert.True(notice.TranslatePoint(default, links)!.Value.Y + notice.Bounds.Height <= 0);
-        Assert.True(ToastClearance.GetFoot(shell.Named<ScrollViewer>("FormScroller")) > 0);
+        Assert.True(ToastClearance.GetFoot(scroller) > 0);
+        Assert.Equal(before, (BoundsOf(links), BoundsOf(fields), BoundsOf(scroller)));
 
         form.CaptureWarning.Report(null);
         shell.Settle();
         Assert.False(notice.IsEffectivelyVisible);
-        Assert.Equal(0, ToastClearance.GetFoot(shell.Named<ScrollViewer>("FormScroller")));
+        Assert.Equal(0, ToastClearance.GetFoot(scroller));
+        Assert.Equal(before, (BoundsOf(links), BoundsOf(fields), BoundsOf(scroller)));
     });
 
     [Fact]

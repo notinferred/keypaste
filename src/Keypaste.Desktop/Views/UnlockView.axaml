@@ -13,29 +13,32 @@
   <Panel DragDrop.AllowDrop="True">
     <ctl:VaultScreen ctl:ToastClearance.Foot="{Binding #CaptureNotices.Bounds.Height}">
       <ScrollViewer Name="FormScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <!-- Keep the form centred in the viewport when a warning adds scroll room under it. -->
+        <Border MinHeight="{Binding #FormScroller.Bounds.Height}">
+          <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
 
-          <views:FirstRunView Name="FirstRun" DataContext="{Binding FirstRun}" IsVisible="{Binding $parent[views:UnlockView].((vm:UnlockViewModel)DataContext).ShowsFirstRunStep, FallbackValue=False}" />
+            <views:FirstRunView Name="FirstRun" DataContext="{Binding FirstRun}" IsVisible="{Binding $parent[views:UnlockView].((vm:UnlockViewModel)DataContext).ShowsFirstRunStep, FallbackValue=False}" />
 
-          <views:UnlockForm Name="Form" Classes="full-window">
-            <views:UnlockForm.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="!ShowsFirstRunStep" />
-                <Binding Path="!ShowsNoVault" />
-              </MultiBinding>
-            </views:UnlockForm.IsVisible>
-          </views:UnlockForm>
+            <views:UnlockForm Name="Form" Classes="full-window">
+              <views:UnlockForm.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!ShowsFirstRunStep" />
+                  <Binding Path="!ShowsNoVault" />
+                </MultiBinding>
+              </views:UnlockForm.IsVisible>
+            </views:UnlockForm>
 
-          <!-- No vault chosen outside the vault screen, as when the chosen one is missing: what happened, and what to do about it. -->
-          <StackPanel Name="NoVault" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding ShowsNoVault}">
-            <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.ChooseAVaultToUnlock}" />
-            <TextBlock Classes="fw-help error" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasLooseError}" />
-            <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasMissing}">
-              <Button Name="ForgetMissing" Classes="ghost" Content="{x:Static res:Strings.RemoveFromList}" Command="{Binding ForgetMissingCommand}" />
-              <Button Name="LocateMissing" Grid.Column="2" Content="{x:Static res:Strings.LocateEllipsis}" Command="{Binding LocateMissingCommand}" />
-            </Grid>
-          </StackPanel>
-        </Panel>
+            <!-- No vault chosen outside the vault screen, as when the chosen one is missing: what happened, and what to do about it. -->
+            <StackPanel Name="NoVault" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding ShowsNoVault}">
+              <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.ChooseAVaultToUnlock}" />
+              <TextBlock Classes="fw-help error" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasLooseError}" />
+              <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasMissing}">
+                <Button Name="ForgetMissing" Classes="ghost" Content="{x:Static res:Strings.RemoveFromList}" Command="{Binding ForgetMissingCommand}" />
+                <Button Name="LocateMissing" Grid.Column="2" Content="{x:Static res:Strings.LocateEllipsis}" Command="{Binding LocateMissingCommand}" />
+              </Grid>
+            </StackPanel>
+          </Panel>
+        </Border>
       </ScrollViewer>
 
       <!-- The foot: another vault, from those this computer opened or a file, a new vault and the selected vault's backups; on the vault
