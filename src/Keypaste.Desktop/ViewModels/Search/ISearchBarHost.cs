@@ -27,6 +27,9 @@ internal interface ISearchBarHost
     /// <summary>Whether more than one vault is unlocked, so All vaults differs from This vault.</summary>
     bool SeveralVaultsUnlocked { get; }
 
+    /// <summary>Checks for unsaved work before a search changes the list or replaces it with another scope.</summary>
+    void BeforeSearch(Action change);
+
     /// <summary>Runs a search in the list, and says how many items it found.</summary>
     int Run(string query, SearchScope scope);
 

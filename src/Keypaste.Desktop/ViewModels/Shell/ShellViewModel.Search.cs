@@ -168,6 +168,8 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         return _finder;
     }
 
+    void ISearchBarHost.BeforeSearch(Action change) => Leave(change, () => SearchBar.Show(Search));
+
     int ISearchBarHost.Run(string query, SearchScope scope)
     {
         var searching = query.Length > 0;

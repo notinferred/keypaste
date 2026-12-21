@@ -206,8 +206,6 @@ internal sealed partial class EntryDetailViewModel
         }
 
         StartEditTimer();
-        EditCommand.NotifyCanExecuteChanged();
-        CancelCommand.NotifyCanExecuteChanged();
         return true;
     }
 
@@ -292,8 +290,6 @@ internal sealed partial class EntryDetailViewModel
         }
 
         StopEditTimer();
-        EditCommand.NotifyCanExecuteChanged();
-        CancelCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The Delete key on a selected field outside Edit: asks "Delete <i>field</i>?" first.</summary>

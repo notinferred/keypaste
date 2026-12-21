@@ -776,23 +776,27 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             return;
         }
 
-        Scope = scope;
-
-        // A search under way looks again where it now points.
-        if (IsSearching)
+        if (!IsSearching)
         {
-            Run(Query);
-        }
-        else
-        {
+            Scope = scope;
             Refresh();
+            return;
         }
+
+        // Leave both the list and the scope alone until any draft has been dealt with.
+        var query = Query;
+        _host.BeforeSearch(() =>
+        {
+            Scope = scope;
+            RunNow(query);
+        });
     }
 
     /// <summary>Searches the list, and keeps the search among recent ones when it found something.</summary>
-    internal void Run(string text)
+    internal void Run(string text) => _host.BeforeSearch(() => RunNow(text.Trim()));
+
+    private void RunNow(string query)
     {
-        var query = text.Trim();
         IsDropdownOpen = false;
         HandsBack = false;
         SetText(query);
@@ -813,6 +817,17 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>× or Escape: the list shows its place again.</summary>
     internal void Clear()
+    {
+        if (IsSearching)
+        {
+            _host.BeforeSearch(ClearNow);
+            return;
+        }
+
+        ClearNow();
+    }
+
+    private void ClearNow()
     {
         SetText(string.Empty);
         Query = string.Empty;

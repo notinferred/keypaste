@@ -7,6 +7,8 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -146,5 +148,95 @@ public sealed class ItemDraftTests
         shell.Settle();
         Assert.False(detail.IsEditing);
         Assert.Contains("work", shell.Session.Unlocked!.Tags(_github)!);
+    });
+
+    [Fact]
+    public Task The_header_can_open_another_edit_after_cancel_and_save() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.OpenPane();
+
+        foreach (var close in new[] { "CancelEdit", "SaveEdit", "CancelEdit" })
+        {
+            var detail = shell.Shell.EntriesInView!.Detail!;
+            var edit = shell.Named<Button>("EditItem");
+            Assert.True(edit.IsEffectivelyVisible);
+            Assert.True(edit.IsEffectivelyEnabled);
+            shell.Tap(edit);
+            shell.Settle();
+            Assert.True(detail.IsEditing);
+            detail.DraftUsername += "x";
+            shell.Tap(shell.Named<Button>(close));
+            shell.Settle();
+            Assert.False(detail.IsEditing);
+        }
+    });
+
+    [Fact]
+    public Task A_kind_that_hides_the_draft_waits_for_confirmation() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenEdit(shell);
+        var list = shell.Shell.EntriesInView!;
+        detail.NewNotes.Type('x');
+        list.ChooseKindCommand.Press(ItemPlace.Logins);
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.True(detail.IsEditing);
+        list.ChooseKindCommand.Press(ItemPlace.Cards);
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        shell.Shell.KeepDraftCommand.Press();
+        Assert.Equal(ItemPlace.Logins, list.Kind);
+        Assert.Same(detail, list.Detail);
+        Assert.True(detail.NewNotes.HasValue);
+        list.ChooseKindCommand.Press(ItemPlace.Cards);
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
+        Assert.True(detail.NewNotes.IsZeroed);
+        Assert.Equal(ItemPlace.Cards, list.Kind);
+        Assert.Null(list.Detail);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_search_that_rebuilds_the_list_waits_for_confirmation(bool clear) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(secondVault: "second");
+        shell.OpenPane();
+        var bar = shell.Shell.SearchBar;
+        var original = clear ? SearchScope.AllVaults : SearchScope.ThisVault;
+        bar.ChooseScopeCommand.Press(original);
+        bar.Run("github");
+        shell.Settle();
+        var detail = shell.Shell.EntriesInView!.Detail!;
+        detail.EditCommand.Press();
+        detail.NewNotes.Type('x');
+        void Change()
+        {
+            if (clear)
+            {
+                bar.Clear();
+            }
+            else
+            {
+                bar.ChooseScopeCommand.Press(SearchScope.AllVaults);
+            }
+        }
+
+        Change();
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        shell.Shell.KeepDraftCommand.Press();
+        Assert.Same(detail, shell.Shell.EntriesInView!.Detail);
+        Assert.True(detail.NewNotes.HasValue);
+        Assert.Equal(original, bar.Scope);
+        Assert.Equal("github", bar.Query);
+        Assert.Equal("github", shell.Shell.Search);
+
+        Change();
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
+        Assert.True(detail.NewNotes.IsZeroed);
+        Assert.Equal(clear ? string.Empty : "github", shell.Shell.Search);
+        Assert.Equal(!clear, shell.Shell.EntriesInView!.ListsSeveralVaults);
     });
 }
