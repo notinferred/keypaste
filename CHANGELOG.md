@@ -34,7 +34,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### Improved
 
 - **Desktop item fields.** A custom Note stays masked and offers Open and Copy. Escape closes the dialog and returns focus to the field. Built-in Notes keeps Reveal. Changing a field to Checkbox keeps keyboard focus on it. An invalid name underlines the row in red and shows the reason below it.
-- **Copying a field.** Return on a code row copies the current code. Release and press Return again on the same field to edit. Holding Return no longer opens Edit. Switching items clears the previous field’s Copied feedback and cancels a click in progress on a code. Copying from search shows Copied on a field only when it belongs to the same item.
+- **Copying a field.** Return on a code row copies the current code. Release and press Return again on the same field to edit. Only the latest successful copy shows a check, including copies from search and fields with identical labels. Switching items clears the old selection and cancels unfinished key presses and clicks so they cannot copy, reveal or open a different value.
 - **Desktop row actions.** Point at a row or move the keyboard into it to see its actions. In narrow windows, Save a copy and Go to field keep their icons, tooltips and screen reader names. The Copy label and its shortcut give way to keep one-time codes readable. Pressing Return twice on the eye shows and hides the value without starting an edit.
 - **Desktop tables.** Details and Settings give names and values consistent spacing. In narrow windows, long names leave room for the value and its controls.
 - **Desktop choices.** Dropdowns mark the current choice with a check. The Log and Agents menus tell screen readers which value is in effect.
