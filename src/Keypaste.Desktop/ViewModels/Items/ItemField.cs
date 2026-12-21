@@ -36,7 +36,7 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     /// <summary>Only text the type shows in the clear. A hidden value goes straight from its source to the drawing control.</summary>
     internal abstract string DisplayValue { get; }
 
-    internal bool IsMasked => Type is FieldType.Secret or FieldType.Note;
+    internal bool IsMasked => Type is FieldType.Secret or FieldType.Note or FieldType.File;
 
     internal bool IsMultiline => Type == FieldType.Note;
 

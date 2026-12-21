@@ -33,7 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
-- **Desktop item fields.** Return on a one-time code row copies its current code. An invalid field name underlines the row in red. The reason appears below it without moving the name or value.
+- **Desktop item fields.** A custom Note stays masked and offers Open and Copy. Built-in Notes keeps Reveal. Return on a one-time code row copies its current code. An invalid field name underlines the row in red. The reason appears below it without moving the name or value.
 - **Desktop row actions.** Point at a row or move the keyboard into it to see its actions. In narrow windows, Save a copy and Go to field keep their icons, tooltips and screen reader names. The Copy label and its shortcut give way to keep one-time codes readable. Pressing Return twice on the eye shows and hides the value without starting an edit.
 - **Desktop tables.** Details and Settings give names and values consistent spacing. In narrow windows, long names leave room for the value and its controls.
 - **Desktop choices.** Dropdowns mark the current choice with a check. The Log and Agents menus tell screen readers which value is in effect.

@@ -289,7 +289,7 @@
       </items:ItemFieldTemplate.Row>
       <items:ItemFieldTemplate.Copy>
         <DataTemplate x:DataType="itemsvm:ItemField">
-          <ctl:CopyableValue Words="True" IsVisible="{Binding ShowsValue}" Masked="{Binding IsMasked}"
+          <ctl:CopyableValue Words="True" IsVisible="{Binding ShowsValue}" Masked="{Binding RevealSource, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Command="{Binding CopyValueCommand}" CommandClick="{Binding ClickCommand}"
                              ClickIcon="{Binding ClickIcon}" ClickVerb="{Binding ClickVerb}"
                              Subject="{Binding DisplayName}" CopyTip="{Binding CopyTip}" />
@@ -306,6 +306,11 @@
                              WrapsShownValue="{Binding IsMultiline}" AutomationProperties.Name="{Binding ValueName}" />
         </DataTemplate>
       </items:ItemFieldTemplate.Masked>
+      <items:ItemFieldTemplate.MaskOnly>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <ctl:RevealedValue MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding ValueName}" />
+        </DataTemplate>
+      </items:ItemFieldTemplate.MaskOnly>
       <items:ItemFieldTemplate.Code>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <Panel>

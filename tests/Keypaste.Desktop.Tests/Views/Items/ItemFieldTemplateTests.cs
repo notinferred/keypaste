@@ -59,17 +59,25 @@ public sealed class ItemFieldTemplateTests
                 Assert.Same(row == other ? (object)custom : detail, target);
                 Assert.Equal(row.Label, cell.Subject);
                 Assert.Equal(row.Label, ControlAutomationPeer.CreatePeerForElement(row).GetName());
-                Assert.Equal(type is FieldType.Secret or FieldType.Note, cell.Masked);
+                var hasReveal = type == FieldType.Secret || (type == FieldType.Note && row == fixedRow);
+                Assert.Equal(hasReveal, cell.Masked);
                 Assert.Equal(cell.Masked, cell.RevealToggle.IsVisible);
                 Assert.Equal(type == FieldType.Url || (type == FieldType.Note && row == other), cell.OpenButton.IsVisible);
                 Assert.Same(detail.EditCommand, RowKeys.GetEdit(row));
-                if (cell.Masked)
+                if (type is FieldType.Secret or FieldType.Note)
                 {
                     var hidden = Assert.IsType<RevealedValue>(cell.Content);
-                    Assert.Equal(type == FieldType.Note, hidden.WrapsShownValue);
+                    Assert.Equal(type == FieldType.Note && hasReveal, hidden.WrapsShownValue);
                     Assert.Equal(new string('•', 12), hidden.Rendered);
                     Assert.Empty(cell.GetVisualDescendants().OfType<SelectableTextBlock>());
-                    Assert.Same(hidden, cell.RevealToggle.Target);
+                    Assert.Same(hasReveal ? hidden : null, cell.RevealToggle.Target);
+                    Assert.Equal(hasReveal, hidden.Source is not null);
+                    if (!hasReveal)
+                    {
+                        hidden.ToggleReveal();
+                        Assert.False(hidden.IsRevealed);
+                        Assert.Same(custom.OpenNoteCommand, cell.CommandClick);
+                    }
                 }
                 else
                 {
@@ -170,7 +178,8 @@ public sealed class ItemFieldTemplateTests
         Assert.NotSame(password, template.Build(detail.UsernameField, password));
         Assert.Throws<ArgumentOutOfRangeException>(() => new BuiltInField(detail, NewItemField.Tags));
         using var file = new EntryFieldRow(detail, new EntryField("Token", true, false) { Type = FieldType.File });
-        Assert.Null(template.Build(file, password));
+        var filePanel = Assert.IsType<Grid>(template.Build(file, password));
+        Assert.NotSame(password, Assert.Single(filePanel.Children.OfType<FieldRow>()));
         using var disguised = new EntryFieldRow(detail, new EntryField("Token", true, false) { Type = FieldType.Text });
         Assert.Equal(FieldType.Secret, disguised.Type);
         Assert.Empty(disguised.DisplayValue);
@@ -204,6 +213,54 @@ public sealed class ItemFieldTemplateTests
         var mail = Copy(ItemEditTests.FieldRowOf(shell, "Contact"));
         Assert.Equal(Strings.Write, mail.ClickVerb);
         Assert.Same(Assert.IsType<EntryFieldRow>(mail.DataContext).WriteCommand, mail.CommandClick);
+        AssertPrivate(shell);
+    });
+
+    [Fact]
+    public Task A_named_file_keeps_its_mask_and_copy_edit_and_type_actions_separate_from_attachments() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-named-file-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "First"), [new FieldWrite("Export", _custom, Type: FieldType.File)]);
+        });
+        var detail = Open(shell).Detail!;
+        var row = ItemEditTests.FieldRowOf(shell, "Export");
+        var field = Assert.IsType<EntryFieldRow>(row.DataContext);
+        Assert.Empty(detail.Attachments.Rows);
+        Assert.Equal("Export", row.Label);
+        Assert.Null(field.Value);
+        var cell = Copy(row);
+        var hidden = Assert.IsType<RevealedValue>(cell.Content);
+        Assert.Null(hidden.Source);
+        Assert.Null(cell.RevealToggle.Target);
+        Assert.False(cell.RevealToggle.IsVisible);
+        Assert.False(cell.OpenButton.IsVisible);
+        Assert.Empty(cell.GetVisualDescendants().OfType<SelectableTextBlock>());
+        hidden.ToggleReveal();
+        Assert.False(hidden.IsRevealed);
+        Assert.Equal(new string('•', 12), hidden.Rendered);
+        AssertPrivate(shell);
+
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Return(shell);
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.Content == _custom; }, TimeSpan.FromSeconds(5), "the named file was not copied");
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.Same(detail.EditCommand, RowKeys.GetEdit(row));
+        field.TypeAndRulesCommand.Execute(null);
+        var secret = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Secret);
+        Assert.True(secret.IsOffered && secret.Command.CanExecute(secret));
+        secret.Command.Execute(secret);
+        Eventually.Holds(() =>
+        {
+            shell.Settle();
+            return detail.ListedFields.Any(item => item.Name == "Export" && item.Type == FieldType.Secret);
+        }, TimeSpan.FromSeconds(5), "the new type was not saved");
+        var changed = ItemEditTests.FieldRowOf(shell, "Export");
+        Assert.True(Copy(changed).RevealToggle.IsVisible);
+        Assert.True(RowKeys.Begin(changed));
+        shell.Settle();
+        Assert.True(detail.IsEditing);
         AssertPrivate(shell);
     });
 

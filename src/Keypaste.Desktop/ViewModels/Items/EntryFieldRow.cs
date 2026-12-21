@@ -238,7 +238,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <inheritdoc/>
     public int MaskedLength => MaskWidth;
 
-    internal override IRevealSource? RevealSource => IsMasked ? this : null;
+    internal override IRevealSource? RevealSource => Type == FieldType.Secret ? this : null;
 
     internal override AsyncRelayCommand CopyValueCommand { get; }
 

@@ -17,6 +17,7 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
     public required IDataTemplate Copy { get; set; }
     public required IDataTemplate Plain { get; set; }
     public required IDataTemplate Masked { get; set; }
+    public required IDataTemplate MaskOnly { get; set; }
     public required IDataTemplate Code { get; set; }
     public required IDataTemplate Checkbox { get; set; }
     public required IDataTemplate PrivateKey { get; set; }
@@ -53,6 +54,8 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         var cell = field.Type switch
         {
             FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Date => Copyable(field, Plain, part),
+            // A named File is stored text. Attachments have their own list.
+            FieldType.File or FieldType.Note when field is EntryFieldRow => Copyable(field, MaskOnly, part),
             FieldType.Secret or FieldType.Note => Copyable(field, Masked, part),
             FieldType.OneTimeCode => Code.Build(field),
             FieldType.Checkbox => Checkbox.Build(field),
@@ -60,7 +63,6 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
             FieldType.Certificate => Certificate.Build(field),
             FieldType.Passkey => Passkey.Build(field),
             FieldType.Reference => Reference.Build(field),
-            // Files live in the attachment list and have no text or copy path here.
             _ => null,
         };
 
