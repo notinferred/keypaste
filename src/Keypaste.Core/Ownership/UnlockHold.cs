@@ -18,7 +18,7 @@ public enum UnlockHoldOutcome
     /// <summary>keypaste was closed, and the app started for the request failed to start or to listen for the vault in time: the requester is refused with the reason, as with no app (S-0008c).</summary>
     StartFailed = 4,
 
-    /// <summary>The app answered a withdrawal but could not confirm an audit line for it.</summary>
+    /// <summary>The app reported that it could not record the refusal of an agent's wait.</summary>
     Unrecorded = 5,
 }
 
@@ -149,18 +149,19 @@ public static class UnlockHold
                     unanswered = 0;
                     continue;
                 case UnlockWaitState.Gone:
-                    if (!confirmWithdrawal || recorded is null)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                    }
-                    else if (recorded is false && cancellationToken.IsCancellationRequested)
+                    // The bridge may learn of cancellation after this status reaches it.
+                    if (confirmWithdrawal && recorded is false)
                     {
                         return (UnlockHoldOutcome.Unrecorded, "the app could not record the refusal");
                     }
 
-                    if (recorded is null && receipts is not null)
+                    if (!confirmWithdrawal || recorded is null)
                     {
-                        return (UnlockHoldOutcome.NoApp, string.Empty);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (receipts is not null)
+                        {
+                            return (UnlockHoldOutcome.NoApp, string.Empty);
+                        }
                     }
 
                     return (UnlockHoldOutcome.StayedLocked, "nobody unlocked the vault in keypaste in time");

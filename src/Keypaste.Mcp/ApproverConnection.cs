@@ -44,7 +44,7 @@ internal enum ApproverOutcome
     /// <summary>keypaste was closed, and the app the bridge started for the request failed to start or to open at the vault's unlock in time: nothing was sent, and the agent is refused as with no app.</summary>
     NotStarted = 8,
 
-    /// <summary>The app acknowledged a withdrawn wait without recording it. The bridge must record the failure.</summary>
+    /// <summary>The app could not record the wait's refusal. The bridge must record the failure.</summary>
     Unrecorded = 9,
 }
 
