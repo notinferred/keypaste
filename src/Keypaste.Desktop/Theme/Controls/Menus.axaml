@@ -175,6 +175,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Button.menu-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>

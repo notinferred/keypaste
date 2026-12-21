@@ -38,7 +38,7 @@
       <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{StaticResource KpSlate80}" />
       <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="KpDim" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="Transparent" />
       <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="KpDim" />
 
       <SolidColorBrush x:Key="ToggleButtonBackground" Color="{StaticResource KpWhiteA5}" />

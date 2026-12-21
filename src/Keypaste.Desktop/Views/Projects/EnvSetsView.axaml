@@ -220,7 +220,7 @@
             <StackPanel Classes="projects-name-problem" IsVisible="{Binding HasNewProjectProblem}">
               <TextBlock x:Name="NewProjectProblem" Classes="caption danger" TextWrapping="Wrap"
                          ctl:Announcer.Says="{Binding NewProjectProblem}" Text="{Binding NewProjectProblem}" />
-              <Button x:Name="OpenTakenProject" Classes="link" Content="{x:Static res:Strings.OpenIt}" Command="{Binding OpenTakenCommand}" IsVisible="{Binding IsNameTaken}" />
+              <Button x:Name="OpenTakenProject" Classes="link label" Content="{x:Static res:Strings.OpenIt}" Command="{Binding OpenTakenCommand}" IsVisible="{Binding IsNameTaken}" />
             </StackPanel>
           </StackPanel>
           <StackPanel Grid.Column="2" Classes="item-toolbar">
@@ -707,7 +707,7 @@
                                     </ctl:RevealedValue.IsVisible>
                                   </ctl:RevealedValue>
                                   <!-- Not set in this stage: a click sets it, and where another stage holds it the row says which. -->
-                                  <Button Classes="link not-set" Command="{Binding Selected.Act}" IsVisible="{Binding IsMissingHere}"
+                                  <Button Classes="ghost not-set" Command="{Binding Selected.Act}" IsVisible="{Binding IsMissingHere}"
                                           AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.SetAValueForValue}}">
                                     <StackPanel>
                                       <TextBlock Text="{x:Static res:Strings.NotSet}" />

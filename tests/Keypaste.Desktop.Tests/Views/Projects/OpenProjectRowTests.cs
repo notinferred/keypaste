@@ -1,4 +1,8 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
@@ -15,6 +19,27 @@ namespace Keypaste.Desktop.Tests.Views.Projects;
 [Trait("Level", "UI")]
 public sealed class OpenProjectRowTests
 {
+    [Fact]
+    public Task Not_set_is_dim_and_the_keyboard_opens_its_missing_value_in_this_stage() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-unset-", vault => ProjectVariables.Set(vault, "billing", "prod", "SENTRY_DSN", "live"));
+        var project = shell.OpenProject();
+        var button = shell.Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == "Set a value for SENTRY_DSN");
+        var words = button.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Not set");
+        Assert.Equal(28, button.Bounds.Height);
+        Assert.Equal(12.5, words.FontSize);
+        Assert.True(button.TryFindResource("KpDim", button.ActualThemeVariant, out var dim));
+        Assert.Equal(((ISolidColorBrush)dim!).Color, ((ISolidColorBrush)words.Foreground!).Color);
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.Equal("dev", project.SelectedProfile);
+        Assert.Equal("SENTRY_DSN", project.Paste.NewName);
+        Assert.True(project.Rows.Single(row => row.Key == "SENTRY_DSN").IsMissingHere);
+    });
+
     [Fact]
     public Task The_list_draws_the_environment_Environments_opened_as_chosen() => HeadlessSession.On(() =>
     {

@@ -776,6 +776,7 @@
   <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
        more, as a picker's does for a pick, is greyed as any disabled button is. -->
   <Style Selector="Border.claim.arming Button.claim:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />

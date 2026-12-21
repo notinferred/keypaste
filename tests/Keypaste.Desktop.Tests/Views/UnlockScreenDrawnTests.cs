@@ -103,13 +103,16 @@ public sealed class UnlockScreenDrawnTests
         Assert.True(unlock.IsEffectivelyVisible);
         Assert.Equal(Colors.Transparent, ((ISolidColorBrush)face.Background!).Color);
         Assert.Equal(ColorOf("KpDim"), ((ISolidColorBrush)face.Foreground!).Color);
-        Assert.Equal(new Thickness(1), face.BorderThickness);
+        Assert.Equal(1, face.BoxShadow.Count);
+        Assert.True(face.BoxShadow[0] is { IsInset: true, Spread: 1, Blur: 0 });
+        Assert.Equal(ColorOf("KpLine"), face.BoxShadow[0].Color);
         var bounds = unlock.Bounds;
 
         model.Type('x');
         WindowInput.Drain();
         Assert.True(unlock.IsEffectivelyEnabled);
         Assert.Equal(bounds, unlock.Bounds);
+        Assert.Equal(0, face.BoxShadow.Count);
         Assert.Equal(ColorOf("AccentButtonBackground"), ((ISolidColorBrush)face.Background!).Color);
         AccentElements.AssertOne(window, unlock, "the lock screen");
     });

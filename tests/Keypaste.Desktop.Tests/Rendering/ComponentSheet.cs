@@ -32,6 +32,7 @@ internal static class ComponentSheet
     [
         ("button-default", 150, 46, () => Button("Copy as .env")),
         ("button-default-focus", 150, 46, () => Focused(Button("Copy as .env"))),
+        // The quiet action is a muted ghost button. A table's quiet menu shows its value and a chevron.
         ("button-quiet", 150, 46, () => Button("Recent", "ghost")),
         ("button-primary", 150, 46, () => Button("Unlock", "primary")),
         ("button-primary-focus", 150, 46, () => Focused(Button("Unlock", "primary"))),
@@ -85,7 +86,7 @@ internal static class ComponentSheet
 
         ("note-warn", 420, 56, () => Surface("statement warn", Text("The vault was changed on another computer."), stretch: true)),
         ("note-info", 420, 56, () => Surface("statement", Text("The vault was changed on another computer."), stretch: true)),
-        ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "ghost") } } }),
+        ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "link") } } }),
         ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
     ];

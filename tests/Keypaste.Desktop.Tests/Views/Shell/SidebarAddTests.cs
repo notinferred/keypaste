@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -34,7 +37,7 @@ public sealed class SidebarAddTests
     {
         using var shell = new RenderedShell("keypaste-sidebar-new-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        Assert.Equal(Strings.NewLabel, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(_newName)));
+        Assert.Equal(Strings.NewLabel, AutomationProperties.GetName(shell.Named<Button>(_newName)));
 
         var (menu, _) = shell.OpenMenu(_newName);
         Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(row => row.IsVisible && Equals(row.CommandParameter, ItemTemplate.Card)));
@@ -93,8 +96,21 @@ public sealed class SidebarAddTests
         Assert.True(Left(newButton) < Left(lockButton), "New comes before Lock");
         Assert.True(WindowChrome.ActionsAtStart ? Left(lockButton) < Left(search) : Left(newButton) > Left(search) + search.Bounds.Width);
         Assert.All([newButton, lockButton], button => Assert.DoesNotContain("primary", button.Classes));
+        Assert.Equal(Strings.NewLabel, AutomationProperties.GetName(newButton));
+        Assert.Equal(Strings.LockNow, AutomationProperties.GetName(lockButton));
+        Assert.Equal(30, newButton.Bounds.Height);
+        Assert.Equal(new Thickness(8, 0), newButton.Padding);
+        Assert.Equal(7, Assert.IsType<StackPanel>(newButton.Content).Spacing);
+        Assert.Equal(new Size(30, 30), lockButton.Bounds.Size);
+        var icon = Assert.IsType<KpIcon>(lockButton.Content);
+        Assert.Equal("lock", icon.Icon);
+        Assert.True(icon.TryFindResource("KpMuted", icon.ActualThemeVariant, out var muted));
+        Assert.Equal(((ISolidColorBrush)muted!).Color, ((ISolidColorBrush)icon.Foreground!).Color);
         Assert.Equal(WindowChrome.TitleBarHeight, shell.Named<Border>("TitleBar").Bounds.Height);
 
+        shell.Hover(lockButton);
+        Assert.True(icon.TryFindResource("KpInk", icon.ActualThemeVariant, out var ink));
+        Assert.Equal(((ISolidColorBrush)ink!).Color, ((ISolidColorBrush)icon.Foreground!).Color);
         shell.Tap(lockButton);
         RenderedShell.Drain();
         Assert.False(shell.Session.IsUnlocked);
@@ -198,7 +214,7 @@ public sealed class SidebarAddTests
     {
         using var shell = new RenderedShell("keypaste-vault-menu-", secondVault: "acme");
         var heading = shell.Named<Button>("VaultHeading");
-        Assert.Equal(Strings.VaultMenu, Avalonia.Automation.AutomationProperties.GetName(heading));
+        Assert.Equal(Strings.VaultMenu, AutomationProperties.GetName(heading));
         Assert.Equal(shell.Shell.VaultInView.Title, heading.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
 
         var (menu, _) = shell.OpenMenu("VaultHeading");
@@ -266,7 +282,7 @@ public sealed class SidebarAddTests
         using var shell = new RenderedShell("keypaste-sidebar-new-project-", vault => ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "dev-db"));
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var plus = shell.Named<Button>("NewProjectButton");
-        Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(plus));
+        Assert.Equal(Strings.NewProject, AutomationProperties.GetName(plus));
 
         WindowInput.Press(shell.Window, plus);
         WindowInput.Release(shell.Window, plus);
@@ -281,11 +297,22 @@ public sealed class SidebarAddTests
         Assert.True(Assert.IsType<ListBoxItem>(stages.ContainerFromIndex(1)).IsSelected);
         var name = shell.Named<TextBox>("NewProjectName");
         Assert.True(name.IsFocused);
-        Assert.Equal(Strings.ProjectName, Avalonia.Automation.AutomationProperties.GetName(name));
+        Assert.Equal(Strings.ProjectName, AutomationProperties.GetName(name));
 
-        string?[] starts = ["StartBlank", "StartDotEnv", "StartFolder"];
-        Assert.Equal([Strings.StartBlank, Strings.StartDotEnv, Strings.StartFolder], starts.Select(start => Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(start!))));
-        Assert.All(starts, start => Assert.False(shell.Named<Button>(start!).IsEffectivelyEnabled));
+        var add = shell.Window.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && AutomationProperties.GetName(button) == Strings.AddStage);
+        var label = add.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.Equal(13, label.FontSize);
+        Assert.True(add.TryFindResource("KpDim", add.ActualThemeVariant, out var dim));
+        Assert.Equal(((ISolidColorBrush)dim!).Color, ((ISolidColorBrush)label.Foreground!).Color);
+        Button[] starts = [shell.Named<Button>("StartBlank"), shell.Named<Button>("StartDotEnv"), shell.Named<Button>("StartFolder")];
+        Assert.Equal([Strings.StartBlank, Strings.StartDotEnv, Strings.StartFolder], starts.Select(AutomationProperties.GetName));
+        Assert.All(starts.Append(add), button =>
+        {
+            Assert.False(button.IsEffectivelyEnabled);
+            var face = button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+            Assert.Equal(0, face.BoxShadow.Count);
+        });
 
         WindowInput.Type(shell.Window, "billing-api");
         Assert.True(shell.Named<Button>("StartBlank").IsEffectivelyEnabled);

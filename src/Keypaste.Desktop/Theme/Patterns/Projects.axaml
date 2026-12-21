@@ -42,8 +42,7 @@
       :is(Control).entry-find           Add item's search and its matches, 420 wide at most, the matches 240 high
   -->
 
-  <Style Selector="Button.place-row.add">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  <Style Selector="Button.place-row.add /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Button.place-row.add > StackPanel > ctl|KpIcon">
@@ -69,22 +68,21 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpPickLineSpacing}" />
   </Style>
-  <Style Selector="Button.link.not-set">
+  <Style Selector="Button.not-set">
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
-    <Setter Property="Cursor" Value="Arrow" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.link.not-set > StackPanel">
+  <Style Selector="Button.not-set > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpNotSetSpacing}" />
   </Style>
-  <Style Selector="Button.link.not-set > StackPanel > TextBlock">
+  <Style Selector="Button.not-set > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.link.not-set > StackPanel > TextBlock.set-elsewhere">
+  <Style Selector="Button.not-set > StackPanel > TextBlock.set-elsewhere">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -132,9 +130,6 @@
   <Style Selector="StackPanel.projects-name-problem > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
   </Style>
-  <Style Selector="StackPanel.projects-name-problem > Button.link">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-  </Style>
   <Style Selector="Button.projects-start">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -153,6 +148,7 @@
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
   <Style Selector="Button.projects-start:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>

@@ -95,7 +95,7 @@
                          AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
         <TextBlock Name="PasswordMessage" Classes="fw-help muted form-message" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
         <!-- A vault locked in the shell has no foot, so the form offers Restore a backup…; the lock screen keeps it in its foot. -->
-        <Button Name="RestoreBackup" Classes="link accent fw-restore-link" Classes.offered="{Binding OffersRestoreLink}" HorizontalAlignment="Left" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
+        <Button Name="RestoreBackup" Classes="link fw-restore-link" Classes.offered="{Binding OffersRestoreLink}" HorizontalAlignment="Left" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
 
         <!-- Use a key: one entry for every kind of key, offered until one is chosen; the key used last on this computer comes chosen. -->
         <Button Name="UseAKey" Classes="ghost fw-use-key" IsEnabled="{Binding CanTypePassword}" AutomationProperties.Name="{x:Static res:Strings.UseAKey}">
@@ -162,7 +162,7 @@
           <Border Classes="fw-row" Classes.refused="{Binding IsHardwareKeyRefused}">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="usb" />
-              <Button Name="HardwareKeySlot" Grid.Column="1" Classes="ghost fw-key-name" HorizontalAlignment="Left" Content="{x:Static res:Strings.YubiKey}" IsEnabled="{Binding !IsWaitingForTouch}">
+              <Button Name="HardwareKeySlot" Grid.Column="1" Classes="ghost fw-key-name" Classes.busy="{Binding IsWaitingForTouch}" HorizontalAlignment="Left" Content="{x:Static res:Strings.YubiKey}" IsEnabled="{Binding !IsWaitingForTouch}">
                 <Button.Flyout>
                   <ctl:ButtonMenu>
                     <MenuItem Name="SwitchSlot" Header="{Binding OtherSlotLabel}" Command="{Binding SwitchSlotCommand}" />
@@ -205,7 +205,7 @@
             <TextBlock Text="{x:Static res:Strings.WaitingForYourKey}" IsVisible="{Binding IsWaitingForTouch}" />
           </StackPanel>
         </Button>
-        <Button Name="CancelTouch" Classes="link accent" HorizontalAlignment="Center" IsVisible="{Binding IsWaitingForTouch}" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
+        <Button Name="CancelTouch" Classes="link" HorizontalAlignment="Center" IsVisible="{Binding IsWaitingForTouch}" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
 
         <!-- Opening a KeePass file's foot: Back to the files found or the create form, Open. -->
         <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsOpenFile}">

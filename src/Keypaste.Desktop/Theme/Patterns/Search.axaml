@@ -11,7 +11,6 @@
       Panel.search-bar         the field's control: the search field (ctl:SearchField, Theme/Parts) at search-width, with the room its
                                focus ring takes round it
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
-      Button.search-end        a menu row's end button: 14 px icons in muted on 24 px targets
       Border.search-menu       the menu box and the filter, hung 3 under the field by SearchBarView
       Button.search-row        a menu row with optional matched text, a second line and a trailing place, count or action
       Grid.filter-row          a filter row: the label in a 110 column, 36 high, at the meta size in text2
@@ -61,30 +60,6 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- A menu row's end button, bare until pointed at. -->
-  <Style Selector="Button.search-end">
-    <Setter Property="Width" Value="{DynamicResource KpSearchEndSize}" />
-    <Setter Property="Height" Value="{DynamicResource KpSearchEndSize}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpSearchEndSize}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.search-end /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Button.search-end:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="Button.search-end > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-  </Style>
-
   <!-- The menu and the filter: the menu box; SearchBarView hangs it 3 under the field and 2 past each side. -->
   <Style Selector="Border.search-menu > ScrollViewer">
     <Setter Property="MaxHeight" Value="{DynamicResource KpSearchMenuMaxHeight}" />
@@ -120,12 +95,12 @@
   <Style Selector="Button.search-row > Grid.with-action">
     <Setter Property="Margin" Value="{StaticResource KpSearchActionRoom}" />
   </Style>
-  <Style Selector="Grid.menu-actions > Button.search-end">
+  <Style Selector="Grid.menu-actions > Button.icon">
     <Setter Property="Opacity" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Margin" Value="{StaticResource KpSearchActionMargin}" />
   </Style>
-  <Style Selector="Grid.menu-actions:pointerover > Button.search-end, Grid.menu-actions > Button.search-end.active">
+  <Style Selector="Grid.menu-actions:pointerover > Button.icon, Grid.menu-actions > Button.icon.active">
     <Setter Property="Opacity" Value="1" />
   </Style>
 

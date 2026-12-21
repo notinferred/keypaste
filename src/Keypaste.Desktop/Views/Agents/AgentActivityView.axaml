@@ -298,7 +298,7 @@
                             </StackPanel>
                             <WrapPanel Classes="button-row" IsVisible="{Binding OffersNaming}">
                               <TextBlock Classes="cell-note" Text="{x:Static res:Strings.NoNameSoItUsesTheDefaults}" VerticalAlignment="Center" />
-                              <Button Name="GiveItAName" Classes="link" Content="{x:Static res:Strings.GiveItAName}"
+                              <Button Name="GiveItAName" Classes="link sm" Content="{x:Static res:Strings.GiveItAName}"
                                       Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).GiveNameCommand}"
                                       CommandParameter="{Binding}" />
                             </WrapPanel>
@@ -337,7 +337,7 @@
                           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vaults}" IsVisible="{Binding ShowsReach}">
                             <TextBlock Name="ReachSummary" Classes="cell" Text="{Binding ReachSummary}" ToolTip.Tip="{Binding ReachSummary}" />
                             <ctl:FieldRow.Actions>
-                              <Button Name="ChangeReach" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}"
+                              <Button Name="ChangeReach" Classes="link sm" Content="{x:Static res:Strings.ChangeEllipsis}"
                                       AutomationProperties.Name="{Binding Source={x:Static res:Strings.Vaults}, StringFormat={x:Static res:Strings.ChangeValue}}"
                                       Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).ChangeReachCommand}"
                                       CommandParameter="{Binding}" />
@@ -347,7 +347,7 @@
                             <TextBlock Name="CanSeeText" Classes="cell"
                                        Text="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).CanSee}" />
                             <ctl:FieldRow.Actions>
-                              <Button Name="ChangeCanSee" Classes="link" Content="{x:Static res:Strings.ChangeForEveryAgent}"
+                              <Button Name="ChangeCanSee" Classes="link sm" Content="{x:Static res:Strings.ChangeForEveryAgent}"
                                       Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).OpenEveryAgentCommand}" />
                             </ctl:FieldRow.Actions>
                           </ctl:FieldRow>
@@ -356,7 +356,7 @@
                           <ctl:FieldRow Classes="boxed" Label="{Binding Settings.AsksLabel, FallbackValue={x:Static res:Strings.WhenItAsks}}">
                             <TextBlock Classes="cell" Text="—" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNull}}" />
                             <ctl:FieldRow.Actions>
-                              <Button Name="AgentAsks" Classes="quiet-menu" DataContext="{Binding Settings}" x:DataType="agentsvm:AgentSettingsViewModel"
+                              <Button Name="AgentAsks" Classes="quiet" DataContext="{Binding Settings}" x:DataType="agentsvm:AgentSettingsViewModel"
                                       IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                                       IsEnabled="{Binding HasRules}"
                                       AutomationProperties.Name="{Binding AsksLabel}"
@@ -387,7 +387,7 @@
                                   <DataTemplate x:DataType="agentsvm:KindRule">
                                     <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
                                       <ctl:FieldRow.Actions>
-                                        <Button Name="KindAsks" Classes="quiet-menu" AutomationProperties.Name="{Binding Name}">
+                                        <Button Name="KindAsks" Classes="quiet" AutomationProperties.Name="{Binding Name}">
                                           <StackPanel>
                                             <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
                                             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
@@ -417,7 +417,7 @@
                                     <TextBlock Classes="label-words"><Run Text="{Binding Before}" /><Run Text=" " /><Run Classes="mono" Text="{Binding Project}" /></TextBlock>
                                   </ctl:FieldRow.LabelContent>
                                   <ctl:FieldRow.Actions>
-                                    <Button Name="SavedRuleAsks" Classes="quiet-menu" AutomationProperties.Name="{Binding Name}"
+                                    <Button Name="SavedRuleAsks" Classes="quiet" AutomationProperties.Name="{Binding Name}"
                                             IsEnabled="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).Selected.Settings.HasRules, FallbackValue=False}">
                                       <StackPanel>
                                         <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
@@ -436,7 +436,7 @@
                           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MayRunCommands}">
                             <TextBlock Name="RunSummary" Classes="cell" Text="{Binding Settings.RunSummary, FallbackValue=—}" />
                             <ctl:FieldRow.Actions>
-                              <Button Name="ChangeRun" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              <Button Name="ChangeRun" Classes="link sm" Content="{x:Static res:Strings.ChangeEllipsis}" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}"
                                       AutomationProperties.Name="{Binding Source={x:Static res:Strings.MayRunCommands}, StringFormat={x:Static res:Strings.ChangeValue}}"
                                       Command="{Binding Settings.ExpandCommand, FallbackValue={x:Null}}" CommandParameter="run" />
                             </ctl:FieldRow.Actions>
@@ -444,7 +444,7 @@
                           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlwaysAnswers}" IsVisible="{Binding Settings.HasRemembered, FallbackValue=False}">
                             <TextBlock Name="AnswersSummary" Classes="cell" Text="{Binding Settings.RememberedCount, FallbackValue=—}" />
                             <ctl:FieldRow.Actions>
-                              <Button Name="ChangeAnswers" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}"
+                              <Button Name="ChangeAnswers" Classes="link sm" Content="{x:Static res:Strings.ChangeEllipsis}"
                                       AutomationProperties.Name="{Binding Source={x:Static res:Strings.AlwaysAnswers}, StringFormat={x:Static res:Strings.ChangeValue}}"
                                       Command="{Binding Settings.ExpandCommand, FallbackValue={x:Null}}" CommandParameter="answers" />
                             </ctl:FieldRow.Actions>
@@ -461,7 +461,7 @@
                     <StackPanel Name="RecentUse" Classes="section">
                       <Grid Classes="section-head" ColumnDefinitions="*,Auto">
                         <TextBlock Classes="section-heading" Text="{x:Static res:Strings.RecentUse}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Name="OpenActivity" Classes="link" Content="{x:Static res:Strings.ActivityLog}"
+                        <Button Grid.Column="1" Name="OpenActivity" Classes="link label" Content="{x:Static res:Strings.ActivityLog}"
                                 Command="{Binding $parent[UserControl].((agentsvm:AgentActivityViewModel)DataContext).OpenActivityCommand}"
                                 AutomationProperties.Name="{x:Static res:Strings.ActivityLog}" />
                       </Grid>
@@ -643,7 +643,7 @@
                 <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Reaches}">
                   <TextBlock Name="ConnectReach" Classes="cell" Text="{Binding ReachWords}" ToolTip.Tip="{Binding ReachWords}" />
                   <ctl:FieldRow.Actions>
-                    <Button Name="ConnectReachMenu" Classes="quiet-menu" IsVisible="{Binding ChoosesReach}" AutomationProperties.Name="{x:Static res:Strings.Reaches}">
+                    <Button Name="ConnectReachMenu" Classes="quiet" IsVisible="{Binding ChoosesReach}" AutomationProperties.Name="{x:Static res:Strings.Reaches}">
                       <StackPanel>
                         <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                       </StackPanel>

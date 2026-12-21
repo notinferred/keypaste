@@ -20,7 +20,6 @@
       Border.note-box.agent       a note about an agent, on the agent's tint in its line
       Border.note-box.danger      a note about a refusal, on the danger tint
       Grid.note-row               a note's mark or icon, words and actions, 9 apart
-      Button.quiet-menu           a table row's menu drawn as its words and a chevron, Each type's default ⌄
       StackPanel.status-line      a status's dot 7 before its words
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
@@ -89,11 +88,14 @@
 
   <Style Selector="Button.place-row">
     <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Margin" Value="{StaticResource KpLineRowsMargin}" />
     <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.place-row /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.place-row > StackPanel">
@@ -105,12 +107,14 @@
   </Style>
   <Style Selector="Button.place-row.chosen /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-  <Style Selector="Button.place-row.chosen">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.place-row.chosen > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Button.place-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
   <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
@@ -179,26 +183,6 @@
   </Style>
   <Style Selector="Grid.note-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="Button.quiet-menu">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="Button.quiet-menu /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Button.quiet-menu > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpQuietMenuGap}" />
-  </Style>
-  <Style Selector="Button.quiet-menu > StackPanel > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector="Button.quiet-menu:disabled > StackPanel > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
   <Style Selector="StackPanel.status-line">
