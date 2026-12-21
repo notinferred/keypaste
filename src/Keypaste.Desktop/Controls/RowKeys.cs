@@ -25,8 +25,15 @@ internal sealed class RowKeys : AvaloniaObject
     public static readonly AttachedProperty<ICommand?> DeleteProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ICommand?>("Delete");
 
-    private static readonly AttachedProperty<bool> _returnedProperty =
-        AvaloniaProperty.RegisterAttached<RowKeys, Control, bool>("Returned");
+    private static readonly AttachedProperty<ReturnPress> _returnProperty =
+        AvaloniaProperty.RegisterAttached<RowKeys, Control, ReturnPress>("ReturnPress");
+
+    private enum ReturnPress
+    {
+        None,
+        Held,
+        Released,
+    }
 
     static RowKeys()
     {
@@ -66,13 +73,17 @@ internal sealed class RowKeys : AvaloniaObject
 
     private static void Listen(Control row, AvaloniaPropertyChangedEventArgs change)
     {
+        row.ClearValue(_returnProperty);
         row.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
         row.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        row.DataContextChanged -= OnRebound;
+        row.DataContextChanged += OnRebound;
         row.GotFocus -= OnRowFocused;
         row.GotFocus += OnRowFocused;
         row.LostFocus -= OnRowLeft;
         row.LostFocus += OnRowLeft;
     }
+
     // A row the keyboard reached shows its buttons with their keys; a click leaves them as hover draws them.
     private static void OnRowFocused(object? sender, FocusChangedEventArgs e)
     {
@@ -86,8 +97,87 @@ internal sealed class RowKeys : AvaloniaObject
     {
         if (sender is Control row)
         {
-            row.SetValue(_returnedProperty, false);
+            row.ClearValue(_returnProperty);
             ShowKeys(row, false);
+        }
+    }
+
+    private static void OnRebound(object? sender, EventArgs e)
+    {
+        if (sender is Control row)
+        {
+            row.ClearValue(_returnProperty);
+        }
+    }
+
+    // A press can move focus to another row or to an editor that would take a repeat as Save.
+    private static void WaitForRelease(Control row)
+    {
+        if (TopLevel.GetTopLevel(row) is not Window window)
+        {
+            return;
+        }
+
+        window.AddHandler(InputElement.KeyDownEvent, OnRepeat, RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.KeyUpEvent, OnRelease, RoutingStrategies.Tunnel, handledEventsToo: true);
+        window.AddHandler(InputElement.LostFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+        window.Deactivated += Stop;
+        row.DetachedFromVisualTree += Stop;
+
+        void OnFocusMoved(object? sender, FocusChangedEventArgs e)
+        {
+            // A menu can take the release in a different window.
+            if (e.NewFocusedElement is Visual target && (TopLevel.GetTopLevel(target) != window || target.FindAncestorOfType<FieldRow>(includeSelf: true) is null))
+            {
+                Stop(sender, e);
+            }
+        }
+
+        void OnRelease(object? sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+            {
+                return;
+            }
+
+            var copied = row.GetValue(_returnProperty) == ReturnPress.Held;
+            Stop(sender, e);
+            if (copied && ReferenceEquals(e.Source, row) && e.KeyModifiers == KeyModifiers.None)
+            {
+                row.SetValue(_returnProperty, ReturnPress.Released);
+                window.Deactivated -= OnWindowLeft;
+                window.Deactivated += OnWindowLeft;
+            }
+        }
+
+        void Stop(object? sender, EventArgs e)
+        {
+            window.RemoveHandler(InputElement.KeyDownEvent, OnRepeat);
+            window.RemoveHandler(InputElement.KeyUpEvent, OnRelease);
+            window.RemoveHandler(InputElement.LostFocusEvent, OnFocusMoved);
+            window.Deactivated -= Stop;
+            row.DetachedFromVisualTree -= Stop;
+            row.ClearValue(_returnProperty);
+        }
+    }
+
+    private static void OnRepeat(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private static void OnWindowLeft(object? sender, EventArgs e)
+    {
+        if (sender is Window window)
+        {
+            window.Deactivated -= OnWindowLeft;
+            if (window.FocusManager?.GetFocusedElement() is Control row)
+            {
+                row.ClearValue(_returnProperty);
+            }
         }
     }
 
@@ -108,8 +198,8 @@ internal sealed class RowKeys : AvaloniaObject
         }
 
         var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
-        var returned = row.GetValue(_returnedProperty);
-        row.SetValue(_returnedProperty, false);
+        var returned = row.GetValue(_returnProperty) == ReturnPress.Released;
+        row.ClearValue(_returnProperty);
 
         switch (e.Key)
         {
@@ -117,18 +207,19 @@ internal sealed class RowKeys : AvaloniaObject
                 e.Handled = Begin(row);
                 break;
 
-            // Return copies, as the row's hint says; Return again straight after edits.
-            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, row) && returned:
-                e.Handled = Begin(row);
-                break;
-
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, row):
-                row.SetValue(_returnedProperty, true);
-
-                if (row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible) is { } copies)
+                if (returned)
                 {
-                    copies.Copy();
+                    WaitForRelease(row);
                     e.Handled = true;
+                    Begin(row);
+                }
+                else if (row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible) is { } copies)
+                {
+                    WaitForRelease(row);
+                    row.SetValue(_returnProperty, ReturnPress.Held);
+                    e.Handled = true;
+                    copies.Copy();
                 }
 
                 break;

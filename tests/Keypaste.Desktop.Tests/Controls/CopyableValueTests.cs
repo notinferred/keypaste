@@ -4,9 +4,12 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
@@ -33,6 +36,120 @@ public sealed class CopyableValueTests
 
 
     private static Control Icons(CopyableValue value) => value.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Slot");
+
+    private static RenderedShell WithAnotherItem() => new("keypaste-copy-reused-", vault =>
+        vault.AddEntry(new VaultEntry { Title = "other", Username = "other", Password = RenderedShell.FieldValue }));
+
+    private static CopyableValue SwitchItem(RenderedShell shell, CopyableValue before)
+    {
+        var entries = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "other");
+        shell.Settle();
+        var after = shell.Named<CopyableValue>("CopyPasswordValue");
+        Assert.Same(before, after);
+        Assert.Same(entries.Detail!.CopyPasswordCommand, after.Command);
+        return after;
+    }
+
+    [Fact]
+    public Task Holding_Return_copies_a_password_once_and_the_next_item_needs_its_own_two_presses() => HeadlessSession.On(() =>
+    {
+        using var shell = WithAnotherItem();
+        var before = Open(shell, new ManualClock(), "CopyPasswordValue");
+        var entries = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        var row = before.FindAncestorOfType<FieldRow>()!;
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == RenderedShell.Current);
+        WindowInput.Enter(shell.Window);
+        Assert.False(entries.Detail!.IsEditing);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+
+        SwitchItem(shell, before);
+        Assert.True(row.IsFocused);
+        WindowInput.Enter(shell.Window);
+        Assert.False(entries.Detail!.IsEditing);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == RenderedShell.FieldValue);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        WindowInput.Enter(shell.Window);
+        Assert.True(entries.Detail.IsEditing);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Neither_a_queued_nor_a_visible_check_follows_the_password_cell_to_another_item(bool visible) => HeadlessSession.On(() =>
+    {
+        var clock = new ManualClock();
+        using var shell = WithAnotherItem();
+        var before = Open(shell, clock, "CopyPasswordValue");
+        before.Copy();
+        Assert.True(shell.Clipboard.Content == RenderedShell.Current);
+        if (visible)
+        {
+            RenderedShell.Drain();
+        }
+
+        Assert.Equal(visible, before.ShowsCheck);
+        var after = SwitchItem(shell, before);
+        Assert.False(after.ShowsCheck);
+        Assert.DoesNotContain(":copied", after.Classes);
+        Assert.True(shell.Clipboard.Content == RenderedShell.Current);
+        Assert.True(shell.Shell.Clipboard.IsCounting);
+
+        after.Copy();
+        RenderedShell.Drain();
+        Assert.True(shell.Clipboard.Content == RenderedShell.FieldValue);
+        Assert.True(after.ShowsCheck);
+
+        // The previous timer can expire while the next check is waiting for the UI thread.
+        after.Copy();
+        clock.Advance(CopyableValue.CheckShownFor);
+        RenderedShell.Drain();
+        Assert.True(after.ShowsCheck);
+        clock.Advance(CopyableValue.CheckShownFor);
+        RenderedShell.Drain();
+        Assert.False(after.ShowsCheck);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_delayed_or_queued_copy_cannot_check_a_new_field_with_the_same_label(bool secret) => HeadlessSession.On(async () =>
+    {
+        var clock = new ManualClock();
+        var held = new HeldClipboard { HoldWrites = true };
+        using var clipboard = new ClipboardCountdown(held, clock);
+        using var shell = WithAnotherItem();
+        var before = Open(shell, clock, "CopyPasswordValue");
+        CopyableValue.SetClipboard(before, clipboard);
+        var label = before.Subject!;
+        var delayed = Copy();
+        var queued = Copy();
+        Assert.Equal(1, held.WritesInFlight);
+
+        var after = SwitchItem(shell, before);
+        Assert.Equal(label, after.Subject);
+        held.HoldWrites = false;
+        held.ReleaseWrites();
+        await Task.WhenAll(delayed, queued).ConfigureAwait(true);
+        RenderedShell.Drain();
+        Assert.Equal(2, held.SetCount);
+        Assert.False(after.ShowsCheck);
+
+        // A copy outside the control, such as a menu action, still checks the current field.
+        await Copy().ConfigureAwait(true);
+        RenderedShell.Drain();
+        Assert.Equal(3, held.SetCount);
+        Assert.True(after.ShowsCheck);
+        Assert.Equal(secret, clipboard.IsCounting);
+
+        Task Copy() => secret ? clipboard.CopyAsync(RenderedShell.Current, label) : clipboard.CopyPlainAsync("typed text", label);
+    });
 
     [Fact]
     public Task The_copy_icon_copies_the_secret_through_the_clearing_clipboard_and_turns_to_a_check() => HeadlessSession.On(() =>

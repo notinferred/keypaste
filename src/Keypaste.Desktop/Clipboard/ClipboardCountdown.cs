@@ -88,8 +88,11 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>Whether the toast names what was copied: for a secret while it counts down, for anything else for <see cref="PlainShownFor"/>.</summary>
     internal bool ShowsLabel => IsCounting || _plainShown is not null;
 
-    /// <summary>A copy reached the clipboard, with what it was, the field's label, never its value.</summary>
-    internal event Action<string>? Landed;
+    /// <summary>A copy reached the clipboard. Its label and request number let a field recognise its own feedback without holding the value.</summary>
+    internal event Action<string, long>? Landed;
+
+    /// <summary>Includes requests still queued or waiting for the clipboard when a field is reused for another item.</summary>
+    internal long CopyRequests { get; private set; }
 
     /// <summary>What was copied — a field name, never a value.</summary>
     internal string Label => _label;
@@ -156,7 +159,8 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Run(() => CopyCoreAsync(secret, label));
+        var request = ++CopyRequests;
+        return Run(() => CopyCoreAsync(secret, label, request));
     }
 
     /// <summary>Copies something that is not a secret, with no countdown and no clear.</summary>
@@ -172,7 +176,8 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Run(() => PlainCoreAsync(text, label));
+        var request = ++CopyRequests;
+        return Run(() => PlainCoreAsync(text, label, request));
     }
 
     /// <summary>
@@ -323,7 +328,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
     }
 
-    private async Task CopyCoreAsync(string secret, string label)
+    private async Task CopyCoreAsync(string secret, string label, long request)
     {
         var previous = Take();
         var epoch = _epoch;
@@ -370,10 +375,10 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
             TimeSpan.FromSeconds(1));
 
         RaiseEverything();
-        Landed?.Invoke(label);
+        Landed?.Invoke(label, request);
     }
 
-    private async Task PlainCoreAsync(string text, string label)
+    private async Task PlainCoreAsync(string text, string label, long request)
     {
         var previous = Take();
         var epoch = _epoch;
@@ -400,7 +405,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         {
             _plainShown = _clock.CreateTimer(_ => _post(() => EndPlain(epoch)), null, PlainShownFor, Timeout.InfiniteTimeSpan);
             RaiseEverything();
-            Landed?.Invoke(label);
+            Landed?.Invoke(label, request);
         }
     }
 

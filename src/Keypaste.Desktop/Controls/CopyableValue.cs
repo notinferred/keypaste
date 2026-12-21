@@ -89,6 +89,9 @@ internal sealed class CopyableValue : FieldCell
     private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Classes = { "small" }, IsVisible = false };
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
+    private long _ignoreThrough;
+    private long _feedbackVersion;
+    private IPointer? _buttonPress;
 
     private readonly KpIcon _openGlyph = new() { Icon = "external-link", Classes = { "small" } };
     private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
@@ -119,6 +122,7 @@ internal sealed class CopyableValue : FieldCell
         Actions = new StackPanel { Classes = { "slot-buttons" }, Children = { _reveal, _open, _copy } };
         DressButtons();
 
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
         NameIcons();
@@ -220,10 +224,7 @@ internal sealed class CopyableValue : FieldCell
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _check?.Dispose();
-        _check = null;
         Listen(null);
-        HideCheck();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -232,6 +233,11 @@ internal sealed class CopyableValue : FieldCell
         ArgumentNullException.ThrowIfNull(change);
 
         base.OnPropertyChanged(change);
+
+        if (change.Property == DataContextProperty || change.Property == CommandProperty || change.Property == SubjectProperty)
+        {
+            ResetField();
+        }
 
         if (change.Property == SubjectProperty || change.Property == CopyTipProperty || change.Property == ClickVerbProperty)
         {
@@ -293,6 +299,7 @@ internal sealed class CopyableValue : FieldCell
         }
 
         _clipboard = clipboard;
+        ResetField();
 
         if (_clipboard is not null)
         {
@@ -300,24 +307,55 @@ internal sealed class CopyableValue : FieldCell
         }
     }
 
-    // A copy lands under the label it was made with, which is the field's own, so whichever route copied it the field's icon says so.
-    private void OnLanded(string label)
+    private void ResetField()
     {
-        if (Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        // A captured button would run its new command on release, even if the press belonged to another item.
+        if (_buttonPress?.Captured is Visual target && this.IsVisualAncestorOf(target))
         {
-            Dispatcher.UIThread.Post(ShowCheck);
+            _buttonPress.Capture(null);
+        }
+
+        _buttonPress = null;
+        _ignoreThrough = _clipboard?.CopyRequests ?? 0;
+        _feedbackVersion++;
+        _check?.Dispose();
+        _check = null;
+        if (ShowsCheck)
+        {
+            HideCheck();
         }
     }
 
-    private void ShowCheck()
+    // A menu, shortcut or selection can also send a copy under this field's label.
+    private void OnLanded(string label, long request)
     {
+        if (request > _ignoreThrough && Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        {
+            var version = ++_feedbackVersion;
+            Dispatcher.UIThread.Post(() => ShowCheck(version));
+        }
+    }
+
+    private void ShowCheck(long version)
+    {
+        if (_feedbackVersion != version)
+        {
+            return;
+        }
+
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
         UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(HideCheck),
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (_feedbackVersion == version)
+                {
+                    HideCheck();
+                }
+            }),
             null,
             CheckShownFor,
             Timeout.InfiniteTimeSpan);
@@ -380,9 +418,18 @@ internal sealed class CopyableValue : FieldCell
         RemeasureWords();
     }
 
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is { } button && this.IsVisualAncestorOf(button))
+        {
+            _buttonPress = e.Pointer;
+        }
+    }
+
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.
     private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
     {
+        _buttonPress = null;
         if (CommandClick is { } open
             && e.InitialPressMouseButton == MouseButton.Left
             && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)
