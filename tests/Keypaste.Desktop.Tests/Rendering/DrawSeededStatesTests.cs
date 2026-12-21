@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -86,6 +87,17 @@ public sealed class DrawSeededStatesTests
             var list = Assert.IsType<EntriesViewModel>(shell.Content);
             Assert.Equal(["service", "Accounts"], list.ListedRows.OfType<ListSection>().Select(section => section.Title));
             Assert.True(list.ListedRows.OfType<ListSection>().First().IsProject);
+            var headers = window.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("section-fold")).ToList();
+            Assert.Equal(2, headers.Count);
+            foreach (var header in headers)
+            {
+                var container = header.FindAncestorOfType<ListBoxItem>()!;
+                var section = Assert.IsType<ListSection>(container.DataContext);
+                var title = Assert.Single(header.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == section.Title);
+                Assert.Equal((28d, 28d, 8d, section.IsProject ? 12.5 : 11.5),
+                    (container.Bounds.Height, header.Bounds.Height, header.Padding.Top, title.FontSize));
+            }
+
             Assert.Equal("env/service/.env", Assert.Single(list.Rows, row => row.HasAgentMark).Path);
             Assert.Equal("Accounts/First", list.Selected!.Path);
             checkedFrame = true;

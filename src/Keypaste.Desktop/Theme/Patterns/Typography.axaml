@@ -109,6 +109,17 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
   </Style>
 
+  <!-- A heading labels the group that follows. A project name takes .mono below, and the count keeps the label size. -->
+  <Style Selector=":is(TextBlock).section-heading">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector=":is(TextBlock).section-heading:not(.count)">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
+  </Style>
+
   <!-- Anything machine-readable: keys, values, refs, paths, commands, tokens, timestamps. -->
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
@@ -121,17 +132,6 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
-  </Style>
-
-  <!-- A heading labels the group that follows. Its count uses the same type within the one spoken heading. -->
-  <Style Selector=":is(TextBlock).section-heading">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector=":is(TextBlock).section-heading:not(.count)">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
   </Style>
 
   <!-- An item's title is words, so sans: in its pane at heading size, in a list at row size.

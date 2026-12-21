@@ -164,7 +164,7 @@
       <Style Selector="^.heading">
         <Setter Property="IsEnabled" Value="True" />
         <Setter Property="Focusable" Value="True" />
-        <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpSectionFoldMinHeight}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
       </Style>
