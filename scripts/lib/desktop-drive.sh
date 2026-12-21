@@ -119,7 +119,11 @@ app_start() {
         windows_start "$1" "$2" || die 'Could not start the installed Windows ARM64 app'
         local installed
         installed="$(cygpath -w "$1")" || die 'Could not resolve the installed Windows ARM64 app'
-        drive launch-ready "$installed" || die 'Refusing desktop input without verified Keypaste focus'
+        if ! drive launch-ready "$installed"; then
+          # The app holds its session lock in the directory the runner uploads on failure.
+          app_stop
+          die 'Refusing desktop input without verified Keypaste focus'
+        fi
       else
         windows_start "$1" "$2"
       fi

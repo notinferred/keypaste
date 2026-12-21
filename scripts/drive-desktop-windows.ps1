@@ -245,6 +245,8 @@ function WaitForLaunch {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $previous = [IntPtr]::Zero
   $stable = 0
+  $everForeground = $false
+  $best = 0
   do {
     RequireHiddenSetup
     if ($app.HasExited) { Fail 'keypaste exited before gaining focus' }
@@ -252,14 +254,18 @@ function WaitForLaunch {
     if ($front -ne $previous) { $stable = 0 }
     $previous = $front
     $info = $null
-    if ([Keypaste.Native]::OwnedBy($front, $AppPid) -and [Keypaste.Native]::IsWindowVisible($front)) {
+    $ours = [Keypaste.Native]::OwnedBy($front, $AppPid)
+    $everForeground = $everForeground -or $ours
+    if ($ours -and [Keypaste.Native]::IsWindowVisible($front)) {
       try { $info = $Auto::FromHandle($front).Current } catch [System.Windows.Automation.ElementNotAvailableException] { }
     }
     if ($info -and $info.ProcessId -eq $AppPid -and [IntPtr]$info.NativeWindowHandle -eq $front -and
         $info.ControlType -eq $Types::Window -and $info.Name -ceq $Title -and $info.IsOffscreen -eq $false -and
         $info.BoundingRectangle.Width -gt 0 -and $info.BoundingRectangle.Height -gt 0 -and
         [Keypaste.Native]::GetForegroundWindow() -eq $front) {
-      if (++$stable -ge 5) {
+      $stable++
+      $best = [Math]::Max($best, $stable)
+      if ($stable -ge 5) {
         RequireHiddenSetup
         if ($app.HasExited -or -not [Keypaste.Native]::OwnedBy($front, $AppPid) -or
             -not [Keypaste.Native]::IsWindowVisible($front) -or [Keypaste.Native]::GetForegroundWindow() -ne $front -or
@@ -270,6 +276,21 @@ function WaitForLaunch {
     } else { $stable = 0 }
     Start-Sleep -Milliseconds 100
   } while ($clock.Elapsed.TotalSeconds -lt 120)
+  # Record ownership and matching conditions without exposing window titles or contents.
+  $app.Refresh()
+  $main = $app.MainWindowHandle
+  $visible = [Keypaste.Native]::OwnedBy($main, $AppPid) -and [Keypaste.Native]::IsWindowVisible($main)
+  $setupFront = $front -ne [IntPtr]::Zero -and $front -eq $setupHandle
+  Write-Output "Launch timeout: visible main window $visible, setup foreground $setupFront, app ever foreground $everForeground, stable samples $best/5"
+  if ($info) {
+    try {
+      $identity = $info.ProcessId -eq $AppPid -and [IntPtr]$info.NativeWindowHandle -eq $front
+      $bounds = $info.BoundingRectangle.Width -gt 0 -and $info.BoundingRectangle.Height -gt 0
+      Write-Output "UI Automation: owner and handle $identity, window $($info.ControlType -eq $Types::Window), title $($info.Name -ceq $Title), onscreen $($info.IsOffscreen -eq $false), bounds $bounds"
+    } catch [System.Windows.Automation.ElementNotAvailableException] {
+      Write-Output 'The last foreground element disappeared before the timeout report.'
+    }
+  }
   Fail 'The installed keypaste window did not gain stable focus within 120 s'
 }
 
