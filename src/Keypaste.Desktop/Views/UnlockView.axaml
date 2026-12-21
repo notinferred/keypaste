@@ -11,7 +11,7 @@
   <!-- The lock and the vault screen as one full-window vault screen: the wordmark, a centred 400 px column, and the foot's quiet links
        (DESIGN, Lock screen and full-window flows; app additions A01 to A04). -->
   <Panel DragDrop.AllowDrop="True">
-    <ctl:VaultScreen>
+    <ctl:VaultScreen ctl:ToastClearance.Foot="{Binding #CaptureNotices.Bounds.Height}">
       <ScrollViewer Name="FormScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
 
@@ -41,19 +41,24 @@
       <!-- The foot: another vault, from those this computer opened or a file, a new vault and the selected vault's backups; on the vault
            screen, Open a file… where the form isn't opening one already, and the terms of use, agreed to only at an online service's first use. -->
       <ctl:VaultScreen.Foot>
-        <StackPanel Name="LockFoot" Classes="fw-links">
-          <Button Name="OpenAnotherVault" Classes="link accent" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
-            <Button.Flyout>
-              <ctl:ButtonMenu Placement="Top" />
-            </Button.Flyout>
-          </Button>
-          <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
-          <Button Name="CreateAVaultFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
-          <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
-          <Button Name="RestoreBackupFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
-          <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
-          <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
-          <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
+        <StackPanel>
+          <StackPanel Name="CaptureNotices" Classes="notices">
+            <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" Margin="{x:Static shell:WindowChrome.NoticeMargin}" />
+          </StackPanel>
+          <StackPanel Name="LockFoot" Classes="fw-links" HorizontalAlignment="Center">
+            <Button Name="OpenAnotherVault" Classes="link accent" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="Top" />
+              </Button.Flyout>
+            </Button>
+            <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
+            <Button Name="CreateAVaultFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
+            <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
+            <Button Name="RestoreBackupFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+            <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
+            <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
+            <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
+          </StackPanel>
         </StackPanel>
       </ctl:VaultScreen.Foot>
     </ctl:VaultScreen>

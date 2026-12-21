@@ -4,11 +4,13 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -21,6 +23,55 @@ namespace Keypaste.Desktop.Tests.Views;
 [Trait("Level", "UI")]
 public sealed class FloatingNoticeTests
 {
+    [Fact]
+    public Task A_capture_failure_is_announced_without_replacing_another_warning_or_moving_the_pane() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var settings = shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        shell.Shell.ShowToast("A save failed.", ToastTone.Warning);
+        shell.Settle();
+        var before = Placed(shell, "ContentArea");
+
+        shell.Shell.CaptureWarning.Report(true);
+        shell.Settle();
+
+        var warning = shell.Named<TextBlock>("CaptureNotice");
+        Assert.True(warning.IsEffectivelyVisible);
+        Assert.Equal(Strings.CaptureHideFailed, warning.Text);
+        Assert.Equal(warning.Text, Announcer.GetSays(warning));
+        Assert.Equal(warning.Text, settings.CaptureWarning.Error);
+        Assert.Equal("A save failed.", Assert.Single(shell.Shell.Toasts.Shown).Message);
+        Assert.True(Placed(shell, "ToastStack").Bottom <= Placed(shell, "Notices").Top);
+        Assert.Equal(before, Placed(shell, "ContentArea"));
+
+        shell.Named<Button>("DismissCaptureNotice").Command!.Execute(null);
+        shell.Settle();
+        Assert.False(warning.IsEffectivelyVisible);
+        Assert.Equal(Strings.CaptureHideFailed, settings.CaptureWarning.Error);
+    });
+
+    [Fact]
+    public Task A_capture_failure_on_unlock_leaves_the_links_at_the_foot_reachable() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.PressLock();
+        var form = Assert.IsType<UnlockViewModel>(shell.Window.GetVisualDescendants().OfType<UnlockView>().Single().DataContext);
+
+        form.CaptureWarning.Report(true);
+        shell.Settle();
+        var notice = shell.Named<TextBlock>("CaptureNotice");
+        var links = shell.Named<StackPanel>("LockFoot");
+        Assert.True(notice.IsEffectivelyVisible);
+        Assert.Equal(Strings.CaptureHideFailed, Announcer.GetSays(notice));
+        Assert.True(notice.TranslatePoint(default, links)!.Value.Y + notice.Bounds.Height <= 0);
+        Assert.True(ToastClearance.GetFoot(shell.Named<ScrollViewer>("FormScroller")) > 0);
+
+        form.CaptureWarning.Report(null);
+        shell.Settle();
+        Assert.False(notice.IsEffectivelyVisible);
+        Assert.Equal(0, ToastClearance.GetFoot(shell.Named<ScrollViewer>("FormScroller")));
+    });
+
     [Fact]
     public Task An_attachment_history_cannot_keep_is_said_in_the_floating_notice_and_the_pane_keeps_its_place() => HeadlessSession.On(() =>
     {

@@ -63,6 +63,7 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private readonly CaptureWarning _captureWarning = new();
     private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
@@ -173,7 +174,7 @@ internal sealed partial class App : Application, IDisposable
         var preferences = _preferences;
 
         // Before any window shows, so the first one is followed too.
-        _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows) : null;
+        _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -1509,6 +1510,7 @@ internal sealed partial class App : Application, IDisposable
             Clipboards(_window).TryPasteIntoAsync,
             ClientConnector.ForThisProcess)
         {
+            CaptureWarning = _captureWarning,
             ComputerRemoval = Removal,
         };
 
@@ -1635,6 +1637,7 @@ internal sealed partial class App : Application, IDisposable
             OpenInPlace,
             WebLaunchers(_window))
         {
+            CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),

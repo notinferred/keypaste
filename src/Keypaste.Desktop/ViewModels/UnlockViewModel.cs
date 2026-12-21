@@ -100,6 +100,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private bool _disposed;
     private bool _relisting;
 
+    internal CaptureWarning CaptureWarning { get; init; } = new();
+
     internal UnlockViewModel(
         AppVaultSession session,
         string? home,

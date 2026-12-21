@@ -506,22 +506,24 @@
                 </Border>
               </StackPanel>
 
-              <!-- Offered only where the system can leave a window out of its own captures. -->
+              <!-- Offered only on versions of Windows that support the request. -->
               <StackPanel Classes="section" IsVisible="{Binding OffersHideFromCapture}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Screen}" />
                 <Border Classes="boxed-table">
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideKeypasteFromScreenCapture}">
-                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.RecordingsAndSharedScreens}" />
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.CaptureToolsHelp}" TextWrapping="Wrap" />
                       <ctl:FieldRow.Actions>
                         <ToggleSwitch Name="HideFromCapture"
                                       AutomationProperties.Name="{x:Static res:Strings.HideKeypasteFromScreenCapture}"
-                                      AutomationProperties.HelpText="{x:Static res:Strings.RecordingsAndSharedScreens}"
+                                      AutomationProperties.HelpText="{Binding CaptureWarning.Help}"
                                       IsChecked="{Binding HideFromCapture}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </Border>
+                <TextBlock Name="CaptureError" Classes="field-problem under" Text="{Binding CaptureWarning.Error}"
+                           IsVisible="{Binding CaptureWarning.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
 
               <!-- How long the log of what was asked and given is kept on this computer. -->

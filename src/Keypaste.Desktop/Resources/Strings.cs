@@ -167,6 +167,9 @@ public static class Strings
     public static string CantRead => Manager.GetString("CantRead", CultureInfo.CurrentUICulture)!;
     public static string CantTell => Manager.GetString("CantTell", CultureInfo.CurrentUICulture)!;
     public static string Capitalise => Manager.GetString("Capitalise", CultureInfo.CurrentUICulture)!;
+    public static string CaptureHideFailed => Manager.GetString("CaptureHideFailed", CultureInfo.CurrentUICulture)!;
+    public static string CaptureShowFailed => Manager.GetString("CaptureShowFailed", CultureInfo.CurrentUICulture)!;
+    public static string CaptureToolsHelp => Manager.GetString("CaptureToolsHelp", CultureInfo.CurrentUICulture)!;
     public static string Cards => Manager.GetString("Cards", CultureInfo.CurrentUICulture)!;
     public static string Change => Manager.GetString("Change", CultureInfo.CurrentUICulture)!;
     public static string ChangeAccess => Manager.GetString("ChangeAccess", CultureInfo.CurrentUICulture)!;
@@ -972,7 +975,6 @@ public static class Strings
     public static string RecentlySeen => Manager.GetString("RecentlySeen", CultureInfo.CurrentUICulture)!;
     public static string RecordCount => Manager.GetString("RecordCount", CultureInfo.CurrentUICulture)!;
     public static string RecordCountOne => Manager.GetString("RecordCountOne", CultureInfo.CurrentUICulture)!;
-    public static string RecordingsAndSharedScreens => Manager.GetString("RecordingsAndSharedScreens", CultureInfo.CurrentUICulture)!;
     public static string Redo => Manager.GetString("Redo", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparency => Manager.GetString("ReduceTransparency", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparencyHelp => Manager.GetString("ReduceTransparencyHelp", CultureInfo.CurrentUICulture)!;

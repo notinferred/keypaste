@@ -442,6 +442,8 @@
                 Classes="notices"
                 Margin="{x:Static shell:WindowChrome.NoticeMargin}">
 
+      <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" />
+
       <!-- Keep restore and upgrade details below the summary so the backup link stays in view. -->
       <ctl:ToastBox IsVisible="{Binding HasToastNotice}">
         <Grid Classes="toast-row notice" ColumnDefinitions="Auto,*,Auto,Auto">

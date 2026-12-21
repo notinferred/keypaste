@@ -303,6 +303,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </remarks>
     internal DesktopPreferences Preferences { get; }
 
+    internal CaptureWarning CaptureWarning { get; init; } = new();
+
     /// <summary>Every destination, in sidebar order.</summary>
     /// <remarks>The trailing underscore keeps it from colliding with the <see cref="Navigation.Destinations"/> class.</remarks>
 #pragma warning disable CA1822
@@ -1074,6 +1076,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return new SettingsViewModel(vault.Session, Home, Preferences, _picker, Clipboard.TryPasteIntoAsync)
         {
+            CaptureWarning = CaptureWarning,
             Toast = ShowToast,
             Section = section,
             OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),

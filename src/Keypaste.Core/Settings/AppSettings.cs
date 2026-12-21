@@ -772,7 +772,7 @@ public sealed record AppSettings
 
             if (screen is not null || settings.HideFromCapture)
             {
-                writer.BlankLine().Table(ScreenSectionName).Number(HideFromCaptureKey, settings.HideFromCapture ? 1 : 0, "1 leaves the desktop app's windows out of screen captures on Windows");
+                writer.BlankLine().Table(ScreenSectionName).Number(HideFromCaptureKey, settings.HideFromCapture ? 1 : 0, "1 asks Windows to hide the desktop app from supported capture tools");
 
                 if (screen is not null && !TryWrite(writer, screen.Pairs.Where(pair => !string.Equals(pair.Key, HideFromCaptureKey, StringComparison.Ordinal))))
                 {

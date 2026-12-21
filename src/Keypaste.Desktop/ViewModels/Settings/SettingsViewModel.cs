@@ -338,10 +338,12 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
-    /// <summary>Whether Locking and privacy offers Hide keypaste from screen capture: where the system can leave a window out of its captures.</summary>
+    /// <summary>Whether Windows supports the request to hide keypaste from screen capture.</summary>
     internal bool OffersHideFromCapture { get; init; } = CaptureExclusion.IsOffered;
 
-    /// <summary>Locking and privacy's Hide keypaste from screen capture; writing it applies it to every window at once.</summary>
+    internal CaptureWarning CaptureWarning { get; init; } = new();
+
+    /// <summary>Changing this preference requests the new display affinity for each open window.</summary>
     internal bool HideFromCapture
     {
         get => _settings.HideFromCapture;
