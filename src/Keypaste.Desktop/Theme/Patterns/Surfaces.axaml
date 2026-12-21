@@ -82,16 +82,6 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
-  <!-- DESIGN's menu-box for a popover drawn by keypaste, such as Move: surface, radius 12, padding 6, ring-surface and shadow. -->
-  <Style Selector="Border.menu-box">
-    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="{StaticResource KpMenuBoxPad}" />
-    <Setter Property="MinWidth" Value="{StaticResource KpMenuBoxMinWidth}" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
-  </Style>
   <!-- History shows Restore on hover, selection or keyboard focus. -->
   <Style Selector="ListBox.history Button.row-restore">
     <Setter Property="Opacity" Value="0" />

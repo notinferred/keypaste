@@ -406,9 +406,9 @@
             </WrapPanel>
             <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
               <Button.Flyout>
-                <Flyout Placement="Bottom">
+                <ctl:Popover Placement="Bottom">
                   <TextBlock Classes="flyout-text" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
-                </Flyout>
+                </ctl:Popover>
               </Button.Flyout>
             </Button>
           </StackPanel>

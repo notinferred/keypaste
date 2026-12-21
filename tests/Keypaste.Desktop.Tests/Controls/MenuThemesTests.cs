@@ -58,6 +58,9 @@ public sealed class MenuThemesTests
         AssertColor(danger, "KpSel", Fill(danger).Background);
         WindowInput.Hover(window, unavailable);
         AssertTone(unavailable, "KpDim", "KpDim");
+        danger.IsEnabled = false;
+        WindowInput.Hover(window, danger);
+        AssertTone(danger, "KpDim", "KpDim");
     });
 
     [Fact]
@@ -96,6 +99,7 @@ public sealed class MenuThemesTests
         Assert.Equal(28, recent.Bounds.Height);
         AssertColor(recent, "KpSel", fill.Background);
         AssertColor(recent, "KpAccent", recent.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
+        AssertColor(recent, "KpInk", recent.GetVisualDescendants().OfType<MatchText>().Single(text => text.Whole == "stripe").Foreground);
         shell.Hover(forget);
         AssertColor(recent, "KpSel", fill.Background);
         Assert.Equal(1, forget.Opacity);

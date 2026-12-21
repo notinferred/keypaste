@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views.Items;
@@ -21,13 +21,9 @@ internal static class FieldTypeFlyout
 
     public static void SetMenu(Button chip, FieldTypeMenu? value) => chip.SetValue(MenuProperty, value);
 
-    private static Flyout FlyoutFor(FieldTypeMenu menu)
+    private static Popover FlyoutFor(FieldTypeMenu menu) => new()
     {
-        var view = new FieldTypeMenuView { DataContext = menu };
-        var flyout = new Flyout { Content = view, Placement = PlacementMode.LeftEdgeAlignedBottom };
-
-        // The click reaches here before the option's command runs, which may replace the chip; the menu is closed either way.
-        view.AddHandler(Button.ClickEvent, (_, _) => flyout.Hide(), RoutingStrategies.Bubble);
-        return flyout;
-    }
+        Content = new FieldTypeMenuView { DataContext = menu },
+        Placement = PlacementMode.LeftEdgeAlignedBottom,
+    };
 }

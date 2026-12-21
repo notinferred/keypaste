@@ -70,7 +70,7 @@
            OverlayInputPassThroughElement="{Binding #TitleSearch}"
            ShouldUseOverlayLayer="True">
       <!-- The form writes its rows into the field as text on Search or Return; there is no Clear, since the field's × clears. -->
-      <Border Name="FilterPanel" Classes="menu-box search-menu filter" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}" ctl:FormKeys.Confirm="{Binding ApplyFilterCommand}">
+      <Border Name="FilterPanel" Classes="popover search-menu filter" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}" ctl:FormKeys.Confirm="{Binding ApplyFilterCommand}">
         <!-- In a short window or at a large zoom the rows scroll, and the foot stays. -->
         <DockPanel>
           <Border DockPanel.Dock="Bottom" Classes="filter-foot">
@@ -154,7 +154,7 @@
            IsLightDismissEnabled="False"
            ShouldUseOverlayLayer="True"
            Focusable="False">
-      <Border Name="Dropdown" Classes="menu-box search-menu" RenderTransformOrigin="50%,0%">
+      <Border Name="Dropdown" Classes="popover search-menu" RenderTransformOrigin="50%,0%">
         <Border.RenderTransform>
           <TranslateTransform />
         </Border.RenderTransform>

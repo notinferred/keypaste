@@ -103,7 +103,7 @@ internal static class NewItemMenu
             return;
         }
 
-        Place(menu);
+        Popover.Place(menu, (double)menu.Target.FindResource("KpNewMenuGap")!);
         var here = shell.KindHere.Template;
         // A place's own kind that isn't a common one leads the kinds made last, so the row ⌘N makes is in the menu.
         var madeLast = new Queue<TemplateChoice>(
@@ -151,26 +151,5 @@ internal static class NewItemMenu
                     break;
             }
         }
-    }
-
-    // The menu hangs from New: its left edge under New's, a gap below it. The offsets are the window's own units, which the interface's zoom scales
-    // the title bar within, so they are measured there.
-    private static void Place(MenuFlyout menu)
-    {
-        if (menu.Target is not { } button
-            || TopLevel.GetTopLevel(button) is not { } window
-            || button.TranslatePoint(default, window) is not { } top
-            || button.TranslatePoint(new Point(0, button.Bounds.Height), window) is not { } bottom)
-        {
-            return;
-        }
-
-        // The popup sets its content's margin, the shadow's room, back by its unscaled size but draws it scaled with the window, so the rest is
-        // taken off here.
-        var zoom = button.Bounds.Height > 0 ? (bottom.Y - top.Y) / button.Bounds.Height : 1;
-        var shadow = (Thickness)button.FindResource("KpMenuShadowRoom")!;
-        var gap = (double)button.FindResource("KpNewMenuGap")!;
-        menu.HorizontalOffset = WindowChrome.ActionsAtEnd ? shadow.Right * (zoom - 1) : -(shadow.Left * (zoom - 1));
-        menu.VerticalOffset = (gap * zoom) - (shadow.Top * (zoom - 1));
     }
 }

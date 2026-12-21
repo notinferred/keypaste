@@ -457,7 +457,6 @@
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
   <x:Double x:Key="KpTypeMenuWidth">440</x:Double>
   <x:Double x:Key="KpTypeMenuColumnSpacing">8</x:Double>
-  <Thickness x:Key="KpTypeMenuMargin">2</Thickness>
   <x:Double x:Key="KpTypeLegendSpacing">6</x:Double>
   <Thickness x:Key="KpTypeLegendMargin">10,10,0,0</Thickness>
   <!-- A drop (ctl:DropCue): its frame 6 inside the target, its caption's icon 9 from its words, which wrap past 400. -->

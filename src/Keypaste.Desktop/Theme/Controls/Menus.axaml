@@ -4,6 +4,27 @@
 
   <!-- Keep Fluent's menu navigation, gesture labels, submenus and scrolling. Its items margin sets the menu inset in Fluent.axaml. -->
   <Styles.Resources>
+    <!-- Grouped choices and tips use the same frame as the popups that leave the keyboard in an editor. -->
+    <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter" BasedOn="{StaticResource {x:Type FlyoutPresenter}}">
+      <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="LayoutRoot" Classes="popover">
+            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch" />
+            </ScrollViewer>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
     <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
@@ -80,6 +101,16 @@
       </Setter>
     </ControlTheme>
   </Styles.Resources>
+
+  <Style Selector="Border.popover">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{StaticResource KpMenuBoxPad}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpMenuBoxMinWidth}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+  </Style>
 
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />

@@ -178,9 +178,9 @@
                     <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                   <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedRight">
+                    <ctl:Popover Placement="BottomEdgeAlignedRight">
                       <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
-                    </Flyout>
+                    </ctl:Popover>
                   </Button.Flyout>
                 </Button>
             </Grid>
@@ -639,7 +639,7 @@
                        x:DataType="itemsvm:EntriesViewModel"
                        IsOpen="{Binding IsChoosingMove, Mode=TwoWay}"
                        Opened="OnMovePopoverOpened">
-                  <Border Classes="menu-box move-box"
+                  <Border Classes="popover move-box"
                           ctl:FormKeys.Confirm="{Binding MoveToFirstMatchCommand}"
                           ctl:FormKeys.Cancel="{Binding CloseMoveCommand}">
                     <StackPanel>
@@ -1578,9 +1578,9 @@
                                   <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Button.Flyout>
-                                  <Flyout Placement="BottomEdgeAlignedLeft">
+                                  <ctl:Popover Placement="BottomEdgeAlignedLeft">
                                     <items:FieldTypeMenuView DataContext="{Binding Menu}" />
-                                  </Flyout>
+                                  </ctl:Popover>
                                 </Button.Flyout>
                               </Button>
                             </ctl:FieldRow>
