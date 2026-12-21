@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <param name="Title">Its title, sanitized.</param>
 /// <param name="Username">Its username, sanitized.</param>
 /// <param name="LastChanged">When it last changed, as a date, or empty.</param>
-/// <param name="Folder">Its folder, or <c>top level</c>.</param>
+/// <param name="Folder">Its folder, or <c>No folder</c>.</param>
 internal sealed record LoginChoiceRow(string Uuid, string Title, string Username, string LastChanged, string Folder)
 {
     /// <summary>What a screen reader says of the row.</summary>

@@ -1336,18 +1336,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal string? VaultName { get; init; }
 
     /// <summary>
-    /// Details' Location: the project a project's variables are in, or the folder an item is in; No folder at the vault's top, or the vault's
-    /// name there while several vaults are in view.
+    /// Details shows the project, the folder or No folder, keeping the vault name across vaults.
     /// </summary>
     internal string LocationLine => LocationLead + LocationName;
 
-    /// <summary>Location's start, "Projects › ", "Folders › ", or the vault's name while several vaults are in view; nothing at the vault's top.</summary>
-    internal string LocationLead => IsProjectItem ? $"{Strings.Projects} › " : Location.Length == 0 ? string.Empty : VaultName is { } vault ? $"{vault} › " : $"{Strings.Folders} › ";
+    /// <summary>The heading before the location, including the vault name while several vaults are in view.</summary>
+    internal string LocationLead => IsProjectItem ? $"{Strings.Projects} › " : VaultName is { } vault ? $"{vault} › "
+        : Location.Length == 0 ? string.Empty : $"{Strings.Folders} › ";
 
-    /// <summary>Location's place: the project's name, a machine name in the monospace, the folder's path, or at the vault's top No folder or the vault's name.</summary>
+    /// <summary>The project's name, the folder's path or No folder.</summary>
     internal string LocationName => IsProjectItem && ProjectNames.FirstOrDefault() is { } project ? EntryNameSanitizer.Sanitize(project).Text
         : Location.Length > 0 ? Location
-        : VaultName ?? Strings.NoFolder;
+        : Strings.NoFolder;
 
     internal bool HasLocationLine => LocationLine.Length > 0;
 

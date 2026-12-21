@@ -77,11 +77,28 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal(Folder(shell, "Work"), shell.SelectedSidebarRow);
 
         var form = NewItemForm.Open(entries, "gitlab");
+        Assert.Equal("Folders › Work", form.LocationLine);
         entries.ConfirmAddCommand.Press();
 
         Assert.False(form.HasTitleProblem);
         Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work", "gitlab")));
         Assert.Contains("gitlab", entries.Rows.Select(row => row.Title));
+    }
+
+    [Fact]
+    public void Moving_an_item_out_of_its_folder_names_the_same_destination_before_and_after()
+    {
+        using var shell = Shell();
+        shell.SelectedSidebarRow = Folder(shell, "Work");
+        var entries = Items(shell);
+        var github = entries.Rows.Single(row => row.Title == "github");
+        entries.Selected = github;
+        entries.Chosen = [github];
+
+        Assert.Equal("Move github to No folder", entries.MoveCaption(_session, string.Empty));
+        Assert.True(entries.MoveChosenAsync(string.Empty).Finish());
+        Assert.Equal("Moved to No folder.", Assert.Single(shell.Toasts.Shown).Message);
+        Assert.NotNull(_session.Unlocked!.Find(new EntryName(string.Empty, "github")));
     }
 
     /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Show opens the folder it went to with it selected.</summary>

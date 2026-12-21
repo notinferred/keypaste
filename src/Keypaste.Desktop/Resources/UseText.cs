@@ -579,6 +579,12 @@ internal static class UseText
     /// <summary>A file review's heading: "Import .env.staging".</summary>
     internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
 
+    internal static string MoveIgnoresFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MoveIgnoresFileValue, file);
+
+    internal static string GitTracksFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.GitTracksFileValue, file);
+
+    internal static string GitUncheckedFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.GitUncheckedFileValue, file);
+
     /// <summary>"Imported prod.env. The file is as it was."</summary>
     internal static string ImportedKeepingFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedKeepingFileValue, file);
 
@@ -928,6 +934,23 @@ internal static class UseText
 
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
+
+    internal static string LoadAutomaticallyIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.AutomaticForFolderValue, Strings.LoadAutomatically, folder);
+
+    internal static string FolderPermissionFailed(string problem) => string.Format(CultureInfo.CurrentCulture, Strings.FolderPermissionFailedValue, problem);
+
+    internal static string ImportLinksFolder(string folder, bool automatic) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ImportLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
+
+    internal static string ConversionLinksFolder(string folder, bool automatic) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ConversionLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
+
+    internal static string FolderLinkStatus(string folder, bool linked) =>
+        string.Format(CultureInfo.CurrentCulture, linked ? Strings.FolderLinkedValue : Strings.FolderNotLinkedValue, folder);
+
+    public static string ComesBackWithoutFolder => string.Format(CultureInfo.CurrentCulture, Strings.ComesBackInValue, Strings.NoFolder);
+
+    internal static string RestoredWithoutFolder(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoredWithoutFolderValue, title, Strings.NoFolder);
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>
     internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);

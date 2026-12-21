@@ -60,7 +60,8 @@
   <data name="Close" xml:space="preserve"><value>Close</value></data>
   <data name="CloseThisMessage" xml:space="preserve"><value>Close this message</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close window</value></data>
-  <data name="ComesBackAtTheTopLevel" xml:space="preserve"><value>comes back at the top level</value></data>
+  <data name="ComesBackInValue" xml:space="preserve"><value>comes back in {0}</value></data>
+  <data name="RestoredWithoutFolderValue" xml:space="preserve"><value>{0} is back in {1} because its folder is gone.</value></data>
   <data name="ConfirmNewMasterPassword" xml:space="preserve"><value>Confirm new master password</value></data>
   <data name="ConfirmRemovingThePairingValue" xml:space="preserve"><value>Confirm removing the pairing {0}</value></data>
   <data name="CopyIntoValue" xml:space="preserve"><value>Copy into {0}</value></data>
@@ -817,11 +818,11 @@
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
   <data name="FoundDotEnvWithOneValue" xml:space="preserve"><value>Found a .env in this folder with 1 variable that isn't in {0} yet.</value></data>
   <data name="FoundDotEnvWithValue" xml:space="preserve"><value>Found a .env in this folder with {0} variables that aren't in {1} yet.</value></data>
-  <data name="MoveWritesReferences" xml:space="preserve"><value>Writes .env.keypaste beside it, with a kp:// reference for each name. It holds no value and is safe to commit.</value></data>
-  <data name="MoveKeepsReferences" xml:space="preserve"><value>Keeps the .env.keypaste already there, which holds the same references.</value></data>
-  <data name="MoveIgnoresDotEnv" xml:space="preserve"><value>Adds .env to the folder's .gitignore.</value></data>
-  <data name="DotEnvIsTrackedByGit" xml:space="preserve"><value>git tracks .env, so its values are in the repository's history whatever happens to the file now. Treat them as leaked and rotate them.</value></data>
-  <data name="GitCouldNotBeAsked" xml:space="preserve"><value>This folder is in a git repository, but git could not be asked whether it tracks .env.</value></data>
+  <data name="MoveWritesReferences" xml:space="preserve"><value>Converting writes a sealed .env.keypaste beside the file. It names the project and contains no variable values.</value></data>
+  <data name="MoveKeepsReferences" xml:space="preserve"><value>Converting keeps the existing .env.keypaste. Its seal verifies for this project.</value></data>
+  <data name="MoveIgnoresFileValue" xml:space="preserve"><value>Conversion adds {0} to the folder’s .gitignore if needed.</value></data>
+  <data name="GitTracksFileValue" xml:space="preserve"><value>git tracks {0}. Its values may be in the repository’s history. Treat them as leaked and rotate them.</value></data>
+  <data name="GitUncheckedFileValue" xml:space="preserve"><value>keypaste couldn’t check whether git tracks {0} in this repository.</value></data>
   <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}’s {1} values?</value></data>
   <data name="ValueIsProtectedClipboardClears" xml:space="preserve"><value>{0} is protected; the clipboard clears shortly.</value></data>
@@ -903,11 +904,12 @@
   <data name="ProjectsList" xml:space="preserve"><value>Projects</value></data>
   <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
   <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
-  <data name="ConvertCaption" xml:space="preserve"><value>Renamed to .env.keypaste so tools that read .env directly don't load the references as values.</value></data>
+  <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review.</value></data>
   <data name="HiddenFilesLinux" xml:space="preserve"><value>Hidden files: Ctrl+H</value></data>
   <data name="ImportFromFolderLabel" xml:space="preserve"><value>Import from folder…</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
+  <data name="EnterReviewStage" xml:space="preserve"><value>Enter a stage name to review this file.</value></data>
   <data name="ImportFileValue" xml:space="preserve"><value>Import {0}</value></data>
   <data name="File" xml:space="preserve"><value>File</value></data>
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
@@ -1064,7 +1066,6 @@
   <data name="SaveAsNewLogin" xml:space="preserve"><value>Save as new login</value></data>
   <data name="UpdateLogin" xml:space="preserve"><value>Update</value></data>
   <data name="NoUsername" xml:space="preserve"><value>no username</value></data>
-  <data name="TopLevelFolder" xml:space="preserve"><value>top level</value></data>
   <data name="StrengthGood" xml:space="preserve"><value>Good</value></data>
   <data name="AboutBitsOnThisValue" xml:space="preserve"><value>About {0} bits on this value</value></data>
   <data name="AboutBitsOnThisValueOne" xml:space="preserve"><value>About {0} bit on this value</value></data>
@@ -1585,5 +1586,22 @@
   <data name="StartDotEnv" xml:space="preserve"><value>Paste or drop a .env</value></data>
   <data name="StartDotEnvLine" xml:space="preserve"><value>Review each line before saving</value></data>
   <data name="StartFolder" xml:space="preserve"><value>Choose a repository folder</value></data>
+  <data name="UseItInYourCode" xml:space="preserve"><value>Use it in your code</value></data>
+  <data name="LinkThisFolder" xml:space="preserve"><value>Link this folder</value></data>
+  <data name="RunWithProjectVariables" xml:space="preserve"><value>Run with this project’s variables</value></data>
+  <data name="LoadAutomatically" xml:space="preserve"><value>Load automatically in the terminal</value></data>
+  <data name="AutomaticForFolderValue" xml:space="preserve"><value>{0} for {1}</value></data>
+  <data name="PendingFolderLink" xml:space="preserve"><value>Links when you save the first variable</value></data>
+  <data name="FolderAlreadyLinked" xml:space="preserve"><value>Already linked on this computer</value></data>
+  <data name="FolderLinkChanged" xml:space="preserve"><value>The folder or project changed. Check the project and choose the folder again.</value></data>
+  <data name="FolderLinkExists" xml:space="preserve"><value>This folder already has a link or a .env.keypaste file. Check it before linking or choose another folder.</value></data>
+  <data name="FolderPermissionFailedValue" xml:space="preserve"><value>Saved .env.keypaste but couldn’t allow the folder. {0}</value></data>
+  <data name="ImportLinksFolderValue" xml:space="preserve"><value>Saving the first variable links {0} on this computer. {1}</value></data>
+  <data name="ConversionLinksFolderValue" xml:space="preserve"><value>Converting also links {0} on this computer. {1}</value></data>
+  <data name="FolderLoadingOn" xml:space="preserve"><value>Automatic loading is on. Each terminal still needs permission.</value></data>
+  <data name="FolderLoadingOff" xml:space="preserve"><value>Automatic loading is off.</value></data>
+  <data name="FolderLinkedValue" xml:space="preserve"><value>{0} is linked on this computer.</value></data>
+  <data name="FolderNotLinkedValue" xml:space="preserve"><value>{0} has no verified link on this computer.</value></data>
+  <data name="HookNeedsSettingsLink" xml:space="preserve"><value>Link the keypaste command in Settings › General first. Then follow the Shell hook instructions there.</value></data>
   <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
 </root>

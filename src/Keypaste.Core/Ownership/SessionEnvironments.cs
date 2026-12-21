@@ -34,4 +34,9 @@ public sealed record SessionEnvironments(
 /// <param name="Read">The vault while that unlock lasts, else null.</param>
 /// <param name="Folders">The folders this computer allowed to use its projects.</param>
 /// <param name="Save">Saves an edit to it under its owner's claim, or null when it cannot be saved from here.</param>
-public sealed record UnlockedVault(string Name, string Key, Func<Vault?> Read, Projects.FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save);
+/// <param name="Session">The unlocking session, when the caller builds a fresh list for each request.</param>
+public sealed record UnlockedVault(string Name, string Key, Func<Vault?> Read, Projects.FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save, string? Session = null)
+{
+    // A standalone handle with no session identifier can share approval only with that same handle.
+    internal string UnlockId { get; } = Session ?? VaultOwner.NewSession();
+}

@@ -270,6 +270,28 @@ public sealed class HookCommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Entering_a_manual_folder_unloads_the_previous_stage_but_keeps_the_terminals_choice()
+    {
+        var previous = Path.Combine(_harness.Directory, "previous");
+        var loaded = HookState.Parse(LoadedState(previous, _harness.VaultPath, "API_TOKEN")) with { Chosen = "staging", Stage = "staging" };
+        _owner.Refuses = (EnvOutcome.Unauthorized, "automatic loading is off");
+
+        _harness.AssertExit(0, Export(loaded.Encode()));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("automatic loading is off", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
+        var manual = HookState.Parse(StateAfter());
+        Assert.Empty(manual.Loaded);
+        Assert.Equal("staging", manual.Chosen);
+
+        Clear();
+        _harness.AssertExit(0, Export(manual.Encode()));
+        Assert.Single(_owner.Loads);
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+    }
+
+    [Fact]
     public void A_standing_grant_reloads_nothing_and_an_ended_one_unloads()
     {
         var loaded = LoadedState(_folder, _harness.VaultPath, "API_TOKEN");
@@ -409,7 +431,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         var asked = Assert.Single(_owner.Loads);
         Assert.Equal(("p4qz9kab", "dev", _folder), (asked.Project, asked.Stage, asked.Folder));
         Assert.Equal(bytes, asked.SealedFile);
-        Assert.Contains("acme's .env.keypaste (dev): allow in the keypaste window", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("acme's .env.keypaste (dev): if asked, allow in the keypaste window", _harness.Err, StringComparison.Ordinal);
         var state = HookState.Parse(StateAfter());
         Assert.Equal(["API_TOKEN"], state.Loaded);
         Assert.NotNull(state.File);

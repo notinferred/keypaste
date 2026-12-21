@@ -821,7 +821,7 @@ internal sealed partial class KeePassInterop
 
         if (matches.Count > 1)
         {
-            string where = name.GroupPath.Length == 0 ? "the top level" : name.GroupPath;
+            string where = name.GroupPath.Length == 0 ? "No folder" : name.GroupPath;
             throw new VaultException(
                 $"'{name.Title}' in '{where}' names {matches.Count} items. keypaste will not guess " +
                 "which one you meant; rename one of them in KeePassXC.");

@@ -75,7 +75,18 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmRemoveCommand = new AsyncRelayCommand(ConfirmRemoveAsync, () => Removing is not null);
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => Removing is not null);
 
-        Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, ReloadWithProjects);
+        Setup = new ProjectSetupViewModel(this, session, picker, report, ReloadWithProjects);
+        Setup.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(Setup.IsVisible) or nameof(Setup.NeedsFolderChoice))
+            {
+                SetupChanged();
+            }
+        };
+        Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, ReloadWithProjects)
+        {
+            Setup = Setup,
+        };
         Paste.PropertyChanged += OnPasteChanged;
         ReplacementValue = new SecretField(clipboard);
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
@@ -113,11 +124,23 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
 
-        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); }) { Git = git, SelectedStage = () => SelectedProfile };
+        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); })
+        {
+            Git = git,
+            SelectedStage = () => SelectedProfile,
+            Setup = Setup,
+        };
         Folder.PropertyChanged += OnFolderChanged;
         Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Folder, picker, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
         Seal = new ProjectSealViewModel(session, name, () => Folder.ReferencePath, report, _announce, () => AskSeal);
+        Seal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Seal.AllowedFolders))
+            {
+                Setup.Refresh();
+            }
+        };
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(IsFormOpen))
@@ -160,6 +183,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The project's seal on this computer: its folder's file, the folders allowed, and Rotate seal key.</summary>
     internal ProjectSealViewModel Seal { get; }
+
+    internal ProjectSetupViewModel Setup { get; }
+
+    internal Func<bool> ShellHookNeedsLink
+    {
+        get => Seal.ShellHookNeedsLink;
+        init => Seal.ShellHookNeedsLink = value;
+    }
 
     /// <summary>Whether the project shows its items rather than its keys.</summary>
     [ObservableProperty]
@@ -532,7 +563,22 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal bool HasNewProfileProblem => NewProfileProblem is not null;
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
-    internal string? UnsavedDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft();
+    internal string? UnsavedDraft => EditingDraft ?? Setup.Draft;
+
+    private string? EditingDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft();
+
+    // A first import can finish this choice in place. Any other work still goes through the discard question.
+    internal ProjectFolderChoice? PendingDrop =>
+        !IsFormOpen && EditingDraft is null && !Setup.IsLinking && Setup.Pending is { Waiting.IsCancellationRequested: false } choice ? choice : null;
+
+    internal void ReviewDrop(ProjectFolderChoice choice, string path)
+    {
+        using var read = _session.Read();
+        if (ReferenceEquals(choice, PendingDrop) && read.Vault is { } vault && choice.Matches(vault))
+        {
+            Folder.ReviewFile(path);
+        }
+    }
 
     internal Func<string?> ProfileDraft => () => IsAddingProfile && NewProfile.Trim().Length > 0 ? "this new stage" : null;
 
@@ -666,6 +712,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             // be disposed anyway. Clearing here means the lock holds on whichever path runs.
             Paste.Forget();
             Folder.Forget();
+            Setup.Forget();
             ReplacementValue.Clear();
             Replacing = null;
             return;
@@ -817,6 +864,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 string.Equals(profile.Name, SelectedProfile, StringComparison.Ordinal),
                 new RelayCommand(() => SelectedProfile = profile.Name))
             {
+                ShowsDefault = _catalog?.Find(Name) is null && string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal),
                 IsRenaming = string.Equals(profile.Name, RenamingStage, StringComparison.Ordinal),
                 Rename = string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? null : new RelayCommand(() => BeginRenameStage(profile.Name)),
                 MissingCount = Rows.Count(row => row.Cells.Any(cell => cell.IsMissing && string.Equals(cell.Profile, profile.Name, StringComparison.Ordinal))),
@@ -1426,6 +1474,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Copy.PropertyChanged -= OnCopyChanged;
         Paste.PropertyChanged -= OnPasteChanged;
         CloseGenerator();
+        Folder.Forget();
+        Setup.Dispose();
         Paste.Dispose();
         ReplacementValue.Dispose();
     }
@@ -1737,9 +1787,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var entry = EntryName.Shown(change.Entry);
         var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
-        var write = await _session.WriteAsync(
-            vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags),
-            changed => changed).ConfigureAwait(true);
+        var save = Setup.PrepareSave();
+        var write = await save.WriteAsync(
+            vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags)).ConfigureAwait(true);
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {
@@ -1759,6 +1809,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         CloseEntryForms();
         _report(null);
+        await Setup.SavedAsync(save).ConfigureAwait(true);
         _announce(change.Adding
             ? $"Added {entry} to {environment}."
             : $"Removed {entry} from {environment}. The item and its fields are kept.",

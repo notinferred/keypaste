@@ -286,6 +286,116 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal("/local.env\n", File.ReadAllText(_folder.File_(".gitignore")));
     }
 
+    [Fact]
+    public void Retiring_a_review_before_its_edit_starts_keeps_the_source_and_writes_nothing()
+    {
+        const string contents = "# original\r\nPORT=8000\r\n";
+        var path = _folder.File_(".env");
+        File.WriteAllText(path, contents);
+        var before = File.ReadAllBytes(path);
+        var adopted = Prepare();
+
+        var result = adopted.Apply(edit =>
+        {
+            adopted.Forget();
+            return Writer(edit);
+        }, deleteDotEnv: true);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Done);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.False(File.Exists(adopted.ReferencePath));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Undo_restores_every_byte_even_when_the_review_is_retired_during_the_edit(bool retire)
+    {
+        const string home = "0123456789abcdef0123456789abcdef";
+        var path = _folder.File_(".env");
+        File.WriteAllText(path, "# original\r\nPORT=8000\r\n");
+        var before = File.ReadAllBytes(path);
+        var adopted = Prepare();
+        var retired = false;
+        _vault.Edited += (_, _) =>
+        {
+            if (retire && !retired)
+            {
+                retired = true;
+                adopted.Forget();
+            }
+        };
+
+        var result = adopted.Apply(Writer, deleteDotEnv: true, home, TimeProvider.System);
+
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal(retire, retired);
+        Assert.False(File.Exists(path));
+        var record = ImportRecords.Latest(_vault, "acme", TimeProvider.System.GetUtcNow(), home);
+        Assert.NotNull(record);
+        using var undo = ImportUndo.Prepare(_vault, record, home);
+        Assert.Null(undo.Refusal);
+        var restored = undo.Apply(Writer, removeVariables: false);
+        Assert.True(restored.Succeeded, restored.Problem);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void A_changed_or_missing_reference_keeps_the_source_even_after_the_vault_step(bool changed, bool late)
+    {
+        var path = _folder.File_(".env");
+        var reference = _folder.File_(EnvReferenceFile.FileName);
+        File.WriteAllText(path, "PORT=8000\n");
+        ProjectVariables.Set(_vault, "acme", "HOST", "localhost");
+        var made = FolderSeal.New(_vault, "acme");
+        _vault.Save();
+        File.WriteAllText(reference, made.Text);
+        var adopted = Prepare();
+        Assert.False(adopted.WritesReferenceFile);
+        Assert.Null(adopted.Refusal);
+
+        if (!late)
+        {
+            ChangeReference();
+        }
+
+        var result = adopted.Apply(edit =>
+        {
+            var problem = Writer(edit);
+            if (late)
+            {
+                ChangeReference();
+            }
+
+            return problem;
+        }, deleteDotEnv: true);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(late ? FolderAdoptionStep.ReferenceFile : FolderAdoptionStep.Vault, result.Failed);
+        Assert.Contains(EnvReferenceFile.FileName, result.Problem, StringComparison.Ordinal);
+        Assert.Equal("PORT=8000\n", File.ReadAllText(path));
+        Assert.Equal(changed ? "# changed\n" : null, File.Exists(reference) ? File.ReadAllText(reference) : null);
+        Assert.Equal(late ? "8000" : null, _vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
+
+        void ChangeReference()
+        {
+            if (changed)
+            {
+                File.WriteAllText(reference, "# changed\n");
+            }
+            else
+            {
+                File.Delete(reference);
+            }
+        }
+    }
+
     private FolderAdoption Prepare(Keypaste.Core.Processes.IProcessRunner? git = null) =>
         FolderAdoption.Prepare(_vault, _folder.Path_, "acme", "dev", git ?? GitFolder.Runner);
 

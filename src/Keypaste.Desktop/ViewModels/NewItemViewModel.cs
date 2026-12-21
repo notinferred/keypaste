@@ -518,7 +518,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
 /// <summary>
 /// New item: the chosen template's form, its preset fields and any other, saved in any open
-/// vault, in the folder the list showed or at the vault's top level, and created in one change with no history item.
+/// vault, in the folder the list showed or in No folder, and created in one change with no history item.
 /// </summary>
 /// <remarks>
 /// A secret it takes, a password, an API key's value or a one-time code's setup, lives in a <see cref="SecretField"/> and is
@@ -631,16 +631,17 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TakesSetupKey));
     });
 
-    /// <summary>Where the item will be, as Details says it: its folder under Folders, or the vault at the top.</summary>
-    internal string LocationLine => Folder.Length > 0 && ReferenceEquals(_saveIn, Places[0]) ? $"{Strings.Folders} › {Folder}" : _saveIn.Vault;
+    /// <summary>Where the item will be, as Details says it, keeping the vault name when several are open.</summary>
+    internal string LocationLine => SaveInGroup.Length > 0 ? $"{Strings.Folders} › {Folder}"
+        : ShowsSaveIn ? $"{_saveIn.Vault} › {Strings.NoFolder}" : Strings.NoFolder;
 
     /// <summary>The open vaults the Save in pop-up lists, each under its account.</summary>
     internal IReadOnlyList<SaveInChoice> Places { get; }
 
-    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in while it is saved in that folder's vault; empty for the top level.</summary>
+    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in while it is saved in that folder's vault; empty for No folder.</summary>
     internal string Folder { get; init; } = string.Empty;
 
-    /// <summary>The group the item is saved in: the folder the list showed, in its own vault, else the vault's top level.</summary>
+    /// <summary>The group the item is saved in: the folder the list showed, in its own vault, else No folder.</summary>
     private string SaveInGroup => ReferenceEquals(_saveIn, Places[0]) ? Folder : string.Empty;
 
     /// <summary>Whether Save in shows: only while there is another vault to save in.</summary>
@@ -655,6 +656,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             if (value is not null && SetProperty(ref _saveIn, value))
             {
                 ReadVault();
+                OnPropertyChanged(nameof(LocationLine));
                 _titleRefusal = null;
                 OnPropertyChanged(nameof(TitleProblem));
                 OnPropertyChanged(nameof(HasTitleProblem));

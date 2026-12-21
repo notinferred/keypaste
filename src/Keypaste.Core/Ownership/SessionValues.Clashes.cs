@@ -31,7 +31,7 @@ public sealed partial class SessionValues
             }
 
             var origin = ValueChanges.SuppliedOrigin(vault, name, holder.Source.Field);
-            options.Add(new ClashOption(EntryNameSanitizer.Sanitize(name.Title).Text, PlaceOf(name), ValueChanges.ItemChanged(vault, name), origin, new RevealableValue(listing.Variables[index].Value), vault.ModifiedAt(name)));
+            options.Add(new ClashOption(EntryNameSanitizer.Sanitize(name.Title).Text, name.ShownFolder(), ValueChanges.ItemChanged(vault, name), origin, new RevealableValue(listing.Variables[index].Value), vault.ModifiedAt(name)));
         }
 
         return options;
@@ -113,7 +113,4 @@ public sealed partial class SessionValues
         _narrate?.Invoke($"{path} now answers for {clash.Key} in {clash.Project} · {clash.Stage}");
         return null;
     }
-
-    private static string PlaceOf(EntryName name) =>
-        name.GroupPath.Length == 0 ? "the vault's top" : EntryNameSanitizer.SanitizePath(name.GroupPath).Text.Replace("/", " › ", StringComparison.Ordinal);
 }

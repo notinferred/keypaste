@@ -62,7 +62,10 @@ public static class GitIgnore
             return new GitFileState(null, false, false);
         }
 
-        return new GitFileState(repository, Ask(git, path, "ls-files", "--error-unmatch"), Ask(git, path, "check-ignore", "-q"));
+        var tracked = Ask(git, path, "--literal-pathspecs", "ls-files", "--error-unmatch");
+        // check-ignore cannot use --literal-pathspecs. Once untracked, skip the index so another matching file cannot mask a rule.
+        var ignored = tracked == false ? Ask(git, path, "check-ignore", "-q", "--no-index") : Ask(git, path, "check-ignore", "-q");
+        return new GitFileState(repository, tracked, ignored);
     }
 
     /// <summary>Makes git ignore a file in a folder, adding <c>/&lt;name&gt;</c> to the folder's <c>.gitignore</c> unless something already ignores it.</summary>
@@ -139,12 +142,12 @@ public static class GitIgnore
     }
 
     /// <summary>Runs one git query about a file from its own folder: true for exit 0, false for 1, null for anything else.</summary>
-    private static bool? Ask(IProcessRunner git, string path, string command, string flag)
+    private static bool? Ask(IProcessRunner git, string path, params ReadOnlySpan<string> query)
     {
         var directory = Path.GetDirectoryName(path)!;
         var result = git.Run(
             "git",
-            ["-c", "core.fsmonitor=false", "-C", directory, command, flag, "--", Path.GetFileName(path)],
+            ["-c", "core.fsmonitor=false", "-C", directory, .. query, "--", Path.GetFileName(path)],
             stdin: null,
             new UTF8Encoding(false),
             _timeout);

@@ -1,8 +1,7 @@
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// The shells a person allowed to load a stage, each with the names, items and protection they were shown, and for a folder's file a
-/// digest of its text, for one unlock only.
+/// Shells approved for one unlock, bound to the names, items and protection shown, any folder link and the verified file text if present.
 /// </summary>
 /// <remarks>
 /// Held in the owner's memory alone, never in the vault or on disk. The lock that ends the unlock forgets every grant, and a
@@ -33,7 +32,7 @@ internal sealed class ShellGrants
     /// <param name="stage">The stage.</param>
     /// <param name="directory">The folder the person was shown.</param>
     /// <param name="shown">What the person was shown.</param>
-    /// <param name="file">A digest of the folder's verified file the person was shown, or null for a set no file names.</param>
+    /// <param name="file">A digest of the folder link and any verified file, or null for an unlinked request.</param>
     internal void Grant(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, EnvPreview shown, string? file = null)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
@@ -55,7 +54,7 @@ internal sealed class ShellGrants
     /// <param name="project">The project.</param>
     /// <param name="stage">The stage.</param>
     /// <param name="directory">The folder.</param>
-    /// <param name="file">A digest of the folder's verified file, or null for a set no file names: another file's text, a literal's value included, is another grant.</param>
+    /// <param name="file">A digest of the folder link and any verified file. A changed literal needs another grant.</param>
     /// <returns>The names, items and protection the person was shown, or null.</returns>
     internal EnvPreview? Of(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, string? file = null)
     {

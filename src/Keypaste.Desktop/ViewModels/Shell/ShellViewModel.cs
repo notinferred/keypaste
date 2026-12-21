@@ -703,7 +703,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts.Show(message, tone, offer, second);
     }
 
-    /// <summary>A moved item where it is now: its folder on Items with it selected, or every item of its vault for the top level or a folder the sidebar does not list.</summary>
+    /// <summary>A moved item where it is now: its folder on Items with it selected, or every item of its vault for No folder or a folder the sidebar does not list.</summary>
     private void ShowMoved(EntryName moved, AppVaultSession vault)
     {
         var section = SectionOf(vault);
@@ -1062,6 +1062,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
+                ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                 StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
                 AskSeal = prompt => AuthorityOf(itemsVault) is { } authority ? authority.AskSealAgainAsync(prompt, CancellationToken.None) : Task.FromResult(false),

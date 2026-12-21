@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
@@ -30,6 +31,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     private readonly Action _moved;
 
     private FolderAdoption? _adoption;
+    private ImportFolderLinks? _links;
     private ImportUndo? _undo;
     private bool _dismissed;
 
@@ -63,7 +65,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _moved = moved ?? (static () => { });
 
         BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
-        ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && _adoption is { Refusal: null });
+        ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && CanConvert);
         ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null });
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
         ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
@@ -75,6 +77,10 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
     internal IProcessRunner? Git { get; init; }
+
+    internal ProjectSetupViewModel? Setup { get; init; }
+
+    internal bool CanConvert => _adoption is { Refusal: null } && (Setup?.Pending is null || _links is not null);
 
     /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null where there is none, and the outcome is announced alone.</summary>
     internal Action<string, ToastAction>? Offer { get; set; }
@@ -337,13 +343,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             if (value is not null && _files.FirstOrDefault(path => string.Equals(Path.GetFileName(path), value, StringComparison.Ordinal)) is { } path && path != _reviewed)
             {
                 _reviewed = path;
-                ReviewStage = StageFor(path, null);
+                ReviewAt(StageFor(path, null));
             }
         }
     }
 
     /// <summary>The stages the review's Stage menu offers: the project's, then New stage….</summary>
-    internal IReadOnlyList<string> ReviewStages => [.. Stages.Union(ReviewStage is { } chosen && chosen != Strings.NewStageLabel ? [chosen] : [], StringComparer.Ordinal), Strings.NewStageLabel];
+    internal IReadOnlyList<string> ReviewStages => [.. Stages.Union(_suggestedStage is { } stage ? [stage] : [], StringComparer.Ordinal), Strings.NewStageLabel];
 
     /// <summary>The stage the file goes to; New stage… asks for a name.</summary>
     internal string? ReviewStage
@@ -356,17 +362,8 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
                 return;
             }
 
-            OnPropertyChanged(nameof(ReviewStages));
             OnPropertyChanged(nameof(IsNamingStage));
-
-            if (!IsNamingStage)
-            {
-                Prepare(value);
-            }
-            else if (EnvProfileNames.IsValid(NewReviewStage, out _))
-            {
-                Prepare(NewReviewStage);
-            }
+            Prepare();
         }
     }
 
@@ -379,15 +376,22 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         get => _newReviewStage;
         set
         {
-            if (SetProperty(ref _newReviewStage, EnvNameTyping.Stage(value ?? string.Empty)) && IsNamingStage && EnvProfileNames.IsValid(_newReviewStage, out _))
+            if (SetProperty(ref _newReviewStage, EnvNameTyping.Stage(value ?? string.Empty)) && IsNamingStage)
             {
-                Prepare(_newReviewStage);
+                Prepare();
             }
         }
     }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNewReviewStageProblem))]
+    internal partial string? NewReviewStageProblem { get; private set; }
+
+    internal bool HasNewReviewStageProblem => NewReviewStageProblem is not null;
+
     private IReadOnlyList<string> _files = [];
     private string? _reviewed;
+    private string? _suggestedStage;
     private string? _reviewStage;
     private string _newReviewStage = string.Empty;
 
@@ -405,8 +409,22 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         OnPropertyChanged(nameof(ReviewFileName));
         _newReviewStage = string.Empty;
         OnPropertyChanged(nameof(NewReviewStage));
+        ReviewAt(StageFor(files[0], stage));
+    }
+
+    private void ReviewAt(string stage)
+    {
+        // Two files can target the same stage. Each needs a fresh plan for its own contents and cleanup.
         _reviewStage = null;
-        ReviewStage = StageFor(files[0], stage);
+
+        // Replacing the menu's choices during a stage selection would undo that selection.
+        if (!string.Equals(_suggestedStage, stage, StringComparison.Ordinal))
+        {
+            _suggestedStage = stage;
+            OnPropertyChanged(nameof(ReviewStages));
+        }
+
+        ReviewStage = stage;
     }
 
     /// <summary>The stage a file goes to at first: the one asked for, else one its name says, such as .env.staging, else the one the screen shows.</summary>
@@ -431,12 +449,22 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         return SelectedStage();
     }
 
-    private void Prepare(string stage)
+    private void Prepare()
     {
+        var stage = IsNamingStage ? NewReviewStage : ReviewStage;
+        if (stage is null || !EnvProfileNames.IsValid(stage, out _))
+        {
+            ClearPlan();
+            NewReviewStageProblem = IsNamingStage ? Strings.EnterReviewStage : null;
+            return;
+        }
+
+        NewReviewStageProblem = null;
         using var read = _session.Read();
 
         if (read.Vault is not { } vault || _reviewed is null)
         {
+            ClearPlan();
             return;
         }
 
@@ -452,7 +480,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         MoveRefusal = adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
         MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
         MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, adoption.Stage))];
-        MoveNotes = NotesFor(adoption);
+        RefreshLinkReview();
         DeleteWarning = adoption.Repository is { } repository
             ? $"{OverwriteWarning} It is inside the git repository at {Shown(repository)}, and deleting it does not remove it from git history."
             : OverwriteWarning;
@@ -462,6 +490,38 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _report(null);
     }
 
+    internal void RefreshLinkReview()
+    {
+        if (_adoption is not { } adoption)
+        {
+            return;
+        }
+
+        _links = adoption.Refusal is null && Setup?.Pending is { } pending
+            ? ImportFolderLinks.Review(_session, pending, adoption.Folder) : null;
+        var notes = NotesFor(adoption, CanConvert);
+
+        if (adoption.ImportRefusal is null && Setup is { Pending: not null, Link: { } link })
+        {
+            notes.Add(UseText.ImportLinksFolder(link.Shown, link.AutomaticLoading));
+            if (adoption.Refusal is null)
+            {
+                if (_links is null)
+                {
+                    notes.Add(Strings.FolderLinkChanged);
+                }
+                else if (!_links.SameFolder)
+                {
+                    notes.Add(UseText.ConversionLinksFolder(ShownPath(_links.Source), _links.SourceAutomatic));
+                }
+            }
+        }
+
+        MoveNotes = notes;
+        OnPropertyChanged(nameof(CanConvert));
+        ConfirmMoveCommand.NotifyCanExecuteChanged();
+    }
+
     private async Task ImportKeepAsync()
     {
         if (_adoption is not { ImportRefusal: null } adoption)
@@ -469,9 +529,10 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return;
         }
 
+        var save = Setup?.PrepareSave() ?? new ProjectVariableSave(_session, _project);
         var result = await _session.WritingAsync(() => adoption.ImportOnly(edit =>
         {
-            var write = _session.Write(edit, changed => changed);
+            var write = save.Write(edit);
             return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("import it again");
         })).ConfigureAwait(true);
 
@@ -484,13 +545,19 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return;
         }
 
+        _report(null);
+
+        if (Setup is { } setup)
+        {
+            await setup.SavedAsync(save).ConfigureAwait(true);
+        }
+
         _moved();
         Refresh(Stages);
-        _report(null);
         _announce(UseText.ImportedKeepingFile(file), ToastTone.Success);
     }
 
-    private static List<string> NotesFor(FolderAdoption adoption)
+    private static List<string> NotesFor(FolderAdoption adoption, bool canConvert)
     {
         List<string> notes = [];
 
@@ -499,21 +566,24 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return notes;
         }
 
-        notes.Add(adoption.WritesReferenceFile ? Strings.MoveWritesReferences : Strings.MoveKeepsReferences);
-
-        if (adoption.Repository is not null)
+        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
+        if (canConvert)
         {
-            notes.Add(Strings.MoveIgnoresDotEnv);
+            notes.Add(adoption.WritesReferenceFile ? Strings.MoveWritesReferences : Strings.MoveKeepsReferences);
+            if (adoption.Repository is not null)
+            {
+                notes.Add(UseText.MoveIgnoresFile(file));
+            }
         }
 
         if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.DotEnvTracked))
         {
-            notes.Add(Strings.DotEnvIsTrackedByGit);
+            notes.Add(UseText.GitTracksFile(file));
         }
 
         if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.GitUnchecked))
         {
-            notes.Add(Strings.GitCouldNotBeAsked);
+            notes.Add(UseText.GitUncheckedFile(file));
         }
 
         return notes;
@@ -521,17 +591,27 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private async Task ConfirmMoveAsync()
     {
-        if (_adoption is not { Refusal: null } adoption)
+        if (_adoption is not { } adoption || !CanConvert)
         {
             return;
         }
 
-        var home = Core.Agents.AgentRulesFile.Shared(_session.Home).TryEnsureHomeId(out var id, out _) ? id : null;
-        var clock = _session.Clock;
-        var result = await _session.WritingAsync(() => adoption.Apply(
+        var session = _session;
+        var lifetime = session.Lifetime;
+        var project = _project;
+        var home = Core.Agents.AgentRulesFile.Shared(session.Home).TryEnsureHomeId(out var id, out _) ? id : null;
+        var clock = session.Clock;
+        var links = _links;
+        var save = Setup?.PrepareSave() ?? new ProjectVariableSave(session, _project);
+        var result = await session.WritingAsync(() => adoption.Apply(
             edit =>
             {
-                var write = _session.Write(edit, changed => changed);
+                if (links is not null && links != ImportFolderLinks.Review(session, links.Selected, adoption.Folder))
+                {
+                    return Strings.FolderLinkChanged;
+                }
+
+                var write = save.Write(edit);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
             },
             deleteDotEnv: true,
@@ -540,25 +620,49 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
         CancelMove();
 
-        if (result.Done.Contains(FolderAdoptionStep.Vault))
+        var moved = result.Done.Contains(FolderAdoptionStep.Vault);
+        var sameFolder = links?.SameFolder == true;
+        string? linkProblem = null;
+
+        if (result.Succeeded && !sameFolder)
         {
-            _moved();
+            linkProblem = await session.WritingAsync(() =>
+                AllowFolder(session, lifetime, project, adoption.ReferencePath, links, save.Updated)).ConfigureAwait(true);
         }
 
-        if (result.Succeeded)
+        if (moved)
         {
-            AllowFolder(adoption.ReferencePath);
+            if (Setup is { } setup)
+            {
+                if (sameFolder && !result.Succeeded)
+                {
+                    setup.CancelCommand.Execute(null);
+                }
+
+                if (await setup.SavedAsync(save, sameFolder).ConfigureAwait(true) is { } problem)
+                {
+                    linkProblem = linkProblem is null ? problem : $"{linkProblem} {problem}";
+                }
+            }
+
+            _moved();
         }
 
         Refresh(Stages);
 
+        if (links is not null && moved && (!result.Succeeded || linkProblem is not null))
+        {
+            linkProblem = $"{linkProblem} {links.Outcome(session, save.Updated?.RecordId)}".Trim();
+        }
+
         if (!result.Succeeded)
         {
-            _report(Shown($"{Stopped(result.Failed)} {result.Problem.TrimEnd('.')}."));
+            var stopped = Shown($"{Stopped(result.Failed)} {result.Problem.TrimEnd('.')}.");
+            _report(linkProblem is null ? stopped : $"{stopped} {linkProblem}");
             return;
         }
 
-        _report(null);
+        _report(linkProblem);
         var converted = UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath)));
 
         if (Offer is not null && UndoRecord is not null)
@@ -572,20 +676,25 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     }
 
     /// <summary>Records this computer's Yes for the folder the person just moved into keypaste, once its sealed file verifies.</summary>
-    private void AllowFolder(string referencePath)
+    private static string? AllowFolder(AppVaultSession session, SessionLifetime? lifetime, string project, string referencePath,
+        ImportFolderLinks? links, ProjectFolderChoice? updated)
     {
-        using var read = _session.Read();
+        using var read = session.Read();
+        var folder = Path.GetDirectoryName(referencePath)!;
 
-        if (read.Vault is not { } vault
-            || _session.FoldersOf(vault) is not { } folders
-            || !EnvFileDiscovery.TryRead(new DiscoveredEnvFile(Path.GetDirectoryName(referencePath)!, referencePath), out var bytes, out _)
+        if (read.Vault is not { } vault || lifetime is null || !ReferenceEquals(vault, session.UnlockedFor(lifetime))
+            || session.FoldersFor(lifetime) is not { } folders
+            || (links is not null && (updated?.Matches(vault) != true || !links.StillReviewed(folder, folders)))
+            || !EnvFileDiscovery.TryRead(new DiscoveredEnvFile(folder, referencePath), out var bytes, out _)
             || SealedEnvFile.TryRead(bytes, out var file, out _) != SealedEnvFileRead.Read
-            || file!.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified)
+            || file!.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified
+            || !string.Equals(verified!.ProjectIn(vault)?.Name, project, StringComparison.Ordinal))
         {
-            return;
+            return UseText.FolderPermissionFailed(Strings.FolderLinkChanged);
         }
 
-        folders.TryAllow(Path.GetDirectoryName(referencePath)!, verified!.ProjectId, verified.ShownText, _session.Clock.GetUtcNow(), out _);
+        return folders.TryAllow(folder, verified.ProjectId, verified.ShownText, session.Clock.GetUtcNow(), out var why,
+            links is { PreviousId: null } ? links.SourceAutomatic : null) ? null : UseText.FolderPermissionFailed(Shown(why));
     }
 
     private void BeginUndo()
@@ -704,14 +813,22 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void CancelMove()
     {
+        ClearPlan();
+        NewReviewStageProblem = null;
+        IsReviewingMove = false;
+    }
+
+    private void ClearPlan()
+    {
         _adoption?.Forget();
         _adoption = null;
+        _links = null;
+        OnPropertyChanged(nameof(CanConvert));
         MoveRows = [];
         MoveNotes = [];
         MoveRefusal = string.Empty;
         MoveOnlyRefusal = string.Empty;
         DeleteWarning = string.Empty;
-        IsReviewingMove = false;
         ConfirmMoveCommand.NotifyCanExecuteChanged();
         ImportKeepCommand.NotifyCanExecuteChanged();
     }

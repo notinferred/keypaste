@@ -50,10 +50,10 @@ internal static class HookCommand
     internal static CliVerb Command { get; } = new(
         "hook",
         "load a folder's project values into your terminal\n\n"
-            + "prints the line to add to your shell's startup file; keypaste never edits it. once added, entering a folder "
-            + "whose sealed .env.keypaste names a project loads its dev stage, or the one `keypaste stage` picked, into that terminal while the keypaste app "
-            + "has the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "
-            + "leaving the folder or locking unloads it and puts back any earlier values. a protected stage such as prod never "
+            + "prints the line to add to your shell's startup file. keypaste never edits it. with automatic loading on for a folder, "
+            + "entering it loads the dev stage of the project its sealed .env.keypaste names, or the stage `keypaste stage` picked, "
+            + "while the keypaste app has the vault unlocked. the first time, it asks you there. that terminal keeps its answer until the vault locks. "
+            + "leaving the folder, turning off automatic loading or locking unloads it and puts back any earlier values. a protected stage such as prod never "
             + "loads on its own. shells: zsh, bash (Git Bash too), fish and pwsh (PowerShell 5.1 and 7).",
         PrintLine)
     {
@@ -308,7 +308,7 @@ internal static class HookCommand
             return;
         }
 
-        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(target.Shown)} ({request.Stage}): allow in the keypaste window, Ctrl+C to skip"));
+        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(target.Shown)} ({request.Stage}): if asked, allow in the keypaste window, Ctrl+C to skip"));
         context.Stderr.Flush();
 
         using var answer = new CancellationTokenSource(_answerBound);

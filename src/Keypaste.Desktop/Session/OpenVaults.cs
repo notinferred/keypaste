@@ -371,7 +371,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
                     identity.Key,
                     () => held.UnlockedFor(lifetime),
                     Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save),
-                    save));
+                    save,
+                    lifetime.Id));
             }
         }
 

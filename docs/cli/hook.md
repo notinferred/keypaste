@@ -19,18 +19,24 @@ keypaste hook zsh
 
 Open a new terminal. The line runs `keypaste hook init`, which prints the hook with the absolute path of that `keypaste` in it, so a later change to `PATH` can't swap what the hook runs. cmd.exe has no hook. To remove the hook, delete the line.
 
+## Choose folders
+
+In the project's allowed folders, **Load automatically in the terminal** controls just that folder on this computer. New links made in **Use it in your code** start with it off. Earlier links keep working. With it off you can still run one command with `keypaste run -- <command>`. The usual checks and approvals apply.
+
+Turning it off unloads the stage at the next prompt. Programs already running keep their environment. The hook still contacts the app to check this setting, so it can open a locked app. After turning it on, leave and re-enter the folder or choose a stage to try a previously refused load again. Each terminal still needs permission.
+
 ## What happens
 
 The hook runs at each prompt, and acts only while the app has the vault unlocked. It acts in a folder with a sealed `.env.keypaste` at or above it, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)). `keypaste project use <project>` in a folder writes its sealed file. A `.env.keypaste` without a project line loads nothing, and says to run `keypaste project use <project>` there.
 
 The hook never reads the lines of a folder's `.env.keypaste`. It sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal, asks Allow this folder the first time this computer sees the folder, and shows a changed or unsealed file with Seal again before anything loads. A file that is too large, or that keypaste can't read the same way every time, loads nothing, said once. The terminal keeps a digest of the file, so a file that changes after its stage loaded unloads and asks again: Allow in this terminal covers only the file's text it was given, so a changed literal value is asked about even with the same names.
 
-- **Entering the folder or a folder inside it** loads its project's `dev` stage, unless you chose another with `keypaste stage`. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
-- **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.
+- **Entering an enabled folder or a folder inside it** loads its project's `dev` stage, unless you chose another with `keypaste stage`. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `if asked, allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
+- **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until the vault providing the variables locks. Opening it again requires fresh terminal approval, even if another vault stayed open.
 - **Deny, Ctrl+C or no answer** loads nothing, and that terminal doesn't ask again until it leaves the folder.
 - **Another question open in keypaste,** or a refusal of the same load a moment ago, loads nothing yet, and the terminal asks again at a later prompt.
 - **Leaving the folder** unloads the variables and puts back any value a name had before.
-- **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line. Entering a project folder while the vault is locked puts a row on its unlock screen, without holding your prompt. With keypaste closed, entering the folder opens the keypaste installed with the hook, once, and the next prompt puts the row up. The first prompt after you unlock loads the stage.
+- **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line. Entering a project folder while the vault is locked puts a row on its unlock screen, without holding your prompt. With keypaste closed, entering the folder opens the keypaste installed with the hook, once, and the next prompt puts the row up. The first prompt after you unlock checks whether this folder can load.
 - **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run --stage prod -- <command>` for one command.
 - **A File variable,** an attachment named like a variable, never loads into a terminal. Use `keypaste run` for a command that needs it.
 
@@ -44,7 +50,7 @@ Every load is recorded in the audit log, as `prompt` when you were asked and `sh
 keypaste stage staging
 ```
 
-This asks for that stage in this terminal, as entering a project's folder asks for `dev`, and unloads the stage loaded before. The choice is this terminal's alone: it holds as the terminal moves between folders, and you can make it outside a project's folder, where it loads once you enter one. Other terminals keep loading `dev`. A `keypaste run` typed in that terminal uses the chosen stage, for the project and for a stage-free reference such as `kp://acme-api/DATABASE_URL` ([kp:// references](../references.md)).
+This asks for that stage in an enabled folder and unloads the stage loaded before. In a folder with automatic loading off it only sets your terminal's choice. The choice is this terminal's alone: it holds as the terminal moves between folders, and you can make it outside a project's folder, where it loads once you enter one. Other terminals keep loading `dev`. A `keypaste run` typed in that terminal uses the chosen stage, for the project and for a stage-free reference such as `kp://acme-api/DATABASE_URL` ([kp:// references](../references.md)).
 
 ## AI agents' tools
 

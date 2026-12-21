@@ -220,6 +220,140 @@ public sealed class SessionAuthorityFolderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_manual_link_allows_explicit_runs_but_no_shell_prompt_or_load_until_enabled()
+    {
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why, automaticLoading: false), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+
+        var refused = await client.LoadShellAsync(shell, Token);
+        Assert.Equal(EnvOutcome.Unauthorized, refused!.Set.Outcome);
+        Assert.Empty(refused.Set.Variables);
+        Assert.Null(_fixture.Channel.LastShellPrompt);
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes, stage: "staging")).Set.Outcome);
+        Assert.NotNull(_fixture.Channel.LastEnvPrompt);
+        Assert.False(_allows.ForProject(Folder, ProjectId())!.AutomaticLoading);
+
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), true, out why), why);
+        Assert.Equal(EnvOutcome.Invalid, (await client.LoadShellAsync(shell with { Directory = _directory }, Token))!.Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+        Assert.NotNull(_fixture.Channel.LastShellPrompt);
+        Assert.True((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        var asked = _fixture.Channel.Asked;
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out why), why);
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+        Assert.Equal(asked, _fixture.Channel.Asked);
+        Assert.Equal(AuditLog.Wire(AuditMethod.OutOfScope), RunLines()[^1].Method);
+    }
+
+    [Fact]
+    public async Task A_direct_shell_request_and_its_live_grant_follow_the_setting_for_the_same_folder_and_project()
+    {
+        ProjectVariables.Set(_vault, "other", "PORT", "8080");
+        ProjectRecords.Ensure(_vault, "other");
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var direct = new ShellLoadRequest("myapp", "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id };
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(direct, Token))!.Set.Outcome);
+        Assert.True((await client.IsShellGrantAliveAsync(direct, Token))?.Alive);
+        var asked = _fixture.Channel.Asked;
+
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out why), why);
+        Assert.False((await client.IsShellGrantAliveAsync(direct, Token))?.Alive);
+        var refused = await client.LoadShellAsync(direct, Token);
+        Assert.Equal(EnvOutcome.Unauthorized, refused!.Set.Outcome);
+        Assert.Empty(refused.Set.Variables);
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(direct with { Stage = "staging" }, Token))!.Set.Outcome);
+        Assert.Equal(asked, _fixture.Channel.Asked);
+
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(direct with { Directory = _directory }, Token))!.Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(direct with { Project = "other" }, Token))!.Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes)).Set.Outcome);
+    }
+
+    [Fact]
+    public async Task Restoring_a_different_link_cannot_revive_a_lost_folders_direct_grant()
+    {
+        _ = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var direct = new ShellLoadRequest("myapp", "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id };
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(direct, Token))!.Set.Outcome);
+        Assert.True((await client.IsShellGrantAliveAsync(direct, Token))?.Alive);
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out why), why);
+        File.Delete(_allows.Path);
+        Assert.False((await client.IsShellGrantAliveAsync(direct, Token))?.Alive);
+
+        Assert.True(_allows.TryAllow(_directory, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out why), why);
+        Assert.False((await client.IsShellGrantAliveAsync(direct, Token))?.Alive);
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+        var refused = await client.LoadShellAsync(direct, Token);
+        Assert.Equal(EnvOutcome.Declined, refused!.Set.Outcome);
+        Assert.Empty(refused.Set.Variables);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_disabled_while_the_terminal_asks_releases_nothing_and_gets_no_grant(bool direct)
+    {
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Hold = true;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var shell = direct
+            ? new ShellLoadRequest("myapp", "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id }
+            : new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var pending = client.LoadShellAsync(shell, Token);
+        await _fixture.Channel.Waiting.WaitAsync(_wait, Token);
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out why), why);
+        _fixture.Channel.Release();
+        var refused = await pending;
+        Assert.Equal(EnvOutcome.Unauthorized, refused!.Set.Outcome);
+        Assert.Empty(refused.Set.Variables);
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+    }
+
+    [Fact]
+    public async Task The_hook_cannot_reseal_a_disabled_link_or_recover_a_missing_or_changed_permission_file()
+    {
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why, automaticLoading: false), why);
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var changed = Edit(bytes, "PORT=1234");
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell with { SealedFile = changed }, Token))!.Set.Outcome);
+        File.WriteAllBytes(FilePath, bytes);
+        File.WriteAllText(_allows.Path, "{}");
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+        File.Delete(_allows.Path);
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+        Assert.Empty(_fixture.Channel.SealPrompts);
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+        Assert.Null(_fixture.Channel.LastShellPrompt);
+        Assert.False(File.Exists(_allows.Path));
+
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes)).Set.Outcome);
+        Assert.Single(_fixture.Channel.FolderPrompts);
+        Assert.False(_allows.ForProject(Folder, ProjectId())!.AutomaticLoading);
+    }
+
+    [Fact]
     public async Task A_file_with_no_project_line_is_refused_unasked_and_names_project_use()
     {
         File.WriteAllText(FilePath, "LOG_LEVEL=debug\n");
@@ -396,6 +530,10 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         var runs = RunLines();
         Assert.Equal(2, runs.Count);
         Assert.All(runs, run => Assert.Equal((AskedKey, WorkKey), (run.Vault, run.ReleasedFrom)));
+        Assert.True((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out var why), why);
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
     }
 
     [Fact]
@@ -522,6 +660,85 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Folder = null }), out EnvRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { SealedFile = new byte[ApproverWire.MaximumSealedFileBytes + 1] }), out EnvRequest? _));
         Assert.DoesNotContain("myapp id", request.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_shell_grant_expires_when_only_the_releasing_vault_reopens(bool freshList)
+    {
+        var bytes = Seal();
+        using var empty = ClaimedVault.Create(Path.Combine(_directory, "empty.kdbx"), EnvStoreTests.MasterPassword);
+        empty.Save();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var unlock = freshList ? "first" : null;
+        List<UnlockedVault> work = [new UnlockedVault("work", WorkKey, () => _vault, _allows, Save, unlock)];
+        await using var owner = StartOwner(InShell(), asked: empty, others: work);
+        await using var client = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+        Assert.True((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        var before = _fixture.Channel.Asked;
+        if (freshList)
+        {
+            work[0] = new UnlockedVault("work", WorkKey, () => _vault, _allows, Save, unlock);
+        }
+
+        Assert.True((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        work.Clear();
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var folders = FolderAllowances.For(_directory, VaultIdentity.Of(_directory, VaultPath), () => reopened, _ => AgentSave.Saved);
+        work.Add(new UnlockedVault("work", WorkKey, () => reopened, folders, null, freshList ? "second" : null));
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+        var alive = (await client.IsShellGrantAliveAsync(shell, Token))?.Alive;
+        var replied = await client.LoadShellAsync(shell, Token);
+
+        Assert.Equal((false, EnvOutcome.Declined, 0, 1), (alive == true, replied!.Set.Outcome, replied.Set.Variables.Count, _fixture.Channel.Asked - before));
+    }
+
+    [Fact]
+    public async Task A_shell_load_still_requires_the_seal_after_the_terminal_prompt()
+    {
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Hold = true;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var pending = client.LoadShellAsync(shell, Token);
+        await _fixture.Channel.Waiting.WaitAsync(_wait, Token);
+        Assert.True(ProjectSealKey.Rotate(_vault, "myapp").Changed);
+        _vault.Save();
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(bytes, out var parsed, out _));
+        Assert.NotEqual(EnvSealCheck.Verified, parsed!.TryVerify(_vault, out _, out _));
+        _fixture.Channel.Release();
+        var reply = await pending;
+        Assert.Equal(EnvOutcome.Unauthorized, reply!.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
+    }
+
+    [Fact]
+    public async Task A_shell_load_after_Seal_again_checks_the_seal_just_written()
+    {
+        var edited = Edit(Seal(), "LOG_LEVEL=debug");
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var request = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = edited };
+
+        var reply = await client.LoadShellAsync(request, Token);
+
+        Assert.Equal(EnvOutcome.Resolved, reply!.Set.Outcome);
+        Assert.Contains(new EnvVariable("LOG_LEVEL", "debug"), reply.Set.Variables);
+        Assert.Single(_fixture.Channel.SealPrompts);
+        Assert.False((await client.IsShellGrantAliveAsync(request, Token))?.Alive);
+        Assert.True((await client.IsShellGrantAliveAsync(request with { SealedFile = File.ReadAllBytes(FilePath) }, Token))?.Alive);
     }
 
     private byte[] Seal(params string[] lines)

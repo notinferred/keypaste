@@ -9,19 +9,20 @@ namespace Keypaste.Core.Ownership;
 // that folder on this computer.
 public sealed partial class SessionAuthority
 {
+    private const string _manualFolder = "automatic loading is off or could not be verified for this folder on this computer. Use keypaste run for one command";
     private const string _noFolders = "the keypaste app with this vault open does not use a folder's .env.keypaste";
 
     /// <summary>
     /// What admitting a folder's file came to: the verified file and the vault it resolves in, or how it was refused, and the vault it is
     /// released from when that is not the vault the request named.
     /// </summary>
-    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null);
+    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null, SealedEnvFile? Frame = null);
 
     /// <summary>A vault unlocked here that holds a folder's project ID: its name, its identity key as an audit line names a vault, and what reads it, keeps its folders' allows and saves it.</summary>
-    private sealed record FolderVault(string Name, string Key, Func<Vault?> Read, FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save);
+    private sealed record FolderVault(string Name, string Key, string UnlockId, Func<Vault?> Read, FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save);
 
     /// <summary>The vault a folder's set is released from when it is not the one the request named: its name, sanitized, for prompts and its identity key for the audit line.</summary>
-    private sealed record ReleasingVault(string Name, string Key);
+    private sealed record ReleasingVault(string Name, string Key, string UnlockId);
 
     /// <summary>
     /// Shows a folder's changed or unsealed file to the person, as the app's Seal again does, and answers whether they chose to seal it.
@@ -53,7 +54,7 @@ public sealed partial class SessionAuthority
     /// file's project.
     /// </remarks>
     private async ValueTask<FolderAdmission> AdmitFolderAsync(
-        SessionLifetime admitted, string folder, byte[] bytes, string requestProject, string stage, RequesterIdentity identity, CancellationToken cancellationToken)
+        SessionLifetime admitted, string folder, byte[] bytes, string requestProject, string stage, RequesterIdentity identity, CancellationToken cancellationToken, bool hook = false)
     {
         if (_environments is not { Folders: { } folders } environments)
         {
@@ -77,21 +78,7 @@ public sealed partial class SessionAuthority
                 return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"{EnvReferenceFile.FileName} in {ShownLine(folder)} cannot be used: {problem}");
         }
 
-        // The project ID finds its vault among those unlocked here; two holding it is refused rather than guessed between.
-        List<FolderVault> holders = [];
-
-        if (ProjectRecords.FindById(asked, file!.ProjectId) is not null)
-        {
-            holders.Add(new FolderVault(System.IO.Path.GetFileNameWithoutExtension(_vault.Path), _vault.Key, () => environments.VaultFor(admitted), folders, environments.Save));
-        }
-
-        foreach (var other in environments.OtherVaults?.Invoke() ?? [])
-        {
-            if (other.Read() is { } held && ProjectRecords.FindById(held, file.ProjectId) is not null)
-            {
-                holders.Add(new FolderVault(other.Name, other.Key, other.Read, other.Folders, other.Save));
-            }
-        }
+        var holders = Holders(environments, admitted, asked, folders, file!.ProjectId);
 
         switch (holders.Count)
         {
@@ -106,7 +93,7 @@ public sealed partial class SessionAuthority
         }
 
         var holder = holders[0];
-        var releasedFrom = string.Equals(holder.Key, _vault.Key, StringComparison.Ordinal) ? null : new ReleasingVault(EntryNameSanitizer.Sanitize(holder.Name).Text, holder.Key);
+        var releasedFrom = string.Equals(holder.Key, _vault.Key, StringComparison.Ordinal) ? null : new ReleasingVault(EntryNameSanitizer.Sanitize(holder.Name).Text, holder.Key, holder.UnlockId);
 
         if (holder.Read() is not { } vault)
         {
@@ -118,6 +105,12 @@ public sealed partial class SessionAuthority
             || !string.Equals(requested, ProjectRecords.FindById(vault, file.ProjectId)?.Id, StringComparison.Ordinal))
         {
             return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"the request names another project than {EnvReferenceFile.FileName} in {ShownLine(folder)}");
+        }
+
+        // An automatic request must not offer to reseal or repair a link with its hook off.
+        if (hook && !holder.Folders.MayAskHook(folder, file.ProjectId, out _))
+        {
+            return Refuse(AuditMethod.OutOfScope, EnvOutcome.Unauthorized, _manualFolder);
         }
 
         var check = file.TryVerify(vault, out var verified, out problem);
@@ -140,6 +133,7 @@ public sealed partial class SessionAuthority
                 }
 
                 verified = resealed.File;
+                file = resealed.Frame!;
                 break;
         }
 
@@ -167,7 +161,33 @@ public sealed partial class SessionAuthority
             holder.Folders.TryKeepCopy(folder, verified.ShownText, environments.Clock.GetUtcNow(), out _);
         }
 
-        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom);
+        if (hook && holder.Folders.ForProject(folder, verified.ProjectId) is not { AutomaticLoading: true })
+        {
+            return Refuse(AuditMethod.OutOfScope, EnvOutcome.Unauthorized, _manualFolder);
+        }
+
+        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom, file);
+    }
+
+    private List<FolderVault> Holders(SessionEnvironments environments, SessionLifetime admitted, Vault asked, FolderAllowances folders, string projectId)
+    {
+        // The project ID finds its vault among those unlocked here; two holding it is refused rather than guessed between.
+        List<FolderVault> holders = [];
+
+        if (ProjectRecords.FindById(asked, projectId) is not null)
+        {
+            holders.Add(new FolderVault(System.IO.Path.GetFileNameWithoutExtension(_vault.Path), _vault.Key, admitted.Id, () => environments.VaultFor(admitted), folders, environments.Save));
+        }
+
+        foreach (var other in environments.OtherVaults?.Invoke() ?? [])
+        {
+            if (other.Read() is { } held && ProjectRecords.FindById(held, projectId) is not null)
+            {
+                holders.Add(new FolderVault(other.Name, other.Key, other.UnlockId, other.Read, other.Folders, other.Save));
+            }
+        }
+
+        return holders;
     }
 
     /// <summary>Shows a changed or unsealed file against the last verified copy and, only at the person's Seal again, seals it as it is.</summary>
@@ -231,7 +251,7 @@ public sealed partial class SessionAuthority
             return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"{EnvReferenceFile.FileName} in {ShownLine(folder)} is sealed but cannot be used: {problem}");
         }
 
-        return new FolderAdmission(verified, null, project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty);
+        return new FolderAdmission(verified, null, project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, Frame: resealed);
     }
 
     private static FolderAdmission Refuse(AuditMethod method, EnvOutcome outcome, string refusal) => new(null, null, string.Empty, method, outcome, refusal);

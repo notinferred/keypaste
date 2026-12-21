@@ -113,7 +113,7 @@ public sealed class SecretsScreenTests : IDisposable
     }
 
     [Fact]
-    public void A_new_login_is_made_whole_in_one_step_at_the_top_level()
+    public void A_new_login_is_made_whole_in_one_step_in_no_folder()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
 

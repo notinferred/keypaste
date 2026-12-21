@@ -358,7 +358,7 @@ public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey
     /// <summary>The login an update names, as the page's list named it, or empty.</summary>
     public string Uuid { get; init; } = string.Empty;
 
-    /// <summary>The folder a new login goes in, as the vault names it, or empty for the vault's top.</summary>
+    /// <summary>The folder a new login goes in, as the vault names it, or empty for No folder.</summary>
     public string Folder { get; init; } = string.Empty;
 
     /// <summary>The generator history's id of the password a draft holds, as a generate answered it, or empty.</summary>

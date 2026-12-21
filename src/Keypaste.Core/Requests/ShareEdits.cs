@@ -3,7 +3,7 @@ using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Requests;
 
-/// <summary><c>keypaste share open --add</c>: what a share link held, opened in the terminal, as a new item at the vault's top level.</summary>
+/// <summary><c>keypaste share open --add</c>: what a share link held, opened in the terminal, as a new item in No folder.</summary>
 /// <param name="Title">The title <c>--title</c> gave, or null for the shared title or its first free variant.</param>
 /// <param name="Payload">What the link held, which the edit carries whole and never prints.</param>
 /// <param name="SharedBy">The sender as the share service attested it, or null where it is not known.</param>

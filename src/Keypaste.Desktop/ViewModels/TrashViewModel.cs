@@ -364,7 +364,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 break;
 
             case RestoreOutcome.RestoredToRoot:
-                Report($"{row.DisplayTitle} is back at the top level, because the group it came from is gone.", null);
+                Report(UseText.RestoredWithoutFolder(row.DisplayTitle), null);
                 break;
 
             case RestoreOutcome.DestinationOccupied:

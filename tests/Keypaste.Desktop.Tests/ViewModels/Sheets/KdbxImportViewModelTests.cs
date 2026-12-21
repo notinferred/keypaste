@@ -63,6 +63,7 @@ public sealed class KdbxImportViewModelTests : IDisposable
         await Unlock(import);
 
         Assert.Equal("Import 3 items", import.ConfirmText);
+        Assert.Equal("No folder", import.Rows.Single(row => row.Row.IsRootEntries).SourceGroup);
 
         import.Rows.Single(row => row.SourceGroup == "Banking").Include = false;
         Assert.Equal("Import 1 item", import.ConfirmText);

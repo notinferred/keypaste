@@ -18,7 +18,7 @@ public sealed record ItemCandidate
     /// <summary>Its title, sanitized.</summary>
     public required string Title { get; init; }
 
-    /// <summary>Its group, sanitized, or empty at the top level.</summary>
+    /// <summary>Its group, sanitized, or empty for No folder.</summary>
     public required string Group { get; init; }
 
     /// <summary>Its username, sanitized, or empty.</summary>

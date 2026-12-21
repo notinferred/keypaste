@@ -1254,7 +1254,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Each group's own name from the top of the vault down to the one entry with this name, which a joined path cannot tell apart from a name holding a <c>/</c>.</summary>
     /// <param name="name">The entry.</param>
-    /// <returns>The names, empty at the top level, or null when the vault holds no such entry.</returns>
+    /// <returns>The names, empty for No folder, or null when the vault holds no such entry.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public IReadOnlyList<string>? GroupNamesOf(EntryName name)
     {

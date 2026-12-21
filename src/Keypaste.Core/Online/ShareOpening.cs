@@ -316,12 +316,12 @@ public static class ShareReceipt
     public const string SharedTag = "shared";
 
     /// <summary>
-    /// The share's fields as a new item at the vault's top level, as New makes one, under <paramref name="title"/>, tagged
+    /// The share's fields as a new item in No folder, as New makes one, under <paramref name="title"/>, tagged
     /// <see cref="SharedTag"/> and with a last line in its notes saying who shared it and when.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="payload">What the share held.</param>
-    /// <param name="title">The new item's title, which no item at the top level may have.</param>
+    /// <param name="title">The new item's title, which must be free in No folder.</param>
     /// <param name="sharedBy">The sender's address as keypaste's server attested it, or null where it is not known.</param>
     /// <exception cref="VaultException">The title is taken or refused. Nothing is changed.</exception>
     public static ShareReceived AddItem(Vault vault, SharePayload payload, string title, string? sharedBy)
@@ -372,7 +372,7 @@ public static class ShareReceipt
         return notes.Length == 0 ? line : notes.TrimEnd() + "\n\n" + line;
     }
 
-    /// <summary>The share's title, or the first free variant of it at the vault's top level: <c>Title (2)</c>, <c>Title (3)</c>.</summary>
+    /// <summary>The share's title, or the first free variant of it in No folder: <c>Title (2)</c>, <c>Title (3)</c>.</summary>
     public static string FreeTitle(Vault vault, string title)
     {
         ArgumentNullException.ThrowIfNull(vault);

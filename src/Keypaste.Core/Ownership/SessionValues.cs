@@ -211,7 +211,7 @@ public sealed partial class SessionValues
 
         if (exposure is null || EntryExposure.Permits(exposure.Reach(home, vault.Tags(home) ?? [tag]), variable))
         {
-            saves.Add(new ValueSaveTarget(string.Empty, EntryNameSanitizer.Sanitize(home.Title).Text, Place(home)));
+            saves.Add(new ValueSaveTarget(string.Empty, EntryNameSanitizer.Sanitize(home.Title).Text, home.ShownFolder()));
         }
 
         // Another item in the stage holds a variable only by a name in capitals (EnvConvention.IsVariableField).
@@ -222,7 +222,7 @@ public sealed partial class SessionValues
             saves.AddRange(members
                 .Where(member => member != home && !ReservedGroups.IsReserved(member.GroupPath) && Sees(member, variable))
                 .Take(_maximumTargets - 1)
-                .Select(member => new ValueSaveTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, Place(member))));
+                .Select(member => new ValueSaveTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, member.ShownFolder())));
         }
 
         return survey with { SaveTargets = saves, LinkTargets = LinkTargets(vault, project, stage, variable, Sees) };
@@ -257,7 +257,7 @@ public sealed partial class SessionValues
 
         return holds
             ? survey with { Holding = ValueHolding.Held, Holder = name, HolderField = field }
-            : survey with { SaveTargets = [new ValueSaveTarget(TerminalEdit.PathOf(name), EntryNameSanitizer.Sanitize(name.Title).Text, Place(name))] };
+            : survey with { SaveTargets = [new ValueSaveTarget(TerminalEdit.PathOf(name), EntryNameSanitizer.Sanitize(name.Title).Text, name.ShownFolder())] };
     }
 
     /// <summary>Puts the question to the person and makes what they chose, writing its line first.</summary>
@@ -635,7 +635,7 @@ public sealed partial class SessionValues
             targets.Add(new ValueLinkTarget(
                 TerminalEdit.PathOf(name),
                 EntryNameSanitizer.Sanitize(name.Title).Text,
-                Place(name),
+                name.ShownFolder(),
                 [.. fields.Select(field => field.Name).Where(other => !string.Equals(other, variable, StringComparison.Ordinal) && EnvConvention.IsEnvNamedField(other))
                     .Select(other => EntryNameSanitizer.Sanitize(other, CredentialFields.MaximumFieldLength).Text)]));
 
@@ -647,9 +647,6 @@ public sealed partial class SessionValues
 
         return targets;
     }
-
-    private static string Place(EntryName name) =>
-        name.GroupPath.Length == 0 ? "the vault's top" : EntryNameSanitizer.SanitizePath(name.GroupPath).Text.Replace("/", " › ", StringComparison.Ordinal);
 
     private static string Where(ValueSurvey survey) => survey.ForField ? survey.Item : $"{survey.Project}/{survey.Stage}";
 

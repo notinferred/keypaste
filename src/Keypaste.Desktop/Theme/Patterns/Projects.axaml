@@ -8,6 +8,8 @@
     item pane's own patterns; what only Projects draws is here, its sizes and spacing in the Kp… tokens named for the part they size.
     Classes:
       Button.place-row.add              Add a stage under the stages, its plus and words in the dim text
+      Border.project-step              one of Blank's numbered setup instructions, with a control at the end
+      Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
       ctl:FieldRow.has-notes            a variable's row with a note under its name, which alone keeps the room for it
@@ -53,6 +55,54 @@
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
+  <Style Selector="Border.project-step">
+    <Setter Property="MinHeight" Value="{StaticResource KpStepRowHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
+  </Style>
+  <Style Selector="Border.project-step.next">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.project-step Border.step-number">
+    <Setter Property="Width" Value="{StaticResource KpStepDotSize}" />
+    <Setter Property="Height" Value="{StaticResource KpStepDotSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderStrong}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.project-step Button.choose">
+    <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
+  </Style>
+  <Style Selector="Border.project-command">
+    <Setter Property="MinHeight" Value="{StaticResource KpCommandChipHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpCommandChipPadding}" />
+    <Setter Property="Background" Value="{DynamicResource KpCommandChip}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.project-command > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCommandChipGap}" />
+  </Style>
+  <Style Selector="Border.project-command Button">
+    <Setter Property="MinHeight" Value="{StaticResource KpCommandCopyHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpValueCellPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Border.project-command Button > StackPanel.icon-words">
+    <Setter Property="Spacing" Value="{StaticResource KpCommandCopyGap}" />
+  </Style>
+  <Style Selector="Border.project-command ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
+  </Style>
+
+  <!-- In an empty new project, Add a variable stands alone without a table rule. -->
+  <Style Selector="Border.fields.empty-stage">
+    <Setter Property="BorderBrush" Value="{x:Null}" />
+  </Style>
   <Style Selector="ctl|FieldRow.variable-row">
     <Setter Property="Background" Value="Transparent" />
   </Style>

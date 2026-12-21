@@ -21,13 +21,19 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `browser-hosts.toml.lock` | Empty. Held while the app, Settings or `keypaste browser` changes the browsers, so none writes over another's change. |
-| `folders/` | Each vault's folders this computer allowed to use a project, with the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |
+| `folders/` | Each vault's folders this computer allowed to use a project, the automatic loading setting for each link, and the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |
 | `projects.json.1.0.0` | 1.0.0's list of project folders, kept unused for one release after the app moved each into its folder's sealed `.env.keypaste`. Until every vault it names has been unlocked once in the app, it stays `projects.json`. 1.0.0 can't read the sealed files, so to go back to 1.0.0, rename it to `projects.json`, rename each folder's `.env.keypaste.1.0.0`, the original the move kept, back to `.env.keypaste`, and remove the `.env.keypaste` files that hold only a project line and seal. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on. |
 | `uninstalled` | The time an uninstall finished, there until you next open keypaste, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
+
+Each vault's file in `folders/` uses version 1 while every link allows automatic loading. Turning it off for any folder writes version 2, which records the choice for every link. Both versions are sealed. An older app or command ignores a version 2 file for the whole vault. Granting folder permission again with that older version replaces the list and allows the hook for the newly authorized folder. Use the same current version for the app and commands to keep your choices.
+
+If keypaste can't prepare a change to the list, the previous settings still apply. Once the vault records a change, it refuses the older list. If keypaste can't finish writing the new list, it tells you to allow each folder again.
+
+If keypaste loses the list or cannot verify it, previous folder permissions no longer count. Use `keypaste run` to approve a folder again. When keypaste detects a missing or invalid list, the first approval starts a new list with automatic loading off. Further approvals can turn it on for those folders. After each approval, check **Folders allowed on this computer** in the project and switch off **Load automatically in the terminal** for each folder you want to use only with explicit commands.
 
 Item names and agents' reasons are in the audit log, so treat the folder as sensitive. On Windows it takes its parent folder's permissions, so keep it in a folder only you can read. [Run agents safely](safe-agents.md#what-to-protect) lists which of these an agent's commands must not write.
 

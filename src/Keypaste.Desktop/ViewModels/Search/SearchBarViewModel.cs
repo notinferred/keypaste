@@ -596,7 +596,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return (string.Join(UseText.DetailSeparator, parts), marks);
     }
 
-    /// <summary>Where an item is, under its title while typing: its vault across vaults, its project, "in" its folder, or nothing at the vault's top.</summary>
+    /// <summary>Where an item is, under its title while typing: its vault across vaults, its project, "in" its folder, or nothing for No folder.</summary>
     private string Whereabouts(EntryRow item) =>
         Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName
         : ProjectOf(item) is { } project ? project

@@ -59,8 +59,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         CloseCommand = new RelayCommand(() => Open(null));
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
-        ConfirmAddCommand = new RelayCommand(() => ConfirmAdd(), () => IsAdding);
-        StartBlankCommand = new RelayCommand(() => ConfirmAdd(), () => StartsReady);
+        ConfirmAddCommand = new RelayCommand(StartBlank, () => IsAdding);
+        StartBlankCommand = new RelayCommand(StartBlank, () => StartsReady);
         StartDotEnvCommand = new RelayCommand(StartDotEnv, () => StartsReady);
         StartFolderCommand = new AsyncRelayCommand(StartFolderAsync, () => StartsReady && _picker is not null);
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
@@ -370,6 +370,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
     internal Action? RunCommandCopied { get; init; }
 
+    internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
+
     /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
     internal Action<string, ToastAction>? Offer { get; init; }
 
@@ -529,6 +531,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             {
                 ProjectElsewhere = ProjectElsewhere,
                 RunCommandCopied = RunCommandCopied,
+                ShellHookNeedsLink = ShellHookNeedsLink,
                 StageRenamed = StageRenamed,
                 AskSeal = AskSeal,
                 Offer = Offer,
@@ -681,6 +684,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         Open(project);
         return lifetime.IsLive && string.Equals(OpenProject?.Name, project, StringComparison.Ordinal) ? OpenProject : null;
     }
+
+    private void StartBlank() => ConfirmAdd()?.Setup.Show();
 
     private void StartDotEnv() => ConfirmAdd()?.Paste.PasteCommand.Press();
 

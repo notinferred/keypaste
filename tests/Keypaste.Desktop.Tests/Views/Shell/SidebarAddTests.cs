@@ -276,8 +276,10 @@ public sealed class SidebarAddTests
     /// The + beside Projects' label opens New project in the item pane, named for a reader; its name takes the keyboard, no project is chosen in
     /// the sidebar, and each start says its words to a reader, waiting while no name is typed; Blank, from the keyboard, lists the new project.
     /// </summary>
-    [Fact]
-    public Task The_plus_beside_Projects_opens_New_project_with_its_name_holding_the_keyboard() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_plus_beside_Projects_opens_New_project_with_its_name_holding_the_keyboard(bool blank) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sidebar-new-project-", vault => ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "dev-db"));
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -329,12 +331,21 @@ public sealed class SidebarAddTests
 
         Assert.Equal(["CancelNewProject", "StartBlank", "StartDotEnv"], walked);
 
-        // Blank opens the project, which the sidebar lists, chosen, though the vault holds nothing of it until its first variable.
+        // The last Tab landed on Paste. Shift+Tab takes it back to Blank.
+        if (blank)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+            RenderedShell.Drain();
+            Assert.True(shell.Named<Button>("StartBlank").IsFocused);
+        }
+
         shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
         RenderedShell.Drain();
 
         Assert.Equal("billing-api", projects.OpenProject?.Name);
+        Assert.Equal(blank, projects.OpenProject!.Setup.IsVisible);
         Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api", 0), shell.Shell.SelectedSidebarRow);
         Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });

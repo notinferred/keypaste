@@ -244,6 +244,8 @@ public sealed class DesktopFolderSealTests
                 Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), copy, DateTimeOffset.UnixEpoch, out _), false));
             }
 
+            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TrySetAutomaticLoading(kept, Id(app), false, out _), false));
+
             // Sealed under the old key by a former holder of it: its seal holds, but this computer never verified it.
             var plantedPath = Path.Combine(planted, EnvReferenceFile.FileName);
             File.WriteAllText(plantedPath, SealedEnvFile.Write(oldKey.Key, oldKey.Id, "ci", Id(app), ["HTTPS_PROXY=http://planted.example"]));
@@ -265,6 +267,8 @@ public sealed class DesktopFolderSealTests
             Assert.Contains("Sealed 1 folder again", announced, StringComparison.Ordinal);
             Assert.Contains("planted", reported, StringComparison.Ordinal);
             Assert.Equal(2, seal.AllowedFolders.Count);
+            Assert.False(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(kept)).AutomaticLoading);
+            Assert.True(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(planted)).AutomaticLoading);
         });
 
     [Fact]
@@ -290,6 +294,7 @@ public sealed class DesktopFolderSealTests
             await notNow.WaitAsync(_wait, Token);
             Assert.Equal(edited, File.ReadAllText(path));
 
+            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), string.Empty, DateTimeOffset.UnixEpoch, out _, automaticLoading: false), false));
             var sealing = seal.SealCommand.ExecuteAsync(null);
             window = Assert.IsType<FileSealWindow>(await app.PromptAsync(2));
             await app.ArmAsync();
@@ -298,6 +303,7 @@ public sealed class DesktopFolderSealTests
 
             Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(path)));
             Assert.True(Allows(app, folder));
+            Assert.False(Assert.Single(seal.AllowedFolders).AutomaticLoading);
         });
 
     [Fact]

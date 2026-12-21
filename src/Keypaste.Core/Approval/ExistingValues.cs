@@ -118,7 +118,7 @@ public static class ExistingValues
                         TerminalEdit.PathOf(name),
                         field,
                         EntryNameSanitizer.Sanitize(entry.Title).Text,
-                        PlaceOf(name),
+                        name.ShownFolder(),
                         login.Length > 0 ? EntryNameSanitizer.Sanitize(login).Text : string.Empty)
                     {
                         Mark = MarkOf(vault, name, field),
@@ -267,7 +267,4 @@ public static class ExistingValues
         var address = trimmed.Contains("://", StringComparison.Ordinal) ? trimmed : "https://" + trimmed;
         return Uri.TryCreate(address, UriKind.Absolute, out var parsed) && parsed.Host.Length > 0 ? parsed.Host.TrimEnd('.').ToLowerInvariant() : string.Empty;
     }
-
-    private static string PlaceOf(EntryName name) =>
-        name.GroupPath.Length == 0 ? "the vault's top" : EntryNameSanitizer.SanitizePath(name.GroupPath).Text.Replace("/", " › ", StringComparison.Ordinal);
 }

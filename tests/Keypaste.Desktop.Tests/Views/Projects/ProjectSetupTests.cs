@@ -1,0 +1,270 @@
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+[Trait("Level", "UI")]
+public sealed class ProjectSetupTests
+{
+    private static Task OnBlank(Action<MainWindow, ShellViewModel, FakeClipboard, string> inspect) => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        var folder = Directory.CreateDirectory(Path.Combine(fixture.Home, "repository")).FullName;
+        var picker = new FakeVaultFilePicker { DotEnvFolder = folder };
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(session, fixture.Home, null, clipboard: clipboard, clock: clock, picker: picker);
+        var window = new MainWindow { Width = 1280, Height = 800 };
+        window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+        window.Show();
+        shell.NewProjectCommand.Execute(null);
+        WindowInput.Drain();
+        WindowInput.Type(window, "billing-api");
+        WindowInput.Tap(window, window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "StartBlank"));
+        inspect(window, shell, clipboard, folder);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_dotenv_dropped_onto_a_pending_Blank_project_enters_its_existing_review() => OnBlank((window, shell, _, folder) =>
+    {
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var project = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
+        project.Setup.ChooseCommand.Press();
+        WindowInput.Drain();
+        Assert.True(project.Setup.IsPending, screen.Error);
+        var source = Directory.CreateDirectory(Path.Combine(folder, "source")).FullName;
+        var file = Path.Combine(source, ".env");
+        File.WriteAllText(file, "PORT=8080\n");
+        var area = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ContentArea");
+        var at = WindowDrag.Centre(window, area);
+
+        WindowDrag.Over(window, at, WindowDrag.Files(file));
+        WindowDrag.Drop(window, at, WindowDrag.Files(file));
+
+        Assert.False(shell.HasDiscardPrompt);
+        Assert.Same(project, screen.OpenProject);
+        Assert.True(project.Folder.IsReviewingMove, screen.Error);
+        var caption = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == Strings.ConvertCaption);
+        Assert.True(caption.IsEffectivelyVisible);
+        Assert.Contains(Strings.MoveWritesReferences, project.Folder.MoveNotes);
+        Assert.Contains(UseText.ImportLinksFolder(project.Setup.Link!.Shown, false), project.Folder.MoveNotes);
+        Assert.Contains(UseText.ConversionLinksFolder(ProjectFolderViewModel.ShownPath(PathIdentity.Canonical(source)), true), project.Folder.MoveNotes);
+        project.Folder.CancelMoveCommand.Press();
+        Assert.True(project.Setup.IsPending);
+        Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+
+        File.WriteAllText(Path.Combine(source, EnvReferenceFile.FileName), "OTHER=kp://other/dev/OTHER\n");
+        project.Folder.ReviewFile(file);
+        WindowInput.Drain();
+        Assert.True(project.Folder.ImportKeepCommand.CanExecute(null));
+        Assert.False(project.Folder.ConfirmMoveCommand.CanExecute(null));
+        Assert.False(caption.IsEffectivelyVisible);
+        Assert.DoesNotContain(Strings.MoveKeepsReferences, project.Folder.MoveNotes);
+        Assert.Contains(UseText.ImportLinksFolder(project.Setup.Link!.Shown, false), project.Folder.MoveNotes);
+        project.Folder.CancelMoveCommand.Press();
+
+        project.Folder.ReviewFile(Path.Combine(source, ".env.missing"));
+        WindowInput.Drain();
+        Assert.True(project.Folder.HasMoveRefusal);
+        Assert.False(project.Folder.ImportKeepCommand.CanExecute(null));
+        Assert.False(project.Folder.ConfirmMoveCommand.CanExecute(null));
+        Assert.False(caption.IsEffectivelyVisible);
+        Assert.Empty(project.Folder.MoveNotes);
+        project.Folder.CancelMoveCommand.Press();
+
+        var stale = Assert.IsType<FileDrop>(shell.OfferFile(file));
+        Assert.Same(project.Setup.Pending, stale.Draft);
+        project.Setup.CancelCommand.Press();
+        project.Setup.ChooseCommand.Press();
+        Assert.NotSame(stale.Draft, project.Setup.Pending);
+        stale.Take();
+        Assert.False(project.Folder.IsReviewingMove);
+        project.Paste.NewName = "PORT";
+        Assert.IsType<FileDrop>(shell.OfferFile(file)).Take();
+        Assert.True(shell.HasDiscardPrompt);
+        Assert.Equal("PORT", project.Paste.NewName);
+        Assert.True(project.Setup.IsPending);
+        Assert.False(project.Folder.IsReviewingMove);
+    });
+
+    [Fact]
+    public Task Review_requires_a_stage_name_and_uses_the_file_chosen_in_the_window() => OnBlank((window, shell, _, folder) =>
+    {
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var review = screen.OpenProject!.Folder;
+        var first = Path.Combine(folder, ".env");
+        var selected = Path.Combine(folder, ".env.local");
+        var staging = Path.Combine(folder, ".env.staging");
+        File.WriteAllText(first, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(selected, "SELECTED_PORT=8001\n");
+        File.WriteAllText(staging, "STAGING_PORT=8002\n");
+        review.ReviewFolder(folder, [first, selected, staging]);
+        WindowInput.Drain();
+        var file = Named<ComboBox>("ReviewFile");
+        var stage = Named<ComboBox>("ReviewStage");
+        file.SelectedItem = ".env.staging";
+        WindowInput.Drain();
+        Assert.Equal("staging", stage.SelectedItem);
+        Assert.Equal("STAGING_PORT", Assert.Single(review.MoveRows).Key);
+        stage.SelectedItem = "dev";
+        WindowInput.Drain();
+        Assert.Equal("dev", review.ReviewStage);
+        file.SelectedItem = ".env.local";
+        WindowInput.Drain();
+        Assert.Equal("dev", stage.SelectedItem);
+        Assert.Equal("SELECTED_PORT", Assert.Single(review.MoveRows).Key);
+        stage.SelectedItem = Strings.NewStageLabel;
+        WindowInput.Drain();
+        Assert.Equal(Strings.NewStageLabel, stage.SelectedItem);
+        var input = Named<TextBox>("NewReviewStage");
+        var error = Named<TextBlock>("NewReviewStageProblem");
+        var keep = Named<Button>("ImportKeep");
+        var convert = Named<Button>("ConfirmMove");
+        Assert.True(error.IsEffectivelyVisible);
+        Assert.Equal(Strings.EnterReviewStage, error.Text);
+        Assert.Equal(error.Text, AutomationProperties.GetHelpText(input));
+        Assert.False(keep.IsEffectivelyEnabled);
+        Assert.False(convert.IsEffectivelyEnabled);
+
+        WindowInput.Click(window, input);
+        WindowInput.Type(window, "qa");
+        Assert.False(error.IsEffectivelyVisible);
+        Assert.True(keep.IsEffectivelyEnabled);
+        Assert.True(convert.IsEffectivelyEnabled);
+        WindowInput.Backspace(window, 2);
+        Assert.True(error.IsEffectivelyVisible);
+        Assert.False(keep.IsEffectivelyEnabled);
+        Assert.False(convert.IsEffectivelyEnabled);
+        WindowInput.Enter(window);
+        Assert.True(review.IsReviewingMove);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(selected));
+        Assert.True(File.Exists(staging));
+        Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Fact]
+    public Task A_failed_hidden_folder_choice_reopens_the_button_and_leaves_the_choice_to_the_person() => OnBlank((window, shell, _, folder) =>
+    {
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var choose = Named<Button>("ChooseProjectFolder");
+        WindowInput.Tap(window, choose);
+        WindowInput.Tap(window, Named<Button>("HideProjectSetup"));
+        Directory.Move(folder, folder + "-old");
+        WindowInput.Tap(window, Named<Button>("AddVariable"));
+        WindowInput.Type(window, "PORT");
+        WindowInput.Tap(window, Named<MaskedInput>("NewVariableValue"));
+        WindowInput.Type(window, "8080");
+        WindowInput.Tap(window, Named<Button>("SaveNewVariable"));
+
+        Assert.Equal(Strings.FolderLinkChanged, projects.Error);
+        Assert.Empty(projects.OpenProject!.Seal.AllowedFolders);
+        Assert.True(choose.IsEffectivelyVisible);
+        Assert.True(choose.IsEffectivelyEnabled);
+        Assert.False(File.Exists(Path.Combine(folder + "-old", EnvReferenceFile.FileName)));
+        Directory.CreateDirectory(folder);
+        WindowInput.Tap(window, choose);
+        Assert.Null(projects.Error);
+        Assert.True(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+        Assert.False(Assert.Single(projects.OpenProject.Seal.AllowedFolders).AutomaticLoading);
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Fact]
+    public Task Blank_reaches_the_setup_box_and_the_same_folder_switch_after_hiding_and_saving() => OnBlank((window, shell, clipboard, folder) =>
+    {
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        Assert.True(Named<StackPanel>("ProjectSetup").IsEffectivelyVisible);
+        Assert.Equal("dev", Named<TextBlock>("StageTitle").Text);
+        Assert.Equal("billing-api", Named<TextBlock>("StageSubtitle").Text);
+        var stages = Named<ListBox>("StageRows");
+        Assert.Equal("dev, default", stages.SelectedItem!.ToString());
+        var selected = Assert.IsType<ListBoxItem>(stages.ContainerFromItem(stages.SelectedItem));
+        Assert.Equal("dev, default", ControlAutomationPeer.CreatePeerForElement(selected).GetName());
+        var state = Assert.Single(stages.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == Strings.DefaultWord && block.IsEffectivelyVisible);
+        Assert.Equal("dev, default", AutomationProperties.GetName(state.GetVisualParent()!));
+        Assert.Null(Named<Border>("VariablesCard").BorderBrush);
+        Assert.True(Named<Button>("AddStage").IsEffectivelyEnabled);
+        Assert.False(Named<Button>("CopyAsDotEnv").IsEffectivelyVisible);
+        Assert.Equal("keypaste run -- npm run dev", Named<TextBlock>("ProjectRunExample").Text);
+        var toggle = Named<ToggleSwitch>("SetupAutomaticLoading");
+        Assert.False(toggle.IsEffectivelyEnabled);
+        Assert.False(toggle.IsChecked);
+        Assert.Equal(Strings.LoadAutomatically, AutomationProperties.GetName(toggle));
+        WindowInput.Tap(window, Named<Button>("CopyProjectExample"));
+        Assert.Equal("keypaste run -- npm run dev", clipboard.Content);
+
+        WindowInput.Tap(window, Named<Button>("ChooseProjectFolder"));
+        Assert.True(toggle.IsEffectivelyEnabled, projects.Error);
+        Assert.False(toggle.IsChecked);
+        WindowInput.Tap(window, toggle);
+        Assert.True(toggle.IsChecked);
+        Assert.True(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
+        WindowInput.Tap(window, Named<Button>("HideProjectSetup"));
+        Assert.False(Named<StackPanel>("ProjectSetup").IsEffectivelyVisible);
+        Assert.True(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
+        Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+
+        WindowInput.Tap(window, Named<Button>("AddVariable"));
+        Assert.True(Named<TextBox>("NewVariableName").IsFocused);
+        WindowInput.Type(window, "PORT");
+        WindowInput.Tap(window, Named<MaskedInput>("NewVariableValue"));
+        WindowInput.Type(window, "8080");
+        WindowInput.Tap(window, Named<Button>("SaveNewVariable"));
+        Assert.Null(projects.Error);
+        Assert.True(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+        DrawnFrame.AssertDrawn(window);
+        Assert.Same(projects, shell.Content);
+        Assert.Equal("dev", projects.OpenProject!.SelectedStageRow?.ToString());
+        Assert.Same(projects.OpenProject.SelectedStageRow, stages.SelectedItem);
+        Assert.NotNull(Named<Border>("VariablesCard").BorderBrush);
+        Assert.False(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
+        var rows = Named<StackPanel>("AllowedFolders");
+        var linked = Assert.Single(rows.GetVisualDescendants().OfType<ToggleSwitch>());
+        Assert.True(linked.IsEffectivelyVisible);
+        Assert.True(linked.IsChecked);
+        Assert.Contains("repository", AutomationProperties.GetName(linked), StringComparison.Ordinal);
+        WindowInput.Tap(window, linked);
+        Assert.False(linked.IsChecked);
+        Assert.False(Assert.Single(projects.OpenProject!.Seal.AllowedFolders).AutomaticLoading);
+
+        WindowInput.Tap(window, Named<Button>("AddStage"));
+        projects.OpenProject.NewProfile = "qa";
+        projects.OpenProject.ConfirmAddProfileCommand.Press();
+        WindowInput.Drain();
+        Assert.Equal("qa", Assert.IsType<EnvProfileColumn>(stages.SelectedItem).Name);
+        var dev = stages.Items.OfType<EnvProfileColumn>().Single(row => row.Name == "dev");
+        WindowInput.Tap(window, Assert.IsType<ListBoxItem>(stages.ContainerFromItem(dev)));
+        Assert.Equal("dev", projects.OpenProject.SelectedProfile);
+        Assert.Same(projects.OpenProject.SelectedStageRow, stages.SelectedItem);
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+}

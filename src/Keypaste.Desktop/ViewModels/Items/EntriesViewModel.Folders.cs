@@ -34,7 +34,7 @@ internal sealed partial class EntriesViewModel
         Chosen is [var first, ..] && Chosen.All(row => ReferenceEquals(SessionOf(row), SessionOf(first))) ? SessionOf(first) : null;
 
     /// <summary>
-    /// Move to folder's menu, in the item's ⋯ menu and its context menu: the folders of the chosen items' vault, its top level, and New folder…, which moves
+    /// Move to folder's menu, in the item's ⋯ menu and its context menu: the folders of the chosen items' vault, No folder, and New folder…, which moves
     /// them into the folder it makes. Only a heading while nothing, or items of two vaults, are chosen.
     /// </summary>
     internal IReadOnlyList<ListOrderChoice> MoveChoices
@@ -68,7 +68,7 @@ internal sealed partial class EntriesViewModel
         }
     }
 
-    /// <summary>One of Move to folder's folders, by its group path, or the top level for empty.</summary>
+    /// <summary>One of Move to folder's folders, by its group path, or No folder for an empty path.</summary>
     [RelayCommand]
     private async Task MoveToAsync(string? groupPath)
     {
@@ -137,7 +137,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>What a drag of the chosen rows onto a folder says it would do, or null when they cannot go there.</summary>
     /// <param name="vault">The folder's vault.</param>
-    /// <param name="groupPath">The folder's group path, or empty for the vault's top level.</param>
+    /// <param name="groupPath">The folder's group path, or empty for No folder.</param>
     internal string? MoveCaption(AppVaultSession vault, string groupPath)
     {
         ArgumentNullException.ThrowIfNull(vault);
@@ -158,7 +158,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>The chosen rows not already in the folder.</summary>
     private List<EntryRow> Moving(string groupPath) => [.. Chosen.Where(row => !string.Equals(row.GroupPath, groupPath, StringComparison.Ordinal))];
 
-    private static string DestinationName(string groupPath) => groupPath.Length == 0 ? "the vault's top level" : VaultFolders.NameOf(groupPath);
+    private static string DestinationName(string groupPath) => groupPath.Length == 0 ? Strings.NoFolder : VaultFolders.NameOf(groupPath);
 
     /// <summary>
     /// Says which attached agents a move would let see more or less of the items, since an agent's globs match group paths; null when none.
@@ -188,7 +188,7 @@ internal sealed partial class EntriesViewModel
     /// says where they went, with Show, which opens the folder with the item, and Undo, which moves each back, and when the move changes which
     /// agents see them (replacing the item held in the list it left).
     /// </summary>
-    /// <param name="groupPath">The folder's group path, or empty for the vault's top level.</param>
+    /// <param name="groupPath">The folder's group path, or empty for No folder.</param>
     /// <returns>Whether anything moved.</returns>
     internal async Task<bool> MoveChosenAsync(string groupPath)
     {

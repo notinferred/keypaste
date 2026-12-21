@@ -113,6 +113,32 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public void Restore_names_no_folder_when_the_original_folder_is_gone()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
+        Delete(context, "servers/production");
+        var write = context.Session.Write(vault => vault.DeleteGroup("servers"), outcome => outcome == GroupOutcome.Recycled);
+        Assert.Equal(WriteOutcome.Saved, write.Outcome);
+
+        using var trash = new TrashViewModel(context.Session);
+        var row = Assert.Single(trash.Rows);
+        Assert.False(row.CameFromALiveGroup);
+        Assert.Contains("comes back in No folder", row.Origin, StringComparison.Ordinal);
+        Assert.Contains(row.Origin, row.ToString(), StringComparison.Ordinal);
+        trash.Selected = row;
+        trash.RestoreCommand.Press();
+        Assert.Equal("production is back in No folder because its folder is gone.", trash.Notice);
+        Assert.NotNull(context.Session.Unlocked!.Find(new EntryName(string.Empty, "production")));
+
+        Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(new EntryName(string.Empty, "production")), outcome => outcome == DeletionOutcome.Recycled).Outcome);
+        using var again = new TrashViewModel(context.Session);
+        var outside = Assert.Single(again.Rows);
+        Assert.True(outside.CameFromALiveGroup);
+        Assert.Equal("No folder", outside.Where);
+        Assert.Equal("from No folder", outside.Origin);
+    }
+
+    [Fact]
     public void A_deleted_password_is_restored_and_the_file_holds_it_again()
     {
         using (var context = new UnlockedScreens(_vaultPath, _master, envSets: true))
@@ -740,7 +766,7 @@ public sealed class TrashTests : IDisposable
         }
     }
 
-    // A group's item, as KeePassXC adds one: the app adds items only at a vault's top level.
+    // Adds a named item at the specified group path.
     private static void Add(UnlockedScreens context, string path)
     {
         var slash = path.LastIndexOf('/');

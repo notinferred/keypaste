@@ -33,7 +33,7 @@ public sealed class LoginChoiceViewModelTests
 
         Assert.Null(choice.Picked);
         Assert.False(choice.AllowOnceCommand.CanExecute(null));
-        Assert.Equal(["no username", "top level", string.Empty], new[] { choice.Rows[1].Username, choice.Rows[1].Folder, choice.Rows[1].LastChanged });
+        Assert.Equal(["no username", "No folder", string.Empty], new[] { choice.Rows[1].Username, choice.Rows[1].Folder, choice.Rows[1].LastChanged });
         Assert.Contains("github.com changed a password", choice.Explained, StringComparison.Ordinal);
 
         choice.Picked = choice.Rows[1];
