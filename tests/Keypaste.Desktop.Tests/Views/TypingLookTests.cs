@@ -27,9 +27,9 @@ public sealed class TypingLookTests
 {
     [Theory]
     [InlineData("TextBox")]
-    [InlineData("TextBox.fw-field")]
+    [InlineData("TextBox.field")]
     [InlineData("MaskedInput")]
-    [InlineData("MaskedInput.fw-field")]
+    [InlineData("MaskedInput.field")]
     public Task A_focused_field_draws_an_accent_caret_and_the_edit_line_under_it(string field) => HeadlessSession.On(() =>
     {
         var accent = Token("KpAccent");
@@ -37,7 +37,6 @@ public sealed class TypingLookTests
         var input = Field(field);
         var window = Show(input);
 
-        // .fw-field is the theme's full-window field, styled wherever it is drawn.
         input.Focus(NavigationMethod.Pointer);
         if (input is TextBox box)
         {
@@ -70,7 +69,7 @@ public sealed class TypingLookTests
     {
         var accent = Token("KpAccent");
         using var typed = new Core.SecretBuffer();
-        var input = (MaskedInput)Field("MaskedInput.fw-field");
+        var input = (MaskedInput)Field("MaskedInput.field");
         var window = Show(input);
         input.Sink = new FormSecret(() => typed, edit => edit(), _ => Task.CompletedTask);
         input.Focus(NavigationMethod.Pointer);
@@ -84,7 +83,7 @@ public sealed class TypingLookTests
     [Fact]
     public Task A_field_at_rest_draws_one_hairline_and_no_ring() => HeadlessSession.On(() =>
     {
-        var field = Field("MaskedInput.fw-field");
+        var field = Field("MaskedInput.field");
         var window = Show(field);
         WindowInput.Drain();
         var frame = Pixels.Capture(window);
@@ -93,6 +92,25 @@ public sealed class TypingLookTests
         Assert.Equal(0, frame.Counts(Token("KpAccent"), bounds.X - 4, bounds.Y - 4, bounds.Width + 8, bounds.Height + 8));
         Assert.Equal(default, Frame(field).BorderThickness);
         Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpLineUnder"), Frame(field).BoxShadow);
+    });
+
+    [Theory]
+    [InlineData("TextBox.field")]
+    [InlineData("MaskedInput.field")]
+    [InlineData("ComboBox.field")]
+    public Task A_field_in_error_draws_the_danger_line_even_with_focus(string style) => HeadlessSession.On(() =>
+    {
+        var field = Field(style);
+        var window = Show(field);
+        field.Focus(NavigationMethod.Tab);
+        field.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        WindowInput.Drain();
+        var frame = Pixels.Capture(window);
+        var bounds = Bounds(field, window);
+        var danger = Token("KpDanger");
+        Assert.True(frame.Counts(danger, bounds.X + 2, bounds.Bottom - 2, bounds.Width - 4, 2) > bounds.Width / 2);
+        Assert.Equal(0, frame.Counts(danger, bounds.X, bounds.Y, bounds.Width, bounds.Height - 3));
+        Assert.Equal(0, frame.Counts(Token("KpAccent"), bounds.X + 2, bounds.Bottom - 2, bounds.Width - 4, 2));
     });
 
     [Fact]
@@ -123,6 +141,52 @@ public sealed class TypingLookTests
         Assert.Equal(0, box.CaretIndex);
         Assert.Equal(string.Empty, box.SelectedText);
     });
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.RightToLeft, 2)]
+    public Task A_switch_keeps_the_keyboard_ring_all_around_its_track(FlowDirection direction, int scale) => HeadlessSession.On(() =>
+    {
+        var toggle = new ToggleSwitch { OnContent = null, OffContent = null, Margin = new Thickness(8) };
+        var window = new Window { Width = 180, Height = 64, Content = toggle, FlowDirection = direction };
+        window.Show();
+        window.SetRenderScaling(scale);
+        Assert.True(toggle.Focus(NavigationMethod.Tab));
+        WindowInput.Drain();
+        var track = toggle.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Track");
+        AssertRing(window, track);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.RightToLeft, 2)]
+    public Task A_quiet_choice_shows_the_keyboard_ring_on_all_sides(FlowDirection direction, int scale) => HeadlessSession.On(() =>
+    {
+        var choice = new ComboBox { Classes = { "quiet" }, ItemsSource = new[] { "One", "Two" }, SelectedIndex = 0, Margin = new Thickness(8) };
+        var window = new Window { Width = 250, Height = 90, Content = choice, FlowDirection = direction };
+        window.Show();
+        window.SetRenderScaling(scale);
+        Assert.True(choice.Focus(NavigationMethod.Tab));
+        WindowInput.Drain();
+        var background = choice.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Background");
+        AssertRing(window, background);
+        window.Close();
+    });
+
+    private static void AssertRing(TopLevel window, Border target)
+    {
+        var frame = Pixels.Capture(window);
+        var face = new Rect(target.Bounds.Size).TransformToAABB(target.TransformToVisual(window)!.Value);
+        var bounds = PixelRect.FromRect(face, window.RenderScaling);
+        var accent = Token("KpAccent");
+        var side = (int)(4 * window.RenderScaling);
+        var clips = target.GetVisualAncestors().Where(control => control.ClipToBounds).Select(control => control.GetType().Name);
+        Assert.True(frame.Counts(accent, bounds.X - side, bounds.Y, side, bounds.Height) > 0, $"No ring on the left of {bounds}, clipped by {string.Join(", ", clips)}");
+        Assert.True(frame.Counts(accent, bounds.Right, bounds.Y, side, bounds.Height) > 0);
+        Assert.True(frame.Counts(accent, bounds.X, bounds.Y - side, bounds.Width, side) > 0);
+        Assert.True(frame.Counts(accent, bounds.X, bounds.Bottom, bounds.Width, side) > 0);
+    }
 
     /// <summary>The controls focus reaches from the keyboard, and whether each draws the ring in the adorner layer or shows focus itself.</summary>
     public static TheoryData<string> Focusable() =>
@@ -172,9 +236,10 @@ public sealed class TypingLookTests
     private static Control Field(string style) => style switch
     {
         "TextBox" => new TextBox { Width = 300 },
-        "TextBox.fw-field" => new TextBox { Width = 300, Classes = { "fw-field" } },
+        "ComboBox.field" => new ComboBox { Width = 300, Classes = { "field" } },
+        "TextBox.field" => new TextBox { Width = 300, Classes = { "field" } },
         "MaskedInput" => new MaskedInput { Width = 300 },
-        "MaskedInput.fw-field" => new MaskedInput { Width = 300, Classes = { "fw-field" } },
+        "MaskedInput.field" => new MaskedInput { Width = 300, Classes = { "field" } },
         _ => throw new ArgumentOutOfRangeException(nameof(style), style, "no such field style"),
     };
 

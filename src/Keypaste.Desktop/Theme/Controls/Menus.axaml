@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:Keypaste.Desktop.Resources"
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!-- Keep Fluent's menu navigation, gesture labels, submenus and scrolling. Its items margin sets the menu inset in Fluent.axaml. -->
@@ -72,28 +73,43 @@
       </Style>
     </ControlTheme>
 
+    <!-- A choice reports the held value. Its command can still ask, refuse or leave that value unchanged. -->
+    <ControlTheme x:Key="ChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Setter Property="IsChecked" Value="{ReflectionBinding IsChosen, Mode=OneWay}" />
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:String">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource KpMenuRowGap}">
+            <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
+              <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
+            </Panel>
+            <TextBlock Grid.Column="1" Text="{Binding}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <!-- A label without its own spoken state names the selection through its status. -->
+    <ControlTheme x:Key="LabelChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}">
+      <Style Selector="^:checked">
+        <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static res:Strings.Chosen}" />
+      </Style>
+    </ControlTheme>
+
     <!-- A choice marks the active command with a check. Only a group's label has no command. -->
-    <ControlTheme x:Key="MarkedChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+    <ControlTheme x:Key="MarkedChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}">
       <Setter Property="Header" Value="{ReflectionBinding Name}" />
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
       <Setter Property="Command" Value="{ReflectionBinding Command}" />
       <Setter Property="CommandParameter" Value="{ReflectionBinding Parameter}" />
       <Setter Property="IsEnabled" Value="{ReflectionBinding IsChoice}" />
       <Setter Property="Focusable" Value="{ReflectionBinding IsChoice}" />
-      <Setter Property="Icon">
-        <Template>
-          <ctl:KpIcon Icon="{ReflectionBinding Mark}" />
-        </Template>
-      </Setter>
     </ControlTheme>
 
-    <!-- All kinds shows the current kind on the selection fill. -->
-    <ControlTheme x:Key="RadioChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+    <!-- Each kind keeps its icon alongside the choice. -->
+    <ControlTheme x:Key="KindChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}">
       <Setter Property="Header" Value="{ReflectionBinding Title}" />
       <Setter Property="Command" Value="{ReflectionBinding Command}" />
       <Setter Property="CommandParameter" Value="{ReflectionBinding Kind}" />
-      <Setter Property="IsChecked" Value="{ReflectionBinding IsChosen, Mode=OneWay}" />
-      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
       <Setter Property="Icon">
         <Template>
           <ctl:KpIcon Icon="{ReflectionBinding Icon}" />
@@ -102,6 +118,11 @@
     </ControlTheme>
   </Styles.Resources>
 
+  <Style Selector="ctl|KpIcon.choice-check">
+    <Setter Property="Icon" Value="check" />
+    <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
   <Style Selector="Border.popover">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />

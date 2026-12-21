@@ -162,8 +162,18 @@ public sealed class FoldersInTheWindowTests
         RenderedShell.Drain();
 
         Assert.True(shell.Named<SheetBox>("FolderDialog").IsEffectivelyVisible);
-        Assert.True(shell.Named<TextBox>("FolderName").IsFocused, "the dialog did not take the keyboard");
-        shell.Named<TextBox>("FolderName").Text = "Cloud";
+        var name = shell.Named<TextBox>("FolderName");
+        Assert.True(name.IsFocused, "the dialog did not take the keyboard");
+        Assert.Equal(34, name.Bounds.Height);
+        name.Text = "Work/Cloud";
+        shell.Tap(shell.Named<Button>("ConfirmFolder"));
+        RenderedShell.Drain();
+        Assert.True(shell.Shell.HasFolderPrompt);
+        Assert.Contains(":error", name.Classes);
+        Assert.Equal("Work/Cloud", name.Text);
+        name.Text = "Cloud";
+        RenderedShell.Drain();
+        Assert.DoesNotContain(":error", name.Classes);
         shell.Tap(shell.Named<Button>("ConfirmFolder"));
         RenderedShell.Drain();
 

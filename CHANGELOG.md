@@ -33,6 +33,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Desktop choices.** Dropdowns mark the current choice with a check. The Log and Agents menus tell screen readers which value is in effect.
+- **Desktop forms.** A field shows a thin line at rest, a blue line while you type and a red line when it needs correcting. The unlock card keeps the password prompt visible as you type. Switches without a caption line up with the end of the row.
 - **Desktop buttons.** Links share a lighter blue in forms, strips and floating notices. End stays red where it ends an agent's access. Unavailable buttons keep their size and show dim text with a thin outline. A busy button keeps its usual colours.
 - **Desktop menus.** A ring shows keyboard focus even on the current choice. An action has the same icon when you right-click an item or project as it does in the ⋯ menu. Delete stays red when you point at it. Search suggestions and field choices highlight the row you point at or reach with the keyboard. Escape closes the Projects help tip and returns to Learn more.
 - **Counts in your language's format:** Counts follow your language and region, grouped as it groups thousands, such as 1,234 in English. The sidebar and several other places wrote counts without grouping before.
@@ -186,6 +188,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **List and Log menus.** Reopening a menu shows the latest sort, filters and log items. Choosing an item during a log refresh keeps it checked if it is still in the log.
+- **One-time code setup.** Once a corrected setup shows the current code, the previous error and its red line disappear.
 - **Request cards.** Deny and Always allow now change shade when you point at them or press them. So does Dismiss on an expired unlock card. A red tint sets Delete for good apart from Deny.
 
 - **Importing a project file.** Changing files refreshes the review even when both files go to the same stage. Both import actions require a file and a valid stage. The name shown for a new stage matches the destination, even after pasting over a name. The Git check uses the exact file name. Conversion keeps the original if its sealed file changes or disappears. If you start reviewing another file during an import, the new review stays open. Undo import restores the original bytes after conversion.

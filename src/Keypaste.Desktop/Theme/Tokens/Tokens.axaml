@@ -358,10 +358,8 @@
   <!-- A quiet choice in a boxed table: 28 high, its words 8 in, its chevron 12. -->
   <x:Double x:Key="KpQuietSelectHeight">28</x:Double>
   <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>
-  <x:Double x:Key="KpQuietSelectGlyph">12</x:Double>
   <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
   <!-- An item's mark in Details: its chevron 6 after its value. -->
-  <Thickness x:Key="KpMarkChoiceGlyphMargin">6,0,0,0</Thickness>
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
@@ -449,6 +447,9 @@
   <x:Double x:Key="KpSwitchWidth">28</x:Double>
   <x:Double x:Key="KpSwitchHeight">16</x:Double>
   <x:Double x:Key="KpSwitchKnob">12</x:Double>
+  <x:Double x:Key="KpSwitchTargetHeight">24</x:Double>
+  <Thickness x:Key="KpSwitchCaptionGap">8,0,0,0</Thickness>
+  <CornerRadius x:Key="KpRadiusSwitch">8</CornerRadius>
   <x:Double x:Key="KpTimerHeight">2</x:Double>
   <x:Double x:Key="KpProgressHeight">3</x:Double>
   <x:Double x:Key="KpSpinnerSize">14</x:Double>
@@ -606,7 +607,7 @@
   <Thickness x:Key="KpEyeGap">4,0,0,0</Thickness>
   <x:Double x:Key="KpEyeTarget">24</x:Double>
   <!-- A full-window choice's chevron: the glyph of a 14 px chevron icon, 8 across and 2 in from its end. -->
-  <x:Double x:Key="KpSelectGlyphSize">8</x:Double>
+  <Thickness x:Key="KpQuietSelectGlyphMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpSelectGlyphMargin">0,0,2,0</Thickness>
   <!-- Its list, as the kit's menu under it (A04): 8 under the field, 6 out from each side, so 412 wide over the 400 column; a row's parts 9 apart, a note 18 after the name. -->
   <x:Double x:Key="KpSelectMenuGap">8</x:Double>
@@ -803,7 +804,6 @@
   <x:Double x:Key="KpSearchFilterRowHeight">36</x:Double>
   <x:Double x:Key="KpSearchFilterFieldHeight">30</x:Double>
   <x:Double x:Key="KpSearchFilterMoreHeight">34</x:Double>
-  <Thickness x:Key="KpSearchPickChevronMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpSearchFilterFootMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpSearchFilterFootPadding">0,10,0,2</Thickness>
   <x:Double x:Key="KpSearchFilterFootSpacing">8</x:Double>
@@ -821,8 +821,6 @@
   <Thickness x:Key="KpSavedSearchFootMargin">0,22,0,0</Thickness>
   <Thickness x:Key="KpSavedSearchLabelMargin">0,16,0,4</Thickness>
   <Thickness x:Key="KpSavedSearchAddMargin">0,2,0,0</Thickness>
-  <!-- A rule's chevron 4 in from its cell's end. -->
-  <Thickness x:Key="KpSavedSearchChevronMargin">0,0,4,0</Thickness>
   <!-- Places with a list of their own, Security and Agents (Theme/Patterns/Places.axaml): a list's section heading 16 over and 6 under its
        words; a place's header 30 down, 36 in and 18 over its first table, its tile 14 from its name; a page 36 in, its notices 20 down;
        a row's state, its second name and its mark after the name; a note's icon and words 9 apart; the quiet menu's words and chevron 4

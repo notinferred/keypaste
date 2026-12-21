@@ -142,6 +142,10 @@
   <Style Selector="StackPanel.edit-in-row">
     <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />
   </Style>
+  <!-- Renaming a stage leaves its row and the stages below it in place. -->
+  <Style Selector="Grid.list-row > TextBox.field">
+    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
+  </Style>
   <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
@@ -149,7 +153,7 @@
     <Setter Property="Margin" Value="{StaticResource KpVariableAddMargin}" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpVariableAddSpacing}" />
   </Style>
-  <Style Selector="ctl|TightRow.variable-add > :is(Control).in-row">
+  <Style Selector="ctl|TightRow.variable-add > :is(Control).field">
     <Setter Property="MinWidth" Value="{StaticResource KpVariableAddInputMinWidth}" />
   </Style>
   <Style Selector="TextBlock.table-label.nothing-set">

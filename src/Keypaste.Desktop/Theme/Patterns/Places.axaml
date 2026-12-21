@@ -519,17 +519,17 @@
     <Setter Property="LineSpacing" Value="{StaticResource KpLogFiltersGap}" />
     <Setter Property="Margin" Value="{StaticResource KpLogFiltersMargin}" />
   </Style>
+  <Style Selector="Button.filter-menu">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Padding" Value="{StaticResource KpButtonPadding}" />
+  </Style>
   <Style Selector="Button.filter-menu > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpLogFiltersGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
   </Style>
   <Style Selector="Button.filter-menu > StackPanel > TextBlock">
     <Setter Property="MaxWidth" Value="{StaticResource KpLogFilterWordsWidth}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.filter-menu > StackPanel > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- The rows reach 12 past the page each side, so an edited row's tint can; every other row keeps to the page. -->
   <Style Selector="ListBox.log-rows">

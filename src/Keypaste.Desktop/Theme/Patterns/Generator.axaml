@@ -172,9 +172,6 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Height" Value="{StaticResource KpGeneratorInputHeight}" />
-  </Style>
-  <!-- A typed setting: the field and the numbers of At least. -->
-  <Style Selector="NumericUpDown.generator-input">
     <Setter Property="ShowButtonSpinner" Value="False" />
     <Setter Property="MinWidth" Value="{StaticResource KpGeneratorInputNumberWidth}" />
     <Setter Property="Increment" Value="1" />
@@ -188,16 +185,9 @@
   <Style Selector="TextBox.generator-input, NumericUpDown.generator-input /template/ TextBox#PART_TextBox">
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="0" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="CornerRadius" Value="0" />
   </Style>
   <!-- A number's box is the keyboard's stop, so it says the number's name. -->
   <Style Selector="NumericUpDown.generator-input /template/ TextBox#PART_TextBox">
@@ -210,14 +200,6 @@
   <Style Selector="TextBox.generator-input.number">
     <Setter Property="Width" Value="{StaticResource KpGeneratorInputNumberWidth}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-  <Style Selector="TextBox.generator-input /template/ Border#PART_BorderElement, NumericUpDown.generator-input /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="0" />
-  </Style>
-  <Style Selector="TextBox.generator-input:focus /template/ Border#PART_BorderElement, NumericUpDown.generator-input /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
   <!-- Advanced. -->

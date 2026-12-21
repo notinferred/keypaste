@@ -15,8 +15,5 @@ internal sealed record KindChoice(ItemPlace Kind, bool IsChosen, System.Windows.
 
     internal string Title => IsLine ? "-" : Kind == ItemPlace.All ? Strings.AllKinds : ItemPlaces.Title(Kind);
 
-    /// <summary>What a screen reader says of its state: chosen, or nothing.</summary>
-    internal string? Status => IsChosen ? Strings.Chosen : null;
-
     internal string Icon => Kind == ItemPlace.All ? "layers" : ItemPlaces.Icon(Kind);
 }

@@ -174,7 +174,8 @@ internal sealed partial class LogViewModel : ObservableObject
         get => _item;
         set
         {
-            if (value is not null && SetProperty(ref _item, value))
+            // An open menu keeps its rows through a refresh. Only an item still in the log can become the filter.
+            if (value is not null && ItemChoices.FirstOrDefault(option => option.Item == value.Item) is { } current && SetProperty(ref _item, current))
             {
                 Mark();
                 Apply();

@@ -76,7 +76,7 @@
             <StackPanel IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
               <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.CopyIntoThisGroup}" />
               <TextBox x:Name="ExportInto"
-                       Classes="fw-field mono"
+                       Classes="field mono"
                        Text="{Binding Into}"
                        AutomationProperties.Name="{x:Static res:Strings.GroupToCopyInto}" />
               <Border Classes="boxed sheets-spaced">

@@ -38,15 +38,9 @@
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
     <Setter Property="MinHeight" Value="0" />
   </Style>
-  <!-- In Edit the title has the hairline under it, and the edit line only while it holds the caret, as every row does. -->
-  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place /template/ Border#Cell">
+  <!-- Existing titles rest on the hairline between edits. A new title stays on its edit line. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(.new-title):not(:focus-within):not(:error) /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
-  </Style>
-  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:focus-within /template/ Border#Cell">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:error /template/ Border#Cell">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
   <Style Selector="StackPanel.item-body">
@@ -168,18 +162,20 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpRowHoverReach}" />
   </Style>
-  <Style Selector="ctl|FieldRow.item-field.editing:pointerover">
+  <Style Selector="ctl|FieldRow.item-field.editing:pointerover, ctl|FieldRow.item-field.draft:pointerover">
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <!-- In Edit every row is open, and only the row with the caret draws the edit line, across the whole row, its name's column too, with no box
-       round the name or the value; the danger line stays the value cell's while what was typed can't be kept. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface">
+       round the name or the value. A refused edit marks the cell, a refused draft marks its row. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,
+                   Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="none" />
   </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place:error /template/ Border#Cell">
+  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place:error /template/ Border#Cell,
+                   Border.fields ctl|FieldRow.item-field.draft:error /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <!-- A machine name's value, as a variable's, in the monospace at its size, as its name is. -->
@@ -269,10 +265,6 @@
   <Style Selector="Border.details ctl|FieldRow ComboBox.mark /template/ Popup#PART_Popup">
     <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
     <Setter Property="HorizontalOffset" Value="{DynamicResource KpMarkChoiceMenuOffset}" />
-  </Style>
-  <Style Selector="Border.details ctl|FieldRow ComboBox.mark /template/ PathIcon#DropDownGlyph">
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Margin" Value="{DynamicResource KpMarkChoiceGlyphMargin}" />
   </Style>
   <Style Selector="DockPanel.agent-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -525,21 +517,11 @@
   </Style>
   <!-- A custom field's name typed in the item pane: no box, its words where the name reads and in its look, the secondary text, the row's edit
        line under it (DESIGN, field row: editing). -->
-  <Style Selector="TextBox.field-name">
+  <Style Selector="TextBox.bare.field-name">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="TextBox.field-name /template/ Border#PART_BorderElement,
-                   TextBox.field-name:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.field-name:focus /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
   </Style>
   <!-- A machine name, and a machine name's value, typed in the monospace at the row's size, as they read. -->
   <Style Selector="Border.fields TextBox.mono">

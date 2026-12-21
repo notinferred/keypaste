@@ -12,7 +12,7 @@
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
-      ComboBox.field-pick        a choice in a row: its value in ink and a 12 px chevron in muted, no box
+      ComboBox.field-pick        a quiet choice at the start of the value cell
       Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
       Grid.save-in               Save in, with another vault open: its label and the vault
   -->
@@ -53,27 +53,11 @@
   <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare /template/ ctl|SecretEditor, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare /template/ ctl|SecretEditor">
     <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
   </Style>
-  <Style Selector="ctl|FieldCell.new-title /template/ Border#Cell">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="ctl|FieldCell.new-title:error /template/ Border#Cell">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
-  </Style>
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
   </Style>
 
-  <!-- A row holding the keyboard draws the edit line across it, as a row edited in place does. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field.draft.error /template/ Border#Surface">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.draft:pointerover">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
   <!-- A placeholder reads as an empty row's words do, in dim. -->
   <Style Selector="ctl|FieldCell.in-place > TextBox.bare, ctl|FieldCell.in-place > Panel > TextBox.bare, ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="PlaceholderForeground" Value="{DynamicResource KpDim}" />
@@ -122,23 +106,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
-  <!-- A choice in a row, no box: its value and a small chevron. -->
-  <Style Selector="ComboBox.field-pick">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
+  <Style Selector="ComboBox.quiet.field-pick">
     <Setter Property="Padding" Value="{StaticResource KpCellInset}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-  <Style Selector="ComboBox.field-pick /template/ Border#Background, ComboBox.field-pick:pointerover /template/ Border#Background">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="ComboBox.field-pick /template/ PathIcon#DropDownGlyph">
-    <Setter Property="Width" Value="{StaticResource KpIconSizeChevron}" />
-    <Setter Property="Height" Value="{StaticResource KpIconSizeChevron}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
   <!-- A row's buttons at its end: the × and, for the password, Generate. -->

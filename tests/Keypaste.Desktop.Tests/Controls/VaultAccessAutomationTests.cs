@@ -41,6 +41,8 @@ public sealed class VaultAccessAutomationTests
         {
             using var screen = new SettingsScreen();
             var field = screen.Field(name);
+            Assert.Contains("field", field.Classes);
+            Assert.Equal(34, field.Bounds.Height);
 
             field.Focus();
             AutomationSurface.AssertNamedByPurpose(field);

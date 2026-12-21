@@ -126,6 +126,8 @@ public sealed class ContextMenuTests
         RenderedShell.Drain();
         var input = Row().GetVisualDescendants().OfType<MaskedInput>().Single(found => found.Name == "ReplacementEnvValue");
         Assert.True(input.IsEffectivelyVisible && input.IsKeyboardFocusWithin, "the row did not become its editor with the keyboard in it");
+        Assert.Contains("field", input.Classes);
+        Assert.Equal(34, input.Bounds.Height);
         Assert.False(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the value stayed beside its editor");
         WindowInput.Type(shell.Window, "first-new-value");
         WindowInput.Escape(shell.Window);
@@ -441,7 +443,10 @@ public sealed class ContextMenuTests
         shell.Settle();
         Assert.False(menu.IsOpen);
         Assert.True(project.IsRenaming);
-        Assert.True(shell.Named<TextBox>("RenameTo").IsFocused);
+        var name = shell.Named<TextBox>("RenameTo");
+        Assert.True(name.IsFocused);
+        Assert.Contains("field", name.Classes);
+        Assert.Equal(34, name.Bounds.Height);
         WindowInput.Escape(shell.Window);
         Assert.False(project.IsRenaming);
         Assert.Equal("billing", project.Name);

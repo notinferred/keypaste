@@ -338,8 +338,8 @@
                   <StackPanel Classes="form-fields">
                     <StackPanel Classes="field-stack">
                       <TextBlock Classes="label" Text="{x:Static res:Strings.CurrentMasterPassword}" />
-                      <ctl:MaskedInput x:Name="CurrentPassword"
-                       Sink="{Binding CurrentInput}"
+                      <ctl:MaskedInput x:Name="CurrentPassword" Classes="field"
+                                       Sink="{Binding CurrentInput}"
                                        MaskedLength="{Binding CurrentMaskedLength}"
                                        RevealSource="{Binding CurrentRevealed}"
                                        AutomationProperties.Name="{x:Static res:Strings.CurrentMasterPassword}"
@@ -349,16 +349,16 @@
                     <StackPanel Classes="form-body" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
                       <StackPanel Classes="field-stack">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
-                        <ctl:MaskedInput x:Name="AccessNewPassword"
-                       Sink="{Binding NewInput}"
+                        <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"
+                                         Sink="{Binding NewInput}"
                                          MaskedLength="{Binding NewMaskedLength}"
                                          RevealSource="{Binding NewRevealed}"
                                          AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
                       </StackPanel>
                       <StackPanel Classes="field-stack">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmNewMasterPassword}" />
-                        <ctl:MaskedInput x:Name="AccessConfirmPassword"
-                       Sink="{Binding ConfirmInput}"
+                        <ctl:MaskedInput x:Name="AccessConfirmPassword" Classes="field"
+                                         Sink="{Binding ConfirmInput}"
                                          MaskedLength="{Binding ConfirmMaskedLength}"
                                          RevealSource="{Binding ConfirmRevealed}"
                                          AutomationProperties.Name="{x:Static res:Strings.ConfirmNewMasterPassword}" />
@@ -366,7 +366,7 @@
                     </StackPanel>
 
                     <StackPanel Classes="form-body" IsVisible="{Binding ChangesKeyfile}" IsEnabled="{Binding IsEditing}">
-                      <ComboBox Name="KeyfileChange" ItemsSource="{Binding KeyfileChanges}" SelectedItem="{Binding KeyfileChange}"
+                      <ComboBox Name="KeyfileChange" Classes="field" ItemsSource="{Binding KeyfileChanges}" SelectedItem="{Binding KeyfileChange}"
                                 AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
                       <StackPanel Classes="form-buttons" IsVisible="{Binding AttachKeyfile}">
                         <Button Classes="ghost" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseKeyFile}">
@@ -387,7 +387,7 @@
                     </StackPanel>
 
                     <StackPanel Classes="form-body" IsVisible="{Binding ChangesHardwareKey}" IsEnabled="{Binding IsEditing}">
-                      <ComboBox Name="HardwareKeyChange" ItemsSource="{Binding HardwareKeyChanges}" SelectedItem="{Binding HardwareKeyChange}"
+                      <ComboBox Name="HardwareKeyChange" Classes="field" ItemsSource="{Binding HardwareKeyChanges}" SelectedItem="{Binding HardwareKeyChange}"
                                 AutomationProperties.Name="{x:Static res:Strings.YubiKey}" />
                       <StackPanel Classes="field-stack" IsVisible="{Binding AttachHardwareKey}">
                         <StackPanel Classes="choice-row">

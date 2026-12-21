@@ -42,7 +42,7 @@
         <StackPanel Spacing="6">
           <TextBlock Classes="label" Text="New value" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <ctl:MaskedInput x:Name="ValueInput" Grid.Column="0"
+            <ctl:MaskedInput x:Name="ValueInput" Classes="field" Grid.Column="0"
                              DataContext="{Binding Value}" x:DataType="shared:SecretField"
                              Sink="{Binding}" MaskedLength="{Binding MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}" />

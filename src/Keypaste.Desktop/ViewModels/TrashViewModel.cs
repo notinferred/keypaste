@@ -131,6 +131,10 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
 
+    internal string SortName => SortChoices.FirstOrDefault(choice => choice.IsChosen) is { } current
+        ? $"{Strings.SortThisList}, {current.Spoken}"
+        : Strings.SortThisList;
+
     /// <summary>A sort's choice from the list's header: its column, and again to reverse.</summary>
     [RelayCommand]
     private void SortBy(string column) => Table.Press(column);
@@ -320,6 +324,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(SortChoices));
+        OnPropertyChanged(nameof(SortName));
     }
 
     /// <summary>Nothing read out of the vault outlives this.</summary>

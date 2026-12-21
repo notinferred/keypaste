@@ -3266,7 +3266,7 @@ internal static partial class ScreenDrawing
             new RadioButton { Content = "Denied", Classes = { "segment" } }));
         ((StackPanel)segments.Child!).Spacing = 0;
 
-        var focused = new TextBox { Text = "DATABASE_URL", Width = 260, Classes = { "mono" } };
+        var focused = new TextBox { Text = "DATABASE_URL", Width = 260, Classes = { "field", "mono" } };
 
         var icons = new WrapPanel { MaxWidth = 1180 };
         foreach (var key in Application.Current!.Resources.MergedDictionaries
@@ -3297,8 +3297,8 @@ internal static partial class ScreenDrawing
             Row(Text("Agents", "h1"), Text("New share link", "dialog-title"), Text("All items", "list-title"), Text("Always allowed", "dialog-title")),
             Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("TIME   ACTOR   RESULT", "th"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
             Row(Button("Connect", ""), Button("Allow once", "primary"), Button("Deny", "ghost"), Button("End", "danger"), Button("New token", "link"), Button("Disabled", "primary", enabled: false), Button("Small", "sm"), Button("Large", "lg primary"), new Button { Classes = { "icon" }, Content = new KpIcon { Icon = "ellipsis", Size = 14 } }),
-            Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260 }, focused, new TextBox { PlaceholderText = "Search secrets", Width = 300, Classes = { "search" } }),
-            Row(new ComboBox { ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
+            Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260, Classes = { "field" } }, focused, new Keypaste.Desktop.Controls.SearchField { PlaceholderText = "Search secrets", Width = 300 }),
+            Row(new ComboBox { Classes = { "field" }, ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
             Row(segments, new TagChip { Content = "dev" }, new TagChip { Classes = { "outline" }, Content = "inject-only" }, new TagChip { Content = "approval required" }, new KeyHint { Content = Text("Ctrl K", "") }),
             Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot idle"), Text("Idle", "muted"), Box("dot waiting"), Text("0:28", "mono size-12 accent"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
             Row(

@@ -16,7 +16,7 @@
       <TextBlock Name="SmartGroupHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
 
       <TextBlock Classes="label fw-label saved-search-label" Text="{x:Static res:Strings.Name}" />
-      <TextBox Name="SmartGroupName" Classes="fw-field" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="{x:Static res:Strings.Name}" />
+      <TextBox Name="SmartGroupName" Classes="field" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="{x:Static res:Strings.Name}" />
       <TextBlock Classes="saved-search-help" Text="{x:Static res:Strings.SavedInTheVaultFile}" />
 
       <!-- The columns' labels over the conditions, as a field's label sits over it. -->
@@ -30,18 +30,18 @@
           <DataTemplate x:DataType="vm:SmartConditionRow">
             <Grid Classes="saved-search-row" ColumnDefinitions="Auto,*,Auto">
               <ComboBox Name="ConditionRule"
-                        Classes="rule"
+                        Classes="field rule"
                         ItemsSource="{x:Static vm:SmartConditionRow.Rules}"
                         SelectedItem="{Binding Rule}"
                         AutomationProperties.Name="{x:Static res:Strings.ConditionRule}" />
               <TextBox Name="ConditionValue"
                        Grid.Column="1"
-                       Classes="filter-field"
+                       Classes="field"
                        Text="{Binding Value}"
                        IsVisible="{Binding IsTyped}"
                        MaxLength="128"
                        AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
-              <ComboBox Name="ConditionKind"
+              <ComboBox Name="ConditionKind" Classes="field"
                         Grid.Column="1"
                         ItemsSource="{x:Static vm:SmartConditionRow.Kinds}"
                         SelectedItem="{Binding Kind}"

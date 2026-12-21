@@ -5,7 +5,7 @@
   <!--
     Sheets (Views/Sheets): import, export and share over the window, each a ctl:SheetBox.sheet with
     its title, the file it reads as a card, the fields and notes under it, and a footer of buttons 20 under them. Fields are the vault
-    screens' (fw-label, fw-field, fw-help, fw-use-key); what only these sheets draw is here, its sizes and spacing in the KpSheets… tokens.
+    screens' (fw-label, field, fw-help, fw-use-key); what only these sheets draw is here, its sizes and spacing in the KpSheets… tokens.
     Classes:
       Grid.sheets-title                 a title of two parts, Share and the item's name, 5 apart; sheets-title-name the name, at the body's weight
       TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
@@ -310,25 +310,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- Where the group lands, typed in place: the monospace in the ink, as a value; while it blocks the import, a field on the danger line. -->
-  <Style Selector="Grid.sheets-group > TextBox">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+  <Style Selector="Grid.sheets-group > TextBox.field">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsDestinationHeight}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.sheets-group > TextBox /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-  </Style>
-  <Style Selector="Grid.sheets-group > TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Grid.sheets-group > TextBox.blocked /template/ Border#PART_BorderElement">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="Grid.sheets-group > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

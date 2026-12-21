@@ -4,9 +4,9 @@
         xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!--
-    Fields and choices. A field, a masked field and a pop-up button are 32px tall on the surface with the control edge
-    round them; focused, the border is the accent's ring with a 3px glow of it outside. A checkbox is square, a radio
-    round, and a checked box, a chosen radio and a switch that is on all take the accent. Classes:
+    Fields and choices. A form's field draws a hairline, an edit line while typing and a danger line on error.
+    A bare editor leaves those lines to the row or cell that surrounds it. Classes:
+      TextBox.field, ctl:MaskedInput.field, ComboBox.field   a form's input
       TextBox.mono         the system's monospace for keys, values and paths
       AutoCompleteBox.mono the same for a field that suggests, its suggestions included
       Border.segmented     the track around a segmented control; put RadioButton.segment (or
@@ -63,12 +63,20 @@
     <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
       </Style>
-      <Style Selector="^:focus-visible /template/ Border#Background">
-        <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-        <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+      <!-- Both types of choice draw the same chevron as a menu button. -->
+      <Style Selector="^ /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Width" Value="{StaticResource KpIconSizeChevron}" />
+        <Setter Property="Height" Value="{StaticResource KpIconSizeChevron}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Margin" Value="{StaticResource KpSelectGlyphMargin}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ctl:KpIcon Classes="chevron" Icon="chevron-down" Foreground="{TemplateBinding Foreground}" />
+          </ControlTemplate>
+        </Setter>
       </Style>
       <!-- Every choice's list is DESIGN's menu (DX-030), as the restore's Backups draws it (A04): the menu-box, at least 200 wide, 8 under the
            field. Its surface, ring, radius and padding are Fluent's keys the template reads (Tokens/Fluent.axaml); its rows are ComboBoxItem's below. -->
@@ -94,13 +102,19 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
       </Style>
-      <Style Selector="^.quiet:pointerover /template/ Border#Background">
+      <Style Selector="^.quiet:pointerover /template/ Border#Background, ^.quiet:dropdownopen /template/ Border#Background">
         <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
       </Style>
-      <Style Selector="^.quiet /template/ PathIcon#DropDownGlyph">
-        <Setter Property="Width" Value="{DynamicResource KpQuietSelectGlyph}" />
-        <Setter Property="Height" Value="{DynamicResource KpQuietSelectGlyph}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <!-- The quiet choice shows focus beyond the edge of the control and its validation wrapper. -->
+      <Style Selector="^.quiet:focus-visible, ^.quiet:focus-visible /template/ DataValidationErrors">
+        <Setter Property="ClipToBounds" Value="False" />
+      </Style>
+      <Style Selector="^.quiet:focus-visible /template/ Border#Background">
+        <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
+      </Style>
+      <Style Selector="^.quiet:not(.wide) /template/ PathIcon#DropDownGlyph">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Margin" Value="{StaticResource KpQuietSelectGlyphMargin}" />
       </Style>
     </ControlTheme>
 
@@ -122,8 +136,8 @@
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource KpMenuRowGap}">
-              <Panel Width="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center">
-                <ctl:KpIcon Name="PART_Check" Icon="check" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpAccent}" IsVisible="False" />
+              <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
+                <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="False" />
               </Panel>
               <ContentPresenter Name="PART_ContentPresenter"
                                 Grid.Column="1"
@@ -175,22 +189,24 @@
       <!-- The kit's switch: a 28x16 track, white at 12% off and the accent on, with a 12px knob 2 in and the label to its
            right. PART_SwitchKnob is the knob's travel, which ToggleSwitch moves PART_MovingKnobs across. -->
       <Style Selector="^">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpSwitchTargetHeight}" />
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
           <ControlTemplate>
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Background="{TemplateBinding Background}">
-              <Panel Grid.Column="0" Width="28" Height="16" VerticalAlignment="Center">
-                <Border Name="Track" CornerRadius="8" />
-                <Canvas Name="PART_SwitchKnob" Width="12" HorizontalAlignment="Left">
-                  <Grid Name="PART_MovingKnobs" Width="16" Height="16">
-                    <Ellipse Name="Knob" Width="12" Height="12" />
+            <Grid ColumnDefinitions="Auto,*" Background="{TemplateBinding Background}">
+              <Panel Width="{StaticResource KpSwitchWidth}" Height="{StaticResource KpSwitchHeight}" VerticalAlignment="Center">
+                <Border Name="Track" CornerRadius="{StaticResource KpRadiusSwitch}" />
+                <Canvas Name="PART_SwitchKnob" Width="{StaticResource KpSwitchKnob}" HorizontalAlignment="Left">
+                  <Grid Name="PART_MovingKnobs" Width="{StaticResource KpSwitchHeight}" Height="{StaticResource KpSwitchHeight}">
+                    <Ellipse Name="Knob" Width="{StaticResource KpSwitchKnob}" Height="{StaticResource KpSwitchKnob}" />
                   </Grid>
                 </Canvas>
               </Panel>
               <ContentPresenter Grid.Column="1"
                                 Name="PART_ContentPresenter"
+                                Margin="{StaticResource KpSwitchCaptionGap}"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
                                 Foreground="{TemplateBinding Foreground}"
@@ -216,7 +232,10 @@
       <Style Selector="^:checked /template/ Ellipse#Knob">
         <Setter Property="Fill" Value="{DynamicResource KpOnAccent}" />
       </Style>
-      <!-- The kit's keyboard focus ring, 2 px off the track. -->
+      <!-- The track reaches the sides of the target. Its focus ring extends four pixels past them. -->
+      <Style Selector="^:focus-visible">
+        <Setter Property="ClipToBounds" Value="False" />
+      </Style>
       <Style Selector="^:focus-visible /template/ Border#Track">
         <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
       </Style>
@@ -368,6 +387,77 @@
     </MenuFlyout>
   </Styles.Resources>
 
+  <!-- Fields share one line. A border with unequal sides would hide its inset shadow. -->
+  <Style Selector="TextBox.field, ctl|MaskedInput.field, ComboBox.field, NumericUpDown.field /template/ TextBox#PART_TextBox">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="TextBox.field">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- The form supplies its own message. Fluent otherwise adds four pixels for an empty validation list. -->
+  <Style Selector="TextBox.field /template/ DataValidationErrors /template/ ContentControl#InlineDataValidationContentControl,
+                   ComboBox.field /template/ DataValidationErrors /template/ ContentControl#InlineDataValidationContentControl,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox /template/ DataValidationErrors /template/ ContentControl#InlineDataValidationContentControl">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TextBox.field /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field /template/ Border#Frame,
+                   ComboBox.field /template/ Border#Background">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <!-- Fluent draws a second border over the choice, covering the bottom pixel of the line. -->
+  <Style Selector="ComboBox.field /template/ Border#HighlightBackground,
+                   ComboBox.quiet /template/ Border#HighlightBackground">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field:focus-within /template/ Border#Frame,
+                   ComboBox.field:focus /template/ Border#Background,
+                   ComboBox.field:dropdownopen /template/ Border#Background">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="TextBox.field:disabled /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox:disabled /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field:disabled /template/ Border#Frame,
+                   ComboBox.field:disabled /template/ Border#Background">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector="TextBox.field:error /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field:error /template/ Border#Frame,
+                   ComboBox.field:error /template/ Border#Background">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+
+  <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
+  </Style>
+  <!-- The eye ends flush with the field while its full target stays inside. -->
+  <Style Selector="ctl|MaskedInput.field /template/ Button#PART_Eye">
+    <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
+    <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
+    <Setter Property="Margin" Value="{StaticResource KpEyeGap}" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
+  <!-- Keep the resting appearance while the field waits for the vault or a hardware key. -->
+  <Style Selector="ctl|MaskedInput.field.busy:disabled /template/ Border#Frame">
+    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.field.busy:disabled /template/ Button#PART_Eye /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <Style Selector="CalendarDatePicker:focus-within /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />

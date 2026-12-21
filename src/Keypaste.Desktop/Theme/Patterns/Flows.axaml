@@ -104,104 +104,13 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
-  <!--
-    A field in the editing look: no box, a hairline under it, edit-line in its place while it has the keyboard, danger-line when refused.
-    Each line is an inset BoxShadow over no border, since Avalonia draws no BoxShadow on a Border whose sides differ in thickness.
-  -->
-  <Style Selector="TextBox.fw-field">
-    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="TextBox.fw-field /template/ Border#PART_BorderElement,
-                   TextBox.fw-field:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.fw-field:focus /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
-  </Style>
-  <Style Selector="TextBox.fw-field:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <!-- The eye ends flush with the field's edge, as the kit draws it: no padding at the end, and its icon at the end of its 24 px target,
-       which stays inside the field. -->
-  <Style Selector="ctl|MaskedInput.fw-field">
-    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
-    <Setter Property="Padding" Value="0" />
-  </Style>
-  <!-- Its dots in muted, as DESIGN gives masked secrets; the value its eye shows stays in ink. -->
-  <Style Selector="ctl|MaskedInput.fw-field /template/ ctl|SecretEditor#PART_Editor">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
-  </Style>
-  <!-- Selected as a Button, the style key the eye takes. -->
-  <Style Selector="ctl|MaskedInput.fw-field /template/ Button#PART_Eye">
-    <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
-    <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
-    <Setter Property="Margin" Value="{StaticResource KpEyeGap}" />
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-  </Style>
-  <Style Selector="ctl|MaskedInput.fw-field /template/ Border#Frame">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
-  </Style>
-  <Style Selector="ctl|MaskedInput.fw-field:focus-within /template/ Border#Frame">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <!-- A field that takes no typing draws its hairline, though the keyboard was in it. -->
-  <Style Selector="ctl|MaskedInput.fw-field:disabled:focus-within /template/ Border#Frame">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
-  </Style>
-  <!-- A wrong password: danger-line under the field until the next keystroke, and one line under it says so. -->
-  <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus-within /template/ Border#Frame">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
-  </Style>
-  <!-- While an unlock runs or a key waits for its touch, the field takes no typing but keeps its look at rest, its dots and hairline. -->
-  <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Border#Frame">
-    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
-  </Style>
-  <!-- Its eye too stays as at rest, though the field it reveals takes nothing while it waits. -->
-  <Style Selector="ctl|MaskedInput.fw-field.busy:disabled /template/ Button#PART_Eye /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <!-- A choice in the editing look, as the restore's Backups: its value where a field's starts, a 14 px chevron in dim at the field's end,
-       a hairline under it and edit-line while it has the keyboard or its list is open. -->
-  <Style Selector="ComboBox.fw-select">
-    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="ComboBox.fw-select /template/ Border#Background,
-                   ComboBox.fw-select:pointerover /template/ Border#Background">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
-  </Style>
-  <Style Selector="ComboBox.fw-select:focus-visible /template/ Border#Background, ComboBox.fw-select:dropdownopen /template/ Border#Background">
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <!-- The chevron as the kit's 14 px icon draws it: 8 across, 2 in from the field's end. -->
-  <Style Selector="ComboBox.fw-select /template/ PathIcon#DropDownGlyph">
-    <Setter Property="Width" Value="{StaticResource KpSelectGlyphSize}" />
-    <Setter Property="Height" Value="{StaticResource KpSelectGlyphSize}" />
-    <Setter Property="Margin" Value="{StaticResource KpSelectGlyphMargin}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
   <!-- Its list is every choice's menu (Inputs.axaml), 6 wider than the field each side: it opens centred under it, so 12 wider takes it
        6 out each side. A row's name and a damaged copy's note at the small size in dim are 9 apart, after the row's check. -->
-  <Style Selector="ComboBox.fw-select /template/ Border#PopupBorder">
+  <Style Selector="ComboBox.field.backups /template/ Border#PopupBorder">
     <Setter Property="MinWidth" Value="{StaticResource KpSelectMenuWidth}" />
   </Style>
   <!-- A damaged copy is listed dim, as disabled text is, and can't be chosen: there is nothing in it to restore. -->
-  <Style Selector="ComboBox.fw-select.backups > ComboBoxItem">
+  <Style Selector="ComboBox.field.backups > ComboBoxItem">
     <Setter Property="IsEnabled" Value="{ReflectionBinding !IsDamaged}" />
   </Style>
   <Style Selector="Grid.fw-backup-row">
@@ -223,7 +132,7 @@
     <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
-  <Style Selector="Border.fw-row.refused">
+  <Style Selector="Border.fw-row:error">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="Border.fw-row > Grid">

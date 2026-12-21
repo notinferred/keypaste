@@ -57,6 +57,7 @@ internal static class ComponentSheet
         ("field-rest", 420, 50, () => Field("news@acme.dev")),
         ("field-placeholder", 420, 50, () => Field(string.Empty, "Username or email")),
         ("field-editing", 420, 50, () => Focused(Field("news@acme.dev"))),
+        ("field-error", 420, 50, () => Field("news@acme", error: true)),
 
         ("list-row", 320, 46, () => ItemRow("Postgres - Default")),
         ("list-row-selected", 320, 46, () => ItemRow("Postgres - Default", selected: true)),
@@ -116,6 +117,7 @@ internal static class ComponentSheet
         ["field-rest"] = ["DX-036"],
         ["field-placeholder"] = ["DX-036"],
         ["field-editing"] = ["DX-036", "DX-056"],
+        ["field-error"] = ["DX-036", "DX-054"],
         ["list-row"] = ["DX-025"],
         ["list-row-selected"] = ["DX-025"],
         ["list-row-hover"] = ["DX-025"],
@@ -156,10 +158,7 @@ internal static class ComponentSheet
     };
 
     /// <summary>Each drawn part the theme holds no single style for, and what the app draws instead.</summary>
-    internal static IReadOnlyDictionary<string, string> Missing { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["field-error"] = "an in-place field's error is FieldCell.in-place.error inside a field row; no text field draws an error underline alone",
-    };
+    internal static IReadOnlyDictionary<string, string> Missing { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>Draws each part into <paramref name="output"/> as <c>&lt;id&gt;.png</c>, at 1x on the window colour.</summary>
     internal static void Draw(string output)
@@ -197,9 +196,15 @@ internal static class ComponentSheet
     internal static Window Cell(Control part, int width, int height)
     {
         part.HorizontalAlignment = part is Control { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        part.VerticalAlignment = VerticalAlignment.Top;
-        // The menu grows down from the top inset. Reserving a second inset below it brings up scroll buttons.
-        var padding = part is MenuFlyoutPresenter ? new Thickness(_inset, _inset, _inset, 0) : new Thickness(_inset);
+        // The switch's hit area extends above and below the track, which stays centred in the cell.
+        part.VerticalAlignment = part is ToggleSwitch ? VerticalAlignment.Center : VerticalAlignment.Top;
+        var padding = part switch
+        {
+            ToggleSwitch => new Thickness(_inset, 0),
+            // Reserving a second inset below the menu brings up scroll buttons over the last row.
+            MenuFlyoutPresenter => new Thickness(_inset, _inset, _inset, 0),
+            _ => new Thickness(_inset),
+        };
         return new Window
         {
             Width = width,
@@ -226,8 +231,12 @@ internal static class ComponentSheet
         return block;
     }
 
-    private static TextBox Field(string text, string? placeholder = null) =>
-        new() { Text = text, PlaceholderText = placeholder, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private static TextBox Field(string text, string? placeholder = null, bool error = false)
+    {
+        var field = new TextBox { Text = text, PlaceholderText = placeholder, Classes = { "field" } };
+        field.SetValue(DataValidationErrors.HasErrorsProperty, error);
+        return field;
+    }
 
     // The sidebar's place row, its count at the end, in the sidebar's list.
     private static ListBox NavRow(string text, string count, bool selected = false)

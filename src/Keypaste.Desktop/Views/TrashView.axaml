@@ -40,12 +40,12 @@
                       Classes="more"
                       IsVisible="{Binding !IsEmpty}"
                       ToolTip.Tip="{x:Static res:Strings.SortThisList}"
-                      AutomationProperties.Name="{x:Static res:Strings.SortThisList}">
+                      AutomationProperties.Name="{Binding SortName}">
                 <ctl:KpIcon Icon="list-filter" />
                 <Button.Flyout>
                   <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding SortChoices}">
                     <ctl:ButtonMenu.ItemContainerTheme>
-                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:SortChoice">
+                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}" x:DataType="itemsvm:SortChoice">
                         <Setter Property="Header" Value="{Binding Name}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
                         <Setter Property="Command" Value="{Binding $parent[views:TrashView].((vm:TrashViewModel)DataContext).SortByCommand}" />

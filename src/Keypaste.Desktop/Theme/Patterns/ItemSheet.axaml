@@ -50,25 +50,6 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="3" />
   </Style>
-  <Style Selector="TextBox.title-input">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-0.2" />
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="MinWidth" Value="120" />
-    <Setter Property="Padding" Value="8,2" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
-
-  <!-- A custom field's name, typed where its label reads: the label's weight, and its size, size-12, in a cell's edge. -->
-  <Style Selector="TextBox.name-input">
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Padding" Value="8,4" />
-  </Style>
   <!-- A card's last row that adds one, such as Add field: its button where the label starts, across the label's column and the value's. -->
   <Style Selector="ctl|FieldRow.add-row /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />
@@ -80,14 +61,5 @@
   </Style>
   <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-
-  <!-- New item's and a form's inputs where a row is still 32 high, as every form's are. -->
-  <Style Selector="TextBox.in-row, ctl|UsernameBox.in-row /template/ TextBox#PART_TextBox, AutoCompleteBox.in-row /template/ TextBox#PART_TextBox">
-    <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="8,4" />
-  </Style>
-  <Style Selector="ctl|MaskedInput.in-row /template/ Border#Frame">
-    <Setter Property="Padding" Value="8,4" />
   </Style>
 </Styles>

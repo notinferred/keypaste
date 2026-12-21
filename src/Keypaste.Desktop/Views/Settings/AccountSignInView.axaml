@@ -13,7 +13,7 @@
       <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Email}" />
       <!-- Return sends the link wherever the sheet is, Settings › Account included. -->
       <TextBox x:Name="SignInEmail"
-               Classes="fw-field"
+               Classes="field"
                AutomationProperties.Name="{x:Static res:Strings.Email}"
                PlaceholderText="{x:Static res:Strings.EmailExample}"
                MaxLength="254"
@@ -35,7 +35,7 @@
       <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.SignInCode}" />
       <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
         <TextBox x:Name="SignInCode"
-                 Classes="fw-field mono"
+                 Classes="field mono"
                  AutomationProperties.Name="{x:Static res:Strings.SignInCode}"
                  MaxLength="16"
                  Text="{Binding TypedCode}">

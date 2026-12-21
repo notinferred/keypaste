@@ -745,7 +745,7 @@
           </Border>
           <StackPanel Classes="labelled" IsVisible="{Binding AsksName}">
             <TextBlock Classes="label" Text="{x:Static res:Strings.FolderName}" />
-            <TextBox Name="FolderName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />
+            <TextBox Name="FolderName" Classes="field" DataValidationErrors.HasErrors="{Binding HasProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />
           </StackPanel>
           <TextBlock Name="FolderProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">

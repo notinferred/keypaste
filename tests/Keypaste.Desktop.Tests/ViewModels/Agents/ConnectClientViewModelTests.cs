@@ -255,7 +255,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.PreviewAsync();
 
         Assert.True(model.ChoosesReach);
-        Assert.Equal(["All vaults", "check"], [model.ReachMenu[0].Name, model.ReachMenu[0].Mark!]);
+        Assert.Equal(("All vaults", true), (model.ReachMenu[0].Name, model.ReachMenu[0].IsChosen));
         Assert.Equal("All vaults", model.ReachWords);
 
         model.ChooseReachCommand.Execute(model.Vaults[1]);

@@ -52,17 +52,39 @@ public sealed class DropdownMenusTests
     });
 
     /// <summary>A row of the list is chosen by a press on it, and by the arrows and Return, under the row's own theme.</summary>
-    [Fact]
-    public Task A_row_is_chosen_by_the_pointer_and_the_keyboard() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData("quiet", 28, "KpFocus")]
+    [InlineData("field", 34, "KpEditLine")]
+    public Task A_row_is_chosen_by_the_pointer_and_the_keyboard(string variant, int height, string focus) => HeadlessSession.On(() =>
     {
-        var choice = new ComboBox { Name = "Choice", Width = 160, ItemsSource = new[] { "Daily", "Weekly", "Monthly" }, SelectedIndex = 0 };
+        var choice = new ComboBox { Name = "Choice", Classes = { variant }, Width = 160, ItemsSource = new[] { "Daily", "Weekly", "Monthly" }, SelectedIndex = 0 };
         var window = new Window { Width = 400, Height = 300, Content = new StackPanel { Children = { choice } } };
         window.Show();
         WindowInput.Drain();
 
+        var face = choice.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Background");
+        Assert.Equal(height, choice.Bounds.Height);
+        Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(face.Background).Color.A);
+        WindowInput.Hover(window, choice);
+        var hover = Assert.IsAssignableFrom<ISolidColorBrush>(face.Background).Color;
+        if (variant == "quiet")
+        {
+            Assert.Equal(Brush(choice, "KpFillHover"), hover);
+        }
+        else
+        {
+            Assert.Equal(0, hover.A);
+        }
+
+        WindowInput.Leave(window);
+        Assert.True(choice.Focus(NavigationMethod.Tab));
+        WindowInput.Drain();
+        Assert.Equal(Application.Current!.FindResource(choice.ActualThemeVariant, focus), face.BoxShadow);
         choice.IsDropDownOpen = true;
         WindowInput.Drain();
-        Assert.Empty(Problems(choice, "Choice"));
+        Assert.Equal(hover, Assert.IsAssignableFrom<ISolidColorBrush>(face.Background).Color);
+        var problems = Problems(choice, "Choice");
+        Assert.True(problems.Count == 0, string.Join('\n', problems));
         var monthly = Assert.IsType<ComboBoxItem>(choice.ContainerFromIndex(2));
         var root = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(monthly));
         var centre = monthly.TranslatePoint(new Point(monthly.Bounds.Width / 2, monthly.Bounds.Height / 2), root)!.Value;
@@ -111,6 +133,19 @@ public sealed class DropdownMenusTests
     private static List<string> Problems(ComboBox choice, string name)
     {
         List<string> problems = [];
+        if (choice.Classes.Contains("quiet") == choice.Classes.Contains("field"))
+        {
+            problems.Add($"{name} needs one choice variant");
+        }
+
+        var slot = choice.GetVisualDescendants().OfType<PathIcon>().Single(icon => icon.Name == "DropDownGlyph");
+        var arrow = slot.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault();
+        if (arrow is not { Icon: "chevron-down", Size: 12, IsEffectivelyVisible: true, Foreground: ISolidColorBrush tone }
+            || tone.Color != Brush(choice, "KpDim") || arrow.Bounds.Size != new Size(12, 12))
+        {
+            problems.Add($"{name} lacks the 12 px dim chevron");
+        }
+
         var popup = choice.GetVisualDescendants().OfType<Popup>().SingleOrDefault(part => part.Name == "PART_Popup");
 
         if (popup is not { IsOpen: true, Child: Border box })
@@ -149,7 +184,7 @@ public sealed class DropdownMenusTests
 
             var check = row.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault(icon => icon.Name == "PART_Check");
 
-            if (check is null)
+            if (check is not { Icon: "check", Size: 14 })
             {
                 problems.Add($"{name}'s row {i} is not the menu's row");
                 continue;

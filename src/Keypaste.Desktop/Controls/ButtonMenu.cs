@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -10,7 +11,16 @@ internal sealed class ButtonMenu : MenuFlyout
 {
     public ButtonMenu()
     {
-        Opening += (_, _) => RevealedValue.HideShown();
+        Opening += (_, _) =>
+        {
+            RevealedValue.HideShown();
+
+            // A reused presenter keeps the first list. Take the current choices on opening, never midway through a press.
+            if (Popup.Child is MenuFlyoutPresenter presenter && ItemsSource is { } choices)
+            {
+                presenter.ItemsSource = choices;
+            }
+        };
         ShowInView.GiveTheKeyboardToWhatItOpens(this);
     }
 }

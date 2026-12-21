@@ -1,0 +1,223 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Controls;
+
+[Trait("Level", "UI")]
+public sealed class FormFieldTests
+{
+    [Theory]
+    [InlineData("field-rest", "news@acme.dev", "KpLineUnder")]
+    [InlineData("field-placeholder", "", "KpLineUnder")]
+    [InlineData("field-editing", "news@acme.dev", "KpEditLine")]
+    [InlineData("field-error", "news@acme", "KpDangerLine")]
+    public Task The_sheet_draws_a_form_field_in_each_state(string id, string text, string line) => HeadlessSession.On(() =>
+    {
+        var part = ComponentSheet.Parts.Single(part => part.Id == id);
+        Assert.Equal((420, 50), (part.Width, part.Height));
+        var field = Assert.IsType<TextBox>(part.Build());
+        Assert.Contains("field", field.Classes);
+        Assert.Equal(text, field.Text);
+        var window = Show(field);
+        if (id == "field-editing")
+        {
+            field.Focus(NavigationMethod.Tab);
+        }
+
+        if (id == "field-placeholder")
+        {
+            Assert.Equal("Username or email", field.PlaceholderText);
+            Assert.Equal(Brush("KpDim"), field.PlaceholderForeground);
+        }
+
+        Assert.Equal(id == "field-error", field.Classes.Contains(":error"));
+        AssertLine(field, line);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(nameof(TextBox))]
+    [InlineData(nameof(MaskedInput))]
+    [InlineData(nameof(ComboBox))]
+    public Task Error_wins_over_focus_until_the_field_is_corrected(string kind) => HeadlessSession.On(() =>
+    {
+        Control field = kind switch
+        {
+            nameof(TextBox) => new TextBox { Text = "example" },
+            nameof(MaskedInput) => new MaskedInput(),
+            nameof(ComboBox) => new ComboBox { ItemsSource = new[] { "One", "Two" }, SelectedIndex = 0 },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        field.Classes.Add("field");
+        var window = Show(field);
+        AssertLine(field, "KpLineUnder");
+        WindowInput.Hover(window, field);
+        AssertLine(field, "KpLineUnder");
+        field.Focus(NavigationMethod.Tab);
+        AssertLine(field, "KpEditLine");
+        field.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        AssertLine(field, "KpDangerLine");
+        Assert.Contains(":error", field.Classes);
+        WindowInput.Leave(window);
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Next").Focus();
+        AssertLine(field, "KpDangerLine");
+        field.Focus(NavigationMethod.Tab);
+        field.SetValue(DataValidationErrors.HasErrorsProperty, false);
+        AssertLine(field, "KpEditLine");
+        Assert.DoesNotContain(":error", field.Classes);
+        field.IsEnabled = false;
+        AssertLine(field, "KpLineUnder");
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_refused_secret_stays_in_the_editor_and_out_of_automation() => HeadlessSession.On(() =>
+    {
+        using var clipboard = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var typed = new SecretField(clipboard);
+        var field = new MaskedInput
+        {
+            Classes = { "field" },
+            Sink = typed,
+        };
+        AutomationProperties.SetName(field, "Current password");
+        var window = Show(field);
+        field.Focus(NavigationMethod.Tab);
+        const string sample = "example-form-value";
+        WindowInput.Type(window, sample);
+        field.MaskedLength = typed.Length;
+        field.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        AssertLine(field, "KpDangerLine");
+        Assert.Equal(sample.Length, typed.Length);
+        Assert.Same(field.Editor, window.FocusManager!.GetFocusedElement());
+        Assert.True(field.Editor!.AlwaysMasked);
+        Assert.Empty(field.GetVisualDescendants().OfType<TextBox>());
+        Assert.Null(ControlAutomationPeer.CreatePeerForElement(field.Editor).GetProvider<IValueProvider>());
+        Assert.Null(ControlAutomationPeer.CreatePeerForElement(field).GetProvider<IValueProvider>());
+        AutomationSurface.AssertNamedByPurpose(field);
+        AutomationSurface.AssertNothingExposes(field, sample);
+        var target = field.Eye!;
+        Assert.Equal(new Size(24, 24), target.Bounds.Size);
+        var eye = new Rect(target.Bounds.Size).TransformToAABB(target.TransformToVisual(field)!.Value);
+        Assert.True(new Rect(field.Bounds.Size).Contains(eye));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_project_uses_full_fields_for_a_variable_and_keeps_stage_renaming_in_its_row() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-project-fields-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
+        var project = shell.OpenProject();
+        project.Paste.FocusCommand.Execute(null);
+        shell.Settle();
+        var name = shell.Named<TextBox>("NewVariableName");
+        var value = shell.Named<MaskedInput>("NewVariableValue");
+        var type = shell.Named<ComboBox>("NewVariableType");
+        Assert.True(name.IsFocused);
+        AssertLine(name, "KpEditLine");
+        AssertLine(value, "KpLineUnder");
+        AssertLine(type, "KpLineUnder");
+
+        project.BeginRenameStage("prod");
+        shell.Settle();
+        var stage = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(input => input is { Name: "StageRenameBox", IsEffectivelyVisible: true });
+        Assert.True(stage.IsFocused);
+        Assert.Equal(30, stage.Bounds.Height);
+        var line = stage.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
+        stage.Text = "dev";
+        shell.Settle();
+        Assert.True(project.HasStageRenameProblem);
+        Assert.Contains(":error", stage.Classes);
+        Assert.Equal(Application.Current!.FindResource(stage.ActualThemeVariant, "KpDangerLine"), line.BoxShadow);
+        Assert.Equal(30, stage.Bounds.Height);
+        stage.Text = "preview";
+        shell.Settle();
+        Assert.False(project.HasStageRenameProblem);
+        Assert.DoesNotContain(":error", stage.Classes);
+        Assert.Equal(Application.Current!.FindResource(stage.ActualThemeVariant, "KpEditLine"), line.BoxShadow);
+        WindowInput.Escape(shell.Window);
+        Assert.False(project.IsRenamingStage);
+    });
+
+    [Fact]
+    public Task Correcting_a_refused_setup_clears_its_message_and_line_without_exposing_the_key() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-setup-feedback-");
+        var pane = shell.OpenPane();
+        pane.BeginSetTotpCommand.Press();
+        shell.Settle();
+        var field = shell.Named<MaskedInput>("NewTotp");
+        field.Focus(NavigationMethod.Tab);
+        const string refused = "otpauth://hotp/example?secret=GEZDGNBVGY3TQOJQ&counter=1";
+        WindowInput.Type(shell.Window, refused);
+        pane.ConfirmSetTotpCommand.Press();
+        shell.Settle();
+        Assert.True(pane.HasTotpSetupProblem);
+        Assert.Equal(refused.Length, field.MaskedLength);
+        AssertLine(field, "KpDangerLine");
+        AutomationSurface.AssertNothingExposes(shell.Window, refused);
+
+        WindowInput.Type(shell.Window, "0");
+        shell.Settle();
+        Assert.False(pane.HasSetupCode);
+        Assert.True(pane.HasTotpSetupProblem);
+        Assert.True(shell.Named<TextBlock>("TotpSetupProblem").IsEffectivelyVisible);
+
+        pane.NewTotp.Clear();
+        const string sample = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        WindowInput.Type(shell.Window, sample);
+        shell.Settle();
+        Assert.True(pane.HasSetupCode);
+        Assert.False(pane.HasTotpSetupProblem);
+        Assert.False(shell.Named<TextBlock>("TotpSetupProblem").IsEffectivelyVisible);
+        AssertLine(field, "KpEditLine");
+        AutomationSurface.AssertNothingExposes(shell.Window, sample);
+        pane.CancelSetTotpCommand.Press();
+        Assert.True(pane.NewTotp.IsZeroed);
+    });
+
+    private static Window Show(Control field)
+    {
+        var window = new Window
+        {
+            Width = 420,
+            Height = 100,
+            Content = new StackPanel { Margin = new Thickness(8), Children = { field, new Button { Name = "Next", Content = "Next" } } },
+        };
+        window.Show();
+        DrawnFrame.AssertDrawn(window);
+        return window;
+    }
+
+    private static void AssertLine(Control field, string line)
+    {
+        WindowInput.Drain();
+        var border = field.GetVisualDescendants().OfType<Border>().Single(b => b.Name is "PART_BorderElement" or "Frame" or "Background");
+        Assert.Equal(34, field.Bounds.Height);
+        if (field is ComboBox)
+        {
+            var overlay = field.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HighlightBackground");
+            Assert.Equal(default, overlay.BorderThickness);
+        }
+
+        Assert.Equal(default, border.BorderThickness);
+        Assert.Equal(default, border.CornerRadius);
+        Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(border.Background).Color.A);
+        Assert.Equal(Application.Current!.FindResource(field.ActualThemeVariant, line), border.BoxShadow);
+    }
+
+    private static IBrush Brush(string key) => (IBrush)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, key)!;
+}
