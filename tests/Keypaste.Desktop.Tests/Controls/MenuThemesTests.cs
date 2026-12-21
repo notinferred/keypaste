@@ -19,6 +19,28 @@ namespace Keypaste.Desktop.Tests.Controls;
 public sealed class MenuThemesTests
 {
     [Fact]
+    public Task The_menu_sample_shows_its_last_action_without_scrolling() => HeadlessSession.On(() =>
+    {
+        var sample = ComponentSheet.Parts.Single(part => part.Id == "menu");
+        var menu = Assert.IsType<MenuFlyoutPresenter>(sample.Build());
+        var window = ComponentSheet.Cell(menu, sample.Width, sample.Height);
+        window.Show();
+        try
+        {
+            DrawnFrame.AssertDrawn(window);
+            var last = Assert.IsType<MenuItem>(menu.Items[^1]);
+            Assert.Equal("Move to Trash", Label(last).Text);
+            var scroller = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            Assert.True(scroller.Extent.Height <= scroller.Viewport.Height,
+                $"Menu rows need {scroller.Extent.Height} px but only {scroller.Viewport.Height} px fit in the {menu.Bounds.Height} px frame.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task A_menu_insets_its_rows_and_lines_up_their_icons_and_words() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-menu-inset-");
@@ -61,6 +83,27 @@ public sealed class MenuThemesTests
         danger.IsEnabled = false;
         WindowInput.Hover(window, danger);
         AssertTone(danger, "KpDim", "KpDim");
+    });
+
+    [Fact]
+    public Task The_keyboard_marks_the_current_kind_even_when_it_already_has_the_selection_fill() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-menu-focus-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var (menu, _) = shell.OpenMenu("KindMenu");
+        var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
+        var other = Menus.Rows(menu).First(row => row.Focusable && !row.IsChecked);
+        var ring = Assert.IsType<BoxShadows>(chosen.FindResource(chosen.ActualThemeVariant, "KpFocusInset"));
+
+        Assert.True(other.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        AssertColor(chosen, "KpSel", Fill(chosen).Background);
+        Assert.NotEqual(ring, Fill(chosen).BoxShadow);
+        Assert.True(chosen.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        AssertColor(chosen, "KpSel", Fill(chosen).Background);
+        Assert.Equal(ring, Fill(chosen).BoxShadow);
+        Assert.NotEqual(ring, Fill(other).BoxShadow);
     });
 
     [Fact]

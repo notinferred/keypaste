@@ -166,14 +166,7 @@ internal static class ComponentSheet
         foreach (var (id, width, height, build) in Parts)
         {
             var part = build();
-            part.HorizontalAlignment = part is Control { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-            part.VerticalAlignment = VerticalAlignment.Top;
-            var window = new Window
-            {
-                Width = width,
-                Height = height,
-                Content = new Border { Padding = new Thickness(_inset), Child = part },
-            };
+            var window = Cell(part, width, height);
             window.Show();
             WindowInput.Drain();
             if (Marked(part, _focused) is { } focused)
@@ -198,6 +191,20 @@ internal static class ComponentSheet
             frame!.Save(Path.Combine(output, id + ".png"), PngBitmapEncoderOptions.Default);
             window.Close();
         }
+    }
+
+    internal static Window Cell(Control part, int width, int height)
+    {
+        part.HorizontalAlignment = part is Control { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        part.VerticalAlignment = VerticalAlignment.Top;
+        // The menu grows down from the top inset. Reserving a second inset below it brings up scroll buttons.
+        var padding = part is MenuFlyoutPresenter ? new Thickness(_inset, _inset, _inset, 0) : new Thickness(_inset);
+        return new Window
+        {
+            Width = width,
+            Height = height,
+            Content = new Border { Padding = padding, Child = part },
+        };
     }
 
     private static Button Button(string text, string? kind = null)

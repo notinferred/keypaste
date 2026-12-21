@@ -142,6 +142,10 @@
     <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <!-- A checked choice already has the selection fill. Keep keyboard focus inside the scrolling row. -->
+  <Style Selector="MenuItem:focus-visible /template/ Border#PART_LayoutRoot">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
+  </Style>
   <Style Selector="MenuItem:pointerover, MenuItem:selected, MenuItem:checked:not(:radio):not(:toggle)">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
