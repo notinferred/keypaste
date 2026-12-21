@@ -8,9 +8,11 @@ using KeePassLib;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Security;
 using SkiaSharp;
 using Xunit;
@@ -29,8 +31,9 @@ public sealed class FindingIconTests
         EntryName plain = new("home", "Deploy");
         using (var vault = ClaimedVault.Open(file.Path_, TempVault.Password))
         {
-            Add(vault, stored, ItemKind.Login, "https://github.com");
-            Add(vault, plain, ItemKind.ApiKey, "https://github.com");
+            const string shared = "example-pair-9VV5-vTHx";
+            Add(vault, stored, ItemKind.Login, "https://github.com", shared);
+            Add(vault, plain, ItemKind.ApiKey, "https://github.com", shared);
             vault.Save();
         }
 
@@ -45,17 +48,42 @@ public sealed class FindingIconTests
         using var context = new UnlockedScreens(file.Path_, TempVault.Password, home: file.Home);
         using var model = new RecommendationsViewModel(context.Session, file.Home);
         await model.Checking.ConfigureAwait(true);
-        var window = new Window { Width = 660, Height = 300, Content = new RecommendationsView { DataContext = model } };
+        var page = new RecommendationsView { DataContext = model };
+        var frame = new PlaceFrame
+        {
+            Screen = DestinationKind.Recommendations,
+            Sections = model.Sections,
+            SectionIsOpen = true,
+            PageScrolls = false,
+            WarnTile = true,
+            Page = page,
+        };
+        var window = new Window { Width = 1100, Height = 640, Content = frame };
         window.Show();
         try
         {
+            var header = frame.FindControl<IconTile>("PlaceTile")!;
+            var app = Application.Current!;
+            Assert.True(app.TryGetResource("KpWarnTint", app.ActualThemeVariant, out var warning));
             foreach (var name in new[] { stored, plain, stored })
             {
                 var pane = context.Open(name);
                 var row = context.Entries.Selected!;
-                model.ChosenSection = model.Sections.Single(section => section.Finding?.Page is ReminderRow item && item.Finding.Entry == name);
+                frame.Section = model.ChosenSection = model.Sections.Single(section => section.Finding?.Page is ReminderRow item && item.Finding.Entry == name);
                 Dispatcher.UIThread.RunJobs();
-                var tile = Assert.Single(window.GetVisualDescendants().OfType<IconTile>(), icon => icon.IsEffectivelyVisible);
+                var listed = Assert.Single(frame.GetVisualDescendants().OfType<IconTile>(), icon => ReferenceEquals(icon.DataContext, frame.Section));
+                Assert.Equal(new Size(16, 16), listed.Bounds.Size);
+                Assert.Contains("warn", header.Classes);
+                Assert.Equal(warning, header.Background);
+                foreach (var shown in new[] { listed, header })
+                {
+                    Assert.True(shown.IsEffectivelyVisible);
+                    Assert.Equal(row.Icon, shown.Icon);
+                    Assert.Equal(row.StoredIcon?.Id, shown.Stored?.Id);
+                    Assert.Equal(name == stored, shown.Picture is not null);
+                }
+
+                var tile = Assert.Single(page.GetVisualDescendants().OfType<IconTile>(), icon => icon.IsEffectivelyVisible);
                 Assert.Equal(new Size(30, 30), tile.Bounds.Size);
                 Assert.Equal(name == stored ? "globe" : "key", tile.Icon);
                 Assert.Equal(row.Icon, tile.Icon);
@@ -76,6 +104,23 @@ public sealed class FindingIconTests
                     Assert.Null(tile.Stored);
                     Assert.Equal("key", glyph.Icon);
                 }
+            }
+
+            frame.Section = model.ChosenSection = model.Sections.Single(section => section.Finding?.Page is ReusedPassword);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("key", header.Icon);
+            Assert.Null(header.Stored);
+            Assert.Null(header.Picture);
+            var logins = page.GetVisualDescendants().OfType<IconTile>().Where(tile => tile.IsEffectivelyVisible).ToList();
+            Assert.Equal(2, logins.Count);
+            foreach (var tile in logins)
+            {
+                var login = Assert.IsType<PasswordRow>(tile.DataContext);
+                var pane = context.Open(login.Finding.Entry);
+                Assert.Equal(new Size(16, 16), tile.Bounds.Size);
+                Assert.Equal(pane.KindIcon, tile.Icon);
+                Assert.Equal(pane.StoredIcon?.Id, tile.Stored?.Id);
+                Assert.Equal(login.Finding.Entry == stored, tile.Picture is not null);
             }
         }
         finally
@@ -126,9 +171,9 @@ public sealed class FindingIconTests
         Assert.False(app.TryGetResource("Service.github", ThemeVariant.Default, out _));
     });
 
-    private static void Add(Vault vault, EntryName name, ItemKind kind, string url)
+    private static void Add(Vault vault, EntryName name, ItemKind kind, string url, string password = "")
     {
-        vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Kind = kind, Url = url });
+        vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Kind = kind, Url = url, Password = password });
         vault.SetExpiryUnchecked(name, AppClock.Start.AddDays(3));
     }
 }

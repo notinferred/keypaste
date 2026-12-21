@@ -277,7 +277,7 @@ The baselines only shrink: a test fails when a view holds less than its line all
 
 **Forms and notices.** `Card` frames an inline form. Approval windows and sheets keep their own frames. `Note` holds the explanation, warning or refusal, with an inset ring for warnings and agent notices. Each view supplies the words and any actions.
 
-**Item and place icons.** `IconTile` draws the icon in a list row, header or finding. The list and open item read the same stored icon and kind as Findings, keyed by the entry UUID. Only `StoredIconPicture` decodes the vault image. An absent or rejected image leaves the kind icon in place. The generated service catalog is excluded from the desktop build.
+**Item and place icons.** `IconTile` draws the icon in a list row, header or finding. The item list, the open item and Findings use the same stored icon and kind, keyed by the entry UUID. A reused password keeps the key symbol for its group. Each login in the group shows its own icon. Only `StoredIconPicture` decodes the vault image. An absent or rejected image leaves the kind icon in place. The generated service catalog is excluded from the desktop build.
 
 **Tags.** `TagChip` draws a tag, a request key, an outlined warning or a field type's “guessed” label. `TagEditor` wraps the removable chips and the input in an item's Tags row and in New item. Each form supplies its draft, suggestions and commands. `EntryTagChip` in `Presentation/` keeps the original tag for removal and makes the visible and spoken names safe to show.
 

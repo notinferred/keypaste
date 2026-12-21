@@ -26,7 +26,7 @@ public sealed class SecurityRowsTests
         vault =>
         {
             vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = "maya", Password = "hunter2" });
-            vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Old key", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
+            vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Old key", Kind = ItemKind.ApiKey, Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
             vault.SetExpiryUnchecked(new EntryName("services", "Old key"), AppClock.Start.AddDays(-1));
         });
 
@@ -97,7 +97,12 @@ public sealed class SecurityRowsTests
             Open(shell, title);
             Assert.Equal(title, shell.Named<TextBlock>("PlaceHeading").Text);
             Assert.Equal(kind, shell.Named<TextBlock>("PlaceSubheading").Text);
-            var texts = LoginOf(shell, title).GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
+            var login = LoginOf(shell, title);
+            var icon = Assert.Single(login.GetVisualDescendants().OfType<IconTile>());
+            Assert.Equal(title == "Old key" ? "key" : "globe", icon.Icon);
+            Assert.Equal(icon.Icon, shell.Named<IconTile>("PlaceTile").Icon);
+            Assert.Equal(icon.Icon, security.ChosenSection!.Icon);
+            var texts = login.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
             Assert.Contains(texts, text => text.Text == title && text.Name == "FindingLogin");
             Assert.Contains(texts, text => text.Text?.StartsWith(why, StringComparison.Ordinal) == true);
         }

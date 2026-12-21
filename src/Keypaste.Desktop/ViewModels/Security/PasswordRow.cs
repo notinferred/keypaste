@@ -20,6 +20,7 @@ internal sealed class PasswordRow : IRecommendationRow
         Finding = finding;
         IsDismissed = isDismissed;
         Entry = owner.Named(finding.Entry);
+        Icon = owner.IconOf(finding.EntryUuid);
 
         _owner = owner;
         OpenCommand = new RelayCommand(() => owner.Open(this));
@@ -32,6 +33,8 @@ internal sealed class PasswordRow : IRecommendationRow
 
     /// <summary>The item's title as a sentence names it.</summary>
     internal string Entry { get; }
+
+    internal FindingIcon Icon { get; }
 
     internal string Problem => Finding.Problem switch
     {

@@ -7,7 +7,7 @@ using Keypaste.Core;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A header tile or list icon. A stored site icon replaces the item's kind and sets <c>:stored</c> so its colours sit on a neutral fill.
+/// A header tile or list icon. A stored site icon replaces the item's kind. A warning keeps its tint behind either.
 /// </summary>
 /// <remarks>
 /// Only a stored icon <see cref="StoredIconPicture"/> accepts and decodes is drawn, at no more than <see cref="PictureSize"/>; any other

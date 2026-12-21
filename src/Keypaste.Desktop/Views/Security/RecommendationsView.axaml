@@ -31,7 +31,7 @@
                       <DataTemplate x:DataType="securityvm:PasswordRow">
                       <ctl:FieldRow Classes="boxed wide">
                                       <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
-                                        <ctl:KpIcon Classes="muted" Icon="globe" />
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                                         <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
                                           <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                                                         </StackPanel>
@@ -72,7 +72,7 @@
                   <ctl:GroupedRows>
                       <ctl:FieldRow Classes="boxed wide">
                                       <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
-                                        <ctl:KpIcon Classes="muted" Icon="globe" />
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                                         <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
                                           <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                                           <TextBlock Classes="cell-small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />

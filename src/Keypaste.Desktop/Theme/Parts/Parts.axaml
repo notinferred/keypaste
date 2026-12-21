@@ -306,7 +306,7 @@
       <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
-    <Style Selector="^:stored:not(.row-kind)">
+    <Style Selector="^:stored:not(.row-kind):not(.warn)">
       <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     </Style>
   </ControlTheme>

@@ -225,13 +225,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .. Reused()
                 .Select(reused => new FindingRow(this, Resources.Strings.Reused, reused.Title, "key", reused, "reused:" + string.Join(',', reused.Logins.Select(login => login.Finding.EntryUuid).Order(StringComparer.Ordinal))) { IsDismissed = reused.IsDismissed }),
             .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Weak)
-                .Select(row => new FindingRow(this, Resources.Strings.Weak, row.Entry, "globe", row, "weak:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
+                .Select(row => new FindingRow(this, Resources.Strings.Weak, row.Entry, row.Icon, row, "weak:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
             .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Expired)
-                .Select(row => new FindingRow(this, Resources.Strings.Expired, row.Entry, "hourglass", row, "expired:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
+                .Select(row => new FindingRow(this, Resources.Strings.Expired, row.Entry, row.Icon, row, "expired:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
             .. Rows.Select(row => new FindingRow(this, Resources.Strings.KeysLeftInNotes, row.Heading, "sticky-note", row, "note:" + row.EntryUuid) { IsMachineName = row.HasOneKey, IsDismissed = row.IsDismissed }),
-            .. Reminders.Select(row => new FindingRow(this, ReminderRow.Heading(row.Finding.Reason), row.Entry, "clock", row, $"reminder:{row.Finding.Reason}:{row.Finding.EntryUuid}") { IsDismissed = row.IsDismissed }),
+            .. Reminders.Select(row => new FindingRow(this, ReminderRow.Heading(row.Finding.Reason), row.Entry, row.Icon, row, $"reminder:{row.Finding.Reason}:{row.Finding.EntryUuid}") { IsDismissed = row.IsDismissed }),
             .. LostTags.Select(row => new FindingRow(this, Resources.Strings.ProjectTagsDropped, row.Tag, "tag", row, $"tag:{row.Finding.EntryUuid}:{row.Tag}") { IsMachineName = true, IsDismissed = row.IsDismissed }),
-            .. GuessedFields.Select(row => new FindingRow(this, Resources.Strings.GuessedTypes, $"{row.Entry} · {row.Field}", "info", row, $"guessed:{row.Finding.EntryUuid}:{row.Field}")),
+            .. GuessedFields.Select(row => new FindingRow(this, Resources.Strings.GuessedTypes, $"{row.Entry} · {row.Field}", row.Icon, row, $"guessed:{row.Finding.EntryUuid}:{row.Field}")),
             .. ConflictedCopies.Select(row => new FindingRow(this, Resources.Strings.ChangesFromAnotherDevice, row.Name, "copy", row, "copy:" + row.Path)),
             .. HasFragileKeyFile ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.KeyFile, "file-key", new VaultFinding(this, IsKeyFile: true), "keyfile") { IsDismissed = FragileKeyFileDismissed }] : Array.Empty<FindingRow>(),
             .. HasWeakKeyDerivation ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.PasswordProtection, "shield", new VaultFinding(this, IsKeyFile: false), "derivation") { IsDismissed = KeyDerivationDismissed }] : Array.Empty<FindingRow>(),
