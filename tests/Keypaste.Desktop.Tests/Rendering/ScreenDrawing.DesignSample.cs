@@ -420,11 +420,30 @@ internal static partial class ScreenDrawing
     private static DrawnRow OpenRow(DrawnSample sample) =>
         sample.List!.Rows!.FirstOrDefault(row => row.Selected) ?? sample.List.Rows!.First(row => Title(row) == sample.Item!.Title);
 
-    // The path an agent names a row's item by: the open item's folder from its Details, every other row at the top.
-    private static string EntryPath(DrawnSample sample, DrawnRow row) =>
-        row.Section is { } section && sample.Sidebar?.Any(place => place.Section == "Folders" && place.Place == section) == true
-            ? section + "/" + Title(row)
-            : row == OpenRow(sample) && OpenFolder(sample) is { Length: > 0 } folder ? folder + "/" + Title(row) : Title(row);
+    // A project's own group leads a grouped list. A tag alone leaves the item in its original folder.
+    private static string? SectionGroup(DrawnSample sample, DrawnRow row)
+    {
+        if (row.Section is not { } section || sample.Sidebar is not { } places)
+        {
+            return null;
+        }
+
+        if (places.Any(place => place.Section == "Folders" && place.Place == section && !_fixedPlaces.Contains(place.Place)))
+        {
+            return section;
+        }
+
+        return row.Icon == EntryKinds.Icon(EntryKind.Project) && places.Any(place => place.Section == "Projects" && place.Place == section)
+            ? EnvConvention.GroupPath(section)
+            : null;
+    }
+
+    // Access marks and requests identify the item by its full path in the seeded vault.
+    private static string EntryPath(DrawnSample sample, DrawnRow row)
+    {
+        var group = SectionGroup(sample, row) ?? (row == OpenRow(sample) ? OpenFolder(sample) : string.Empty);
+        return group.Length > 0 ? group + "/" + Title(row) : Title(row);
+    }
 
     // An item by its title and, where two share it, its username.
     private static string ItemKey(string title, string? username) => username is { Length: > 0 } ? title + "\n" + username : title;
@@ -461,14 +480,15 @@ internal static partial class ScreenDrawing
             {
                 using var vault = ClaimedVault.Open(path, _master, clock);
                 var open = OpenRow(sample);
+                var folder = SectionGroup(sample, open) ?? OpenFolder(sample);
 
                 if (sample.Toast!.Words.StartsWith(named + " moved", StringComparison.Ordinal))
                 {
-                    vault.CreateEntry(new VaultEntry { Title = named, GroupPath = OpenFolder(sample) }, [], []);
+                    vault.CreateEntry(new VaultEntry { Title = named, GroupPath = folder }, [], []);
                 }
                 else
                 {
-                    var entry = vault.ReadEntries().First(entry => entry.Title == Title(open) && entry.GroupPath == OpenFolder(sample));
+                    var entry = vault.ReadEntries().First(entry => entry.Title == Title(open) && entry.GroupPath == folder);
                     Assert.True(vault.AddField(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid }, new FieldWrite(named, "demo-" + named.ToLowerInvariant())));
                 }
 
@@ -493,7 +513,7 @@ internal static partial class ScreenDrawing
             {
                 using var read = session.Read();
                 var open = OpenRow(sample);
-                var folder = OpenFolder(sample);
+                var folder = SectionGroup(sample, open) ?? OpenFolder(sample);
                 foreach (var entry in read.Vault!.ReadEntries().Where(entry => entry.Title == Title(open) && entry.GroupPath == folder && entry.Uuid is not null))
                 {
                     // The person's change is the item's last, as the vault stamped it.
@@ -1262,27 +1282,43 @@ internal static partial class ScreenDrawing
                     : row.Stored && row.Icon is null ? EntryKind.Login
                     : KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
-                // A row drawn under a folder's section is in that folder, as a list grouped by folder sections it; a project's rows stay where
-                // its items are, tagged into it.
-                var groupPath = row.Section is { } section && folders.Any(folder => folder.Place == section)
-                    ? section
-                    : open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders);
+                var groupPath = SectionGroup(sample, row)
+                    ?? (open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders));
 
                 order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : UsernameOf(row)));
 
                 if (kind == EntryKind.Project)
                 {
-                    var project = open ? itemProject : projects.FirstOrDefault()?.Place;
+                    var ownProject = EnvConvention.ProjectOf(groupPath);
+                    var project = ownProject ?? (open ? itemProject : projects.FirstOrDefault()?.Place);
 
                     if (project is null)
                     {
                         throw new InvalidOperationException($"{title} is a project item, but the sample's sidebar has no project");
                     }
 
-                    var fields = open
-                        ? (sample.Fields ?? []).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden, Type: field.Hidden ? FieldType.Secret : FieldType.Text)).ToList()
-                        : [new FieldWrite(VariableName(title), "demo-" + order.Count.ToString(CultureInfo.InvariantCulture), Type: FieldType.Secret)];
-                    vault.CreateEntry(new VaultEntry { Title = title, GroupPath = groupPath }, fields, [Tag(project)]);
+                    // An invented variable on an old home item would upgrade to a separate item on opening.
+                    List<FieldWrite> fields = open
+                        ? [.. (sample.Fields ?? []).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden, Type: field.Hidden ? FieldType.Secret : FieldType.Text))]
+                        : ownProject is null ? [new FieldWrite(VariableName(title), "demo-" + order.Count.ToString(CultureInfo.InvariantCulture), Type: FieldType.Secret)] : [];
+                    var variable = new VaultEntry { Title = title, GroupPath = groupPath };
+
+                    if (ownProject is null)
+                    {
+                        vault.CreateEntry(variable, fields, [Tag(project)]);
+                    }
+                    else
+                    {
+                        var name = new EntryName(groupPath, title);
+                        vault.CreateEntryAtPath(variable);
+                        Assert.True(vault.AddTag(name, Tag(project)));
+
+                        if (fields.Count > 0)
+                        {
+                            Assert.True(vault.SetFields(name, fields));
+                        }
+                    }
+
                     inProject[project] = inProject.GetValueOrDefault(project) + 1;
                 }
                 else

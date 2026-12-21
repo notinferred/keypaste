@@ -63,6 +63,39 @@ public sealed class DrawSeededStatesTests
     });
 
     [Fact]
+    public Task A_projects_own_rows_lead_a_grouped_list_and_keep_their_access_marks() => HeadlessSession.On(() =>
+    {
+        var sample = new DrawnSample(
+            Vault: "Example",
+            Sidebar: [new("All items", null, "2", false, true), new("service", "Projects", "1", false, false), new("Accounts", "Folders", "1", false, false)],
+            List: new("All items", "2", "Recent", "All kinds",
+                [new(".env", "braces", null, true, false, false, "service"), new("First", "globe", null, false, true, false, "Accounts")],
+                [new("service", "1", false), new("Accounts", "1", false)]),
+            Item: new("First", "Login", "globe", null),
+            Fields: [],
+            Tables: ["Location | Folders › Accounts"],
+            Menus: null,
+            Search: null,
+            Strip: null);
+
+        var checkedFrame = false;
+        var missing = ScreenDrawing.DrawSamples([("grouped", "states/main-window.html", sample)], ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (window, _) =>
+        {
+            var root = window.FindControl<ContentControl>("Root")!;
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+            var list = Assert.IsType<EntriesViewModel>(shell.Content);
+            Assert.Equal(["service", "Accounts"], list.ListedRows.OfType<ListSection>().Select(section => section.Title));
+            Assert.True(list.ListedRows.OfType<ListSection>().First().IsProject);
+            Assert.Equal("env/service/.env", Assert.Single(list.Rows, row => row.HasAgentMark).Path);
+            Assert.Equal("Accounts/First", list.Selected!.Path);
+            checkedFrame = true;
+        });
+
+        Assert.Empty(missing);
+        Assert.True(checkedFrame);
+    });
+
+    [Fact]
     public Task Empty_agents_draws_the_connect_action_without_an_item_or_a_request() => DrawAgents("""
         {"sidebar":[{"place":"Agents","selected":true}],"list":{"title":"Agents","count":"0","rows":[]}}
         """, (window, shell, agents) =>
