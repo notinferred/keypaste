@@ -347,6 +347,7 @@ public static class Strings
     public static string DeleteProjectValue => Manager.GetString("DeleteProjectValue", CultureInfo.CurrentUICulture)!;
     public static string DeleteReport => Manager.GetString("DeleteReport", CultureInfo.CurrentUICulture)!;
     public static string DeleteSmartGroup => Manager.GetString("DeleteSmartGroup", CultureInfo.CurrentUICulture)!;
+    public static string DeleteSourceWarningValue => Manager.GetString("DeleteSourceWarningValue", CultureInfo.CurrentUICulture)!;
     public static string DeleteThisReportItWontBeSent => Manager.GetString("DeleteThisReportItWontBeSent", CultureInfo.CurrentUICulture)!;
     public static string DeleteValue => Manager.GetString("DeleteValue", CultureInfo.CurrentUICulture)!;
     public static string DeleteYourKeypasteAccount => Manager.GetString("DeleteYourKeypasteAccount", CultureInfo.CurrentUICulture)!;
@@ -525,6 +526,7 @@ public static class Strings
     public static string GeneratorHistoryEmpty => Manager.GetString("GeneratorHistoryEmpty", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistoryMenuLabel => Manager.GetString("GeneratorHistoryMenuLabel", CultureInfo.CurrentUICulture)!;
     public static string GetTheInstaller => Manager.GetString("GetTheInstaller", CultureInfo.CurrentUICulture)!;
+    public static string GitHistoryWarningValue => Manager.GetString("GitHistoryWarningValue", CultureInfo.CurrentUICulture)!;
     public static string GitTracksFileValue => Manager.GetString("GitTracksFileValue", CultureInfo.CurrentUICulture)!;
     public static string GitUncheckedFileValue => Manager.GetString("GitUncheckedFileValue", CultureInfo.CurrentUICulture)!;
     public static string GiveItAName => Manager.GetString("GiveItAName", CultureInfo.CurrentUICulture)!;

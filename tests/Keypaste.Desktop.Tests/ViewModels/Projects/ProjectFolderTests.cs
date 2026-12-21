@@ -304,6 +304,10 @@ public sealed class ProjectFolderTests : IDisposable
 
         review.ReviewFile(file);
 
+        Assert.Contains($"If {selected} was committed", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("git history", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(_folder, review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("rotate", review.DeleteWarning, StringComparison.Ordinal);
         var ignore = Assert.Single(review.MoveNotes, note => note.Contains(".gitignore", StringComparison.Ordinal));
         Assert.Contains(selected, ignore, StringComparison.Ordinal);
         Assert.Contains("if needed", ignore, StringComparison.Ordinal);
@@ -325,6 +329,31 @@ public sealed class ProjectFolderTests : IDisposable
         {
             Assert.Contains("couldn’t check", warning, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void The_conversion_tooltip_shows_the_chosen_file_and_its_repository_without_direction_changes()
+    {
+        var repository = Directory.CreateDirectory(Path.Combine(_folder, "repo\u202esitory")).FullName;
+        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        const string selected = ".env\u202e.local";
+        var file = Path.Combine(repository, selected);
+        var other = Path.Combine(_folder, ".env");
+        File.WriteAllText(file, $"TOKEN={_folderValue}\n");
+        File.WriteAllText(other, "PORT=8001\n");
+        using var screen = MappedScreen(new AnsweringGit(tracked: false, ignored: false));
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFile(file);
+
+        Assert.DoesNotContain("\u202e", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain(_folderValue, review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(DisplayTextSanitizer.SanitizeLine(repository), review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains(DisplayTextSanitizer.SanitizeLine(selected), review.DeleteWarning, StringComparison.Ordinal);
+
+        review.ReviewFile(other);
+        Assert.Contains(".env", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.Contains("rotate", review.DeleteWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain("git history", review.DeleteWarning, StringComparison.Ordinal);
     }
 
     /// <summary>Import .env… opens in the environment's folder, where a dialog that hides dot-files can still be pointed at the folder itself.</summary>

@@ -821,6 +821,8 @@
   <data name="MoveWritesReferences" xml:space="preserve"><value>Converting writes a sealed .env.keypaste beside the file. It names the project and contains no variable values.</value></data>
   <data name="MoveKeepsReferences" xml:space="preserve"><value>Converting keeps the existing .env.keypaste. Its seal verifies for this project.</value></data>
   <data name="MoveIgnoresFileValue" xml:space="preserve"><value>Conversion adds {0} to the folder’s .gitignore if needed.</value></data>
+  <data name="DeleteSourceWarningValue" xml:space="preserve"><value>Deleting {0} does not overwrite the disk blocks it used. On an SSD, a copy-on-write file system or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.</value></data>
+  <data name="GitHistoryWarningValue" xml:space="preserve"><value>If {0} was committed, deleting it does not remove it from the git history of the repository at {1}.</value></data>
   <data name="GitTracksFileValue" xml:space="preserve"><value>git tracks {0}. Its values may be in the repository’s history. Treat them as leaked and rotate them.</value></data>
   <data name="GitUncheckedFileValue" xml:space="preserve"><value>keypaste couldn’t check whether git tracks {0} in this repository.</value></data>
   <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>

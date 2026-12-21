@@ -21,8 +21,8 @@ public enum GitIgnoreOutcome
 
 /// <summary>What git says about one file: null for each answer git could not give, such as when git is not installed.</summary>
 /// <param name="Repository">The work tree the file is in, or null when it is in none.</param>
-/// <param name="Tracked">Whether git tracks the file, so its contents are or will be in the repository's history.</param>
-/// <param name="Ignored">Whether git ignores the file, so it would never be committed.</param>
+/// <param name="Tracked">Whether the file is in the git index. Tracking alone says nothing about past commits.</param>
+/// <param name="Ignored">Whether git treats the file as ignored under the current rules.</param>
 public sealed record GitFileState(string? Repository, bool? Tracked, bool? Ignored);
 
 /// <summary>Whether git tracks or ignores a file in a project's folder, and adding the line that ignores one.</summary>

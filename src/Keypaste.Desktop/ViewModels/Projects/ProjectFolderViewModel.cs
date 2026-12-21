@@ -172,10 +172,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal RelayCommand CancelMoveCommand { get; }
 
-    internal const string OverwriteWarning =
-        "Deleting removes the file but does not overwrite the disk blocks it used: on an SSD, a copy-on-write file system " +
-        "or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.";
-
     /// <summary>This keypaste home's identity, which a conversion's record is bound to; null until one is made.</summary>
     private string? HomeId => Core.Agents.AgentRulesFile.Shared(_session.Home).HomeId();
 
@@ -526,9 +522,8 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
         MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, adoption.Stage))];
         RefreshLinkReview();
-        DeleteWarning = adoption.Repository is { } repository
-            ? $"{OverwriteWarning} It is inside the git repository at {Shown(repository)}, and deleting it does not remove it from git history."
-            : OverwriteWarning;
+        DeleteWarning = UseText.DeleteSourceWarning(DisplayTextSanitizer.SanitizeLine(file),
+            adoption.Repository is { } repository ? DisplayTextSanitizer.SanitizeLine(repository) : null);
         IsReviewingMove = true;
         ConfirmMoveCommand.NotifyCanExecuteChanged();
         ImportKeepCommand.NotifyCanExecuteChanged();
