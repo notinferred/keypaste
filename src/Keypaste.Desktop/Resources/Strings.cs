@@ -218,6 +218,8 @@ public static class Strings
     public static string ChooseAnItemToSeeItHere => Manager.GetString("ChooseAnItemToSeeItHere", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnotherFile => Manager.GetString("ChooseAnotherFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseKeyFile => Manager.GetString("ChooseKeyFile", CultureInfo.CurrentUICulture)!;
+    public static string ChooseReviewFile => Manager.GetString("ChooseReviewFile", CultureInfo.CurrentUICulture)!;
+    public static string ChooseReviewStage => Manager.GetString("ChooseReviewStage", CultureInfo.CurrentUICulture)!;
     public static string ChooseShareInAnItemsMenuToMakeOne => Manager.GetString("ChooseShareInAnItemsMenuToMakeOne", CultureInfo.CurrentUICulture)!;
     public static string ChooseTheFolderWithTheEnv => Manager.GetString("ChooseTheFolderWithTheEnv", CultureInfo.CurrentUICulture)!;
     public static string ChooseTheProjectsDirectory => Manager.GetString("ChooseTheProjectsDirectory", CultureInfo.CurrentUICulture)!;
@@ -257,6 +259,7 @@ public static class Strings
     public static string ConnectionStringNotRead => Manager.GetString("ConnectionStringNotRead", CultureInfo.CurrentUICulture)!;
     public static string Continue => Manager.GetString("Continue", CultureInfo.CurrentUICulture)!;
     public static string ConversionLinksFolderValue => Manager.GetString("ConversionLinksFolderValue", CultureInfo.CurrentUICulture)!;
+    public static string ConversionStoppedValue => Manager.GetString("ConversionStoppedValue", CultureInfo.CurrentUICulture)!;
     public static string ConvertCaption => Manager.GetString("ConvertCaption", CultureInfo.CurrentUICulture)!;
     public static string ConvertedValue => Manager.GetString("ConvertedValue", CultureInfo.CurrentUICulture)!;
     public static string Copied => Manager.GetString("Copied", CultureInfo.CurrentUICulture)!;
@@ -574,6 +577,7 @@ public static class Strings
     public static string ImportAnotherAppsExport => Manager.GetString("ImportAnotherAppsExport", CultureInfo.CurrentUICulture)!;
     public static string ImportAsVariablesEllipsis => Manager.GetString("ImportAsVariablesEllipsis", CultureInfo.CurrentUICulture)!;
     public static string ImportEnvLabel => Manager.GetString("ImportEnvLabel", CultureInfo.CurrentUICulture)!;
+    public static string ImportFailedValue => Manager.GetString("ImportFailedValue", CultureInfo.CurrentUICulture)!;
     public static string ImportFileValue => Manager.GetString("ImportFileValue", CultureInfo.CurrentUICulture)!;
     public static string ImportFromAnotherApp => Manager.GetString("ImportFromAnotherApp", CultureInfo.CurrentUICulture)!;
     public static string ImportFromAnotherAppLabel => Manager.GetString("ImportFromAnotherAppLabel", CultureInfo.CurrentUICulture)!;
@@ -581,6 +585,7 @@ public static class Strings
     public static string ImportLinksFolderValue => Manager.GetString("ImportLinksFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ImportPlaintextWarning => Manager.GetString("ImportPlaintextWarning", CultureInfo.CurrentUICulture)!;
     public static string Imported => Manager.GetString("Imported", CultureInfo.CurrentUICulture)!;
+    public static string ImportedIntoStageValue => Manager.GetString("ImportedIntoStageValue", CultureInfo.CurrentUICulture)!;
     public static string ImportedKeepingFileValue => Manager.GetString("ImportedKeepingFileValue", CultureInfo.CurrentUICulture)!;
     public static string In => Manager.GetString("In", CultureInfo.CurrentUICulture)!;
     public static string InDays => Manager.GetString("InDays", CultureInfo.CurrentUICulture)!;
@@ -1059,6 +1064,7 @@ public static class Strings
     public static string Review => Manager.GetString("Review", CultureInfo.CurrentUICulture)!;
     public static string ReviewAgain => Manager.GetString("ReviewAgain", CultureInfo.CurrentUICulture)!;
     public static string ReviewAndMerge => Manager.GetString("ReviewAndMerge", CultureInfo.CurrentUICulture)!;
+    public static string ReviewStageRuleValue => Manager.GetString("ReviewStageRuleValue", CultureInfo.CurrentUICulture)!;
     public static string ReviewValueAgain => Manager.GetString("ReviewValueAgain", CultureInfo.CurrentUICulture)!;
     public static string Revision => Manager.GetString("Revision", CultureInfo.CurrentUICulture)!;
     public static string RevokeEllipsis => Manager.GetString("RevokeEllipsis", CultureInfo.CurrentUICulture)!;

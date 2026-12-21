@@ -432,6 +432,87 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     [Fact]
+    public async Task Only_a_file_and_stage_offered_in_the_review_can_be_imported()
+    {
+        var source = Path.Combine(_folder, ".env");
+        var second = Path.Combine(_folder, ".env.qa");
+        File.WriteAllText(source, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(second, "QA_PORT=8001\n");
+        using var screen = MappedScreen();
+        var before = File.ReadAllBytes(_fixture.Path_);
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFolder(_folder, [source, second]);
+
+        review.ReviewFileName = ".env.missing";
+        await AssertUnavailable(Resources.Strings.ChooseReviewFile);
+        review.ReviewFileName = ".env.qa";
+        Assert.Equal("qa", review.ReviewStage);
+        review.ReviewStage = "prod";
+        await AssertUnavailable(Resources.Strings.ChooseReviewStage);
+        review.ReviewStage = Resources.Strings.NewStageLabel;
+        review.NewReviewStage = "qa";
+        Assert.True(review.CanConvert);
+        review.NewReviewStage = new string('q', EnvProfileNames.MaximumLength + 1);
+        Assert.Equal(Resources.UseText.ReviewStageRule, review.NewReviewStageProblem);
+        await AssertUnavailable(string.Empty);
+        review.ReviewStage = "qa";
+        Assert.Equal("QA_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(review.CanConvert);
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        async Task AssertUnavailable(string problem)
+        {
+            Assert.Equal(problem, review.MoveRefusal);
+            Assert.False(review.ImportKeepCommand.CanExecute(null));
+            Assert.False(review.ConfirmMoveCommand.CanExecute(null));
+            Assert.Empty(review.MoveRows);
+            await review.ImportKeepCommand.ExecuteAsync(null);
+            await review.ConfirmMoveCommand.ExecuteAsync(null);
+            Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+            Assert.Equal("ORIGINAL_PORT=8000\n", File.ReadAllText(source));
+            Assert.Equal("QA_PORT=8001\n", File.ReadAllText(second));
+            Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Finishing_an_import_keeps_the_newer_review_and_names_the_file_and_stage_that_were_saved(bool convert)
+    {
+        var source = Path.Combine(_folder, ".env");
+        var second = Path.Combine(_folder, ".env.qa");
+        File.WriteAllText(source, "ORIGINAL_PORT=8000\n");
+        File.WriteAllText(second, "QA_PORT=8001\n");
+        using var screen = MappedScreen();
+        var review = screen.OpenProject!.Folder;
+        review.ReviewFolder(_folder, [source, second]);
+        _session.WritingChanged += OnWriting;
+
+        await (convert ? review.ConfirmMoveCommand : review.ImportKeepCommand).ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        Assert.Equal(Resources.UseText.ImportedIntoStage(".env", "dev"), screen.Notice);
+        Assert.Equal(!convert, File.Exists(source));
+        Assert.Equal("QA_PORT=8001\n", File.ReadAllText(second));
+        Assert.Contains(EnvResolution.List(_session.Unlocked!, "acme-api", "dev").Variables, variable => variable.Key == "ORIGINAL_PORT");
+        Assert.True(review.IsReviewingMove);
+        Assert.Equal(".env.qa", review.ReviewFileName);
+        Assert.Equal("qa", review.ReviewStage);
+        Assert.Equal("QA_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        void OnWriting(object? sender, EventArgs args)
+        {
+            if (!_session.IsWriting)
+            {
+                _session.WritingChanged -= OnWriting;
+                review.ReviewFileName = ".env.qa";
+            }
+        }
+    }
+
+    [Fact]
     public async Task A_new_stage_waits_for_a_valid_name_and_clearing_it_withdraws_the_previous_plan()
     {
         var source = Path.Combine(_folder, ".env");
@@ -451,12 +532,12 @@ public sealed class ProjectFolderTests : IDisposable
         AssertNoPlan();
         review.NewReviewStage = "qa";
         review.NewReviewStage = "?!";
-        AssertNoPlan();
+        AssertNoPlan(invalid: true);
 
         // A stale invocation of either action has no plan to apply, even if the caller skips CanExecute.
         await review.ImportKeepCommand.ExecuteAsync(null);
         await review.ConfirmMoveCommand.ExecuteAsync(null);
-        AssertNoPlan();
+        AssertNoPlan(invalid: true);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
         Assert.Equal("SELECTED_PORT=8001\n", File.ReadAllText(source));
         Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
@@ -467,11 +548,11 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(review.ImportKeepCommand.CanExecute(null));
         Assert.Equal("SELECTED_PORT", Assert.Single(review.MoveRows).Key);
 
-        void AssertNoPlan()
+        void AssertNoPlan(bool invalid = false)
         {
             Assert.True(review.IsReviewingMove);
             Assert.True(review.HasNewReviewStageProblem);
-            Assert.Equal(Resources.Strings.EnterReviewStage, review.NewReviewStageProblem);
+            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : Resources.Strings.EnterReviewStage, review.NewReviewStageProblem);
             Assert.False(review.HasMoveRefusal);
             Assert.False(review.ConfirmMoveCommand.CanExecute(null));
             Assert.False(review.ImportKeepCommand.CanExecute(null));

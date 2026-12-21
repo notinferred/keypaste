@@ -123,10 +123,18 @@ public sealed class ProjectSetupTests
         WindowInput.Drain();
         var file = Named<ComboBox>("ReviewFile");
         var stage = Named<ComboBox>("ReviewStage");
+        file.SelectedItem = null;
+        WindowInput.Drain();
+        Assert.Null(review.ReviewFileName);
+        AssertNoPlan(Strings.ChooseReviewFile);
         file.SelectedItem = ".env.staging";
         WindowInput.Drain();
         Assert.Equal("staging", stage.SelectedItem);
         Assert.Equal("STAGING_PORT", Assert.Single(review.MoveRows).Key);
+        stage.SelectedItem = null;
+        WindowInput.Drain();
+        Assert.Null(review.ReviewStage);
+        AssertNoPlan(Strings.ChooseReviewStage);
         stage.SelectedItem = "dev";
         WindowInput.Drain();
         Assert.Equal("dev", review.ReviewStage);
@@ -162,6 +170,127 @@ public sealed class ProjectSetupTests
         Assert.True(File.Exists(selected));
         Assert.True(File.Exists(staging));
         Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+
+        void AssertNoPlan(string message)
+        {
+            Assert.Equal(message, review.MoveRefusal);
+            Assert.Empty(review.MoveRows);
+            Assert.False(Named<Button>("ImportKeep").IsEffectivelyEnabled);
+            Assert.False(Named<Button>("ConfirmMove").IsEffectivelyEnabled);
+            WindowInput.Enter(window);
+            Assert.True(review.IsReviewingMove);
+        }
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Theory]
+    [InlineData("ImportKeep")]
+    [InlineData("ConfirmMove")]
+    [InlineData("Return")]
+    public Task An_invalid_visible_stage_cannot_write_to_prod(string action) => OnBlank((window, shell, _, folder) =>
+    {
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var project = screen.OpenProject!;
+        var review = project.Folder;
+        var first = Path.Combine(folder, ".env");
+        File.WriteAllText(first, "RPM=8000\n");
+        review.ReviewFile(first);
+        WindowInput.Drain();
+        Named<ComboBox>("ReviewStage").SelectedItem = Strings.NewStageLabel;
+        WindowInput.Drain();
+        var text = Named<TextBox>("NewReviewStage");
+        WindowInput.Click(window, text);
+        WindowInput.Type(window, "prod");
+        Assert.Equal("prod", review.NewReviewStage);
+        var button = Named<Button>(action == "Return" ? "ConfirmMove" : action);
+        Assert.True(button.IsEffectivelyEnabled);
+        WindowInput.Type(window, "!");
+        WindowInput.Drain();
+        Assert.Equal("prod!", text.Text);
+        Assert.Equal(text.Text, review.NewReviewStage);
+        Assert.True(review.HasNewReviewStageProblem);
+        Assert.Equal(review.NewReviewStageProblem, AutomationProperties.GetHelpText(text));
+        Assert.False(Named<Button>("ImportKeep").IsEffectivelyEnabled);
+        Assert.False(Named<Button>("ConfirmMove").IsEffectivelyEnabled);
+        Submit();
+
+        Assert.True(review.IsReviewingMove);
+        Assert.DoesNotContain(project.Columns, column => column.Name == "prod");
+        Assert.Equal("RPM=8000\n", File.ReadAllText(first));
+        Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+        WindowInput.Click(window, text);
+        text.CaretIndex = text.Text!.Length;
+        WindowInput.Backspace(window, 1);
+        Assert.Equal("prod", text.Text);
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.True(Named<Button>("ImportKeep").IsEffectivelyEnabled);
+        Assert.True(Named<Button>("ConfirmMove").IsEffectivelyEnabled);
+        Submit();
+
+        Assert.Null(screen.Error);
+        Assert.Contains(EnvResolution.List(shell.Anchor.Unlocked!, project.Name, "prod").Variables, variable => variable.Key == "RPM");
+        Assert.Equal(action == "ImportKeep", File.Exists(first));
+        Assert.Equal(action != "ImportKeep", File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+        Assert.False(review.IsReviewingMove);
+        Assert.Null(review.ReviewFileName);
+        Assert.Empty(review.ReviewFiles);
+
+        void Submit()
+        {
+            if (action == "Return")
+            {
+                WindowInput.Enter(window);
+            }
+            else
+            {
+                WindowInput.Reveal(window, button);
+                WindowInput.Tap(window, button);
+            }
+        }
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Fact]
+    public Task Creating_a_stage_keeps_the_newer_file_and_stage_selected_in_the_window() => OnBlank((window, shell, _, folder) =>
+    {
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var review = screen.OpenProject!.Folder;
+        var first = Path.Combine(folder, ".env.qa");
+        var next = Path.Combine(folder, ".env.staging");
+        File.WriteAllText(first, "QA_PORT=8000\n");
+        File.WriteAllText(next, "STAGING_PORT=8001\n");
+        review.ReviewFolder(folder, [first, next]);
+        WindowInput.Drain();
+        var file = Named<ComboBox>("ReviewFile");
+        var stage = Named<ComboBox>("ReviewStage");
+        Assert.Equal("qa", stage.SelectedItem);
+        shell.Anchor.WritingChanged += SelectNext;
+        var convert = Named<Button>("ConfirmMove");
+        WindowInput.Reveal(window, convert);
+        WindowInput.Tap(window, convert);
+
+        Assert.Null(screen.Error);
+        Assert.False(File.Exists(first));
+        Assert.True(File.Exists(next));
+        Assert.True(review.IsReviewingMove);
+        Assert.Equal(".env.staging", file.SelectedItem);
+        Assert.Equal("staging", stage.SelectedItem);
+        Assert.Equal("STAGING_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(Named<Button>("ImportKeep").IsEffectivelyEnabled);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), block => block.IsEffectivelyVisible && block.Text == UseText.ImportedIntoStage(".env.qa", "qa"));
+
+        void SelectNext(object? sender, EventArgs args)
+        {
+            if (!shell.Anchor.IsWriting)
+            {
+                shell.Anchor.WritingChanged -= SelectNext;
+                file.SelectedItem = ".env.staging";
+            }
+        }
 
         T Named<T>(string name)
             where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);

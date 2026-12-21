@@ -59,7 +59,9 @@ internal sealed record ImportFolderLinks(ProjectFolderChoice Selected, string So
 
         string State(string folder)
         {
-            var linked = recordId is not null && folders?.Allows(folder, recordId) == true;
+            var reference = new DiscoveredEnvFile(folder, Path.Combine(folder, EnvReferenceFile.FileName));
+            var linked = read.Vault is { } open && recordId is not null && folders?.Allows(folder, recordId) == true
+                && ProjectFolderChoice.Verified(reference, open, recordId, out _);
             return UseText.FolderLinkStatus(ProjectFolderViewModel.ShownPath(folder), linked);
         }
     }

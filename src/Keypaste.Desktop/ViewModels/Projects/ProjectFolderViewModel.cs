@@ -15,9 +15,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every file write is core's: <see cref="FolderAdoption"/> imports the values, writes <c>.env.keypaste</c>, adds
-/// <c>.env</c> to <c>.gitignore</c> and deletes <c>.env</c> only while it holds what was read, and <see cref="ImportUndo"/>
-/// puts back what it changed.
+/// <see cref="FolderAdoption"/> imports the values. Conversion writes or keeps the project's sealed <c>.env.keypaste</c>,
+/// updates <c>.gitignore</c> as needed and removes the source after checking both files. <see cref="ImportUndo"/> restores it.
 /// </para>
 /// </remarks>
 internal sealed partial class ProjectFolderViewModel : ObservableObject
@@ -236,7 +235,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Reads which folder this computer allowed for the project and its <c>.env</c> again, and offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
     {
-        Stages = stages.Count > 0 ? stages : [EnvProfileNames.Default];
+        var choices = stages.Count > 0 ? stages : [EnvProfileNames.Default];
+        if (!Stages.SequenceEqual(choices, StringComparer.Ordinal))
+        {
+            Stages = choices;
+        }
+
         using var read = _session.Read();
         Folder = read.Vault is { } open ? AllowedFolder(open) : null;
         Scan = Folder is { } folder && System.IO.Directory.Exists(folder) && _session.IsUnlocked
@@ -340,11 +344,20 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         get => _reviewed is null ? null : Path.GetFileName(_reviewed);
         set
         {
-            if (value is not null && _files.FirstOrDefault(path => string.Equals(Path.GetFileName(path), value, StringComparison.Ordinal)) is { } path && path != _reviewed)
+            var path = _files.FirstOrDefault(path => string.Equals(Path.GetFileName(path), value, StringComparison.Ordinal));
+            if (!SetProperty(ref _reviewed, path))
             {
-                _reviewed = path;
-                ReviewAt(StageFor(path, null));
+                return;
             }
+
+            if (path is null)
+            {
+                ReviewTitle = string.Empty;
+                Prepare();
+                return;
+            }
+
+            ReviewAt(StageFor(path, null));
         }
     }
 
@@ -357,7 +370,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         get => _reviewStage;
         set
         {
-            if (value is null || !SetProperty(ref _reviewStage, value))
+            if (!SetProperty(ref _reviewStage, value))
             {
                 return;
             }
@@ -370,15 +383,26 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Whether New stage… is chosen, so its name is typed beside the menu.</summary>
     internal bool IsNamingStage => string.Equals(_reviewStage, Strings.NewStageLabel, StringComparison.Ordinal);
 
-    /// <summary>The new stage's name, in lower case with dashes as it is typed; the stage is made when the file is brought in.</summary>
+    /// <summary>The proposed stage name. Valid names use lower case and dashes. Invalid input stays in the field for correction.</summary>
     internal string NewReviewStage
     {
         get => _newReviewStage;
         set
         {
-            if (SetProperty(ref _newReviewStage, EnvNameTyping.Stage(value ?? string.Empty)) && IsNamingStage)
+            var typed = value ?? string.Empty;
+            var normalized = EnvNameTyping.Stage(typed);
+            // A rejected character must stay visible and invalidate the plan, even after a valid name.
+            var stage = normalized.Length == typed.Length ? normalized : typed;
+            if (SetProperty(ref _newReviewStage, stage))
             {
-                Prepare();
+                if (IsNamingStage)
+                {
+                    Prepare();
+                }
+            }
+            else if (!string.Equals(stage, typed, StringComparison.Ordinal))
+            {
+                OnPropertyChanged();
             }
         }
     }
@@ -404,8 +428,8 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         _files = files;
-        _reviewed = files[0];
         ReviewFiles = [.. files.Select(Path.GetFileName).OfType<string>()];
+        _reviewed = files[0];
         OnPropertyChanged(nameof(ReviewFileName));
         _newReviewStage = string.Empty;
         OnPropertyChanged(nameof(NewReviewStage));
@@ -451,18 +475,39 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void Prepare()
     {
-        var stage = IsNamingStage ? NewReviewStage : ReviewStage;
-        if (stage is null || !EnvProfileNames.IsValid(stage, out _))
+        // Refreshing the stage menu can replay a selection after the review has closed.
+        if (_files.Count == 0)
         {
-            ClearPlan();
-            NewReviewStageProblem = IsNamingStage ? Strings.EnterReviewStage : null;
             return;
         }
 
         NewReviewStageProblem = null;
+        if (_reviewed is null)
+        {
+            ClearPlan();
+            MoveRefusal = Strings.ChooseReviewFile;
+            return;
+        }
+
+        var stage = IsNamingStage ? NewReviewStage : ReviewStage;
+        if (stage is null || !EnvProfileNames.IsValid(stage, out _) || (!IsNamingStage && !ReviewStages.Contains(stage, StringComparer.Ordinal)))
+        {
+            ClearPlan();
+            if (IsNamingStage)
+            {
+                NewReviewStageProblem = NewReviewStage.Length == 0 ? Strings.EnterReviewStage : UseText.ReviewStageRule;
+            }
+            else
+            {
+                MoveRefusal = Strings.ChooseReviewStage;
+            }
+
+            return;
+        }
+
         using var read = _session.Read();
 
-        if (read.Vault is not { } vault || _reviewed is null)
+        if (read.Vault is not { } vault)
         {
             ClearPlan();
             return;
@@ -536,16 +581,18 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("import it again");
         })).ConfigureAwait(true);
 
+        var current = FinishReview(adoption);
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
-        CancelMove();
 
         if (!result.Succeeded)
         {
-            _report(Shown($"Nothing was imported: {result.Problem.TrimEnd('.')}."));
+            if (current)
+            {
+                _report(Stopped(adoption, result));
+            }
+
             return;
         }
-
-        _report(null);
 
         if (Setup is { } setup)
         {
@@ -554,7 +601,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
         _moved();
         Refresh(Stages);
-        _announce(UseText.ImportedKeepingFile(file), ToastTone.Success);
+        _announce(current && !IsReviewingMove ? UseText.ImportedKeepingFile(file) : UseText.ImportedIntoStage(file, adoption.Stage), ToastTone.Success);
     }
 
     private static List<string> NotesFor(FolderAdoption adoption, bool canConvert)
@@ -618,9 +665,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             home,
             clock)).ConfigureAwait(true);
 
-        CancelMove();
-
+        var current = FinishReview(adoption);
         var moved = result.Done.Contains(FolderAdoptionStep.Vault);
+        if (!current && !moved)
+        {
+            return;
+        }
+
         var sameFolder = links?.SameFolder == true;
         string? linkProblem = null;
 
@@ -657,13 +708,18 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
         if (!result.Succeeded)
         {
-            var stopped = Shown($"{Stopped(result.Failed)} {result.Problem.TrimEnd('.')}.");
+            var stopped = Stopped(adoption, result);
             _report(linkProblem is null ? stopped : $"{stopped} {linkProblem}");
             return;
         }
 
-        _report(linkProblem);
-        var converted = UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath)));
+        if (linkProblem is not null)
+        {
+            _report(linkProblem);
+        }
+
+        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
+        var converted = current && !IsReviewingMove && linkProblem is null ? UseText.Converted(file) : UseText.ImportedIntoStage(file, adoption.Stage);
 
         if (Offer is not null && UndoRecord is not null)
         {
@@ -811,11 +867,28 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ? "Nothing was undone:"
         : done.Contains(ImportUndoStep.DotEnv) ? ".env is back, but the rest was not undone:" : "Part of the import was undone, but not all of it:";
 
+    private bool FinishReview(FolderAdoption adoption)
+    {
+        if (!ReferenceEquals(_adoption, adoption))
+        {
+            return false;
+        }
+
+        CancelMove();
+        _report(null);
+        return true;
+    }
+
     private void CancelMove()
     {
+        IsReviewingMove = false;
+        _files = [];
+        ReviewFileName = null;
+        ReviewFiles = [];
+        ReviewStage = null;
+        NewReviewStage = string.Empty;
         ClearPlan();
         NewReviewStageProblem = null;
-        IsReviewingMove = false;
     }
 
     private void ClearPlan()
@@ -833,14 +906,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ImportKeepCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Where a move stopped, before why.</summary>
-    private static string Stopped(FolderAdoptionStep? step) => step switch
+    private static string Stopped(FolderAdoption adoption, FolderAdoptionResult result)
     {
-        FolderAdoptionStep.Vault => "Nothing was moved:",
-        FolderAdoptionStep.ReferenceFile => "The values are in keypaste, but .env.keypaste was not written:",
-        FolderAdoptionStep.GitIgnore => "The values are in keypaste and .env.keypaste is written, but .gitignore was not changed:",
-        _ => "Everything else is done, but .env was kept:",
-    };
+        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
+        var problem = EntryNameSanitizer.SanitizeProse(result.Problem, 1024).Text.TrimEnd('.');
+        return UseText.ImportStopped(file, adoption.Stage, problem, result.Done.Contains(FolderAdoptionStep.Vault));
+    }
 
     private static string Tilde(string directory)
     {

@@ -910,6 +910,12 @@
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
   <data name="EnterReviewStage" xml:space="preserve"><value>Enter a stage name to review this file.</value></data>
+  <data name="ChooseReviewFile" xml:space="preserve"><value>Choose a file to review.</value></data>
+  <data name="ChooseReviewStage" xml:space="preserve"><value>Choose a stage to review this file.</value></data>
+  <data name="ReviewStageRuleValue" xml:space="preserve"><value>Use up to {0} letters (a–z), digits or dashes. Start with a letter or digit.</value></data>
+  <data name="ImportedIntoStageValue" xml:space="preserve"><value>Imported {0} into {1}.</value></data>
+  <data name="ImportFailedValue" xml:space="preserve"><value>Couldn’t import {0} into {1}. {2}.</value></data>
+  <data name="ConversionStoppedValue" xml:space="preserve"><value>Imported {0} into {1}. Conversion stopped. {2}.</value></data>
   <data name="ImportFileValue" xml:space="preserve"><value>Import {0}</value></data>
   <data name="File" xml:space="preserve"><value>File</value></data>
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
@@ -1595,7 +1601,7 @@
   <data name="FolderAlreadyLinked" xml:space="preserve"><value>Already linked on this computer</value></data>
   <data name="FolderLinkChanged" xml:space="preserve"><value>The folder or project changed. Check the project and choose the folder again.</value></data>
   <data name="FolderLinkExists" xml:space="preserve"><value>This folder already has a link or a .env.keypaste file. Check it before linking or choose another folder.</value></data>
-  <data name="FolderPermissionFailedValue" xml:space="preserve"><value>Saved .env.keypaste but couldn’t allow the folder. {0}</value></data>
+  <data name="FolderPermissionFailedValue" xml:space="preserve"><value>Couldn’t allow the folder on this computer. {0}</value></data>
   <data name="ImportLinksFolderValue" xml:space="preserve"><value>Saving the first variable links {0} on this computer. {1}</value></data>
   <data name="ConversionLinksFolderValue" xml:space="preserve"><value>Converting also links {0} on this computer. {1}</value></data>
   <data name="FolderLoadingOn" xml:space="preserve"><value>Automatic loading is on. Each terminal still needs permission.</value></data>

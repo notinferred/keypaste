@@ -50,7 +50,7 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
             var recordId = ProjectRecords.Find(vault, project)?.Id;
             var choice = new ProjectFolderChoice(picked, folder, Directory.GetCreationTimeUtc(folder), project, recordId, allow is not null);
 
-            if (allow is null ? !choice.IsFree() : recordId is null || !folders.Allows(folder, recordId) || !choice.Verified(vault, recordId, out _))
+            if (allow is null ? !choice.IsFree() : recordId is null || !folders.Allows(folder, recordId) || !Verified(choice.FileInFolder, vault, recordId, out _))
             {
                 problem = Strings.FolderLinkExists;
                 return null;
@@ -107,7 +107,7 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
             }
 
             if (Waiting.IsCancellationRequested || !SamePath() || !ReferenceEquals(vault, session.UnlockedFor(lifetime))
-                || !Verified(vault, record.Id, out var verified, text) || folders.Of(Folder) is not null || folders.Ignored is not null)
+                || !Verified(FileInFolder, vault, record.Id, out var verified, text) || folders.Of(Folder) is not null || folders.Ignored is not null)
             {
                 return UseText.FolderPermissionFailed(Strings.FolderLinkChanged);
             }
@@ -130,11 +130,11 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
         !Waiting.IsCancellationRequested && SamePath() && Directory.GetCreationTimeUtc(Folder) == Created
         && (converted || IsFree()) && folders.Of(Folder) is null && folders.Ignored is null;
 
-    private bool Verified(Vault vault, string recordId, out VerifiedEnvFile? verified, string? expected = null)
+    internal static bool Verified(DiscoveredEnvFile reference, Vault vault, string recordId, out VerifiedEnvFile? verified, string? expected = null)
     {
         verified = null;
 
-        return EnvFileDiscovery.TryRead(FileInFolder, out var bytes, out _)
+        return EnvFileDiscovery.TryRead(reference, out var bytes, out _)
             && (expected is null || bytes.AsSpan().SequenceEqual(System.Text.Encoding.UTF8.GetBytes(expected)))
             && SealedEnvFile.TryRead(bytes, out var file, out _) == SealedEnvFileRead.Read
             && file!.TryVerify(vault, out verified, out _) == EnvSealCheck.Verified

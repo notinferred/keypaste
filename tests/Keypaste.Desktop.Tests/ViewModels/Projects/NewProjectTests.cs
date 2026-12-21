@@ -773,6 +773,60 @@ public sealed class NewProjectTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Removing_a_verified_reference_before_cleanup_keeps_the_source_and_reports_each_completed_step(bool late)
+    {
+        var source = FolderWithFile();
+        Directory.CreateDirectory(Path.Combine(source, ".git"));
+        var file = Path.Combine(source, EnvReferenceFile.FileName);
+        var git = new NoMatches();
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = git };
+        screen.BeginAddCommand.Press();
+        var original = await ChooseAsync(screen, source);
+        await EnvPasting.SaveAsync(original, "PORT=8080");
+        screen.CloseCommand.Press();
+        var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
+        Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
+        screen.Reload();
+        screen.BeginAddCommand.Press();
+        var picked = Directory.CreateDirectory(Path.Combine(_fixture.Home, "picked")).FullName;
+        var project = await ChooseAsync(screen, picked);
+        var plain = Path.Combine(source, ".env");
+        project.Folder.ReviewFile(plain);
+        Assert.Contains(Strings.MoveKeepsReferences, project.Folder.MoveNotes);
+        Assert.True(project.Folder.CanConvert);
+        if (late)
+        {
+            git.BeforeQuery = () => File.Delete(file);
+        }
+        else
+        {
+            File.Delete(file);
+        }
+
+        await project.Folder.ConfirmMoveCommand.ExecuteAsync(null);
+        Assert.Equal("PORT=8080\n", File.ReadAllText(plain));
+        Assert.False(File.Exists(file));
+        Assert.Equal(late, File.Exists(Path.Combine(picked, EnvReferenceFile.FileName)));
+        Assert.Equal(!late, project.Setup.IsPending);
+        Assert.Contains(EnvReferenceFile.FileName, screen.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Saved .env.keypaste", screen.Error, StringComparison.Ordinal);
+        Assert.Null(screen.Notice);
+        if (late)
+        {
+            Assert.Contains(project.Variables, variable => variable.Key == "PORT");
+            Assert.Contains(UseText.FolderLinkStatus(ProjectFolderViewModel.ShownPath(PathIdentity.Canonical(source)), false), screen.Error, StringComparison.Ordinal);
+            Assert.Contains(UseText.FolderLinkStatus(ProjectFolderViewModel.ShownPath(PathIdentity.Canonical(picked)), true), screen.Error, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Empty(project.Variables);
+            Assert.DoesNotContain("is linked on this computer", screen.Error, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     [InlineData("dev")]
     [InlineData("qa")]
     public async Task A_failed_link_after_Hide_offers_Choose_again_without_redirecting_the_link(string stage)
@@ -799,6 +853,44 @@ public sealed class NewProjectTests : IDisposable
         var linked = Assert.Single(project.Seal.AllowedFolders);
         Assert.Equal(PathIdentity.Canonical(_picker.DotEnvFolder), linked.Folder);
         Assert.False(linked.AutomaticLoading);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_new_file_selected_while_the_first_import_is_queued_keeps_its_own_review(bool convert)
+    {
+        var folder = FolderWithFile();
+        var first = Path.Combine(folder, ".env");
+        var second = Path.Combine(folder, ".env.local");
+        File.WriteAllText(second, "CURRENT_PORT=8001\n");
+        using var screen = Adding();
+        var project = await ChooseAsync(screen, folder);
+        var review = project.Folder;
+        review.ReviewFolder(folder, [first, second]);
+        using var release = new ManualResetEventSlim();
+        var queued = _session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        var move = (convert ? review.ConfirmMoveCommand : review.ImportKeepCommand).ExecuteAsync(null);
+        try
+        {
+            review.ReviewFileName = ".env.local";
+            Assert.Equal("CURRENT_PORT", Assert.Single(review.MoveRows).Key);
+        }
+        finally
+        {
+            release.Set();
+            Assert.True(await queued);
+            await move;
+        }
+
+        Assert.True(File.Exists(first) && File.Exists(second));
+        Assert.True(review.IsReviewingMove, screen.Error);
+        Assert.Equal("CURRENT_PORT", Assert.Single(review.MoveRows).Key);
+        Assert.Empty(project.Variables);
+        Assert.Empty(project.Seal.AllowedFolders);
+        Assert.Null(screen.Error);
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+        Assert.True(review.ConfirmMoveCommand.CanExecute(null));
     }
 
     [Fact]
@@ -880,7 +972,12 @@ public sealed class NewProjectTests : IDisposable
 
     private sealed class NoMatches : IProcessRunner
     {
-        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, System.Text.Encoding stdinEncoding, TimeSpan timeout) =>
-            new(true, 1, string.Empty, string.Empty);
+        internal Action? BeforeQuery { get; set; }
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, System.Text.Encoding stdinEncoding, TimeSpan timeout)
+        {
+            BeforeQuery?.Invoke();
+            return new(true, 1, string.Empty, string.Empty);
+        }
     }
 }
