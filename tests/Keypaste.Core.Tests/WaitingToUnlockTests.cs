@@ -187,6 +187,25 @@ public sealed class WaitingToUnlockTests : IDisposable
     }
 
     [Fact]
+    public void A_cancellation_crossing_expiry_waits_for_the_same_record_and_can_read_it_again_briefly()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        bool? duringAppend = false;
+        log.Log.AppendFinished += _ => duringAppend = waiting.CancelAgent(held.Token, _vault.Key);
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Null(duringAppend);
+        Assert.True(waiting.CancelAgent(held.Token, _vault.Key));
+        Assert.False(waiting.CancelAgent(held.Token, _other.Key));
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        Assert.False(waiting.CancelAgent(held.Token, _vault.Key));
+        Assert.Equal("timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    [Fact]
     public void Adding_and_ending_each_say_the_list_changed()
     {
         var waiting = new WaitingToUnlock(_clock);

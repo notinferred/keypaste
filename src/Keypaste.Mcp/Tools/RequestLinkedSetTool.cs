@@ -143,15 +143,16 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
             },
             cancellationToken).ConfigureAwait(false);
 
-        if (reply is { Recorded: false })
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
         {
-            return new Verdict(AuditMethod.Failed, McpAudit.Unrecorded, Refusal: ToolText.AuditUnavailable, Session: reply.Session);
+            return new Verdict(AuditMethod.Failed, McpAudit.Unrecorded, Refusal: ToolText.AuditUnavailable, Session: reply?.Session);
         }
 
         // After the exchange as well as before: a person can say yes between the client giving up and the reply arriving.
         if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
-            return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = reply is not null };
+            return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = recorded is true };
         }
 
         if (outcome == ApproverOutcome.Busy)

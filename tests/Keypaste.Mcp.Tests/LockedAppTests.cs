@@ -147,7 +147,7 @@ public sealed class LockedAppTests
         Assert.True(AuditLog.TryOpen(appLog, TimeProvider.System, out var log, out var error), error);
         using var opened = log;
         var waiting = new WaitingToUnlock(clock, () => log);
-        using var app = new LockedAppDroppingTheFirstCheck(harness.LockedAppName!, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting);
+        using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, "wait-state");
 
         var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
 
@@ -187,23 +187,24 @@ public sealed class LockedAppTests
         }
     }
 
-    /// <summary>A locked app that hangs up on the first status check it is asked, unanswered, and answers every other line as the app does.</summary>
-    private sealed class LockedAppDroppingTheFirstCheck : IDisposable
+    /// <summary>Answers as the app does but hangs up on the first reply to the selected kind of request.</summary>
+    private sealed class LockedAppDroppingOneReply : IDisposable
     {
         private readonly KnockListener _listener;
         private int _dropped;
         private int _answeredAfterTheDrop;
 
-        public LockedAppDroppingTheFirstCheck(string name, VaultIdentity vault, WaitingToUnlock waiting) =>
-            _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting), TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
+        public LockedAppDroppingOneReply(string name, VaultIdentity vault, WaitingToUnlock waiting, string kind) =>
+            _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, kind), TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
 
         public int AnsweredAfterTheDrop => Volatile.Read(ref _answeredAfterTheDrop);
 
         public void Dispose() => _listener.Dispose();
 
-        private JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting)
+        private JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, string kind)
         {
-            if (EndpointLines.Text(line, "kind") == "wait-state")
+            var reply = LockedAppEndpoint.Answer(line, vault, waiting);
+            if (EndpointLines.Text(line, "kind") == kind)
             {
                 // The answer's own way of giving up on a peer, so nothing is written back.
                 if (Interlocked.Exchange(ref _dropped, 1) == 0)
@@ -214,7 +215,7 @@ public sealed class LockedAppTests
                 Interlocked.Increment(ref _answeredAfterTheDrop);
             }
 
-            return LockedAppEndpoint.Answer(line, vault, waiting);
+            return reply;
         }
     }
 
@@ -349,14 +350,35 @@ public sealed class LockedAppTests
     }
 
     /// <remarks>The SDK's client never tells a server it gave up, so the notification a real client sends is written by hand, as <c>OneLinePerRequestTests</c> writes it.</remarks>
-    [Fact]
-    public async Task ACallCancelledWhileItWaits_EndsAtOnce()
+    [Theory]
+    [InlineData(ToolText.CredentialToolName, false)]
+    [InlineData(ToolText.SaveToolName, false)]
+    [InlineData(ToolText.ValueToolName, false)]
+    [InlineData(ToolText.ItemChangeToolName, false)]
+    [InlineData(ToolText.CredentialToolName, true)]
+    [InlineData(ToolText.AttachmentToolName, true)]
+    [InlineData(ToolText.RunToolName, true)]
+    [InlineData(ToolText.SetToolName, true)]
+    [InlineData(ToolText.SaveToolName, true)]
+    [InlineData(ToolText.ValueToolName, true)]
+    [InlineData(ToolText.ItemChangeToolName, true)]
+    [InlineData(ToolText.ListToolName, true)]
+    [InlineData(ToolText.FindToolName, true)]
+    public async Task ACallCancelledWhileItWaits_EndsAtOnce_WithOneRecord(string tool, bool reachable)
     {
         await using var harness = WithNobodyHoldingTheVault();
-        var channels = harness.Serve();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var starter = new FakeAppStarter(() => null);
+        harness.ClosedApp = new ClosedApp(starter, home, TimeProvider.System);
+        var channels = harness.Serve("--allow-run");
         var clock = new ManualClock();
-        var waiting = new WaitingToUnlock(clock);
-        using var app = Listen(harness.LockedAppName!, harness, waiting, clock);
+        Assert.True(AuditLog.TryOpen(harness.AuditPath, TimeProvider.System, out var log, out var error), error);
+        using var opened = log;
+        var waiting = new WaitingToUnlock(clock, () => log);
+        var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = reachable
+            ? LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => delivered.SetResult(), _ => { })
+            : null;
         using var reader = new StreamReader(channels.ClientReads, leaveOpen: true);
 
         async Task Send(object message)
@@ -369,12 +391,103 @@ public sealed class LockedAppTests
         await Send(new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = McpHarness.ClientName, version = McpHarness.ClientVersion } } });
         await reader.ReadLineAsync(Token);
         await Send(new { jsonrpc = "2.0", method = "notifications/initialized" });
-        await Send(new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = ToolText.CredentialToolName, arguments = Credential } });
+        var entry = "env/dev/STRIPE_KEY";
+        var reason = "deploy the billing service to staging";
+        object arguments = tool switch
+        {
+            ToolText.AttachmentToolName => new { entry, name = "certificate.pem", reason },
+            ToolText.RunToolName => Run(harness),
+            ToolText.SetToolName => new { items = new[] { new { entry, field = "password" }, new { entry = "env/dev/STRIPE_WEBHOOK", field = "password" } }, reason },
+            ToolText.SaveToolName => new { item = entry, field = "password", reason },
+            ToolText.ValueToolName => new { project = "acme", stage = "dev", variable = "STRIPE_KEY", reason },
+            ToolText.ItemChangeToolName => new { entry, change = "mark_expired", reason },
+            ToolText.ListToolName => new { },
+            ToolText.FindToolName => new { text = "stripe" },
+            _ => Credential,
+        };
+        await Send(new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = tool, arguments } });
 
-        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
+        if (reachable)
+        {
+            await delivered.Task.WaitAsync(_wait, Token);
+            Assert.Single(waiting.Waiting);
+        }
+        else
+        {
+            await Eventually.HoldsAsync(() => starter.Starts == 1, _wait, "the bridge never tried to reach the app");
+        }
+
         await Send(new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 9, reason = "the client gave up" } });
 
         await Eventually.HoldsAsync(() => harness.CallsEnded == 1, _wait, "the bridge kept the cancelled call waiting");
+        var immediate = harness.AuditLines();
+        var stillWaiting = waiting.Waiting;
+        clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Single(harness.AuditLines().Select(line => Text(Line(line), "method")));
+        var record = Line(Assert.Single(immediate));
+        Assert.Equal((reachable ? AuditTools.WaitForUnlock : tool, "denied", "cancelled"),
+            (Text(record, "tool"), Text(record, "decision"), Text(record, "method")));
+        Assert.Empty(stillWaiting);
+    }
+
+    [Fact]
+    public async Task ClosingInputAfterAdmission_WithTheFirstCancellationReplyLost_LeavesOneAppRecord()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "app"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, "cancel-wait");
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the call was never held");
+
+        await harness.EndInputAsync();
+
+        Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+        Assert.Equal(1, app.AnsweredAfterTheDrop);
+        Assert.Empty(waiting.Waiting);
+        clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Empty(harness.AuditLines());
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWaitCancelledAfterALostEndpointOrFailedWrite_LeavesOneBridgeRecord(bool writeFailed)
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "app"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => delivered.SetResult(), _ => { });
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await delivered.Task.WaitAsync(_wait, Token);
+
+        if (writeFailed)
+        {
+            log.Dispose();
+        }
+        else
+        {
+            waiting.Unlocked(harness.VaultPath);
+            app.Dispose();
+        }
+
+        await harness.EndInputAsync();
+
+        Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+        Assert.Empty(waiting.Waiting);
+        clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Empty(log.Lines());
+        var record = Line(Assert.Single(harness.AuditLines()));
+        Assert.Equal((AuditTools.Credential, "denied", writeFailed ? "failed" : "cancelled"),
+            (Text(record, "tool"), Text(record, "decision"), Text(record, "method")));
     }
 
     [Fact]

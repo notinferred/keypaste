@@ -90,6 +90,41 @@ public sealed class UnlockHoldTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(_wait, Token));
     }
 
+    [Fact]
+    public async Task A_cancellation_during_admission_keeps_the_reply_and_withdraws_the_held_request()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_appClock, () => log.Log);
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting.Changed += (_, _) =>
+        {
+            if (holding.TrySetResult() && !resume.Task.Wait(_wait))
+            {
+                throw new TimeoutException("The reply was never released.");
+            }
+        };
+
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { }, _appClock);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var request = UnlockHold.WaitForAgentAsync(_name, "editor", "a value", TimeProvider.System, null, cancel.Token);
+        try
+        {
+            await holding.Task.WaitAsync(_wait, Token);
+            await cancel.CancelAsync();
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+
+        Assert.Equal(UnlockHoldOutcome.StayedLocked, (await request.WaitAsync(_wait, Token)).Outcome);
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+        _appClock.Advance(WaitingToUnlock.Expiry);
+        Assert.Single(log.Lines());
+    }
+
     // On the real clock, so advancing the waiting list's cannot cut a status check short at the endpoint's line bound.
     private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, TimeProvider.System);
 }

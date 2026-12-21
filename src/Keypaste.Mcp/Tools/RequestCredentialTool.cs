@@ -208,32 +208,28 @@ internal sealed class RequestCredentialTool(
             },
             cancellationToken).ConfigureAwait(false);
 
-        // A reply its owner did not record is refused whatever it carried: a value keypaste cannot
-        // record is one it does not hand over (T-6).
-        if (reply is { Recorded: false })
+        // A value that could not be recorded must never be released (T-6).
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
         {
             return new Verdict(
                 AuditDecision.Denied,
                 AuditMethod.Failed,
                 McpAudit.Unrecorded,
                 Refusal: ToolText.AuditUnavailable,
-                ResolvedEntry: reply.Entry,
-                Session: reply.Session)
+                ResolvedEntry: reply?.Entry,
+                Session: reply?.Session)
             {
                 Route = route,
             };
         }
 
-        // Checked after the exchange as well as before, and this is the important one: a person can
-        // say yes between the client giving up, or closing the bridge's input, and the reply arriving,
-        // and without this the bridge returns a credential for a request nobody was waiting for. A reply
-        // here is one the owner recorded, the withdrawn request's included; with none, the bridge
-        // records the call.
+        // An approval may arrive after cancellation. A recorded wait can end without a credential reply.
         if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request")
             {
-                Recorded = reply is not null,
+                Recorded = recorded is true,
                 Route = route,
             };
         }

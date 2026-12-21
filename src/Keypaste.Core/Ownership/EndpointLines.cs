@@ -66,8 +66,9 @@ internal static class EndpointLines
     /// <param name="lineBound">How long the exchange may take once connected.</param>
     /// <param name="request">The line.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="finishOnceSent">Whether to finish a started line within its bound so a cancellation can name the acknowledged wait.</param>
     /// <returns>The reply, or null when no app answered, the exchange failed, or it was cancelled.</returns>
-    internal static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, TimeSpan lineBound, JsonObject request, CancellationToken cancellationToken)
+    internal static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, TimeSpan lineBound, JsonObject request, CancellationToken cancellationToken, bool finishOnceSent = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
@@ -81,7 +82,8 @@ internal static class EndpointLines
                 return null;
             }
 
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var bound = finishOnceSent ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             bound.CancelAfter(lineBound);
             await WriteLineAsync(pipe, request, bound.Token).ConfigureAwait(false);
             return await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false);

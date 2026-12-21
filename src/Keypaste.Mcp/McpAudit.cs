@@ -34,6 +34,14 @@ internal static class McpAudit
     /// <summary>The reason this bridge records for a reply that says its owner did not record the request.</summary>
     internal const string Unrecorded = "the vault's owner did not record this request";
 
+    /// <summary>The app's confirmation, whether it answered at unlock or later. Null means no confirmation reached the bridge.</summary>
+    internal static bool? Confirmation(ApproverOutcome outcome, bool? recorded) => recorded ?? outcome switch
+    {
+        ApproverOutcome.StayedLocked => true,
+        ApproverOutcome.Unrecorded => false,
+        _ => null,
+    };
+
     /// <summary>What this bridge tells the owner about its client when it attaches: display and counting only (THREATS.md T-3).</summary>
     /// <param name="declared">What the client said in its handshake, or null before it has.</param>
     /// <param name="options">The server's configuration, for the raw label.</param>

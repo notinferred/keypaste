@@ -9,7 +9,7 @@ public enum UnlockHoldOutcome
     /// <summary>The vault was unlocked while the request waited, or the app stopped listening, so the requester takes its normal path.</summary>
     Unlocked = 1,
 
-    /// <summary>Nobody unlocked it in time, the person refused it, or keypaste locked: the app recorded the request's refusal, and the requester is told to ask again once it is unlocked.</summary>
+    /// <summary>The app recorded the refusal of a held request, including an agent's cancellation.</summary>
     StayedLocked = 2,
 
     /// <summary>The app held nothing, as when its list is full: nothing was recorded there, and the requester is refused and told to ask again once it is unlocked.</summary>
@@ -17,6 +17,9 @@ public enum UnlockHoldOutcome
 
     /// <summary>keypaste was closed, and the app started for the request failed to start or to listen for the vault in time: the requester is refused with the reason, as with no app (S-0008c).</summary>
     StartFailed = 4,
+
+    /// <summary>The app answered a withdrawal but could not confirm an audit line for it.</summary>
+    Unrecorded = 5,
 }
 
 /// <summary>
@@ -26,7 +29,7 @@ public enum UnlockHoldOutcome
 /// </summary>
 /// <remarks>
 /// It never opens the vault or reads a password (SECURITY.md law 11), and every way it can fail ends as no app or as staying locked,
-/// both refusals (law 7). Cancelling it ends the wait at once; the row it put up then runs out on the app's clock.
+/// both refusals (law 7). An agent cancelling a held request asks the app to end it and confirm its record.
 /// </remarks>
 public static class UnlockHold
 {
@@ -50,7 +53,7 @@ public static class UnlockHold
     /// <param name="cancellationToken">Ends the wait at once.</param>
     /// <returns>What came of it.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public static async Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitAsync(
+    public static Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitAsync(
         string name,
         UnlockWaitKind kind,
         string requester,
@@ -58,16 +61,37 @@ public static class UnlockHold
         TimeProvider clock,
         Action? held,
         ClosedAppStart? closed,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        WaitCoreAsync(name, kind, requester, asked, clock, held, closed, confirmWithdrawal: false, cancellationToken);
+
+    /// <summary>Waits for an agent and confirms whether the app recorded a cancellation before the bridge answers.</summary>
+    /// <param name="name">The vault's locked endpoint.</param>
+    /// <param name="requester">The name the agent supplied.</param>
+    /// <param name="asked">A short description of the request.</param>
+    /// <param name="clock">The clock for polls and the outer bound.</param>
+    /// <param name="closed">Starts the installed app if none listens, or null.</param>
+    /// <param name="cancellationToken">Withdraws the call, including any held wait.</param>
+    /// <returns>The outcome, including the app's confirmation for a withdrawn wait.</returns>
+    /// <exception cref="OperationCanceledException">The request was cancelled without an answer from the app.</exception>
+    public static Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitForAgentAsync(
+        string name, string requester, string asked, TimeProvider clock, ClosedAppStart? closed, CancellationToken cancellationToken) =>
+        WaitCoreAsync(name, UnlockWaitKind.Agent, requester, asked, clock, null, closed, confirmWithdrawal: true, cancellationToken);
+
+    private static async Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitCoreAsync(
+        string name, UnlockWaitKind kind, string requester, string asked, TimeProvider clock, Action? held,
+        ClosedAppStart? closed, bool confirmWithdrawal, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(clock);
 
-        var (token, refusal) = await LockedAppEndpoint.WaitAsync(name, kind, requester, asked, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
+        Task<(string? Token, string Refusal)> AskAsync() =>
+            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, finishOnceSent: confirmWithdrawal, cancellationToken);
+
+        var (token, refusal) = await AskAsync().ConfigureAwait(false);
 
         if (token is null && refusal.Length == 0 && closed is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (started, reason) = await closed.App.StartAsync([name], $"{kind}:{name}", closed.Vault, cancellationToken).ConfigureAwait(false);
 
             switch (started)
@@ -77,19 +101,38 @@ public static class UnlockHold
                 case ClosedAppOutcome.NotStarted when reason.Length > 0:
                     return (UnlockHoldOutcome.NoApp, reason);
                 case ClosedAppOutcome.Appeared:
-                    (token, refusal) = await LockedAppEndpoint.WaitAsync(name, kind, requester, asked, cancellationToken).ConfigureAwait(false);
-                    cancellationToken.ThrowIfCancellationRequested();
+                    (token, refusal) = await AskAsync().ConfigureAwait(false);
                     break;
             }
         }
 
         if (token is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return refusal.Length > 0 ? (UnlockHoldOutcome.Refused, refusal) : (UnlockHoldOutcome.NoApp, string.Empty);
         }
 
-        held?.Invoke();
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            held?.Invoke();
+            return await PollAsync(name, token, clock, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (confirmWithdrawal && cancellationToken.IsCancellationRequested)
+        {
+            if (await LockedAppEndpoint.CancelAgentAsync(name, token).ConfigureAwait(false) is { } recorded)
+            {
+                return recorded
+                    ? (UnlockHoldOutcome.StayedLocked, "the agent withdrew the request")
+                    : (UnlockHoldOutcome.Unrecorded, "the app could not record the withdrawal");
+            }
 
+            throw;
+        }
+    }
+
+    private static async Task<(UnlockHoldOutcome Outcome, string Refusal)> PollAsync(string name, string token, TimeProvider clock, CancellationToken cancellationToken)
+    {
         // The app's own expiry decides; this bound only keeps a requester from waiting on an app whose clock stopped.
         var deadline = clock.GetUtcNow() + WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
 

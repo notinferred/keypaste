@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -109,6 +110,37 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Equal(("wait_for_unlock", "denied", "cancelled", "claude-code"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("client").GetProperty("label").GetString()));
         _clock.Advance(WaitingToUnlock.Expiry);
         Assert.Single(log.Lines());
+    }
+
+    [Fact]
+    public async Task CancellingAnAgentWait_OnlyEndsThatVaultsAgentRow_AndAcknowledgesOneRecord()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var agent = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        var terminal = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+        var elsewhere = waiting.TryAdd(UnlockWaitKind.Agent, "editor", VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx")), "a value", out _)!;
+
+        async Task<bool> CancelAsync(string token)
+        {
+            var reply = await EndpointLines.ExchangeAsync(_name, _wait, _wait, new JsonObject { ["kind"] = "cancel-wait", ["token"] = token }, Token);
+            Assert.NotNull(reply);
+            return Assert.IsAssignableFrom<JsonValue>(reply["recorded"]).GetValue<bool>();
+        }
+
+        Assert.False(await CancelAsync(terminal.Token));
+        Assert.False(await CancelAsync(elsewhere.Token));
+        Assert.False(await CancelAsync("unknown"));
+        Assert.Empty(log.Lines());
+        Assert.True(await CancelAsync(agent.Token));
+        Assert.True(await CancelAsync(agent.Token));
+        Assert.Equal([terminal, elsewhere], waiting.Waiting);
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(agent.Token));
+        var line = Assert.Single(log.Lines());
+        Assert.Equal("cancelled", line.GetProperty("method").GetString());
+        Assert.Equal(_vault.Key, line.GetProperty("vault").GetString());
+        Assert.DoesNotContain(agent.Token, line.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact]

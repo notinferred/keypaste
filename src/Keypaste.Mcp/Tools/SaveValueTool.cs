@@ -126,13 +126,19 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
     {
         var (reply, outcome, refusal) = await route.Connection.SaveAsync(asked, cancellationToken).ConfigureAwait(false);
 
-        if (reply is { Recorded: false })
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
         {
-            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable, Session: reply.Session);
+            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable, Session: reply?.Session);
         }
 
         if (reply is null)
         {
+            if (cancellationToken.IsCancellationRequested || route.Connection.HasInputEnded)
+            {
+                return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = recorded is true };
+            }
+
             return outcome switch
             {
                 ApproverOutcome.Busy => new Verdict(AuditDecision.Denied, AuditMethod.Busy, "another exchange was already in flight on this connection"),

@@ -13,7 +13,8 @@ namespace Keypaste.Core.Ownership;
 /// A pipe restricted to the current user, as the approver's is, named from the vault's identity alone, so
 /// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. Each connection carries one line of JSON and gets one back:
 /// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
-/// a token while <see cref="WaitingToUnlock"/> holds it, and withdrawn, recorded, when the token could not be written to the requester; or <c>wait-state</c>, naming a token, answered with where it stands. A line
+/// a token while <see cref="WaitingToUnlock"/> holds it. A failed write withdraws and records the wait. <c>wait-state</c> asks
+/// where a token stands. <c>cancel-wait</c> ends an agent's wait and says whether the app recorded it. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -89,7 +90,10 @@ public sealed class LockedAppEndpoint : IDisposable
     /// The token it is held under and empty; null and why not; or null and empty when no app answered, never an exception, as when
     /// nothing listens, the runtime refuses the endpoint, or <paramref name="cancellationToken"/> was cancelled.
     /// </returns>
-    public static async Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, CancellationToken cancellationToken)
+    public static Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, CancellationToken cancellationToken) =>
+        WaitAsync(name, kind, requester, asked, finishOnceSent: false, cancellationToken);
+
+    internal static async Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, bool finishOnceSent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -107,7 +111,7 @@ public sealed class LockedAppEndpoint : IDisposable
             return (null, string.Empty);
         }
 
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken, finishOnceSent).ConfigureAwait(false);
 
         if (reply is null)
         {
@@ -117,6 +121,39 @@ public sealed class LockedAppEndpoint : IDisposable
         return EndpointLines.Text(reply, "token") is { Length: > 0 } token
             ? (token, string.Empty)
             : (null, EndpointLines.Text(reply, "refusal") is { Length: > 0 } refusal ? refusal : "keypaste did not hold the request");
+    }
+
+    /// <summary>Withdraws a held agent request under its own bound and asks for the outcome of the append.</summary>
+    internal static async Task<bool?> CancelAgentAsync(string name, string token)
+    {
+        var request = new JsonObject { ["kind"] = "cancel-wait", ["token"] = token };
+        using var bound = new CancellationTokenSource(_lineBound + _lineBound);
+        var unanswered = 0;
+
+        // Repeating just the withdrawal recovers a dropped acknowledgement without starting a second wait.
+        while (!bound.IsCancellationRequested && Ipc.ApproverEndpoint.MayListen(name))
+        {
+            var reply = await EndpointLines.ExchangeAsync(name, _stateConnectBound, _lineBound, request, bound.Token).ConfigureAwait(false);
+            if (reply?["recorded"] is JsonValue value && value.TryGetValue<bool>(out var recorded))
+            {
+                return recorded;
+            }
+
+            if (reply is null || !reply.ContainsKey("recorded"))
+            {
+                if (++unanswered == 2)
+                {
+                    break;
+                }
+            }
+            else
+            {
+                // Another end has reserved the row and is still writing its line.
+                await Task.Delay(UnlockHold.Poll, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Asks the locked app on <paramref name="name"/> where a held request stands.</summary>
@@ -160,6 +197,8 @@ public sealed class LockedAppEndpoint : IDisposable
                 return waiting.TryAdd(kind, requester, vault, asked, out var refusal) is { } held
                     ? new JsonObject { ["token"] = held.Token }
                     : new JsonObject { ["refusal"] = refusal };
+            case "cancel-wait" when Text("token") is { Length: > 0 } cancelled:
+                return new JsonObject { ["recorded"] = waiting.CancelAgent(cancelled, vault.Key) };
             case "wait-state" when Text("token") is { } token:
                 return new JsonObject { ["state"] = waiting.StateOf(token).ToString() };
             default:

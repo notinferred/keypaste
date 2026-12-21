@@ -453,7 +453,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** The bridge refuses to start on a log it cannot write, and the app refuses agents while it cannot write its log. The approver records every request before replying, the bridge records every call no approver recorded, and a failed append refuses the response.
 
-**Limit.** A command that opens the vault itself is not logged, a stated exception to law 3 (T-30). A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
+**Limit.** A command that opens the vault itself is not logged, a stated exception to law 3 (T-30). A crash or lost reply after the append records an access that never reached the client. If an app records a cancellation but no acknowledgement reaches the bridge, the app and the bridge can both write a line for the same call. A settings change sealed when no line could record it still holds, and the person is told.
 
 **Status.** `v0.3.0`; approver-side recording 1.0.0.
 
@@ -1143,6 +1143,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - The requester is shown as it names itself, as a prompt shows it (T-3).
 - At most three rows wait per requester and twelve in all; the rest are refused as busy.
 - Each row expires after 45 seconds. The app records it in the audit log, the one line for that request. Unreleased: a request whose reply keypaste could not write is let go at once, recorded in that one line, and brings nothing forward.
+- In the unreleased version, the bridge withdraws a cancelled request by its token on that vault's endpoint. The app removes the row and confirms whether it recorded the cancellation. Repeating the withdrawal after a lost reply gives the same confirmation for ten seconds. The bridge records the refusal if the app cannot be reached or confirms a failed write (T-6).
 - The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
 - With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
 - The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).

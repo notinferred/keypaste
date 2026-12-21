@@ -48,6 +48,9 @@ public enum UnlockWaitEnd
 
     /// <summary>keypaste's reply holding it could not be written to its requester, which was then told no app answered: the requester hung up, the reply outran its bound, or the endpoint stopped.</summary>
     Withdrawn = 4,
+
+    /// <summary>The agent cancelled its request while the vault was locked.</summary>
+    Cancelled = 5,
 }
 
 /// <summary>A request to a locked vault waiting for its unlock, every word of it sanitized for display.</summary>
@@ -118,6 +121,7 @@ public sealed class WaitingToUnlock
     private readonly Dictionary<string, ITimer> _expiries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _unlocked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ending = new(StringComparer.Ordinal);
+    private readonly Queue<(string Token, string VaultKey, long Written)> _recorded = [];
 
     /// <summary>Holds nothing until a requester asks.</summary>
     /// <param name="clock">What time it is, which each request's expiry runs on.</param>
@@ -249,11 +253,39 @@ public sealed class WaitingToUnlock
         End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Withdrawn);
     }
 
+    /// <summary>Ends just the agent's wait on this vault. A competing end still writing its line has no answer yet.</summary>
+    internal bool? CancelAgent(string token, string vaultKey)
+    {
+        bool Matches(UnlockWait request) =>
+            request.Kind == UnlockWaitKind.Agent && request.VaultKey == vaultKey && FixedEquals(request.Token, token);
+
+        ExpireDue();
+        End(Matches, UnlockWaitEnd.Cancelled);
+
+        lock (_gate)
+        {
+            if (_recorded.Any(line => line.VaultKey == vaultKey && FixedEquals(line.Token, token)))
+            {
+                return true;
+            }
+
+            return _waiting.Any(Matches) ? null : false;
+        }
+    }
+
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
     private void ExpireDue()
     {
+        lock (_gate)
+        {
+            while (_recorded.TryPeek(out var line) && _clock.GetElapsedTime(line.Written) >= UnlockedHeld)
+            {
+                _recorded.Dequeue();
+            }
+        }
+
         var now = _clock.GetUtcNow();
         End(request => now >= request.Expires, UnlockWaitEnd.Expired);
     }
@@ -280,7 +312,14 @@ public sealed class WaitingToUnlock
         // Recorded before the request leaves the list, so its requester cannot read that it is gone before the line is written.
         foreach (var request in ending.Where(_ => end != UnlockWaitEnd.Unlocked))
         {
-            Record(request, end);
+            // An agent cancelling across a refusal or a lost reply must learn of this same append.
+            if (Record(request, end) && request.Kind == UnlockWaitKind.Agent)
+            {
+                lock (_gate)
+                {
+                    _recorded.Enqueue((request.Token, request.VaultKey, _clock.GetTimestamp()));
+                }
+            }
         }
 
         var now = _clock.GetUtcNow();
@@ -312,13 +351,14 @@ public sealed class WaitingToUnlock
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Record(UnlockWait request, UnlockWaitEnd end)
+    private bool Record(UnlockWait request, UnlockWaitEnd end)
     {
         var (method, why) = end switch
         {
             UnlockWaitEnd.Refused => (AuditMethod.Cancelled, "the person did not unlock keypaste for it"),
             UnlockWaitEnd.Locked => (AuditMethod.VaultLocked, "keypaste locked before it was unlocked for it"),
             UnlockWaitEnd.Withdrawn => (AuditMethod.Cancelled, "keypaste's reply holding it did not reach its requester"),
+            UnlockWaitEnd.Cancelled => (AuditMethod.Cancelled, "the agent withdrew the request"),
             _ => (AuditMethod.TimedOut, "nobody unlocked keypaste for it in time"),
         };
 
@@ -326,21 +366,22 @@ public sealed class WaitingToUnlock
         {
             if (_audit?.Invoke() is not { } log)
             {
-                return;
+                return false;
             }
 
             var line = request.ForBrowser is { } browser
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
                 : RequestRecords.Waited(request.Kind == UnlockWaitKind.Terminal, request.Requester, request.Asked, request.VaultKey, method, why);
 
-            log.TryAppend(line, out _);
+            return log.TryAppend(line, out _);
         }
         catch (ObjectDisposedException)
         {
-            // The log closed as keypaste quit; the request is let go all the same.
+            // The log closed as keypaste quit. The requester still needs a record.
+            return false;
         }
     }
 
     private static bool FixedEquals(string a, string b) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+        a.Length == b.Length && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 }
