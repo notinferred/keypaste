@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
@@ -27,6 +28,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, IHoldsDraft
 {
     private readonly AppVaultSession _session;
+    private SessionLifetime? _addingTo;
+    private object _draft = new();
     private string? _newProjectRefusal;
     private readonly ClipboardCountdown _clipboard;
     private readonly IVaultFilePicker? _picker;
@@ -56,8 +59,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         CloseCommand = new RelayCommand(() => Open(null));
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
-        ConfirmAddCommand = new RelayCommand(ConfirmAdd, () => IsAdding);
-        StartBlankCommand = new RelayCommand(ConfirmAdd, () => StartsReady);
+        ConfirmAddCommand = new RelayCommand(() => ConfirmAdd(), () => IsAdding);
+        StartBlankCommand = new RelayCommand(() => ConfirmAdd(), () => StartsReady);
         StartDotEnvCommand = new RelayCommand(StartDotEnv, () => StartsReady);
         StartFolderCommand = new AsyncRelayCommand(StartFolderAsync, () => StartsReady && _picker is not null);
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
@@ -73,7 +76,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <inheritdoc/>
     public string? UnsavedDraft => NewProjectDraft() ?? OpenProject?.UnsavedDraft;
 
-    internal Func<string?> NewProjectDraft => () => IsAdding && NewProject.Trim().Length > 0 ? "this new project" : null;
+    internal Func<string?> NewProjectDraft => () => IsAdding && !string.IsNullOrWhiteSpace(NewProject) ? "this new project" : null;
 
     /// <summary>Every environment in the vault, by name.</summary>
     [ObservableProperty]
@@ -279,12 +282,12 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// Why the name typed can't name a new project, in the words under it, or null while it is empty or usable: what a start refused it for,
     /// else core's rule, else a project of that name already in the vault.
     /// </summary>
-    internal string? NewProjectProblem => _newProjectRefusal ?? NameProblem(NewProject.Trim());
+    internal string? NewProjectProblem => _newProjectRefusal ?? NameProblem(NewProject);
 
     internal bool HasNewProjectProblem => NewProjectProblem is not null;
 
     /// <summary>Whether the name typed is a project the vault already holds, which Open it opens.</summary>
-    internal bool IsNameTaken => NewProject.Trim() is { Length: > 0 } project && Projects.Contains(project, StringComparer.Ordinal);
+    internal bool IsNameTaken => IsAdding && Projects.Contains(NewProject, StringComparer.Ordinal);
 
     /// <summary>The line under the name: the vault the project is made in.</summary>
     internal string NewProjectLine => UseText.NewProjectIn(EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath ?? string.Empty)).Text);
@@ -294,7 +297,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     internal partial int NameFocusRequests { get; private set; }
 
     /// <summary>Whether the starts can be chosen: each needs a name nothing refuses, and none is chosen while a folder is read.</summary>
-    internal bool StartsReady => IsAdding && NewProject.Trim().Length > 0 && NewProjectProblem is null && ReadingFolder is null;
+    internal bool StartsReady => IsAdding && _addingTo is { IsLive: true } && !string.IsNullOrWhiteSpace(NewProject) && NewProjectProblem is null && ReadingFolder is null;
 
     /// <summary>Blank: the project opens on its first stage, empty, for its variables one by one.</summary>
     internal RelayCommand StartBlankCommand { get; }
@@ -325,13 +328,14 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     internal bool ShowsStages => HasOpenProject && !IsAdding;
 
     private string? NameProblem(string project) =>
-        project.Length == 0 ? null
+        string.IsNullOrWhiteSpace(project) ? null
         : !EnvConvention.IsValidProject(project, out var invalid) ? UseText.ProjectNameRefused(project, invalid)
         : Projects.Contains(project, StringComparer.Ordinal) ? UseText.ProjectExists(project)
         : null;
 
     partial void OnNewProjectChanged(string value)
     {
+        _draft = new object();
         _newProjectRefusal = null;
         NotifyStarts();
     }
@@ -494,6 +498,11 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Nothing derived from the vault outlives this.</summary>
     public void Dispose()
     {
+        if (IsAdding)
+        {
+            CancelAdd();
+        }
+
         OpenProject = null;
         Projects = [];
         MalformedTags = [];
@@ -611,6 +620,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     private void BeginAdd()
     {
+        _addingTo = _session.Lifetime;
         NewProject = string.Empty;
         RefuseNewProject(null);
         IsAdding = true;
@@ -620,61 +630,92 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     private void CancelAdd()
     {
+        _addingTo = null;
         IsAdding = false;
+        ReadingFolder = null;
         NewProject = string.Empty;
         RefuseNewProject(null);
         Error = null;
     }
 
     /// <summary>Opens the project named, which holds nothing yet; a refused name stays on New project with why.</summary>
-    private void ConfirmAdd()
+    private EnvProjectViewModel? ConfirmAdd()
     {
+        if (!IsAdding || ReadingFolder is not null || string.IsNullOrWhiteSpace(NewProject))
+        {
+            return null;
+        }
+
         using var read = _session.Read();
 
-        if (read.Vault is not { } vault)
+        if (read.Vault is not { } vault || _addingTo is not { } lifetime || !ReferenceEquals(_session.UnlockedFor(lifetime), vault))
         {
             Error = "The vault is locked. Unlock it, then try again.";
-            return;
+            return null;
         }
 
-        var project = NewProject.Trim();
-
-        // An empty name has nothing to refuse: the starts wait, dimmed, for one.
-        if (project.Length == 0)
-        {
-            return;
-        }
+        var project = NewProject;
 
         // Core's rule, so this screen and `keypaste project set` refuse the same names and cannot drift.
         if (!EnvConvention.IsValidProject(project, out var invalid))
         {
             RefuseNewProject(UseText.ProjectNameRefused(project, invalid));
-            return;
+            return null;
         }
 
         if (ProjectCatalog.Read(vault).Find(project) is not null)
         {
             RefuseNewProject(UseText.ProjectExists(project));
-            return;
+            return null;
         }
 
-        // A project is its tagged entries, and its first variable creates the variable's own tagged item, so nothing is written yet; the
-        // same is true of `keypaste project set`, and saying otherwise would be a second convention.
+        // A project's first variable creates its first tagged item. Opening the project writes nothing.
         IsAdding = false;
+        _addingTo = null;
         Error = null;
+        if (!lifetime.IsLive)
+        {
+            return null;
+        }
+
         Open(project);
+        return lifetime.IsLive && string.Equals(OpenProject?.Name, project, StringComparison.Ordinal) ? OpenProject : null;
     }
 
-    private void StartDotEnv()
+    private void StartDotEnv() => ConfirmAdd()?.Paste.PasteCommand.Press();
+
+    /// <summary>A dropped file belongs to this name and this draft, even when the next one has the same name.</summary>
+    internal FileDrop? OfferDotEnv(string path, string file)
     {
-        ConfirmAdd();
-        OpenProject?.Paste.PasteCommand.Press();
+        if (!StartsReady)
+        {
+            return null;
+        }
+
+        var draft = _draft;
+        var project = DisplayTextSanitizer.Sanitize(NewProject).Text;
+        return new FileDrop($"Import {file} into {project}", Take, OnItem: false, Icon: "braces", Draft: draft);
+
+        void Take()
+        {
+            if (ReferenceEquals(draft, _draft) && StartsReady)
+            {
+                ConfirmAdd()?.Folder.ReviewFile(path);
+            }
+        }
     }
 
     /// <summary>Reads the chosen folder off the window's thread, its line and spinner saying so, then opens the project on its files' review.</summary>
     private async Task StartFolderAsync()
     {
-        if (_picker is null || await _picker.PickDotEnvFolderAsync(null).ConfigureAwait(true) is not { } folder)
+        var draft = _draft;
+        if (_picker is null || !StartsReady)
+        {
+            return;
+        }
+
+        var folder = await _picker.PickDotEnvFolderAsync(null).ConfigureAwait(true);
+        if (folder is null || !ReferenceEquals(draft, _draft) || !StartsReady)
         {
             return;
         }
@@ -684,6 +725,11 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         try
         {
+            if (!ReferenceEquals(draft, _draft) || _addingTo is not { IsLive: true })
+            {
+                return;
+            }
+
             found = await Task.Run(() => FolderEnvScan.Candidates(folder)).ConfigureAwait(true);
         }
         finally
@@ -691,13 +737,20 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             ReadingFolder = null;
         }
 
-        ConfirmAdd();
-        OpenProject?.Folder.ReviewFolder(folder, found);
+        if (ReferenceEquals(draft, _draft) && StartsReady)
+        {
+            ConfirmAdd()?.Folder.ReviewFolder(folder, found);
+        }
     }
 
     private void OpenTaken()
     {
-        var project = NewProject.Trim();
+        if (!IsNameTaken || _addingTo is not { IsLive: true })
+        {
+            return;
+        }
+
+        var project = NewProject;
         CancelAdd();
         Open(project);
     }

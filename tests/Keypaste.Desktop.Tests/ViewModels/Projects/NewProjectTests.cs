@@ -79,6 +79,8 @@ public sealed class NewProjectTests : IDisposable
     [InlineData("billing/api", "A project name can’t contain /")]
     [InlineData("billing\\api", "A project name can’t contain \\")]
     [InlineData("billing\u0007api", "A project name can’t contain control characters")]
+    [InlineData(" billing-api ", "The project name cannot begin or end with whitespace")]
+    [InlineData("acme-api ", "The project name cannot begin or end with whitespace")]
     public void A_name_core_refuses_is_refused_in_place_and_the_starts_wait(string name, string refusal)
     {
         using var screen = Adding();
@@ -152,8 +154,7 @@ public sealed class NewProjectTests : IDisposable
     [Fact]
     public async Task The_folder_start_reads_the_folder_with_the_starts_waiting_then_reviews_its_files()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "billing-api")).FullName;
-        File.WriteAllText(Path.Combine(folder, ".env"), "PORT=8080\n");
+        var folder = FolderWithFile();
         _picker.DotEnvFolder = folder;
         using var screen = Adding();
         screen.NewProject = "billing-api";
@@ -188,5 +189,93 @@ public sealed class NewProjectTests : IDisposable
         Assert.True(screen.IsAdding);
         Assert.Null(screen.ReadingFolder);
         Assert.Equal([true, true, true], Starts(screen));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Cancelling_a_scan_never_reviews_in_the_previous_project_or_a_fresh_draft_of_the_same_name(bool duringRead, bool beginAgain)
+    {
+        using var screen = Adding();
+        var previous = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
+        screen.NewProject = "billing-api";
+        _picker.DotEnvFolder = FolderWithFile();
+        var cancelled = false;
+        screen.PropertyChanged += (_, e) =>
+        {
+            if (!cancelled && e.PropertyName == nameof(screen.ReadingFolder) && screen.IsReadingFolder == duringRead)
+            {
+                cancelled = true;
+                screen.CancelAddCommand.Press();
+                if (beginAgain)
+                {
+                    screen.BeginAddCommand.Press();
+                    screen.NewProject = "billing-api";
+                }
+            }
+        };
+
+        await screen.StartFolderCommand.ExecuteAsync(null);
+
+        Assert.True(cancelled);
+        Assert.Equal(beginAgain, screen.IsAdding);
+        Assert.Equal(beginAgain, screen.StartsReady);
+        Assert.Null(screen.ReadingFolder);
+        Assert.Same(previous, screen.OpenProject);
+        Assert.Null(previous.Folder.ReviewFileName);
+    }
+
+    [Fact]
+    public async Task A_scan_cannot_follow_the_session_into_a_different_vault()
+    {
+        using var other = new TempVault();
+        using var screen = Adding();
+        screen.NewProject = "billing-api";
+        _picker.DotEnvFolder = FolderWithFile();
+        screen.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(screen.ReadingFolder) && screen.IsReadingFolder)
+            {
+                _session.Lock(VaultLockReason.Manual);
+                using var master = TempVault.Secret(TempVault.Password);
+                Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(other.Path_, master.Value));
+            }
+        };
+
+        try
+        {
+            await screen.StartFolderCommand.ExecuteAsync(null);
+            Assert.Equal(other.Path_, _session.VaultPath);
+            Assert.False(screen.StartsReady);
+            Assert.Null(screen.OpenProject?.Folder.ReviewFileName);
+        }
+        finally
+        {
+            _session.Lock(VaultLockReason.Manual);
+        }
+    }
+
+    [Fact]
+    public void A_project_created_since_the_form_opened_does_not_redirect_a_paste_to_the_previous_project()
+    {
+        _clipboard.Plant("PORT=8080\n");
+        using var screen = Adding();
+        var previous = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
+        screen.NewProject = "billing-api";
+        ProjectVariables.Set(_session.Unlocked!, "billing-api", "PORT", "8081");
+
+        screen.StartDotEnvCommand.Press();
+
+        Assert.True(screen.IsAdding);
+        Assert.Equal("billing-api already exists.", screen.NewProjectProblem);
+        Assert.Same(previous, screen.OpenProject);
+        Assert.Null(previous.Paste.PasteCommand.ExecutionTask);
+    }
+
+    private string FolderWithFile()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "billing-api")).FullName;
+        File.WriteAllText(Path.Combine(folder, ".env"), "PORT=8080\n");
+        return folder;
     }
 }

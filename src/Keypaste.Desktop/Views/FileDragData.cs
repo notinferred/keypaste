@@ -19,6 +19,8 @@ internal static class FileDragData
     {
         private (string Path, T Answer)? _last;
 
+        internal T? Last => _last is { } last ? last.Answer : default;
+
         internal T Of(string path, Func<string, T> judge)
         {
             if (_last is { } last && string.Equals(last.Path, path, StringComparison.Ordinal))

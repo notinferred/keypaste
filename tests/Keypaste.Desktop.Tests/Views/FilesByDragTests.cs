@@ -423,6 +423,55 @@ public sealed class FilesByDragTests
     });
 
     [Fact]
+    public Task A_dotenv_drop_on_New_project_waits_for_a_valid_name_and_reviews_in_that_project() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell("keypaste-drop-new-project-");
+        var env = FileIn(shell.Home, ".env", "PORT=8023\n");
+        shell.Shell.NewProjectCommand.Press();
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        Assert.Null(shell.Shell.OfferFile(env));
+        screen.NewProject = "billing";
+        Assert.Null(shell.Shell.OfferFile(env));
+        screen.NewProject = "newproject";
+        shell.Settle();
+        var at = WindowDrag.Centre(shell.Window, shell.Named<Border>("ContentArea"));
+        WindowDrag.Over(shell.Window, at, WindowDrag.Files(env));
+        Assert.Equal("Import .env into newproject", Caption(Cue(shell.Window)));
+
+        WindowDrag.Drop(shell.Window, at, WindowDrag.Files(env));
+
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.False(screen.IsAdding);
+        var opened = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
+        Assert.Equal("newproject", opened.Name);
+        Assert.Equal(".env", opened.Folder.ReviewFileName);
+        Assert.True(opened.Folder.IsReviewingMove);
+        Assert.Null(ProjectCatalog.Read(shell.Session.Unlocked!).Find("newproject"));
+    });
+
+    [Fact]
+    public Task A_drag_that_outlives_New_project_does_not_go_to_the_previously_open_project() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell("keypaste-drop-cancelled-project-");
+        var env = FileIn(shell.Home, ".env", "PORT=8023\n");
+        shell.Shell.NewProjectCommand.Press();
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        screen.NewProject = "newproject";
+        shell.Settle();
+        var at = WindowDrag.Centre(shell.Window, shell.Named<Border>("ContentArea"));
+        WindowDrag.Over(shell.Window, at, WindowDrag.Files(env));
+        Assert.Equal("Import .env into newproject", Caption(Cue(shell.Window)));
+        screen.CancelAddCommand.Press();
+        shell.Settle();
+
+        WindowDrag.Drop(shell.Window, at, WindowDrag.Files(env));
+
+        var previous = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
+        Assert.Equal("billing", previous.Name);
+        Assert.Null(previous.Folder.ReviewFileName);
+    });
+
+    [Fact]
     public Task Another_file_attaches_to_the_open_item_and_the_cap_still_holds() => HeadlessSession.On(() =>
     {
         using var shell = Shell("keypaste-drop-attach-");
