@@ -117,6 +117,11 @@ internal sealed class FindAccessTool(
                 : answers[0].Listing.Reason);
         }
 
+        if (vaults.WithholdPartialResults(answers, cancellationToken))
+        {
+            return ToolResults.Refuse(ToolText.LookupWithdrawn);
+        }
+
         foreach (var each in shown)
         {
             vaults.Saw(each.Route, each.Found.Select(item => item.Entry.Listing.Name), each.Projects.Select(project => project.Name));

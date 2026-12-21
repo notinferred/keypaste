@@ -746,6 +746,9 @@ internal static class ToolText
         the tool again. This call was recorded in the audit log as denied.
         """;
 
+    /// <summary>Some vaults may already have answered and recorded their part of the lookup.</summary>
+    internal const string LookupWithdrawn = "keypaste: DENIED. The request was withdrawn before the lookup finished.";
+
     /// <summary>Why a request was abandoned. Rarely read: the client has already stopped listening.</summary>
     internal const string Cancelled = """
         keypaste: DENIED. The request was withdrawn before anybody answered it, so keypaste denied it

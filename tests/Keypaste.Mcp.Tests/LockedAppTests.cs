@@ -23,6 +23,7 @@ namespace Keypaste.Mcp.Tests;
 [Trait("Level", "Integration")]
 public sealed class LockedAppTests
 {
+    private const string _lookupTitle = "STRIPE_KEY";
     private const string _nobody = "the keypaste app does not have the vault unlocked";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
@@ -838,13 +839,30 @@ public sealed class LockedAppTests
         Assert.Equal<(string?, string?)>(writeFails ? [(row.VaultKey, "failed")] : [], harness.AuditLines().Select(Line).Select(line => (Text(line, "vault"), Text(line, "method"))));
     }
 
-    [Fact]
-    public async Task ClosingInputDuringDelivery_WithdrawsEveryLockedNoticeAndWithholdsTheOpenVaultsNames()
+    private static void AnswerLookup(FakeApprover owner)
+    {
+        var listed = new ListedEntry(new EntryName("env/dev", _lookupTitle), ["password"], []);
+        owner.Names = new NamesReply(true, [listed], string.Empty, true);
+        owner.Found = new FindReply(true, [new FoundAccess(new IndexedEntry(listed, ItemKind.Login, null, null), [])], string.Empty, true);
+    }
+
+    private static void AssertLookupWithdrawn(CallToolResult result)
+    {
+        Assert.True(result.IsError);
+        Assert.Null(result.StructuredContent);
+        var text = TextOf(result);
+        Assert.Contains("withdrawn", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_lookupTitle, text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ToolText.ListToolName)]
+    [InlineData(ToolText.FindToolName)]
+    public async Task ClosingInputDuringDelivery_WithdrawsEveryLockedNoticeAndWithholdsTheOpenVaultsNames(string tool)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme", "Shared");
         var personal = harness.OwnerOf("Personal");
-        const string title = "PRIVATE-ITEM-NAME";
-        personal.Names = new NamesReply(true, [new ListedEntry(new EntryName("env/dev", title), ["password"], [])], string.Empty, true);
+        AnswerLookup(personal);
         personal.StartApproving();
         var client = await harness.StartAsync();
         var clock = new ManualClock();
@@ -867,7 +885,7 @@ public sealed class LockedAppTests
             }
         };
 
-        var lookup = client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask();
+        var lookup = client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask();
         try
         {
             await both.Task.WaitAsync(_wait, Token);
@@ -876,10 +894,9 @@ public sealed class LockedAppTests
             Assert.NotEqual(keys[0], keys[1]);
             await harness.EndInputAsync();
             var result = await lookup.WaitAsync(_wait, Token);
-            Assert.True(result.IsError);
-            Assert.DoesNotContain(title, TextOf(result), StringComparison.Ordinal);
+            AssertLookupWithdrawn(result);
             Assert.Empty(waiting.Waiting);
-            Assert.Single(personal.ListingsReceived);
+            Assert.Equal(1, personal.ListingsReceived.Count + personal.SearchesReceived.Count);
             Assert.Empty(harness.AuditLines());
             clock.Advance(WaitingToUnlock.Expiry);
             var lines = app.Lines();
@@ -893,6 +910,65 @@ public sealed class LockedAppTests
     }
 
     [Theory]
+    [InlineData(ToolText.ListToolName, true, true)]
+    [InlineData(ToolText.ListToolName, true, false)]
+    [InlineData(ToolText.ListToolName, false, true)]
+    [InlineData(ToolText.FindToolName, true, true)]
+    [InlineData(ToolText.FindToolName, true, false)]
+    [InlineData(ToolText.FindToolName, false, true)]
+    public async Task AfterOneVaultAnswers_AWithdrawnLookupReturnsNoNames(string tool, bool cancel, bool canWrite)
+    {
+        await using var harness = McpHarness.OfVaults("North", "South");
+        var client = await harness.StartAsync();
+        var clock = new ManualClock();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var log = new OwnerLog(Path.Combine(home, "app"));
+        var waiting = new WaitingToUnlock(clock, () => canWrite ? log.Log : null);
+        using var north = ListenFor(harness, "North", waiting, TimeProvider.System);
+        using var south = ListenFor(harness, "South", waiting, TimeProvider.System);
+        var owner = harness.OwnerOf("North");
+        AnswerLookup(owner);
+        var lookup = client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2, _wait, "both waits missing");
+        owner.StartApproving();
+        waiting.Unlocked(harness.VaultPath);
+        await Eventually.HoldsAsync(() => owner.ListingsReceived.Count + owner.SearchesReceived.Count == 1, _wait, "first owner did not answer");
+        // Leave the bridge two status periods to collect this reply while the other vault still waits.
+        await Task.Delay(UnlockHold.Poll + UnlockHold.Poll, Token);
+        Assert.False(lookup.IsCompleted);
+        var held = Assert.Single(waiting.Waiting);
+        if (cancel)
+        {
+            await harness.EndInputAsync();
+        }
+        else
+        {
+            waiting.Refuse(held.Token);
+        }
+
+        var result = await lookup.WaitAsync(_wait, Token);
+        clock.Advance(WaitingToUnlock.Expiry);
+        var bridge = harness.AuditLines().Select(Line).ToList();
+        var line = Assert.Single(log.Lines().Concat(bridge));
+        Assert.Equal(held.VaultKey, Text(line, "vault"));
+        Assert.Equal(canWrite ? "cancelled" : "failed", Text(line, "method"));
+        Assert.Equal("denied", Text(line, "decision"));
+        Assert.Equal(!canWrite, bridge.Count > 0);
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal(1, owner.ListingsReceived.Count + owner.SearchesReceived.Count);
+        if (cancel)
+        {
+            AssertLookupWithdrawn(result);
+        }
+        else
+        {
+            Assert.False(result.IsError, TextOf(result));
+            Assert.Contains(_lookupTitle, TextOf(result), StringComparison.Ordinal);
+            Assert.NotNull(result.StructuredContent);
+        }
+    }
+
+    [Theory]
     [InlineData(ToolText.ListToolName, true)]
     [InlineData(ToolText.ListToolName, false)]
     [InlineData(ToolText.FindToolName, true)]
@@ -901,18 +977,18 @@ public sealed class LockedAppTests
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme");
         var personal = harness.OwnerOf("Personal");
-        personal.Names = new NamesReply(true, [], string.Empty, true);
-        personal.Found = new FindReply(true, [], string.Empty, true);
+        AnswerLookup(personal);
         personal.StartApproving();
         var client = await harness.StartAsync();
         var clock = new ManualClock();
         using var app = new OwnerLog(Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app"));
         var waiting = new WaitingToUnlock(clock, () => app.Log);
         using var acme = ListenFor(harness, "Acme", waiting, TimeProvider.System);
-        Dictionary<string, object?> arguments = tool == ToolText.ListToolName ? [] : new() { ["text"] = "acme" };
 
-        var result = await client.CallToolAsync(tool, arguments, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
+        var result = await client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
         Assert.False(result.IsError, TextOf(result));
+        Assert.Contains(_lookupTitle, TextOf(result), StringComparison.Ordinal);
+        Assert.NotNull(result.StructuredContent);
         Assert.Equal(1, personal.ListingsReceived.Count + personal.SearchesReceived.Count);
         var row = Assert.Single(waiting.Waiting);
         Assert.Equal("item names", row.Asked);

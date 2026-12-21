@@ -118,6 +118,11 @@ internal sealed class ListEntryNamesTool(
                 : answers[0].Listing.Reason);
         }
 
+        if (vaults.WithholdPartialResults(answers, cancellationToken))
+        {
+            return ToolResults.Refuse(ToolText.LookupWithdrawn);
+        }
+
         foreach (var (route, names, _) in shown)
         {
             vaults.Saw(route, names.Select(entry => entry.Name), []);

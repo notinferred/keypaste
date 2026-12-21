@@ -6,7 +6,7 @@ namespace Keypaste.Mcp;
 /// <summary>Shows a locked vault that the agent asked for names while another vault answered.</summary>
 internal static class LockedApp
 {
-    /// <summary>Returns each vault's own answer unless the agent withdrew the lookup during delivery.</summary>
+    /// <summary>Withdraws only locked notices. Each open vault keeps its actual answer for the audit.</summary>
     internal static async Task<VaultAnswer[]> TellAsync(VaultAnswer[] answers, CancellationToken cancellationToken, CancellationToken inputEnded)
     {
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, inputEnded);
@@ -31,7 +31,7 @@ internal static class LockedApp
 
     private static async Task<VaultAnswer> WithdrawAsync(VaultAnswer answer, LockedAppEndpoint.LookupNotice? notice)
     {
-        if (answer.Listing.Availability != VaultAvailability.Available && !answer.Listing.LockedInApp)
+        if (!answer.Listing.LockedInApp)
         {
             return answer;
         }

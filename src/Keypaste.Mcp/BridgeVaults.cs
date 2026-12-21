@@ -187,6 +187,10 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
     }
 
+    /// <summary>Check after recording each vault's answer, before sharing or remembering names from either lookup round.</summary>
+    internal bool WithholdPartialResults(IReadOnlyList<VaultAnswer> answers, CancellationToken cancellationToken) =>
+        answers.Count > 1 && (cancellationToken.IsCancellationRequested || InputEnded.IsCancellationRequested);
+
     /// <summary>Notes the items and projects a search or listing showed in a vault, so a request naming one of them finds its vault.</summary>
     internal void Saw(VaultRoute route, IEnumerable<EntryName> items, IEnumerable<string> projects)
     {
