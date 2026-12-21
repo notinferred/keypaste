@@ -103,6 +103,23 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
+  <!-- Machine names also take .mono below, including in a row title. -->
+  <Style Selector=":is(TextBlock).row-title">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+  </Style>
+
+  <!-- A heading labels the group that follows. A project name takes .mono below, and the count keeps the label size. -->
+  <Style Selector=":is(TextBlock).section-heading">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector=":is(TextBlock).section-heading:not(.count)">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
+  </Style>
+
   <!-- Anything machine-readable: keys, values, refs, paths, commands, tokens, timestamps. -->
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
@@ -124,10 +141,6 @@
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="-0.2" />
-  </Style>
-  <Style Selector=":is(TextBlock).row-title">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <Style Selector=":is(TextBlock).primary">

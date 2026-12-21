@@ -8,7 +8,6 @@
     Grouped rows, the design's one container on every screen: inset panels as System Settings draws them.
       StackPanel.sections    a page's column of sections, 20 apart, at most 640 wide from the page's left edge
       StackPanel.section     one section: its heading, its group and a caption under it, 6 apart
-      TextBlock.section-heading  the heading over a group, Locking or Custom fields: 12/600 secondary, in line with the rows' labels
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
@@ -116,13 +115,6 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector=":is(TextBlock).section-heading">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="Margin" Value="14,0,0,0" />
   </Style>
   <Style Selector="ctl|FieldRow.top-label /template/ TextBlock#Label">
     <Setter Property="VerticalAlignment" Value="Top" />
@@ -273,39 +265,6 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <!-- A row of the two-line list: a tile, title and one secondary line, and an optional time. -->
-  <Style Selector="ListBox.two-line > ListBoxItem">
-    <Setter Property="Padding" Value="12,8" />
-    <Setter Property="MinHeight" Value="48" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-  </Style>
-  <!-- Items' and Trash's rows, as Mail draws a message: a monogram, two lines and the time, a little tighter. -->
-  <Style Selector="ListBox.two-line.monograms > ListBoxItem">
-    <Setter Property="Padding" Value="10,6,12,6" />
-    <Setter Property="MinHeight" Value="44" />
-  </Style>
-  <!-- A day's heading over the rows that changed in it, as Outlook heads mail: 11/600, muted, never chosen. -->
-  <Style Selector="ListBox.two-line > ListBoxItem.heading">
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="10,8,10,4" />
-  </Style>
-  <Style Selector="ListBox.two-line > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector=":is(TextBlock).row-section">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Border.row-tile">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="30" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-  </Style>
-
-
   <!-- A boxed table (DESIGN, Boxed table): the table fill in a hairline ring, radius 10, rows 38 high, the name in the secondary text. -->
   <Style Selector="Border.group.boxed">
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
@@ -335,15 +294,6 @@
   <Style Selector="views|PlaceFrame StackPanel.section">
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
-  <!-- A table's label above it, Unlock methods or Limits for an agent: the label size in the dim text. -->
-  <Style Selector="views|PlaceFrame TextBlock.section-heading, StackPanel#AgentDetail TextBlock.section-heading">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Margin" Value="0" />
-  </Style>
-
   <!--
     A place's boxed table, as Settings draws it: rows 38 high whose words sit 14 in and 12 from the end,
     the name column the design's 220 in the muted text, then the value, then the row's control at the end.

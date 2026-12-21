@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -9,9 +10,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// The seeder reads every state the design lists, including a narrow window's (410, 411), whose rail marks its selected row without a
-/// place's words: such a state is not a sectioned place's, and is listed missing with its reason rather than stopping the run. A state
-/// it can't show as drawn, such as a page with a sheet open over it, is listed missing too, never drawn without the sheet.
+/// The seeder opens each supported sample at the drawn size and reports why it can't show the others.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class DrawSeededStatesTests
@@ -57,6 +56,50 @@ public sealed class DrawSeededStatesTests
             Assert.Equal(1, shell.Clipboard.Landings);
             Assert.Equal(seconds, shell.Clipboard.SecondsLeft);
             Assert.Contains($"Clears in {seconds} s", ShownText.Runs(window));
+            checkedFrame = true;
+        });
+
+        Assert.Empty(missing);
+        Assert.True(checkedFrame);
+    });
+
+    [Fact]
+    public Task A_projects_own_rows_lead_a_grouped_list_and_keep_their_access_marks() => HeadlessSession.On(() =>
+    {
+        var sample = new DrawnSample(
+            Vault: "Example",
+            Sidebar: [new("All items", null, "2", false, true), new("service", "Projects", "1", false, false), new("Accounts", "Folders", "1", false, false)],
+            List: new("All items", "2", "Recent", "All kinds",
+                [new(".env", "braces", null, true, false, false, "service"), new("First", "globe", null, false, true, false, "Accounts")],
+                [new("service", "1", false), new("Accounts", "1", false)]),
+            Item: new("First", "Login", "globe", null),
+            Fields: [],
+            Tables: ["Location | Folders › Accounts"],
+            Menus: null,
+            Search: null,
+            Strip: null);
+
+        var checkedFrame = false;
+        var missing = ScreenDrawing.DrawSamples([("grouped", "states/main-window.html", sample)], ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (window, _) =>
+        {
+            var root = window.FindControl<ContentControl>("Root")!;
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+            var list = Assert.IsType<EntriesViewModel>(shell.Content);
+            Assert.Equal(["service", "Accounts"], list.ListedRows.OfType<ListSection>().Select(section => section.Title));
+            Assert.True(list.ListedRows.OfType<ListSection>().First().IsProject);
+            var headers = window.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("section-fold")).ToList();
+            Assert.Equal(2, headers.Count);
+            foreach (var header in headers)
+            {
+                var container = header.FindAncestorOfType<ListBoxItem>()!;
+                var section = Assert.IsType<ListSection>(container.DataContext);
+                var title = Assert.Single(header.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == section.Title);
+                Assert.Equal((28d, 28d, 8d, section.IsProject ? 12.5 : 11.5),
+                    (container.Bounds.Height, header.Bounds.Height, header.Padding.Top, title.FontSize));
+            }
+
+            Assert.Equal("env/service/.env", Assert.Single(list.Rows, row => row.HasAgentMark).Path);
+            Assert.Equal("Accounts/First", list.Selected!.Path);
             checkedFrame = true;
         });
 
@@ -168,6 +211,30 @@ public sealed class DrawSeededStatesTests
         Assert.Null(states.Single(state => state.Id == "unclear").Sample!.Vault);
     }
 
+    [Theory]
+    [InlineData(ScreenDrawing.DrawingWidth, 1100, true)]
+    [InlineData(860, 860, false)]
+    public Task A_narrow_window_keeps_its_drawn_size_unless_a_check_requests_another_width(int width, int expected, bool sidebar) => HeadlessSession.On(() =>
+    {
+        var state = Assert.Single(new StateChecks.Inputs(StateChecks.Committed()).Named("410-narrow-1100"));
+        var checkedFrame = false;
+        var missing = ScreenDrawing.DrawSamples([state], ScreenDrawing.NoExport, width, 1, (window, _) =>
+        {
+            var view = Assert.IsType<ShellView>(window.FindControl<ContentControl>("Root")!.Content);
+            var entries = Assert.IsType<EntriesViewModel>(Assert.IsType<ShellViewModel>(view.DataContext).Content);
+            Assert.Equal(expected, window.Bounds.Width);
+            Assert.Equal(800, window.Bounds.Height);
+            Assert.Equal(sidebar, view.FindControl<Border>("Sidebar")!.IsEffectivelyVisible);
+            Assert.NotEqual(sidebar, view.FindControl<Border>("Rail")!.IsEffectivelyVisible);
+            Assert.Equal(state.Sample!.Item!.Title, entries.Selected!.Title);
+            Assert.Contains(entries.Selected.Title, ShownText.Runs(window));
+            checkedFrame = true;
+        });
+
+        Assert.Empty(missing);
+        Assert.True(checkedFrame);
+    });
+
     [Fact]
     public Task A_selected_rail_row_with_no_place_is_listed_missing_not_thrown() => HeadlessSession.On(() =>
     {
@@ -178,7 +245,8 @@ public sealed class DrawSeededStatesTests
             var list = Path.Combine(directory, "states.json");
             File.WriteAllText(list, """
                 {"states": [
-                  {"id": "410-narrow-1100", "file": "final-2026-12-13/screens/410-narrow-1100.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}, {"place": "Settings"}]}},
+                  {"id": "410-narrow-1100", "file": "final-2026-12-13/screens/410-narrow-1100.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}, {"place": "Settings"}],
+                    "list": {"rows": [{"name": "One", "selected": true}]}, "item": {"title": "One"}}},
                   {"id": "411-narrow-820", "file": "final-2026-12-13/screens/411-narrow-820.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}]}}
                 ]}
                 """);
@@ -186,7 +254,8 @@ public sealed class DrawSeededStatesTests
             var missing = ScreenDrawing.DrawSeededStates(list, Path.Combine(directory, "out"));
 
             Assert.Equal(["410-narrow-1100", "411-narrow-820"], missing.Keys.Order(StringComparer.Ordinal));
-            Assert.All(missing.Values, reason => Assert.StartsWith("the seeder doesn't show ", reason, StringComparison.Ordinal));
+            Assert.Equal("the icon rail has no matching named sidebar", missing["410-narrow-1100"]);
+            Assert.StartsWith("the seeder doesn't show ", missing["411-narrow-820"], StringComparison.Ordinal);
         }
         finally
         {

@@ -274,6 +274,11 @@ public sealed class SidebarAddTests
         var projects = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
         Assert.True(projects.IsAdding);
         Assert.Null(shell.Shell.SelectedSidebarRow);
+        var stages = shell.Named<ListBox>("NewProjectStages");
+        var heading = Assert.IsType<ListBoxItem>(stages.ContainerFromIndex(0));
+        Assert.False(heading.Focusable);
+        Assert.False(heading.IsEffectivelyEnabled);
+        Assert.True(Assert.IsType<ListBoxItem>(stages.ContainerFromIndex(1)).IsSelected);
         var name = shell.Named<TextBox>("NewProjectName");
         Assert.True(name.IsFocused);
         Assert.Equal(Strings.ProjectName, Avalonia.Automation.AutomationProperties.GetName(name));

@@ -517,7 +517,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Locks now, off the UI thread, so the window keeps painting until the endpoint has stopped.</summary>
     internal AsyncRelayCommand LockCommand { get; }
 
-    /// <summary>Whether this app is answering agents for the vault, as its authority says; the Agents row's dot.</summary>
+    /// <summary>Whether this app is answering agents for the vault, as its authority says.</summary>
     internal bool AgentsServing
     {
         get => _agentsServing;
@@ -525,14 +525,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _agentsServing, value))
             {
-                ShowAgentsDot();
+                ShowAgentsStatus();
             }
         }
     }
 
     /// <summary>
     /// Whether this app answers agents for the vault but refuses every request, because its audit log
-    /// will not open; the Agents row's dot then shows danger in place of ok.
+    /// will not open. The Agents row then shows a warning.
     /// </summary>
     internal bool AgentsRefusing
     {
@@ -541,7 +541,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _agentsRefusing, value))
             {
-                ShowAgentsDot();
+                ShowAgentsStatus();
             }
         }
     }
@@ -1875,7 +1875,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private NavItem AgentsRow => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
 
-    private void ShowAgentsDot()
+    private void ShowAgentsStatus()
     {
         AgentsRow.DotLive = _agentsServing && !_agentsRefusing;
         AgentsRow.DotDanger = _agentsServing && _agentsRefusing;

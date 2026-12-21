@@ -122,7 +122,7 @@
 
     <!-- Rules narrower than the table above: for an agent, this vault, a project or every type. The most specific rule decides. -->
     <StackPanel Name="ScopedRulesSection" Classes="section" IsVisible="{Binding !HasProblem}">
-      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.MoreSpecificRules}" />
+      <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.MoreSpecificRules}" />
       <Border Classes="group" IsVisible="{Binding HasScopedRules}">
         <ItemsControl Name="ScopedRules" ItemsSource="{Binding ScopedRules}">
           <ItemsControl.ItemsPanel>

@@ -82,6 +82,7 @@
                 <ListBox Name="Rows"
                          AutomationProperties.Name="{x:Static res:Strings.Items}"
                          Classes="items"
+                         ctl:ListRow.HeadingType="{x:Type itemsvm:ListSection}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ItemsSource="{Binding ListedRows}"
                          SelectionMode="Multiple"
@@ -103,8 +104,8 @@
                               AutomationProperties.Name="{Binding FoldLabel}">
                         <StackPanel>
                           <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" />
-                          <TextBlock Classes="row-section" Classes.mono="{Binding IsProject}" Text="{Binding Title}" />
-                          <TextBlock Classes="size-11 muted" Text="{Binding CountText}" />
+                          <TextBlock Classes="section-heading" Classes.mono="{Binding IsProject}" Text="{Binding Title}" />
+                          <TextBlock Classes="section-heading count" Text="{Binding CountText}" />
                         </StackPanel>
                       </Button>
                     </DataTemplate>

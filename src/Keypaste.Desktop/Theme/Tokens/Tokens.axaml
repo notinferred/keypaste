@@ -716,8 +716,8 @@
   <CornerRadius x:Key="KpTrailCornerRadius">4</CornerRadius>
   <Thickness x:Key="KpTrailPadding">4,0</Thickness>
   <x:Double x:Key="KpTrailMaxWidth">90</x:Double>
-  <x:Double x:Key="KpSectionFoldMinHeight">26</x:Double>
-  <Thickness x:Key="KpSectionFoldPadding">12,0</Thickness>
+  <x:Double x:Key="KpSectionFoldMinHeight">28</x:Double>
+  <Thickness x:Key="KpSectionFoldPadding">12,8,12,0</Thickness>
   <x:Double x:Key="KpSectionFoldSpacing">6</x:Double>
   <Thickness x:Key="KpRowPadding">12,6</Thickness>
   <Thickness x:Key="KpListItemMargin">0,0,0,2</Thickness>
@@ -728,16 +728,11 @@
   <Thickness x:Key="KpSidebarRowSectionPadding">12,0,12,6</Thickness>
   <Thickness x:Key="KpRailRowMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpRailRowGapMargin">0,12,0,2</Thickness>
-  <Thickness x:Key="KpItemRowMargin">6,0</Thickness>
-  <Thickness x:Key="KpItemRowPadding">12,0</Thickness>
   <Thickness x:Key="KpItemRowSegmentedPadding">2</Thickness>
   <Thickness x:Key="KpPlaceIconMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
   <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
-  <x:Double x:Key="KpRowsMinHeight">52</x:Double>
-  <Thickness x:Key="KpRowsPadding">12,0</Thickness>
-  <x:Double x:Key="KpTableMinHeight">36</x:Double>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
   <Thickness x:Key="KpSegmentedPadding">12,4</Thickness>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>
@@ -845,7 +840,8 @@
   <x:Double x:Key="KpLogFiltersGap">6</x:Double>
   <Thickness x:Key="KpLogFiltersMargin">0,0,0,10</Thickness>
   <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
-  <x:Double x:Key="KpLogRowHeight">34</x:Double>
+  <!-- The summary and the divider below the whole record take 34 together. -->
+  <x:Double x:Key="KpLogSummaryHeight">33</x:Double>
   <Thickness x:Key="KpHairlineBottom">0,0,0,1</Thickness>
   <x:Double x:Key="KpLogTimeWidth">118</x:Double>
   <x:Double x:Key="KpLogActorWidth">136</x:Double>

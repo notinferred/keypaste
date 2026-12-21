@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -37,7 +36,6 @@ internal sealed partial class EntriesView : UserControl
 
         var list = this.FindControl<ItemListView>("List")!;
         _rows = list.Rows;
-        _rows.ContainerPrepared += OnRowPrepared;
         _rows.SelectionChanged += OnRowsSelectionChanged;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerPressedEvent, OnRowPressed, RoutingStrategies.Tunnel);
@@ -209,23 +207,6 @@ internal sealed partial class EntriesView : UserControl
 
         _rows.ScrollIntoView(index);
         (_rows.ContainerFromIndex(index) ?? _rows).Focus(NavigationMethod.Tab);
-    }
-
-    /// <summary>A section's heading folds its rows and cannot be chosen.</summary>
-    private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        var item = e.Container.DataContext;
-        e.Container.Classes.Set("heading", item is ListSection);
-
-        // A container is reused for another row, so a heading's spoken fold is set or cleared each time.
-        if (item is ListSection)
-        {
-            AutomationProperties.SetName(e.Container, item.ToString());
-        }
-        else
-        {
-            e.Container.ClearValue(AutomationProperties.NameProperty);
-        }
     }
 
     /// <summary>

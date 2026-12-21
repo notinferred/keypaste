@@ -207,6 +207,7 @@
                       AutomationProperties.Name="{Binding ShowWholeLogLabel}" />
             </StackPanel>
           </Border>
+          <Separator IsVisible="{Binding FilterEmpty}" />
         </StackPanel>
 
         <!-- Lines of the file that are not records, said once under the table. -->

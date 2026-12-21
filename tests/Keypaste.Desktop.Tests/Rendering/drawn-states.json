@@ -1,5 +1,5 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row, the search field and New project (A77 to A83), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 410, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row, the search field and New project (A77 to A83), the item's menus and toasts (311 to 313, 413, 415, 423, 424) and the sheets' (A60 to A62), which StateChecks draws in every run. A sheet's states carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
   "A13-search--focused",
   "A13-search--typing",
@@ -95,7 +95,10 @@
   "A62-import-keepass--in-place",
   "A62-import-keepass--unreadable",
   "A62-import-keepass--export-imported",
-  "A82-search-field--filled-1280"
+  "A82-search-field--filled-1280",
+  "410-narrow-1100",
+  "A82-search-field--filled-1100",
+  "A82-search-field--filled-860"
  ],
  "states": [
   {
@@ -5385,6 +5388,195 @@
     ],
     "strip": "Claude Code has access until lock"
    }
+  },
+  {
+   "id": "410-narrow-1100",
+   "file": "final-2026-12-13/screens/410-narrow-1100.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Trash",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "section": "Folders",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings",
+      "section": "Folders"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": ".env.newsletter",
+       "icon": "braces",
+       "agent": true,
+       "selected": true
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      },
+      {
+       "name": "release-checklist",
+       "icon": "file-text"
+      },
+      {
+       "name": "GitHub recovery codes",
+       "icon": "password"
+      },
+      {
+       "name": ".env.release",
+       "icon": "braces",
+       "agent": true
+      },
+      {
+       "name": "Home router",
+       "icon": "globe"
+      },
+      {
+       "name": ".env",
+       "icon": "braces"
+      },
+      {
+       "name": "dashboard.contoso.com",
+       "icon": "globe"
+      },
+      {
+       "name": "Apple Developer",
+       "icon": "file-text"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "fabrikam.com",
+       "icon": "globe"
+      },
+      {
+       "name": "northwind.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "keypaste",
+       "icon": "file-text"
+      },
+      {
+       "name": "Host",
+       "icon": "globe"
+      },
+      {
+       "name": "imports.csv",
+       "icon": "file-text"
+      }
+     ]
+    },
+    "item": {
+     "title": ".env.newsletter",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env",
+      "Edit"
+     ]
+    },
+    "fields": [
+     {
+      "name": "DATABASE_URL",
+      "value": "••••••••••••••",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
+      "value": "••••••••••••••"
+     },
+     {
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "••••••••"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "••••••••••••••"
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "production",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Projects › keypaste-services",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago, by you"
+    ],
+    "strip": "Claude Code has access until lock"
+   },
+   "window": [
+    1100,
+    800
+   ],
+   "app": [
+    [
+     90,
+     0,
+     1100,
+     800
+    ]
+   ]
   },
   {
    "id": "412-all-kinds-menu",

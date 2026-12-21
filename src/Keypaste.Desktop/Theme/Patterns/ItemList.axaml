@@ -45,11 +45,11 @@
   <Style Selector="Button.kinds-menu > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpKindsMenuSpacing2}" />
   </Style>
-  <Style Selector="Button.list-menu TextBlock, Button.kinds-menu TextBlock">
+  <Style Selector="Button.list-menu > StackPanel > TextBlock, Button.kinds-menu > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.list-menu ctl|KpIcon, Button.kinds-menu ctl|KpIcon">
+  <Style Selector="Button.list-menu > StackPanel > ctl|KpIcon, Button.kinds-menu > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -68,10 +68,6 @@
   </Style>
 
   <!-- A row: its kind's icon muted until the row is chosen, then the accent; its name in the body weight. -->
-  <Style Selector="Grid.item-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
-  </Style>
   <Style Selector="Grid.item-row > Panel, Grid.item-row > :is(TextBlock).row-title">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -91,14 +87,8 @@
   <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
   </Style>
-  <Style Selector="Grid.item-row ctl|ItemIcon.row-kind">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ListBoxItem:selected Grid.item-row ctl|ItemIcon.row-kind">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-  </Style>
   <Style Selector="Grid.item-row :is(TextBlock).row-title">
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
   </Style>
   <!-- An unnamed item's site or username in its title's place, muted, so it doesn't read as a name. -->
   <Style Selector="Grid.item-row > :is(TextBlock).row-title.unnamed">
@@ -125,9 +115,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="FontWeight" Value="Normal" />
-  </Style>
-  <Style Selector="Button.section-fold">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="MinHeight" Value="{StaticResource KpSectionFoldMinHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpSectionFoldPadding}" />
   </Style>
@@ -137,15 +125,6 @@
   </Style>
   <Style Selector="Button.section-fold > StackPanel > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <!-- A section's heading: its words and count at the label size in dim, regular; a project's name in the monospace. -->
-  <Style Selector="Button.section-fold > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector="Button.section-fold > StackPanel > TextBlock.mono">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
   </Style>
   <Style Selector="Button.section-fold > StackPanel > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />

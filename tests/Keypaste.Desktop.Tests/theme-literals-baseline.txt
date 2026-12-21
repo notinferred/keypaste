@@ -34,10 +34,6 @@ Cards/ItemChangeWindow.axaml Size 1
 Cards/ItemChangeWindow.axaml Spacing 2
 Cards/ItemChangeWindow.axaml Width 1
 Cards/ItemPickWindow.axaml Width 1
-Cards/LoginChoiceWindow.axaml ColumnSpacing 1
-Cards/LoginChoiceWindow.axaml Height 1
-Cards/LoginChoiceWindow.axaml MaxHeight 1
-Cards/LoginChoiceWindow.axaml Padding 1
 Cards/LoginChoiceWindow.axaml Spacing 1
 Cards/LoginChoiceWindow.axaml Width 1
 MigrationSummaryWindow.axaml ColumnSpacing 4
@@ -82,12 +78,10 @@ TermsWindow.axaml Height 1
 TermsWindow.axaml Margin 3
 TermsWindow.axaml Spacing 3
 TermsWindow.axaml Width 1
-TrashView.axaml BorderThickness 1
-TrashView.axaml ColumnSpacing 5
-TrashView.axaml FontWeight 1
-TrashView.axaml Margin 6
-TrashView.axaml Padding 2
-TrashView.axaml Size 7
+TrashView.axaml ColumnSpacing 3
+TrashView.axaml Margin 4
+TrashView.axaml Padding 1
+TrashView.axaml Size 4
 TrashView.axaml Spacing 8
 UpdateNoticeView.axaml ColumnSpacing 1
 UpdateNoticeView.axaml Size 2

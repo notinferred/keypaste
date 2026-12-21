@@ -46,6 +46,11 @@ public sealed class OpenProjectRowTests
         Assert.Equal("acme-api", window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "ProjectTitle").Text);
         var stages = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "StageRows");
         Assert.Equal("dev", Assert.IsType<EnvProfileColumn>(stages.SelectedItem).Name);
+        var heading = Assert.IsType<ListBoxItem>(stages.ContainerFromItem(ProjectListHeading.Stages));
+        Assert.False(heading.Focusable);
+        Assert.False(heading.IsEffectivelyEnabled);
+        Assert.Equal(11.5, heading.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
+        Assert.True(Assert.IsType<ListBoxItem>(stages.ContainerFromItem(stages.SelectedItem!)).Focusable);
         var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
         Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
         var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");

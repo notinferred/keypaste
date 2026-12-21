@@ -240,7 +240,6 @@
                     <Border Grid.Column="3"
                             Name="AgentsDot"
                             Classes="dot place-mark"
-                            Classes.ok="{Binding DotLive}"
                             Classes.danger="{Binding DotDanger}"
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"
@@ -256,6 +255,7 @@
                      KeyboardNavigation.TabIndex="2"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
+                     ctl:ListRow.HeadingType="{x:Type shellvm:SectionRow}"
                      ItemsSource="{Binding SidebarRows}"
                      SelectedItem="{Binding SelectedSidebarRow}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -269,7 +269,7 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:SectionRow">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="size-11-5 place-label" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+                    <TextBlock Classes="section-heading" VerticalAlignment="Bottom" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
                     <Button x:Name="NewProjectButton" Grid.Column="1" Classes="ghost icon sm place-add" IsVisible="{Binding OffersNew}"
                             Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).NewProjectCommand, FallbackValue={x:Null}}"
                             ToolTip.Tip="{x:Static res:Strings.NewProject}" AutomationProperties.Name="{x:Static res:Strings.NewProject}">
@@ -315,7 +315,6 @@
                     <Border Name="RailAgentsMark" Classes="agent-mark rail-mark" IsVisible="{Binding HasAgentMark}" />
                     <Border Name="RailAgentsDot"
                             Classes="dot rail-mark"
-                            Classes.ok="{Binding DotLive}"
                             Classes.danger="{Binding DotDanger}"
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"

@@ -3,7 +3,7 @@ using Keypaste.Desktop.Navigation;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
-/// <summary>A place at the sidebar's foot, Security, Agents or Settings: its icon, its count and, for Agents, a status dot.</summary>
+/// <summary>A place at the sidebar's foot, Security, Agents or Settings: its icon, its count and, for Agents, its answering status.</summary>
 internal sealed partial class NavItem : ObservableObject
 {
     internal NavItem(Destination destination)
@@ -20,30 +20,30 @@ internal sealed partial class NavItem : ObservableObject
     /// <summary>The row's automation id, which no language changes.</summary>
     internal string AutomationId => $"Rail{Destination.Kind}";
 
-    /// <summary>The number at the right of the row, or empty. Always muted: a live signal is the dot's.</summary>
+    /// <summary>The number at the right of the row, or empty. Warnings have a mark of their own.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBadge), nameof(RailName))]
     internal partial string Count { get; set; } = string.Empty;
 
-    /// <summary>Whether the row has a status dot: Agents does, for whether agents can reach this vault.</summary>
+    /// <summary>Whether the row reports if agents can reach this vault.</summary>
     internal bool HasDot { get; init; }
 
-    /// <summary>Whether its dot is held back: while the vault in view is locked, its lock screen says what agents get (app additions A05).</summary>
+    /// <summary>While the vault in view is locked, its lock screen says what agents get.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsDot), nameof(DotWords), nameof(RailName), nameof(RailTip))]
     internal partial bool DotHidden { get; set; }
 
-    /// <summary>Whether the row draws its status dot now.</summary>
-    internal bool ShowsDot => HasDot && !DotHidden;
+    /// <summary>Only a refusal or a stopped service needs a warning mark.</summary>
+    internal bool ShowsDot => HasDot && !DotHidden && (DotStopped || DotDanger);
 
-    /// <summary>Whether the mark is a green dot: this app is answering agents for the vault.</summary>
+    /// <summary>Whether this app is answering agents for the vault.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped))]
+    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped), nameof(ShowsDot))]
     internal partial bool DotLive { get; set; }
 
     /// <summary>Whether the mark is a red diamond: this app holds the vault and refuses every agent request.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped))]
+    [NotifyPropertyChangedFor(nameof(DotWords), nameof(RailName), nameof(RailTip), nameof(DotStopped), nameof(ShowsDot))]
     internal partial bool DotDanger { get; set; }
 
     /// <summary>Whether the mark is a ring: this app is not answering agents for the vault.</summary>
@@ -57,8 +57,8 @@ internal sealed partial class NavItem : ObservableObject
     /// <summary>Whether the badge shows: Security's count of what needs review, Agents' of the requests waiting.</summary>
     internal bool HasBadge => Count.Length > 0;
 
-    /// <summary>The dot's state in words, which the accessible name and the tooltip both say.</summary>
-    internal string DotWords => !ShowsDot ? string.Empty : DotDanger ? "Refusing agents" : DotLive ? "Answering agents" : "Not answering agents";
+    /// <summary>The accessible name and tooltip say the status even while there is no warning mark.</summary>
+    internal string DotWords => !HasDot || DotHidden ? string.Empty : DotDanger ? "Refusing agents" : DotLive ? "Answering agents" : "Not answering agents";
 
     /// <summary>What the row adds to its state, as its tooltip and automation help text, or null.</summary>
     [ObservableProperty]
@@ -70,7 +70,7 @@ internal sealed partial class NavItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(RailName))]
     internal partial int Waiting { get; set; }
 
-    /// <summary>The row for a screen reader: the icon rail draws no word, so its name says what the dot's colour and the row's count do.</summary>
+    /// <summary>The row for a screen reader: the icon rail hides counts, so the name includes status and counts.</summary>
     internal string RailName => string.Join(", ", new[] { Title, DotWords, HasAgentMark ? Resources.Strings.AnAgentHasAccess : string.Empty, Waiting > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Waiting} waiting") : string.Empty, HasDot ? string.Empty : Count }.Where(part => part.Length > 0));
 
     /// <summary>The row's tooltip: the place, and what the row would say beside it if there were room.</summary>

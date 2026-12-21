@@ -163,7 +163,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SearchSuggestion">
                 <StackPanel>
-                  <Border Classes="search-separator" IsVisible="{Binding StartsGroup}" />
+                  <Separator Classes="menu" IsVisible="{Binding StartsGroup}" />
                   <Border Classes="search-row"
                           Classes.two="{Binding HasDetail}"
                           Classes.active="{Binding IsActive}"
@@ -173,7 +173,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto">
                       <ctl:KpIcon Icon="{Binding Icon}" />
                       <StackPanel Grid.Column="1">
-                        <ctl:MatchText Classes="first" Classes.mono="{Binding IsMono}" Whole="{Binding Text}" Spans="{Binding TextMarks}" />
+                        <ctl:MatchText Classes="first" Classes.section-heading="{Binding IsHeading}" Classes.mono="{Binding IsMono}" Whole="{Binding Text}" Spans="{Binding TextMarks}" />
                         <ctl:MatchText Classes="second" Whole="{Binding Detail}" Spans="{Binding DetailMarks}" IsVisible="{Binding HasDetail}" />
                       </StackPanel>
                       <!-- A row's end: its place or count, or a recent search's ×; one column, so an empty end takes no room. -->
