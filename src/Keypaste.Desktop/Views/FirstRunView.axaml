@@ -12,7 +12,7 @@
   <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
     <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
     <TextBlock Classes="fw-label section over-table label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
-    <Border Classes="fw-box">
+    <ctl:BoxedTable>
       <ListBox Name="KeePassXcList"
                Classes="fw-files"
                AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
@@ -31,7 +31,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-    </Border>
+    </ctl:BoxedTable>
     <Button Name="CreateVault" Classes="fw-wide fw-under-table lg" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
   </StackPanel>
 </UserControl>

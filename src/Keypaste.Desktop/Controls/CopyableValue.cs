@@ -85,47 +85,40 @@ internal sealed class CopyableValue : FieldCell
     private readonly Button _copy;
     private readonly RevealButton _reveal;
     private readonly Button _open;
-    private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Size = 14 };
-    private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Size = 14, IsVisible = false };
+    private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Classes = { "small" } };
+    private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Classes = { "small" }, IsVisible = false };
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
 
-    // Whether the cell is too narrow for the words, so the hover buttons show their icons only; their names and tooltips keep the words.
-    private bool _tight;
+    private readonly KpIcon _openGlyph = new() { Icon = "external-link", Classes = { "small" } };
+    private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
+    private readonly TextBlock _copyWord = new() { Text = Strings.Copy, Classes = { "gives-way" } };
 
-    // The actions' width with their words, measured while they last showed.
-    private double _wordsWidth;
-
-    // The value cell's padding and edge on both sides (Groups.axaml, FieldCell).
-    private const double _valueInset = 18;
-
-    // The spacing between the slot's columns: 4 between icons, and 1 between buttons with words, which the hidden one of Reveal and Open doubles to the design's 2.
-    private const double _iconsSpacing = 4;
-    private const double _wordsSpacing = 1;
-
-    // The space before a key hint, as its stack and the slot's columns lay it.
-    private const double _hintGap = 6;
+    // The icon library draws Return consistently across systems.
+    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = "return" };
 
     public CopyableValue()
     {
-        _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
-        _open = new Button { Name = "OpenButton", Classes = { "icon", "ghost", "sm" }, IsVisible = false, Content = new KpIcon { Icon = "external-link", Size = 14 } };
-        _glyphs = new Panel { Children = { _copyGlyph, _copiedGlyph } };
-        _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = _glyphs };
-        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpSuccess"));
-        Grid.SetColumn(_copy, 1);
-
-        // Copy keeps the slot's end whatever comes before it, so it is always in the same place.
-        Actions = new Grid
+        _reveal = new RevealButton { Name = "RevealToggle", IsVisible = false };
+        _open = new Button
         {
-            ColumnDefinitions = new ColumnDefinitions("24,24"),
-            ColumnSpacing = _iconsSpacing,
-            Children = { _reveal, _open, _copy, _editHint },
+            Name = "OpenButton",
+            IsVisible = false,
+            Content = new StackPanel { Classes = { "action-words" }, Children = { _openGlyph, _openWord } },
         };
-        Grid.SetColumn(_editHint, 3);
+        _copy = new Button
+        {
+            Name = "CopyButton",
+            Content = new StackPanel
+            {
+                Classes = { "action-words" },
+                Children = { new Panel { Children = { _copyGlyph, _copiedGlyph } }, _copyWord, _copyHint },
+            },
+        };
+        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpSuccess"));
+        Actions = new StackPanel { Classes = { "slot-buttons" }, Children = { _reveal, _open, _copy } };
+        DressButtons();
 
-        _copy.Click += OnCopyClicked;
-        _open.Click += OnOpenClicked;
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
         NameIcons();
@@ -223,7 +216,6 @@ internal sealed class CopyableValue : FieldCell
 
         // A value built inside its content after the content was set, as a template's is, is found once it is in the tree.
         AimReveal();
-
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -245,20 +237,32 @@ internal sealed class CopyableValue : FieldCell
         {
             NameIcons();
         }
-        else if (change.Property == WordsProperty)
+
+        if (change.Property == WordsProperty)
         {
-            _tight = false;
             DressButtons();
             ShowOpen();
         }
-        else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty || change.Property == KeyHintsProperty)
+        else if (change.Property == KeyHintsProperty)
         {
-            _tight = false;
-            DressButtons();
+            _reveal.KeyHint = KeyHints ? Platform.ShortcutText.Chord("R") : null;
+        }
+        else if (change.Property == ClickIconProperty)
+        {
+            _openGlyph.Icon = ClickIcon;
+        }
+        else if (change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
+        {
+            _openWord.Text = ClickVerb ?? Strings.Open;
+            UpdateCopyWord();
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
         {
             AimReveal();
+        }
+        else if (change.Property == CommandProperty)
+        {
+            _copy.Command = Command;
         }
         else if (change.Property == CommandClickProperty)
         {
@@ -272,6 +276,7 @@ internal sealed class CopyableValue : FieldCell
                 opens.CanExecuteChanged += OnOpenChanged;
             }
 
+            _open.Command = CommandClick;
             ShowOpen();
         }
         else if (change.Property == ClipboardProperty && this.IsAttachedToVisualTree())
@@ -309,7 +314,7 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
-        _copyWord.Text = Strings.Copied;
+        UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
             _ => Dispatcher.UIThread.Post(HideCheck),
@@ -323,94 +328,27 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", false);
         _copyGlyph.IsVisible = true;
         _copiedGlyph.IsVisible = false;
-        _copyWord.Text = CopyWord ?? Strings.Copy;
+        UpdateCopyWord();
     }
 
-    private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-
-    // Return, drawn as the icon library's return, since neither bundled face has the return arrow and a system font's would differ on each system.
-    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = "return" };
-
-    private readonly TextBlock _editHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, IsVisible = false };
-
-    /// <summary>Whether the row holds the keyboard, so its buttons show with their keys: Reveal ⌘R, Copy Return, and Edit ⌘E or Return twice.</summary>
-    internal static readonly StyledProperty<bool> KeyHintsProperty =
-        AvaloniaProperty.Register<CopyableValue, bool>(nameof(KeyHints));
-
-    internal bool KeyHints
+    private void UpdateCopyWord()
     {
-        get => GetValue(KeyHintsProperty);
-        set => SetValue(KeyHintsProperty, value);
-    }
-    private readonly Panel _glyphs;
-
-    /// <summary>Gives the hover buttons' words up for their icons while the words would not fit beside the value, and takes them back once they do.</summary>
-    /// <remarks>Decided on the width the cell is given, not the one it is offered while measured, which can be wider.</remarks>
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        if (Words && Actions is Control actions)
-        {
-            if (!_tight)
-            {
-                _wordsWidth = actions.DesiredSize.Width;
-            }
-
-            // Beside the value, not merely inside the cell. A hidden value keeps the room a long secret takes whether or not it
-            // is shown, so the buttons never change as a reveal starts or ends: what they look like and what they publish says nothing of the value's length.
-            var value = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault() is { } masked
-                ? masked.RoomForASecret
-                : 0;
-            // The keys a focused row adds after the words never take the words away: they are counted out.
-            var hints = KeyHints ? _reveal.HintWidth + (_copyHint.Parent is null ? 0 : _copyHint.DesiredSize.Width + _hintGap) + (_editHint.IsVisible ? _editHint.DesiredSize.Width + _hintGap : 0) : 0;
-            var tight = _wordsWidth - hints + SlotSpacing + value + _valueInset > finalSize.Width;
-
-            // Dressing them again invalidates the measure, so the layout pass runs once more with the new buttons before anything is drawn.
-            if (tight != _tight)
-            {
-                _tight = tight;
-                DressButtons();
-            }
-        }
-
-        return base.ArrangeOverride(finalSize);
+        _copyWord.Text = ShowsCheck ? Strings.Copied : CopyWord ?? Strings.Copy;
+        RemeasureWords();
     }
 
-    /// <summary>Draws the buttons as faint icons, or as DESIGN's hover buttons with their words, icons only while the words don't fit.</summary>
     private void DressButtons()
     {
-        var words = Words && !_tight;
         Classes.Set("words", Words);
-        _reveal.ShowsWord = words;
-        var openIcon = new KpIcon { Icon = ClickIcon, Size = 14 };
-        _open.Content = words
-            ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { openIcon, new TextBlock { Text = ClickVerb ?? Strings.Open, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } }
-            : openIcon;
-        _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
-        _copy.Content = null;
-        (_glyphs.Parent as StackPanel)?.Children.Clear();
-        var hints = words && KeyHints;
-        (_copyHint.Parent as StackPanel)?.Children.Remove(_copyHint);
-        _copy.Content = words
-            ? hints
-                ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord, _copyHint } }
-                : new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
-            : _glyphs;
-        _reveal.KeyHint = hints ? Platform.ShortcutText.Chord("R") : null;
-        _editHint.Text = Platform.ShortcutText.EditHint;
-        _editHint.IsVisible = hints;
+        _reveal.ShowsWord = Words;
 
         foreach (var button in new Button[] { _reveal, _open, _copy })
         {
-            button.Classes.Set("icon", !words);
-            button.Classes.Set("hover-button", words);
+            button.Classes.Set("icon", !Words);
+            button.Classes.Set("ghost", !Words);
+            button.Classes.Set("sm", !Words);
+            button.Classes.Set("hover-button", Words);
         }
-
-        // Words lay Reveal, Open and Copy side by side, the design's 2 apart, which is the hidden one of Reveal and Open's column and two
-        // spacings of 1; icons share the slot's first place, as only one of the eye and open shows.
-        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto,Auto" : "24,24,0");
-        ((Grid)Actions!).ColumnSpacing = words ? _wordsSpacing : _iconsSpacing;
-        Grid.SetColumn(_open, words ? 1 : 0);
-        Grid.SetColumn(_copy, words ? 2 : 1);
     }
 
     private void NameIcons()
@@ -435,23 +373,11 @@ internal sealed class CopyableValue : FieldCell
 
     private void OnOpenChanged(object? sender, EventArgs e) => ShowOpen();
 
-    // A masked value opens only through DESIGN's hover buttons, as a Note's Open does; its text is never clicked.
-    private void ShowOpen() => _open.IsVisible = (!Masked || Words) && CommandClick?.CanExecute(null) == true;
-
-    private void OnCopyClicked(object? sender, RoutedEventArgs e)
+    // A masked value opens only through its explicit hover button. Its text is never clicked.
+    private void ShowOpen()
     {
-        e.Handled = true;
-        Copy();
-    }
-
-    private void OnOpenClicked(object? sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-
-        if (CommandClick is { } open && open.CanExecute(null))
-        {
-            open.Execute(null);
-        }
+        _open.IsVisible = (!Masked || Words) && CommandClick?.CanExecute(null) == true;
+        RemeasureWords();
     }
 
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.

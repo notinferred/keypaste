@@ -49,14 +49,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- A boxed table inside a sheet or pane (DESIGN, Boxed table): the table fill, hairline rows, radius 10. -->
-  <Style Selector="Border.boxed">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
   <Style Selector="Border.boxed-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
     <Setter Property="Padding" Value="12,6" />
@@ -80,14 +72,6 @@
   <Style Selector="Border.statement.danger">
     <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
-  <!-- History shows Restore on hover, selection or keyboard focus. -->
-  <Style Selector="ListBox.history Button.row-restore">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="ListBox.history > ListBoxItem:pointerover Button.row-restore, ListBox.history > ListBoxItem:selected Button.row-restore, ListBox.history > ListBoxItem:focus-within Button.row-restore">
-    <Setter Property="Opacity" Value="1" />
   </Style>
 
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
@@ -196,21 +180,16 @@
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
   </Style>
 
-  <!-- A tag that can be taken off (ctl:TagChip.removable): its remove button shows while the tag is pointed at or the button holds the keyboard. -->
-  <Style Selector="ctl|TagChip.removable Button.chip-remove">
-    <Setter Property="Opacity" Value="0" />
+  <!-- Keep the whole round target inside its host so the edge also takes a press. -->
+  <Style Selector="ctl|TagChip.removable DockPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="ctl|TagChip.removable:pointerover Button.chip-remove, ctl|TagChip.removable Button.chip-remove:focus-visible">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <!-- A 20px target whose negative margins keep it 16px tall in the chip's row. -->
   <Style Selector="Button.chip-remove">
-    <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="20" />
+    <Setter Property="Width" Value="{StaticResource KpTagHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpTagHeight}" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0,-2,-6,-2" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpTagRemoveRadius}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />

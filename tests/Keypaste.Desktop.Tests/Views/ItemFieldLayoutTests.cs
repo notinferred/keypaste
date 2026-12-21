@@ -65,7 +65,7 @@ public sealed class ItemFieldLayoutTests
         At(shell, ValueOf(row).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Cell"));
 
     private static Rect SlotOf(RenderedShell shell, FieldRow row) =>
-        At(shell, ValueOf(row).GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Slot"));
+        At(shell, ValueOf(row).GetVisualDescendants().OfType<HoverActions>().Single(actions => actions.Name == "Slot"));
 
     /// <summary>
     /// Where the value is drawn: a plain value's text, or the ink of a masked one, whose cell keeps the room's whole width so a reveal moves nothing.

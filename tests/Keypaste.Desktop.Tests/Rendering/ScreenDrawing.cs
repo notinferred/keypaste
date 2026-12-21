@@ -1184,9 +1184,10 @@ internal static partial class ScreenDrawing
             toast.CloseCommand.Press();
         }
 
-        var howToPair = window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Name == "PairInTheExtension");
-        var scroller = howToPair.GetVisualAncestors().OfType<ScrollViewer>().First();
-        scroller.Offset = new Vector(0, scroller.Offset.Y + howToPair.TranslatePoint(default, scroller)!.Value.Y - 160);
+        var pairings = window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "PairingsList" && list.IsEffectivelyVisible);
+        Assert.Equal(browserFill.Rows.Count, pairings.ItemCount);
+        var scroller = pairings.GetVisualAncestors().OfType<ScrollViewer>().First();
+        scroller.Offset = new Vector(0, scroller.Offset.Y + pairings.TranslatePoint(default, scroller)!.Value.Y - 160);
         WindowInput.Drain();
         pairing.IsConfirmingRemove = true;
         Save(window, output, "04-settings-browser-fill-remove");
@@ -1561,7 +1562,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "14a-secrets-history-list");
         entries.Detail.History.Selected = entries.Detail.History.Rows[0];
         WindowInput.Drain();
-        window.GetVisualDescendants().OfType<Border>().Single(card => card.Name == "RevisionCard").BringIntoView();
+        window.GetVisualDescendants().OfType<BoxedTable>().Single(card => card.Name == "RevisionCard").BringIntoView();
         Save(window, output, "14-secrets-history");
         entries.Detail.History.ToggleCommand.Press();
 

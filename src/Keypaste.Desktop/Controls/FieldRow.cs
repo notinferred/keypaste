@@ -84,8 +84,30 @@ internal sealed class FieldRow : ContentControl
 
     internal const double LeastLabelWidth = 80;
     internal const double MostLabelWidth = 260;
-    private const double _fixedLabelWidth = 130;
 
+    /// <summary>Count the gap and the cell's own inset inside the name column so the value's text starts at its edge.</summary>
+    internal static readonly StyledProperty<bool> AlignCellProperty =
+        AvaloniaProperty.Register<FieldRow, bool>(nameof(AlignCell));
+
+    internal bool AlignCell
+    {
+        get => GetValue(AlignCellProperty);
+        set => SetValue(AlignCellProperty, value);
+    }
+
+    /// <summary>The width kept for the value itself before the name can take its usual space.</summary>
+    internal static readonly StyledProperty<double> MinimumValueWidthProperty =
+        AvaloniaProperty.Register<FieldRow, double>(nameof(MinimumValueWidth));
+
+    internal double MinimumValueWidth
+    {
+        get => GetValue(MinimumValueWidthProperty);
+        set => SetValue(MinimumValueWidthProperty, value);
+    }
+
+    private double _nameColumn;
+    private double _columnGap;
+    private double _cellInset;
     private TextBlock? _label;
     private Grid? _columns;
     private Control? _grip;
@@ -109,6 +131,13 @@ internal sealed class FieldRow : ContentControl
         _label = e.NameScope.Find<TextBlock>("Label");
         _columns = e.NameScope.Find<Grid>("Columns");
 
+        // Read the template's measures now, before detaching an editor clears its inherited styles and resources.
+        _nameColumn = (double)this.FindResource("KpNameColumnWidth")!;
+        _columnGap = Left("KpFieldRowColumnGap");
+        _cellInset = _columnGap + Left("KpHairline") + Left("KpValueCellPadding");
+
+        double Left(string key) => ((Thickness)this.FindResource(key)!).Left;
+
         if (_grip is not null)
         {
             _grip.PointerPressed -= OnGripPressed;
@@ -126,6 +155,7 @@ internal sealed class FieldRow : ContentControl
         }
 
         ShowLabelWidth();
+        ShareActions();
         ShowNamed();
     }
 
@@ -145,12 +175,24 @@ internal sealed class FieldRow : ContentControl
         var width = GetValue(LabelWidthProperty);
         var fixedWidth = GetValue(FixedLabelWidthProperty);
 
-        if (_columns is { ColumnDefinitions.Count: > 0 } columns)
+        if (_columns is { ColumnDefinitions.Count: >= 2 } columns)
         {
-            columns.ColumnDefinitions[0].Width = new GridLength(double.IsNaN(width) ? (double.IsNaN(fixedWidth) ? _fixedLabelWidth : fixedWidth) : width);
+            var name = double.IsNaN(fixedWidth) ? _nameColumn : fixedWidth;
+            var inset = AlignCell ? _cellInset : 0;
+            columns.ColumnDefinitions[1].MinWidth = MinimumValueWidth > 0 ? MinimumValueWidth + _columnGap : 0;
+            columns.ColumnDefinitions[0].MaxWidth = double.IsNaN(width) ? Math.Max(0, name - inset) : width;
         }
 
         PseudoClasses.Set(":resizable", !double.IsNaN(width));
+    }
+
+    // A hidden row keeps its last measure, so it must leave the table's group until it shows again.
+    private void ShareActions()
+    {
+        if (_columns is { ColumnDefinitions.Count: 3 } columns)
+        {
+            columns.ColumnDefinitions[2].SharedSizeGroup = IsVisible ? "TableActions" : null;
+        }
     }
 
     private void OnGripPressed(object? sender, PointerPressedEventArgs e)
@@ -205,7 +247,8 @@ internal sealed class FieldRow : ContentControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty)
+        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty ||
+            change.Property == MinimumValueWidthProperty || change.Property == AlignCellProperty)
         {
             ShowLabelWidth();
         }
@@ -230,6 +273,14 @@ internal sealed class FieldRow : ContentControl
         else if (change.Property == GroupedRows.FollowsARowProperty)
         {
             PseudoClasses.Set(":follows", change.GetNewValue<bool>());
+        }
+        else if (change.Property == IsVisibleProperty)
+        {
+            ShareActions();
+        }
+        else if (change.Property == ActionsProperty)
+        {
+            PseudoClasses.Set(":actions", change.NewValue is not null);
         }
         else if (change.Property == ContentProperty)
         {

@@ -20,7 +20,7 @@
                                         the link before "Same as staging", 6 from its words
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
-      ctl:TightRow.variable-add         the add row's labels and inputs, 14 in and 8 down, 12 apart
+      Grid.variable-add         the add row's labels and inputs, 14 in and 8 down, 12 apart
       TextBlock.projects-protected-note the line under a protected stage's variables, in the small size
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
@@ -55,6 +55,14 @@
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
+  <!-- Hide uses the bottom of the label gap so its target stays inside the page. -->
+  <Style Selector="StackPanel.setup-steps">
+    <Setter Property="Spacing" Value="{StaticResource KpSetupTableGap}" />
+  </Style>
+  <Style Selector="Grid.setup-heading > Button.link">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
   <Style Selector="Border.project-step">
     <Setter Property="MinHeight" Value="{StaticResource KpStepRowHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
@@ -70,6 +78,9 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderStrong}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.project-step Border.step-number > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpStepNumberFontSize}" />
   </Style>
   <Style Selector="Border.project-step Button.choose">
     <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
@@ -99,10 +110,6 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
-  <!-- In an empty new project, Add a variable stands alone without a table rule. -->
-  <Style Selector="Border.fields.empty-stage">
-    <Setter Property="BorderBrush" Value="{x:Null}" />
-  </Style>
   <Style Selector="ctl|FieldRow.variable-row">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -149,11 +156,11 @@
   <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <Style Selector="ctl|TightRow.variable-add">
+  <Style Selector="Grid.variable-add">
     <Setter Property="Margin" Value="{StaticResource KpVariableAddMargin}" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpVariableAddSpacing}" />
   </Style>
-  <Style Selector="ctl|TightRow.variable-add > :is(Control).field">
+  <Style Selector="Grid.variable-add > :is(Control).field">
     <Setter Property="MinWidth" Value="{StaticResource KpVariableAddInputMinWidth}" />
   </Style>
   <Style Selector="TextBlock.table-label.nothing-set">
@@ -270,9 +277,6 @@
   </Style>
   <Style Selector="Border.member-row">
     <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.member-row:not(:pointerover):not(:focus-within) > Panel > Grid > StackPanel.row-actions">
-    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Border.member-rule">
     <Setter Property="Height" Value="{StaticResource KpHairlineWidth}" />

@@ -24,7 +24,7 @@
           <!-- The file, its card on a dashed hairline once imported, since it is to be deleted. -->
           <Panel Classes="sheets-file-frame">
             <Rectangle Classes="sheets-dashed" IsVisible="{Binding IsImported}" />
-            <Border Classes="boxed sheets-file" Classes.done="{Binding IsImported}" Classes.top="{Binding IsUnreadable}">
+            <ctl:BoxedTable Classes="sheets-file" Classes.done="{Binding IsImported}" Classes.top="{Binding IsUnreadable}">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <ctl:KpIcon Icon="file" />
                 <StackPanel Grid.Column="1">
@@ -48,7 +48,7 @@
                   <TextBlock Classes="danger" Text="{x:Static res:Strings.CantRead}" />
                 </StackPanel>
               </Grid>
-            </Border>
+            </ctl:BoxedTable>
           </Panel>
 
           <!-- The preview: how many items it imports and how many the vault has a name for, with what to do about those; then, folded, the group
@@ -79,7 +79,7 @@
                        Classes="field mono"
                        Text="{Binding Into}"
                        AutomationProperties.Name="{x:Static res:Strings.GroupToCopyInto}" />
-              <Border Classes="boxed sheets-spaced">
+              <ctl:BoxedTable Classes="sheets-spaced">
                 <ScrollViewer Classes="sheets-rows">
                   <ItemsControl x:Name="ExportRows" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemsPanel>
@@ -101,7 +101,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </ScrollViewer>
-              </Border>
+              </ctl:BoxedTable>
             </StackPanel>
           </StackPanel>
 
@@ -122,7 +122,7 @@
                 <TextBlock Text="{Binding NotImportedLabel}" />
               </StackPanel>
             </ToggleButton>
-            <Border Classes="boxed" IsVisible="{Binding #ShowNotImported.IsChecked}">
+            <ctl:BoxedTable IsVisible="{Binding #ShowNotImported.IsChecked}">
               <ScrollViewer Classes="sheets-rows">
                 <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">
                   <ItemsControl.ItemsPanel>
@@ -142,7 +142,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </ScrollViewer>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
 
           <!-- The export is plaintext on disk, and keypaste leaves it there: delete it, and where copies may stay. -->

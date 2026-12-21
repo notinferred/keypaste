@@ -357,7 +357,7 @@
         <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
         <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
           <TextBlock Classes="table-label" Text="{x:Static res:Strings.StartFrom}" />
-          <Border Classes="boxed">
+          <ctl:BoxedTable>
             <StackPanel>
               <Button x:Name="StartBlank" Classes="projects-start" Command="{Binding StartBlankCommand}"
                       AutomationProperties.Name="{x:Static res:Strings.StartBlank}" AutomationProperties.HelpText="{x:Static res:Strings.StartBlankLine}">
@@ -394,7 +394,7 @@
                 </Grid>
               </Button>
             </StackPanel>
-          </Border>
+          </ctl:BoxedTable>
         </StackPanel>
 
         <ctl:EmptyState IsVisible="{Binding IsEmpty}"
@@ -428,12 +428,12 @@
             <DataTemplate DataType="vm:EnvProjectViewModel">
               <StackPanel Classes="project-page">
 
-                <StackPanel x:Name="ProjectSetup" Classes="fields-block" IsVisible="{Binding ShowsSetup}">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
+                <StackPanel x:Name="ProjectSetup" Classes="setup-steps" IsVisible="{Binding ShowsSetup}">
+                  <Grid Classes="setup-heading" ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Top" />
+                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link label" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
                   </Grid>
-                  <Border Classes="boxed-table">
+                  <ctl:BoxedTable>
                     <StackPanel>
                       <Border Classes="project-step">
                         <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
@@ -485,7 +485,7 @@
                         </Grid>
                       </Border>
                     </StackPanel>
-                  </Border>
+                  </ctl:BoxedTable>
                 </StackPanel>
 
                 <StackPanel Classes="folder-list" IsVisible="{Binding Setup.IsPending}">
@@ -809,44 +809,46 @@
                         </ctl:FieldRow>
                         <Border Name="AddRow" Classes="add-row" IsVisible="{Binding Paste.ShowsAddRow}" ctl:FormKeys.Confirm="{Binding Paste.SaveNewCommand}" ctl:FormKeys.Cancel="{Binding Paste.CloseAddRowCommand}">
                           <!-- When the row is too narrow, the Type picker drops its word, kept in its tooltip, so the Name and Value stay inside the row. -->
-                          <ctl:TightRow Classes="variable-add" ColumnDefinitions="2*,3*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
-                            <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="3" Classes="label" Text="{x:Static res:Strings.Type}" TextTrimming="CharacterEllipsis" />
-                            <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="field mono" HorizontalAlignment="Stretch"
-                                     Text="{Binding Paste.NewName}" PlaceholderText="API_KEY"
-                                     ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"
-                                     ctl:EnvNameInput.ValueInput="{Binding #NewVariableValue}"
-                                     ctl:FocusOn.Requests="{Binding Paste.FocusRequests}"
-                                     ToolTip.Tip="{x:Static res:Strings.NewVariableNameTip}"
-                                     AutomationProperties.Name="{x:Static res:Strings.NewVariableName}" />
-                            <ctl:MaskedInput x:Name="NewVariableValue" Grid.Row="1" Grid.Column="1" Classes="field"
-                                             Sink="{Binding Paste.NewValue}"
-                                             MaskedLength="{Binding Paste.NewValue.MaskedLength}"
-                                             ctl:FocusOn.Requests="{Binding Paste.ValueFocusRequests}"
-                                             AutomationProperties.Name="{x:Static res:Strings.NewVariableValue}" />
-                            <Button x:Name="NewVariableGenerate" Grid.Row="1" Grid.Column="2" Classes="icon ghost sm" VerticalAlignment="Center"
-                                    Command="{Binding GenerateIntoCommand}" CommandParameter="{Binding Paste.NewValue}"
-                                    ToolTip.Tip="{x:Static res:Strings.GenerateAValue}" AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
-                              <ctl:KpIcon Icon="wand-2" />
-                            </Button>
-                            <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="field" VerticalAlignment="Center"
-                                      ItemsSource="{Binding Paste.Types}" SelectedItem="{Binding Paste.NewType}"
-                                      ToolTip.Tip="{Binding Paste.NewType.Label}"
-                                      AutomationProperties.Name="{x:Static res:Strings.Type}">
-                              <ComboBox.SelectionBoxItemTemplate>
-                                <DataTemplate x:DataType="vm:VariableTypeChoice">
-                                  <TextBlock Classes="gives-way" Text="{Binding Label}" />
-                                </DataTemplate>
-                              </ComboBox.SelectionBoxItemTemplate>
-                            </ComboBox>
-                            <StackPanel Grid.Row="1" Grid.Column="4" Classes="form-buttons" VerticalAlignment="Center">
-                              <Button x:Name="CancelNewVariable" Classes="sm ghost"
-                                      Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CloseAddRowCommand}" />
-                              <Button x:Name="SaveNewVariable" Classes="sm" Classes.primary="{Binding AddRowLeads}"
-                                      Content="{x:Static res:Strings.Save}" Command="{Binding Paste.SaveNewCommand}" />
-                            </StackPanel>
-                          </ctl:TightRow>
+                          <ctl:HoverActions Classes="persistent">
+                            <Grid Classes="variable-add" ColumnDefinitions="2*,3*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
+                              <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="3" Classes="label" Text="{x:Static res:Strings.Type}" TextTrimming="CharacterEllipsis" />
+                              <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="field mono" HorizontalAlignment="Stretch"
+                                       Text="{Binding Paste.NewName}" PlaceholderText="API_KEY"
+                                       ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"
+                                       ctl:EnvNameInput.ValueInput="{Binding #NewVariableValue}"
+                                       ctl:FocusOn.Requests="{Binding Paste.FocusRequests}"
+                                       ToolTip.Tip="{x:Static res:Strings.NewVariableNameTip}"
+                                       AutomationProperties.Name="{x:Static res:Strings.NewVariableName}" />
+                              <ctl:MaskedInput x:Name="NewVariableValue" Grid.Row="1" Grid.Column="1" Classes="field"
+                                               Sink="{Binding Paste.NewValue}"
+                                               MaskedLength="{Binding Paste.NewValue.MaskedLength}"
+                                               ctl:FocusOn.Requests="{Binding Paste.ValueFocusRequests}"
+                                               AutomationProperties.Name="{x:Static res:Strings.NewVariableValue}" />
+                              <Button x:Name="NewVariableGenerate" Grid.Row="1" Grid.Column="2" Classes="icon ghost sm" VerticalAlignment="Center"
+                                      Command="{Binding GenerateIntoCommand}" CommandParameter="{Binding Paste.NewValue}"
+                                      ToolTip.Tip="{x:Static res:Strings.GenerateAValue}" AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
+                                <ctl:KpIcon Icon="wand-2" />
+                              </Button>
+                              <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="field" VerticalAlignment="Center"
+                                        ItemsSource="{Binding Paste.Types}" SelectedItem="{Binding Paste.NewType}"
+                                        ToolTip.Tip="{Binding Paste.NewType.Label}"
+                                        AutomationProperties.Name="{x:Static res:Strings.Type}">
+                                <ComboBox.SelectionBoxItemTemplate>
+                                  <DataTemplate x:DataType="vm:VariableTypeChoice">
+                                    <TextBlock Classes="gives-way" Text="{Binding Label}" />
+                                  </DataTemplate>
+                                </ComboBox.SelectionBoxItemTemplate>
+                              </ComboBox>
+                              <StackPanel Grid.Row="1" Grid.Column="4" Classes="form-buttons" VerticalAlignment="Center">
+                                <Button x:Name="CancelNewVariable" Classes="sm ghost"
+                                        Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CloseAddRowCommand}" />
+                                <Button x:Name="SaveNewVariable" Classes="sm" Classes.primary="{Binding AddRowLeads}"
+                                        Content="{x:Static res:Strings.Save}" Command="{Binding Paste.SaveNewCommand}" />
+                              </StackPanel>
+                            </Grid>
+                          </ctl:HoverActions>
                         </Border>
                       </ctl:GroupedRows>
                     </Border>
@@ -932,7 +934,7 @@
                               <ItemsControl ItemsSource="{Binding Members}">
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate x:DataType="vm:EnvMemberRow">
-                                    <Border Classes="member-row">
+                                    <Border Classes="member-row action-row">
                                       <Panel>
                                         <Border Classes="member-rule"
                                                 IsVisible="{Binding FollowsAnother}" />
@@ -945,13 +947,13 @@
                                           </StackPanel>
                                           <TextBlock Grid.Column="1" Classes="secondary size-13" Classes.mono="{Binding HasKeys}" VerticalAlignment="Center"
                                                      Text="{Binding KeysText}" TextWrapping="Wrap" />
-                                          <StackPanel Grid.Column="2" Classes="row-actions" Orientation="Horizontal" VerticalAlignment="Center">
+                                          <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
                                             <Button Classes="ghost icon sm" Command="{Binding Remove}"
                                                     ToolTip.Tip="{x:Static res:Strings.TakeThisItemOutOfTheStage}"
                                                     AutomationProperties.Name="{Binding RemoveName}">
                                               <ctl:KpIcon Classes="small" Icon="x" />
                                             </Button>
-                                          </StackPanel>
+                                          </ctl:HoverActions>
                                         </Grid>
                                       </Panel>
                                     </Border>
@@ -1030,7 +1032,7 @@
             <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
           </Grid>
         </Border>
-        <Border Classes="boxed">
+        <ctl:BoxedTable>
           <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProjectDeleteRow">
@@ -1044,7 +1046,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </Border>
+        </ctl:BoxedTable>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelDelete" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand, FallbackValue={x:Null}}" />

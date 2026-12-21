@@ -1,0 +1,72 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- Each row starts a new scope so pointing at a field cannot expose a nested chip's remove button. -->
+  <Style Selector="ctl|FieldRow, :is(Control).action-row, ListBox.history > ListBoxItem">
+    <Setter Property="ctl:HoverActions.Active" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow:pointerover, ctl|FieldRow:focus-within,
+                   ctl|FieldCell:pointerover, ctl|FieldCell:focus-within, ctl|FieldCell:copied,
+                   :is(Control).action-row:pointerover, :is(Control).action-row:focus-within,
+                   ListBox.history > ListBoxItem:pointerover, ListBox.history > ListBoxItem:focus-within,
+                   ListBox.history > ListBoxItem:selected">
+    <Setter Property="ctl:HoverActions.Active" Value="True" />
+  </Style>
+
+  <!-- The small slot reserves space for two icons even when only Copy is present. -->
+  <Style Selector="ctl|FieldCell:not(.words) /template/ ctl|HoverActions#Slot">
+    <Setter Property="Faint" Value="True" />
+    <Setter Property="Width" Value="{StaticResource KpFieldSlotWidth}" />
+  </Style>
+  <Style Selector="ctl|FieldCell /template/ ctl|HoverActions#Slot Button.icon">
+    <Setter Property="Width" Value="{StaticResource KpButtonExtraSmallSize}" />
+    <Setter Property="Height" Value="{StaticResource KpButtonExtraSmallSize}" />
+  </Style>
+  <Style Selector="StackPanel.slot-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpHoverButtonGap}" />
+  </Style>
+  <Style Selector="ctl|HoverActions:faint StackPanel.slot-buttons">
+    <Setter Property="Spacing" Value="{StaticResource KpCellActionGap}" />
+  </Style>
+
+  <!-- Hover buttons keep the standard button's disabled state and focus ring. -->
+  <Style Selector="Button.hover-button">
+    <Setter Property="Height" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="Padding" Value="{StaticResource KpButtonGhostPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+  </Style>
+  <Style Selector="Button.hover-button:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.hover-button:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.hover-button:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="StackPanel.action-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpInlineGap}" />
+  </Style>
+  <Style Selector="StackPanel.action-words > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|HoverActions:tight Button.hover-button">
+    <Setter Property="Width" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ctl|HoverActions:tight TextBlock.gives-way, ctl|HoverActions:faint TextBlock.gives-way,
+                   ctl|HoverActions:tight :is(Control).key-hint, ctl|HoverActions:not(:keys) :is(Control).key-hint">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+</Styles>

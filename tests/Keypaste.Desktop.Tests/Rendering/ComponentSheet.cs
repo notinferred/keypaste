@@ -49,6 +49,7 @@ internal static class ComponentSheet
         ("text-title-sans", 360, 44, () => Text("Claude Code", "title")),
         ("text-sheet-title", 360, 38, () => Text("Share a copy", "dialog-title")),
 
+        ("boxed-table", 660, 92, Details),
         ("field-row", 660, 54, () => FieldRows(Row("Username", Plain("news@acme.dev")))),
         ("field-row-hover", 660, 54, () => FieldRows(Pointed(Row("Password", Masked())))),
         ("field-row-editing", 660, 54, () => FieldRows(Row("Username", Editor("news@acme.dev", problem: null), editing: true))),
@@ -110,6 +111,7 @@ internal static class ComponentSheet
         ["text-title-mono"] = ["DX-022", "DX-026"],
         ["text-title-sans"] = ["DX-026"],
         ["text-sheet-title"] = ["DX-029"],
+        ["boxed-table"] = ["DX-026"],
         ["field-row"] = ["DX-018", "DX-033"],
         ["field-row-hover"] = ["DX-019", "DX-021", "DX-047"],
         ["field-row-editing"] = ["DX-033"],
@@ -284,7 +286,20 @@ internal static class ComponentSheet
         return box;
     }
 
-    // An item's field rows where the item pane holds them: in its rows' scroller, which sets their name column, inside the fields' frame.
+    private static BoxedTable Details() => new()
+    {
+        Tag = "stretch",
+        Content = new GroupedRows
+        {
+            Children =
+            {
+                new FieldRow { Classes = { "boxed" }, Label = "Location", Content = Text("Folders › Host", "cell") },
+                new FieldRow { Classes = { "boxed" }, Label = "Created", Content = Text("12 Aug 2025", "cell") },
+            },
+        },
+    };
+
+    // The item pane holds its field rows in the fields' frame inside the scroller.
     private static ScrollViewer FieldRows(params FieldRow[] rows)
     {
         var grouped = new GroupedRows();

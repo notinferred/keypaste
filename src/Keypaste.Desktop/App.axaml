@@ -32,6 +32,7 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Surfaces.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Shell.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Icons/IconTones.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Parts/HoverActions.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Groups.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Places.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Controls/Chrome.axaml" />

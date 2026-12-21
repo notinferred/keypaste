@@ -138,20 +138,20 @@
               </Grid>
               <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
               <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.Details}" IsVisible="{Binding !HasSeveralSelected}" />
-              <Border Classes="group boxed" IsVisible="{Binding !HasSeveralSelected}" ctl:FieldRow.FixedLabelWidth="206">
+              <ctl:BoxedTable IsVisible="{Binding !HasSeveralSelected}">
                 <ctl:GroupedRows>
-                  <ctl:FieldRow Label="{x:Static res:Strings.WasIn}">
+                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WasIn}">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
                       <TextBlock Classes="size-13" Text="{Binding Selected.Where}" TextWrapping="Wrap" />
                       <TextBlock Classes="secondary size-13" Text="{x:Static res:UseText.ComesBackWithoutFolder}" TextWrapping="Wrap"
                                  IsVisible="{Binding !Selected.CameFromALiveGroup}" />
                     </StackPanel>
                   </ctl:FieldRow>
-                  <ctl:FieldRow Label="{x:Static res:Strings.Deleted}">
+                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Deleted}">
                     <TextBlock Classes="size-13" Text="{Binding Selected.When}" VerticalAlignment="Center" />
                   </ctl:FieldRow>
                 </ctl:GroupedRows>
-              </Border>
+              </ctl:BoxedTable>
             </StackPanel>
           </ScrollViewer>
         </Panel>
@@ -174,7 +174,7 @@
             <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
           </Grid>
         </Border>
-        <Border Classes="boxed">
+        <ctl:BoxedTable>
           <StackPanel>
             <ItemsControl Name="TrashConfirmNames" ItemsSource="{Binding ConfirmNames}">
               <ItemsControl.ItemTemplate>
@@ -192,7 +192,7 @@
               <TextBlock Classes="muted" Text="{Binding ConfirmMore}" VerticalAlignment="Center" />
             </Border>
           </StackPanel>
-        </Border>
+        </ctl:BoxedTable>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
           <StackPanel Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />

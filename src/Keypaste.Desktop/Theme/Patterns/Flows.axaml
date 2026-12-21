@@ -188,12 +188,6 @@
 
 
   <!-- The boxed table a step lists in: the file chosen, the waiting requests, the ways to unlock. -->
-  <Style Selector="Border.fw-box">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-  </Style>
   <Style Selector="Border.fw-box-row">
     <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
@@ -289,10 +283,10 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- The file chosen, in a boxed row 14 in and 10 down, its icon, name and Change… 12 apart. -->
-  <Style Selector="Border.fw-chosen">
+  <Style Selector="ctl|BoxedTable.fw-chosen">
     <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
   </Style>
-  <Style Selector="Border.fw-box Grid, Border.fw-box-row > Grid">
+  <Style Selector="ctl|BoxedTable.fw-chosen > Grid, Border.fw-box-row > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFlowBoxColumnGap}" />
   </Style>
   <!-- Opening a KeePass file's reassurance line, 18 under the field, its check 10 from its words. -->
@@ -336,22 +330,8 @@
     <Setter Property="Height" Value="{StaticResource KpFoundFileFirstRowHeight}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="Border.fw-section">
+  <Style Selector="ctl|BoxedTable.fw-section">
     <Setter Property="Margin" Value="{StaticResource KpFlowSectionMargin}" />
-  </Style>
-  <Style Selector="Grid.fw-pair">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpFlowPairGap}" />
-  </Style>
-  <!-- A step's boxed table, as the restore's confirmation draws it: rows 38 high, 14 in and 12 from the end, the name column 110 wide. -->
-  <Style Selector="Border.boxed.fw-section Border.boxed-row">
-    <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
-  </Style>
-  <Style Selector="Border.boxed.fw-section Border.boxed-row > Grid.fw-pair">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.boxed-row > Grid.fw-pair > TextBlock.muted">
-    <Setter Property="MinWidth" Value="{StaticResource KpFlowPairNameWidth}" />
   </Style>
   <Style Selector="Border.statement.fw-note-box">
     <Setter Property="Margin" Value="{StaticResource KpFlowNoteBoxMargin}" />

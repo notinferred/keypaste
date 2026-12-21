@@ -58,9 +58,28 @@ public sealed class GeneratorKeyboardTests
 
         shell.Shell.OpenGeneratorHistoryCommand.Execute(null);
         RenderedShell.Drain();
-        shell.Named<Button>("CloseGeneratorHistory").Focus(NavigationMethod.Tab);
-
-        var walked = Walk(shell, 5).Select(Spoken).ToList();
+        var close = shell.Named<Button>("CloseGeneratorHistory");
+        Assert.True(close.Focus(NavigationMethod.Tab));
+        var masked = shell.Named<RevealedValue>("HistoryValue");
+        var row = masked.GetVisualAncestors().OfType<Border>().Single(border => border.Classes.Contains("generator-history-row"));
+        var slot = Assert.Single(row.GetVisualDescendants().OfType<HoverActions>());
+        var buttons = slot.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(3, buttons.Length);
+        Assert.Equal(0, slot.Opacity);
+        shell.Hover(masked);
+        Assert.Equal(1, slot.Opacity);
+        Assert.All(buttons, button => Assert.Equal((26d, 26d), (button.Bounds.Width, button.Bounds.Height)));
+        Assert.Equal(buttons[0].Bounds.Right + 2, buttons[1].Bounds.Left);
+        WindowInput.Leave(shell.Window);
+        Assert.Equal(0, slot.Opacity);
+        var stops = Walk(shell, 1);
+        Assert.Same(buttons[0], stops[0]);
+        Assert.Equal(1, slot.Opacity);
+        stops.AddRange(Walk(shell, 4));
+        Assert.Equal(0, slot.Opacity);
+        Assert.False(masked.IsRevealed);
+        Assert.Null(shell.Clipboard.Content);
+        var walked = stops.Select(Spoken).ToList();
 
         Assert.Equal(5, walked.Count);
         Assert.Equal(Resources.Strings.ClearHistory, walked[^2]);

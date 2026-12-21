@@ -65,7 +65,7 @@ public sealed class LabelledFieldsTests
         var choice = new ComboBox { Width = 120 };
         AutomationProperties.SetName(choice, "Days");
         var row = new FieldRow { Classes = { "boxed" }, Label = _name, Content = choice, Width = 760 };
-        var window = new Window { Width = 800, Height = 200, Content = new Border { Classes = { "boxed-table" }, Child = row } };
+        var window = new Window { Width = 800, Height = 200, Content = new BoxedTable { Content = row } };
 
         try
         {
@@ -92,7 +92,7 @@ public sealed class LabelledFieldsTests
         }
 
         var row = new FieldRow { Classes = { "boxed" }, Label = _name, Content = description, Actions = choice, Width = 760 };
-        return new Window { Width = 800, Height = 200, Content = new Border { Classes = { "boxed-table" }, Child = row } };
+        return new Window { Width = 800, Height = 200, Content = new BoxedTable { Content = row } };
     }
 
     private static List<string> Problems(Window window)

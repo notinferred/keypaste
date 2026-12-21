@@ -34,7 +34,7 @@
           <TextBlock Classes="fact" Text="Command" />
           <TextBlock Grid.Column="1" Name="CommandText" Classes="mono one-line" Text="{Binding Command}" />
         </Grid>
-        <Border Classes="claim-changes">
+        <ctl:BoxedTable Classes="claim-changes">
           <ScrollViewer>
             <ItemsControl Name="ChangesList" ItemsSource="{Binding Changes}">
               <ItemsControl.ItemTemplate>
@@ -44,7 +44,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-        </Border>
+        </ctl:BoxedTable>
         <Grid Name="WarningLine" Classes="claim-warning" ColumnDefinitions="Auto,*">
           <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
           <TextBlock Name="WarningText" Classes="claim-line" Text="{Binding Warning}" />

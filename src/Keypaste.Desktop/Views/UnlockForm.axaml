@@ -26,7 +26,7 @@
 
       <StackPanel IsVisible="{Binding ShowsOpenFile}">
         <TextBlock Name="OpenHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
-        <Border Name="ChosenFile" Classes="fw-box fw-section fw-chosen">
+        <ctl:BoxedTable Name="ChosenFile" Classes="fw-section fw-chosen">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -35,7 +35,7 @@
             </StackPanel>
             <Button Name="ChangeFile" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.ChangeEllipsis}" Command="{Binding BrowseCommand}" VerticalAlignment="Center" />
           </Grid>
-        </Border>
+        </ctl:BoxedTable>
       </StackPanel>
 
       <!-- Requests waiting: Unlock comes first and the field wakes on its press, then what waits and that unlocking answers none of it (THREATS.md T-7). -->
@@ -50,7 +50,7 @@
           <TextBlock Text="{x:Static res:Strings.WaitingToUnlock}" AutomationProperties.HeadingLevel="2" />
           <TextBlock Grid.Column="1" Text="{Binding Waiting.Count}" />
         </Grid>
-        <Border Classes="fw-box">
+        <ctl:BoxedTable>
           <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="cards:WaitingRow">
@@ -70,7 +70,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </Border>
+        </ctl:BoxedTable>
         <TextBlock Classes="fw-help under-table" Text="{x:Static res:Strings.UnlockingAnswersNoneOfThese}" />
       </StackPanel>
 
@@ -450,28 +450,19 @@
 
         <!-- The confirmation takes the form's place; restoring keeps the replaced file as a backup, so it is an ordinary action. -->
         <StackPanel IsVisible="{Binding IsConfirming}">
-          <Border Classes="boxed fw-section">
-            <StackPanel>
-              <Border Classes="boxed-row">
-                <Grid Classes="fw-pair" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="muted" Text="{x:Static res:Strings.Taken}" />
-                  <TextBlock Grid.Column="1" Classes="primary" Text="{Binding TakenAt}" ToolTip.Tip="{Binding Taken}" />
-                </Grid>
-              </Border>
-              <Border Classes="boxed-row next">
-                <Grid Classes="fw-pair" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="muted" Text="{x:Static res:Strings.Holds}" />
-                  <TextBlock Grid.Column="1" Classes="primary" Text="{Binding HoldsCount}" ToolTip.Tip="{Binding Holds}" />
-                </Grid>
-              </Border>
-              <Border Classes="boxed-row next">
-                <Grid Classes="fw-pair" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="muted" Text="{x:Static res:Strings.Replaces}" />
-                  <TextBlock Grid.Column="1" Classes="primary" Text="{Binding ReplacesFile}" ToolTip.Tip="{Binding Replaces}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </Border>
-            </StackPanel>
-          </Border>
+          <ctl:BoxedTable Classes="fw-section in-sheet">
+            <ctl:GroupedRows>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Taken}">
+                <TextBlock Classes="cell" Text="{Binding TakenAt}" ToolTip.Tip="{Binding Taken}" />
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Holds}">
+                <TextBlock Classes="cell" Text="{Binding HoldsCount}" ToolTip.Tip="{Binding Holds}" />
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Replaces}">
+                <TextBlock Classes="cell" Text="{Binding ReplacesFile}" ToolTip.Tip="{Binding Replaces}" />
+              </ctl:FieldRow>
+            </ctl:GroupedRows>
+          </ctl:BoxedTable>
           <Border Classes="statement warn fw-note-box">
             <Grid ColumnDefinitions="Auto,*">
               <ctl:KpIcon Icon="alert-triangle" />

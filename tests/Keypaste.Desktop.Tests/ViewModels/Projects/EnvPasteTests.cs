@@ -588,15 +588,18 @@ public sealed class EnvPasteTests : IDisposable
     {
         using var shell = new RenderedShell("keypaste-paste-focus-");
         var project = shell.OpenProject();
-        var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
-        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
-        Assert.False(name.IsFocused);
+        var row = shell.Named<Avalonia.Controls.Border>("AddRow");
+        Assert.False(row.IsEffectivelyVisible);
+        Assert.False(row.IsKeyboardFocusWithin);
 
         project.Paste.FocusCommand.Execute(null);
         RenderedShell.Drain();
+        Assert.True(row.IsEffectivelyVisible);
+        var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
+        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
         Assert.True(name.IsFocused, "Add variable left the keyboard where it was");
 
-        shell.Named<Avalonia.Controls.Button>("AddStage").Focus();
+        Assert.True(shell.Named<Avalonia.Controls.Button>("AddStage").Focus());
         project.Paste.BeginSet("NEW_KEY");
         RenderedShell.Drain();
         Assert.True(value.IsKeyboardFocusWithin, "Set value left the keyboard where it was");

@@ -117,7 +117,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
 
     /// <summary>Whether lines sit under its value, which puts its label level with the value's first line.</summary>
-    internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCertificateFacts || HasCodeProblem;
+    internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCodeProblem;
 
     internal bool IsProtected { get; }
 

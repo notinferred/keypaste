@@ -12,6 +12,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.Views.Agents;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Agents;
@@ -23,6 +24,49 @@ namespace Keypaste.Desktop.Tests.Views.Agents;
 [Trait("Level", "UI")]
 public sealed class EveryAgentPageTests
 {
+    [Fact]
+    public Task Rule_choices_fit_the_narrow_window_and_align_with_the_facts_when_wide() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(860 - WindowChrome.RailWidth);
+        agents.Model.OpenEveryAgentCommand.Press();
+        agents.Settle();
+
+        CheckChoices(412);
+
+        agents.Window.Width = 960 - WindowChrome.RailWidth;
+        agents.Settle();
+        CheckChoices(512);
+
+        agents.Window.Width = 1280 - WindowChrome.SidebarWidth;
+        agents.Settle();
+        CheckChoices(644);
+
+        void CheckChoices(double rowWidth)
+        {
+            var menus = agents.Window.GetVisualDescendants().OfType<ComboBox>()
+                .Where(menu => menu.IsEffectivelyVisible && menu.Name is "NewRuleType" or "NewRuleAgent" or "NewRuleVault" or "NewRuleProject")
+                .ToArray();
+            Assert.Contains(menus, menu => menu.Name == "NewRuleType");
+            foreach (var menu in menus)
+            {
+                var row = menu.FindAncestorOfType<FieldRow>()!;
+                Assert.Equal(rowWidth, row.Bounds.Width);
+                var left = menu.TranslatePoint(default, row)!.Value.X;
+                Assert.True(left + menu.Bounds.Width <= rowWidth - 12);
+                if (rowWidth >= 512)
+                {
+                    Assert.Equal(242, left);
+                }
+            }
+
+            var answer = Shown<ItemsControl>(agents.Window, "NewRuleAnswer");
+            var segments = answer.GetVisualDescendants().OfType<ChoiceSegment>().ToArray();
+            Assert.NotEmpty(segments);
+            Assert.All(segments, segment =>
+                Assert.True(segment.TranslatePoint(new Point(segment.Bounds.Width, 0), answer)!.Value.X <= answer.Bounds.Width));
+        }
+    });
+
     [Fact]
     public Task Every_agent_opens_from_the_list_and_from_an_agents_page_and_settings_has_no_agents_section() => HeadlessSession.On(async () =>
     {
