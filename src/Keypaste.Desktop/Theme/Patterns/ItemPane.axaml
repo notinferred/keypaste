@@ -38,6 +38,14 @@
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <!-- The title and its editor share one line with the toolbar. Their actions live there, outside the cell. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell:not(.new-title) /template/ ctl|HoverActions#Slot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell:not(.new-title) /template/ Border#Cell">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+    <Setter Property="Padding" Value="{StaticResource KpTitleCellPadding}" />
+  </Style>
   <!-- Existing titles rest on the hairline between edits. A new title stays on its edit line. -->
   <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(.new-title):not(:focus-within):not(:error) /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />

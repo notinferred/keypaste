@@ -27,13 +27,13 @@ internal static class WindowChrome
     /// <inheritdoc cref="MinimumWidth"/>
     public const double MinimumHeight = 520;
 
-    /// <summary>The sidebar's width, <c>KpSideWidth</c>.</summary>
+    /// <summary>The sidebar's full width, <c>KpSideWidth</c>.</summary>
     public const double SidebarWidth = 244;
 
-    /// <summary>The list pane's width, <c>KpListWidth</c>.</summary>
+    /// <summary>The list pane's full width, <c>KpListWidth</c>.</summary>
     public const double ListWidth = 320;
 
-    /// <summary>The least the item pane shrinks to before the sidebar folds, <c>KpItemPaneMinWidth</c>.</summary>
+    /// <summary>The item pane's minimum beside the labelled sidebar, <c>KpItemPaneMinWidth</c>.</summary>
     public const double ItemPaneLeast = 520;
 
     /// <summary>The icon rail's width, which the sidebar folds to, <c>KpRailWidth</c>.</summary>

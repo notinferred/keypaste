@@ -136,6 +136,11 @@
               Height="{x:Static shell:WindowChrome.TitleBarHeight}"
               WindowDecorationProperties.ElementRole="TitleBar">
         <Panel>
+          <DockPanel IsHitTestVisible="False">
+            <Border Name="SidebarTint" Width="{DynamicResource KpSideWidth}" Background="{DynamicResource KpPaneSide}" />
+            <Border Name="ListTint" Width="{DynamicResource KpListWidth}" Background="{DynamicResource KpPaneList}" />
+            <Border Background="{DynamicResource KpPaneItem}" />
+          </DockPanel>
           <Grid Name="TitleColumns" ColumnDefinitions="Auto,*,Auto,Auto">
 
             <!-- The idle warning's first line, said once as the warning comes, while the ticking text stays quiet. -->
@@ -214,10 +219,10 @@
                     ToolTip.Tip="{Binding Vault.VaultPath}"
                     AutomationProperties.Name="{x:Static res:Strings.VaultMenu}"
                     AutomationProperties.HelpText="{Binding Title}">
-              <StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Name="VaultTitle" Classes="size-11-5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <ctl:KpIcon Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
-              </StackPanel>
+                <ctl:KpIcon Grid.Column="1" Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
+              </Grid>
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
               </Button.Flyout>

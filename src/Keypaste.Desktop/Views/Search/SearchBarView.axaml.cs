@@ -59,6 +59,17 @@ internal sealed partial class SearchBarView : UserControl
         _dropdown = this.FindControl<Border>("Dropdown")!;
         _slide = (TranslateTransform)_dropdown.RenderTransform!;
 
+        foreach (var popup in new[] { _popup, _filterPopup })
+        {
+            popup.Opened += (_, _) =>
+            {
+                if (Parent is Control title)
+                {
+                    Popover.FollowResize(popup, title);
+                }
+            };
+        }
+
         _field.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Tunnel);
         // The text holds the keyboard, not the scope or filter at its ends, whose focus bubbles through the field.
         _field.GotFocus += (_, _) => SetFocused(_field.IsFocused);

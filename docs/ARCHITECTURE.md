@@ -284,6 +284,7 @@ The baselines only shrink: a test fails when a view holds less than its line all
 - A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme or view.
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
+- A list beside a detail pane uses a `ListDetail`. `ShellView` sizes its list and the labelled sidebar together as the window narrows. `ListDetail` decides when the detail takes the list's place.
 - A list's rows: an item container theme in `Theme/Controls/Lists.axaml`, set by the list's class, its content's parts as classes in `Theme/Patterns/`.
 - A sheet over a place: a `ctl:WindowSheet` holding a `ctl:SheetBox.sheet`, so it shows over the whole window, in the panel the shell marks `WindowSheet.HostsSheets`, whatever part of the window the view fills; a binding inside it reaches the view by name (`#Name`).
 - A sheet hosted directly in the shell can use a `ctl:SheetBackdrop` with the `backdrop` class. Its view is built on first open so closed sheets cost no view setup at unlock. The view stays attached and its binding follows the current sheet, including when it closes.

@@ -1571,7 +1571,7 @@ internal static partial class ScreenDrawing
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "15-secrets-1000");
 
-        // The breakpoints: under 1280 the item pane shrinks, under 1100 the sidebar folds to the icon rail, under 860 an open item takes the list's place.
+        // The breakpoints: under 1280 the sidebar and list narrow, under 1100 the sidebar folds to the icon rail, under 860 an open item takes the list's place.
         window.Width = 1100 - 1;
         window.Height = 800;
         entries.Selected = entries.Rows.First(row => row.Title == "github");
