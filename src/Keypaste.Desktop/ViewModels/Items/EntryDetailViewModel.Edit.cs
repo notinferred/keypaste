@@ -20,9 +20,6 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </remarks>
 internal sealed partial class EntryDetailViewModel
 {
-    // Whether the password's value was changed in the edit, decided from the stored value, since the edit starts from it.
-    private bool _passwordEdited;
-
     /// <summary>The kind's icon, which the header's tile draws.</summary>
     internal string KindIcon => EntryKinds.Icon(Kind);
 
@@ -76,7 +73,7 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>Why nothing here can be changed, said once across the item pane (DESIGN, Read-only), or null while the vault's file can be written.</summary>
+    /// <summary>Why nothing here can be changed, said once across the item pane, or null while the vault's file can be written.</summary>
     internal string? ReadOnlyReason => _session.VaultPath is { } path && File.Exists(path) && new FileInfo(path).IsReadOnly ? Resources.Strings.ReadOnlyTheVaultFileCantBeWritten : null;
 
     internal bool IsReadOnlyVault => ReadOnlyReason is not null;
@@ -194,7 +191,7 @@ internal sealed partial class EntryDetailViewModel
 
             if (row.TakesSecret && ReadField(shown.Name) is { } stored)
             {
-                row.LoadStored(stored);
+                row.Value.Load(stored);
             }
 
             shown.Editor = row;
@@ -277,21 +274,6 @@ internal sealed partial class EntryDetailViewModel
         SetMasks(EditMasks.None);
     }
 
-    /// <summary>
-    /// Decides which secrets loaded into the edit were changed, each by its editor's own record of changes since it was loaded, never against
-    /// the vault: a value another program changed or removed meanwhile, left untouched here, is not written back.
-    /// </summary>
-    private void DecideSecretEdits()
-    {
-        // An emptied password is a change too: Save then removes it, as typing it away asks.
-        _passwordEdited = NewPassword.ChangedSinceLoad;
-
-        foreach (var row in AllEditedFields.Where(row => row.ValueLoaded))
-        {
-            row.ValueEdited = row.Value.ChangedSinceLoad;
-        }
-    }
-
     /// <summary>Ends the edit's rows as <see cref="EndEdit"/> ends the drafts: each row shows its value again.</summary>
     private void CloseEditedRows()
     {
@@ -306,7 +288,6 @@ internal sealed partial class EntryDetailViewModel
             row.Editor = null;
         }
 
-        _passwordEdited = false;
         StopEditTimer();
         EditCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();

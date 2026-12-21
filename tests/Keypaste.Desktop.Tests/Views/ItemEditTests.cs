@@ -418,6 +418,7 @@ public sealed class ItemEditTests
         var token = detail.EditorOf("API_TOKEN").Value;
         token.Type('x');
         detail.NewPassword.Type('y');
+        detail.NewNotes.Type('z');
         var password = detail.NewPassword;
         var path = shell.Session.VaultPath!;
 
@@ -425,6 +426,7 @@ public sealed class ItemEditTests
 
         Assert.True(password.IsZeroed, "the lock left the password's characters in memory");
         Assert.True(token.IsZeroed, "the lock left a field's characters in memory");
+        Assert.True(detail.NewNotes.IsZeroed, "the lock left notes in memory");
         Assert.Equal("github", shell.EditDroppedByLock?.Item);
         using var file = ClaimedVault.Open(path, RenderedShell.Master);
         Assert.Equal(RenderedShell.Current, file.Find(_github)!.Password);
@@ -888,6 +890,105 @@ public sealed class ItemEditTests
         var item = shell.Commands.Menus.Single(menu => menu.Header == "Item");
         Assert.DoesNotContain(item.Entries.OfType<AppCommand>().Select(command => command.Header), gone.Contains);
     });
+
+    [Fact]
+    public Task Reverted_secrets_keep_concurrent_changes_to_the_password_notes_and_fields() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "old notes" }));
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var token = detail.EditorOf("API_TOKEN").Value;
+
+        foreach (var value in new[] { detail.NewPassword, detail.NewNotes, token })
+        {
+            value.Type('z');
+            value.Backspace();
+        }
+
+        Assert.Null(detail.UnsavedDraft);
+
+        var write = shell.Session.WriteAsync(
+            vault => vault.UpdateEntry(vault.Find(_github)! with { Password = "new password", Notes = "new notes" })
+                && vault.SetFields(_github, [new FieldWrite("API_TOKEN", "new token")]),
+            changed => changed);
+        write.Finish();
+        entries.ShowChangeFromElsewhere();
+        shell.Settle();
+        detail.DraftUsername = "changed";
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var item = file.Find(_github)!;
+        Assert.Equal("changed", item.Username);
+        Assert.Equal("new password", item.Password);
+        Assert.Equal("new notes", item.Notes);
+        Assert.Equal("new token", file.ReadField(_github, "API_TOKEN"));
+        Assert.True(detail.NewPassword.IsZeroed);
+        Assert.True(detail.NewNotes.IsZeroed);
+        Assert.True(token.IsZeroed);
+    });
+
+    [Fact]
+    public Task Changing_the_type_alone_keeps_a_concurrent_value() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var token = detail.EditorOf("API_TOKEN");
+        shell.Session.WriteAsync(vault => vault.SetFields(_github, [new FieldWrite("API_TOKEN", "new value", Type: FieldType.Secret)]), changed => changed).Finish();
+        shell.Settle();
+
+        MakePlain(token);
+        detail.SaveCommand.Press();
+        detail.Loosening!.Confirm.Press();
+        shell.Settle();
+        Assert.True(detail.IsConfirmingSave);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("new value", file.ReadField(_github, "API_TOKEN"));
+        Assert.Equal(FieldType.Text, detail.Fields.Single(field => field.Name == "API_TOKEN").Type);
+    });
+
+    [Fact]
+    public Task Clearing_an_opened_secret_writes_the_empty_value_and_cancel_forgets_the_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        detail.NewPassword.Clear();
+        Assert.True(detail.PasswordChanged);
+        detail.CancelCommand.Press();
+        Assert.True(detail.NewPassword.IsZeroed);
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.False(detail.PasswordChanged);
+        Assert.True(detail.NewPassword.Holds(RenderedShell.Current));
+        detail.NewPassword.Clear();
+        detail.EditorOf("API_TOKEN").Value.Clear();
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Empty(file.Find(_github)!.Password);
+        Assert.Empty(file.ReadField(_github, "API_TOKEN")!);
+    });
+
+    private static void MakePlain(EditedFieldRow row)
+    {
+        var option = row.TypeChooser.Options.Single(choice => choice.Type == FieldType.Text);
+        option.Command.Press(option);
+    }
 
     private static EntriesViewModel OpenGithub(RenderedShell shell)
     {

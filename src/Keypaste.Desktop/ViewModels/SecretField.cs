@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -47,8 +49,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether anything has been entered.</summary>
     internal bool HasValue => MaskedLength > 0;
 
-    /// <summary>Whether the backing array is all zeroes. A test seam, as on <see cref="SecretBuffer"/>.</summary>
-    internal bool IsZeroed => _buffer.IsZeroed;
+    /// <summary>Whether the backing array and any comparison data are all zeroes.</summary>
+    internal bool IsZeroed => _buffer.IsZeroed && (_opening is null || !_opening.AsSpan().ContainsAnyExcept((byte)0));
 
     /// <summary>
     /// What to tell the person about the last paste, or empty when there is nothing to say.
@@ -260,21 +262,67 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         _buffer.Clear();
         _buffer.Append(value);
+        ForgetOpening();
+
+        if (_buffer.Length > 0)
+        {
+            _opening ??= GC.AllocateArray<byte>(2 * HMACSHA256.HashSizeInBytes, pinned: true);
+            var key = _opening.AsSpan(0, HMACSHA256.HashSizeInBytes);
+            RandomNumberGenerator.Fill(key);
+            HMACSHA256.HashData(key, MemoryMarshal.AsBytes(_buffer.Value), _opening.AsSpan(HMACSHA256.HashSizeInBytes));
+        }
+
+        _openedLength = _buffer.Length;
         Note = string.Empty;
         IsGenerated = false;
-        Changed();
-        _loadedAt = _changes;
+        Changed(loaded: true);
     }
 
-    // How many changes it has had, and how many it had when it was last loaded, so whether it changed since is known without reading a value.
-    private int _changes;
-    private int? _loadedAt;
+    // Only a loaded field needs an equality check. A fresh key per edit avoids keeping the earlier value or a stable fingerprint.
+    private byte[]? _opening;
+    private int? _openedLength;
+    private bool? _changedSinceLoad;
 
-    /// <summary>
-    /// Whether anything changed it since it was last loaded with a stored value, typing it back as it was included; never loaded, whether it
-    /// holds anything. Decided without reading the value or the vault, so a value another program changed meanwhile is never written back.
-    /// </summary>
-    internal bool ChangedSinceLoad => _loadedAt is { } at ? _changes != at : HasValue;
+    /// <summary>Whether the current value differs from the opening value, even if the vault changed in the meantime.</summary>
+    internal bool ChangedSinceLoad => _openedLength is null ? HasValue : (_changedSinceLoad ??= !OpenedWith(_buffer.Value));
+
+    /// <summary>Whether a replacement entered under another field type is the same as the loaded value.</summary>
+    internal bool OpenedWith(ReadOnlySpan<char> value)
+    {
+        if (value.IsEmpty || _opening is null || _openedLength != value.Length)
+        {
+            return value.IsEmpty && _openedLength == 0;
+        }
+
+        Span<byte> tag = stackalloc byte[HMACSHA256.HashSizeInBytes];
+        try
+        {
+            HMACSHA256.HashData(_opening.AsSpan(0, tag.Length), MemoryMarshal.AsBytes(value), tag);
+            return CryptographicOperations.FixedTimeEquals(tag, _opening.AsSpan(tag.Length));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(tag);
+        }
+    }
+
+    /// <summary>Ends the edit and clears its comparison data along with the current value.</summary>
+    internal void EndEdit()
+    {
+        ForgetOpening();
+        Clear();
+    }
+
+    private void ForgetOpening()
+    {
+        if (_opening is not null)
+        {
+            CryptographicOperations.ZeroMemory(_opening);
+        }
+
+        _openedLength = null;
+        _changedSinceLoad = null;
+    }
 
     /// <summary>Whether it holds exactly <paramref name="value"/>, so a kept edit that changed nothing writes nothing.</summary>
     internal bool Holds(string value) => !_disposed && _buffer.Value.SequenceEqual(value);
@@ -386,6 +434,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return;
         }
 
+        ForgetOpening();
         _buffer.Dispose();
         _disposed = true;
         Note = string.Empty;
@@ -409,9 +458,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return true;
     }
 
-    private void Changed()
+    private void Changed(bool loaded = false)
     {
-        _changes++;
+        _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
     }

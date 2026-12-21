@@ -69,7 +69,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private string _entryPath;
     private string _title;
     private string _groupPath;
-    private (string Title, string Username, string Url, string Notes) _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);
+    private (string Title, string Username, string Url) _editOpenedWith = (string.Empty, string.Empty, string.Empty);
     private IReadOnlyList<string> _editOpenedTags = [];
     private List<string> _editRemovedFields = [];
     private bool _editOrderChanged;
@@ -488,14 +488,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return null;
         }
 
-        DecideSecretEdits();
         return EditChanges() ? "your changes to this item" : null;
     };
 
     /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
     private bool EditChanges() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
-        || NotesChanged || _passwordEdited || DraftTag.Trim().Length > 0
+        || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
@@ -524,7 +523,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool UsernameChanged => IsEditing && DraftUsername != _editOpenedWith.Username;
 
-    internal bool PasswordChanged => IsEditing && NewPassword.HasValue;
+    internal bool PasswordChanged => IsEditing && NewPassword.ChangedSinceLoad;
 
     internal bool UrlChanged => IsEditing && DraftUrl != _editOpenedWith.Url;
 
@@ -1229,7 +1228,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool ShowsAgentAccessSummary => AgentLines.Count == 0;
 
-    /// <summary>Whether an agent was released the username within the recent window, which its row marks (DESIGN, Agent mark).</summary>
+    /// <summary>Whether an agent was released the username within the recent window, which its row marks.</summary>
     [ObservableProperty]
     internal partial bool UsernameHasAgentMark { get; private set; }
 
@@ -1331,8 +1330,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         : KindLabel;
 
     /// <summary>
-    /// The item's vault, while the list shows several vaults' items: the line under the title and Location then name it, "Personal › Host" or
-    /// "Login · Personal", as an all-vaults search draws them (A05, A13); null with one vault in view.
+    /// The vault named under the title and in Location while the list shows items from several vaults. Null with one vault in view.
     /// </summary>
     internal string? VaultName { get; init; }
 
@@ -1781,7 +1779,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         FollowSecurity(null);
         CloseGenerator();
         FormClosed = null;
-        _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);
+        _editOpenedWith = (string.Empty, string.Empty, string.Empty);
         _editOpenedTags = [];
         _usernames = new UsernameSuggestions(null);
         OnPropertyChanged(nameof(UsedUsernames));
@@ -2146,7 +2144,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>How long the header says "Saved" after a save.</summary>
     internal static TimeSpan SavedShowsFor { get; set; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>What the item's header says of a save (DESIGN, Loading and saving): "Saving…" with the spinner while one runs, then "Saved" for a moment.</summary>
+    /// <summary>The header shows “Saving…” with the spinner while a save runs, then “Saved” for a moment.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSaveWords))]
     internal partial string SaveWords { get; private set; } = string.Empty;
@@ -2457,7 +2455,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         IsConfirmingRotate = false;
         CloseTotpForms();
 
-        _editOpenedWith = (Title, Username, Url, Notes);
+        _editOpenedWith = (Title, Username, Url);
         _editOpenedTags = [.. Tags.Select(chip => chip.Tag)];
         using (var read = _session.Read())
         {
@@ -2587,8 +2585,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Loosening = null;
         _usedInEdit = false;
         _passwordFromPopover = false;
-        NewPassword.Clear();
-        NewNotes.Clear();
+        NewPassword.EndEdit();
+        NewNotes.EndEdit();
         DisposeEditedFields();
         DraftTags = [];
         DraftTag = string.Empty;
@@ -2610,8 +2608,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             return;
         }
-
-        DecideSecretEdits();
 
         // An edit that changed nothing closes without a save.
         if (!EditChanges())
@@ -2771,9 +2767,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Username = DraftUsername != _editOpenedWith.Username ? DraftUsername : null,
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
             Notes = NotesChanged ? NewNotes.Compose() : null,
-            Password = _passwordEdited ? NewPassword.Compose() : null,
+            Password = PasswordChanged ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
-            Order = _editOrderChanged ? [.. AllEditedFields.Where(row => row.ToEdit() is not null || !row.IsNew).Select(row => row.Name.Trim())] : null,
+            Order = _editOrderChanged ? [.. AllEditedFields.Where(row => !row.IsNew || row.IsChanged).Select(row => row.Name.Trim())] : null,
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
             RemovedTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
             Expires = ComposeExpiry(),
