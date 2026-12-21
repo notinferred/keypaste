@@ -259,6 +259,11 @@ internal static partial class ScreenDrawing
             return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
         }
 
+        if (sample.Sheet?.NoteText is not null && SheetOf(sample) != SeededSheet.FieldNote)
+        {
+            return "its open note does not name a single masked Note field with lines to read";
+        }
+
         if (sample.Sheet is { Conditions: null } sheet && SheetOf(sample) is null && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
         {
             return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
@@ -1325,7 +1330,7 @@ internal static partial class ScreenDrawing
                 {
                     // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
                     var username = row.Sub is null ? (title == item.Title ? Username(sample.Fields) : null) : UsernameOf(row);
-                    var entry = open ? OpenEntry(title, kind, groupPath, sample.Fields ?? []) : ListedEntry(title, username, kind, order.Count);
+                    var entry = open ? OpenEntry(title, kind, groupPath, sample) : ListedEntry(title, username, kind, order.Count);
 
                     // A row a search found by its tag carries that tag.
                     if (FoundByTag(row) is { } found && !entry.Tags.Contains(found))
@@ -1506,8 +1511,9 @@ internal static partial class ScreenDrawing
     }
 
     // The open item: its standard fields by their drawn names, the rest as fields of their own, its tags from Tags.
-    private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) OpenEntry(string title, EntryKind kind, string groupPath, IReadOnlyList<DrawnField> drawn)
+    private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) OpenEntry(string title, EntryKind kind, string groupPath, DrawnSample sample)
     {
+        var drawn = sample.Fields ?? [];
         string Value(string name) => drawn.FirstOrDefault(field => field.Name == name) is { } field ? ValueOf(field) : string.Empty;
         string[] standard = ["Username", "Password", "Website", "Notes", "Tags"];
         var entry = new VaultEntry
@@ -1520,9 +1526,23 @@ internal static partial class ScreenDrawing
             Url = Value("Website"),
             Notes = Value("Notes"),
         };
-        var fields = drawn.Where(field => !standard.Contains(field.Name) && !IsDrawnCode(field)).Select(field => new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden)).ToList();
+        var fields = drawn.Where(field => !standard.Contains(field.Name) && !IsDrawnCode(field)).Select(Custom).ToList();
         var tags = Value("Tags").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         return (entry, fields, tags);
+
+        FieldWrite Custom(DrawnField field)
+        {
+            if (field.Type == nameof(FieldType.Note))
+            {
+                var body = SheetOf(sample) == SeededSheet.FieldNote && sample.Sheet!.Title == field.Name ? sample.Sheet.NoteText : null;
+                return new FieldWrite(field.Name, body ?? ValueOf(field), Type: FieldType.Note);
+            }
+
+            // A plain sample says its text is shown. An untyped, unprotected import would still be masked.
+            var plain = field is { Type: null, Plain: true, Editing: false, Placeholder: false, Value: { Length: > 0 } text }
+                && !text.All(character => character == '•');
+            return new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden, Type: plain ? FieldType.Text : null);
+        }
     }
 
     // A listed item that isn't open: what its kind holds, with values of its own.

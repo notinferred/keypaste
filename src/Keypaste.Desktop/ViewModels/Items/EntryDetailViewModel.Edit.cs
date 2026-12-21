@@ -40,36 +40,48 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(CustomRows)));
         }
 
-        if (e.PropertyName is nameof(IsEditing))
-        {
-            foreach (var shown in new[] { nameof(ShowsTagsRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl), nameof(ShowsNotesValue), nameof(ShowsAddNote), nameof(ShowsNotesRow) })
-            {
-                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(shown));
-            }
-        }
-
-        if (e.PropertyName is nameof(Tags) or nameof(HasChipTags) or nameof(HasRowTags))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Tags) or nameof(HasChipTags) or nameof(HasRowTags))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsTagsRow)));
         }
 
-        if (e.PropertyName is nameof(Notes))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Notes))
         {
-            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesValue)));
-            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesRow)));
         }
 
         if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
         {
-            foreach (var shown in new[] { nameof(ShowsUsernameRow), nameof(ShowsUsernameValue), nameof(ShowsAddUsername), nameof(ShowsPasswordValue), nameof(ShowsAddPassword), nameof(ShowsUrlValue), nameof(ShowsAddUrl) })
-            {
-                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(shown));
-            }
-
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsUsernameRow)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsPasswordRow)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsUrlRow)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(KindIcon)));
+        }
+
+        if (e.PropertyName is nameof(IsEditing) or nameof(Username) or nameof(UsernameLabel) or nameof(UsernameHasAgentMark))
+        {
+            _usernameField?.Refresh();
+        }
+
+        if (e.PropertyName is nameof(IsEditing) or nameof(PasswordLength) or nameof(PasswordHasAgentMark))
+        {
+            _passwordField?.Refresh();
+        }
+
+        if (e.PropertyName is nameof(IsEditing) or nameof(Url) or nameof(UrlHasAgentMark))
+        {
+            _urlField?.Refresh();
+        }
+
+        if (e.PropertyName is nameof(IsEditing) or nameof(Notes) or nameof(NotesHasAgentMark))
+        {
+            _notesField?.Refresh();
+        }
+
+        if (e.PropertyName is nameof(Totp) or nameof(TotpProblem))
+        {
+            _codeField?.Refresh();
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsCodeRow)));
         }
     }
 
@@ -81,29 +93,19 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Whether the tags row shows: while the item has tags or is in Edit; the item menu's Add tag opens Edit for the first.</summary>
     internal bool ShowsTagsRow => HasRowTags || IsEditing;
 
-    /// <summary>Whether the username row shows its value and its buttons: it holds one and is not in Edit; an empty one offers nothing to copy.</summary>
-    internal bool ShowsUsernameValue => HasUsername && !IsEditing;
+    private BuiltInField? _usernameField;
+    private BuiltInField? _passwordField;
+    private BuiltInField? _urlField;
+    private BuiltInField? _notesField;
+    private BuiltInField? _codeField;
 
-    /// <summary>Whether the empty username row says it takes one, quietly.</summary>
-    internal bool ShowsAddUsername => !HasUsername && !IsEditing;
+    internal BuiltInField UsernameField => _usernameField ??= new(this, NewItemField.Username);
+    internal BuiltInField PasswordField => _passwordField ??= new(this, NewItemField.Password);
+    internal BuiltInField UrlField => _urlField ??= new(this, NewItemField.Url);
+    internal BuiltInField NotesField => _notesField ??= new(this, NewItemField.Notes);
+    internal BuiltInField CodeField => _codeField ??= new(this, NewItemField.OneTimeCode);
 
-    /// <summary>Whether the password row shows its dots and its buttons: it holds one and is not in Edit.</summary>
-    internal bool ShowsPasswordValue => HasPassword && !IsEditing;
-
-    /// <summary>Whether the empty password row says it takes one, quietly.</summary>
-    internal bool ShowsAddPassword => !HasPassword && !IsEditing;
-
-    /// <summary>Whether the website row shows its address and its buttons: it holds one and is not in Edit.</summary>
-    internal bool ShowsUrlValue => HasUrl && !IsEditing;
-
-    /// <summary>Whether the empty website row says it takes one, quietly.</summary>
-    internal bool ShowsAddUrl => !HasUrl && !IsEditing;
-
-    /// <summary>Whether the notes row shows its dots: it holds notes and is not in Edit.</summary>
-    internal bool ShowsNotesValue => ShowsNotes && !IsEditing;
-
-    /// <summary>Whether the empty notes row offers a note, quietly.</summary>
-    internal bool ShowsAddNote => !ShowsNotes && !IsEditing;
+    internal bool ShowsCodeRow => ShowsTotp || ShowsTotpProblem;
 
     /// <summary>Whether the Notes row shows: on every item but a project's variables, which hold none unless written elsewhere.</summary>
     internal bool ShowsNotesRow => IsLoose || ShowsNotes || IsEditing;

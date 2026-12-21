@@ -14,7 +14,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// An item's plain values are text a person selects as in any text view: a click edits the value in place and copies
+/// An item's plain values are text a person selects as in any text view: a click places the caret and copies
 /// nothing, a double-click takes a word, a triple-click a line, a drag what it passes and Shift with an arrow extends from
 /// the keyboard; Copy on a selection goes through the clipboard that clears itself. A masked value is never selectable text.
 /// </summary>
@@ -46,18 +46,27 @@ public sealed class SelectableValuesTests
     }
 
     [Fact]
-    public Task A_click_on_a_values_text_edits_it_in_place_and_copies_nothing() => HeadlessSession.On(() =>
+    public Task A_click_on_a_values_text_places_the_caret_without_opening_Edit_or_copying() => HeadlessSession.On(() =>
     {
         using var shell = OnGithub();
         var url = shell.Named<SelectableTextBlock>("UrlText");
 
-        // Its start, clear of the icons that lie over the value's end while the row is pointed at.
+        url.SelectionStart = url.SelectionEnd = url.Text!.Length;
+        // Its start, clear of the buttons at the row's end.
         shell.Window.MouseDown(url.TranslatePoint(new Avalonia.Point(4, url.Bounds.Height / 2), shell.Window)!.Value, MouseButton.Left);
         shell.Window.MouseUp(url.TranslatePoint(new Avalonia.Point(4, url.Bounds.Height / 2), shell.Window)!.Value, MouseButton.Left);
         RenderedShell.Drain();
 
         Assert.Null(shell.Clipboard.Content);
-        Assert.True(shell.Named<Control>("UrlEditor").IsKeyboardFocusWithin, "a click on the website did not edit it with the keyboard in its box");
+        Assert.False(shell.Named<Control>("UrlEditor").IsEffectivelyVisible);
+        Assert.False(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.IsEditing);
+        Assert.True(url.IsFocused);
+        Assert.Equal(url.SelectionStart, url.SelectionEnd);
+        var caret = url.SelectionEnd;
+        Assert.InRange(caret, 0, 1);
+        Key(shell, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.Equal(url.Text.Substring(caret, 1), url.SelectedText);
+        Assert.Null(shell.Clipboard.Content);
     });
 
     [Fact]

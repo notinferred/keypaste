@@ -147,7 +147,8 @@ internal sealed record DrawnSheet(
     IReadOnlyList<string>? Lines = null,
     string? Note = null,
     IReadOnlyList<string>? Actions = null,
-    bool Busy = false);
+    bool Busy = false,
+    string? NoteText = null);
 
 /// <summary>A tool a Connect sheet found: its name, what was found, whether it is ticked and whether it can't be.</summary>
 internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off);
@@ -193,7 +194,8 @@ internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadO
 /// <param name="Editing">Whether it holds the caret in Edit.</param>
 /// <param name="Placeholder">Whether its value is the words its empty input shows, not a value.</param>
 /// <param name="Selected">The words of its value drawn selected, or null.</param>
-internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false, string? Selected = null)
+/// <param name="Type">The type the drawing explicitly identifies, if any.</param>
+internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false, string? Selected = null, string? Type = null)
 {
     /// <summary>Whether the drawing shows the value hidden, as the fixed dots every stored value shows at rest.</summary>
     [JsonIgnore]

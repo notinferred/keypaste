@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -163,6 +164,43 @@ public sealed class OneTimeCodeRowTests
         shell.Tap(reason);
         shell.Settle();
         Assert.Equal(copies, shell.Clipboard.SetCount);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Return_copies_only_the_displayed_code_and_a_second_Return_opens_the_item_edit(bool custom) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-keyboard-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+
+        var row = Row(shell, custom ? "GitHub 2FA" : Strings.TOTP);
+        var field = Assert.IsAssignableFrom<ItemField>(row.DataContext);
+        Assert.Equal(FieldType.OneTimeCode, field.Type);
+        Assert.Null(field.RevealSource);
+        Assert.Same(field.Code!.CopyCommand, RowClick.GetCommand(row));
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Return();
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > 0; }, TimeSpan.FromSeconds(5), "Return did not copy a code");
+        Assert.True(shell.Clipboard.Content == field.Code.Code.Replace(" ", string.Empty, StringComparison.Ordinal));
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.False(entries.Detail!.IsEditing);
+
+        Return();
+        Assert.True(entries.Detail.IsEditing);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Assert.Empty(row.GetVisualDescendants().OfType<SecretEditor>());
+        AutomationSurface.AssertNothingExposes(shell.Window, _setup);
+        AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
+
+        void Return()
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Settle();
+        }
     });
 
     [Fact]

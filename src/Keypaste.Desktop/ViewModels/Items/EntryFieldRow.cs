@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -23,7 +22,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// other and offers nothing that changes it.
 /// </para>
 /// </remarks>
-internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, ICountsCopies, IDisposable
+internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposable
 {
     /// <summary>How many dots every field's mask draws, whatever its length.</summary>
     internal const int MaskWidth = 12;
@@ -41,19 +40,16 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal partial bool RemovedInEdit { get; set; }
 
     /// <summary>Whether the row shows its stored value.</summary>
-    internal bool IsShown => Editor is null && !RemovedInEdit;
-
-    private readonly EntryDetailViewModel _owner;
+    internal override bool IsShown => Editor is null && !RemovedInEdit;
 
     /// <param name="owner">The pane.</param>
     /// <param name="field">The field.</param>
     /// <param name="preset">The item's template's own field of that name, or null for one the person added.</param>
     internal EntryFieldRow(EntryDetailViewModel owner, EntryField field, PresetField? preset = null)
+        : base(owner)
     {
-        ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(field);
 
-        _owner = owner;
         Name = field.Name;
         IsProtected = field.IsProtected;
         IsReadOnly = field.IsReadOnly;
@@ -86,16 +82,16 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
         AgentsGet = owner.AgentsGetLine(Type, Reference?.Shown);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
-        OpenCommand = new AsyncRelayCommand(() => _owner.OpenFieldAsync(this), () => Type == FieldType.Url);
-        WriteCommand = new AsyncRelayCommand(() => _owner.WriteToFieldAsync(this), () => Type == FieldType.Email);
-        OpenNoteCommand = new RelayCommand(() => _owner.OpenNote(this), () => Type == FieldType.Note);
-        SaveCopyCommand = new AsyncRelayCommand(() => _owner.SaveCertificateCopyAsync(this), () => HasCertificateFacts);
-        GoToSourceCommand = new RelayCommand(() => _owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
-        ToggleCommand = new AsyncRelayCommand(() => _owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
-        ConfirmTypeCommand = new AsyncRelayCommand(() => _owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
-        GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
-        RemoveCommand = new RelayCommand(() => _owner.BeginRemoveField(this), () => !IsReadOnly);
-        TypeAndRulesCommand = new RelayCommand(() => _owner.OpenTypeAndRules(this));
+        OpenCommand = new AsyncRelayCommand(() => Owner.OpenFieldAsync(this), () => Type == FieldType.Url);
+        WriteCommand = new AsyncRelayCommand(() => Owner.WriteToFieldAsync(this), () => Type == FieldType.Email);
+        OpenNoteCommand = new RelayCommand(() => Owner.OpenNote(this), () => Type == FieldType.Note);
+        SaveCopyCommand = new AsyncRelayCommand(() => Owner.SaveCertificateCopyAsync(this), () => HasCertificateFacts);
+        GoToSourceCommand = new RelayCommand(() => Owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
+        ToggleCommand = new AsyncRelayCommand(() => Owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
+        ConfirmTypeCommand = new AsyncRelayCommand(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
+        GenerateCommand = new RelayCommand(() => Owner.GenerateField(this), () => !IsReadOnly && IsProtected);
+        RemoveCommand = new RelayCommand(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
+        TypeAndRulesCommand = new RelayCommand(() => Owner.OpenTypeAndRules(this));
     }
 
     /// <summary>The field's name, as the vault holds it. Addresses the field on every act.</summary>
@@ -103,21 +99,13 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>The name as the pane draws it.</summary>
     /// <remarks>A passkey's row is named for what it is, since KeePassXC's attribute names are its own.</remarks>
-    internal string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
-
-    /// <summary>Whether an agent was released this field within the recent window, which its row marks.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AgentMarkWords))]
-    internal partial bool HasAgentMark { get; set; }
-
-    /// <summary>What the mark says, "An agent used it: recently", or null with no mark.</summary>
-    internal string? AgentMarkWords => HasAgentMark ? Strings.AnAgentUsedItRecently : null;
+    internal override string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
 
     /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value.</summary>
-    internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
+    internal override bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
 
     /// <summary>Whether lines sit under its value, which puts its label level with the value's first line.</summary>
-    internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCodeProblem;
+    internal override bool HasLinesUnder => base.HasLinesUnder || IsMultiline || IsHeld;
 
     internal bool IsProtected { get; }
 
@@ -128,7 +116,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal bool IsTypeGuessed { get; }
 
     /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
-    internal FieldType Type { get; }
+    internal override FieldType Type { get; }
 
     /// <summary>The type's name, as Type and rules shows it.</summary>
     internal string TypeName => FieldTypeWords.Name(Type);
@@ -136,28 +124,19 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>Whether its value shows in the clear as text: Text, URL, Email and Date.</summary>
     internal bool ShowsInClear { get; }
 
-    /// <summary>Whether it shows a mask, revealed only by its eye: a Secret or a Note, which starts hidden.</summary>
-    internal bool IsMasked => Type is FieldType.Secret or FieldType.Note;
-
     /// <summary>The value of a field that shows in the clear or a checkbox, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
     internal string? Value { get; }
-
-    /// <summary>Whether its value takes lines once shown: a Note.</summary>
-    internal bool IsMultiline => Type == FieldType.Note;
 
     /// <summary>Whether a ⌘-click on its value opens it: a web address.</summary>
     internal bool IsLink => Type == FieldType.Url;
 
     /// <summary>The value as the row draws it: a date in the person's own way of writing one.</summary>
-    internal string DisplayValue => Value switch
+    internal override string DisplayValue => Value switch
     {
         null => string.Empty,
         _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture),
         _ => DisplayTextSanitizer.Sanitize(Value, DisplayTextSanitizer.MaximumLength).Text,
     };
-
-    /// <summary>Whether it is a checkbox, which a click toggles and which has no editing state.</summary>
-    internal bool IsCheckbox => Type == FieldType.Checkbox;
 
     /// <summary>Whether a checkbox is checked.</summary>
     internal bool IsChecked => Type == FieldType.Checkbox && FieldTypes.IsChecked(Value ?? string.Empty);
@@ -166,28 +145,18 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal string CheckedText => IsChecked ? Strings.Yes : Strings.No;
 
     /// <summary>A one-time code's current code and its countdown; null for every other type.</summary>
-    internal EntryTotpRow? Code { get; }
+    internal override EntryTotpRow? Code { get; }
 
-    internal bool HasCode => Code is not null;
-
-    internal IAsyncRelayCommand? CopyCodeCommand => Code?.CopyCommand;
-
-    internal string? CodeProblem { get; }
-
-    internal bool HasCodeProblem => CodeProblem is not null;
+    internal override string? CodeProblem { get; }
 
     /// <summary>A private key's kind and fingerprint, or null when it is not one or can't be read without its passphrase.</summary>
     internal PrivateKeyFacts? Key { get; }
-
-    internal bool IsPrivateKey => Type == FieldType.PrivateKey;
 
     /// <summary>What the private key's row says in place of the key: its fingerprint, or that it can't be read.</summary>
     internal string KeyText => Key is { Fingerprint: var fingerprint } ? Shortened(fingerprint) : Strings.NotAKeyKeypasteCanRead;
 
     /// <summary>A certificate's facts, or null when it is not one keypaste can read.</summary>
     internal CertificateFacts? Certificate { get; }
-
-    internal bool IsCertificate => Type == FieldType.Certificate;
 
     internal bool HasCertificateFacts => Certificate is not null;
 
@@ -206,20 +175,18 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
         : string.Empty;
 
     /// <summary>Days until the certificate expires; negative once it has.</summary>
-    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, _owner.Now) : int.MaxValue;
+    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, Owner.Now) : int.MaxValue;
 
     /// <summary>Whether the certificate expires inside the warning window, which turns its expiry the warning colour.</summary>
-    internal bool ExpiresSoon => Certificate is not null && _owner.CertificateWarnDays > 0 && DaysLeft <= _owner.CertificateWarnDays;
+    internal bool ExpiresSoon => Certificate is not null && Owner.CertificateWarnDays > 0 && DaysLeft <= Owner.CertificateWarnDays;
 
     /// <summary>The window's words beside a soon expiry, such as "warns at 30 days".</summary>
-    internal string WarnWindow => UseText.WarnsAt(_owner.CertificateWarnDays);
-
-    internal bool IsPasskey => Type == FieldType.Passkey;
+    internal string WarnWindow => UseText.WarnsAt(Owner.CertificateWarnDays);
 
     /// <summary>A passkey's account and site, as the item holds them beside it; its key is never read.</summary>
-    internal string PasskeyAccount => _owner.PasskeyAccount;
+    internal string PasskeyAccount => Owner.PasskeyAccount;
 
-    internal string PasskeySite => _owner.PasskeySite;
+    internal string PasskeySite => Owner.PasskeySite;
 
     /// <summary>Where a Reference leads, or null for any other type.</summary>
     internal FollowedReference? Reference { get; }
@@ -233,9 +200,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal bool ReferenceMissing => IsReference && Reference?.Source is null;
 
     /// <summary>The one line under a Special type's row saying what agents get, or null for every other type.</summary>
-    internal string? AgentsGet { get; }
-
-    internal bool HasAgentsGet => AgentsGet is not null;
+    internal override string? AgentsGet { get; }
 
     /// <summary>
     /// The stricter type this computer's app recorded for the field, when its type was since loosened elsewhere: agents keep getting it as
@@ -258,9 +223,6 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
         ? HasCode
         : Type is not (FieldType.PrivateKey or FieldType.Passkey or FieldType.Certificate or FieldType.Checkbox or FieldType.Reference);
 
-    /// <summary>Whether its value is drawn in the shared copyable value; a one-time code's has a template of its own.</summary>
-    internal bool CopiesAsText => Copies && !HasCode;
-
     /// <summary>Whether keypaste leaves the field to KeePassXC.</summary>
     internal bool IsReadOnly { get; }
 
@@ -276,27 +238,18 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <inheritdoc/>
     public int MaskedLength => MaskWidth;
 
-    internal AsyncRelayCommand CopyValueCommand { get; }
+    internal override IRevealSource? RevealSource => IsMasked ? this : null;
+
+    internal override AsyncRelayCommand CopyValueCommand { get; }
 
     /// <summary>What the value's own button does: opens a web address, writes to an email address; null for every other type.</summary>
-    internal System.Windows.Input.ICommand? ClickCommand => Type switch
+    internal override System.Windows.Input.ICommand? ClickCommand => Type switch
     {
         FieldType.Url => OpenCommand,
         FieldType.Email => WriteCommand,
         FieldType.Note => OpenNoteCommand,
         _ => null,
     };
-
-    /// <summary>That button's icon.</summary>
-    internal string ClickIcon => Type switch
-    {
-        FieldType.Email => "mail",
-        FieldType.Note => "book-open",
-        _ => "external-link",
-    };
-
-    /// <summary>That button's verb, before the field's name.</summary>
-    internal string? ClickVerb => Type == FieldType.Email ? Strings.Write : null;
 
     /// <summary>Opens a web address in the browser, its placeholders filled in.</summary>
     internal AsyncRelayCommand OpenCommand { get; }
@@ -330,8 +283,8 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <inheritdoc/>
     public string? Reveal() => Type switch
     {
-        FieldType.OneTimeCode => _owner.ReadFieldCode(this),
-        FieldType.Secret or FieldType.Note or FieldType.Certificate => _owner.ReadField(Name),
+        FieldType.OneTimeCode => Owner.ReadFieldCode(this),
+        FieldType.Secret or FieldType.Note or FieldType.Certificate => Owner.ReadField(Name),
 
         // A private key, a passkey and a one-time code's setup key are never shown, here as anywhere.
         _ => null,
@@ -353,14 +306,11 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
             return;
         }
 
-        if ((Type == FieldType.OneTimeCode ? _owner.ReadFieldCode(this) : _owner.ReadFilledField(this)) is { } value)
+        if ((Type == FieldType.OneTimeCode ? Owner.ReadFieldCode(this) : Owner.ReadFilledField(this)) is { } value)
         {
-            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(value, DisplayName)).ConfigureAwait(true);
+            await Owner.CopyCountedAsync(() => Owner.Clipboard.CopyAsync(value, DisplayName)).ConfigureAwait(true);
         }
     }
-
-    /// <inheritdoc/>
-    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);
 
     /// <summary>A fingerprint as a person compares one: its start and end, such as <c>SHA256:koeA…bJvY</c>.</summary>
     private static string Shortened(string fingerprint) =>
