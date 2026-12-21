@@ -140,10 +140,14 @@ internal sealed partial class EntryDetailViewModel
     internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
 
     /// <summary>The item whose changes a lock is about to drop, never a value; null while no edit holds a change.</summary>
-    internal DroppedEdit? EditDroppedByLock =>
-        _vaultKey is not null && _unlock is { IsLive: false } && _uuid is not null && EditDraft() is not null
-            ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
-            : null;
+    internal DroppedEdit? EditDroppedByLock => _unlock is { IsLive: false } ? EditIfClosed : null;
+
+    // Replacing the shell for a different vault's lock may close this pane too.
+    internal DroppedEdit? EditIfClosed => _savingEdit ?? (_vaultKey is not null && _uuid is not null && EditDraft() is not null
+        ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
+        : null);
+
+    private DroppedEdit? _savingEdit;
 
     /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
     internal RelayCommand<NewItemField?> EditCommand => _edit ??= new RelayCommand<NewItemField?>(

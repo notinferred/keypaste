@@ -867,7 +867,8 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        RememberDroppedEdit();
+        var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
+        RememberDroppedEdit(replacing: contentLocked);
 
         if (_itemsVault.IsLocked)
         {
@@ -877,7 +878,7 @@ internal sealed partial class ShellViewModel
         }
 
         // Nothing read from a vault outlives its lock, a screen of several vaults reads them again, and a locked vault's place shows its form.
-        var stale = _contentVaults.Any(session => !session.IsUnlocked) || _contentSpansVaults
+        var stale = contentLocked || _contentSpansVaults
             || (ShowsItemsPlace && _itemsVault.IsLocked && Content is not LockedVaultViewModel && !_allAccounts)
             || Content is LockedVaultViewModel { Vault.IsLocked: false };
 

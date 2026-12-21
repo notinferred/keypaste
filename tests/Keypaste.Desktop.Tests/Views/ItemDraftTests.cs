@@ -241,13 +241,20 @@ public sealed class ItemDraftTests
         Assert.Equal(!clear, shell.Shell.EntriesInView!.ListsSeveralVaults);
     });
 
-    [Fact]
-    public Task A_queued_edit_cannot_land_after_the_same_file_is_unlocked_again() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData("Edit")]
+    [InlineData("Checks")]
+    [InlineData("Browser")]
+    public Task A_queued_change_cannot_land_after_the_same_file_is_unlocked_again(string choice) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var detail = OpenEdit(shell);
         var path = shell.Session.VaultPath!;
-        detail.NewPassword.Type('x');
+        var original = detail.Exclusions;
+        if (choice == "Edit")
+        {
+            detail.NewPassword.Type('x');
+        }
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var timeout = TimeSpan.FromSeconds(10);
@@ -258,12 +265,19 @@ public sealed class ItemDraftTests
             return false;
         });
         Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
-        var saving = detail.SaveCommand.ExecuteAsync(null);
+        var saving = choice switch
+        {
+            "Checks" => detail.ToggleChecksCommand.ExecuteAsync(null),
+            "Browser" => detail.ToggleBrowserFillCommand.ExecuteAsync(null),
+            _ => detail.SaveCommand.ExecuteAsync(null),
+        };
         try
         {
             Assert.True(detail.IsSaving);
             shell.Session.Lock(VaultLockReason.Manual);
             Assert.False(shell.Session.IsUnlocked);
+            RenderedShell.Drain();
+            Assert.True(detail.NewPassword.IsZeroed);
             using var master = TempVault.Secret(RenderedShell.Master);
             Assert.Equal(UnlockOutcome.Opened, shell.Session.TryUnlock(path, master.Value));
             Assert.False(holding.IsCompleted);
@@ -276,6 +290,83 @@ public sealed class ItemDraftTests
         }
 
         Assert.Equal(RenderedShell.Current, shell.Session.Unlocked!.Find(_github)!.Password);
+        Assert.Equal(original, shell.Session.Unlocked.ReadExclusions(_github));
         Assert.True(detail.NewPassword.IsZeroed);
+        Assert.Equal(choice == "Edit" ? "github" : null, shell.EditDroppedByLock?.Item);
+    });
+
+    [Fact]
+    public Task A_kind_that_unpins_a_renamed_result_asks_before_losing_its_next_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var first = OpenEdit(shell);
+        first.DraftTitle = "unique-first-title";
+        first.SaveCommand.Press();
+        shell.Settle();
+        shell.Shell.SearchBar.Run("unique-first-title");
+        shell.Settle();
+        var list = shell.Shell.EntriesInView!;
+        var detail = list.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftTitle = "renamed";
+        detail.SaveCommand.Press();
+        shell.Settle();
+        var pinned = list.Detail!;
+        Assert.Equal("renamed", pinned.Title);
+        pinned.EditCommand.Press();
+        pinned.NewNotes.Type('x');
+        list.ChooseKindCommand.Press(ItemPlace.Logins);
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        shell.Shell.KeepDraftCommand.Press();
+        Assert.Same(pinned, list.Detail);
+        Assert.True(pinned.NewNotes.HasValue);
+        list.ChooseKindCommand.Press(ItemPlace.Logins);
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
+        Assert.True(pinned.NewNotes.IsZeroed);
+        Assert.Null(list.Detail);
+    });
+
+    [Fact]
+    public Task Switching_back_to_secret_shows_the_replacement_that_will_be_saved() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenEdit(shell);
+        var row = detail.EditorOf("API_TOKEN");
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        row.Text = "replacement";
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        shell.Settle();
+        Assert.True(row.TakesSecret);
+        Assert.Equal("replacement", row.Value.Compose());
+        Assert.Empty(row.Text);
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.Equal("replacement", shell.Session.Unlocked!.ReadField(_github, "API_TOKEN"));
+    });
+
+    [Fact]
+    public Task Switching_back_to_text_never_saves_a_hidden_replacement_in_the_clear() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Region", "east", Protect: false, Type: FieldType.Text)]));
+        var detail = OpenEdit(shell);
+        var row = detail.EditorOf("Region");
+        var original = row.Text;
+        Assert.Equal("east", original);
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        row.Value.Replace("hidden change");
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        shell.Settle();
+        Assert.DoesNotContain("hidden change", row.Text, StringComparison.Ordinal);
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.True(detail.IsEditing);
+        Assert.Equal(original, shell.Session.Unlocked!.ReadField(_github, "Region"));
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        Assert.Equal("hidden change", row.Value.Compose());
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.Equal("hidden change", shell.Session.Unlocked!.ReadField(_github, "Region"));
+        Assert.True(row.Value.IsZeroed);
     });
 }

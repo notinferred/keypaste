@@ -841,9 +841,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private (string VaultKey, ToastAction Open)? _droppedNotice;
 
-    internal void RememberDroppedEdit()
+    internal void RememberDroppedEdit(bool replacing)
     {
-        if (EditDroppedByLock is { } dropped)
+        var edit = replacing ? EntriesInView?.Detail?.EditIfClosed : EditDroppedByLock;
+        if (edit is { } dropped)
         {
             DroppedEdits[dropped.VaultKey] = dropped;
         }
@@ -859,7 +860,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         foreach (var section in UnlockedSections)
         {
-            if (section.Session.Identity is { } vault && DroppedEdits.Remove(vault.Key, out var dropped))
+            if (section.Session.Identity is not { } vault || !DroppedEdits.TryGetValue(vault.Key, out var dropped) || dropped.Saved is null)
+            {
+                continue;
+            }
+
+            DroppedEdits.Remove(vault.Key);
+            if (dropped.Saved == false)
             {
                 SayEditDropped(dropped);
             }
@@ -1885,6 +1892,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ReadAuthority();
         AccessStrip.Refresh();
         CountWhenAVaultChanged();
+
+        // A refused save may finish even after its vault reopens.
+        if (DroppedEdits.Count > 0)
+        {
+            ShowDroppedEdits();
+        }
 
         // A vault's mark for unsaved changes follows a save that failed, which no event names.
         RebuildSidebar();

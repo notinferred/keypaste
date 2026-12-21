@@ -134,15 +134,34 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
             IsProtected = FieldWrite.ProtectsNew(newValue);
         }
 
-        // A new field's value moves with its type, into the drawn editor when the type masks and out to the text box when it does not.
         if (!_opening)
         {
             Value.CancelPaste();
             Value.TakesLines = newValue == FieldType.Note;
         }
 
-        if (_opening || !IsNew || DrawsValue(oldValue) == DrawsValue(newValue))
+        if (_opening || DrawsValue(oldValue) == DrawsValue(newValue))
         {
+            return;
+        }
+
+        if (!IsNew)
+        {
+            // A replacement can move into the drawn editor. Never move an edited secret into a text control.
+            if (DrawsValue(newValue))
+            {
+                if (_openedText is not null && !Value.ChangedSinceLoad)
+                {
+                    Value.Load(_openedText);
+                }
+
+                if (TextTyped)
+                {
+                    Value.Replace(Text);
+                    Text = _openedText ?? string.Empty;
+                }
+            }
+
             return;
         }
 
@@ -486,14 +505,16 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     internal bool HasNameProblem => NameProblem is not null;
 
-    /// <summary>Why the value typed cannot be kept, or null: a one-time code typed where its setup key belongs, which would stop working in 30 seconds.</summary>
+    /// <summary>Reject an unseen replacement or a short-lived code supplied in place of a setup key.</summary>
     internal string? ValueProblem() =>
-        Type == FieldType.OneTimeCode && Value.HasValue && TotpSetup.LooksLikeACode(Value.Compose()) ? TotpSetup.CodeRefusal : null;
+        HiddenReplacement ? $"Choose the previous type to keep the hidden edit to {DisplayName}, or enter a new value for this type."
+        : Type == FieldType.OneTimeCode && Value.HasValue && TotpSetup.LooksLikeACode(Value.Compose()) ? TotpSetup.CodeRefusal : null;
 
     // A value the row did not open with counts as typed only once something is in it, so an unread value is kept.
     private bool TextTyped => _openedText is null ? Text.Length > 0 : Text != _openedText;
 
-    // A type change leaves a hidden value in its buffer until Save. A replacement in the new input takes precedence.
+    private bool HiddenReplacement => !IsNew && !TakesSecret && !TextTyped && Value.ChangedSinceLoad;
+
     private bool WritesText => TextTyped && (!TakesSecret || !Value.ChangedSinceLoad);
 
     private bool HoldsValue => WritesText
@@ -540,7 +561,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, IsTypeGuessed);
     }
 
-    private string? ComposeValue() => !HoldsValue ? null : WritesText ? Text : Value.Compose();
+    private string? ComposeValue() => !HoldsValue || HiddenReplacement ? null : WritesText ? Text : Value.Compose();
 
     /// <inheritdoc/>
     public void Dispose() => Value.Dispose();

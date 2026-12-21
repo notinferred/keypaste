@@ -1374,7 +1374,7 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
-                    shell.RememberDroppedEdit();
+                    shell.RememberDroppedEdit(replacing: true);
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
                     _shell?.ShowVaultOf(shell.Anchor);
@@ -1495,7 +1495,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _shell?.RememberDroppedEdit();
+        _shell?.RememberDroppedEdit(replacing: reason is not null);
         _shell?.Dispose();
         _shell = null;
 

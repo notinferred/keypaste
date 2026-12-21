@@ -1990,7 +1990,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var name = Name;
         var path = _entryPath;
-        var write = await SavingAsync(_session.WriteAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
+        var write = await SavingAsync(WriteInThisUnlockAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? $"'{path}' could not be rotated here. Generate a new password in its edit form instead."
             : write.Problem("make your change again");
@@ -2064,7 +2064,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         var name = Name;
         var path = _entryPath;
-        var write = await SavingAsync(_session.WriteAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
+        var write = await SavingAsync(WriteInThisUnlockAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? unchanged ?? $"'{path}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
@@ -2096,6 +2096,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
         return true;
     }
+
+    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
+        _unlock is { } lifetime
+            ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false))
+            : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
 
     /// <summary>Holds the pane still while <paramref name="write"/> saves, so nothing typed meanwhile is lost to the end of the save.</summary>
     private async Task<WriteResult<T>> SavingAsync<T>(Task<WriteResult<T>> write)
@@ -2571,6 +2576,24 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _editOrderChanged = false;
     }
 
+    private async Task<WriteResult<ItemEditResult>> SavingEditAsync(Func<WriteResult<ItemEditResult>> save)
+    {
+        _savingEdit = EditIfClosed;
+        _savingEdit?.Saved = null;
+        var saved = false;
+        try
+        {
+            var result = await SavingAsync(_session.WritingAsync(save)).ConfigureAwait(true);
+            saved = result.Outcome == WriteOutcome.Saved || result is { Outcome: WriteOutcome.NothingToSave, Value.Outcome: ItemEditOutcome.Unchanged };
+            return result;
+        }
+        finally
+        {
+            _savingEdit?.Saved = saved;
+            _savingEdit = null;
+        }
+    }
+
     private void DiscardEdit()
     {
         EndEdit();
@@ -2696,7 +2719,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CancelEditPastes();
 
         // Keep the draft still and the write queue occupied through the matching type confirmations.
-        var write = await SavingAsync(_session.WritingAsync(() =>
+        var write = await SavingEditAsync(() =>
         {
             if (lifetime is null)
             {
@@ -2712,7 +2735,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
 
             return written;
-        })).ConfigureAwait(true);
+        }).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {

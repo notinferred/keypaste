@@ -49,8 +49,10 @@ internal sealed partial class EntriesViewModel
     [RelayCommand]
     private void ChooseKind(ItemPlace kind)
     {
-        if (kind != ItemPlace.All && Selected is { } row && !ItemPlaces.Holds(kind, row.Kind)
-            && PaneDraft is { } draft && AskDiscard is { } ask)
+        // A kind change also releases an item pinned outside its current search or place.
+        if (kind != Kind && Selected is { } row && PaneDraft is { } draft && AskDiscard is { } ask
+            && ((kind != ItemPlace.All && !ItemPlaces.Holds(kind, row.Kind)) || !InScope(row)
+                || (IsSearching && !_matches.ContainsKey((SessionOf(row), row.Uuid, row.Name)))))
         {
             ask(draft, () => Kind = kind, null);
             return;
