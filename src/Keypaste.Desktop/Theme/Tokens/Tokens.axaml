@@ -234,6 +234,7 @@
   <!-- Below the name column's cap, leave two fifths of the room after actions to the value. -->
   <GridLength x:Key="KpNameShare">3*</GridLength>
   <GridLength x:Key="KpValueShare">2*</GridLength>
+  <GridLength x:Key="KpRuleNameShare">*</GridLength>
   <x:Double x:Key="KpSearchWidth">480</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>

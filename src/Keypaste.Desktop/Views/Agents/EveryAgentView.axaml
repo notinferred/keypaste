@@ -167,7 +167,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ctl:BoxedTable>
-      <ctl:BoxedTable>
+      <ctl:BoxedTable Classes="rule-editor">
         <ctl:GroupedRows>
           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
             <ComboBox Name="NewRuleType" Classes="field rule-choice" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />

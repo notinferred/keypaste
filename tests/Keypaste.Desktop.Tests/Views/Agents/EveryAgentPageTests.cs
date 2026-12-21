@@ -12,6 +12,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.Views.Agents;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Agents;
@@ -23,6 +24,24 @@ namespace Keypaste.Desktop.Tests.Views.Agents;
 [Trait("Level", "UI")]
 public sealed class EveryAgentPageTests
 {
+    [Fact]
+    public Task Rule_choices_fit_the_every_agent_table_in_a_narrow_window() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(860 - WindowChrome.RailWidth);
+        agents.Model.OpenEveryAgentCommand.Press();
+        agents.Settle();
+
+        var type = Shown<ComboBox>(agents.Window, "NewRuleType");
+        var row = type.FindAncestorOfType<FieldRow>()!;
+        Assert.True(type.TranslatePoint(new Point(type.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width);
+
+        var answer = Shown<ItemsControl>(agents.Window, "NewRuleAnswer");
+        var segments = answer.GetVisualDescendants().OfType<ChoiceSegment>().ToArray();
+        Assert.NotEmpty(segments);
+        Assert.All(segments, segment =>
+            Assert.True(segment.TranslatePoint(new Point(segment.Bounds.Width, 0), answer)!.Value.X <= answer.Bounds.Width));
+    });
+
     [Fact]
     public Task Every_agent_opens_from_the_list_and_from_an_agents_page_and_settings_has_no_agents_section() => HeadlessSession.On(async () =>
     {

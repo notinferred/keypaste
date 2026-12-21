@@ -95,6 +95,16 @@ internal sealed class FieldRow : ContentControl
         set => SetValue(AlignCellProperty, value);
     }
 
+    /// <summary>The space a label takes beside its value until it reaches the name column's limit.</summary>
+    internal static readonly StyledProperty<GridLength> LabelShareProperty =
+        AvaloniaProperty.Register<FieldRow, GridLength>(nameof(LabelShare));
+
+    internal GridLength LabelShare
+    {
+        get => GetValue(LabelShareProperty);
+        set => SetValue(LabelShareProperty, value);
+    }
+
     private double _nameColumn;
     private double _cellInset;
     private TextBlock? _label;
@@ -167,6 +177,7 @@ internal sealed class FieldRow : ContentControl
         {
             var name = double.IsNaN(fixedWidth) ? _nameColumn : fixedWidth;
             var inset = AlignCell ? _cellInset : 0;
+            columns.ColumnDefinitions[0].Width = LabelShare;
             columns.ColumnDefinitions[0].MaxWidth = double.IsNaN(width) ? Math.Max(0, name - inset) : width;
         }
 
@@ -234,7 +245,8 @@ internal sealed class FieldRow : ContentControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty || change.Property == AlignCellProperty)
+        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty ||
+            change.Property == LabelShareProperty || change.Property == AlignCellProperty)
         {
             ShowLabelWidth();
         }

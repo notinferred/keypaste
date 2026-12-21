@@ -235,6 +235,10 @@
   <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
     <Setter Property="AlignCell" Value="True" />
   </Style>
+  <!-- The rule menus and answer choices need two thirds of a narrow table. The usual name cap still applies. -->
+  <Style Selector="ctl|BoxedTable.rule-editor > ctl|GroupedRows > ctl|FieldRow">
+    <Setter Property="LabelShare" Value="{StaticResource KpRuleNameShare}" />
+  </Style>
   <Style Selector="ctl|BoxedTable.in-sheet">
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />
   </Style>
