@@ -45,11 +45,11 @@
   <Style Selector="Button.kinds-menu > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpKindsMenuSpacing2}" />
   </Style>
-  <Style Selector="Button.list-menu TextBlock, Button.kinds-menu TextBlock">
+  <Style Selector="Button.list-menu > StackPanel > TextBlock, Button.kinds-menu > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.list-menu ctl|KpIcon, Button.kinds-menu ctl|KpIcon">
+  <Style Selector="Button.list-menu > StackPanel > ctl|KpIcon, Button.kinds-menu > StackPanel > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
