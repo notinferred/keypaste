@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
@@ -55,6 +56,22 @@ public sealed class CardFrameTests
         WindowInput.Drain();
         return window;
     }
+
+    [Theory]
+    [InlineData("claim-changes")]
+    [InlineData("claim-table")]
+    public Task Each_table_starts_a_card_part_below_the_preceding_line(string part) => HeadlessSession.On(() =>
+    {
+        Window window = part == "claim-changes"
+            ? Shown(new TerminalEditWindow(new TerminalEditViewModel(Edit())))
+            : Shown(new SetApprovalWindow(new SetApprovalViewModel(SetPrompt.For(
+                "claude-code", "billing-bot", [(new EntryName("work", "db"), "host"), (new EntryName("work", "db"), "password")], "Run the migration."))));
+        var table = window.GetVisualDescendants().OfType<BoxedTable>().Single(control => control.Classes.Contains(part));
+        var body = Assert.IsType<StackPanel>(table.Parent);
+        var preceding = body.Children.TakeWhile(child => child != table).Last(child => child.IsVisible);
+        Assert.Equal(new Thickness(0, 12, 0, 0), table.Margin);
+        Assert.Equal(preceding.Bounds.Bottom + preceding.Margin.Bottom + 12, table.Bounds.Top);
+    });
 
     [Fact]
     public Task Each_kind_says_who_wants_what_and_only_an_agent_s_card_has_the_mark() => HeadlessSession.On(() =>

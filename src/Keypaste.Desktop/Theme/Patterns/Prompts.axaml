@@ -196,8 +196,8 @@
                    StackPanel.claim-body > ListBox.claim-options,
                    StackPanel.claim-body > Grid.claim-facts,
                    StackPanel.claim-body > Border.claim-facts-box,
-                   StackPanel.claim-body > Border.claim-changes,
-                   StackPanel.claim-body > Border.claim-table,
+                   StackPanel.claim-body > ctl|BoxedTable.claim-changes,
+                   StackPanel.claim-body > ctl|BoxedTable.claim-table,
                    StackPanel.claim-body > Grid.claim-warning">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
   </Style>
