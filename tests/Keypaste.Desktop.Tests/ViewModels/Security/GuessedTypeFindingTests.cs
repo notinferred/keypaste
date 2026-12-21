@@ -14,6 +14,8 @@ namespace Keypaste.Desktop.Tests.ViewModels.Security;
 [Trait("Level", "Integration")]
 public sealed class GuessedTypeFindingTests : IDisposable
 {
+    private readonly SaidNotices _said = new();
+
     private static readonly EntryName _database = new("services", "Database");
 
     private readonly TempVault _fixture = new();
@@ -53,7 +55,7 @@ public sealed class GuessedTypeFindingTests : IDisposable
     [Fact]
     public void Lists_exactly_the_guessed_fields_an_agent_gets_without_asking()
     {
-        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home);
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home) { Toast = _said.Tell };
 
         var row = Assert.Single(security.GuessedFields);
         Assert.Equal("DB_HOST", row.Field);
@@ -67,7 +69,7 @@ public sealed class GuessedTypeFindingTests : IDisposable
     {
         Assert.True(_authority.ChangeRules("claude-code", rules => rules.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, AccessRule.Allow), AccessRule.Allow, confirmed: true)).Changed);
 
-        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home);
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home) { Toast = _said.Tell };
 
         Assert.Equal(["DB_HOST", "DB_TOKEN"], security.GuessedFields.Select(row => row.Field));
         Assert.Equal("Guessed secret · claude-code gets it without asking", security.GuessedFields[1].Detail);
@@ -89,7 +91,7 @@ public sealed class GuessedTypeFindingTests : IDisposable
     public void Pressing_a_row_opens_its_item()
     {
         List<EntryName> opened = [];
-        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home, opened.Add);
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home, opened.Add) { Toast = _said.Tell };
 
         ((IOpensItem)security.GuessedFields[0]).OpenCommand.Press();
 
@@ -99,13 +101,13 @@ public sealed class GuessedTypeFindingTests : IDisposable
     [Fact]
     public async Task Confirm_type_clears_the_guess_and_the_finding()
     {
-        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home);
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home) { Toast = _said.Tell };
 
         await security.ConfirmTypeAsync(security.GuessedFields[0]);
         await security.Checking;
 
         Assert.Empty(security.GuessedFields);
-        Assert.Equal("DB_HOST on Database is confirmed as text. Change its type on the item to have agents asked.", security.Message);
+        Assert.Equal("DB_HOST on Database is confirmed as text. Change its type on the item to have agents asked.", _said.Last);
         var field = Assert.Single(_authority.Session.Unlocked!.Fields(_database)!, field => field.Name == "DB_HOST");
         Assert.Equal(FieldType.Text, field.Type);
         Assert.False(field.IsTypeGuessed);
@@ -116,7 +118,7 @@ public sealed class GuessedTypeFindingTests : IDisposable
     [Fact]
     public async Task Confirm_type_confirms_nothing_once_the_field_changed_since_the_check()
     {
-        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home);
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home) { Toast = _said.Tell };
         var row = security.GuessedFields[0];
 
         var vault = _authority.Session.Unlocked!;
@@ -126,7 +128,7 @@ public sealed class GuessedTypeFindingTests : IDisposable
         await security.ConfirmTypeAsync(row);
         await security.Checking;
 
-        Assert.Contains("changed since this check", security.Message, StringComparison.Ordinal);
+        Assert.Contains("changed since this check", _said.Last, StringComparison.Ordinal);
         var field = Assert.Single(vault.Fields(_database)!, field => field.Name == "DB_HOST");
         Assert.Equal((FieldType.Secret, true), (field.Type, field.IsTypeGuessed));
     }

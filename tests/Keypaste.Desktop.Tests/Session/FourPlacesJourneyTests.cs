@@ -115,7 +115,7 @@ public sealed class FourPlacesJourneyTests
             var sidebar = Names(Named<ListBox>(main, "Nav"));
             Assert.Equal(["All items", "Favorites", "Projects", "billing", "Folders", "Work", "Trash"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
-            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search-field") || box.Classes.Contains("search")).Select(box => box.Name));
+            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SearchField>().Where(box => box.IsEffectivelyVisible).Select(box => box.Name));
 
             // An item found by the one search, in the vault's one flat list.
             Chord(main, PhysicalKey.Digit1);
@@ -158,12 +158,11 @@ public sealed class FourPlacesJourneyTests
             await Until(() => !shell.HasImport);
             Assert.Contains(app.Authority!.Session.Unlocked!.ReadEntries(), entry => entry.Title == "Checking");
 
-            // Share…, from the item's ⋯ menu.
+            // Share…, from the item header's own button.
             Chord(main, PhysicalKey.Digit1);
             items = Assert.IsType<EntriesViewModel>(shell.Content);
             PressRow(main, "Rows", row => row is EntryRow { Title: "github" });
-            var (itemMenu, _) = Menus.Open(Named<Button>(main, "EntryMenu"));
-            Menus.Choose(itemMenu, Menus.Item(itemMenu, "ShareItem"));
+            Press(main, Named<Button>(main, "ShareItem"));
             Assert.True(shell.HasShare);
 
             // Signed out, the sheet signs in by an emailed link first, asking for the terms of use before the first link is mailed.

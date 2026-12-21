@@ -47,8 +47,8 @@ public sealed class ItemReadsAsPasswordsTests
         Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), message);
 
     /// <summary>
-    /// The pane's actions are quiet buttons at its header's right, the star and ⋯, and its rows hold only values and each value's own icons, then one
-    /// quiet Add field row; never a filled accent.
+    /// The pane's actions are at its header's right: Edit, a word button, then Share, the star and ⋯, quiet icons; its rows hold only values and each
+    /// value's own icons, then one quiet Add field row; never a filled accent.
     /// </summary>
     [Fact]
     public Task The_pane_keeps_its_actions_in_a_quiet_toolbar_and_its_rows_hold_only_values_and_their_icons() => HeadlessSession.On(() =>
@@ -57,8 +57,8 @@ public sealed class ItemReadsAsPasswordsTests
         Open(shell, "github");
 
         var toolbar = shell.Named<StackPanel>("ItemToolbar");
-        Assert.Equal(["FavoriteItem", "EntryMenu"], toolbar.Children.OfType<Button>().Where(button => button.IsVisible).Select(button => button.Name));
-        Assert.All(toolbar.Children.OfType<Button>(), button => Assert.Contains("capsule", button.Classes));
+        Assert.Equal(["EditItem", "ShareItem", "FavoriteItem", "EntryMenu"], toolbar.Children.OfType<Button>().Where(button => button.IsVisible).Select(button => button.Name));
+        Assert.All(toolbar.Children.OfType<Button>().Where(button => button.IsVisible && button.Name != "EditItem"), button => Assert.Contains("capsule", button.Classes));
         Assert.DoesNotContain(Shown<Button>(shell), button => button.Classes.Contains("primary"));
 
         var fields = shell.Named<Border>("ItemFields");
@@ -74,8 +74,8 @@ public sealed class ItemReadsAsPasswordsTests
     });
 
     /// <summary>
-    /// The star acts from the header and Share from its ⋯ menu; Edit fields… in the Item menu starts editing the title in place with the caret in it, as
-    /// a click on the title does, and Esc restores it.
+    /// The star and Share act from the header; Edit fields… in the Item menu opens Edit, as the header's Edit does, with the caret in the first row,
+    /// and Esc restores it.
     /// </summary>
     [Fact]
     public Task The_toolbar_and_the_Item_menu_reach_favorite_share_and_edit() => HeadlessSession.On(() =>
@@ -92,13 +92,12 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.True(edit.CanRun());
         edit.Run();
         RenderedShell.Drain();
-        Assert.True(entries.Detail!.IsEditingTitle, "Edit fields… did not start editing the title");
-        Assert.True(shell.Named<TextBox>("DraftTitle").IsFocused, "the caret did not start in the title");
+        Assert.True(entries.Detail!.IsEditing, "Edit fields… did not open Edit");
+        Assert.True(shell.Named<UsernameBox>("DraftUsername").IsKeyboardFocusWithin, "the caret did not start in the first row");
         Key(shell, PhysicalKey.Escape);
-        Assert.False(entries.Detail!.IsEditingPart);
+        Assert.False(entries.Detail!.IsEditing);
 
-        var (menu, _) = shell.OpenMenu("EntryMenu");
-        Menus.Choose(menu, Menus.Item(menu, "ShareItem"));
+        shell.Tap(shell.Named<Button>("ShareItem"));
         RenderedShell.Drain();
         Assert.True(shell.Shell.HasShare);
     });
@@ -150,7 +149,7 @@ public sealed class ItemReadsAsPasswordsTests
         var headers = menu.OfType<AppCommand>().Select(command => command.Header).ToList();
         Assert.Contains("Copy website", headers);
         Assert.Contains("Copy password", headers);
-        Assert.Contains("Share…", headers);
+        Assert.DoesNotContain("Share…", headers);
         Assert.Contains("Copy reference", headers);
         Assert.DoesNotContain("Edit fields…", headers);
         Assert.All(menu.OfType<AppCommand>().Where(command => command.Header is "Copy website" or "Copy password"), command => Assert.True(command.CanRun(), $"{command.Header} is off"));
@@ -166,21 +165,21 @@ public sealed class ItemReadsAsPasswordsTests
         using var shell = new RenderedShell("keypaste-passwords-sheet-");
         var entries = Open(shell, "github");
 
-        entries.Detail!.EditPartCommand.Press(ItemParts.Notes);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "typed then dropped";
+        entries.Detail.NewNotes.Replace("typed then dropped");
         Key(shell, PhysicalKey.Escape);
         Assert.False(shell.Shell.HasDiscardPrompt, "Esc asked before restoring the field");
-        Assert.False(entries.Detail!.IsEditingPart);
+        Assert.False(entries.Detail!.IsEditing);
         Assert.False(shell.Named<Control>("NotesEditor").IsEffectivelyVisible);
         Assert.Equal(string.Empty, shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Notes);
 
-        entries.Detail!.EditPartCommand.Press(ItemParts.Notes);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "two-factor on";
-        entries.Detail.KeepCommand.Press();
+        entries.Detail.NewNotes.Replace("two-factor on");
+        entries.Detail.SaveCommand.Press();
         shell.Settle();
-        Assert.False(entries.Detail!.IsEditingPart, $"the field stayed in its edit after the keep: {entries.Error}");
+        Assert.False(entries.Detail!.IsEditing, $"the field stayed in its edit after the keep: {entries.Error}");
         Assert.Equal("two-factor on", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Notes);
 
         // The password, untouched, was carried across, never read and written back.
@@ -193,7 +192,7 @@ public sealed class ItemReadsAsPasswordsTests
     {
         using var shell = new RenderedShell("keypaste-passwords-username-", vault => vault.AddEntry(new VaultEntry { Title = "gitlab", Username = "maya.ortiz", Password = "SENTINEL-GITLAB-4f1a" }));
         var entries = Open(shell, "github");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
         var username = shell.Named<UsernameBox>("DraftUsername");
         var box = username.GetVisualDescendants().OfType<TextBox>().First();
@@ -214,9 +213,9 @@ public sealed class ItemReadsAsPasswordsTests
     {
         using var shell = new RenderedShell("keypaste-passwords-conflict-");
         var entries = Open(shell, "github");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Notes);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<TextBox>("DraftNotes").Text = "mine";
+        entries.Detail.NewNotes.Replace("mine");
 
         using (var other = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
         {
@@ -224,15 +223,15 @@ public sealed class ItemReadsAsPasswordsTests
             other.Save();
         }
 
-        entries.Detail.KeepCommand.Press();
+        entries.Detail.SaveCommand.Press();
         shell.Settle();
 
         var error = shell.Named<ToastBox>("EntriesError");
         Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
         Assert.Contains(error.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
-        Assert.True(entries.Detail.IsEditingNotes, "the refused keep ended the edit");
+        Assert.True(entries.Detail.IsEditing, "the refused keep ended the edit");
         Assert.True(shell.Named<Control>("NotesEditor").IsEffectivelyVisible);
-        Assert.Equal("mine", shell.Named<TextBox>("DraftNotes").Text);
+        Assert.True(entries.Detail.NewNotes.Holds("mine"), "the refused save lost the notes typed");
     });
 
     /// <summary>Security's verdict on the password is one line under the fields, weak or strong, never by value, and Change password… edits the password with the generator open.</summary>
@@ -252,7 +251,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         shell.Tap(shell.Named<Button>("ChangePassword"));
         RenderedShell.Drain();
-        Assert.True(entries.Detail!.IsEditingPassword);
+        Assert.True(entries.Detail!.IsEditing);
         Assert.Same(entries.Detail.NewPassword, entries.Detail.GeneratorPopover?.Target);
     });
 }

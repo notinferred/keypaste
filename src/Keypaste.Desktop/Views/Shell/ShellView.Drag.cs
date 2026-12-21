@@ -80,6 +80,7 @@ internal sealed partial class ShellView
     private void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
+        var shown = _judged.Last;
         _judged.Forget();
         Cue.Hide();
 
@@ -95,8 +96,8 @@ internal sealed partial class ShellView
 
         if (FileDragData.SinglePath(e.DataTransfer) is { } path && _shell is { } shell)
         {
-            // Judged again, since the screen may have changed under a long drag.
-            if (shell.OfferFile(path) is { } drop)
+            // A long drag can outlive the draft its cue named. A platform that first names the file here has no cue to compare.
+            if (shell.OfferFile(path) is { } drop && (shown is null || ReferenceEquals(shown.Draft, drop.Draft)))
             {
                 drop.Take();
             }

@@ -161,27 +161,29 @@ public sealed class IconRailTests
     });
 
     /// <summary>
-    /// Leaving by the rail keeps a field being edited in place, as clicking away does, and goes; a form's draft that leaving would lose, such as a
-    /// one-time code being set up, asks first, and Keep holds the rail's place.
+    /// Leaving by the rail asks first about an Edit's changes or a form's draft that leaving would lose, such as a one-time code being set up,
+    /// and Keep holds the rail's place.
     /// </summary>
     [Fact]
-    public Task Leaving_by_the_rail_keeps_an_edit_and_asks_about_a_forms_draft_whose_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
+    public Task Leaving_by_the_rail_asks_about_an_edit_or_a_forms_draft_whose_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-draft-");
         shell.Window.Width = 1000;
         shell.Frame();
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
         shell.Tap(FootRow(shell, DestinationKind.Settings));
-        Assert.False(shell.Shell.HasDiscardPrompt, "the rail asked about an edit that clicking away keeps");
+        Assert.True(shell.Shell.HasDiscardPrompt, "the rail left an Edit's changes without asking");
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
         Assert.Equal(DestinationKind.Settings, shell.Shell.Current.Kind);
         using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
         {
-            Assert.Equal("half typed", file.Find(new EntryName(string.Empty, "github"))!.Username);
+            Assert.NotEqual("half typed", file.Find(new EntryName(string.Empty, "github"))!.Username);
         }
 
         entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

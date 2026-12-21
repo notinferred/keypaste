@@ -194,7 +194,6 @@
       <TextBlock Name="ScopeNow" Classes="caption" TextWrapping="Wrap" Text="{Binding ScopeNow}" />
     </StackPanel>
 
-    <TextBlock Name="AgentRulesMessage" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
   </StackPanel>
 
 </UserControl>

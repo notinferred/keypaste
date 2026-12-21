@@ -13,7 +13,9 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 internal sealed class WindowBackdrop : Control
 {
+#pragma warning disable RS0030 // The app's own bundled banner, never bytes from a vault.
     private static readonly Lazy<Bitmap> _banner = new(() => new Bitmap(AssetLoader.Open(new Uri("avares://keypaste-app/Assets/backdrop.jpg"))));
+#pragma warning restore RS0030
 
     public WindowBackdrop()
     {

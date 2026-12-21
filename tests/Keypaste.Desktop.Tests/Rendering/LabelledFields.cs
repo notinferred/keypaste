@@ -51,8 +51,7 @@ internal static class LabelledFields
     // A custom field's row in Edit is named by the name typed where its label reads, so its name and value are the row's own label.
     private static bool AsksForAValue(Control control) =>
         control is TextBox or MaskedInput or AutoCompleteBox or ComboBox or NumericUpDown or CalendarDatePicker
-        && !control.Classes.Contains("search")
-        && !control.Classes.Contains("search-field")
+        && control is not Keypaste.Desktop.Controls.SearchField
         && !control.Classes.Contains("title")
         && !control.Classes.Contains("item-title")
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)

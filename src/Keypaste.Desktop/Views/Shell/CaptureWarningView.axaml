@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             x:Class="Keypaste.Desktop.Views.Shell.CaptureWarningView"
+             x:DataType="shellvm:CaptureWarning"
+             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+  <ctl:ToastBox>
+    <Grid Classes="toast-row" ColumnDefinitions="Auto,*,Auto">
+      <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+      <TextBlock Grid.Column="1" Name="CaptureNotice" Text="{Binding Notice}" ctl:Announcer.Says="{Binding Notice}"
+                 TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Name="DismissCaptureNotice" Classes="icon ghost sm" Command="{Binding DismissCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+        <ctl:KpIcon Classes="small" Icon="x" />
+      </Button>
+    </Grid>
+  </ctl:ToastBox>
+</UserControl>

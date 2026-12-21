@@ -20,6 +20,37 @@ public sealed class EmptyTemplateFieldTests
     private static readonly EntryName _card = new(string.Empty, "visa");
 
     [Fact]
+    public Task Save_keeps_a_generated_value_in_an_empty_row_as_the_only_change() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-empty-generated-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "visa" });
+            vault.AddTag(_card, ItemKinds.CardTag);
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "visa");
+        RenderedShell.Drain();
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var row = detail.EmptyTemplateRows.Single(field => field.Name == KindFieldNames.Number).Editor!;
+        row.GenerateCommand.Press();
+        detail.GeneratorPopover!.UseCommand.Press();
+        shell.Settle();
+
+        Assert.True(row.Value.IsGenerated);
+        var generated = row.Value.Compose();
+        Assert.NotEmpty(generated);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.True(generated == file.ReadField(_card, KindFieldNames.Number));
+        Assert.True(row.Value.IsZeroed);
+    });
+
+    [Fact]
     public Task A_cards_missing_number_is_an_empty_row_that_a_click_fills() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-template-", vault =>
@@ -35,17 +66,18 @@ public sealed class EmptyTemplateFieldTests
         Assert.Contains(detail.EmptyTemplateRows, row => row.Name == KindFieldNames.Number);
         var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(each => each.IsEffectivelyVisible && each.DataContext is EmptyTemplateRow { Name: KindFieldNames.Number });
 
-        shell.Tap(row);
-        Assert.Equal(ItemParts.Field(KindFieldNames.Number), detail.EditingPart);
-        var editor = shell.Window.GetVisualDescendants().OfType<SecretEditor>().SingleOrDefault(each => each.IsEffectivelyVisible);
-        var text = shell.Window.GetVisualDescendants().OfType<TextBox>().SingleOrDefault(each => each.Name == "TemplateFieldText" && each.IsEffectivelyVisible);
-        Assert.True(editor?.IsFocused == true || text?.IsFocused == true, "the empty row's editor did not take the keyboard");
+        row.Focus();
+        Assert.True(RowKeys.Begin(row));
+        shell.Settle();
+        Assert.True(detail.IsEditing);
+        var focused = shell.Window.FocusManager?.GetFocusedElement() as Control;
+        Assert.True(focused is { Name: "TemplateFieldValue" or "TemplateFieldText", DataContext: EditedFieldRow { Preset.Name: KindFieldNames.Number } }, "the empty row's editor did not take the keyboard");
 
         WindowInput.Type(shell.Window, "4111111111111111");
         WindowInput.Enter(shell.Window);
         shell.Settle();
 
-        Assert.False(detail.IsEditingPart, entries.Error);
+        Assert.False(detail.IsEditing, entries.Error);
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("4111111111111111", file.ReadField(_card, KindFieldNames.Number));
         Assert.DoesNotContain(entries.Detail!.EmptyTemplateRows, each => each.Name == KindFieldNames.Number);

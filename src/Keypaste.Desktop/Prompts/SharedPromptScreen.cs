@@ -3,6 +3,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Prompts;
@@ -49,6 +50,8 @@ internal sealed class SharedPromptScreen : IPromptScreen
     /// <summary>The one line every open vault's requests wait their turn in, or null for cards shown as they come.</summary>
     internal PromptTurns? Turns { get; }
 
+    internal CaptureWarning? CaptureWarning { get; init; }
+
     /// <summary>The card in front of the person, or null. Read and written on the UI thread only.</summary>
     internal WindowApprovalChannel.Showing? Showing { get; private set; }
 
@@ -59,6 +62,11 @@ internal sealed class SharedPromptScreen : IPromptScreen
     internal void Add(WindowApprovalChannel.Showing card)
     {
         UiThread.VerifyAccess();
+        if (CaptureWarning is { } warning)
+        {
+            card.Window.WatchCapture(warning);
+        }
+
         card.Request.StepLine = by => Turns?.Step(by);
         card.Window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
 

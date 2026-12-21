@@ -6,6 +6,7 @@
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:pres="using:Keypaste.Desktop.Presentation"
+             xmlns:core="using:Keypaste.Core"
              x:Class="Keypaste.Desktop.Views.Projects.EnvSetsView"
              x:DataType="vm:EnvSetsViewModel">
 
@@ -61,19 +62,15 @@
     <Border x:Name="EnvironmentsColumn" Classes="list-pane" ZIndex="1">
       <Panel>
         <!-- No project open: the projects, each its icon and name, with search. -->
-        <DockPanel IsVisible="{Binding !HasOpenProject}">
+        <DockPanel IsVisible="{Binding ShowsProjects}">
           <StackPanel DockPanel.Dock="Top" Classes="list-head">
             <!-- The toolbar's New over the screen adds a project, so the list's heading holds none of its own. -->
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*">
               <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.ProjectsList}" />
               <TextBlock Grid.Column="1" Classes="list-count" Text="{Binding ListCount}" />
             </Grid>
-            <TextBox x:Name="EnvironmentSearch" Classes="search" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
-                     AutomationProperties.Name="{x:Static res:Strings.SearchProjects}">
-              <TextBox.InnerLeftContent>
-                <ctl:KpIcon Classes="muted small search-mark" Icon="search" VerticalAlignment="Center" />
-              </TextBox.InnerLeftContent>
-            </TextBox>
+            <ctl:SearchField x:Name="EnvironmentSearch" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
+                             AutomationProperties.Name="{x:Static res:Strings.SearchProjects}" />
           </StackPanel>
           <Panel>
             <ctl:EmptyState Classes="list-empty" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
@@ -97,7 +94,7 @@
         </DockPanel>
 
         <!-- A project open: its name, then its stages under their heading, each its icon, its name and protected at its end, and Add a stage. -->
-        <DockPanel x:Name="StagesColumn" IsVisible="{Binding HasOpenProject}">
+        <DockPanel x:Name="StagesColumn" IsVisible="{Binding ShowsStages}">
           <StackPanel DockPanel.Dock="Top" Classes="list-head">
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,*">
               <TextBlock x:Name="ProjectTitle" Classes="list-title mono" Text="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}" />
@@ -153,6 +150,37 @@
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
+
+        <!-- A project being made: New project over the stage it starts with, chosen, and Add a stage, which waits for the project; a picture of
+             what the project will hold, so the keyboard passes over it. -->
+        <DockPanel x:Name="NewProjectColumn" IsVisible="{Binding IsAdding}">
+          <StackPanel DockPanel.Dock="Top" Classes="list-head">
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,*">
+              <TextBlock Classes="list-title" Text="{x:Static res:Strings.NewProject}" />
+            </Grid>
+          </StackPanel>
+          <StackPanel>
+            <ListBox Name="NewProjectStages" AutomationProperties.Name="{x:Static res:Strings.Stages}" Classes="line-rows" SelectedIndex="1" Focusable="False"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBoxItem Classes="heading" Focusable="False" IsEnabled="False">
+                <TextBlock Classes="list-section" Text="{x:Static res:Strings.Stages}" />
+              </ListBoxItem>
+              <ListBoxItem Focusable="False">
+                <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto">
+                  <ctl:KpIcon Classes="row-kind" Icon="braces" />
+                  <TextBlock Grid.Column="1" Classes="mono" Text="{x:Static core:EnvProfileNames.Default}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="row-state" Text="{x:Static res:Strings.DefaultWord}" />
+                </Grid>
+              </ListBoxItem>
+            </ListBox>
+            <Button Classes="ghost place-row add" IsEnabled="False" AutomationProperties.Name="{x:Static res:Strings.AddStage}">
+              <StackPanel>
+                <ctl:KpIcon Icon="plus" />
+                <TextBlock Text="{x:Static res:Strings.AddAStage}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </DockPanel>
       </Panel>
     </Border>
 
@@ -165,6 +193,39 @@
             <TextBlock Text="{x:Static res:Strings.ProjectsList}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+      </Border>
+
+      <!-- New project's header, as a new item's: the name typed in place on the edit line, the danger line and why under it when it is refused,
+           with Open it for a name already taken, else the vault it is made in; and Cancel. -->
+      <Border x:Name="NewProjectHeader" DockPanel.Dock="Top" Classes="item-header" IsVisible="{Binding IsAdding}"
+              ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewProjectDraft}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <ctl:ItemIcon Classes="tile" Icon="box" />
+          <StackPanel Grid.Column="1" Classes="item-heading">
+            <Grid Classes="new-title">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{DynamicResource KpNewItemTitleGrow}" MaxWidth="{DynamicResource KpNewItemTitleWidth}" />
+                <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
+              </Grid.ColumnDefinitions>
+              <!-- As tall as the title it becomes, in the monospace, so the line under it sits where a project's stage has it. -->
+              <Panel Classes="title-cells">
+                <ctl:FieldCell Classes="in-place new-title mono" HasError="{Binding HasNewProjectProblem}">
+                  <TextBox x:Name="NewProjectName" Classes="bare item-title mono" Text="{Binding NewProject}" PlaceholderText="{x:Static res:Strings.ProjectName}"
+                           ctl:FocusOn.Requests="{Binding NameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+                </ctl:FieldCell>
+              </Panel>
+            </Grid>
+            <TextBlock Classes="item-sub" Text="{Binding NewProjectLine}" IsVisible="{Binding !HasNewProjectProblem}" />
+            <StackPanel Classes="projects-name-problem" IsVisible="{Binding HasNewProjectProblem}">
+              <TextBlock x:Name="NewProjectProblem" Classes="caption danger" TextWrapping="Wrap"
+                         ctl:Announcer.Says="{Binding NewProjectProblem}" Text="{Binding NewProjectProblem}" />
+              <Button x:Name="OpenTakenProject" Classes="link" Content="{x:Static res:Strings.OpenIt}" Command="{Binding OpenTakenCommand}" IsVisible="{Binding IsNameTaken}" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Classes="item-toolbar">
+            <Button x:Name="CancelNewProject" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddCommand}" />
+          </StackPanel>
+        </Grid>
       </Border>
 
       <!-- The chosen stage's header, as an item's: its tile, a lock for a protected stage, its name and the project under it, then Copy as .env
@@ -180,9 +241,7 @@
           <DataTemplate DataType="vm:EnvProjectViewModel">
             <Border x:Name="StageHeader" Classes="item-header">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border x:Name="StageTile" Classes="item-tile" VerticalAlignment="Center">
-                  <ctl:KpIcon Icon="{Binding StageIcon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <ctl:ItemIcon x:Name="StageTile" Classes="tile" Icon="{Binding StageIcon}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
                   <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" />
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />
@@ -267,24 +326,48 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card filled" IsVisible="{Binding IsAdding}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewProjectDraft}">
-          <StackPanel Classes="form-body">
-            <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.NewProject}" />
-            <TextBlock Classes="caption" ctl:MachineRuns.InText="True"
-                       Text="{x:Static res:Strings.AProjectIsTheItemsInYourX9f49b8}" />
-            <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectName}" />
-            <StackPanel Classes="form-buttons">
-              <TextBox Classes="mono projects-new-name" Text="{Binding NewProject}" PlaceholderText="billing-api" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
-              <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddCommand}" />
-              <Button Classes="primary" Content="{x:Static res:Strings.Create}" Command="{Binding ConfirmAddCommand}" />
+        <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
+        <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
+          <TextBlock Classes="table-label" Text="{x:Static res:Strings.StartFrom}" />
+          <Border Classes="boxed">
+            <StackPanel>
+              <Button x:Name="StartBlank" Classes="projects-start" Command="{Binding StartBlankCommand}"
+                      AutomationProperties.Name="{x:Static res:Strings.StartBlank}" AutomationProperties.HelpText="{x:Static res:Strings.StartBlankLine}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:ItemIcon Classes="start-tile" Icon="plus" />
+                  <StackPanel Grid.Column="1" Classes="start-lines">
+                    <TextBlock Text="{x:Static res:Strings.StartBlank}" />
+                    <TextBlock Classes="start-line" Text="{x:Static res:Strings.StartBlankLine}" />
+                  </StackPanel>
+                  <ctl:KpIcon Grid.Column="2" Classes="small start-go" Icon="chevron-right" />
+                </Grid>
+              </Button>
+              <Button x:Name="StartDotEnv" Classes="projects-start next" Command="{Binding StartDotEnvCommand}"
+                      AutomationProperties.Name="{x:Static res:Strings.StartDotEnv}" AutomationProperties.HelpText="{x:Static res:Strings.StartDotEnvLine}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:ItemIcon Classes="start-tile" Icon="braces" />
+                  <StackPanel Grid.Column="1" Classes="start-lines">
+                    <TextBlock ctl:MachineRuns.InText="True" Text="{x:Static res:Strings.StartDotEnv}" />
+                    <TextBlock Classes="start-line" Text="{x:Static res:Strings.StartDotEnvLine}" />
+                  </StackPanel>
+                  <ctl:KpIcon Grid.Column="2" Classes="small start-go" Icon="chevron-right" />
+                </Grid>
+              </Button>
+              <Button x:Name="StartFolder" Classes="projects-start next" Classes.busy="{Binding IsReadingFolder}" Command="{Binding StartFolderCommand}"
+                      AutomationProperties.Name="{x:Static res:Strings.StartFolder}" AutomationProperties.HelpText="{Binding FolderLine}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:ItemIcon Classes="start-tile" Icon="folder" />
+                  <StackPanel Grid.Column="1" Classes="start-lines">
+                    <TextBlock Text="{x:Static res:Strings.StartFolder}" />
+                    <TextBlock Classes="start-line" ctl:MachineRuns.InText="True" Text="{Binding FolderLine}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <ctl:KpIcon Grid.Column="2" Classes="small start-go" Icon="chevron-right" IsVisible="{Binding !IsReadingFolder}" />
+                  <ctl:Spinner Grid.Column="2" IsVisible="{Binding IsReadingFolder}" />
+                </Grid>
+              </Button>
             </StackPanel>
-            <TextBlock x:Name="NewProjectProblem" ctl:ShowInView.Scrolls="True"
-                       Classes="caption danger"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding HasNewProjectProblem}"
-                       ctl:Announcer.Says="{Binding NewProjectProblem}" Text="{Binding NewProjectProblem}" />
-          </StackPanel>
-        </Border>
+          </Border>
+        </StackPanel>
 
         <ctl:EmptyState IsVisible="{Binding IsEmpty}"
                         Text="{x:Static res:Strings.NoProjectsYet}">
@@ -664,7 +747,6 @@
                       </ctl:GroupedRows>
                     </Border>
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNewProblem}" Text="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
-                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNote}" Text="{Binding Paste.Note}" ctl:Announcer.Says="{Binding Paste.Note}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
                                Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
@@ -784,8 +866,8 @@
                       <TextBlock Classes="dialog-title" Text="{Binding AddEntryTitle}" />
                       <StackPanel Classes="field-stack">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.FindAnItem}" />
-                        <TextBox Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.ExampleItemTitle}" Classes="entry-find"
-                                 HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
+                        <ctl:SearchField x:Name="EntryFind" Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.ExampleItemTitle}" Classes="entry-find"
+                                         HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
                       </StackPanel>
                       <ListBox Name="EntryCandidates" ItemsSource="{Binding EntryCandidates}" SelectedItem="{Binding ChosenEntry}"
                                Classes="entry-find" HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}"

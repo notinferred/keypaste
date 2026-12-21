@@ -188,7 +188,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
             Assert.Equal("Mail", Assert.Single(shell.Recommendations.LeftOutItems).Entry);
             Assert.Equal(
                 "Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: Mail. Put any of them back under Left out of checks.",
-                shell.Recommendations.Message);
+                shell.Said());
             Assert.True(shell.Recommendations.Passwords.Single(row => row.Finding.Entry == _forum).IsDismissed);
             Assert.True(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
             Assert.Single(_session.Unlocked!.ReadHistory(_mail)!);
@@ -208,7 +208,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
             await again.Recommendations.Checking;
 
             Assert.Single(again.Recommendations.LeftOutItems);
-            Assert.Equal(string.Empty, again.Recommendations.Message);
+            Assert.Equal(string.Empty, again.Said());
             Assert.Single(_session.Unlocked!.ReadHistory(_mail)!);
         }
 
@@ -310,7 +310,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         weak.OpenCommand.Press();
 
         Assert.Equal(DestinationKind.Settings, shell.Current.Kind);
-        Assert.Equal("Mail is no longer in this vault. Check the list, then try again.", shell.Recommendations.Message);
+        Assert.Equal("Mail is no longer in this vault. Check the list, then try again.", shell.Said());
     }
 
     private static void Add(Vault vault, EntryName name, string password) =>

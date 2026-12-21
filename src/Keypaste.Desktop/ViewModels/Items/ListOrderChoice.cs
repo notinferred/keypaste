@@ -12,4 +12,7 @@ internal sealed record ListOrderChoice(string Name, string Spoken, string? Mark,
     internal static ListOrderChoice Line { get; } = new("-", string.Empty, null, null, null);
 
     internal bool IsChoice => Command is not null;
+
+    /// <summary>Whether it is where the chosen items already are, which a choice of place checks.</summary>
+    internal bool IsCurrent { get; init; }
 }

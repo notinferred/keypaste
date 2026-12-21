@@ -136,31 +136,49 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Empty(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
     }
 
-    /// <summary>An item's menu leaves it out of Security's checks and hides it from browser fill, each a mark in the vault KeePassXC reads too, and puts it back.</summary>
+    /// <summary>
+    /// Details' Security's checks and Browser fill leave the item out of Security's checks and hide it from browser fill, each a mark in the
+    /// vault KeePassXC reads too, and put it back, each value a choice of two.
+    /// </summary>
     [Fact]
-    public void An_items_menu_leaves_it_out_of_Securitys_checks_and_hides_it_from_browser_fill_and_puts_it_back()
+    public void Details_marks_leave_an_item_out_of_Securitys_checks_and_hide_it_from_browser_fill_and_put_it_back()
     {
         using var shell = Shell();
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         var github = new EntryName("Work", "github");
-        Assert.Equal(("Leave out of Security's checks", "Hide from browser fill"), (entries.Detail!.ChecksLabel, entries.Detail.BrowserFillLabel));
+        var detail = entries.Detail!;
+        Assert.Equal(("Checked", "Offered"), (detail.ChecksChoice.Value, detail.BrowserFillChoice.Value));
+        Assert.Equal(["Checked", "Left out of Security’s checks"], detail.ChecksChoices.Select(choice => choice.Words));
+        Assert.Equal(["Offered", "Hidden from browser fill"], detail.BrowserFillChoices.Select(choice => choice.Words));
 
-        entries.Detail.ToggleChecksCommand.Press();
-        entries.Detail.ToggleBrowserFillCommand.Press();
+        Choose(() => detail.ChecksChoice = detail.ChecksChoices[1], detail.ToggleChecksCommand);
+        Choose(() => detail.BrowserFillChoice = detail.BrowserFillChoices[1], detail.ToggleBrowserFillCommand);
 
         Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), _session.Unlocked!.ReadExclusions(github));
-        Assert.Equal(("Include in Security's checks", "Offer in browser fill"), (entries.Detail.ChecksLabel, entries.Detail.BrowserFillLabel));
+        Assert.Equal(("Left out", "scan", "Hidden", "eye-off"), (detail.ChecksChoice.Value, detail.ChecksChoice.Icon, detail.BrowserFillChoice.Value, detail.BrowserFillChoice.Icon));
 
-        entries.Detail.ToggleChecksCommand.Press();
-        entries.Detail.ToggleBrowserFillCommand.Press();
+        // Choosing the value in force writes nothing.
+        detail.ChecksChoice = detail.ChecksChoices[1];
+        Assert.False(detail.ToggleChecksCommand.IsRunning);
+
+        Choose(() => detail.ChecksChoice = detail.ChecksChoices[0], detail.ToggleChecksCommand);
+        Choose(() => detail.BrowserFillChoice = detail.BrowserFillChoices[0], detail.ToggleBrowserFillCommand);
 
         Assert.Equal(new ItemExclusions(false, false), _session.Unlocked!.ReadExclusions(github));
     }
 
-    /// <summary>An item a folder hides from browser fill says so in its menu, which offers no change its own mark could make.</summary>
+    // A choice made as its list makes it, and the save it starts run to its end.
+    private static void Choose(Action choose, CommunityToolkit.Mvvm.Input.IAsyncRelayCommand writes)
+    {
+        choose();
+        Assert.NotNull(writes.ExecutionTask);
+        writes.ExecutionTask!.Finish();
+    }
+
+    /// <summary>An item a folder hides from browser fill reads Hidden, says why, and offers no change its own mark could make.</summary>
     [Fact]
-    public async Task An_item_its_folder_hides_from_browser_fill_says_so_and_offers_no_change()
+    public async Task An_item_its_folder_hides_from_browser_fill_reads_Hidden_and_offers_no_change()
     {
         _session.Lock(VaultLockReason.Manual);
 
@@ -176,9 +194,12 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var detail = entries.Detail!;
 
-        Assert.Equal("Hidden from browser fill by its folder", entries.Detail!.BrowserFillLabel);
-        Assert.False(entries.Detail.ToggleBrowserFillCommand.CanExecute(null));
+        Assert.Equal("Hidden", detail.BrowserFillChoice.Value);
+        Assert.Equal("Hidden from browser fill by its folder", detail.BrowserFillTip);
+        Assert.False(detail.ChoosesBrowserFill);
+        Assert.False(detail.ToggleBrowserFillCommand.CanExecute(null));
     }
 
     /// <summary>The sidebar lists a vault's places and no group, and its All items lists the items of every group together.</summary>
@@ -400,13 +421,15 @@ public sealed class ShellViewModelTests : IDisposable
 
     /// <summary>
     /// With one environment, a second could be neither made nor imported from a file: both lived only in the empty state, hidden
-    /// once one existed. They are the list's own now, whatever it holds.
+    /// once one existed. Import .env… opens New project whatever the list holds, and its folder start imports the folder's .env.
     /// </summary>
     [Fact]
     public void With_one_environment_another_can_still_be_made_or_imported_from_a_file()
     {
-        var picker = new FakeVaultFilePicker { DotEnvPath = Path.Combine(_fixture.Home, "second.env") };
-        File.WriteAllText(picker.DotEnvPath, "SECOND_KEY=second\n");
+        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "second")).FullName;
+        var file = Path.Combine(folder, ".env");
+        File.WriteAllText(file, "SECOND_KEY=second\n");
+        var picker = new FakeVaultFilePicker { DotEnvFolder = folder };
         using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker);
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
@@ -414,20 +437,21 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.True(env.BeginImportCommand.CanExecute(null));
         env.BeginImportCommand.Execute(null);
+        Assert.True(env.IsAdding);
         env.NewProject = "second";
-        env.ConfirmAddCommand.Execute(null);
+        env.StartFolderCommand.Execute(null);
 
+        Eventually.Holds(() => env.OpenProject?.Folder.IsReviewingMove == true, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
         var second = env.OpenProject!;
         Assert.Equal("second", second.Name);
-        Eventually.Holds(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
-        Assert.Equal("Import second.env", second.Folder.ReviewTitle);
+        Assert.Equal("Import .env", second.Folder.ReviewTitle);
         Assert.Equal("dev", second.Folder.ReviewStage);
         second.Folder.ImportKeepCommand.Press();
 
         Assert.Null(env.Error);
         Assert.Equal(["billing", "second"], env.Rows.Select(row => row.Name));
         Assert.Equal("second", env.SelectedRow?.Name);
-        Assert.True(File.Exists(picker.DotEnvPath));
+        Assert.True(File.Exists(file));
     }
 
     [Fact]
@@ -589,7 +613,7 @@ public sealed class ShellViewModelTests : IDisposable
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);
         await (settings.LinkCliCommand.ExecutionTask ?? Task.CompletedTask);
         Assert.Equal(1, link.Links);
-        Assert.Empty(shell.Toasts.Shown);
+        Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste.", Assert.Single(shell.Toasts.Shown).Message);
     }
 
     [Fact]

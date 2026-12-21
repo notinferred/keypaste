@@ -17,6 +17,8 @@ public sealed class CliLinkSettingsTests
 {
     private const string _backup = FakeCliLink.Location + ".keypaste-backup";
 
+    private readonly SaidNotices _said = new();
+
     [Fact]
     public void Without_a_link_the_row_is_not_offered()
     {
@@ -52,7 +54,7 @@ public sealed class CliLinkSettingsTests
         Assert.Equal($"A terminal runs this app's keypaste from {FakeCliLink.Location}.", screen.CliLinkText);
         Assert.False(screen.OffersCliLink);
         Assert.False(screen.LinkCliCommand.CanExecute(null));
-        Assert.Contains(FakeCliLink.Location, screen.Message, StringComparison.Ordinal);
+        Assert.Contains(FakeCliLink.Location, _said.Last, StringComparison.Ordinal);
     }
 
     /// <summary>The shell hook's line runs keypaste, so while a terminal finds none the row offers Link first and shows the line once linked.</summary>
@@ -226,7 +228,7 @@ public sealed class CliLinkSettingsTests
         Assert.True(screen.OffersCliReplace);
         Assert.Equal(0, link.Replaces);
         Assert.Equal(0, link.Links);
-        Assert.Equal(string.Empty, screen.Message);
+        Assert.Empty(_said.All);
     }
 
     [Fact]
@@ -244,7 +246,7 @@ public sealed class CliLinkSettingsTests
         Assert.Equal(1, link.Replaces);
         Assert.Equal(0, link.Links);
         Assert.False(screen.IsConfirmingCliReplace);
-        Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste; the old file is {_backup}.", screen.Message);
+        Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste; the old file is {_backup}.", _said.Last);
         Assert.Equal($"A terminal runs this app's keypaste from {FakeCliLink.Location}.", screen.CliLinkText);
         Assert.False(screen.OffersCliReplace);
     }
@@ -295,7 +297,7 @@ public sealed class CliLinkSettingsTests
         await screen.LinkCliCommand.PressAsync();
 
         Assert.Equal(1, link.Links);
-        Assert.Equal(message, screen.Message);
+        Assert.Equal(message, _said.Last);
         Assert.StartsWith("Link this app's keypaste at", screen.CliLinkText, StringComparison.Ordinal);
         Assert.True(screen.OffersCliLink);
         Assert.True(screen.LinkCliCommand.CanExecute(null));
@@ -315,7 +317,7 @@ public sealed class CliLinkSettingsTests
         await screen.ConfirmReplaceCliCommand.PressAsync();
 
         Assert.Equal(1, link.Replaces);
-        Assert.Equal(message, screen.Message);
+        Assert.Equal(message, _said.Last);
         Assert.False(screen.IsConfirmingCliReplace);
         Assert.True(screen.OffersCliReplace);
     }
@@ -345,6 +347,6 @@ public sealed class CliLinkSettingsTests
         Assert.False(screen.IsConfirmingCliReplace);
     }
 
-    private static SettingsViewModel Screen(TempHome home, AppVaultSession session, FakeCliLink link) =>
-        new(session, home.Path, new DesktopPreferences(home.Path)) { CliLink = link };
+    private SettingsViewModel Screen(TempHome home, AppVaultSession session, FakeCliLink link) =>
+        new(session, home.Path, new DesktopPreferences(home.Path)) { CliLink = link, Toast = _said.Tell };
 }

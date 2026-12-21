@@ -6,12 +6,11 @@ using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>One custom field while its item is edited in place: its name, its field type, a new value or none, and its place.</summary>
+/// <summary>One custom field while its item is in Edit: its name, its field type, a new value or none, and its place.</summary>
 /// <remarks>
 /// <para>
-/// A hidden value is never read into the row: an empty <see cref="Value"/> keeps it, as the edit's password does, so it stays
-/// masked and out of every view model while the item is edited. A field whose type shows it in the clear is shown in the
-/// item's pane already, so its row starts with its value in <see cref="Text"/> and it changes without being typed again.
+/// A hidden value opens in the zeroing buffer behind <see cref="Value"/>. A field already shown in the clear starts in
+/// <see cref="Text"/>. Only a replacement that differs from the opening value is included in the edit.
 /// </para>
 /// <para>
 /// Changing a field's type changes how it shows and whether it is protected, never its value unless one is typed: a hidden
@@ -70,7 +69,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         IsProtected = _openedProtected;
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
-        Value = new SecretField(clipboard);
+        Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
         Revealed = new SecretFieldReveal(Value, kept);
         Value.Pasted += (_, _) => GuessFromPaste();
         Value.PropertyChanged += (_, _) =>
@@ -98,6 +97,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>The type the field had when the edit opened, which a looser one chosen now is confirmed against.</summary>
     internal FieldType OpenedType => _openedType;
 
+    /// <summary>Only this row can use an approval for its current name and type.</summary>
+    internal bool LooseningConfirmed { get; private set; }
+
+    internal void ConfirmLoosening(string name, FieldType type) =>
+        LooseningConfirmed = Name.Trim() == name && Type == type;
+
     /// <summary>The field's name as the item holds it, or null for a field the edit adds.</summary>
     internal string? OpenedName { get; }
 
@@ -122,23 +127,50 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
     {
+        LooseningConfirmed = false;
+
         if (!_opening && IsNamed && !IsReadOnly)
         {
             IsProtected = FieldWrite.ProtectsNew(newValue);
         }
 
-        // A new field's value moves with its type, into the drawn editor when the type masks and out to the text box when it does not.
-        if (_opening || !IsNew || FieldTypeChoice.Masks(oldValue) == FieldTypeChoice.Masks(newValue))
+        if (!_opening)
+        {
+            Value.CancelPaste();
+            Value.TakesLines = newValue == FieldType.Note;
+        }
+
+        if (_opening || DrawsValue(oldValue) == DrawsValue(newValue))
         {
             return;
         }
 
-        if (FieldTypeChoice.Masks(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        if (!IsNew)
         {
-            Value.Load(Text);
+            // A replacement can move into the drawn editor. Never move an edited secret into a text control.
+            if (DrawsValue(newValue))
+            {
+                if (_openedText is not null && !Value.ChangedSinceLoad)
+                {
+                    Value.Load(_openedText);
+                }
+
+                if (TextTyped)
+                {
+                    Value.Replace(Text);
+                    Text = _openedText ?? string.Empty;
+                }
+            }
+
+            return;
+        }
+
+        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        {
+            Value.Replace(Text);
             Text = string.Empty;
         }
-        else if (!FieldTypeChoice.Masks(newValue) && Value.HasValue)
+        else if (!DrawsValue(newValue) && Value.HasValue)
         {
             Text = Value.Compose();
             Value.Clear();
@@ -156,19 +188,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Type = FieldTypeGuesser.Guess(Name.Trim(), Value.Compose(), isProtected: false);
     }
 
-    /// <summary>Starts the editor from the value the field holds, so the person edits it in place rather than typing it whole again.</summary>
-    internal void LoadStored(string stored)
-    {
-        Value.Load(stored);
-        ValueLoaded = true;
-    }
-
-    /// <summary>Whether the editor started from the stored value, so an untouched one writes nothing.</summary>
-    internal bool ValueLoaded { get; private set; }
-
-    /// <summary>Whether the loaded value was changed, decided when the edit is kept.</summary>
-    internal bool ValueEdited { get; set; }
-
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
     internal FieldTypeChoice TypeChoice
     {
@@ -185,19 +204,22 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Whether its value is a masked input that keeps the value unless typed over; a new field's value is typed or pasted in the clear and
-    /// shows while it is edited (DESIGN, DX-034, Add field), whatever type it is then guessed or given.
-    /// </summary>
-    internal bool TakesSecret => FieldTypeChoice.Masks(Type);
+    /// <summary>Whether Edit draws the value in the secret editor.</summary>
+    internal bool TakesSecret => DrawsValue(Type);
 
-    /// <summary>Whether its value is typed as text, on one line or on several.</summary>
-    internal bool TakesText => TakesLine || TakesLines;
+    /// <summary>
+    /// Whether a type's value is drawn by the secret editor in Edit rather than held in a text box: a masked type, and a Note, which stays
+    /// hidden until shown, its lines drawn too; so no secret's value is a text control's text or reaches the accessibility layer.
+    /// </summary>
+    internal static bool DrawsValue(FieldType type) => FieldTypeChoice.Masks(type) || type == FieldType.Note;
+
+    /// <summary>Whether its value is typed as text in a text box, on one line.</summary>
+    internal bool TakesText => TakesLine;
 
     /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;
 
-    /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess (DESIGN, Add field; DX-039).</summary>
+    /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess.</summary>
     internal FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
 
     /// <summary>The type's name on its chip.</summary>
@@ -252,7 +274,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>What follows <c>@</c> in the value, which searches other items' fields; null while the value starts otherwise.</summary>
     private string? PickQuery => Picks is not null && IsNamed && !IsReadOnly && !IsLinked && Text.StartsWith('@', StringComparison.Ordinal) ? Text[1..].Trim() : null;
 
-    /// <summary>Whether the picker of other items' fields is open (DESIGN, DX-038).</summary>
+    /// <summary>Whether the picker of other items' fields is open.</summary>
     internal bool IsPicking => PickQuery is not null;
 
     /// <summary>The fields the picker offers for what was typed after <c>@</c>.</summary>
@@ -291,6 +313,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     partial void OnNameChanged(string value)
     {
+        LooseningConfirmed = false;
         OnPropertyChanged(nameof(TakesPaste));
         OnPropertyChanged(nameof(IsMachineName));
 
@@ -300,7 +323,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         }
     }
 
-    // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does (DX-039).
+    // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does.
     partial void OnTextChanged(string value)
     {
         if (_opening || _takingPaste || !IsNew || !IsNamed)
@@ -396,9 +419,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Type = line.Type;
         _takingPaste = false;
 
-        if (FieldTypeChoice.Masks(Type))
+        if (DrawsValue(Type))
         {
-            Value.Load(line.Value);
+            Value.Replace(line.Value);
         }
         else
         {
@@ -452,7 +475,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     internal bool IsWritable => !IsReadOnly;
 
-    /// <summary>The new value of a masked row; empty keeps the one the field has.</summary>
+    /// <summary>The editable value of a hidden field, including a replacement cleared to empty.</summary>
     internal SecretField Value { get; }
 
     /// <summary>Whether <paramref name="field"/> is this row's value, as the generator's target is named.</summary>
@@ -464,10 +487,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether its empty value box stands for a hidden value the field keeps, so it shows the mask a held value shows.</summary>
     internal bool KeepsMask => Revealed.Keeps;
 
-    /// <summary>What an empty text box says, an example; a secret's box says nothing (DESIGN Interaction 5), and an empty one that keeps a value shows its mask.</summary>
+    /// <summary>An empty text box can show an example. Hidden fields have no placeholder.</summary>
     internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
 
-    /// <summary>Whether the name typed is a machine name, such as a variable's, which its box sets in the monospace as the row shows it (DX-022).</summary>
+    /// <summary>Whether the name typed is a machine name, such as a variable's, which its box sets in the monospace as the row shows it.</summary>
     internal bool IsMachineName => EntryRow.IsMachineTitle(Name.Trim());
 
     /// <summary>The name as a screen reader and a menu say it.</summary>
@@ -482,14 +505,21 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     internal bool HasNameProblem => NameProblem is not null;
 
-    /// <summary>Why the value typed cannot be kept, or null: a one-time code typed where its setup key belongs, which would stop working in 30 seconds.</summary>
+    /// <summary>Reject an unseen replacement or a short-lived code supplied in place of a setup key.</summary>
     internal string? ValueProblem() =>
-        Type == FieldType.OneTimeCode && Value.HasValue && TotpSetup.LooksLikeACode(Value.Compose()) ? TotpSetup.CodeRefusal : null;
+        HiddenReplacement ? $"Choose the previous type to keep the hidden edit to {DisplayName}, or enter a new value for this type."
+        : Type == FieldType.OneTimeCode && Value.HasValue && TotpSetup.LooksLikeACode(Value.Compose()) ? TotpSetup.CodeRefusal : null;
 
     // A value the row did not open with counts as typed only once something is in it, so an unread value is kept.
     private bool TextTyped => _openedText is null ? Text.Length > 0 : Text != _openedText;
 
-    private bool HoldsValue => TextTyped || (ValueLoaded ? ValueEdited : Value.HasValue);
+    private bool HiddenReplacement => !IsNew && !TakesSecret && !TextTyped && Value.ChangedSinceLoad;
+
+    private bool WritesText => TextTyped && (!TakesSecret || !Value.ChangedSinceLoad);
+
+    private bool HoldsValue => WritesText
+        ? !Value.OpenedWith(Text)
+        : Value.ChangedSinceLoad && (_openedText is null || !Value.Holds(_openedText));
 
     private bool TypeChanged => IsNamed && (Type != _openedType || (_typeChosen && _openedGuessed));
 
@@ -531,11 +561,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, IsTypeGuessed);
     }
 
-    // The input of the type it has now speaks first; a value typed under another type before the change still counts.
-    private string? ComposeValue() =>
-        TakesSecret
-            ? ValueLoaded ? ValueEdited ? Value.Compose() : null : Value.HasValue ? Value.Compose() : TextTyped ? Text : null
-            : TextTyped ? Text : Value.HasValue ? Value.Compose() : null;
+    private string? ComposeValue() => !HoldsValue || HiddenReplacement ? null : WritesText ? Text : Value.Compose();
 
     /// <inheritdoc/>
     public void Dispose() => Value.Dispose();

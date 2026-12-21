@@ -167,7 +167,7 @@ public sealed class FieldTypeRowsTests : IDisposable
     }
 
     [Fact]
-    public void A_one_time_code_shows_its_current_code_and_says_agents_get_only_that()
+    public void A_one_time_code_shows_its_current_code_and_no_line_while_agents_get_only_that()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var code = Row(context.Open(_item), "2FA");
@@ -175,7 +175,11 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Matches("^[0-9]{3} [0-9]{3}$", code.Code!.Code);
         Assert.Equal(code.Code.Code.Replace(" ", string.Empty, StringComparison.Ordinal), code.Reveal());
         Assert.DoesNotContain(Strings(code).Concat(Strings(code.Code)), text => text.Contains("JBSWY3DP", StringComparison.Ordinal));
-        Assert.Equal(Resources.Strings.AgentsGetOnlyTheCurrentCode, code.AgentsGet);
+        // An ordinary field row: what agents get from its code goes unsaid until a rule lets its setup key leave.
+        Assert.Null(code.AgentsGet);
+        Assert.False(code.HasLinesUnder);
+        Assert.InRange(code.Code.Left, 0, 1);
+        Assert.Matches("^Next code in [0-9]+ s$", code.Code.Countdown);
     }
 
     [Fact]
@@ -239,8 +243,8 @@ public sealed class FieldTypeRowsTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditPartCommand.Press(ItemParts.NewField);
-        var added = detail.EditingRow!;
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
 
         Assert.Equal(FieldType.Secret, added.Type);
         added.Name = "Deploy hook";
@@ -256,7 +260,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.True(added.TakesSecret, "a new field made hidden kept its value in a text box");
         Assert.True(added.Value.Holds("https://hooks.acme.dev/deploy"));
 
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
     }
@@ -296,8 +300,8 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditPartCommand.Press(ItemParts.NewField);
-        var added = detail.EditingRow!;
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
         added.Name = "GH_TOKEN";
         added.Text = "@git";
 
@@ -310,7 +314,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(FieldType.Reference, added.Type);
         Assert.Equal("Work/github › GITHUB_TOKEN", added.Linked);
         Assert.False(added.IsPicking);
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "GH_TOKEN", Type: FieldType.Reference });
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
@@ -356,11 +360,11 @@ public sealed class FieldTypeRowsTests : IDisposable
         var detail = context.Open(_item);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditPartCommand.Press(ItemParts.Field("SSH key"));
+        detail.EditCommand.Press();
         var key = detail.EditedFields.Single(row => row.OpenedName == "SSH key");
         var text = key.TypeChooser.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
-        await detail.KeepCommand.PressAsync();
+        await detail.SaveCommand.PressAsync();
 
         Assert.NotNull(detail.Loosening);
         Assert.True(detail.IsEditing);
@@ -374,7 +378,7 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         if (detail.IsEditing)
         {
-            await detail.KeepCommand.PressAsync();
+            await detail.SaveCommand.PressAsync();
         }
 
         Assert.False(detail.IsEditing);

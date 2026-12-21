@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Online;
@@ -381,6 +382,32 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
+    /// Opens the choice in place the drawing shows open, such as a Details mark's: of the window's choices, the one whose rows' words are the
+    /// drawn lines; the window its list is drawn in, or null when none matches.
+    /// </summary>
+    private static TopLevel? OpenChoiceOf(Window window, IReadOnlyList<string> lines)
+    {
+        foreach (var choice in window.GetVisualDescendants().OfType<ComboBox>().Where(box => box.IsEffectivelyVisible && box.IsEffectivelyEnabled).ToList())
+        {
+            choice.IsDropDownOpen = true;
+            WindowInput.Drain();
+            var rows = choice.GetLogicalDescendants().OfType<ComboBoxItem>()
+                .Select(row => string.Join(' ', row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)))
+                .ToList();
+
+            if (rows.SequenceEqual(lines))
+            {
+                return choice.GetLogicalDescendants().OfType<ComboBoxItem>().FirstOrDefault() is { } first ? TopLevel.GetTopLevel(first) : null;
+            }
+
+            choice.IsDropDownOpen = false;
+            WindowInput.Drain();
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Does what leaves the toast a sample draws after an event: moves the named item to Trash, deletes the named field of the open item, or
     /// copies the named field; each item or field the toast names is put in the vault first, since the sample lists what remains.
     /// </summary>
@@ -432,7 +459,9 @@ internal static partial class ScreenDrawing
             act = (shell, entries) =>
             {
                 var detail = entries.Detail!;
-                Wait(detail.Fields.First(row => row.Name == field).CopyValueCommand.PressAsync());
+
+                // The item's own one-time code copies through its row; any other field through its own.
+                Wait(field == Strings.TOTP && detail.Totp is { } code ? code.CopyCommand.PressAsync() : detail.Fields.First(row => row.Name == field).CopyValueCommand.PressAsync());
                 return true;
             };
         }

@@ -82,6 +82,24 @@ public sealed class UseTextTests
     }
 
     [Fact]
+    public void Search_and_the_sidebar_share_the_grouped_count_and_search_names_one_item()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            Assert.Equal("Search 1 item", UseText.SearchItems(1));
+            Assert.Equal("Search 1,234 items", UseText.SearchItems(1234));
+            Assert.Equal("1,234", UseText.Count(1234, hideZero: true));
+            Assert.Empty(UseText.Count(0, hideZero: true));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
     public void Every_count_sentence_is_walked()
     {
         var walked = WholeNumbers().Select(number => $"{number.Method.Name}.{number.Parameter.Name}").ToList();

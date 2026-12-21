@@ -9,6 +9,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Security;
 
@@ -361,17 +362,19 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         if (await RunMerge(row, save: true).ConfigureAwait(true) is { Outcome: VaultMergeSaveOutcome.Saved } merged)
         {
             row.Review = null;
-            Message = $"Merged {row.Name} and moved it in with this vault's backups.";
+            var said = $"Merged {row.Name} and moved it in with this vault's backups.";
 
             if (merged.LeftBehind is { } leftBehind)
             {
-                Message = $"{Message} {leftBehind.Text}";
+                said = $"{said} {leftBehind.Text}";
             }
 
             if (merged.Unflushed)
             {
-                Message = $"{Message} {Vault.UnflushedText}";
+                said = $"{said} {Vault.UnflushedText}";
             }
+
+            Tell(said, merged.LeftBehind is null && !merged.Unflushed ? ToastTone.Success : ToastTone.Warning);
 
             using (var read = _session.Read())
             {
@@ -507,12 +510,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal bool HasPasswords => Passwords.Count > 0;
 
-    /// <summary>What the last act did or why it was refused, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
+    /// <summary>Where what an act here did, or why it was refused, is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
-    internal bool HasMessage => Message.Length > 0;
+    private void Tell(string said, ToastTone tone = ToastTone.Warning)
+    {
+        if (said.Length > 0)
+        {
+            Toast?.Invoke(said, tone);
+        }
+    }
 
     internal AsyncRelayCommand MoveSelectedCommand { get; }
 
@@ -747,18 +754,17 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (read.Vault is not { } vault)
         {
-            Message = "The vault is locked. Unlock it, then try again.";
+            Tell("The vault is locked. Unlock it, then try again.");
             return;
         }
 
         try
         {
             row.Confirmation = ProjectTagChange.Preview(vault, row.Finding.Entry, [row.Finding.Tag], adding: true)?.Describe() ?? [];
-            Message = string.Empty;
         }
         catch (VaultException e)
         {
-            Message = e.Message;
+            Tell(e.Message);
         }
     }
 
@@ -773,13 +779,15 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (write.Problem("restore the tag again") is { } problem)
         {
-            Message = problem;
+            Tell(problem);
             return;
         }
 
-        Message = write.Outcome == WriteOutcome.NothingToSave
-            ? $"{row.Entry} already has {row.Tag}."
-            : $"Put {row.Tag} back on {row.Entry}. The item as it was stays in its history.";
+        Tell(
+            write.Outcome == WriteOutcome.NothingToSave
+                ? $"{row.Entry} already has {row.Tag}."
+                : $"Put {row.Tag} back on {row.Entry}. The item as it was stays in its history.",
+            write.Outcome == WriteOutcome.NothingToSave ? ToastTone.Information : ToastTone.Success);
         Check();
     }
 
@@ -790,7 +798,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (findings.Count == 0)
         {
-            Message = "Choose a key to move first.";
+            Tell("Choose a key to move first.");
             return;
         }
 
@@ -805,7 +813,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (read.Vault is not { } vault)
         {
-            Message = "The vault is locked. Unlock it, then try again.";
+            Tell("The vault is locked. Unlock it, then try again.");
             return;
         }
 
@@ -813,11 +821,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (stages.Count == 0)
         {
-            Message = Resources.Strings.NoProjectYetCreateOneInProjects;
+            Tell(Resources.Strings.NoProjectYetCreateOneInProjects);
             return;
         }
 
-        Message = string.Empty;
         row.Stages = stages;
         row.ChosenStage = stages[0];
     }
@@ -862,7 +869,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
         catch (VaultException e)
         {
-            Message = e.Message;
+            Tell(e.Message);
         }
     }
 
@@ -874,7 +881,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (write.Problem("move the keys again") is { } problem)
         {
-            Message = problem;
+            Tell(problem);
             return;
         }
 
@@ -882,7 +889,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (!move.Moved)
         {
-            Message = Refused(move.Refusals);
+            Tell(Refused(move.Refusals));
 
             if (move.Refusals.Any(refusal => refusal.Reason == NoteKeyRefusalReason.NotesChanged))
             {
@@ -892,7 +899,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        Message = Moved(keys, move.Entries, stage);
+        Tell(Moved(keys, move.Entries, stage), ToastTone.Success);
         Check();
     }
 
@@ -937,20 +944,20 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (write.Value is { Outcome: ItemEditOutcome.Unchanged })
         {
-            Message = $"{row.Field} on {row.Entry} changed since this check, so nothing was confirmed. Check its type on the item.";
+            Tell($"{row.Field} on {row.Entry} changed since this check, so nothing was confirmed. Check its type on the item.");
             Check();
             return;
         }
 
         if (write.Problem("confirm the type again") is { } problem)
         {
-            Message = problem;
+            Tell(problem);
             return;
         }
 
         var saved = write.Value?.Name ?? name;
         var unrecorded = await _session.WritingAsync(() => _session.ConfirmTypes(saved, [(field, type)])).ConfigureAwait(true);
-        Message = unrecorded ?? $"{row.Field} on {row.Entry} is confirmed as {FieldTypes.Word(type)}. Change its type on the item to have agents asked.";
+        Tell(unrecorded ?? $"{row.Field} on {row.Entry} is confirmed as {FieldTypes.Word(type)}. Change its type on the item to have agents asked.", unrecorded is null ? ToastTone.Success : ToastTone.Warning);
         Check();
     }
 
@@ -962,13 +969,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        Message = string.Empty;
-
 #pragma warning disable RS0030 // The reminder's page, which the person asked to open.
         if (_web is null || !await _web.OpenAsync(page.Address).ConfigureAwait(true))
 #pragma warning restore RS0030
         {
-            Message = $"Your system didn't open {row.PageAddress}. Copy it and paste it into your browser.";
+            Tell($"Your system didn't open {row.PageAddress}. Copy it and paste it into your browser.");
         }
     }
 
@@ -987,17 +992,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (read.Vault is not { } vault)
         {
-            Message = "The vault is locked. Unlock it, then try again.";
+            Tell("The vault is locked. Unlock it, then try again.");
             return null;
         }
 
         if (vault.EntryNameOf(entryUuid) is not { } name)
         {
-            Message = $"{shown} is no longer in this vault. Check the list, then try again.";
+            Tell($"{shown} is no longer in this vault. Check the list, then try again.");
             return null;
         }
 
-        Message = string.Empty;
         return name;
     }
 
@@ -1022,7 +1026,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     [RelayCommand]
     private void AskStrengthen()
     {
-        Message = string.Empty;
         ConfirmsStrengthen = true;
     }
 
@@ -1042,16 +1045,17 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
             if (write.Problem("strengthen again") is { } problem)
             {
-                Message = problem;
+                Tell(problem);
             }
             else if (write.Outcome == WriteOutcome.Saved)
             {
                 // A save another program made meanwhile is merged into a copy of the file, which keeps the file's key derivation.
                 using var read = _session.Read();
 
-                Message = read.Vault?.KeyDerivation is { } now && _session.KeyDerivation.IsWeak(now)
-                    ? Resources.Strings.AnotherProgramSavedThisVaultSoItWasntStrengthened
-                    : Resources.Strings.StrengthenedThisVaultsPasswordProtection;
+                var weak = read.Vault?.KeyDerivation is { } now && _session.KeyDerivation.IsWeak(now);
+                Tell(
+                    weak ? Resources.Strings.AnotherProgramSavedThisVaultSoItWasntStrengthened : Resources.Strings.StrengthenedThisVaultsPasswordProtection,
+                    weak ? ToastTone.Warning : ToastTone.Success);
             }
         }
         finally
@@ -1109,11 +1113,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (write.Problem(leftOut ? "leave it out again" : "check it again") is { } problem)
         {
-            Message = problem;
+            Tell(problem);
             return;
         }
 
-        Message = leftOut ? UseText.LeftOutOfChecks(shown) : string.Empty;
+        Tell(leftOut ? UseText.LeftOutOfChecks(shown) : string.Empty, ToastTone.Success);
         Check();
     }
 
@@ -1163,7 +1167,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         if (leaving.Count > 0)
         {
             // Said once, here: the move widens a dismissal of one finding to every check of the item.
-            Message = UseText.MovedWeakDismissals(string.Join(", ", leaving.Select(Named).Order(StringComparer.Ordinal)));
+            Tell(UseText.MovedWeakDismissals(string.Join(", ", leaving.Select(Named).Order(StringComparer.Ordinal))), ToastTone.Information);
             Check();
         }
     }
@@ -1206,18 +1210,18 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
 
         _dismissals.Dismiss(dismissals, key);
-        Message = Remember();
+        Tell(Remember());
         Show();
     }
 
     private void ReviewAgain(params IReadOnlyList<Dismissal> dismissals)
     {
         _dismissals.ReviewAgain(dismissals, KeyNow());
-        Message = Remember();
+        Tell(Remember());
         Show();
     }
 
-    /// <summary>The vault's key for dismissals, saved in the vault first when it holds none, or null with <see cref="Message"/> saying why.</summary>
+    /// <summary>The vault's key for dismissals, saved in the vault first when it holds none, or null with the floating notice saying why.</summary>
     private async Task<byte[]?> DismissalKeyAsync()
     {
         if (KeyNow() is { } key)
@@ -1230,7 +1234,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (key is null)
         {
-            Message = write.Problem("dismiss it again") ?? "This could not be dismissed, because the vault could not be saved.";
+            Tell(write.Problem("dismiss it again") ?? "This could not be dismissed, because the vault could not be saved.");
         }
 
         return key;

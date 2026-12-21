@@ -47,7 +47,19 @@ internal sealed partial class EntriesViewModel
         [new KindChoice(ItemPlace.All, _kind == ItemPlace.All, ChooseKindCommand), KindChoice.Line, .. Kinds.Select(kind => new KindChoice(kind, kind == _kind, ChooseKindCommand))];
 
     [RelayCommand]
-    private void ChooseKind(ItemPlace kind) => Kind = kind;
+    private void ChooseKind(ItemPlace kind)
+    {
+        // A kind change also releases an item pinned outside its current search or place.
+        if (kind != Kind && Selected is { } row && PaneDraft is { } draft && AskDiscard is { } ask
+            && ((kind != ItemPlace.All && !ItemPlaces.Holds(kind, row.Kind)) || !InScope(row)
+                || (IsSearching && !_matches.ContainsKey((SessionOf(row), row.Uuid, row.Name)))))
+        {
+            ask(draft, () => Kind = kind, null);
+            return;
+        }
+
+        Kind = kind;
+    }
 
     /// <summary>What the list header's order menu reads: the sort in force, such as Recent.</summary>
     internal string OrderTitle => SortChoices.FirstOrDefault(sort => sort.Arrow is not null)?.Name ?? Strings.SortBy;

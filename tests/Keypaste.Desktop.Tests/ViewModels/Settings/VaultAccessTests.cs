@@ -39,6 +39,7 @@ public sealed class VaultAccessTests : IDisposable
     private readonly string _keyB;
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly FakeVaultFilePicker _picker = new();
+    private readonly SaidNotices _said = new();
 
     public VaultAccessTests()
     {
@@ -161,7 +162,7 @@ public sealed class VaultAccessTests : IDisposable
         await access.ChangeAsync();
 
         Assert.False(access.IsFormOpen);
-        Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -224,7 +225,7 @@ public sealed class VaultAccessTests : IDisposable
 
         await access.ChangeAsync();
 
-        Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         Assert.True(session.IsUnlocked);
         Assert.Equal(0, access.CurrentMaskedLength);
         Assert.Equal(0, access.NewMaskedLength);
@@ -297,7 +298,7 @@ public sealed class VaultAccessTests : IDisposable
             Enter(again.Access, _master);
             await again.Access.ChooseKeyfileCommand.PressAsync();
             await Confirm(again.Access);
-            Assert.StartsWith("Changed.", again.Access.Message, StringComparison.Ordinal);
+            Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         }
 
         AssertRefused(_vaultPath, _master, _keyA);
@@ -309,7 +310,7 @@ public sealed class VaultAccessTests : IDisposable
             Enter(last.Access, _master);
             last.Access.RemoveKeyfile = true;
             await Confirm(last.Access);
-            Assert.StartsWith("Changed.", last.Access.Message, StringComparison.Ordinal);
+            Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         }
 
         Assert.Null(session.Unlocked!.KeyfilePath);
@@ -424,7 +425,7 @@ public sealed class VaultAccessTests : IDisposable
         Enter(settings.Access, "not-the-password", _later);
         await Confirm(settings.Access);
 
-        Assert.Equal("That isn't the vault's current password. Nothing was changed. Type it again.", settings.Access.Message);
+        Assert.Equal("That isn't the vault's current password. Nothing was changed. Type it again.", _said.Last);
         Assert.Equal(before, Snapshot());
         Assert.True(session.IsUnlocked);
         Assert.Equal(0, settings.Access.CurrentMaskedLength);
@@ -463,7 +464,7 @@ public sealed class VaultAccessTests : IDisposable
         Enter(settings.Access, _master, _later, "a-different-one");
         await Confirm(settings.Access);
 
-        Assert.Equal("Those two new passwords aren't the same. Nothing was changed. Type them again.", settings.Access.Message);
+        Assert.Equal("Those two new passwords aren't the same. Nothing was changed. Type them again.", _said.Last);
         Assert.Equal(before, Snapshot());
     }
 
@@ -515,7 +516,7 @@ public sealed class VaultAccessTests : IDisposable
         Enter(settings.Access, _master, _later);
         await Confirm(settings.Access);
 
-        Assert.StartsWith("The vault file changed since it was unlocked", settings.Access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The vault file changed since it was unlocked", _said.Last, StringComparison.Ordinal);
         Assert.Equal(before, Snapshot());
         AssertOpens(_vaultPath, _master, null);
     }
@@ -533,7 +534,7 @@ public sealed class VaultAccessTests : IDisposable
         Enter(settings.Access, _master, _later);
         await Confirm(settings.Access);
 
-        Assert.False(settings.Access.Message.StartsWith("Changed.", StringComparison.Ordinal), settings.Access.Message);
+        Assert.False(_said.Last.StartsWith("Changed.", StringComparison.Ordinal), _said.Last);
         Assert.Equal(before, Snapshot());
         AssertOpens(_vaultPath, _master, null);
         Assert.True(session.IsUnlocked);
@@ -639,7 +640,7 @@ public sealed class VaultAccessTests : IDisposable
     }
 
     private SettingsViewModel Settings(AppVaultSession session) =>
-        new(session, _home, new DesktopPreferences(_home), _picker);
+        new(session, _home, new DesktopPreferences(_home), _picker) { Toast = _said.Tell };
 
     private RecentVault Remembered() =>
         RecentVaults.Load(KeypasteHome.RecentPath(_home)).Single(vault => vault.Path == _vaultPath);

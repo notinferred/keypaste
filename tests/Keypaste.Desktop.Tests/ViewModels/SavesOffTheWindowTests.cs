@@ -141,12 +141,12 @@ public sealed class SavesOffTheWindowTests : IDisposable
     {
         _entries.Selected = _entries.Rows.Single();
         var detail = _entries.Detail!;
-        detail.EditPartCommand.Press(ItemParts.Notes);
-        detail.DraftNotes = "saved while leaving";
+        detail.EditCommand.Press();
+        detail.NewNotes.Replace("saved while leaving");
         Assert.NotNull(detail.UnsavedDraft);
         var holding = HoldTheQueue();
 
-        var saving = detail.KeepCommand.ExecuteAsync(null);
+        var saving = detail.SaveCommand.ExecuteAsync(null);
 
         Eventually.Holds(() => detail.IsSaving, _patience, "the edit never began saving");
         Assert.Null(detail.UnsavedDraft);

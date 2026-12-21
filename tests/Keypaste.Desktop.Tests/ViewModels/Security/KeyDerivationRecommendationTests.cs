@@ -16,6 +16,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Security;
 [Trait("Level", "Integration")]
 public sealed class KeyDerivationRecommendationTests : IDisposable
 {
+    private readonly SaidNotices _said = new();
     private readonly TempVault _fixture = new();
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly AppVaultSession _session;
@@ -68,7 +69,7 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
 
         await recommendations.StrengthenAsync();
 
-        Assert.Equal(Strings.StrengthenedThisVaultsPasswordProtection, recommendations.Message);
+        Assert.Equal(Strings.StrengthenedThisVaultsPasswordProtection, _said.Last);
         Assert.False(recommendations.HasWeakKeyDerivation);
         Assert.Equal(review - 1, recommendations.NeedsReview);
         Assert.Equal(CheapKeyDerivation.Policy.Standard, VaultKeyDerivation.Read(_old));
@@ -104,7 +105,7 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
             Assert.Equal(review - 1, recommendations.NeedsReview);
         }
 
-        using var again = new RecommendationsViewModel(_session, _fixture.Home);
+        using var again = new RecommendationsViewModel(_session, _fixture.Home) { Toast = _said.Tell };
         Assert.True(again.KeyDerivationDismissed);
         Assert.Equal(review - 1, again.NeedsReview);
 
@@ -118,6 +119,6 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
     {
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(path, master.Value));
-        return new RecommendationsViewModel(_session, _fixture.Home);
+        return new RecommendationsViewModel(_session, _fixture.Home) { Toast = _said.Tell };
     }
 }

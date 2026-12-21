@@ -106,7 +106,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         EndAccessCommand = new RelayCommand<AgentRow>(EndAccess, row => row is { HasAccessNow: true } && _authority is not null);
         _chosenVault = ChosenVault.Read(home);
         CloseSheetCommand = new RelayCommand(CloseSheet, () => Connection is not { IsBusy: true });
-        EveryAgent = authority is null ? null : new AgentRulesViewModel(authority, _post);
+        EveryAgent = authority is null ? null : new AgentRulesViewModel(authority, _post) { Toast = _toast };
 
         Refresh();
         Look();
@@ -879,7 +879,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>The rules a row's detail opens, which re-read the screen after each change.</summary>
     private AgentSettingsViewModel? OpenAgentSettings(AgentRow row) =>
-        _authority is null || row.Label is not { } agent ? null : new AgentSettingsViewModel(_authority, agent, row.Title, () => Read(force: false));
+        _authority is null || row.Label is not { } agent ? null : new AgentSettingsViewModel(_authority, agent, row.Title, () => Read(force: false)) { Toast = _toast };
 
     /// <summary>Starts looking for the AI tools on this computer, dropping what an earlier look finds later.</summary>
     private void Look()

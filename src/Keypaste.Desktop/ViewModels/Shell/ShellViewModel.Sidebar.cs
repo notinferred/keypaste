@@ -733,6 +733,12 @@ internal sealed partial class ShellViewModel
         rows.Add(new SectionRow(ItemPlace.Environments));
         rows.AddRange(_projects);
 
+        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's.
+        if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
+        {
+            rows.Add(new ProjectRow(open, 0));
+        }
+
         if (vault.Folders.Count > 0)
         {
             rows.Add(new SectionRow(ItemPlace.Folder));
@@ -848,7 +854,7 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Counts again when another vault opened, locked or closed since the last count; the status tick asks.</summary>
-    private void CountWhenAVaultChanged()
+    internal void CountWhenAVaultChanged()
     {
         // The share dialog holds its item's title and a typed passphrase, so it closes with its vault's lock whichever count saw the lock first.
         if (_shareVault is { IsUnlocked: false })
@@ -861,6 +867,9 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
+        RememberDroppedEdit(replacing: contentLocked);
+
         if (_itemsVault.IsLocked)
         {
             _place = ItemPlace.All;
@@ -869,7 +878,7 @@ internal sealed partial class ShellViewModel
         }
 
         // Nothing read from a vault outlives its lock, a screen of several vaults reads them again, and a locked vault's place shows its form.
-        var stale = _contentVaults.Any(session => !session.IsUnlocked) || _contentSpansVaults
+        var stale = contentLocked || _contentSpansVaults
             || (ShowsItemsPlace && _itemsVault.IsLocked && Content is not LockedVaultViewModel && !_allAccounts)
             || Content is LockedVaultViewModel { Vault.IsLocked: false };
 
@@ -886,6 +895,7 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(SearchPlaceholder));
         OnPropertyChanged(nameof(NewItemHeading));
         OnPropertyChanged(nameof(SelectedSidebarRow));
+        ShowDroppedEdits();
     }
 
     private static string LockStates(IReadOnlyList<VaultSection> sections) =>

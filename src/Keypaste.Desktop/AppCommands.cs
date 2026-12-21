@@ -319,7 +319,7 @@ internal sealed class AppCommands : IShellMenus
         var history = Routed(Strings.ShowHistory, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Says = () => PaneOutOfEdit()?.History.ToggleLabel ?? Strings.ShowHistory };
         var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
         var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
-        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditPartCommand, _ => ItemParts.Title);
+        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
         var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand);
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
@@ -385,9 +385,10 @@ internal sealed class AppCommands : IShellMenus
         var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand);
-        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditPartCommand, _ => ItemParts.Tags);
+        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags);
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, share, historyRow, addTag, duplicate, moveToFolder, copyReference, _line, moveToTrash];
+        var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand);
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];

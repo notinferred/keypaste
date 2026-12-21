@@ -63,7 +63,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.ShowsTotpProblem);
         Assert.Equal(8, totp.MaskedLength);
         Assert.Equal(1, totp.SecondsLeft);
-        Assert.Equal("1 s", totp.Countdown);
+        Assert.Equal("Next code in 1 s", totp.Countdown);
         Assert.Equal(EntryTotpRow.Grouped(_codeAt09), totp.Code);
 
         Assert.All(Strings(detail).Concat(Strings(totp)), text => Assert.DoesNotContain(_seed, text, StringComparison.Ordinal));
@@ -71,7 +71,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.Equal(_codeAt09, totp.Reveal());
 
         // One field edits at a time, in place: the code stays shown beside the title being edited.
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
         Assert.True(detail.ShowsTotp);
     }
 
@@ -86,7 +86,7 @@ public sealed class EntryTotpTests : IDisposable
         context.Clock.Advance(TimeSpan.FromSeconds(2));
 
         Assert.Equal(29, totp.SecondsLeft);
-        Assert.Equal("29 s", totp.Countdown);
+        Assert.Equal("Next code in 29 s", totp.Countdown);
         Assert.Equal(EntryTotpRow.Grouped(_codeAt11), totp.Code);
         Assert.Contains(nameof(EntryTotpRow.Countdown), raised);
         Assert.Equal(_codeAt11, totp.Reveal());
@@ -344,7 +344,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.IsSettingTotp);
         Assert.True(detail.NewTotp.IsZeroed);
 
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
         detail.BeginSetTotpCommand.Press();
 
         Assert.False(detail.IsEditing);
@@ -357,7 +357,7 @@ public sealed class EntryTotpTests : IDisposable
         using var context = New();
         var detail = context.Open(_plain);
 
-        detail.EditPartCommand.Press(ItemParts.Title);
+        detail.EditCommand.Press();
 
         Assert.False(detail.CanAddTotp);
         Assert.False(detail.BeginSetTotpCommand.CanExecute(null));
@@ -400,7 +400,7 @@ public sealed class EntryTotpTests : IDisposable
             row.Value.Type(c);
         }
 
-        detail.KeepCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Equal(TotpSetup.CodeRefusal, context.Entries.Error);
         Assert.True(detail.IsEditing);

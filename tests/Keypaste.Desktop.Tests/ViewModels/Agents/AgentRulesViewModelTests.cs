@@ -4,6 +4,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Agents;
@@ -144,7 +145,8 @@ public sealed class AgentRulesViewModelTests : IDisposable
     [Fact]
     public void Hosts_and_references_start_hidden_turn_on_once_confirmed_and_off_at_once()
     {
-        using var model = new AgentRulesViewModel(_authority);
+        var said = new SaidNotices();
+        using var model = new AgentRulesViewModel(_authority) { Toast = said.Tell };
         Assert.False(model.ShowsLinkedHosts);
         var redrawn = Redrawn(model);
 
@@ -161,7 +163,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
 
         Assert.True(model.ShowsLinkedHosts);
         Assert.True(Rules().ShowsLinkedHosts);
-        Assert.Equal("Agents' searches show hosts and references.", model.Message);
+        Assert.Equal(("Agents' searches show hosts and references.", ToastTone.Success), Assert.Single(said.All));
 
         model.ShowsLinkedHosts = false;
 

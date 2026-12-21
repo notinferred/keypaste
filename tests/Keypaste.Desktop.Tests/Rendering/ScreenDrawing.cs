@@ -37,6 +37,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -422,12 +423,11 @@ internal static partial class ScreenDrawing
     {
         var bar = shell.SearchBar;
         var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
-        var box = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Box");
         LetTheSearchRest(window);
         Assert.False(field.IsKeyboardFocusWithin || bar.IsDropdownOpen, "18a: the search is not at rest");
         Save(window, output, "18a-search-rest");
 
-        WindowInput.Hover(window, box);
+        WindowInput.Hover(window, field);
         Save(window, output, "18b-search-hover");
         WindowInput.Leave(window);
 
@@ -669,14 +669,6 @@ internal static partial class ScreenDrawing
         SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx. Agents are refused until you reload it.");
         Save(window, output, "61-title-changed-on-disk");
 
-        // A field's save refused while it was edited: the danger line under the field and its one line (213).
-        Wait(entries.Detail!.EditPartCommand.ExecuteAsync("username"));
-        WindowInput.Drain();
-        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), "Something else changed this vault since you opened it. Reload to see it, then save this again.");
-        Save(window, output, "61-save-failed-conflict");
-        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), null);
-        entries.Detail.RestoreCommand.Execute(null);
-        WindowInput.Drain();
 
         var width = window.Width;
         window.Width = 720;
@@ -1637,9 +1629,9 @@ internal static partial class ScreenDrawing
         FocusTheList(window);
 
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         Save(window, output, "17f-items-edit");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A row pointed at fills and shows its hover buttons (app 3); one the keyboard reached shows them with their keys (414, 406b).
         var pointed = window.GetVisualDescendants().OfType<FieldRow>().First(row => row.Name == "PasswordRow" && row.IsEffectivelyVisible);
@@ -1668,42 +1660,42 @@ internal static partial class ScreenDrawing
         SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
 
         // One field edited in place (app 4): the edit line under its value, the rest of the item as it shows.
-        entries.Detail.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20-secrets-edit");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A secret edited in place shows its value with its caret while the window is in front (app 5).
-        entries.Detail.EditPartCommand.Press(ItemParts.Password);
+        entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20s-secrets-edit-secret");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // The title edited in place in the header (app 6).
-        entries.Detail.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail.EditCommand.Press();
         entries.Detail.DraftTitle = "github-work";
         WindowInput.Drain();
         Save(window, output, "19-secrets-edit-title");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A custom field renamed in place, its type chip showing; then Add field's empty row (1101b).
-        entries.Detail.EditPartCommand.Press(ItemParts.Field("Region"));
-        entries.Detail.EditingRow!.Name = "Zone";
+        entries.Detail.EditCommand.Press();
+        entries.Detail.EditorOf("Region").Name = "Zone";
         WindowInput.Drain();
         Save(window, output, "20c-secrets-edit-fields");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
         entries.Detail.BeginAddFieldCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20h-secrets-add-field-row");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // The tags edited in place: a project tag removed, which the keep names before it writes.
-        entries.Detail.EditPartCommand.Press(ItemParts.Tags);
+        entries.Detail.EditCommand.Press();
         entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand.Execute(null);
-        entries.Detail.KeepCommand.Press();
+        entries.Detail.SaveCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20d-secrets-edit-reaches");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // The Delete key on a field asks first; once deleted, the notice offers Undo and the field stays in history (423).
         entries.Detail.DeleteFieldCommand.Press(entries.Detail.Fields.Single(row => row.Name == "Region"));

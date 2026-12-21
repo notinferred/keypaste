@@ -60,7 +60,9 @@ internal static class ShownText
             RevealedValue { IsRevealed: false } value => value.Rendered,
             RevealedValue => null,
             SecretEditor { Sink: null or { Length: 0 } } editor => editor.PlaceholderText,
-            SecretEditor editor => new string('•', editor.Sink.Length),
+            // Its dots as drawn, a dot per character or a stored value's 12, and its length in dots while the value shows, never its characters.
+            SecretEditor { ShowsValue: true } editor => new string('•', editor.Sink.Length),
+            SecretEditor editor => editor.Drawn,
             TextBlock { Text: null } => null,
             TextBlock block => block.Text,
             TextPresenter { PasswordChar: not '\0' } presenter => new string(presenter.PasswordChar, presenter.Text?.Length ?? 0),

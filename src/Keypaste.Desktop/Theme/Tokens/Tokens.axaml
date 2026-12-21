@@ -87,6 +87,7 @@
       <SolidColorBrush x:Key="KpTimerPlain" Color="{StaticResource KpSlate60A50}" />
       <SolidColorBrush x:Key="KpProgressTrack" Color="{StaticResource KpWhiteA8}" />
       <SolidColorBrush x:Key="KpSpinnerRing" Color="{StaticResource KpWhiteA14}" />
+      <SolidColorBrush x:Key="KpCodeRingTrack" Color="{StaticResource KpWhiteA14}" />
       <SolidColorBrush x:Key="KpSkeleton" Color="{StaticResource KpWhiteA6}" />
       <SolidColorBrush x:Key="KpCheckboxRing" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpSuccessTint" Color="{StaticResource KpGreen74A12}" />
@@ -191,6 +192,7 @@
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
   <x:Double x:Key="KpTileSize">36</x:Double>
   <x:Double x:Key="KpTileIconSize">18</x:Double>
+  <x:Double x:Key="KpTileStoredIconSize">20</x:Double>
   <x:Double x:Key="KpIconSize">16</x:Double>
   <x:Double x:Key="KpIconSizeHover">14</x:Double>
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
@@ -199,7 +201,7 @@
   <GridLength x:Key="KpNameColumnLength">220</GridLength>
   <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
   <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
-  <x:Double x:Key="KpSearchWidth">360</x:Double>
+  <x:Double x:Key="KpSearchWidth">480</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
@@ -316,7 +318,6 @@
   <x:Double x:Key="KpSheetScrollHeight">420</x:Double>
   <Thickness x:Key="KpTableFormPad">14,14,14,12</Thickness>
   <x:Double x:Key="KpFormFieldsGap">14</x:Double>
-  <Thickness x:Key="KpMessageBarPad">32,12</Thickness>
   <!-- A place's header: its name and the line under it 4 apart, every place's. -->
   <x:Double x:Key="KpPlaceHeadingGap">4</x:Double>
   <x:Double x:Key="KpChoiceGap">16</x:Double>
@@ -326,6 +327,9 @@
   <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>
   <x:Double x:Key="KpQuietSelectGlyph">12</x:Double>
   <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
+  <!-- An item's mark in Details: its chevron 6 after its value. -->
+  <Thickness x:Key="KpMarkChoiceGlyphMargin">6,0,0,0</Thickness>
+  <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
   <x:Double x:Key="KpHealthHeight">18</x:Double>
@@ -374,10 +378,8 @@
   <Thickness x:Key="KpPickerNoteMargin">10,6,10,4</Thickness>
   <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
   <Thickness x:Key="KpPopoverDividerMargin">0,4</Thickness>
-  <Thickness x:Key="KpSearchMarkMargin">2,0,6,0</Thickness>
-  <!-- A one-time code: its code, its 70 wide bar and its seconds, 10 apart. -->
-  <x:Double x:Key="KpCodeSpacing">10</x:Double>
-  <x:Double x:Key="KpCodeBarWidth">70</x:Double>
+  <!-- A one-time code: its ring 8 after its Copy. -->
+  <x:Double x:Key="KpCodeRingGap">8</x:Double>
   <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
   <Thickness x:Key="KpCertFactsPad">12,0</Thickness>
   <Thickness x:Key="KpUrlBreaksMargin">14,0,14,8</Thickness>
@@ -421,6 +423,8 @@
   <x:Double x:Key="KpProgressHeight">3</x:Double>
   <x:Double x:Key="KpSpinnerSize">14</x:Double>
   <x:Double x:Key="KpSpinnerStroke">1.6</x:Double>
+  <x:Double x:Key="KpCodeRingSize">14</x:Double>
+  <x:Double x:Key="KpCodeRingStroke">1.75</x:Double>
   <x:Double x:Key="KpSkeletonHeight">10</x:Double>
   <x:Double x:Key="KpTagHeight">20</x:Double>
   <x:Double x:Key="KpKeyHintMinWidth">18</x:Double>
@@ -542,6 +546,11 @@
   <x:Double x:Key="KpStartRowHeight">62</x:Double>
   <x:Double x:Key="KpStartTileSize">32</x:Double>
   <CornerRadius x:Key="KpRadiusStartTile">9</CornerRadius>
+  <Thickness x:Key="KpStartRowPad">14,0,12,0</Thickness>
+  <x:Double x:Key="KpStartRowGap">14</x:Double>
+  <x:Double x:Key="KpInlineGap">6</x:Double>
+  <x:Double x:Key="KpPlaceAddSize">20</x:Double>
+  <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-4</Thickness>
   <x:Double x:Key="KpStepRowHeight">44</x:Double>
   <x:Double x:Key="KpStepDotSize">20</x:Double>
   <x:Double x:Key="KpCommandChipHeight">28</x:Double>
@@ -677,9 +686,9 @@
   <!-- The notices: as wide as the upgrade's report draws (A20), 700, its lines up to 520 before the link. -->
   <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
   <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
-  <x:Double x:Key="KpToastsMaxWidth2">420</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
   <x:Double x:Key="KpToastRowColumnSpacing">8</x:Double>
+  <x:Double x:Key="KpFloatingNoticeSpacing">14</x:Double>
   <Thickness x:Key="KpToastIconMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpToastActionsSpacing">8</x:Double>
   <x:Double x:Key="KpToastBodySpacing">4</x:Double>
@@ -736,11 +745,15 @@
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
   <x:Double x:Key="KpEmptyActionsSpacing">8</x:Double>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
-       The field is search-width, 28 high, 10 in at each side, drawn 4 inside its control for the focus ring's room; its scope pill is 20 high on the control fill. -->
+       The field is search-width, 30 high, 10 in at each side, drawn 4 inside its control for the focus ring's room, which the ring takes 4 outside it; its scope pill is 20 high on the control fill. -->
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>
-  <x:Double x:Key="KpSearchBarHeight">36</x:Double>
-  <x:Double x:Key="KpSearchFieldHeight">28</x:Double>
-  <Thickness x:Key="KpSearchRestPadding">10,0</Thickness>
+  <Thickness x:Key="KpSearchRingOutset">-4</Thickness>
+  <Thickness x:Key="KpSearchRingThickness">2</Thickness>
+  <CornerRadius x:Key="KpRadiusSearchRing">11</CornerRadius>
+  <x:Double x:Key="KpSearchBarHeight">38</x:Double>
+  <x:Double x:Key="KpSearchFieldHeight">30</x:Double>
+  <!-- The shortcut at rest ends 10 from the field's edge, as the field's own 10 in would put it; the field keeps 5 for its end buttons' reach. -->
+  <Thickness x:Key="KpSearchHintMargin">8,0,5,0</Thickness>
   <!-- The end buttons' 24 px targets reach 5 past their 14 px icons, so the last icon ends the field's 10 from its edge. -->
   <Thickness x:Key="KpSearchInsidePadding">10,0,5,0</Thickness>
   <Thickness x:Key="KpSearchPartGap">0,0,8,0</Thickness>
@@ -863,7 +876,6 @@
   <x:Double x:Key="KpVariableAddInputMinWidth">48</x:Double>
   <x:Double x:Key="KpProjectFormWrapWideSpacing">12</x:Double>
   <x:Double x:Key="KpReviewChoiceMinWidth">140</x:Double>
-  <x:Double x:Key="KpNewProjectNameWidth">240</x:Double>
   <x:Double x:Key="KpNewStageNameWidth">200</x:Double>
   <x:Double x:Key="KpProjectRenameMinWidth">240</x:Double>
   <x:Double x:Key="KpProjectRenameMaxWidth">320</x:Double>

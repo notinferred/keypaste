@@ -8,7 +8,6 @@
   <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
   <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste project set billing-api STRIPE_KEY, or choose New project.</value></data>
-  <data name="AProjectIsTheItemsInYourX9f49b8" xml:space="preserve"><value>A project keeps its variables by stage, such as dev and prod. Its first variable saves it in the vault.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
@@ -302,7 +301,7 @@
   <data name="SaveACopyToAFile" xml:space="preserve"><value>Save a copy to a file</value></data>
   <data name="SaveANewKeyFile" xml:space="preserve"><value>Save a new key file</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
-  <data name="SecondsUntilTheNextCode" xml:space="preserve"><value>Seconds until the next code</value></data>
+  <data name="NextCodeInValue" xml:space="preserve"><value>Next code in {0}</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
   <data name="Separator" xml:space="preserve"><value>Separator</value></data>
@@ -1150,10 +1149,6 @@
   <data name="UndoVariablesChangedValue" xml:space="preserve"><value>Changed since the import, so they stay: {0}</value></data>
   <data name="UndoNothingToDo" xml:space="preserve"><value>Everything the import changed is already as it was, or changed since. Undoing only forgets the import.</value></data>
   <data name="UndidImportValue" xml:space="preserve"><value>Undid importing {0}.</value></data>
-  <data name="LeaveOutOfSecurityChecks" xml:space="preserve"><value>Leave out of Security's checks</value></data>
-  <data name="IncludeInSecurityChecks" xml:space="preserve"><value>Include in Security's checks</value></data>
-  <data name="HideFromBrowserFill" xml:space="preserve"><value>Hide from browser fill</value></data>
-  <data name="OfferInBrowserFill" xml:space="preserve"><value>Offer in browser fill</value></data>
   <data name="LeftOutOfChecksValue" xml:space="preserve"><value>Left {0} out of all of Security's checks, as KeePassXC's reports also read it. Put back, under Left out of checks, returns it.</value></data>
   <data name="LeaveOutOfChecks" xml:space="preserve"><value>Leave out of checks</value></data>
   <data name="LeaveOutOfChecksTip" xml:space="preserve"><value>Leaves this item out of all of Security's checks, its reused and expired findings too, on every computer and in KeePassXC's reports.</value></data>
@@ -1162,6 +1157,14 @@
   <data name="PutBack" xml:space="preserve"><value>Put back</value></data>
   <data name="PutBackValue" xml:space="preserve"><value>Put {0} back in Security's checks</value></data>
   <data name="MovedWeakDismissalsValue" xml:space="preserve"><value>Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: {0}. Put any of them back under Left out of checks.</value></data>
+  <data name="SecurityChecks" xml:space="preserve"><value>Security’s checks</value></data>
+  <data name="BrowserFill" xml:space="preserve"><value>Browser fill</value></data>
+  <data name="Checked" xml:space="preserve"><value>Checked</value></data>
+  <data name="LeftOut" xml:space="preserve"><value>Left out</value></data>
+  <data name="LeftOutOfSecurityChecks" xml:space="preserve"><value>Left out of Security’s checks</value></data>
+  <data name="Offered" xml:space="preserve"><value>Offered</value></data>
+  <data name="Hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="HiddenFromBrowserFill" xml:space="preserve"><value>Hidden from browser fill</value></data>
   <data name="HiddenFromBrowserFillByItsFolder" xml:space="preserve"><value>Hidden from browser fill by its folder</value></data>
   <data name="Keywords" xml:space="preserve"><value>Keywords</value></data>
   <data name="Changed" xml:space="preserve"><value>Changed</value></data>
@@ -1276,7 +1279,6 @@
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
   <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>
-  <data name="CopyCode" xml:space="preserve"><value>Copy code</value></data>
   <data name="GoToField" xml:space="preserve"><value>Go to field</value></data>
   <data name="Write" xml:space="preserve"><value>Write</value></data>
   <data name="Subject" xml:space="preserve"><value>Subject</value></data>
@@ -1345,10 +1347,9 @@
   <data name="QuitWhenClosed" xml:space="preserve"><value>Quit when closed</value></data>
   <data name="FirstCloseSettingsNote" xml:space="preserve"><value>You can change this in Settings › General.</value></data>
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
-  <data name="EditDiscardedAtLock" xml:space="preserve"><value>Your edit to {0} on {1} was not saved: keypaste locked while it was open.</value></data>
+  <data name="ChangesToItemNotSavedAtLock" xml:space="preserve"><value>Changes to {0} weren’t saved: the vault locked.</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
-  <data name="ClickNameOrValueToEdit" xml:space="preserve"><value>Click a name or value to edit</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
   <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
@@ -1368,6 +1369,11 @@
   <data name="DatabaseName" xml:space="preserve"><value>Database name</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate</value></data>
   <data name="LockingAndPrivacy" xml:space="preserve"><value>Locking and privacy</value></data>
+  <data name="Screen" xml:space="preserve"><value>Screen</value></data>
+  <data name="HideKeypasteFromScreenCapture" xml:space="preserve"><value>Hide keypaste from screen capture</value></data>
+  <data name="CaptureToolsHelp" xml:space="preserve"><value>Only in supported Windows capture tools</value></data>
+  <data name="CaptureHideFailed" xml:space="preserve"><value>Windows couldn’t hide every keypaste window. Screen captures may show secrets.</value></data>
+  <data name="CaptureShowFailed" xml:space="preserve"><value>Windows couldn’t undo the capture setting. A keypaste window may still be hidden.</value></data>
   <data name="About" xml:space="preserve"><value>About</value></data>
   <data name="Findings" xml:space="preserve"><value>Findings</value></data>
   <data name="SharedLinks" xml:space="preserve"><value>Shared links</value></data>
@@ -1441,6 +1447,7 @@
   <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
   <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>
   <data name="MoveToEllipsis" xml:space="preserve"><value>Move to…</value></data>
+  <data name="ImportAsVariablesEllipsis" xml:space="preserve"><value>Import as variables…</value></data>
   <data name="BackToFields" xml:space="preserve"><value>Back to fields</value></data>
   <data name="RestoringKeepsThisVersionToo" xml:space="preserve"><value>Restoring keeps this version too</value></data>
   <data name="SignInToKeypaste" xml:space="preserve"><value>Sign in to keypaste</value></data>
@@ -1566,4 +1573,17 @@
   <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="DeleteProjectStatement" xml:space="preserve"><value>Removes the project and everything listed. The items its values come from stay.</value></data>
+  <data name="NewProjectInValue" xml:space="preserve"><value>New project in {0}</value></data>
+  <data name="ReadingFolderValue" xml:space="preserve"><value>Reading {0}…</value></data>
+  <data name="ProjectExistsValue" xml:space="preserve"><value>{0} already exists.</value></data>
+  <data name="ProjectNameCantContainValue" xml:space="preserve"><value>A project name can’t contain {0}</value></data>
+  <data name="ProjectNameControlCharacters" xml:space="preserve"><value>A project name can’t contain control characters</value></data>
+  <data name="OpenIt" xml:space="preserve"><value>Open it</value></data>
+  <data name="StartFrom" xml:space="preserve"><value>Start from</value></data>
+  <data name="StartBlank" xml:space="preserve"><value>Blank</value></data>
+  <data name="StartBlankLine" xml:space="preserve"><value>Add variables one by one</value></data>
+  <data name="StartDotEnv" xml:space="preserve"><value>Paste or drop a .env</value></data>
+  <data name="StartDotEnvLine" xml:space="preserve"><value>Review each line before saving</value></data>
+  <data name="StartFolder" xml:space="preserve"><value>Choose a repository folder</value></data>
+  <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
 </root>

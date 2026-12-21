@@ -31,7 +31,7 @@ chevron-down chevron-left chevron-right chevrons-up-down circle-check circle-dot
 database download ellipsis ethernet-port external-link eye eye-off file file-code file-down file-input file-key
 file-lock-2 file-text file-up filter fingerprint folder folder-git-2 folder-input folder-open folder-pen folder-plus
 folder-search globe hash history hourglass house id-card import inbox info key key-square laptop layers link
-list-filter lock lock-open log-out mail menu moon network panel-left pencil play plug plus refresh-cw restore rotate-cw scan
+list-filter lock lock-open log-out mail menu minus moon network panel-left pencil play plug plus refresh-cw restore rotate-cw scan
 search server settings sliders share-2 shield shield-check square-pen star sticky-note sun tag terminal ticket trash upload
 return usb user users vault wand-2 wifi x
 """.split()

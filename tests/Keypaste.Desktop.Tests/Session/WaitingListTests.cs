@@ -227,6 +227,18 @@ public sealed class WaitingListTests
             Assert.Equal(vault.Path_, screen.SelectedPath);
             Assert.False(app.Main!.IsVisible, "a start by a request showed keypaste's window");
             Assert.Same(app.Main, lifetime.MainWindow);
+            var warning = Assert.Single(card.GetVisualDescendants().OfType<CaptureWarningView>());
+            Assert.False(warning.IsVisible);
+            screen.CaptureWarning.Report(true);
+            WindowInput.Drain();
+            card.UpdateLayout();
+            Assert.True(warning.IsEffectivelyVisible);
+            Assert.True(warning.Bounds is { Width: > 0, Height: > 0 });
+            Assert.Equal(Resources.Strings.CaptureHideFailed, warning.FindControl<TextBlock>("CaptureNotice")!.Text);
+            Assert.False(app.Main.IsVisible);
+            screen.CaptureWarning.Report(null);
+            WindowInput.Drain();
+            Assert.False(warning.IsVisible);
             card.Close();
             app.Main!.Close();
         });

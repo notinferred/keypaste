@@ -9,6 +9,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -490,7 +491,8 @@ public sealed class EnvPasteTests : IDisposable
     [Fact]
     public async Task A_paste_into_the_Name_previews_lines_takes_a_name_and_puts_anything_else_in_the_Value()
     {
-        using var screen = new EnvSetsViewModel(_session, _countdown);
+        List<(string Said, ToastTone Tone)> notices = [];
+        using var screen = new EnvSetsViewModel(_session, _countdown, toast: (said, tone) => notices.Add((said, tone)));
         var project = Open(screen);
 
         _clipboard.Plant($"NEW_TOKEN={_pastedValue}\nOTHER=1\n");
@@ -510,20 +512,21 @@ public sealed class EnvPasteTests : IDisposable
         await project.Paste.PasteIntoNameCommand.ExecuteAsync(null);
         Assert.Equal(string.Empty, project.Paste.NewName);
         Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
-        Assert.Equal("That looked like a value, so it went in Value.", project.Paste.Note);
+        Assert.Equal(("That looked like a value, so it went in Value.", ToastTone.Information), Assert.Single(notices));
     }
 
     [Fact]
     public async Task A_clipboard_holding_what_no_file_holds_is_refused_and_plans_nothing()
     {
         _clipboard.Plant("A=1\u0007B=2");
-        using var screen = new EnvSetsViewModel(_session, _countdown);
+        List<(string Said, ToastTone Tone)> notices = [];
+        using var screen = new EnvSetsViewModel(_session, _countdown, toast: (said, tone) => notices.Add((said, tone)));
         var project = Open(screen);
 
         await project.Paste.PasteCommand.ExecuteAsync(null);
 
         Assert.False(project.Paste.IsPreviewing);
-        Assert.True(project.Paste.HasNote);
+        Assert.Equal(ToastTone.Warning, Assert.Single(notices).Tone);
         Assert.True(project.Paste.IsZeroed);
     }
 

@@ -172,7 +172,7 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
-  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write, Copy code), shown only while the row is pointed at
+  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write), shown only while the row is pointed at
        or holds the keyboard; the slot takes their width, so they never lie over the value. -->
   <Style Selector="ctl|FieldCell.words /template/ ContentPresenter#Slot">
     <Setter Property="Width" Value="NaN" />
@@ -202,7 +202,11 @@
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <!-- Copied reads in success, its word as its check; the presenter's own colour above would hold the word in text2. -->
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
 
@@ -392,19 +396,6 @@
   <Style Selector="StackPanel.busy-line">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
-  </Style>
-  <!-- What the last action did, on the panel under a hairline at the section's foot, its words 32 in and 12 down. -->
-  <Style Selector="Border.message-bar">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
-    <Setter Property="Padding" Value="{DynamicResource KpMessageBarPad}" />
-  </Style>
-  <Style Selector=":is(TextBlock).message-text">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A flyout's words, wrapped at 320. -->
   <Style Selector=":is(TextBlock).flyout-text">

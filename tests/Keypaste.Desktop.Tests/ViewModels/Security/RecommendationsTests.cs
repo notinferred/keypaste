@@ -89,7 +89,7 @@ public sealed class RecommendationsTests : IDisposable
         Assert.Single(list.Rows).MoveCommand.Press();
         await list.Checking;
 
-        Assert.StartsWith("Moved 3 keys from the notes of Stripe", list.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Moved 3 keys from the notes of Stripe", shell.Said(), StringComparison.Ordinal);
         Assert.Empty(list.Rows);
         Assert.Equal(string.Empty, Settings(shell).Count);
 
@@ -194,7 +194,7 @@ public sealed class RecommendationsTests : IDisposable
 
         shell.Recommendations.Rows[0].MoveCommand.Press();
 
-        Assert.StartsWith("The notes of Stripe changed after they were checked, so nothing was moved.", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The notes of Stripe changed after they were checked, so nothing was moved.", shell.Said(), StringComparison.Ordinal);
         Assert.Equal(bytes, File.ReadAllBytes(_fixture.Path_));
         Assert.Equal(history, vault.ReadHistory(_stripe)!.Count);
         Assert.Empty(vault.Fields(_stripe)!);
@@ -212,7 +212,7 @@ public sealed class RecommendationsTests : IDisposable
 
         shell.Recommendations.Rows[0].DismissCommand.Press();
 
-        Assert.Contains("could not be read", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.Contains("could not be read", shell.Said(), StringComparison.Ordinal);
         Assert.Equal("not json", File.ReadAllText(path));
     }
 
@@ -315,7 +315,7 @@ public sealed class RecommendationsTests : IDisposable
         row.MoveCommand.Press();
         await shell.Recommendations.Checking;
 
-        Assert.StartsWith("Moved 2 keys from the notes of Stripe", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Moved 2 keys from the notes of Stripe", shell.Said(), StringComparison.Ordinal);
         Assert.Equal(["OPENAI_API_KEY"], Keys(shell.Recommendations));
         var vault = _session.Unlocked!;
         Assert.Equal(["GITHUB_TOKEN", "STRIPE_SECRET_KEY"], vault.Fields(_stripe)!.Select(field => field.Name).Order(StringComparer.Ordinal));
@@ -343,7 +343,7 @@ public sealed class RecommendationsTests : IDisposable
         row.ConfirmMoveToStageCommand.Press();
         await shell.Recommendations.Checking;
 
-        Assert.StartsWith("Moved 2 keys from the notes of Stripe into billing/staging.", shell.Recommendations.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Moved 2 keys from the notes of Stripe into billing/staging.", shell.Said(), StringComparison.Ordinal);
         Assert.Equal(["env:billing:staging"], vault.Tags(_stripe));
         Assert.Equal("sk_test_1", vault.ReadField(_stripe, "STRIPE_SECRET_KEY"));
         Assert.Single(vault.ReadHistory(_stripe)!);

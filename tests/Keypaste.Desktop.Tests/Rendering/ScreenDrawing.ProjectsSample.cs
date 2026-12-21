@@ -63,6 +63,18 @@ internal static partial class ScreenDrawing
         "final-2026-12-13/screens/422c-rename-project.html",
     };
 
+    // New project's page, whose states the seeder shows on the New project screen.
+    private const string _newProjectPage = "app-additions-2026-12-19/screens/A83-new-project.html";
+
+    /// <summary>Whether a state draws New project: its page, the list headed New project.</summary>
+    private static bool IsNewProject(string file, DrawnSample? sample) =>
+        file == _newProjectPage && sample?.List?.Title == Keypaste.Desktop.Resources.Strings.NewProject;
+
+    /// <summary>Why the seeder can't show a state of New project's page, or null when it can.</summary>
+    private static string? NewProjectUnseeded(string file, DrawnSample? sample) =>
+        file != _newProjectPage || IsNewProject(file, sample) ? null
+        : "a new project's stage after Blank draws Use it in your code and the project's Linked folders, Rules for agents and Sharing, which the app doesn't build yet";
+
     /// <summary>Whether a state draws a project chosen in the sidebar, its stages in the list, on a page the seeder shows.</summary>
     private static bool IsProjects(string file, DrawnSample? sample) => _projectPages.Contains(file) && ChoosesProject(sample);
 
@@ -162,14 +174,9 @@ internal static partial class ScreenDrawing
         {
             var project = sample.Sidebar!.First(place => place.Selected).Place;
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            // The sidebar's folders and counts as any place's are, less the stages' items the project's own filler makes.
+            // The sidebar's folders and other projects as any place's are; the chosen project is its stages' items, written below.
             var stageItems = FillProjectFromSample(sample, project);
-            FillFromSample(path, sample with
-            {
-                Sidebar = [.. sample.Sidebar!.Select(place => place.Section == "Projects" ? place with { Count = null }
-                    : place.Place == "All items" && Count(place.Count) is { } all ? place with { Count = (all - stageItems.Count).ToString(System.Globalization.CultureInfo.InvariantCulture) }
-                    : place)],
-            });
+            FillFromSample(path, sample);
 
             using (var vault = ClaimedVault.Open(path, _master))
             {
@@ -269,6 +276,8 @@ internal static partial class ScreenDrawing
                 }
             }
 
+            ShowSampleCounts(window, shell, sample);
+
             // The menu the drawing shows open, opened from the window's button whose menu it is.
             List<TopLevel> over = [];
 
@@ -290,6 +299,87 @@ internal static partial class ScreenDrawing
         }
         finally
         {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// A state of New project: the vault as any place's, New project opened as Projects' + opens it, the name the header draws typed in it
+    /// (none where it draws the placeholder), and the folder the folder start draws being read.
+    /// </summary>
+    private static void DrawNewProjectSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+        // The page writes the home folder as ~, read from HOME, so the drawing's ~/code is this folder's.
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
+        Environment.SetEnvironmentVariable("HOME", directory);
+
+        try
+        {
+            var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
+            // The list is the new project's first stage, which the vault doesn't hold.
+            FillFromSample(path, sample with { List = sample.List! with { Rows = [] } });
+
+            var clock = new ManualClock(_sampleNow);
+#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+#pragma warning restore CA2000
+            var session = authority.Session;
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker());
+            string first;
+
+            using (var read = session.Read())
+            {
+                first = read.Vault!.ReadEntries()[0].Title;
+            }
+
+            using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var window = new MainWindow { Width = width, Height = _height };
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            window.Show();
+
+            if (scaling != 1)
+            {
+                window.SetRenderScaling(scaling);
+            }
+
+            shell.NewProjectCommand.Execute(null);
+            var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
+            WindowInput.Drain();
+
+            // Typed into the name, which New project gives the keyboard, as a person types it.
+            if (sample.Item!.Title != Keypaste.Desktop.Resources.Strings.ProjectName)
+            {
+                WindowInput.Type(window, sample.Item.Title);
+                Assert.Equal(sample.Item.Title, projects.NewProject);
+            }
+
+            // The folder start's line drawn as the reading words names the folder being read.
+            var reading = Keypaste.Desktop.Resources.Strings.ReadingFolderValue.Split("{0}");
+            if (sample.Tables?.Select(row => row.IndexOf(reading[0], StringComparison.Ordinal) is var at and >= 0 ? row[(at + reading[0].Length)..] : null)
+                .FirstOrDefault(words => words?.EndsWith(reading[1], StringComparison.Ordinal) == true) is { } shown)
+            {
+                var folder = shown[..^reading[1].Length];
+                SetDrawnState(projects, nameof(EnvSetsViewModel.ReadingFolder), folder.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(directory, folder[2..]) : folder);
+            }
+
+            WindowInput.Drain();
+            ShowSampleCounts(window, shell, sample);
+            Save(window, output, id);
+            check?.Invoke(window, id);
+            window.Close();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
             Directory.Delete(directory, recursive: true);
         }
     }

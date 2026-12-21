@@ -128,6 +128,7 @@ internal static partial class ScreenDrawing
 
             Settle(Task.Delay(200));
 
+            ShowSampleCounts(window, shell, sample);
             Save(window, output, id);
             check?.Invoke(window, id);
             window.Close();

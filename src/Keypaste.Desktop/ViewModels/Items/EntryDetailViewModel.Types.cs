@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>What each field type's row reads and does beyond a value: a code's countdown, a reference's source, a type held stricter, and what agents get.</summary>
 internal sealed partial class EntryDetailViewModel
 {
-    /// <summary>How many days before a certificate expires its row turns the warning colour (DESIGN, Field row; final F2-3).</summary>
+    /// <summary>How many days before a certificate expires its row turns the warning colour.</summary>
     internal int CertificateWarnDays { get; init; } = Core.Settings.AppSettings.DefaultCertificateWarningDays;
 
     /// <summary>Now, by the session's clock.</summary>
@@ -46,24 +46,32 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>A one-time code field's code and countdown, its setup key read only to compute each code; null when it is not one keypaste can compute.</summary>
-    internal EntryTotpRow? CodeRowFor(EntryFieldRow row)
+    /// <summary>The field's countdown or the same explanation the item's code gives when its setup is invalid.</summary>
+    internal (EntryTotpRow? Code, string? Problem) CodeRowFor(EntryFieldRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
         try
         {
+            string? refusal = null;
             using var read = _session.Read();
-            using var spec = read.Vault?.ReadFieldTotp(Name, row.Name, out _);
+            using var spec = read.Vault?.ReadFieldTotp(Name, row.Name, out refusal);
 
-            return spec is null ? null : new EntryTotpRow(this, _session.Clock, _post, spec.Digits, spec.Period, () => ReadFieldCode(row), row.DisplayName);
+            return spec is null
+                ? (null, FieldCodeProblem(row, refusal))
+                : (new EntryTotpRow(this, _session.Clock, _post, spec.Digits, spec.Period, () => ReadFieldCode(row), row.DisplayName), null);
         }
         catch (VaultException e)
         {
             Report(e.Message);
-            return null;
+            return (null, FieldCodeProblem(row, null));
         }
     }
+
+    private static string FieldCodeProblem(EntryFieldRow row, string? refusal) =>
+        DisplayTextSanitizer.Sanitize(refusal is null
+            ? $"{row.DisplayName} could not be read. The vault may have locked. Unlock it, then try again."
+            : $"keypaste can't show this field's one-time code. {refusal} Edit the field to correct it.").Text;
 
     /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
     internal FieldType? HeldTypeOf(string field)
@@ -85,8 +93,9 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>
-    /// The line under a Special type's row saying what agents get (DESIGN, Field row): its default, or once the person loosened the type's
-    /// rule for every agent in the app, what it gives now; null for every other type.
+    /// The line under a Special type's row saying what agents get: its default, or once the person loosened the type's
+    /// rule for every agent in the app, what it gives now; null for every other type. A one-time code's row is an ordinary field row with no
+    /// such line, so it says only a loosened rule's, which lets its setup key leave.
     /// </summary>
     internal string? AgentsGetLine(FieldType type, string? source)
     {
@@ -102,9 +111,12 @@ internal sealed partial class EntryDetailViewModel
             _ => (RuledType?)null,
         };
 
+        // What a one-time code gives by default goes unsaid on its row.
+        var unloosened = type == FieldType.OneTimeCode ? null : line;
+
         if (loosened is not { } target)
         {
-            return line;
+            return unloosened;
         }
 
         try
@@ -123,7 +135,7 @@ internal sealed partial class EntryDetailViewModel
             // The default holds when the rules can't be read: agents get no more than it says.
         }
 
-        return line;
+        return unloosened;
     }
 
     /// <summary>The code the setup typed into the one-time code sheet gives now, grouped, for the person to check against the site; empty until it gives one.</summary>
@@ -274,8 +286,6 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>What agents get from the item's own one-time code, as its row says under it.</summary>
-    internal string TotpAgentsGet => AgentsGetLine(FieldType.OneTimeCode, null) ?? string.Empty;
 
     /// <summary>Writes to an email field's address in the person's mail app.</summary>
     internal async Task WriteToFieldAsync(EntryFieldRow row)

@@ -19,6 +19,8 @@ namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 [Trait("Level", "Integration")]
 public sealed class VaultExportTests
 {
+    private readonly SaidNotices _said = new();
+
     [Fact]
     public async Task An_export_is_the_open_vaults_bytes_and_opens_with_its_password()
     {
@@ -34,7 +36,7 @@ public sealed class VaultExportTests
 
         using var copy = ClaimedVault.Open(picker.ExportPath, TempVault.Password);
         Assert.Equal(TempVault.ExamplePassword, copy.Find("example")?.Password);
-        Assert.Contains("elsewhere.kdbx", model.Message, StringComparison.Ordinal);
+        Assert.Contains("elsewhere.kdbx", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -59,7 +61,7 @@ public sealed class VaultExportTests
 
         Assert.Equal(1, picker.ExportCalls);
         Assert.False(File.Exists(picker.ExportPath));
-        Assert.Equal("The vault locked before the copy was made. Nothing was written. Unlock it, then try again.", model.Message);
+        Assert.Equal("The vault locked before the copy was made. Nothing was written. Unlock it, then try again.", _said.Last);
     }
 
     [Fact]
@@ -88,7 +90,7 @@ public sealed class VaultExportTests
 
         Assert.Equal(1, picker.ExportCalls);
         Assert.Equal(before, Directory.GetFileSystemEntries(fixture.Home));
-        Assert.False(model.HasMessage);
+        Assert.Empty(_said.All);
     }
 
     [Fact]
@@ -105,7 +107,7 @@ public sealed class VaultExportTests
 
         Assert.Equal(1, picker.ExportCalls);
         Assert.Equal("somebody's file", File.ReadAllText(taken));
-        Assert.Contains("already exists", model.Message, StringComparison.Ordinal);
+        Assert.Contains("already exists", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,6 +154,6 @@ public sealed class VaultExportTests
         return session;
     }
 
-    private static SettingsViewModel Screen(AppVaultSession session, TempVault fixture, FakeVaultFilePicker picker) =>
-        new(session, fixture.Home, new DesktopPreferences(fixture.Home), picker);
+    private SettingsViewModel Screen(AppVaultSession session, TempVault fixture, FakeVaultFilePicker picker) =>
+        new(session, fixture.Home, new DesktopPreferences(fixture.Home), picker) { Toast = _said.Tell };
 }

@@ -193,6 +193,24 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
     }
 
+    [Fact]
+    public void Hiding_from_screen_capture_is_off_until_chosen_and_kept_in_its_own_section()
+    {
+        AppSettings.Save(SettingsFile, AppSettings.Default);
+
+        Assert.DoesNotContain("[[screen]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.False(AppSettings.Load(SettingsFile).HideFromCapture);
+
+        AppSettings.Save(SettingsFile, AppSettings.Default with { HideFromCapture = true });
+
+        Assert.Contains("[[screen]]\nhide_from_capture = 1", File.ReadAllText(SettingsFile).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.True(AppSettings.Load(SettingsFile).HideFromCapture);
+
+        AppSettings.Save(SettingsFile, AppSettings.Default with { HideFromCapture = false });
+
+        Assert.False(AppSettings.Load(SettingsFile).HideFromCapture);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

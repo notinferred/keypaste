@@ -83,7 +83,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
         UseThisVaultCommand = new RelayCommand(() => ChooseAgentVault(_session.VaultPath!), () => !IsThisVaultChosen && _session.VaultPath is not null);
         ExportCommand = new AsyncRelayCommand(ExportAsync, () => !_exporting && _picker is not null);
-        Access = new VaultAccessViewModel(session, home, picker, paste);
+        Access = new VaultAccessViewModel(session, home, picker, paste) { Toast = Tell };
         LinkCliCommand = new AsyncRelayCommand(LinkCliAsync, () => OffersCliLink && !IsCliLinking);
         BeginReplaceCliCommand = new RelayCommand(
             () => IsConfirmingCliReplace = true,
@@ -338,6 +338,25 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>Whether Windows supports the request to hide keypaste from screen capture.</summary>
+    internal bool OffersHideFromCapture { get; init; } = CaptureExclusion.IsOffered;
+
+    internal CaptureWarning CaptureWarning { get; init; } = new();
+
+    /// <summary>Changing this preference requests the new display affinity for each open window.</summary>
+    internal bool HideFromCapture
+    {
+        get => _settings.HideFromCapture;
+        set
+        {
+            if (_settings.HideFromCapture != value)
+            {
+                Persist(_settings with { HideFromCapture = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>Whether macOS draws the rail and the sidebar over its vibrancy; only macOS has it to reduce.</summary>
     public static bool OffersReduceTransparency => OperatingSystem.IsMacOS();
 
@@ -462,12 +481,12 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
             if (!done)
             {
-                Message = (value, Login.RunsFromTemporaryLocation) switch
+                Toast?.Invoke((value, Login.RunsFromTemporaryLocation) switch
                 {
                     (true, true) => "This copy runs from the disk image or from a temporary copy macOS made. Move keypaste to Applications, open it from there, then turn on Open at login.",
                     (true, false) => "keypaste could not add itself to what opens at login. Try again, or add it in your system's login items.",
                     (false, _) => "keypaste could not remove itself from what opens at login. Try again, or remove it in your system's login items.",
-                };
+                }, ToastTone.Warning);
             }
         }
     }
@@ -789,12 +808,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal string BackupsTip => string.Join("\n", BackupsSummary, BackupsRule, RestoreHint, BackupsPath);
 #pragma warning restore CA1822
 
-    /// <summary>Confirmation of the last thing that happened, or nothing.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
+    /// <summary>Where what an action here did is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
-    internal bool HasMessage => Message.Length > 0;
+    private void Tell(string said, ToastTone tone) => Toast?.Invoke(said, tone);
 
     /// <summary>Asks where, then has the core write the copy.</summary>
     /// <remarks>
@@ -835,14 +852,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
                 },
                 _ => false).ConfigureAwait(true);
 
-            Message = write.Outcome switch
+            Toast?.Invoke(write.Outcome switch
             {
                 WriteOutcome.NothingToSave when write.Value => $"An encrypted copy is at {destination}. It opens with this vault's master password.",
                 WriteOutcome.NothingToSave or WriteOutcome.Locked => "The vault locked before the copy was made. Nothing was written. Unlock it, then try again.",
                 WriteOutcome.ChangedOnDisk when write.Merged => write.Problem("export again")!,
                 WriteOutcome.ChangedOnDisk => "The vault file changed since it was unlocked. Reload to see it, then export.",
                 _ => write.Reason!,
-            };
+            }, write is { Outcome: WriteOutcome.NothingToSave, Value: true } ? ToastTone.Success : ToastTone.Warning);
         }
         finally
         {
@@ -875,13 +892,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     private void ChooseAgentVault(string path)
     {
-        Message = ChosenVault.Choose(_home, path, onlyIfNone: false) switch
+        var chosen = ChosenVault.Choose(_home, path, onlyIfNone: false);
+        Toast?.Invoke(chosen switch
         {
             ChooseOutcome.Chosen => $"Agents and the keypaste CLI now use {Path.GetFileNameWithoutExtension(path)} when no --vault is given.",
             ChooseOutcome.Unreadable => $"{KeypasteHome.SettingsPath(_home)} could not be read, so it was left as it is. Fix or delete it, then choose again.",
             ChooseOutcome.Unrecordable => "This vault's path holds a quote, a control character or a backslash, which app.toml cannot record. Move or rename the vault.",
             _ => $"{KeypasteHome.SettingsPath(_home)} could not be written, so nothing changed. Check that you can write to it, then choose again.",
-        };
+        }, chosen == ChooseOutcome.Chosen ? ToastTone.Success : ToastTone.Warning);
 
         _agentVaultChoices = null;
         OnPropertyChanged(nameof(AgentVaultChoices));
@@ -901,7 +919,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     {
         if (CliLink is { } link)
         {
-            Message = CliLinkMessage(link, await ChangeCliLinkAsync(link.Link).ConfigureAwait(true));
+            TellCliLink(link, await ChangeCliLinkAsync(link.Link).ConfigureAwait(true));
         }
     }
 
@@ -927,7 +945,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private async Task UnlinkCliAsync(ICliLink link)
     {
         var result = await ChangeCliLinkAsync(link.Unlink).ConfigureAwait(true);
-        Message = result.Outcome is CliLinkOutcome.Removed ? $"{link.LinkPath} no longer runs this app's keypaste." : CliLinkMessage(link, result);
+        if (result.Outcome is CliLinkOutcome.Removed)
+        {
+            Toast?.Invoke($"{link.LinkPath} no longer runs this app's keypaste.", ToastTone.Success);
+        }
+        else
+        {
+            TellCliLink(link, result);
+        }
     }
 
     /// <summary>Opens Remove keypaste's confirmation over the window; null where this app can't remove itself.</summary>
@@ -954,7 +979,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             var result = await ChangeCliLinkAsync(link.Replace).ConfigureAwait(true);
             IsConfirmingCliReplace = false;
-            Message = CliLinkMessage(link, result);
+            TellCliLink(link, result);
         }
     }
 
@@ -989,6 +1014,15 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    private void TellCliLink(ICliLink link, CliLinkResult result) => Toast?.Invoke(
+        CliLinkMessage(link, result),
+        result.Outcome switch
+        {
+            CliLinkOutcome.Linked or CliLinkOutcome.Replaced => ToastTone.Success,
+            CliLinkOutcome.Cancelled => ToastTone.Information,
+            _ => ToastTone.Warning,
+        });
+
     private static string CliLinkMessage(ICliLink link, CliLinkResult result) => result switch
     {
         { Outcome: CliLinkOutcome.Linked } => $"{link.LinkPath} now runs this app's keypaste.",
@@ -1018,7 +1052,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         IsConfirmingForgetAll = false;
         RecentVaults.Save(KeypasteHome.RecentPath(_home), []);
         _recentVaults = null;
-        Message = "The recent vaults list is empty.";
+        Toast?.Invoke("The recent vaults list is empty.", ToastTone.Success);
         OnPropertyChanged(nameof(RecentVaultsCount));
         OnPropertyChanged(nameof(HasRecentVaults));
     }
@@ -1035,9 +1069,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     {
         _settings = settings;
 
-        Message = _preferences.Update(settings)
-            ? string.Empty
-            : "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
+        if (!_preferences.Update(settings))
+        {
+            Toast?.Invoke("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", ToastTone.Warning);
+        }
     }
 
     /// <summary>The offered periods, widened by the one in force if it is not among them, forever last.</summary>

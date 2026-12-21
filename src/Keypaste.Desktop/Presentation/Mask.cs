@@ -8,4 +8,10 @@ internal static class Mask
 
     /// <summary>A stored value's mask as text, for a line drawn as text.</summary>
     public static string Stored { get; } = new('•', StoredDots);
+
+    /// <summary>
+    /// How long a value shown in the clear stays shown without the person acting on it, Hide a revealed value after; one place, so the setting
+    /// that will choose it replaces only this.
+    /// </summary>
+    public static TimeSpan HideRevealedAfter { get; } = TimeSpan.FromMinutes(1);
 }

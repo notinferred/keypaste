@@ -29,6 +29,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
     private readonly string _vaultPath;
     private readonly SoftwareYubiKey _device = new(_secret);
     private readonly FakeVaultFilePicker _picker = new();
+    private readonly SaidNotices _said = new();
 
     public VaultAccessHardwareKeyTests()
     {
@@ -70,7 +71,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
 
         await access.ChangeAsync();
 
-        Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         Assert.True(session.IsUnlocked);
         Assert.Equal(1, session.HardwareKeySlot);
         Assert.Single(_device.Challenges);
@@ -98,7 +99,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
             adding.Access.AttachHardwareKey = true;
             adding.Access.ReviewCommand.Press();
             await adding.Access.ChangeAsync();
-            Assert.StartsWith("Changed.", adding.Access.Message, StringComparison.Ordinal);
+            Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         }
 
         using var session = Unlocked(slot: 2);
@@ -113,7 +114,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
 
         await access.ChangeAsync();
 
-        Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
         Assert.Null(session.HardwareKeySlot);
         Assert.Null(RecentVaults.Load(KeypasteHome.RecentPath(_home)).Single().HardwareKeySlot);
         session.Lock(VaultLockReason.Manual);
@@ -136,7 +137,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
         access.ReviewCommand.Press();
         await access.ChangeAsync();
 
-        Assert.StartsWith("No YubiKey with slot 2 programmed is plugged in.", access.Message, StringComparison.Ordinal);
+        Assert.StartsWith("No YubiKey with slot 2 programmed is plugged in.", _said.Last, StringComparison.Ordinal);
         Assert.Equal(before, Snapshot());
         Assert.Null(session.HardwareKeySlot);
     }
@@ -154,7 +155,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
     }
 
     private SettingsViewModel Settings(AppVaultSession session) =>
-        new(session, _home, new DesktopPreferences(_home), _picker);
+        new(session, _home, new DesktopPreferences(_home), _picker) { Toast = _said.Tell };
 
     private static void Enter(VaultAccessViewModel access, string current)
     {

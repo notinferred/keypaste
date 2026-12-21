@@ -70,6 +70,22 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         ShownChanged?.Invoke();
     }
 
+    /// <summary>Withdraws an offer when its vault locks, including a notice waiting behind a dialog.</summary>
+    internal void Withdraw(ToastAction offer)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+
+        if (ReferenceEquals(_waiting?.Offer, offer))
+        {
+            _waiting = null;
+        }
+
+        if (Shown.FirstOrDefault(toast => ReferenceEquals(toast.Content.Offer, offer)) is { } showing)
+        {
+            Remove(showing);
+        }
+    }
+
     public void Dispose()
     {
         foreach (var toast in Shown.ToList())

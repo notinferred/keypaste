@@ -1,4 +1,5 @@
 using Keypaste.Core.Browser;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -56,12 +57,8 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
 
     internal bool HasSharedText => SharedText.Length > 0;
 
-    /// <summary>What the last change did, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
-
-    internal bool HasMessage => Message.Length > 0;
+    /// <summary>Where what a change did is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     private void Change(BrowserHostRow? row)
     {
@@ -107,7 +104,7 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
             _ => $" {Names(together)} read the same setting, so they are {word} too.",
         };
 
-        Message = change switch
+        Toast?.Invoke(change switch
         {
             { Outcome: HostOutcome.On, Replaced: { } replaced } => $"{browser} now starts keypaste at {_hosts!.Program}, in place of {replaced}.{with}",
             { Outcome: HostOutcome.On } => $"{browser} now starts keypaste at {_hosts!.Program}.{with}",
@@ -115,7 +112,12 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
             { Outcome: HostOutcome.LeftOther } => $"{browser} starts another program, {change.Replaced}, which keypaste leaves as it is.",
             { Outcome: HostOutcome.Failed } => $"{browser} was not turned {word}: {change.Reason?.TrimEnd('.')}. Try again.",
             _ => $"{browser} is already {word}.",
-        };
+        }, change.Outcome switch
+        {
+            HostOutcome.On or HostOutcome.Off => ToastTone.Success,
+            HostOutcome.Failed => ToastTone.Warning,
+            _ => ToastTone.Information,
+        });
 
         Rows = Read();
     }

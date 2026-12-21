@@ -152,6 +152,9 @@ internal static class UseText
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
 
+    /// <summary>A one-time code's time left, "Next code in 23 s", as its ring is read and its tip says.</summary>
+    internal static string NextCodeIn(string timeLeft) => string.Format(CultureInfo.CurrentCulture, Strings.NextCodeInValue, timeLeft);
+
     /// <summary>An open icon's name: Open and the field's label.</summary>
     internal static string Open(string label) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, label);
 
@@ -879,6 +882,33 @@ internal static class UseText
     /// <summary>The search field's menu row that runs what is typed: Search “env”.</summary>
     internal static string SearchFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SearchForValue, query);
 
+    /// <summary>The line under a new project's name: the vault it is made in.</summary>
+    internal static string NewProjectIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.NewProjectInValue, vault);
+
+    /// <summary>The folder start's line while the folder is read for its <c>.env</c> files.</summary>
+    internal static string ReadingFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.ReadingFolderValue, folder);
+
+    /// <summary>Under a new project's name that names a project already in the vault.</summary>
+    internal static string ProjectExists(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectExistsValue, project);
+
+    /// <summary>
+    /// Under a new project's name that core's rule refuses, in the screen's words: the separator it holds, or a control character; any other
+    /// refusal in core's own words.
+    /// </summary>
+    internal static string ProjectNameRefused(string project, string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(refusal);
+
+        var separator = project.IndexOfAny(['/', '\\']);
+
+        return separator >= 0
+            ? string.Format(CultureInfo.CurrentCulture, Strings.ProjectNameCantContainValue, project[separator])
+            : project.Any(char.IsControl) ? Strings.ProjectNameControlCharacters
+            : refusal.Length > 0 ? char.ToUpper(refusal[0], CultureInfo.CurrentCulture) + refusal[1..]
+            : refusal;
+    }
+
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
     internal static string SearchItems(int count) => Plural(count, Strings.SearchValueItemsOne, Strings.SearchValueItems);
 
@@ -997,8 +1027,8 @@ internal static class UseText
     /// <summary>What an agent is asked before it gets from a field.</summary>
     internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
 
-    /// <summary>What one line says after the unlock about an edit to a field of an item that a lock dropped.</summary>
-    internal static string EditDiscardedAtLock(string field, string item) => string.Format(CultureInfo.CurrentCulture, Strings.EditDiscardedAtLock, field, item);
+    /// <summary>What the notice after the unlock says about an item whose changes a lock dropped, naming the item, never a value.</summary>
+    internal static string ChangesNotSavedAtLock(string item) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesToItemNotSavedAtLock, item);
 
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);

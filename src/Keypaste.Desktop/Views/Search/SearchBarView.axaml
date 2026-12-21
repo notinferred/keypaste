@@ -7,88 +7,59 @@
              x:DataType="vm:SearchBarViewModel">
 
   <!--
-    The title bar's search, drawn by Theme/Patterns/Search.axaml: no fill and no box. At rest the search icon, "Search 341 items" and the
-    shortcut in dim; in use, edit-line under the whole field, the filter at its end and a × while there is something to clear. Tab's focus
-    ring is drawn in the room round the field. The scope pill shows at the field's start only where there is a scope to choose; the filter
-    opens its form under the field.
+    The title bar's search: the app's search field (ctl:SearchField) at search-width, with "Search 341 items" and the shortcut at rest; in use,
+    the scope pill at its start where there is a scope to choose, and the filter and × at its end. The filter opens its form under the field.
   -->
   <Panel Name="Bar" Classes="search-bar">
     <!-- Says the suggestion Return would choose or copy, and how many items a search found, for a screen reader. -->
     <Border Name="SearchAnnouncer" ctl:Announcer.Says="{Binding Announcement}" IsHitTestVisible="False" />
 
-    <Panel Name="Frame">
-      <Border Name="Ring" Classes="search-ring" />
-
-      <Panel Name="Pill" Classes="search-pill">
-        <Border Name="Box" Classes="search-line" />
-
-        <Grid Name="RestFace" Classes="search-rest" ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Icon="search" />
-          <TextBlock Grid.Column="1" Name="RestPlaceholder" Text="{Binding Placeholder}" />
-          <TextBlock Grid.Column="2" Name="ShortcutHint" Classes="shortcut" Text="{x:Static vm:SearchBarViewModel.ShortcutHint}" />
-        </Grid>
-
-        <Grid Name="Inside" Classes="search-inside" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-          <ctl:KpIcon Name="FieldIcon" Icon="search" />
-
-          <Button Name="Scope"
-                  Grid.Column="1"
-                  Classes="search-scope"
-                  IsVisible="{Binding HasScopeChoice}"
-                  AutomationProperties.Name="{Binding ScopeName}"
-                  ToolTip.Tip="{Binding ScopeName}">
-            <StackPanel>
-              <TextBlock Name="ScopeLabel" Text="{Binding ScopeLabel}" />
-              <ctl:KpIcon Icon="chevron-down" />
-            </StackPanel>
-            <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}">
-                <ctl:ButtonMenu.ItemContainerTheme>
-                  <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SearchScopeChoice">
-                    <Setter Property="Header" Value="{Binding Label}" />
-                    <Setter Property="InputGesture" Value="{x:Null}" />
-                    <Setter Property="Command" Value="{Binding Command}" />
-                    <Setter Property="CommandParameter" Value="{Binding Scope}" />
-                    <Setter Property="Icon">
-                      <Template>
-                        <ctl:KpIcon Icon="{Binding Mark}" />
-                      </Template>
-                    </Setter>
-                  </ControlTheme>
-                </ctl:ButtonMenu.ItemContainerTheme>
-              </ctl:ButtonMenu>
-            </Button.Flyout>
-          </Button>
-
-          <TextBox Name="TitleSearch"
-                   Grid.Column="2"
-                   Classes="search-field"
-                   Text="{Binding Text}"
-                   PlaceholderText="{Binding Placeholder}"
-                   ToolTip.Tip="{x:Static vm:SearchBarViewModel.Tooltip}"
-                   AutomationProperties.Name="{Binding FieldName}" />
-
-          <Button Name="FilterButton"
-                  Grid.Column="3"
-                  Classes="search-end"
-                  Classes.on="{Binding IsFiltered}"
-                  ToolTip.Tip="{x:Static res:Strings.Filter}"
-                  AutomationProperties.Name="{x:Static res:Strings.Filter}">
-            <ctl:KpIcon Icon="filter" />
-          </Button>
-
-          <Button Name="Go"
-                  Grid.Column="4"
-                  Classes="search-end"
-                  IsVisible="{Binding GoClears}"
-                  Command="{Binding GoCommand}"
-                  ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
-                  AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
-            <ctl:KpIcon Icon="x" />
-          </Button>
-        </Grid>
-      </Panel>
-    </Panel>
+    <ctl:SearchField Name="TitleSearch"
+                     Text="{Binding Text}"
+                     PlaceholderText="{Binding Placeholder}"
+                     Hint="{x:Static vm:SearchBarViewModel.ShortcutHint}"
+                     ClearCommand="{Binding GoCommand}"
+                     ToolTip.Tip="{x:Static vm:SearchBarViewModel.Tooltip}"
+                     AutomationProperties.Name="{Binding FieldName}">
+      <ctl:SearchField.InnerLeftContent>
+        <Button Name="Scope"
+                Classes="search-scope"
+                IsVisible="{Binding HasScopeChoice}"
+                AutomationProperties.Name="{Binding ScopeName}"
+                ToolTip.Tip="{Binding ScopeName}">
+          <StackPanel>
+            <TextBlock Name="ScopeLabel" Text="{Binding ScopeLabel}" />
+            <ctl:KpIcon Icon="chevron-down" />
+          </StackPanel>
+          <Button.Flyout>
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}">
+              <ctl:ButtonMenu.ItemContainerTheme>
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SearchScopeChoice">
+                  <Setter Property="Header" Value="{Binding Label}" />
+                  <Setter Property="InputGesture" Value="{x:Null}" />
+                  <Setter Property="Command" Value="{Binding Command}" />
+                  <Setter Property="CommandParameter" Value="{Binding Scope}" />
+                  <Setter Property="Icon">
+                    <Template>
+                      <ctl:KpIcon Icon="{Binding Mark}" />
+                    </Template>
+                  </Setter>
+                </ControlTheme>
+              </ctl:ButtonMenu.ItemContainerTheme>
+            </ctl:ButtonMenu>
+          </Button.Flyout>
+        </Button>
+      </ctl:SearchField.InnerLeftContent>
+      <ctl:SearchField.InnerRightContent>
+        <Button Name="FilterButton"
+                Classes="icon ghost"
+                Classes.on="{Binding IsFiltered}"
+                ToolTip.Tip="{x:Static res:Strings.Filter}"
+                AutomationProperties.Name="{x:Static res:Strings.Filter}">
+          <ctl:KpIcon Icon="filter" />
+        </Button>
+      </ctl:SearchField.InnerRightContent>
+    </ctl:SearchField>
 
     <!-- The filter form, in the menu's place; a click outside it or Escape closes it. -->
     <Popup Name="FilterPopup"

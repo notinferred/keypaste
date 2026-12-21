@@ -38,7 +38,7 @@ internal sealed class UnlockedScreens : IDisposable
         }
 
         Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
-        Entries = new EntriesViewModel(Session, Countdown, picker: picker);
+        Entries = new EntriesViewModel(Session, Countdown, picker: picker) { Clock = Clock, Toast = (said, _) => Notices.Add(said) };
 
         if (envSets)
         {
@@ -58,6 +58,9 @@ internal sealed class UnlockedScreens : IDisposable
     internal ClipboardCountdown Countdown { get; }
 
     internal EntriesViewModel Entries { get; }
+
+    /// <summary>What Items said in the window's floating notice, oldest first.</summary>
+    internal List<string> Notices { get; } = [];
 
     internal EnvSetsViewModel EnvSets => _envSets ?? throw new InvalidOperationException("The env screen is built only with envSets: true.");
 

@@ -343,12 +343,31 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Single(items.Rows);
         detail.CancelRemoveFieldCommand.Press();
 
-        detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        detail.EditCommand.Press();
         focused = new Button { DataContext = detail };
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while one of its fields was being edited");
         focused = new Button { DataContext = detail.EditedFields.Single(field => field.OpenedName == "Region") };
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while it was being edited");
         Assert.Single(items.Rows);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Add_tag_from_the_row_or_pane_context_menu_opens_Edit_at_the_tag_box(bool fromPane) => HeadlessSession.On(() =>
+    {
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        var menu = Commands(shell).ContextMenu(fromPane ? items.Detail! : items.Selected!);
+        var addTag = Assert.Single(menu!.OfType<AppCommand>(), command => command.Header == "Add tag");
+
+        Assert.True(addTag.CanRun());
+        addTag.Run();
+
+        Assert.True(items.Detail!.IsEditing);
+        Assert.Equal(NewItemField.Tags, items.Detail.EditStartsAt);
+        Assert.False(addTag.CanRun());
     });
 
     [Fact]

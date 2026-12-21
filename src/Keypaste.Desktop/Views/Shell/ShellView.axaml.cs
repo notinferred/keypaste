@@ -207,10 +207,11 @@ internal sealed partial class ShellView : UserControl
         e.Container.Focusable = e.Container.DataContext is PlaceRow or SectionRow;
     }
 
-    /// <summary>A label cannot be chosen, so a press on it selects nothing.</summary>
+    /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow })
+        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow }
+            && !source.GetSelfAndVisualAncestors().OfType<Button>().Any())
         {
             e.Handled = true;
         }
@@ -618,7 +619,7 @@ internal sealed partial class ShellView : UserControl
         if (Bounds.Width - (2 * side) >= WindowChrome.SearchWidth)
         {
             search.Width = WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset);
-            search.Margin = WindowChrome.ActionsAtEnd ? new Thickness(0, 0, 2 * WindowChrome.MacSearchShift, 0) : default;
+            search.Margin = default;
             search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         }
         else

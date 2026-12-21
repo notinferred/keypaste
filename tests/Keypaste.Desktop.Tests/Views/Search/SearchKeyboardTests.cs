@@ -26,7 +26,7 @@ public sealed class SearchKeyboardTests
     {
         using var shell = new RenderedShell("keypaste-search-keys-filter-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        shell.Tap(shell.Named<Border>("Box"));
+        shell.Tap(shell.Named<TextBox>("TitleSearch"));
         shell.Tap(shell.Named<Button>("FilterButton"));
         RenderedShell.Drain();
 

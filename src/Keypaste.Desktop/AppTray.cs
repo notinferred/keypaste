@@ -154,7 +154,9 @@ internal sealed class AppTray : IDisposable
             OperatingSystem.IsMacOS() ? "avares://keypaste-app/Assets/keypaste-menu-bar.png"
             : OperatingSystem.IsWindows() ? $"avares://keypaste-app/Assets/keypaste-tray-{ink}.ico"
             : $"avares://keypaste-app/Assets/keypaste-tray-{ink}.png"));
+#pragma warning disable RS0030 // The app's own bundled tray mark, never bytes from a vault.
         return new WindowIcon(image);
+#pragma warning restore RS0030
     }
 
     /// <summary>Lock is offered only while a vault is open, and the status row says what is unlocked.</summary>

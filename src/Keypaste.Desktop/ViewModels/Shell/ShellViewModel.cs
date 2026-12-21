@@ -168,7 +168,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 authority, KeypasteHome.AuditPath(home), identity.Key, _clock, post);
         }
 
-        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session));
+        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session)) { Toast = ShowToast };
         Recommendations.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RecommendationsViewModel.NeedsReview) or nameof(RecommendationsViewModel.IsEmpty))
@@ -302,6 +302,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// setting that is not the one protecting them.
     /// </remarks>
     internal DesktopPreferences Preferences { get; }
+
+    internal CaptureWarning CaptureWarning { get; init; } = new();
 
     /// <summary>Every destination, in sidebar order.</summary>
     /// <remarks>The trailing underscore keeps it from colliding with the <see cref="Navigation.Destinations"/> class.</remarks>
@@ -812,13 +814,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Leave(Action go, Action? keep = null)
     {
-        // Clicking away from a field being edited keeps it, then goes; one that could not be kept stays open with its problem.
-        if (Content is EntriesViewModel { Detail: { IsEditingPart: true } editing })
-        {
-            _ = editing.KeepThenAsync(() => Leave(go, keep));
-            return;
-        }
-
         if (Content is IHoldsDraft { UnsavedDraft: { } draft })
         {
             AskDiscard(
@@ -841,8 +836,71 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         go();
     }
 
-    /// <summary>What one line says after the next unlock about an edit a lock is about to drop, or null when no field is being edited.</summary>
-    internal string? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
+    // The app shares these notices across shell replacements. A partial lock may keep the same shell.
+    internal Dictionary<string, DroppedEdit> DroppedEdits { get; init; } = new(StringComparer.Ordinal);
+
+    private (string VaultKey, ToastAction Open)? _droppedNotice;
+
+    internal void RememberDroppedEdit(bool replacing)
+    {
+        var edit = replacing ? EntriesInView?.Detail?.EditIfClosed : EditDroppedByLock;
+        if (edit is { } dropped)
+        {
+            DroppedEdits[dropped.VaultKey] = dropped;
+        }
+
+        if (_droppedNotice is { } shown && !UnlockedSections.Any(section => section.Session.Identity?.Key == shown.VaultKey))
+        {
+            Toasts.Withdraw(shown.Open);
+            _droppedNotice = null;
+        }
+    }
+
+    internal void ShowDroppedEdits()
+    {
+        foreach (var section in UnlockedSections)
+        {
+            if (section.Session.Identity is not { } vault || !DroppedEdits.TryGetValue(vault.Key, out var dropped) || dropped.Saved is null)
+            {
+                continue;
+            }
+
+            DroppedEdits.Remove(vault.Key);
+            if (dropped.Saved == false)
+            {
+                SayEditDropped(dropped);
+            }
+        }
+    }
+
+    /// <summary>An edit whose source vault just locked.</summary>
+    internal DroppedEdit? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
+
+    /// <summary>
+    /// After the unlock, the notice over the content that an item's changes were dropped by the lock, with Open item; it names the item, never a
+    /// value, and moves nothing in the layout.
+    /// </summary>
+    internal void SayEditDropped(DroppedEdit dropped)
+    {
+        ArgumentNullException.ThrowIfNull(dropped);
+
+        if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source
+            || dropped.FindIn(source.Session) is null)
+        {
+            return;
+        }
+
+        // Opening the item can wait behind a discard prompt. Check the vault and the item again at the point of use.
+        var offer = new ToastAction(Resources.Strings.OpenItem, () => Leave(() =>
+        {
+            if (!_disposed && UnlockedSections.Contains(source) && dropped.FindIn(source.Session) is { } item)
+            {
+                OpenEntry(item, source.Session);
+            }
+        }));
+        _droppedNotice = (dropped.VaultKey, offer);
+        ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information, offer);
+    }
 
     /// <summary>The current destination's title, for the content header.</summary>
     internal string CurrentTitle => _current.Title;
@@ -1010,7 +1068,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
-            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard),
+            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
             DestinationKind.Recommendations => SecurityInView,
             _ => null,
         };
@@ -1069,6 +1127,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return new SettingsViewModel(vault.Session, Home, Preferences, _picker, Clipboard.TryPasteIntoAsync)
         {
+            CaptureWarning = CaptureWarning,
+            Toast = ShowToast,
             Section = section,
             OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),
             AskRemoval = AskRemoval,
@@ -1077,9 +1137,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             CliProgram = CliProgram,
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
-            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
-            BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
-            Account = new AccountViewModel(AccountSignIn(), _clock, Terms),
+            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
+            BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
+            Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
             Updates = Updates,
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
@@ -1172,7 +1232,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!_scans.TryGetValue(session, out var scan))
         {
-            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web, name => ChangePassword(name, session));
+            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web, name => ChangePassword(name, session)) { Toast = ShowToast };
             scan.PropertyChanged += OnScanChanged;
             _scans[session] = scan;
         }
@@ -1236,7 +1296,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1278,16 +1338,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EnvSetsViewModel.OpenProject) && sender is EnvSetsViewModel projects)
+        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) && sender is EnvSetsViewModel projects)
         {
             FollowOpenProject(projects);
         }
     }
 
-    /// <summary>The sidebar highlights the project Environments has open, however it was opened, under its vault's Environments.</summary>
+    /// <summary>
+    /// The sidebar highlights the project Environments has open, however it was opened, under its vault's Environments; none while New project
+    /// is open, since the project being made isn't listed yet.
+    /// </summary>
     private void FollowOpenProject(EnvSetsViewModel projects)
     {
-        _openProject = projects.OpenProject?.Name;
+        _openProject = projects.IsAdding ? null : projects.OpenProject?.Name;
         RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
     }
@@ -1829,6 +1892,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ReadAuthority();
         AccessStrip.Refresh();
         CountWhenAVaultChanged();
+
+        // A refused save may finish even after its vault reopens.
+        if (DroppedEdits.Count > 0)
+        {
+            ShowDroppedEdits();
+        }
 
         // A vault's mark for unsaved changes follows a save that failed, which no event names.
         RebuildSidebar();

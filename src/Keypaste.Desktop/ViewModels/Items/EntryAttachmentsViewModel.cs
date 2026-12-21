@@ -25,6 +25,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     private readonly EntryName _item;
     private readonly IVaultFilePicker? _picker;
     private readonly Action<string?> _report;
+    private readonly Action<string> _tell;
     private readonly Action _changed;
     private bool _picking;
     private bool _disposed;
@@ -33,18 +34,21 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     /// <param name="item">The item whose attachments these are.</param>
     /// <param name="picker">Where the person chooses a file, or null where there is no window to ask in.</param>
     /// <param name="report">Where a refusal goes: the screen's banner, cleared with null.</param>
+    /// <param name="tell">Where what a save or an edit leaves the person to know goes: the window's floating notice.</param>
     /// <param name="changed">Called once an edit is a revision, so a history read before it is read again.</param>
-    internal EntryAttachmentsViewModel(AppVaultSession session, EntryName item, IVaultFilePicker? picker, Action<string?> report, Action changed)
+    internal EntryAttachmentsViewModel(AppVaultSession session, EntryName item, IVaultFilePicker? picker, Action<string?> report, Action<string> tell, Action changed)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(changed);
 
         _session = session;
         _item = item;
         _picker = picker;
         _report = report;
+        _tell = tell;
         _changed = changed;
 
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => IsRemoving);
@@ -74,13 +78,6 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         $"Remove {Removing?.DisplayName} from this item? History keeps it unless the item is larger than this vault's history size limit.";
 
     internal RelayCommand CancelRemoveCommand { get; }
-
-    /// <summary>What the last save or edit leaves the person to know, such as that a saved copy is not encrypted; null otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNote))]
-    internal partial string? Note { get; private set; }
-
-    internal bool HasNote => Note is not null;
 
     /// <summary>Reads the item's attachments again, by name and size, closing a confirmation for one no longer there.</summary>
     internal void Read()
@@ -115,7 +112,6 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        Note = null;
         Removing = row;
         _report(null);
     }
@@ -176,7 +172,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
             case AttachmentSaveOutcome.Saved:
 #pragma warning restore RS0030
                 var readers = OperatingSystem.IsWindows() ? "it has its folder's permissions" : "only you can read it";
-                Note = $"Saved {row.DisplayName} to {Shown(path)}. The file isn't encrypted, and {readers}. Delete it when you're done: keypaste can't take it back.";
+                _tell($"Saved {row.DisplayName} to {Shown(path)}. The file isn't encrypted, and {readers}. Delete it when you're done: keypaste can't take it back.");
                 break;
 
 #pragma warning disable RS0030 // What the save came to, which holds no content.
@@ -204,7 +200,6 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         _disposed = true;
         Rows = [];
         Removing = null;
-        Note = null;
     }
 
     /// <summary>Why this item would refuse a file dropped on the window, known before the file is read, or null when it would attach it.</summary>
@@ -241,7 +236,6 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
             return;
         }
 
-        Note = null;
         Removing = null;
         _report(null);
         await AttachAsync(path, Path.GetFileName(path), replacing: false).ConfigureAwait(true);
@@ -266,7 +260,6 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         }
 
         _picking = true;
-        Note = null;
         Removing = null;
         _report(null);
 
@@ -346,7 +339,10 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
 
         _changed();
         _report(null);
-        Note = kept ? null : lost;
+        if (!kept)
+        {
+            _tell(lost);
+        }
     }
 
     /// <summary>Text from outside keypaste, a path or what the filesystem said, as the pane can draw it.</summary>

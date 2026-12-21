@@ -25,7 +25,7 @@ public sealed class EntryTagSuggestionsKeyboardTests
             entries.Selected = entries.Rows.Single(row => row.Title == "github");
             RenderedShell.Drain();
 
-            entries.Detail!.EditPartCommand.Press(ItemParts.Tags);
+            entries.Detail!.EditCommand.Press();
             RenderedShell.Drain();
 
             var box = shell.Named<AutoCompleteBox>("EditTag");

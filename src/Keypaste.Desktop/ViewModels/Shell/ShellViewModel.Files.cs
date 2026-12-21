@@ -30,6 +30,11 @@ internal sealed partial class ShellViewModel
 
         if (IsDotEnv(name))
         {
+            if (Content is EnvSetsViewModel { IsAdding: true } adding)
+            {
+                return adding.OfferDotEnv(path, name);
+            }
+
             return ((Content as EnvSetsViewModel)?.OpenProject?.Name ?? (_projects.Count > 0 ? _projects[0].Name : null)) is { } project
                 ? new FileDrop($"Import {name} into {Shown(project)}", () => PreviewDotEnv(project, path), OnItem: false, Icon: "braces")
                 : null;

@@ -153,12 +153,12 @@ public sealed class ItemReminderRecommendationsTests : IDisposable
         await expiring.OpenPageCommand.ExecuteAsync(null);
 
         Assert.Equal([new Uri("https://github.com/settings/tokens")], _web.Opened);
-        Assert.Equal(string.Empty, shell.Recommendations.Message);
+        Assert.Equal(string.Empty, shell.Said());
 
         _web.Opens = false;
         await expiring.OpenPageCommand.ExecuteAsync(null);
 
-        Assert.Equal("Your system didn't open https://github.com/settings/tokens. Copy it and paste it into your browser.", shell.Recommendations.Message);
+        Assert.Equal("Your system didn't open https://github.com/settings/tokens. Copy it and paste it into your browser.", shell.Said());
     }
 
     [Fact]

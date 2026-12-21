@@ -64,6 +64,9 @@ internal sealed class DesktopPreferences
     /// <summary>Whether the rail and the sidebar are drawn solid on macOS rather than over the system's vibrancy.</summary>
     internal bool ReduceTransparency => Current.ReduceTransparency;
 
+    /// <summary>Whether Hide keypaste from screen capture is on; it acts only where <c>CaptureExclusion</c> is offered.</summary>
+    internal bool HidesFromCapture => Current.HideFromCapture;
+
     /// <summary>Raised after <see cref="Update"/>, so what a setting drives follows it at once.</summary>
     internal event EventHandler? Changed;
 

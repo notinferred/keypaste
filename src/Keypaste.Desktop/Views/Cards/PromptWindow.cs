@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views.Cards;
@@ -205,6 +206,20 @@ internal abstract class PromptWindow : Window
             SizeToContent = SizeToContent.WidthAndHeight;
             Content = null;
             Content = new PromptFrame(card, () => OpensOn());
+        }
+    }
+
+    /// <summary>The main window can be in the tray when this card is the only visible window.</summary>
+    internal void WatchCapture(CaptureWarning warning)
+    {
+        if (Content is PromptFrame frame)
+        {
+            frame.AddNotice(new CaptureWarningView
+            {
+                DataContext = warning,
+                // A card at the bottom edge can place its shadow band outside the working area.
+                Margin = new Thickness(0, 0, 0, _shadowMargin),
+            });
         }
     }
 

@@ -48,11 +48,8 @@ internal static class WindowChrome
     /// <summary>The least the item pane keeps beside the list over the rail, so the two stack exactly under <see cref="StackBelow"/>.</summary>
     public const double ItemPaneLeastBesideRail = StackBelow - RailWidth - ListWidth;
 
-    /// <summary>The search field's width, centred in the title bar, <c>KpSearchWidth</c>.</summary>
-    public const double SearchWidth = 360;
-
-    /// <summary>How far left of the window's centre the search sits on macOS, as the design draws it beside the traffic lights.</summary>
-    public const double MacSearchShift = 60;
+    /// <summary>The search field's width, centred on the window, <c>KpSearchWidth</c>.</summary>
+    public const double SearchWidth = 480;
 
     /// <summary>The 4 the search's frame keeps round its field on each side, for its focus ring.</summary>
     public const double SearchRingInset = 4;

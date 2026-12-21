@@ -158,10 +158,12 @@ public sealed class ItemPaneJourneyTests
             using var shell = new RenderedShell("keypaste-row-tip-");
             shell.Window.Width = 1400;
             var detail = shell.OpenPane();
-            Assert.True(EditInPlace.Begin(Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(shell, "API_TOKEN")));
+            var opened = Keypaste.Desktop.Tests.Views.ItemEditTests.FieldRowOf(shell, "API_TOKEN");
+            opened.Focus();
+            Assert.True(RowKeys.Begin(opened));
             shell.Settle();
-            Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
-            var input = shell.Named<SecretEditor>("EditedFieldValue");
+            Assert.True(detail.IsEditing);
+            var input = shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => editor.IsEffectivelyVisible && editor.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
             var row = input.FindAncestorOfType<FieldRow>()!;
             Assert.Null(ToolTip.GetTip(row));
 

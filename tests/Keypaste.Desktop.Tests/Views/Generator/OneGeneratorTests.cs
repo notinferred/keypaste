@@ -67,7 +67,7 @@ public sealed class OneGeneratorTests
 
         items.Selected = items.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        items.Detail!.EditPartCommand.Press(ItemParts.Password);
+        items.Detail!.EditCommand.Press();
         RenderedShell.Drain();
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         AssertOnePopoverAt(shell, "ReplacementPasswordGenerate");
@@ -95,7 +95,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         Assert.Null(items.Detail.GeneratorPopover);
         Assert.Equal(chosen, items.Detail.NewPassword.Compose());
-        Assert.True(items.Detail.IsEditingPassword);
+        Assert.True(items.Detail.IsEditing);
         items.Detail.NewPassword.Clear();
         RenderedShell.Drain();
 
@@ -109,7 +109,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyEnabled);
         panel.CancelCommand.Execute(null);
-        items.Detail.RestoreCommand.Execute(null);
+        items.Detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
 
         shell.Shell.OpenGeneratorCommand.Execute(null);

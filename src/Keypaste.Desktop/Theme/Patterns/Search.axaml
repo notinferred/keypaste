@@ -8,16 +8,10 @@
     its filter and the saved search editor. Values are the final kit's .sch and .menu and the additions' .sch .end, .sch .scope, .mi.two
     and .frow.
     Classes:
-      Panel.search-bar         the field's control; focused while the field holds the keyboard or the scope menu is open, keyboard when Tab
-                               brought it there, searching while it holds text or shows a search
-      Border.search-ring       the focus ring, shown only for focus reached by Tab
-      Panel.search-pill        the field, search-width less the ring's room
-      Border.search-line       edit-line under the whole field while it holds the keyboard; no box or glow
-      Grid.search-rest         at rest: the icon, "Search 341 items" and the shortcut, in dim
-      Grid.search-inside       in use: the icon, the scope pill, the text and the end buttons
+      Panel.search-bar         the field's control: the search field (ctl:SearchField, Theme/Parts) at search-width, with the room its
+                               focus ring takes round it
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
-      Button.search-end        the filter and ×: 14 px icons in muted on 24 px targets; on, the filter in the accent
-      TextBox.search-field     the text, drawing nothing of its own
+      Button.search-end        a menu row's end button: 14 px icons in muted on 24 px targets
       Border.search-menu       the menu box and the filter, hung 3 under the field by SearchBarView
       Border.search-separator  the line between a menu's groups
       Border.search-row        a menu row: 28 high, its icon 9 from its words, its end in dim; two, a second line in muted; heading,
@@ -28,90 +22,12 @@
       Grid.saved-search-row    a saved search's condition: rule, value and ×, 14 apart
   -->
 
-  <!-- The field: 36 high, the field's 28 and the ring's room. -->
+  <!-- The bar: the field, 30 high, and the 4 round it its focus ring takes. -->
   <Style Selector="search|SearchBarView">
     <Setter Property="Height" Value="{DynamicResource KpSearchBarHeight}" />
   </Style>
-  <Style Selector="Panel.search-pill">
+  <Style Selector="Panel.search-bar > ctl|SearchField">
     <Setter Property="Margin" Value="{DynamicResource KpSearchRingRoom}" />
-    <Setter Property="Height" Value="{DynamicResource KpSearchFieldHeight}" />
-  </Style>
-  <Style Selector="Border.search-line">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BoxShadow" Value="none" />
-  </Style>
-  <Style Selector="Panel.search-bar.focused Border.search-line">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Border.search-ring">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="BorderThickness" Value="2" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Opacity" Value="0" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Panel.search-bar.keyboard Border.search-ring">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-
-  <Style Selector="Grid.search-rest">
-    <Setter Property="Margin" Value="{DynamicResource KpSearchRestPadding}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-  </Style>
-  <Style Selector="Grid.search-inside">
-    <Setter Property="Margin" Value="{DynamicResource KpSearchInsidePadding}" />
-  </Style>
-  <Style Selector="Grid.search-rest > ctl|KpIcon, Grid.search-inside > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Margin" Value="{DynamicResource KpSearchPartGap}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-  </Style>
-  <Style Selector="Grid.search-rest > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.search-rest > TextBlock.shortcut">
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
-  </Style>
-
-  <!-- In use, the field's icon in muted, as the kit's typing field draws it. -->
-  <Style Selector="Panel.search-bar.focused Grid.search-inside > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-
-  <Style Selector="TextBox.search-field">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpSearchFieldHeight}" />
-    <Setter Property="Height" Value="{DynamicResource KpSearchFieldHeight}" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="FocusAdorner" Value="{x:Null}" />
-  </Style>
-  <Style Selector="TextBox.search-field /template/ Border#PART_BorderElement,
-                   TextBox.search-field:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.search-field:focus /template/ Border#PART_BorderElement,
-                   TextBox.search-field:disabled /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
-  </Style>
-  <!-- The placeholder starts a step after the caret, which stands before it, as the drawing sets them (A13 focused). -->
-  <Style Selector="TextBox.search-field /template/ TextBlock#PART_Watermark, TextBox.search-field:focus /template/ TextBlock#PART_Watermark">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="Margin" Value="{DynamicResource KpSearchPlaceholderMargin}" />
   </Style>
 
   <!-- The scope pill, at the field's start only where there is a choice: This folder, This vault or All vaults. -->
@@ -147,7 +63,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- The filter and × at the field's end, bare until pointed at. -->
+  <!-- A menu row's end button, bare until pointed at. -->
   <Style Selector="Button.search-end">
     <Setter Property="Width" Value="{DynamicResource KpSearchEndSize}" />
     <Setter Property="Height" Value="{DynamicResource KpSearchEndSize}" />
@@ -169,9 +85,6 @@
   </Style>
   <Style Selector="Button.search-end > ctl|KpIcon">
     <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-  </Style>
-  <Style Selector="Button.search-end.on > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
   <!-- The menu and the filter: the menu box; SearchBarView hangs it 3 under the field and 2 past each side. -->

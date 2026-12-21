@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
@@ -43,7 +44,35 @@ public sealed class SidebarAddTests
         Assert.Equal(ItemTemplate.Card, form?.Template);
     });
 
-    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them, or as far left of it as the design draws it on macOS.</summary>
+    /// <summary>The search keeps its width at the window's centre as the window narrows to the breakpoints, where macOS's title bar leaves it room.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    [InlineData(860)]
+    public Task The_search_stays_centred_on_the_window_as_it_narrows(int width) => HeadlessSession.On(() =>
+    {
+        var was = WindowChrome.System;
+        WindowChrome.System = TitleBarSystem.MacOS;
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-title-bar-narrow-");
+            shell.Window.Width = width;
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+            shell.Frame();
+
+            var field = shell.Named<SearchField>("TitleSearch");
+            var left = field.TranslatePoint(default, shell.Window)!.Value.X;
+            Assert.Equal(WindowChrome.SearchWidth, field.Bounds.Width, 0.5);
+            Assert.Equal(width / 2.0, left + (field.Bounds.Width / 2), 0.5);
+        }
+        finally
+        {
+            WindowChrome.System = was;
+        }
+    });
+
+    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them.</summary>
     [Fact]
     public Task The_title_bar_holds_New_and_Lock_beside_the_centred_search() => HeadlessSession.On(() =>
     {
@@ -56,7 +85,7 @@ public sealed class SidebarAddTests
         var search = shell.Named<SearchBarView>("SearchBar");
         var middle = Left(search) + (search.Bounds.Width / 2);
         Assert.Equal(WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset), search.Bounds.Width, 0.5);
-        Assert.Equal(640 - (WindowChrome.ActionsAtEnd ? WindowChrome.MacSearchShift : 0), middle, 0.5);
+        Assert.Equal(640, middle, 0.5);
 
         var newButton = shell.Named<Button>(_newName);
         var lockButton = shell.Named<Button>(_lockName);
@@ -201,9 +230,9 @@ public sealed class SidebarAddTests
         Assert.Contains(shell.Commands.NewProject, file);
     });
 
-    /// <summary>Share acts on one item, so it is in the open item's ⋯ menu, with the star beside it in the header, and never in the sidebar.</summary>
+    /// <summary>Share acts on one item, so it is a button in the open item's header, beside the star, and never in the sidebar.</summary>
     [Fact]
-    public Task Share_is_in_the_open_items_menu_and_not_the_sidebar() => HeadlessSession.On(() =>
+    public Task Share_is_in_the_open_items_header_and_not_the_sidebar() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-header-share-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -215,16 +244,66 @@ public sealed class SidebarAddTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        // The header's buttons at the pane's top right: the star, then ⋯.
+        // The header's buttons at the pane's top right: Edit, Share, the star, then ⋯.
         double X(string name) => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X;
-        Assert.True(X("FavoriteItem") < X("EntryMenu"));
+        Assert.True(X("EditItem") < X("ShareItem") && X("ShareItem") < X("FavoriteItem") && X("FavoriteItem") < X("EntryMenu"));
 
-        var (menu, _) = shell.OpenMenu("EntryMenu");
-        var share = Menus.Item(menu, "ShareItem");
-        Assert.Equal(Strings.Share, share.Header);
-        Menus.Choose(menu, share);
+        var share = shell.Named<Button>("ShareItem");
+        Assert.Equal(Strings.Share, ToolTip.GetTip(share));
+        shell.Tap(share);
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasShare);
+    });
+
+    /// <summary>
+    /// The + beside Projects' label opens New project in the item pane, named for a reader; its name takes the keyboard, no project is chosen in
+    /// the sidebar, and each start says its words to a reader, waiting while no name is typed; Blank, from the keyboard, lists the new project.
+    /// </summary>
+    [Fact]
+    public Task The_plus_beside_Projects_opens_New_project_with_its_name_holding_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-sidebar-new-project-", vault => ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "dev-db"));
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var plus = shell.Named<Button>("NewProjectButton");
+        Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(plus));
+
+        WindowInput.Press(shell.Window, plus);
+        WindowInput.Release(shell.Window, plus);
+
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        Assert.True(projects.IsAdding);
+        Assert.Null(shell.Shell.SelectedSidebarRow);
+        var name = shell.Named<TextBox>("NewProjectName");
+        Assert.True(name.IsFocused);
+        Assert.Equal(Strings.ProjectName, Avalonia.Automation.AutomationProperties.GetName(name));
+
+        string?[] starts = ["StartBlank", "StartDotEnv", "StartFolder"];
+        Assert.Equal([Strings.StartBlank, Strings.StartDotEnv, Strings.StartFolder], starts.Select(start => Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(start!))));
+        Assert.All(starts, start => Assert.False(shell.Named<Button>(start!).IsEffectivelyEnabled));
+
+        WindowInput.Type(shell.Window, "billing-api");
+        Assert.True(shell.Named<Button>("StartBlank").IsEffectivelyEnabled);
+
+        // Tab leaves the name for Cancel, then the starts in their order; the folder start needs a file picker, which this window has none of.
+        List<string?> walked = [];
+        for (var i = 0; i < 3; i++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            RenderedShell.Drain();
+            walked.Add((TopLevel.GetTopLevel(name)!.FocusManager!.GetFocusedElement() as Control)?.Name);
+        }
+
+        Assert.Equal(["CancelNewProject", "StartBlank", "StartDotEnv"], walked);
+
+        // Blank opens the project, which the sidebar lists, chosen, though the vault holds nothing of it until its first variable.
+        shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.Equal("billing-api", projects.OpenProject?.Name);
+        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api", 0), shell.Shell.SelectedSidebarRow);
+        Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });
 }

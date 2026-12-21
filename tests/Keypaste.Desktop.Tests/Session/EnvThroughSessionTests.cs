@@ -3,6 +3,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -95,8 +96,8 @@ public sealed class EnvThroughSessionTests : IDisposable
         {
             entries.Selected = entries.Rows.Single(row => row.Name == ProjectVariables.Home("dev"));
             var detail = entries.Detail!;
-            detail.EditPartCommand.Press(ItemParts.Field("TOKEN"));
-            var token = Assert.IsType<EditedFieldRow>(detail.EditingRow);
+            detail.EditCommand.Press();
+            var token = detail.EditorOf("TOKEN");
             Assert.Equal("TOKEN", token.OpenedName);
             token.Value.Clear();
 
@@ -105,7 +106,7 @@ public sealed class EnvThroughSessionTests : IDisposable
                 token.Value.Type(c);
             }
 
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         }
 

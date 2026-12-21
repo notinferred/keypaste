@@ -13,6 +13,8 @@ namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 [Trait("Level", "Integration")]
 public sealed class StartupSettingsScreenTests
 {
+    private readonly SaidNotices _said = new();
+
     [Fact]
     public void The_tray_is_on_by_default_except_on_Linux_where_it_is_opt_in()
     {
@@ -83,7 +85,7 @@ public sealed class StartupSettingsScreenTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var login = new FakeLoginItem();
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login };
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login, Toast = _said.Tell };
 
         Assert.True(screen.OpenAtLoginSupported);
         Assert.False(screen.OpenAtLogin);
@@ -95,7 +97,7 @@ public sealed class StartupSettingsScreenTests
         screen.OpenAtLogin = false;
         Assert.False(login.IsEnabled);
         Assert.False(screen.OpenAtLogin);
-        Assert.Equal(string.Empty, screen.Message);
+        Assert.Empty(_said.All);
     }
 
     /// <summary>macOS's Login Items can hold a registered app until the person allows it there, so Settings shows it on and says where to allow it.</summary>
@@ -105,7 +107,7 @@ public sealed class StartupSettingsScreenTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var login = new FakeLoginItem { Approves = false };
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login };
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login, Toast = _said.Tell };
         Assert.False(screen.HasOpenAtLoginNote);
 
         screen.OpenAtLogin = true;
@@ -113,7 +115,7 @@ public sealed class StartupSettingsScreenTests
         Assert.True(screen.OpenAtLogin, "a registered entry waiting for approval read as off");
         Assert.True(screen.HasOpenAtLoginNote);
         Assert.Contains("System Settings › General › Login Items", screen.OpenAtLoginNote, StringComparison.Ordinal);
-        Assert.Equal(string.Empty, screen.Message);
+        Assert.Empty(_said.All);
 
         screen.OpenAtLogin = false;
         Assert.False(screen.OpenAtLogin);
@@ -128,12 +130,13 @@ public sealed class StartupSettingsScreenTests
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home))
         {
             Login = new FakeLoginItem { Refuses = true },
+            Toast = _said.Tell,
         };
 
         screen.OpenAtLogin = true;
 
         Assert.False(screen.OpenAtLogin);
-        Assert.Contains("could not add", screen.Message, StringComparison.Ordinal);
+        Assert.Contains("could not add", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -144,12 +147,13 @@ public sealed class StartupSettingsScreenTests
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home))
         {
             Login = new FakeLoginItem { RunsFromTemporaryLocation = true },
+            Toast = _said.Tell,
         };
 
         screen.OpenAtLogin = true;
 
         Assert.False(screen.OpenAtLogin);
-        Assert.Contains("Move keypaste to Applications", screen.Message, StringComparison.Ordinal);
+        Assert.Contains("Move keypaste to Applications", _said.Last, StringComparison.Ordinal);
     }
 
     [Fact]

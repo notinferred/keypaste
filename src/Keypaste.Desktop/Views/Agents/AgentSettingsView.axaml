@@ -70,7 +70,5 @@
       </Border>
     </StackPanel>
 
-    <TextBlock Name="SettingsMessage" Classes="body" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" />
-
   </StackPanel>
 </UserControl>

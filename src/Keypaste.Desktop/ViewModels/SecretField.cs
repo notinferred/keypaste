@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -40,6 +42,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     private readonly SecretBuffer _buffer = new();
 
     private bool _disposed;
+    private object? _pendingPaste;
 
     /// <summary>How many characters have been entered, which is all a screen may know.</summary>
     internal int MaskedLength => _disposed ? 0 : _buffer.Length;
@@ -47,8 +50,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether anything has been entered.</summary>
     internal bool HasValue => MaskedLength > 0;
 
-    /// <summary>Whether the backing array is all zeroes. A test seam, as on <see cref="SecretBuffer"/>.</summary>
-    internal bool IsZeroed => _buffer.IsZeroed;
+    /// <summary>Whether the backing array and any comparison data are all zeroes.</summary>
+    internal bool IsZeroed => _buffer.IsZeroed && (_opening is null || !_opening.AsSpan().ContainsAnyExcept((byte)0));
 
     /// <summary>
     /// What to tell the person about the last paste, or empty when there is nothing to say.
@@ -160,7 +163,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated())
         {
-            _buffer.Backspace();
+            _buffer.RemoveGraphemeAt(_buffer.Length - 1);
         }
 
         Changed();
@@ -168,6 +171,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     /// <inheritdoc/>
     public int Length => MaskedLength;
+
+    /// <inheritdoc/>
+    public (int Start, int End) GraphemeAt(int index) => _buffer.GraphemeAt(index);
 
     /// <inheritdoc/>
     public void Insert(int at, char value)
@@ -196,11 +202,14 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated() && at >= 0 && at < _buffer.Length)
         {
-            _buffer.RemoveAt(at);
+            _buffer.RemoveGraphemeAt(at);
         }
 
         Changed();
     }
+
+    /// <summary>Any outstanding read belongs to the earlier edit or value.</summary>
+    internal void CancelPaste() => _pendingPaste = null;
 
     /// <inheritdoc/>
     public async Task<int> PasteAt(int at)
@@ -210,15 +219,20 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return 0;
         }
 
-        // Read into a buffer of its own, so a refused paste changes nothing here, then moved in where the caret stands.
+        // A discarded reply must never land in the field, even briefly.
+        var request = new object();
+        _pendingPaste = request;
         using var pasted = new SecretBuffer();
-        var outcome = await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+        var outcome = TakesLines
+            ? await clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true)
+            : await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
 
-        if (_disposed)
+        if (_disposed || !ReferenceEquals(_pendingPaste, request))
         {
             return 0;
         }
 
+        CancelPaste();
         Note = NoteFor(outcome);
 
         if (outcome != PasteOutcome.Pasted)
@@ -243,6 +257,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return pasted.Length;
     }
 
+    /// <summary>Whether a paste takes lines, as notes do, rather than one line.</summary>
+    internal bool TakesLines { get; set; }
+
     /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as (THREATS T-18).</summary>
     internal void Load(string value)
     {
@@ -255,16 +272,76 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         _buffer.Clear();
         _buffer.Append(value);
+        ForgetOpening();
+
+        if (_buffer.Length > 0)
+        {
+            _opening ??= GC.AllocateArray<byte>(2 * HMACSHA256.HashSizeInBytes, pinned: true);
+            var key = _opening.AsSpan(0, HMACSHA256.HashSizeInBytes);
+            RandomNumberGenerator.Fill(key);
+            HMACSHA256.HashData(key, MemoryMarshal.AsBytes(_buffer.Value), _opening.AsSpan(HMACSHA256.HashSizeInBytes));
+        }
+
+        _openedLength = _buffer.Length;
         Note = string.Empty;
         IsGenerated = false;
-        Changed();
+        Changed(loaded: true);
+    }
+
+    // Only a loaded field needs an equality check. A fresh key per edit avoids keeping the earlier value or a stable fingerprint.
+    private byte[]? _opening;
+    private int? _openedLength;
+    private bool? _changedSinceLoad;
+
+    /// <summary>Whether the current value differs from the opening value, even if the vault changed in the meantime.</summary>
+    internal bool ChangedSinceLoad => _openedLength is null ? HasValue : (_changedSinceLoad ??= !OpenedWith(_buffer.Value));
+
+    /// <summary>Whether a replacement entered under another field type is the same as the loaded value.</summary>
+    internal bool OpenedWith(ReadOnlySpan<char> value)
+    {
+        if (value.IsEmpty || _opening is null || _openedLength != value.Length)
+        {
+            return value.IsEmpty && _openedLength == 0;
+        }
+
+        Span<byte> tag = stackalloc byte[HMACSHA256.HashSizeInBytes];
+        try
+        {
+            HMACSHA256.HashData(_opening.AsSpan(0, tag.Length), MemoryMarshal.AsBytes(value), tag);
+            return CryptographicOperations.FixedTimeEquals(tag, _opening.AsSpan(tag.Length));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(tag);
+        }
+    }
+
+    /// <summary>Ends the edit and clears its comparison data along with the current value.</summary>
+    internal void EndEdit()
+    {
+        ForgetOpening();
+        Clear();
+    }
+
+    private void ForgetOpening()
+    {
+        if (_opening is not null)
+        {
+            CryptographicOperations.ZeroMemory(_opening);
+        }
+
+        _openedLength = null;
+        _changedSinceLoad = null;
     }
 
     /// <summary>Whether it holds exactly <paramref name="value"/>, so a kept edit that changed nothing writes nothing.</summary>
     internal bool Holds(string value) => !_disposed && _buffer.Value.SequenceEqual(value);
 
+    // The source listens for changes to this field. Reuse its single subscription across frames.
+    private SecretFieldReveal? _entered;
+
     /// <inheritdoc/>
-    public IRevealSource? RevealEntered() => new SecretFieldReveal(this);
+    public IRevealSource? RevealEntered() => _entered ??= new SecretFieldReveal(this);
 
     /// <inheritdoc/>
     public void Clear()
@@ -295,32 +372,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     }
 
     /// <inheritdoc/>
-    public async Task Paste()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ReplaceGenerated();
-        var outcome = await clipboard.TryPasteIntoAsync(_buffer).ConfigureAwait(true);
-
-        if (_disposed)
-        {
-            // The vault locked while the windowing system was answering. Whatever landed in the
-            // buffer has already been zeroed by Dispose; saying anything about it now would put a
-            // message on a screen that no longer exists.
-            return;
-        }
-
-        Note = NoteFor(outcome);
-        Changed();
-
-        if (outcome == PasteOutcome.Pasted)
-        {
-            Pasted?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    public Task Paste() => PasteAt(Length);
 
     /// <summary>Replaces the value with part of another secret the person entered, such as a pasted connection string's password.</summary>
     internal void Replace(string value)
@@ -370,6 +422,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return;
         }
 
+        ForgetOpening();
+        CancelPaste();
         _buffer.Dispose();
         _disposed = true;
         Note = string.Empty;
@@ -393,8 +447,10 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return true;
     }
 
-    private void Changed()
+    private void Changed(bool loaded = false)
     {
+        CancelPaste();
+        _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
     }

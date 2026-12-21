@@ -13,6 +13,7 @@ namespace Keypaste.Desktop.Views.Cards;
 internal sealed class PromptFrame : LayoutTransformControl
 {
     private readonly Func<ScreenArea?> _screen;
+    private readonly StackPanel _content = new();
     private bool _held;
 
     internal PromptFrame(Control card, Func<ScreenArea?> screen)
@@ -21,7 +22,16 @@ internal sealed class PromptFrame : LayoutTransformControl
         LayoutTransform = new ScaleTransform(1, 1);
 
         // A plain parent, because the transform turns about its child's own corner and would leave that child's margin, the card's shadow band, unscaled.
-        Child = new Panel { Children = { card } };
+        _content.Children.Add(card);
+        Child = _content;
+    }
+
+    /// <summary>Include a visible notice in the screen fit, after the card and its keyboard stops.</summary>
+    internal void AddNotice(Control notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        notice.Width = _content.Children[0].Width;
+        _content.Children.Add(notice);
     }
 
     /// <summary>

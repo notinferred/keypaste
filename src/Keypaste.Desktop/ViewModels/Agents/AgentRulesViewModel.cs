@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -193,12 +194,8 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
     internal bool HasProblem => Problem.Length > 0;
 
-    /// <summary>What became of the last change, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
-
-    internal bool HasMessage => Message.Length > 0;
+    /// <summary>Where what became of a change is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     private Confirmation? Confirming
     {
@@ -467,7 +464,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     {
         if (_held?.AllowConfirmation(scope, rule) is { Length: > 0 } loosens)
         {
-            Message = string.Empty;
             Confirming = new Confirmation(
                 LooseningForm.StatementOf(scope, loosens),
                 rule switch
@@ -585,7 +581,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
         var names = released.Select(type => type.Shown).ToList();
         var joined = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
-        Message = string.Empty;
         Confirming = new Confirmation(
             $"Every agent will receive {joined} without asking, as each type's default gives.",
             Strings.UseTheDefaults,
@@ -613,7 +608,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         // A rule that gives more than what decides now, an Allow or a Block made Ask, is confirmed first, naming what it allows.
         if (_held?.AllowConfirmation(scope, choice.Rule) is { Length: > 0 } loosens)
         {
-            Message = string.Empty;
             Confirming = new Confirmation(
                 LooseningForm.StatementOf(scope, loosens),
                 choice.Rule == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
@@ -643,7 +637,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     /// <remarks>The redraw is posted, since one raised inside the binding's own update may be ignored and leave the switch drawn on.</remarks>
     private void Ask(string property, Confirmation confirmation)
     {
-        Message = string.Empty;
         Confirming = confirmation with { Switch = property };
         _post(() => Redraw(property));
     }
@@ -686,7 +679,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     private void Change(Func<AgentRules, AgentRules> change, string made, string? agent = null)
     {
         var reply = _authority.ChangeRules(agent ?? _everyAgent, change);
-        Message = reply.Changed ? made : $"Not changed: {reply.Reason}";
+        Toast?.Invoke(reply.Changed ? made : $"Not changed: {reply.Reason}", reply.Changed ? ToastTone.Success : ToastTone.Warning);
         Read();
     }
 

@@ -118,6 +118,8 @@ public sealed record AppSettings
     internal const string TraySectionName = "tray";
     internal const string MinimizeToTrayKey = "minimize";
     internal const string CloseAskedKey = "close_asked";
+    internal const string ScreenSectionName = "screen";
+    internal const string HideFromCaptureKey = "hide_from_capture";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -273,6 +275,10 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app has asked, at a close of its window, whether closing keeps it running in the menu bar or tray; off until asked.</summary>
     /// <remarks>In <c>[[tray]]</c> beside <see cref="MinimizeToTray"/>; the answer itself is <see cref="StayInTray"/>.</remarks>
     public bool CloseAsked { get; init; }
+
+    /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
+    /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
+    public bool HideFromCapture { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -484,6 +490,12 @@ public sealed record AppSettings
             }
         }
 
+        if (document.Tables.FirstOrDefault(IsScreenSection) is { } screen
+            && screen.TryGet(HideFromCaptureKey, out var hide) && hide.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { HideFromCapture = hide.Value.Number != 0 };
+        }
+
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
         {
             if (TextOf(shortcut, SearchShortcutKey) is { } search)
@@ -654,6 +666,7 @@ public sealed record AppSettings
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
+        var screen = existing.Tables.FirstOrDefault(IsScreenSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -757,6 +770,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (screen is not null || settings.HideFromCapture)
+            {
+                writer.BlankLine().Table(ScreenSectionName).Number(HideFromCaptureKey, settings.HideFromCapture ? 1 : 0, "1 asks Windows to hide the desktop app from supported capture tools");
+
+                if (screen is not null && !TryWrite(writer, screen.Pairs.Where(pair => !string.Equals(pair.Key, HideFromCaptureKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
@@ -772,7 +795,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -875,6 +898,8 @@ public sealed record AppSettings
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
 
     private static bool IsTraySection(TomlTable table) => string.Equals(table.Name, TraySectionName, StringComparison.Ordinal);
+
+    private static bool IsScreenSection(TomlTable table) => string.Equals(table.Name, ScreenSectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
 

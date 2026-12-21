@@ -69,13 +69,58 @@ internal sealed record DrawnSample(
         return Read(document.RootElement);
     }
 
-    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(JsonElement list) =>
-        [
-            .. list.GetProperty("states").EnumerateArray().Select(state => (
-                state.GetProperty("id").GetString()!,
-                state.GetProperty("file").GetString()!,
-                state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) is { } read ? read with { Text = TextOf(state) } : null : null)),
-        ];
+    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(JsonElement list)
+    {
+        var states = list.GetProperty("states");
+        return [.. states.EnumerateArray().Select(state => (state.GetProperty("id").GetString()!, state.GetProperty("file").GetString()!, ReadSample(state, states)))];
+    }
+
+    [JsonIgnore]
+    internal (int Width, int Height)? Window { get; init; }
+
+    private static DrawnSample? ReadSample(JsonElement state, JsonElement states)
+    {
+        if (!state.TryGetProperty("sample", out var source) || source.Deserialize<DrawnSample>(_json) is not { } sample)
+        {
+            return null;
+        }
+
+        sample = sample with { Text = TextOf(state) };
+        if (!state.TryGetProperty("window", out var window))
+        {
+            return sample;
+        }
+
+        sample = sample with { Window = (window[0].GetInt32(), window[1].GetInt32()) };
+        if (sample.Vault is not null || sample.Sidebar is not { Count: > 0 } rail || rail.Any(place => !string.IsNullOrEmpty(place.Place)))
+        {
+            return sample;
+        }
+
+        // An icon rail hides its vault and place names. Only an otherwise identical state of the same page can supply them.
+        JsonElement? named = null;
+        foreach (var other in states.EnumerateArray())
+        {
+            if (other.GetProperty("file").GetString() != state.GetProperty("file").GetString() || !other.TryGetProperty("sample", out var candidate)
+                || !candidate.TryGetProperty("vault", out _) || !candidate.TryGetProperty("sidebar", out _)
+                || !SamePane(source, candidate) || !SamePane(candidate, source))
+            {
+                continue;
+            }
+
+            if (named is { } earlier && !JsonElement.DeepEquals(earlier, candidate))
+            {
+                return sample;
+            }
+
+            named = candidate;
+        }
+
+        return named is { } full ? sample with { Vault = full.GetProperty("vault").GetString(), Sidebar = full.GetProperty("sidebar").Deserialize<DrawnPlace[]>(_json) } : sample;
+
+        static bool SamePane(JsonElement from, JsonElement to) => from.EnumerateObject().All(field =>
+            field.Name is "vault" or "sidebar" || (to.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value)));
+    }
 
     /// <summary>The words the drawing shows, one run a line, as the list gives them under <c>text</c>; a sheet's lines the sample doesn't name are read from them.</summary>
     [JsonIgnore]
@@ -130,14 +175,14 @@ internal sealed record DrawnPlace(string Place, string? Section, string? Count, 
 /// <summary>The list's header, rows and, where it is grouped, its sections.</summary>
 internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows, IReadOnlyList<DrawnSection>? Sections = null);
 
-/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, its marks, the section it is drawn under, and the heading over it, such as Security's Reused.</summary>
-internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null);
+/// <summary>A list row: its name, its kind's icon by the icon library's ID or whether it shows a stored one, its second line, its marks, the section it is drawn under, and the heading over it, such as Security's Reused.</summary>
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null, bool Stored = false);
 
 /// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
 internal sealed record DrawnSection(string Title, string? Count, bool Folded);
 
-/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons; and the logins a finding's page names.</summary>
-internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions, IReadOnlyList<string>? Logins = null);
+/// <summary>The open item's header: its name, the line under it, its kind's icon or whether it shows a stored one, and its buttons; and the logins a finding's page names.</summary>
+internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions, IReadOnlyList<string>? Logins = null, bool Stored = false);
 
 /// <summary>A field of the open item: its name and value as drawn, and its marks and state.</summary>
 /// <param name="Name">Its name.</param>
@@ -145,9 +190,10 @@ internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadO
 /// <param name="Agent">Whether it carries the agent mark.</param>
 /// <param name="Plain">Whether the value is drawn in the clear, not as the fixed dots.</param>
 /// <param name="Hover">Whether the pointer is over it.</param>
-/// <param name="Editing">Whether it is being edited in place.</param>
+/// <param name="Editing">Whether it holds the caret in Edit.</param>
 /// <param name="Placeholder">Whether its value is the words its empty input shows, not a value.</param>
-internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false)
+/// <param name="Selected">The words of its value drawn selected, or null.</param>
+internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing, bool Placeholder = false, string? Selected = null)
 {
     /// <summary>Whether the drawing shows the value hidden, as the fixed dots every stored value shows at rest.</summary>
     [JsonIgnore]

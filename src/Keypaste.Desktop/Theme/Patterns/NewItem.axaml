@@ -7,8 +7,8 @@
     edit mode, and what only a new item draws.
     Classes:
       Border.new-item            the pane, on the item pane's ground
-      Button.item-tile           the header's tile as Border.item-tile draws it, a button that switches the kind
-      FieldCell.new-title        the title on its edit line, up to 420 wide, its words in the sans
+      Button.item-tile           the header's tile as ItemIcon.tile draws it, a button that switches the kind
+      FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
@@ -26,7 +26,7 @@
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 
-  <!-- The kind's tile, a button: as Border.item-tile, with the ring the buttons take from the keyboard. -->
+  <!-- The kind's tile, a button: as ItemIcon.tile, with the ring the buttons take from the keyboard. -->
   <Style Selector="Button.item-tile">
     <Setter Property="Width" Value="{StaticResource KpTileSize}" />
     <Setter Property="Height" Value="{StaticResource KpTileSize}" />
@@ -55,6 +55,9 @@
   </Style>
   <Style Selector="ctl|FieldCell.new-title /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.new-title:error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />
@@ -91,7 +94,7 @@
   <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare">
     <Setter Property="Padding" Value="{StaticResource KpEyeRoom}" />
   </Style>
-  <Style Selector="ctl|FieldCell.in-place > TextBox.lines">
+  <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>

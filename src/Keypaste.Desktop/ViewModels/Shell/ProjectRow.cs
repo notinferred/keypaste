@@ -1,4 +1,4 @@
-using System.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -10,6 +10,9 @@ internal sealed record ProjectRow(string Name, int Count)
 
     internal string AutomationId => $"Project:{Name}";
 
+    /// <summary>How many entries it holds, as the sidebar shows it: nothing for a project being made, which holds none yet.</summary>
+    internal string CountText => UseText.Count(Count, hideZero: true);
+
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Name}, {Count}");
+    public override string ToString() => CountText.Length > 0 ? $"{Name}, {CountText}" : Name;
 }

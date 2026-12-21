@@ -176,7 +176,7 @@ public sealed class ItemFieldLayoutTests
     {
         var (shell, entries) = OnGithub();
         using var _ = shell;
-        entries.Detail!.EditPartCommand.Press(ItemParts.Password);
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
 
         void After(Control input, Control action)
@@ -187,10 +187,10 @@ public sealed class ItemFieldLayoutTests
 
         // The password being edited shows its value, so its slot holds Generate alone.
         After(shell.Named<SecretEditor>("ReplacementPassword"), shell.Named<Button>("ReplacementPasswordGenerate"));
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
         RenderedShell.Drain();
 
-        entries.Detail.EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+        entries.Detail.EditCommand.Press();
         RenderedShell.Drain();
         var token = shell.Window.GetVisualDescendants().OfType<Control>()
             .First(row => row.Name == "EditedField" && row.IsEffectivelyVisible && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
@@ -231,13 +231,13 @@ public sealed class ItemFieldLayoutTests
         double End(Control input) => rightToLeft ? At(shell, input).Left : At(shell, input).Right;
         var edges = new List<(string Name, double Start, double End)>();
 
-        foreach (var (part, name) in new[] { (ItemParts.Username, "DraftUsername"), (ItemParts.Password, "ReplacementPassword"), (ItemParts.Url, "DraftUrl"), (ItemParts.Notes, "DraftNotes") })
+        foreach (var name in new[] { "DraftUsername", "ReplacementPassword", "DraftUrl", "DraftNotes" })
         {
-            entries.Detail!.EditPartCommand.Press(part);
+            entries.Detail!.EditCommand.Press();
             RenderedShell.Drain();
             var input = shell.Named<Control>(name);
             edges.Add((name, Start(input), End(input)));
-            entries.Detail.RestoreCommand.Press();
+            entries.Detail.CancelCommand.Press();
             RenderedShell.Drain();
         }
 

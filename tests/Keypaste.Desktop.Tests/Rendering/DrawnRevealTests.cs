@@ -157,8 +157,8 @@ public sealed class DrawnRevealTests
     });
 
     /// <summary>
-    /// A click on a value's dots reveals and copies nothing: on the open item it edits the field in place, its value drawn only in the editor that
-    /// holds the keyboard and never published; where nothing is edited, as on a revision or Env, the dots stay.
+    /// A click on a value's dots reveals, copies and edits nothing, since a masked value is never selectable text: the dots stay, on the open item
+    /// as on a revision or Env.
     /// </summary>
     [Theory]
     [MemberData(nameof(Surfaces))]
@@ -173,16 +173,9 @@ public sealed class DrawnRevealTests
         WindowInput.Leave(shell.Window);
         RenderedShell.Drain();
 
-        if (surface is "current" or "field" or "plain-field")
-        {
-            var editor = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), each => each.IsEffectivelyVisible);
-            Assert.True(editor.IsFocused, "the click edited nothing in place");
-            Assert.False(cell.IsRevealed);
-            Assert.Null(RevealedValue.Shown);
-            Assert.Null(shell.Clipboard.Content);
-            AssertNoSecretExposed(shell);
-            return;
-        }
+        // A click selects and never edits, so no editor opens and the dots stay.
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), each => each.IsEffectivelyVisible);
+        AssertNoSecretExposed(shell);
 
         var frame = shell.Frame();
         Assert.False(cell.IsRevealed);
@@ -408,12 +401,12 @@ public sealed class DrawnRevealTests
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
         cell.BeginReveal();
 
-        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.EditCommand.Press();
         RenderedShell.Drain();
         shell.Frame();
         Assert.False(cell.IsRevealed);
 
-        detail.RestoreCommand.Execute(null);
+        detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
         Assert.False(cell.IsRevealed);
     });

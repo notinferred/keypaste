@@ -1,0 +1,141 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Items;
+
+/// <summary>
+/// A one-time code's row, the item's own and a field's, is an ordinary field row: the code at the values' size, a ring
+/// at the row's end beside Copy, no line under it, and a click on the row copies the code; its setup key never shows or reaches the
+/// accessibility layer.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class OneTimeCodeRowTests
+{
+    private const string _setup = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    private const string _fieldSetup = "JBSWY3DPEHPK3PXP";
+
+    private static void Seed(Vault vault)
+    {
+        var box = new EntryName(string.Empty, "box");
+        vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = "SENTINEL-CODE-ROW-PASSWORD-5e1a" });
+        Assert.True(vault.SetTotp(box, _setup));
+        vault.SetFields(box, [new FieldWrite("GitHub 2FA", _fieldSetup, Type: FieldType.OneTimeCode)]);
+    }
+
+    private static FieldRow Row(RenderedShell shell, string label) =>
+        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.IsEffectivelyVisible && row.Label == label);
+
+    [Fact]
+    public Task Both_code_rows_are_ordinary_rows_with_a_ring_at_the_end_and_no_line_under() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-row-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+
+        var username = Row(shell, Strings.Username).GetVisualDescendants().OfType<SelectableTextBlock>().First(text => text.IsEffectivelyVisible);
+
+        foreach (var label in (string[])[Strings.TOTP, "GitHub 2FA"])
+        {
+            var row = Row(shell, label);
+            var drawn = row.GetVisualDescendants().ToList();
+            var code = drawn.OfType<TextBlock>().Single(text => text.Name == "CodeText");
+            var ring = drawn.OfType<CodeRing>().Single();
+            var copy = drawn.OfType<CopyableValue>().Single(value => value.IsEffectivelyVisible).CopyButton!;
+
+            Assert.Matches("^[0-9]{3} [0-9]{3}$", code.Text);
+            // At the values' size, in the monospace as the drawing sets a code: a value's mono size, never the old large code.
+            Assert.Equal(code.FindResource("KpFontSizeMono"), code.FontSize);
+            Assert.True(code.FontSize <= username.FontSize, $"{label}'s code is larger than a value");
+            Assert.Equal((14d, 14d), (ring.Bounds.Width, ring.Bounds.Height));
+            Assert.True(ring.TranslatePoint(default, row)!.Value.X > copy.TranslatePoint(default, row)!.Value.X, $"{label}'s ring is not after its Copy");
+            Assert.InRange(ring.Sweep, 0, 360);
+
+            // No line under it, and nothing but the field's own parts: no bar, no seconds in words.
+            Assert.DoesNotContain(drawn.OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == Strings.AgentsGetOnlyTheCurrentCode);
+            Assert.Empty(drawn.OfType<ProgressBar>());
+
+            // The code is read as its words were, the ring by its time left; the setup key nowhere.
+            Assert.Equal(code.Text, ControlAutomationPeer.CreatePeerForElement(code).GetName());
+            Assert.Matches("^Next code in [0-9]+ s$", ControlAutomationPeer.CreatePeerForElement(ring).GetName());
+            Assert.DoesNotContain(drawn.OfType<TextBlock>(), text => text.Text?.Contains(label == Strings.TOTP ? _setup : _fieldSetup, StringComparison.Ordinal) == true);
+        }
+    });
+
+    [Fact]
+    public Task A_refused_custom_code_explains_why_and_never_offers_the_setup_value() => HeadlessSession.On(() =>
+    {
+        const string invalid = "synthetic invalid! field setup";
+        using var shell = new RenderedShell("keypaste-code-refusal-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Other code", invalid, Type: FieldType.OneTimeCode)]));
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+
+        Assert.NotNull(entries.Detail!.Totp);
+        var row = Row(shell, "Other code");
+        var field = Assert.IsType<EntryFieldRow>(row.DataContext);
+        var drawn = row.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        var reason = Assert.Single(drawn.OfType<TextBlock>(), text => text.Text?.Contains("base32", StringComparison.Ordinal) == true);
+        Assert.Contains("this field's one-time code", reason.Text, StringComparison.Ordinal);
+        Assert.Contains("Other code", reason.Text, StringComparison.Ordinal);
+        Assert.Equal(reason.Text, ControlAutomationPeer.CreatePeerForElement(reason).GetName());
+        Assert.DoesNotContain(invalid, reason.Text, StringComparison.Ordinal);
+        AutomationSurface.AssertNothingExposes(shell.Window, invalid);
+        Assert.Null(field.Code);
+        Assert.False(field.CopyValueCommand.CanExecute(null));
+        Assert.Empty(drawn.OfType<CodeRing>());
+        Assert.Empty(drawn.OfType<CopyableValue>());
+
+        var copies = shell.Clipboard.SetCount;
+        shell.Tap(reason);
+        shell.Settle();
+        Assert.Equal(copies, shell.Clipboard.SetCount);
+    });
+
+    [Fact]
+    public Task A_click_on_the_row_copies_the_code_and_Copy_reads_Copied() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-click-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+
+        foreach (var label in (string[])[Strings.TOTP, "GitHub 2FA"])
+        {
+            var row = Row(shell, label);
+            var code = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "CodeText");
+            var value = row.GetVisualDescendants().OfType<CopyableValue>().Single(cell => cell.IsEffectivelyVisible);
+            var before = shell.Clipboard.SetCount;
+
+            shell.Tap(code);
+            Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), $"a click on {label}'s row copied nothing");
+
+            Assert.Equal(code.Text!.Replace(" ", string.Empty, StringComparison.Ordinal), shell.Clipboard.Content);
+            Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+            Assert.True(shell.Shell.Clipboard.IsCounting, "the copied code is not counting down");
+            Eventually.Holds(() => { RenderedShell.Drain(); return value.Classes.Contains(":copied"); }, TimeSpan.FromSeconds(5), $"{label}'s Copy never read Copied");
+            Assert.Contains(value.CopyButton!.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == Strings.Copied);
+        }
+
+        // A click on another row selects, as ever, and copies nothing.
+        var sets = shell.Clipboard.SetCount;
+        shell.Tap(Row(shell, Strings.Username).GetVisualDescendants().OfType<SelectableTextBlock>().First(text => text.IsEffectivelyVisible));
+        RenderedShell.Drain();
+        Assert.Equal(sets, shell.Clipboard.SetCount);
+    });
+}

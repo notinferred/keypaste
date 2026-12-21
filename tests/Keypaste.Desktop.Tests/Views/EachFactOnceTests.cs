@@ -12,6 +12,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
@@ -94,9 +95,9 @@ public sealed class EachFactOnceTests
         var detail = entries.Detail!;
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Generate value…");
-        Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
-        Assert.Same(detail.EditingRow!.Value, detail.GeneratorPopover?.Target);
-        detail.RestoreCommand.Press();
+        Assert.True(detail.IsEditing, entries.Error);
+        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.GeneratorPopover?.Target);
+        detail.CancelCommand.Press();
         RenderedShell.Drain();
 
         Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
@@ -197,8 +198,12 @@ public sealed class EachFactOnceTests
 
         Assert.DoesNotContain(Shown<Border>(shell), card => card.Name == "SecurityCard");
 
+        // Edit fills an empty row; a click on it edits nothing.
         shell.Tap(shell.Named<FieldRow>("PasswordRow"));
-        Assert.True(entries.Detail!.IsEditingPassword, "a click on the empty password row did not edit it");
+        Assert.False(entries.Detail!.IsEditing, "a click on the empty password row edited it");
+        entries.Detail.EditCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Named<SecretEditor>("ReplacementPassword").IsEffectivelyVisible, "Edit did not open the empty password row");
     });
 
     /// <summary>The password's copy icon says what it copies, and its chord.</summary>
@@ -316,17 +321,17 @@ public sealed class EachFactOnceTests
         var detail = entries.Detail!;
         detail.History.ToggleCommand.Press();
 
-        detail.EditPartCommand.Press(ItemParts.Notes);
-        detail.DraftNotes = "\u200B";
-        detail.KeepCommand.Press();
+        detail.EditCommand.Press();
+        detail.NewNotes.Replace("\u200B");
+        detail.SaveCommand.Press();
         shell.Settle();
 
-        Assert.False(detail.IsEditingPart, entries.Error);
+        Assert.False(detail.IsEditing, entries.Error);
         Assert.True(detail.History.Rows[0].NotesDiffer, "an invisible character read as unchanged");
 
-        detail.EditPartCommand.Press(ItemParts.Field("Region"));
-        detail.EditingRow!.Value.Type('x');
-        detail.KeepCommand.Press();
+        detail.EditCommand.Press();
+        detail.EditorOf("Region").Value.Type('x');
+        detail.SaveCommand.Press();
         shell.Settle();
 
         var replaced = detail.History.Rows[0];
@@ -353,7 +358,7 @@ public sealed class EachFactOnceTests
         {
             ("Remove", () => token.RemoveCommand.Press()),
             ("Generate", () => token.GenerateCommand.Press()),
-            ("Edit", () => detail.EditPartCommand.Press(ItemParts.Title)),
+            ("Edit", () => detail.EditCommand.Press()),
         })
         {
             press();
@@ -371,9 +376,9 @@ public sealed class EachFactOnceTests
         shell.Shell.ConfirmDiscardCommand.Press();
         RenderedShell.Drain();
 
-        Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
+        Assert.True(detail.IsEditing);
         Assert.False(detail.IsSettingTotp);
-        Assert.Same(detail.EditingRow!.Value, detail.GeneratorPopover?.Target);
+        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.GeneratorPopover?.Target);
     });
 
     /// <summary>A type chosen in Type and rules rebuilds the rows, and the keyboard stays on the field it acted on.</summary>

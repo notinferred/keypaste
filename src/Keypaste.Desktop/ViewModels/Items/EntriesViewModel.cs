@@ -383,14 +383,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 return;
             }
 
-            // Clicking away from a field being edited keeps it, then goes.
-            if (Detail is { IsEditingPart: true } editing)
-            {
-                _ = editing.KeepThenAsync(() => MoveSelection(row.Name, SessionOf(row)));
-                OnPropertyChanged(nameof(Selected));
-                return;
-            }
-
             if (PaneDraft is { } draft && AskDiscard is { } ask)
             {
                 ask(draft, () => MoveSelection(row.Name, SessionOf(row)), () => OnPropertyChanged(nameof(Selected)));
@@ -416,6 +408,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>How this screen asks "Discard …?" before choosing a row loses a draft; the shell's, or none to lose it unasked.</summary>
     internal Action<string, Action, Action?>? AskDiscard { get; init; }
+
+    /// <summary>What times the item pane's Hide a revealed value after.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <inheritdoc/>
     public string? UnsavedDraft => PaneDraft;
@@ -461,12 +456,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [RelayCommand]
     private void CloseItem()
     {
-        if (Detail is { IsEditingPart: true } editing)
-        {
-            _ = editing.KeepThenAsync(DropPane);
-            return;
-        }
-
         if (PaneDraft is { } draft && AskDiscard is { } ask)
         {
             ask(draft, DropPane, static () => { });
@@ -754,10 +743,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         HashSet<(string, string)> favorites;
         HashSet<(string, string)> shared;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
+        IReadOnlyDictionary<string, StoredIcon> icons;
 
         try
         {
             entries = vault.ReadEntries();
+            icons = vault.ReadStoredIcons();
             modified = vault.ReadModifiedTimes();
             used = vault.ReadUses();
             tags = TagsByName(vault);
@@ -785,6 +776,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
+                StoredIcon = icons.GetValueOrDefault(entry.Uuid!),
                 Username = entry.Username,
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,
@@ -955,7 +947,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { Clock = Clock, Tell = said => Toast?.Invoke(said, ToastTone.Information), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
@@ -1191,7 +1183,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(Chosen));
         OnPropertyChanged(nameof(MoveChoices));
         OnPropertyChanged(nameof(MoveMatches));
-        OnPropertyChanged(nameof(MoveFolders));
         OnPropertyChanged(nameof(MoveTitle));
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
@@ -1220,6 +1211,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Error = null;
         NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
         {
+            Toast = Toast,
             Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,
         };
     }

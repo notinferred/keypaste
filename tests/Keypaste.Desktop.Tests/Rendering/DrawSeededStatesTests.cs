@@ -1,3 +1,8 @@
+using System.Text.Json;
+using Avalonia.Controls;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -10,6 +15,79 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "UI")]
 public sealed class DrawSeededStatesTests
 {
+    [Theory]
+    [InlineData(false, null, 0, "Clears in 14 s", 14)]
+    [InlineData(true, null, 3, "Clears in 24 s", 15)]
+    [InlineData(false, "Access until lock", 3, null, 15)]
+    public Task A_recent_list_keeps_its_marks_and_the_copy_counts_down_to_a_reachable_time(
+        bool firstMarked, string? strip, int requests, string? countdown, int seconds) => HeadlessSession.On(() =>
+    {
+        var sample = new DrawnSample(
+            Vault: "Example",
+            Sidebar: [new("All items", null, "12", false, true), new("Agents", null, "3", false, false)],
+            List: new("All items", "12", "Recent", "All kinds",
+                [new("First", "globe", null, firstMarked, true, false), new("Second", "globe", null, !firstMarked, false, false)]),
+            Item: new("First", "Login", "globe", null),
+            Fields: [new("Password", "••••••••••••", false, false, false, false), new("Key", "••••••••••••", false, false, false, false)],
+            Tables: null,
+            Menus: null,
+            Search: null,
+            Strip: strip,
+            Toast: new("other", "Key copied", null, "Clear now"))
+        {
+            Text = countdown is null ? [] : [countdown],
+        };
+
+        var checkedFrame = false;
+        var missing = ScreenDrawing.DrawSamples([("copy", "states/main-window.html", sample)], ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (window, _) =>
+        {
+            var root = window.FindControl<ContentControl>("Root")!;
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+            var rows = Assert.IsType<EntriesViewModel>(shell.Content).Rows;
+            Assert.Equal(requests, shell.Authority!.Activity.InLine);
+            Assert.Equal("3", shell.FootPlaces.Single(place => place.Title == "Agents").Count);
+            Assert.Equal(firstMarked ? "First" : "Second", Assert.Single(rows, row => row.HasAgentMark).Title);
+            if (requests == 0)
+            {
+                Assert.Equal(["First", "Second"], rows.Select(row => row.Title));
+                Assert.True(rows[1].IsRecent);
+            }
+
+            Assert.Equal(1, shell.Clipboard.Landings);
+            Assert.Equal(seconds, shell.Clipboard.SecondsLeft);
+            Assert.Contains($"Clears in {seconds} s", ShownText.Runs(window));
+            checkedFrame = true;
+        });
+
+        Assert.Empty(missing);
+        Assert.True(checkedFrame);
+    });
+
+    [Fact]
+    public void A_rail_uses_only_an_unambiguous_sidebar_of_the_same_page_and_sample()
+    {
+        using var list = JsonDocument.Parse("""
+            {"states": [
+              {"id":"rail","file":"items","window":[860,800],"text":["Rail"],"sample":{"sidebar":[{"selected":true}],"item":{"title":"One"}}},
+              {"id":"wide","file":"items","sample":{"vault":"Work","sidebar":[{"place":"All items","selected":true}],"item":{"title":"One"}}},
+              {"id":"other","file":"other","sample":{"vault":"Home","sidebar":[{"place":"Favorites"}],"item":{"title":"One"}}},
+              {"id":"different","file":"items","sample":{"vault":"Other","sidebar":[{"place":"Favorites"}],"item":{"title":"One"},"search":"query"}},
+              {"id":"unclear","file":"items","window":[850,720],"sample":{"sidebar":[{"selected":true}],"item":{"title":"Two"}}},
+              {"id":"first","file":"items","sample":{"vault":"Work","sidebar":[{"place":"All items"}],"item":{"title":"Two"}}},
+              {"id":"second","file":"items","sample":{"vault":"Work","sidebar":[{"place":"Favorites"}],"item":{"title":"Two"}}}
+            ]}
+            """);
+
+        var states = DrawnSample.Read(list.RootElement);
+        var rail = states.Single(state => state.Id == "rail").Sample!;
+        Assert.Equal((860, 800), rail.Window.GetValueOrDefault());
+        Assert.Equal("Work", rail.Vault);
+        Assert.Equal("All items", Assert.Single(rail.Sidebar!).Place);
+        Assert.Equal("Rail", Assert.Single(rail.Text));
+        Assert.Null(states.Single(state => state.Id == "wide").Sample!.Window);
+        Assert.Null(states.Single(state => state.Id == "unclear").Sample!.Vault);
+    }
+
     [Fact]
     public Task A_selected_rail_row_with_no_place_is_listed_missing_not_thrown() => HeadlessSession.On(() =>
     {

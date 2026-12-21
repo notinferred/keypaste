@@ -162,6 +162,10 @@
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <!-- An unnamed item's site or username in its title's place, muted. -->
+  <Style Selector=":is(TextBlock).item-title.unnamed">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <Style Selector=":is(TextBlock).item-title.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />

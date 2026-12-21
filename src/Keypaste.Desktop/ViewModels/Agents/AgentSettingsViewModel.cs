@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -162,12 +163,8 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
     internal bool HasProblem => Problem.Length > 0;
 
-    /// <summary>What became of the last change, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    internal partial string Message { get; private set; } = string.Empty;
-
-    internal bool HasMessage => Message.Length > 0;
+    /// <summary>Where what became of a change is said: the window's floating notice.</summary>
+    internal Action<string, ToastTone>? Toast { get; init; }
 
     private Pending? Confirming
     {
@@ -444,7 +441,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             return;
         }
 
-        Message = string.Empty;
         Confirming = new Pending(
             $"{Shown} will receive every {Joined(released.Select(type => type.One))} value without asking, as the defaults give every agent.",
             Strings.UseTheDefaults,
@@ -486,7 +482,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         // An Allow, or an Ask that lets a type only a named rule loosens leave at all, is confirmed first, naming what it allows.
         if (chosen is { } loosening && rules.AllowConfirmation(scope, loosening) is { Length: > 0 } allows)
         {
-            Message = string.Empty;
             Confirming = new Pending(
                 LooseningForm.StatementOf(scope, allows),
                 loosening == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
@@ -501,7 +496,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         if (chosen is null && rules.LoosenedBy(scope, null).Count > 0)
         {
-            Message = string.Empty;
             Confirming = new Pending(
                 LooseningForm.StatementOf(scope, rules.AllowConfirmation(scope, null)),
                 Strings.UseTheDefault,
@@ -573,7 +567,8 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     {
         if (row.UntilLocked is { } held)
         {
-            Message = _authority.ForgetUntilLocked(held) ? "Forgotten. keypaste asks again the next time." : "Already ended: the vault locked or a rule changed.";
+            var forgotten = _authority.ForgetUntilLocked(held);
+            Toast?.Invoke(forgotten ? "Forgotten. keypaste asks again the next time." : "Already ended: the vault locked or a rule changed.", forgotten ? ToastTone.Success : ToastTone.Information);
             Read();
             _changed?.Invoke();
             return;
@@ -585,7 +580,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     private void Change(Func<AgentRules, AgentRules> change, string made)
     {
         var reply = _authority.ChangeRules(Agent, change);
-        Message = reply.Changed ? made : $"Not changed: {reply.Reason}";
+        Toast?.Invoke(reply.Changed ? made : $"Not changed: {reply.Reason}", reply.Changed ? ToastTone.Success : ToastTone.Warning);
         Read();
         _changed?.Invoke();
     }

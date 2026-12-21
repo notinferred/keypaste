@@ -8,7 +8,7 @@ using Keypaste.Desktop.ViewModels.Projects;
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
-/// One custom field in the entry pane, drawn as its type says (DESIGN, Field row): a value it can show in the clear, a mask revealed by its
+/// One custom field in the entry pane, drawn as its type says: a value it can show in the clear, a mask revealed by its
 /// eye, a one-time code's current code, what identifies a private key or a certificate, a passkey's site and account, or where a reference
 /// leads; each with only the actions its type can give, and for a Special type one line saying what agents get.
 /// </summary>
@@ -28,16 +28,20 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>How many dots every field's mask draws, whatever its length.</summary>
     internal const int MaskWidth = 12;
 
-    /// <summary>The row's editor while the person edits this field in place, or null while it shows its value.</summary>
+    /// <summary>The row's editor while the item is in Edit, or null while it shows its value.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEdited), nameof(IsShown))]
     internal partial EditedFieldRow? Editor { get; set; }
 
-    /// <summary>Whether the field is being edited in place.</summary>
+    /// <summary>Whether the field is open in Edit.</summary>
     internal bool IsEdited => Editor is not null;
 
-    /// <summary>Whether the row shows its value rather than its editor.</summary>
-    internal bool IsShown => Editor is null;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShown))]
+    internal partial bool RemovedInEdit { get; set; }
+
+    /// <summary>Whether the row shows its stored value.</summary>
+    internal bool IsShown => Editor is null && !RemovedInEdit;
 
     private readonly EntryDetailViewModel _owner;
 
@@ -72,7 +76,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
                 Reference = owner.FollowField(field.Name);
                 break;
             case FieldType.OneTimeCode:
-                Code = owner.CodeRowFor(this);
+                (Code, CodeProblem) = owner.CodeRowFor(this);
                 break;
             default:
                 break;
@@ -101,7 +105,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <remarks>A passkey's row is named for what it is, since KeePassXC's attribute names are its own.</remarks>
     internal string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
 
-    /// <summary>Whether an agent was released this field within the recent window, which its row marks (DESIGN, Agent mark).</summary>
+    /// <summary>Whether an agent was released this field within the recent window, which its row marks.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AgentMarkWords))]
     internal partial bool HasAgentMark { get; set; }
@@ -109,11 +113,11 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>What the mark says, "An agent used it: recently", or null with no mark.</summary>
     internal string? AgentMarkWords => HasAgentMark ? Strings.AnAgentUsedItRecently : null;
 
-    /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value (DX-022).</summary>
+    /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value.</summary>
     internal bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
 
     /// <summary>Whether lines sit under its value, which puts its label level with the value's first line.</summary>
-    internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCertificateFacts;
+    internal bool HasLinesUnder => IsMultiline || HasAgentsGet || IsHeld || HasCertificateFacts || HasCodeProblem;
 
     internal bool IsProtected { get; }
 
@@ -164,7 +168,13 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>A one-time code's current code and its countdown; null for every other type.</summary>
     internal EntryTotpRow? Code { get; }
 
-    internal bool IsCode => Type == FieldType.OneTimeCode;
+    internal bool HasCode => Code is not null;
+
+    internal IAsyncRelayCommand? CopyCodeCommand => Code?.CopyCommand;
+
+    internal string? CodeProblem { get; }
+
+    internal bool HasCodeProblem => CodeProblem is not null;
 
     /// <summary>A private key's kind and fingerprint, or null when it is not one or can't be read without its passphrase.</summary>
     internal PrivateKeyFacts? Key { get; }
@@ -219,7 +229,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>Its source as "Item › Field", or why it leads nowhere.</summary>
     internal string ReferenceText => Reference is { Refusal: { } refusal } ? refusal : Reference?.Shown ?? Strings.ItsSourceIsGone;
 
-    /// <summary>Whether its source is gone, which draws it in the warning tone (DESIGN, Missing).</summary>
+    /// <summary>Whether its source is gone, which draws it in the warning tone.</summary>
     internal bool ReferenceMissing => IsReference && Reference?.Source is null;
 
     /// <summary>The one line under a Special type's row saying what agents get, or null for every other type.</summary>
@@ -243,8 +253,13 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>The confirming button's words, naming the type it confirms.</summary>
     internal string ConfirmTypeText => UseText.ConfirmType(FieldTypeWords.Name(Type));
 
-    /// <summary>Whether Copy is offered: on every type but those that release nothing as stored, a checkbox and a reference.</summary>
-    internal bool Copies => Type is not (FieldType.PrivateKey or FieldType.Passkey or FieldType.Certificate or FieldType.Checkbox or FieldType.Reference);
+    /// <summary>A code field can copy only a computed code, never its setup value.</summary>
+    internal bool Copies => Type == FieldType.OneTimeCode
+        ? HasCode
+        : Type is not (FieldType.PrivateKey or FieldType.Passkey or FieldType.Certificate or FieldType.Checkbox or FieldType.Reference);
+
+    /// <summary>Whether its value is drawn in the shared copyable value; a one-time code's has a template of its own.</summary>
+    internal bool CopiesAsText => Copies && !HasCode;
 
     /// <summary>Whether keypaste leaves the field to KeePassXC.</summary>
     internal bool IsReadOnly { get; }
@@ -294,9 +309,6 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>Saves a copy of a certificate where the person chooses.</summary>
     internal AsyncRelayCommand SaveCopyCommand { get; }
-
-    /// <summary>The copy button's word: Copy code for a one-time code.</summary>
-    internal string? CopyWord => Type == FieldType.OneTimeCode ? Strings.CopyCode : null;
 
     /// <summary>Opens the item a Reference leads to.</summary>
     internal RelayCommand GoToSourceCommand { get; }

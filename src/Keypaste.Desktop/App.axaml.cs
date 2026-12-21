@@ -63,6 +63,8 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private readonly CaptureWarning _captureWarning = new();
+    private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
@@ -170,6 +172,9 @@ internal sealed partial class App : Application, IDisposable
 
         _preferences = Preferences ?? new DesktopPreferences(home);
         var preferences = _preferences;
+
+        // Before any window shows, so the first one is followed too.
+        _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -180,7 +185,7 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns);
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning };
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -1369,9 +1374,14 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
+                    shell.RememberDroppedEdit(replacing: true);
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
                     _shell?.ShowVaultOf(shell.Anchor);
+                }
+                else
+                {
+                    shell.CountWhenAVaultChanged();
                 }
 
                 return;
@@ -1471,8 +1481,8 @@ internal sealed partial class App : Application, IDisposable
     internal const string ReloadRefusedMessage =
         "Another program changed this vault's password or key file, so it locked instead of reloading. Unlock it with the new ones.";
 
-    // The field whose edit the last lock dropped, said in one line once the vault is unlocked again.
-    private string? _editDroppedByLock;
+    // Each notice waits for the vault that held its draft.
+    private readonly Dictionary<string, Keypaste.Desktop.ViewModels.Items.DroppedEdit> _droppedEdits = new(StringComparer.Ordinal);
 
     private void ShowUnlock(string? home, string? message = null, VaultLockReason? reason = null)
     {
@@ -1485,7 +1495,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _editDroppedByLock = _shell?.EditDroppedByLock ?? _editDroppedByLock;
+        _shell?.RememberDroppedEdit(replacing: reason is not null);
         _shell?.Dispose();
         _shell = null;
 
@@ -1505,6 +1515,7 @@ internal sealed partial class App : Application, IDisposable
             Clipboards(_window).TryPasteIntoAsync,
             ClientConnector.ForThisProcess)
         {
+            CaptureWarning = _captureWarning,
             ComputerRemoval = Removal,
         };
 
@@ -1613,8 +1624,6 @@ internal sealed partial class App : Application, IDisposable
         }
 
         notice = SayDroppedShare(notice);
-        notice = _editDroppedByLock is { } dropped ? (notice is null ? dropped : notice + " " + dropped) : notice;
-        _editDroppedByLock = null;
         notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.Desktop.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.Desktop.Resources.Strings.UsesNotSaved) : notice;
         _shell?.Dispose();
         _lockedAll = false;
@@ -1631,6 +1640,7 @@ internal sealed partial class App : Application, IDisposable
             OpenInPlace,
             WebLaunchers(_window))
         {
+            CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
@@ -1646,11 +1656,14 @@ internal sealed partial class App : Application, IDisposable
             Crashes = Crashes,
             Updates = _updates,
             Terms = _terms,
+            DroppedEdits = _droppedEdits,
             Vaults = _vaults,
         };
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };
+
+        _shell.ShowDroppedEdits();
 
         if (_heldLink is { } held)
         {
@@ -1809,6 +1822,7 @@ internal sealed partial class App : Application, IDisposable
         CloseUnlockCard();
         unlock.Wake();
         var card = new UnlockCardWindow(unlock, Clock);
+        card.WatchCapture(_captureWarning);
         card.Closed += (_, _) =>
         {
             // However the card closes, a form it owns goes with it, and its password buffer with it.
@@ -1979,6 +1993,9 @@ internal sealed partial class App : Application, IDisposable
         {
             _preferences.Changed -= OnPreferencesChanged;
         }
+
+        _captureExclusion?.Dispose();
+        _captureExclusion = null;
 
         _vaults?.Dispose();
         _vaults = null;

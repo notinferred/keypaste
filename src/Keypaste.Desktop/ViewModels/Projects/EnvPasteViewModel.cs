@@ -152,12 +152,6 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         ShowAddRow(false);
     });
 
-    /// <summary>What became of the last paste when nothing came of it, or where it went; empty otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNote))]
-    internal partial string Note { get; private set; } = string.Empty;
-
-    internal bool HasNote => Note.Length > 0;
 
     /// <summary>Whether a preview waits for Save or Cancel.</summary>
     [ObservableProperty]
@@ -206,7 +200,6 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         Cancel();
         NewValue.Clear();
-        Note = string.Empty;
         SetNameAsIs(key);
         ValueFocusRequests++;
     }
@@ -227,7 +220,6 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         NewValue.Clear();
         SetNameAsIs(string.Empty);
         NewType = TypeChoices[0];
-        Note = string.Empty;
         NewProblem = null;
         DraftChanged();
     }
@@ -357,7 +349,6 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         var text = new SecretBuffer();
         text.Append(held);
-        Note = string.Empty;
         ForgetChoices();
         Plan(text);
     }
@@ -374,8 +365,13 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         if (_disposed || outcome != PasteOutcome.Pasted)
         {
-            Note = _disposed ? string.Empty : SecretField.NoteFor(outcome);
             text.Dispose();
+
+            if (!_disposed)
+            {
+                TellPaste(outcome);
+            }
+
             return;
         }
 
@@ -383,7 +379,6 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         if (pasted.IndexOfAny('=', '\n') >= 0)
         {
-            Note = string.Empty;
             ForgetChoices();
             Plan(text);
             return;
@@ -393,14 +388,13 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         if (EnvConvention.IsEnvNamedField(new string(pasted)))
         {
             NewName = new string(pasted);
-            Note = string.Empty;
             text.Dispose();
             return;
         }
 
         text.Dispose();
         await NewValue.Paste().ConfigureAwait(true);
-        Note = NewValue.Note.Length > 0 ? NewValue.Note : Strings.PastedIntoValue;
+        _announce(NewValue.Note.Length > 0 ? NewValue.Note : Strings.PastedIntoValue, NewValue.Note.Length > 0 ? ToastTone.Warning : ToastTone.Information);
         ValueFocusRequests++;
     }
 
@@ -416,15 +410,23 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         if (_disposed || outcome != PasteOutcome.Pasted)
         {
-            Note = _disposed ? string.Empty : SecretField.NoteFor(outcome);
             text.Dispose();
+
+            if (!_disposed)
+            {
+                TellPaste(outcome);
+            }
+
             return;
         }
 
-        Note = string.Empty;
         ForgetChoices();
         Plan(text);
     }
+
+    /// <summary>Says in the floating notice why a paste brought nothing in.</summary>
+    private void TellPaste(PasteOutcome outcome) =>
+        _announce(SecretField.NoteFor(outcome), outcome == PasteOutcome.Empty ? ToastTone.Information : ToastTone.Warning);
 
     /// <summary>Plans pasted text against the stage and shows the preview, keeping the text until Save or Cancel.</summary>
     private void Plan(SecretBuffer text)
