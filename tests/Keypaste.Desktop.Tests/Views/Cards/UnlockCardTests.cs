@@ -54,8 +54,7 @@ public sealed class UnlockCardTests
         Assert.Null(password.PlaceholderText);
         Assert.Equal(4, password.Bounds.Top - label.Bounds.Bottom);
         Assert.Empty(LabelledFields.Problems(card));
-        Assert.Same(label, AutomationProperties.GetLabeledBy(password.Editor!));
-        Assert.Equal(prompt, ControlAutomationPeer.CreatePeerForElement(password.Editor!).GetName());
+        AssertPasswordNames(password, label);
 
         Assert.False(card.IsArmed);
         WindowInput.Type(card, "pending");
@@ -70,8 +69,17 @@ public sealed class UnlockCardTests
         Assert.False(password.Eye!.IsEffectivelyVisible);
         Assert.True(label.IsEffectivelyVisible);
         Assert.Equal(prompt, label.Text);
+        AssertPasswordNames(password, label);
         Assert.Empty(password.GetVisualDescendants().OfType<TextBox>());
         AutomationSurface.AssertNothingExposes(password, sample);
         card.Close();
     });
+
+    private static void AssertPasswordNames(MaskedInput password, TextBlock label)
+    {
+        Assert.Same(label, AutomationProperties.GetLabeledBy(password));
+        Assert.Same(label, AutomationProperties.GetLabeledBy(password.Editor!));
+        Assert.Equal(Strings.TypeTheVaultPassword, ControlAutomationPeer.CreatePeerForElement(password).GetName());
+        Assert.Equal(Strings.TypeTheVaultPassword, ControlAutomationPeer.CreatePeerForElement(password.Editor!).GetName());
+    }
 }

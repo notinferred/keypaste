@@ -67,7 +67,7 @@
                            StaysMasked="True"
                            IsEnabled="{Binding CanTypePassword}"
                            AutomationProperties.LabeledBy="{Binding #CardPasswordPrompt}"
-                           AutomationProperties.Name="{Binding CardPasswordLabel}" />
+                           AutomationProperties.Name="{x:Static res:Strings.TypeTheVaultPassword}" />
         </StackPanel>
         <TextBlock Name="CardMessage" Classes="claim-line unlock-message" Classes.error="{Binding IsError}" TextWrapping="Wrap"
                    IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
