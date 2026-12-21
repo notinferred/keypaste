@@ -81,7 +81,7 @@ internal sealed class ListEntryNamesTool(
 
             if (listing.Availability != VaultAvailability.Available)
             {
-                if (!listing.Recorded && !Recorded(Denial(client, listing.RefusalMethod, listing.AuditReason ?? listing.Reason, route.Key)))
+                if (!listing.Recorded && !listing.Recording && !Recorded(Denial(client, listing.RefusalMethod, listing.AuditReason ?? listing.Reason, route.Key)))
                 {
                     return ToolResults.Refuse(ToolText.AuditUnavailable);
                 }

@@ -80,6 +80,9 @@ internal sealed record EntryNameListing(
     /// <summary>Whether the owner recorded this listing, so the bridge writes no line.</summary>
     public bool Recorded { get; init; }
 
+    /// <summary>The app is still recording a refusal. No names can be shown.</summary>
+    public bool Recording { get; init; }
+
     /// <summary>Whether the keypaste app listens locked on this vault and the listing has not yet waited there, so it may.</summary>
     public bool LockedInApp { get; init; }
 
@@ -231,6 +234,11 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
             return refusal?.Refusal == AuditMethod.VaultLocked
                 ? new EntryNameListing(VaultAvailability.Locked, [], ToolText.VaultLocked, true)
                 : new EntryNameListing(VaultAvailability.NoSession, [], ToolText.NoSession, true);
+        }
+
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return new EntryNameListing(VaultAvailability.Failed, [], ToolText.AuditPending, true) { Recording = true };
         }
 
         // A listing must withhold names when either the wait or the answer could not be recorded.

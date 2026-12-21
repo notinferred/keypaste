@@ -193,22 +193,41 @@ public sealed class WaitingToUnlockTests : IDisposable
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
         var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
         bool? duringAppend = false;
+        UnlockWaitState? duringCancellation = null;
         log.Log.AppendFinished += _ =>
         {
-            waiting.CancelAgent(held.Token, _vault.Key, released: false);
+            duringCancellation = waiting.CancelAgent(held.Token, _vault.Key, released: false);
             duringAppend = waiting.AgentRecord(held.Token, _vault.Key);
         };
 
         _clock.Advance(WaitingToUnlock.Expiry);
 
         Assert.Null(duringAppend);
-        waiting.CancelAgent(held.Token, _vault.Key, released: false);
+        Assert.Equal(UnlockWaitState.Waiting, duringCancellation);
+        Assert.Equal(UnlockWaitState.Gone, waiting.CancelAgent(held.Token, _vault.Key, released: false));
         Assert.True(waiting.AgentRecord(held.Token, _vault.Key));
         Assert.Null(waiting.AgentRecord(held.Token, _other.Key));
         _clock.Advance(WaitingToUnlock.UnlockedHeld);
         waiting.CancelAgent(held.Token, _vault.Key, released: false);
         Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
         Assert.Equal("timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    [Fact]
+    public void Reading_the_list_during_an_expiry_cannot_finish_unrelated_rows_ahead_of_their_turn()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var first = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "first", out _)!;
+        var second = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "second", out _)!;
+        List<string> ended = [];
+        waiting.Ended += (_, result) => ended.Add(result.Request.Asked);
+        log.Log.AppendFinished += _ => Assert.Empty(waiting.Waiting);
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Equal([first.Asked, second.Asked], ended);
+        Assert.Equal(2, log.Lines().Count);
     }
 
     [Fact]

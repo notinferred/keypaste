@@ -92,7 +92,7 @@ internal sealed class FindAccessTool(
 
             if (search.Availability != VaultAvailability.Available)
             {
-                if (!search.Recorded && !Recorded(Denial(client, query, search.RefusalMethod, search.AuditReason ?? search.Reason, route.Key)))
+                if (!search.Recorded && !search.Recording && !Recorded(Denial(client, query, search.RefusalMethod, search.AuditReason ?? search.Reason, route.Key)))
                 {
                     return ToolResults.Refuse(ToolText.AuditUnavailable);
                 }

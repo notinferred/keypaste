@@ -95,7 +95,7 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
 
         var record = RequestRecords.Value(client, asked.Where, asked.Named, asked.Reason, verdict.Decision, verdict.Method, verdict.Reason, null, null, ValueRequester.Agent, asked.Exposure, verdict.Session, verdict.Route is { } route ? route.Key : vaults.SoleKey);
 
-        if (!verdict.Recorded && !audit.TryAppend(record, out _))
+        if (!verdict.AppOwnsLine && !audit.TryAppend(record, out _))
         {
             return ToolResults.Refuse(ToolText.AuditUnavailable);
         }
@@ -147,6 +147,11 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
     {
         var (reply, outcome, refusal) = await route.Connection.RequestValueAsync(asked, cancellationToken).ConfigureAwait(false);
 
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, ToolText.AuditPending, Refusal: ToolText.AuditPending) { AppOwnsLine = true };
+        }
+
         var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
         if (recorded is false)
         {
@@ -157,7 +162,7 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
         {
             if (cancellationToken.IsCancellationRequested || route.Connection.HasInputEnded)
             {
-                return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = recorded is true };
+                return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request") { AppOwnsLine = recorded is true };
             }
 
             return outcome switch
@@ -168,7 +173,7 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
                 ApproverOutcome.Failed => new Verdict(AuditDecision.Denied, AuditMethod.Failed, "the approver could not be asked"),
 
                 // The app's line for the wait is this call's one record (law 3).
-                ApproverOutcome.StayedLocked => new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { Recorded = true },
+                ApproverOutcome.StayedLocked => new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { AppOwnsLine = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
@@ -177,7 +182,7 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
             };
         }
 
-        return new Verdict(reply.Decision, reply.Method, reply.Reason, Session: reply.Session) { Recorded = true, Reply = reply };
+        return new Verdict(reply.Decision, reply.Method, reply.Reason, Session: reply.Session) { AppOwnsLine = true, Reply = reply };
     }
 
     private static string Wire(ValueOutcome outcome) => outcome switch
@@ -199,8 +204,8 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
     /// <summary>What was decided: the words for the log, and the answer for the agent.</summary>
     private readonly record struct Verdict(AuditDecision Decision, AuditMethod Method, string Reason, string? Refusal = null, string? Session = null)
     {
-        /// <summary>Whether the owner recorded this call, so the bridge writes no line of its own.</summary>
-        public bool Recorded { get; init; }
+        /// <summary>Whether the app recorded this call or is still writing its line.</summary>
+        public bool AppOwnsLine { get; init; }
 
         /// <summary>The vault the request went to, or null when it went to none.</summary>
         public VaultRoute? Route { get; init; }

@@ -20,6 +20,9 @@ public enum UnlockHoldOutcome
 
     /// <summary>The app reported that it could not record the refusal of an agent's wait.</summary>
     Unrecorded = 5,
+
+    /// <summary>The app is still writing the refusal. It retains the request and the bridge denies without claiming a result.</summary>
+    Recording = 6,
 }
 
 /// <summary>
@@ -86,12 +89,13 @@ public static class UnlockHold
 
         cancellationToken.ThrowIfCancellationRequested();
         var reference = confirmWithdrawal ? AgentWaitReceipts.NewReference() : null;
+        var sent = false;
         Task<(string? Token, string Refusal, string? Receipts)> AskAsync() =>
-            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken);
+            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken, confirmWithdrawal ? () => sent = true : null);
 
         var (token, refusal, receipts) = await AskAsync().ConfigureAwait(false);
 
-        if (token is null && refusal.Length == 0 && closed is not null && !cancellationToken.IsCancellationRequested)
+        if (!sent && token is null && refusal.Length == 0 && closed is not null && !cancellationToken.IsCancellationRequested)
         {
             var (started, reason) = await closed.App.StartAsync([name], $"{kind}:{name}", closed.Vault, cancellationToken).ConfigureAwait(false);
 
@@ -107,6 +111,12 @@ public static class UnlockHold
             }
         }
 
+        // A wait that reached the app may already have been withdrawn. Never start or send it a second time.
+        if (sent && reference is not null && token is null && refusal.Length == 0)
+        {
+            return await WithdrawAsync(name, reference, null, byReference: true, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -118,17 +128,30 @@ public static class UnlockHold
             held?.Invoke();
             return await PollAsync(name, token, receipts, confirmWithdrawal, clock, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (reference is not null && cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (reference is not null && token is not null && cancellationToken.IsCancellationRequested)
         {
-            if (await LockedAppEndpoint.CancelAgentAsync(name, token ?? reference, receipts, byReference: token is null).ConfigureAwait(false) is { } recorded)
-            {
-                return recorded
-                    ? (UnlockHoldOutcome.StayedLocked, "the agent withdrew the request")
-                    : (UnlockHoldOutcome.Unrecorded, "the app could not record the withdrawal");
-            }
-
-            throw;
+            return await WithdrawAsync(name, token, receipts, byReference: false, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<(UnlockHoldOutcome Outcome, string Refusal)> WithdrawAsync(
+        string name, string id, string? receipts, bool byReference, CancellationToken cancellationToken)
+    {
+        var (recorded, pending) = await LockedAppEndpoint.CancelAgentAsync(name, id, receipts, byReference).ConfigureAwait(false);
+        if (recorded is not null)
+        {
+            return recorded.Value
+                ? (UnlockHoldOutcome.StayedLocked, "the request ended before the vault was unlocked")
+                : (UnlockHoldOutcome.Unrecorded, "the app could not record the refusal");
+        }
+
+        if (pending)
+        {
+            return (UnlockHoldOutcome.Recording, "the app has not finished recording the refusal");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return (UnlockHoldOutcome.NoApp, string.Empty);
     }
 
     private static async Task<(UnlockHoldOutcome Outcome, string Refusal)> PollAsync(string name, string token, string? receipts, bool confirmWithdrawal, TimeProvider clock, CancellationToken cancellationToken)
@@ -181,6 +204,9 @@ public static class UnlockHold
             }
         }
 
-        return (UnlockHoldOutcome.StayedLocked, "nobody unlocked the vault in keypaste in time");
+        // The bridge's clock cannot confirm an append on the app's clock.
+        return confirmWithdrawal
+            ? await WithdrawAsync(name, token, receipts, byReference: false, CancellationToken.None).ConfigureAwait(false)
+            : (UnlockHoldOutcome.StayedLocked, "nobody unlocked the vault in keypaste in time");
     }
 }

@@ -238,7 +238,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.NotNull(result);
         Assert.True(result["recorded"]!.GetValue<bool>());
         Assert.Null(result["token"]);
-        Assert.True(await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts));
+        Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
         Assert.Empty(waiting.Waiting);
         Assert.Single(log.Lines());
         Assert.DoesNotContain(reference, log.Text(), StringComparison.Ordinal);
@@ -266,11 +266,81 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Null(overflow.Receipts);
         var confirmations = await Task.WhenAll(calls.Select(call => LockedAppEndpoint.CancelAgentAsync(_name, call.Token, call.Receipts))).WaitAsync(_wait, Token);
 
-        Assert.All(confirmations, recorded => Assert.True(recorded));
+        Assert.All(confirmations, receipt => Assert.True(receipt.Recorded));
         Assert.Empty(waiting.Waiting);
         _clock.Advance(WaitingToUnlock.Expiry);
         Assert.Equal(WaitingToUnlock.MostWaiting, log.Lines().Count);
         Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task EarlierUnacknowledgedWaits_CannotTakeTheNextWaitOffItsReceiptPipe()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var previous = new List<string>();
+        for (var i = 0; i < WaitingToUnlock.MostWaiting * 2; i++)
+        {
+            var earlier = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+            Assert.NotNull(earlier.Token);
+            Assert.NotNull(earlier.Receipts);
+            previous.Add(earlier.Token);
+            waiting.Refuse(earlier.Token);
+        }
+
+        var next = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "another", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(next.Token);
+        Assert.NotNull(next.Receipts);
+        app.Dispose();
+        Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, next.Token, next.Receipts)).Recorded);
+        Assert.Empty(waiting.Waiting);
+        foreach (var token in previous)
+        {
+            Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, next.Receipts)).Recorded);
+        }
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Equal(previous.Count + 1, log.Lines().Count);
+        Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public void AFullReceiptPipe_RefusesBeforeAdmission_AndTakesNewWaitsOnceOldResultsExpire()
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        JsonObject Ask() => LockedAppEndpoint.Answer(new JsonObject
+        {
+            ["kind"] = "wait",
+            ["from"] = "agent",
+            ["requester"] = "editor",
+            ["asked"] = "a value",
+            ["receipts"] = true,
+            ["reference"] = AgentWaitReceipts.NewReference(),
+        }, _vault, _waiting, app);
+
+        int admitted = 0;
+        _waiting.Changed += (_, _) => admitted += _waiting.Waiting.Count;
+        var limit = AgentWaitReceipts.MostPending;
+        for (var i = 0; i < limit; i++)
+        {
+            var reply = Ask();
+            var token = EndpointLines.Text(reply, "token");
+            Assert.NotNull(token);
+            Assert.NotNull(EndpointLines.Text(reply, "receipts"));
+            _waiting.Refuse(token);
+        }
+
+        var full = Ask();
+        Assert.NotNull(full["refusal"]);
+        Assert.Null(full["token"]);
+        Assert.Equal(limit, admitted);
+        Assert.Empty(_waiting.Waiting);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        var after = Ask();
+        Assert.NotNull(after["receipts"]);
+        Assert.Equal(EndpointLines.Text(after, "token"), Assert.Single(_waiting.Waiting).Token);
+        _clock.Advance(WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld);
     }
 
     [Theory]

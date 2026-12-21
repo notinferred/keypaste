@@ -105,7 +105,7 @@ public sealed class LockedAppEndpoint : IDisposable
         return (token, refusal);
     }
 
-    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken)
+    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -130,7 +130,7 @@ public sealed class LockedAppEndpoint : IDisposable
             return (null, string.Empty, null);
         }
 
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken, finishOnceSent: reference is not null).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken, finishOnceSent: reference is not null, sent: sent).ConfigureAwait(false);
 
         if (reply is null)
         {
@@ -144,11 +144,12 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>Withdraws a held agent request under its own bound and asks for the outcome of the append.</summary>
-    internal static async Task<bool?> CancelAgentAsync(string name, string id, string? receipts, bool byReference = false)
+    internal static async Task<(bool? Recorded, bool Pending)> CancelAgentAsync(string name, string id, string? receipts, bool byReference = false)
     {
         var request = new JsonObject { ["kind"] = "cancel-wait", [byReference ? "reference" : "token"] = id };
         using var bound = new CancellationTokenSource(_lineBound + _lineBound);
         var unanswered = 0;
+        var pending = false;
 
         // Repeating just the withdrawal recovers a dropped acknowledgement without starting a second wait.
         while (!bound.IsCancellationRequested && (Ipc.ApproverEndpoint.MayListen(name) || (receipts is not null && Ipc.ApproverEndpoint.MayListen(receipts))))
@@ -156,7 +157,7 @@ public sealed class LockedAppEndpoint : IDisposable
             var reply = await FollowAsync(name, receipts, request, _lineBound, bound.Token).ConfigureAwait(false);
             if (reply?["recorded"] is JsonValue value && value.TryGetValue<bool>(out var recorded))
             {
-                return recorded;
+                return (recorded, false);
             }
 
             if (reply is null && ++unanswered < 2)
@@ -166,10 +167,11 @@ public sealed class LockedAppEndpoint : IDisposable
 
             if (reply is null || EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
             {
-                return null;
+                return default;
             }
 
             // Another end has reserved the row and is still writing its line.
+            pending = true;
             try
             {
                 await Task.Delay(UnlockHold.Poll, bound.Token).ConfigureAwait(false);
@@ -180,7 +182,7 @@ public sealed class LockedAppEndpoint : IDisposable
             }
         }
 
-        return null;
+        return (null, pending);
     }
 
     /// <summary>Asks the locked app on <paramref name="name"/> where a held request stands.</summary>
@@ -261,15 +263,19 @@ public sealed class LockedAppEndpoint : IDisposable
                     return new JsonObject { ["refusal"] = "keypaste needs a new reference for this request" };
                 }
 
-                if (waiting.TryAdd(kind, requester, vault, asked, out var refusal) is not { } held)
+                string? receipts = null;
+                bool Reserve(UnlockWait request) => listener is null
+                    || reference is not null && (receipts = waiting.AgentReceipts.Follow(request, listener, reference)) is not null;
+
+                if (waiting.TryAdd(kind, requester, vault, asked, null, out var refusal, Reserve) is not { } held)
                 {
                     return new JsonObject { ["refusal"] = refusal };
                 }
 
                 var reply = new JsonObject { ["token"] = held.Token };
-                if (listener is not null && reference is not null)
+                if (receipts is not null)
                 {
-                    reply["receipts"] = waiting.AgentReceipts.Follow(held, listener, reference);
+                    reply["receipts"] = receipts;
                 }
 
                 return reply;

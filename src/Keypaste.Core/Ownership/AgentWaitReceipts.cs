@@ -16,13 +16,18 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdef");
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _lifetime = WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
+    // Space for a full list ending every poll throughout the time results are kept.
+    internal static readonly int MostPending = WaitingToUnlock.MostWaiting * (int)(WaitingToUnlock.UnlockedHeld / UnlockHold.Poll);
     private readonly Lock _gate = new();
     private readonly List<Watch> _pending = [];
     private TaskCompletionSource? _drained;
     private string? _name;
     private bool _closing;
 
-    private sealed record Watch(string Token, string VaultKey, LockedAppEndpoint Source, string Reference, long Started);
+    private sealed record Watch(string Token, string VaultKey, LockedAppEndpoint Source, string Reference, long Started)
+    {
+        internal long? Finished { get; set; }
+    }
 
     /// <summary>The bridge's reference to withdraw just this wait if the app cannot write its token back.</summary>
     internal static string NewReference() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
@@ -52,8 +57,8 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     {
         lock (_gate)
         {
-            // Room for all held waits and a round still awaiting confirmation. A full pipe leaves the vault's own in use.
-            if (_closing || _pending.Count >= WaitingToUnlock.MostWaiting * 2)
+            _pending.RemoveAll(Expired);
+            if (_closing || _pending.Count >= MostPending)
             {
                 return null;
             }
@@ -69,6 +74,22 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             return _name;
         }
     }
+
+    /// <summary>A quiet bridge has the same time to collect an early result as one that expires.</summary>
+    internal void Finished(string token)
+    {
+        lock (_gate)
+        {
+            if (_pending.FirstOrDefault(item => WaitingToUnlock.FixedEquals(item.Token, token)) is { } watch)
+            {
+                watch.Finished = clock.GetTimestamp();
+            }
+        }
+    }
+
+    private bool Expired(Watch watch) =>
+        clock.GetElapsedTime(watch.Started) >= _lifetime
+        || watch.Finished is { } finished && clock.GetElapsedTime(finished) >= WaitingToUnlock.UnlockedHeld;
 
     /// <summary>Stops following a result its bridge acknowledged.</summary>
     internal void Forget(string token)
@@ -111,7 +132,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
                     return;
                 }
 
-                _pending.RemoveAll(item => clock.GetElapsedTime(item.Started) >= _lifetime);
+                _pending.RemoveAll(Expired);
                 StopIfEmpty();
             }
         }
@@ -160,13 +181,13 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
                 return new JsonObject { ["refusal"] = "keypaste did not hold the request" };
             }
 
-            var stopped = watch.Source.Stopped;
-            if (stopped)
+            // An ordinary poll can take back a wait for a closed vault. A withdrawal still reaches the app.
+            if (kind == "wait-state" && watch.Source.Stopped)
             {
                 waiting.CancelAgent(watch.Token, watch.VaultKey, released: true);
             }
 
-            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, withdraw: !stopped && kind == "cancel-wait");
+            var reply = LockedAppEndpoint.Status(waiting, watch.Token, watch.VaultKey, withdraw: kind == "cancel-wait");
             if (EndpointLines.Text(reply, "state") != nameof(UnlockWaitState.Waiting))
             {
                 finished = watch.Token;

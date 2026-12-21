@@ -454,8 +454,8 @@ internal static class ToolText
     /// <summary>Why a call was refused when the app is open and locked on the vault and nobody unlocked it while the call waited.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
-        but this vault is locked in it. This call waited on keypaste's unlock screen and nobody
-        unlocked the vault in time, so keypaste released nothing, whatever this agent's settings say.
+        but this vault is locked in it. The wait ended before the vault was unlocked, so keypaste
+        released nothing, whatever this agent's settings say.
 
         Ask the person you are working with to unlock this vault in the keypaste app, and ask again
         once it is unlocked. This call was recorded in the audit log as denied.
@@ -638,6 +638,12 @@ internal static class ToolText
         keypaste: DENIED. That item is outside what this agent can see, so keypaste will not discuss
         it at all, and approving this request could not change that. What an agent can see is set
         by any --expose in this server's MCP configuration. Do not retry this request.
+        """;
+
+    /// <summary>Why a call was refused while the app was still writing its line.</summary>
+    internal const string AuditPending = """
+        keypaste: DENIED. The app was still recording this request when the bridge stopped waiting.
+        The bridge could not confirm the audit entry. Nothing was released or changed.
         """;
 
     /// <summary>Why a call was refused when the log could not be written.</summary>

@@ -46,6 +46,9 @@ internal enum ApproverOutcome
 
     /// <summary>The app could not record the wait's refusal. The bridge must record the failure.</summary>
     Unrecorded = 9,
+
+    /// <summary>The app was still recording the refusal when the bridge stopped waiting.</summary>
+    Recording = 10,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -327,6 +330,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                         return new(null, ApproverOutcome.StayedLocked);
                     case UnlockHoldOutcome.Unrecorded:
                         return new(null, ApproverOutcome.Unrecorded);
+                    case UnlockHoldOutcome.Recording:
+                        return new(null, ApproverOutcome.Recording);
                     case UnlockHoldOutcome.Refused:
                         return new(null, ApproverOutcome.LockedFull);
                     case UnlockHoldOutcome.StartFailed:

@@ -195,6 +195,11 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
         line.Entries = reply?.Entries;
         line.Session = reply?.Session;
 
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return ToolResults.Refuse(ToolText.AuditPending);
+        }
+
         // A value keypaste cannot record is one it does not hand over (T-6).
         var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
         if (recorded is false)

@@ -123,7 +123,8 @@ public sealed class WaitingToUnlock
     private readonly List<UnlockWait> _waiting = [];
     private readonly Dictionary<string, ITimer> _expiries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _unlocked = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _ending = new(StringComparer.Ordinal);
+    // A batch reserves its outcomes together. Null marks the one thread already finishing a row.
+    private readonly Dictionary<string, UnlockWaitEnd?> _ending = new(StringComparer.Ordinal);
     private readonly Queue<(string Token, string VaultKey, bool Recorded, long Finished)> _receipts = [];
     private bool _closing;
 
@@ -155,7 +156,7 @@ public sealed class WaitingToUnlock
 
             lock (_gate)
             {
-                return [.. _waiting.Where(request => !_ending.Contains(request.Token))];
+                return [.. _waiting.Where(request => !_ending.ContainsKey(request.Token))];
             }
         }
     }
@@ -170,8 +171,8 @@ public sealed class WaitingToUnlock
     public UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, out string refusal) =>
         TryAdd(kind, requester, vault, asked, null, out refusal);
 
-    /// <summary>Holds a browser's request, whose words keypaste wrote from its pairing, page and action.</summary>
-    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal)
+    /// <summary>Holds a browser's details or reserves a receipt for a bridge before admitting its request.</summary>
+    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(vault);
@@ -204,6 +205,13 @@ public sealed class WaitingToUnlock
 
             var token = forBrowser?.Token ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, _clock.GetUtcNow() + Expiry) { ForBrowser = forBrowser };
+            // Never display or acknowledge a wait whose bridge would lose the result on a change of vault.
+            if (reserve is not null && !reserve(held))
+            {
+                refusal = "keypaste cannot confirm this request right now";
+                return null;
+            }
+
             _waiting.Add(held);
             _expiries[token] = _clock.CreateTimer(_ => ExpireDue(), null, Expiry, Timeout.InfiniteTimeSpan);
         }
@@ -220,7 +228,7 @@ public sealed class WaitingToUnlock
     {
         ArgumentNullException.ThrowIfNull(token);
 
-        ExpireDue();
+        ExpireDue(request => FixedEquals(request.Token, token));
         var now = _clock.GetUtcNow();
 
         lock (_gate)
@@ -273,7 +281,7 @@ public sealed class WaitingToUnlock
         bool Matches(UnlockWait request) =>
             request.Kind == UnlockWaitKind.Agent && request.VaultKey == vaultKey && FixedEquals(request.Token, token);
 
-        ExpireDue();
+        ExpireDue(Matches);
         End(Matches, released ? UnlockWaitEnd.Released : UnlockWaitEnd.Cancelled);
 
         lock (_gate)
@@ -314,7 +322,7 @@ public sealed class WaitingToUnlock
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
-    private void ExpireDue()
+    private void ExpireDue(Func<UnlockWait, bool>? only = null)
     {
         lock (_gate)
         {
@@ -325,20 +333,34 @@ public sealed class WaitingToUnlock
         }
 
         var now = _clock.GetUtcNow();
-        End(request => now >= request.Expires, UnlockWaitEnd.Expired);
+        End(request => now >= request.Expires, UnlockWaitEnd.Expired, only);
     }
 
-    private void End(Func<UnlockWait, bool> which, UnlockWaitEnd end)
+    private void End(Func<UnlockWait, bool> which, UnlockWaitEnd end, Func<UnlockWait, bool>? only = null)
     {
-        List<UnlockWait> ending;
-
+        List<UnlockWait> ending = [];
         lock (_gate)
         {
-            ending = [.. _waiting.Where(request => !_ending.Contains(request.Token) && which(request))];
-
-            foreach (var request in ending)
+            foreach (var request in _waiting)
             {
-                _ending.Add(request.Token);
+                if (only is not null && !only(request))
+                {
+                    continue;
+                }
+
+                // Only a check for this agent can finish its reserved row ahead of a slow batch.
+                if (_ending.TryGetValue(request.Token, out var reserved))
+                {
+                    if (only is not null && request.Kind == UnlockWaitKind.Agent && reserved is not null)
+                    {
+                        ending.Add(request);
+                    }
+                }
+                else if (which(request))
+                {
+                    _ending.Add(request.Token, end);
+                    ending.Add(request);
+                }
             }
         }
 
@@ -347,47 +369,60 @@ public sealed class WaitingToUnlock
             return;
         }
 
-        // Recorded before the request leaves the list, so its requester cannot read that it is gone before the line is written.
-        foreach (var request in ending.Where(_ => end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released)))
+        List<UnlockWaitEnded> finished = [];
+        foreach (var request in ending)
         {
-            // An agent cancelling across a refusal or a lost reply must learn of this same append.
-            var recorded = Record(request, end);
-            if (request.Kind == UnlockWaitKind.Agent)
+            UnlockWaitEnd outcome;
+            lock (_gate)
             {
-                lock (_gate)
+                if (!_ending.TryGetValue(request.Token, out var reserved) || reserved is null)
                 {
-                    _receipts.Enqueue((request.Token, request.VaultKey, recorded, _clock.GetTimestamp()));
+                    continue;
                 }
+
+                outcome = reserved.Value;
+                _ending[request.Token] = null;
             }
-        }
 
-        var now = _clock.GetUtcNow();
-
-        lock (_gate)
-        {
-            foreach (var request in ending)
+            // Publish the result and remove this row together, before starting another write.
+            bool? recorded = outcome is UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released ? null : Record(request, outcome);
+            lock (_gate)
             {
+                if (request.Kind == UnlockWaitKind.Agent)
+                {
+                    if (recorded is { } written)
+                    {
+                        _receipts.Enqueue((request.Token, request.VaultKey, written, _clock.GetTimestamp()));
+                    }
+
+                    AgentReceipts.Finished(request.Token);
+                }
+
                 _waiting.Remove(request);
                 _ending.Remove(request.Token);
-
                 if (_expiries.Remove(request.Token, out var expiry))
                 {
                     expiry.Dispose();
                 }
 
-                if (end == UnlockWaitEnd.Unlocked)
+                if (outcome == UnlockWaitEnd.Unlocked)
                 {
-                    _unlocked[request.Token] = now + UnlockedHeld;
+                    _unlocked[request.Token] = _clock.GetUtcNow() + UnlockedHeld;
                 }
             }
+
+            finished.Add(new UnlockWaitEnded(request, outcome));
         }
 
-        foreach (var request in ending)
+        foreach (var result in finished)
         {
-            Ended?.Invoke(this, new UnlockWaitEnded(request, end));
+            Ended?.Invoke(this, result);
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        if (finished.Count > 0)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private bool Record(UnlockWait request, UnlockWaitEnd end)

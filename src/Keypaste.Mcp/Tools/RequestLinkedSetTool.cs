@@ -86,7 +86,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
             }
         }
 
-        if (!verdict.Recorded
+        if (!verdict.AppOwnsLine
             && !audit.TryAppend(
                 RequestRecords.SetRefused(client, null, items ?? [], reason, verdict.Method, verdict.Reason, [], options.Exposure.Globs, verdict.Session, verdict.Route is { } route ? route.Key : vaults.SoleKey),
                 out _))
@@ -143,6 +143,11 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
             },
             cancellationToken).ConfigureAwait(false);
 
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return new Verdict(AuditMethod.Failed, ToolText.AuditPending, Refusal: ToolText.AuditPending) { AppOwnsLine = true };
+        }
+
         var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
         if (recorded is false)
         {
@@ -152,7 +157,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
         // After the exchange as well as before: a person can say yes between the client giving up and the reply arriving.
         if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
-            return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = recorded is true };
+            return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { AppOwnsLine = recorded is true };
         }
 
         if (outcome == ApproverOutcome.Busy)
@@ -169,7 +174,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
                 ApproverOutcome.Failed => new Verdict(AuditMethod.Failed, "the approver could not be asked"),
 
                 // The app's line for the wait is this call's one record (law 3).
-                ApproverOutcome.StayedLocked => new Verdict(AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { Recorded = true },
+                ApproverOutcome.StayedLocked => new Verdict(AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { AppOwnsLine = true },
                 _ => new Verdict(
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
@@ -183,11 +188,11 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
             // A grant this bridge refuses is not the owner's line for it, so the bridge writes its own.
             return new Verdict(reply.Decision == AuditDecision.Granted ? AuditMethod.Failed : reply.Method, reply.Reason, Session: reply.Session)
             {
-                Recorded = reply.Decision != AuditDecision.Granted,
+                AppOwnsLine = reply.Decision != AuditDecision.Granted,
             };
         }
 
-        return new Verdict(reply.Method, reply.Reason, reply.Fields, Session: reply.Session) { Recorded = true };
+        return new Verdict(reply.Method, reply.Reason, reply.Fields, Session: reply.Session) { AppOwnsLine = true };
     }
 
     /// <summary>The <c>items</c> argument, or null when it is not an array of objects each holding a string entry and field and nothing else.</summary>
@@ -236,8 +241,8 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
         string? Refusal = null,
         string? Session = null)
     {
-        /// <summary>Whether the owner recorded this call, so the bridge writes no line of its own.</summary>
-        public bool Recorded { get; init; }
+        /// <summary>Whether the app recorded this call or is still writing its line.</summary>
+        public bool AppOwnsLine { get; init; }
 
         /// <summary>The vault the set went to, or null when it went to none.</summary>
         public VaultRoute? Route { get; init; }
