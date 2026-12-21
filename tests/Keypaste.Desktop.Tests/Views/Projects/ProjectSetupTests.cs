@@ -472,7 +472,18 @@ public sealed class ProjectSetupTests
     public Task Blank_reaches_the_setup_box_and_the_same_folder_switch_after_hiding_and_saving() => OnBlank((window, shell, clipboard, folder) =>
     {
         var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        Assert.True(Named<StackPanel>("ProjectSetup").IsEffectivelyVisible);
+        var setup = Named<StackPanel>("ProjectSetup");
+        Assert.True(setup.IsEffectivelyVisible);
+        var table = Assert.Single(setup.Children.OfType<BoxedTable>());
+        var steps = Assert.IsType<StackPanel>(table.Content);
+        Assert.Equal([44d, 44d, 44d], steps.Children.Select(row => row.Bounds.Height));
+        Assert.Equal(132, table.Bounds.Height);
+        Assert.Equal(16, setup.Children[0].Bounds.Height);
+        var hide = Named<Button>("HideProjectSetup");
+        Assert.Equal(20, hide.Bounds.Height);
+        Assert.Equal(11.5, hide.FontSize);
+        var numbers = steps.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("step-number")).ToArray();
+        Assert.Equal([11d, 11d, 11d], numbers.Select(number => Assert.IsType<TextBlock>(number.Child).FontSize));
         Assert.Equal("dev", Named<TextBlock>("StageTitle").Text);
         Assert.Equal("billing-api", Named<TextBlock>("StageSubtitle").Text);
         var stages = Named<ListBox>("StageRows");
@@ -481,7 +492,7 @@ public sealed class ProjectSetupTests
         Assert.Equal("dev, default", ControlAutomationPeer.CreatePeerForElement(selected).GetName());
         var state = Assert.Single(stages.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == Strings.DefaultWord && block.IsEffectivelyVisible);
         Assert.Equal("dev, default", AutomationProperties.GetName(state.GetVisualParent()!));
-        Assert.Null(Named<Border>("VariablesCard").BorderBrush);
+        Assert.Equal(0, Named<Border>("VariablesCard").BoxShadow.Count);
         Assert.True(Named<Button>("AddStage").IsEffectivelyEnabled);
         Assert.False(Named<Button>("CopyAsDotEnv").IsEffectivelyVisible);
         Assert.Equal("keypaste run -- npm run dev", Named<TextBlock>("ProjectRunExample").Text);
@@ -515,7 +526,7 @@ public sealed class ProjectSetupTests
         Assert.Same(projects, shell.Content);
         Assert.Equal("dev", projects.OpenProject!.SelectedStageRow?.ToString());
         Assert.Same(projects.OpenProject.SelectedStageRow, stages.SelectedItem);
-        Assert.NotNull(Named<Border>("VariablesCard").BorderBrush);
+        Assert.Equal(1, Named<Border>("VariablesCard").BoxShadow.Count);
         Assert.False(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
         var rows = Named<StackPanel>("AllowedFolders");
         var linked = Assert.Single(rows.GetVisualDescendants().OfType<ToggleSwitch>());

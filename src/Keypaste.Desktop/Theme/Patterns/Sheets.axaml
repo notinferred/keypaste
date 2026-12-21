@@ -16,8 +16,8 @@
       ListBox.sheets-choice             a segmented choice that fills its cell, each segment centred
       :is(Control).sheets-spaced        a group of a sheet's form, 14 under the one before it
       Panel.sheets-file-frame           the file card's place, 16 under what precedes it; Rectangle.sheets-dashed its dashed hairline once
-                                        the file is done with, and Border.sheets-file.done the card on no fill inside it
-      Border.sheets-file                the file card: a boxed table 16 under what precedes it, 14 by 12 in, its parts 12 apart
+                                        the file is done with, and ctl:BoxedTable.sheets-file.done the card on no fill inside it
+      ctl:BoxedTable.sheets-file          the file card: a boxed table 16 under what precedes it, 14 by 12 in, its parts 12 apart
       TextBlock.sheets-file-name        the file's name in the monospace and the ink; sheets-file-sub what it holds, meta size in muted, 2 under
       StackPanel.sheets-file-state      Locked, Unlocked, Imported or Can't read at the card's end: its icon and words 6 apart, meta size
       TextBlock.sheets-lead             a field's or a table's label 18 under what precedes it
@@ -141,7 +141,7 @@
   <Style Selector="Panel.sheets-file-frame">
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
   </Style>
-  <Style Selector="Panel.sheets-file-frame > Border.sheets-file">
+  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file">
     <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="Panel.sheets-file-frame > Rectangle.sheets-dashed">
@@ -151,30 +151,30 @@
     <Setter Property="StrokeThickness" Value="{StaticResource KpSheetsDashedStroke}" />
     <Setter Property="StrokeDashArray" Value="4,3" />
   </Style>
-  <Style Selector="Panel.sheets-file-frame > Border.sheets-file.done">
+  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file.done">
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
-  <Style Selector="Border.sheets-file">
+  <Style Selector="ctl|BoxedTable.sheets-file">
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
     <Setter Property="Padding" Value="{StaticResource KpSheetsFilePad}" />
   </Style>
-  <Style Selector="Border.sheets-file.done">
+  <Style Selector="ctl|BoxedTable.sheets-file.done">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.sheets-file > Grid">
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
   </Style>
-  <Style Selector="Border.sheets-file > Grid > ctl|KpIcon">
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.sheets-file.top > Grid > ctl|KpIcon">
+  <Style Selector="ctl|BoxedTable.sheets-file.top > Grid > ctl|KpIcon">
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
   </Style>
-  <Style Selector="Border.sheets-file > Grid > StackPanel">
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid > StackPanel">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.sheets-file-name">
@@ -197,7 +197,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpSheetsStateGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.sheets-file.top > Grid > StackPanel.sheets-file-state">
+  <Style Selector="ctl|BoxedTable.sheets-file.top > Grid > StackPanel.sheets-file-state">
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="StackPanel.sheets-file-state > ctl|KpIcon">

@@ -68,7 +68,7 @@
   </Style>
   <!-- A link in a note keeps its 20 high target, reaching into the note's padding, so the note is its line's height as drawn. -->
   <Style Selector="Border.note Grid.note-line Button.link">
-    <Setter Property="Margin" Value="{StaticResource KpNoteLinkOutset}" />
+    <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.note > Grid.note-line > ctl|KpIcon">
@@ -79,12 +79,6 @@
   <Style Selector="StackPanel.item-heading">
     <Setter Property="Spacing" Value="{StaticResource KpItemHeadingSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
-  <!-- The item's rows share one name column, fixed at the design's 220 (DESIGN, name-column): its label column is 220 less the 17 a value's cell
-       sets its words in by, so a value starts 220 after its name. -->
-  <Style Selector="ScrollViewer.item-rows">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpItemLabelColumnWidth}" />
   </Style>
 
   <!-- The line under the title: the meta size in the muted text; a project's name in the monospace. -->
@@ -106,8 +100,9 @@
        draws the edit line under its value, and the pointer over a row fills it. -->
   <Style Selector="Border.fields">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
+  </Style>
+  <Style Selector="Border.fields:not(.empty-stage)">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->
   <Style Selector="Button.field-add">
@@ -136,7 +131,6 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="0" />
     <Setter Property="Focusable" Value="True" />
-    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
     <!-- A row the keyboard reached draws the focus ring round it. -->
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
@@ -228,41 +222,22 @@
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- Details' name column is the design's 220, its labels not in a value's cell. -->
-  <Style Selector="Border.details">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpNameColumnWidth}" />
-  </Style>
-  <!-- A boxed table's rows run its whole width, hairline and all, their words 14 in at the start and 12 at the end. -->
-  <Style Selector="Border.details ctl|FieldRow">
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="Border.details ctl|FieldRow /template/ Grid#Columns">
-    <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
   <!-- A boxed table's values are set as drawn, without the field rows' -0.01em. -->
-  <Style Selector="Border.details ctl|FieldRow.item-field :is(TextBlock).value">
+  <Style Selector="ctl|FieldRow.boxed.item-field :is(TextBlock).value">
     <Setter Property="LetterSpacing" Value="0" />
   </Style>
-  <Style Selector="Border.details ctl|FieldRow /template/ TextBlock#Label">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Border.details ctl|FieldRow.top-label /template/ TextBlock#Label">
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0" />
-  </Style>
   <!-- An item's mark in Details: its value where the values start and the chevron just after it, a choice in place (A78). -->
-  <Style Selector="Border.details ctl|FieldRow ComboBox.mark">
+  <Style Selector="ctl|FieldRow.boxed ComboBox.mark">
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Padding" Value="0" />
   </Style>
   <!-- Its two choices open under it, their box from 8 before the value, as a menu under its words. -->
-  <Style Selector="Border.details ctl|FieldRow ComboBox.mark /template/ Popup#PART_Popup">
+  <Style Selector="ctl|FieldRow.boxed ComboBox.mark /template/ Popup#PART_Popup">
     <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
     <Setter Property="HorizontalOffset" Value="{DynamicResource KpMarkChoiceMenuOffset}" />
   </Style>
@@ -376,12 +351,13 @@
   <Style Selector="Grid.code-value">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpCodeRingGap}" />
   </Style>
-  <!-- A certificate's facts, boxed under its row, their words 12 in. -->
-  <Style Selector="Border.cert-facts">
+  <!-- The certificate's four facts have shorter labels than the item fields. -->
+  <Style Selector="ctl|BoxedTable.cert-facts">
     <Setter Property="Margin" Value="{StaticResource KpCertFactsMargin}" />
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpCertFactsLabelWidth}" />
   </Style>
-  <Style Selector="Border.cert-facts > Grid">
-    <Setter Property="Margin" Value="{StaticResource KpCertFactsPad}" />
+  <Style Selector="Grid.expiry-line > TextBlock.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector="Grid.expiry-line, Grid.held-type">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMarkWordsSpacing}" />

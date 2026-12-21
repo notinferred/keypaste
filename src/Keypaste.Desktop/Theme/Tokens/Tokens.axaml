@@ -231,9 +231,9 @@
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
-  <GridLength x:Key="KpNameColumnLength">220</GridLength>
-  <!-- The name column inside a field row whose value sits in a cell: 220 less the cell's 17 inset (the row's 8, the cell's 1 edge and its 8). -->
-  <x:Double x:Key="KpItemLabelColumnWidth">203</x:Double>
+  <!-- Below the name column's cap, leave two fifths of the room after actions to the value. -->
+  <GridLength x:Key="KpNameShare">3*</GridLength>
+  <GridLength x:Key="KpValueShare">2*</GridLength>
   <x:Double x:Key="KpSearchWidth">480</x:Double>
   <x:Double x:Key="KpSheetWidth">520</x:Double>
   <x:Double x:Key="KpCardWidth">380</x:Double>
@@ -300,7 +300,7 @@
   <x:Double x:Key="KpRowMargin">6</x:Double>
   <x:Double x:Key="KpSectionGap">22</x:Double>
   <Thickness x:Key="KpNotePad">12,10</Thickness>
-  <!-- The item pane's parts: a form inside it, the health line's gaps, Details 22 under the rows (the column's 16 and 6 more), its label 6 over
+  <!-- The item pane's parts: a form inside it, the health line's gaps, the space before Details, its label 6 over
        its table, and a Details line's mark or tag 8 from its words. -->
   <Thickness x:Key="KpFormPad">16</Thickness>
   <x:Double x:Key="KpHealthSpacing">8</x:Double>
@@ -310,7 +310,8 @@
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
   <Thickness x:Key="KpNoteUnder">0,0,0,6</Thickness>
-  <Thickness x:Key="KpNoteLinkOutset">0,-2</Thickness>
+  <!-- A 20px link can sit in a 16px line without shrinking its target. -->
+  <Thickness x:Key="KpInlineLinkOutset">0,-2</Thickness>
   <Thickness x:Key="KpAgentMarkAfter">8,0,0,0</Thickness>
   <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
   <!-- Hover buttons side by side, 2 apart. -->
@@ -323,11 +324,10 @@
   <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
-  <!-- A field's row and its value's cell: the row 14 in from its group's edges and 40 high at least, its columns 5 from its top and bottom
+  <!-- A field's row and its value's cell: the row 14 in from its group's edges and 38 high at least, its columns 5 from its top and bottom
        and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value; the dot before a
        changed row's label, 6 across, 10 before it. -->
   <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
-  <x:Double x:Key="KpFieldRowMinHeight">40</x:Double>
   <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
   <x:Double x:Key="KpLabelGripWidth">8</x:Double>
@@ -394,8 +394,7 @@
   <!-- An edited field's slot: its eye and its menu, 24 each. -->
   <GridLength x:Key="KpCellActionColumn">24</GridLength>
   <!-- A certificate's facts under its row: names in a 110 column, a fact to a 32 line. -->
-  <GridLength x:Key="KpCertFactsNameColumn">110</GridLength>
-  <GridLength x:Key="KpCertFactsRow">32</GridLength>
+  <x:Double x:Key="KpCertFactsLabelWidth">140</x:Double>
   <x:Double x:Key="KpTypeChipMaxWidth">160</x:Double>
   <x:Double x:Key="KpTypeChipSpacing">6</x:Double>
   <x:Double x:Key="KpTypeChipHeight">24</x:Double>
@@ -408,8 +407,7 @@
   <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
   <!-- A one-time code: its ring 8 after its Copy. -->
   <x:Double x:Key="KpCodeRingGap">8</x:Double>
-  <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
-  <Thickness x:Key="KpCertFactsPad">12,0</Thickness>
+  <Thickness x:Key="KpCertFactsMargin">0,10,0,14</Thickness>
   <Thickness x:Key="KpUrlBreaksMargin">14,0,14,8</Thickness>
   <x:Double x:Key="KpUrlLinesSpacing">4</x:Double>
   <Thickness x:Key="KpUrlNoteMargin">8,0,0,0</Thickness>
@@ -578,6 +576,7 @@
   <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-4</Thickness>
   <x:Double x:Key="KpStepRowHeight">44</x:Double>
   <x:Double x:Key="KpStepDotSize">20</x:Double>
+  <x:Double x:Key="KpStepNumberFontSize">11</x:Double>
   <x:Double x:Key="KpCommandChipHeight">28</x:Double>
   <Thickness x:Key="KpCommandChipPadding">10,0,4,0</Thickness>
   <x:Double x:Key="KpCommandChipGap">10</x:Double>
@@ -645,8 +644,6 @@
   <Thickness x:Key="KpBoxedRowInset">14,0,12,0</Thickness>
   <x:Double x:Key="KpFlowBoxColumnGap">12</x:Double>
   <x:Double x:Key="KpFlowMarkGap">10</x:Double>
-  <x:Double x:Key="KpFlowPairGap">8</x:Double>
-  <x:Double x:Key="KpFlowPairNameWidth">110</x:Double>
   <!-- A wide button 24 under what precedes it, 14 under a table; a centred line 24 under; a section 22 under; a step's foot 28 under, its
        buttons 8 apart; the waiting requests' heading 28 under Unlock and 6 over their table; the reassurance line 18 under the field; a note's
        box 14 under; the strength meter 12 under its field. -->
@@ -882,7 +879,6 @@
   <x:Double x:Key="KpPlaceHeaderGap">14</x:Double>
   <Thickness x:Key="KpPlacePagePad">36,0,36,24</Thickness>
   <Thickness x:Key="KpPlaceFixedPagePad">24,0,0,0</Thickness>
-  <x:Double x:Key="KpPlaceLabelWidth">206</x:Double>
   <Thickness x:Key="KpPlaceNoticesPad">36,20,36,0</Thickness>
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
 

@@ -22,7 +22,7 @@
 
     <!-- One boxed table (A50): what agents can see, hosts and references, what they get when they ask, each type's own under Per type,
          run, and how long a new Always allow lasts, each a menu or a switch at the row's end. -->
-    <Border Name="EveryAgentTable" Classes="boxed-table" IsVisible="{Binding !HasProblem}">
+    <ctl:BoxedTable Name="EveryAgentTable" IsVisible="{Binding !HasProblem}">
       <ctl:GroupedRows>
         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CanSee}">
           <TextBlock Name="EveryAgentCanSee" Classes="cell" Text="{Binding CanSee}" ToolTip.Tip="{Binding CanSee}" />
@@ -142,12 +142,12 @@
           </ctl:FieldRow.Actions>
         </ctl:FieldRow>
       </ctl:GroupedRows>
-    </Border>
+    </ctl:BoxedTable>
 
     <!-- Rules narrower than the table above: for an agent, this vault, a project or every type. The most specific rule decides. -->
     <StackPanel Name="ScopedRulesSection" Classes="section" IsVisible="{Binding !HasProblem}">
       <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.MoreSpecificRules}" />
-      <Border Classes="group" IsVisible="{Binding HasScopedRules}">
+      <ctl:BoxedTable IsVisible="{Binding HasScopedRules}">
         <ItemsControl Name="ScopedRules" ItemsSource="{Binding ScopedRules}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -166,29 +166,29 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Border>
-      <Border Classes="group">
+      </ctl:BoxedTable>
+      <ctl:BoxedTable>
         <ctl:GroupedRows>
-          <ctl:FieldRow Label="{x:Static res:Strings.FieldType}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
             <ComboBox Name="NewRuleType" Classes="field rule-choice" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
           </ctl:FieldRow>
           <!-- With one answer, the agent and the project are said rather than offered: the rule's reach stays in view. -->
-          <ctl:FieldRow Label="{x:Static res:Strings.Agent}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agent}">
             <Panel>
               <ComboBox Name="NewRuleAgent" Classes="field rule-choice" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
               <TextBlock Name="NewRuleOnlyAgent" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewAgent.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesAgent}" />
             </Panel>
           </ctl:FieldRow>
-          <ctl:FieldRow Label="{x:Static res:Strings.Vault}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vault}">
             <ComboBox Name="NewRuleVault" Classes="field rule-choice" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
           </ctl:FieldRow>
-          <ctl:FieldRow Label="{x:Static res:Strings.Project}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Project}">
             <Panel>
               <ComboBox Name="NewRuleProject" Classes="field rule-choice" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
               <TextBlock Name="NewRuleOnlyProject" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewProject.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesProject}" />
             </Panel>
           </ctl:FieldRow>
-          <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Rule}">
             <WrapPanel Classes="button-row">
               <Border Classes="segmented" HorizontalAlignment="Left">
                 <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
@@ -214,7 +214,7 @@
             </WrapPanel>
           </ctl:FieldRow>
         </ctl:GroupedRows>
-      </Border>
+      </ctl:BoxedTable>
       <TextBlock Name="ScopeNow" Classes="caption" TextWrapping="Wrap" Text="{Binding ScopeNow}" />
     </StackPanel>
 

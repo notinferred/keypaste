@@ -33,10 +33,10 @@
       Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
       ItemsControl.choice-indent  choices under the one they belong to, 24 in
       Grid.lines-label            over lines a sheet shows, what they are in the label size and dim, and their file in mono at the end, 6 above
-      Border.diff                 lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
+      ctl:BoxedTable.diff         lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
                                   their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
       Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 40 high
-      Border.boxed-table.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
+      ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.list-scope       the vault menu over Security's list, in from the list's sides as its header
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
       Grid.login-row              a login a finding names: its icon, its name and line, 10 apart
@@ -154,9 +154,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->
-  <Style Selector="Panel.place-pages">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpPlaceLabelWidth}" />
-  </Style>
   <Style Selector="ContentPresenter.place-page">
     <Setter Property="Margin" Value="{StaticResource KpPlacePagePad}" />
   </Style>
@@ -286,10 +283,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.diff">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  <Style Selector="ctl|BoxedTable.diff">
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpDiffPad}" />
   </Style>
@@ -342,9 +336,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.boxed-table.in-sheet">
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />
   </Style>
   <Style Selector="Grid.found-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
@@ -425,6 +416,7 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="ctl|FieldRow.wide /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>

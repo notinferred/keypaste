@@ -55,6 +55,11 @@
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
+  <!-- The table label's 16px line leaves the link its full 20px target. -->
+  <Style Selector="Grid.setup-heading > Button.link">
+    <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Border.project-step">
     <Setter Property="MinHeight" Value="{StaticResource KpStepRowHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
@@ -70,6 +75,9 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderStrong}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+  <Style Selector="Border.project-step Border.step-number > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpStepNumberFontSize}" />
   </Style>
   <Style Selector="Border.project-step Button.choose">
     <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
@@ -99,10 +107,6 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
-  <!-- In an empty new project, Add a variable stands alone without a table rule. -->
-  <Style Selector="Border.fields.empty-stage">
-    <Setter Property="BorderBrush" Value="{x:Null}" />
-  </Style>
   <Style Selector="ctl|FieldRow.variable-row">
     <Setter Property="Background" Value="Transparent" />
   </Style>

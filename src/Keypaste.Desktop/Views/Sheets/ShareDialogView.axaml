@@ -44,7 +44,7 @@
           <!-- The link made, as a boxed table of the link and its passphrase, its terms, and why it is not shown again. -->
           <StackPanel Name="ShareMade" IsVisible="{Binding IsMade}">
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.LinkCreated}" />
-            <Border Classes="boxed">
+            <ctl:BoxedTable>
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto">
@@ -96,7 +96,7 @@
                   </Grid>
                 </Border>
               </StackPanel>
-            </Border>
+            </ctl:BoxedTable>
             <TextBlock Classes="fw-help" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
             <TextBlock x:Name="SharedTerms" Classes="sheets-line" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
             <TextBlock x:Name="SharedKeyNote" Classes="fw-help" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
@@ -129,7 +129,7 @@
             </RadioButton>
 
             <!-- Expires and Views as one boxed table, each row its menu. -->
-            <Border Classes="boxed sheets-spaced">
+            <ctl:BoxedTable Classes="sheets-spaced">
               <StackPanel>
                 <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
@@ -152,7 +152,7 @@
                   </Grid>
                 </Border>
               </StackPanel>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
 
         </StackPanel>

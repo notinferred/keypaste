@@ -22,7 +22,7 @@
             <StackPanel Classes="finding-page">
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LoginsThatShareIt}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ItemsControl Name="ReusedLogins" ItemsSource="{Binding Logins}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -43,7 +43,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.HowToFixIt}" />
@@ -66,7 +66,7 @@
             <StackPanel Classes="finding-page">
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.TheLogin}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                       <ctl:FieldRow Classes="boxed wide">
                                       <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
@@ -81,7 +81,7 @@
                                       </ctl:FieldRow.Actions>
                                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
               <StackPanel Classes="section" IsVisible="{Binding SaysHowToFix}">
                 <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.HowToFixIt}" />
@@ -100,8 +100,8 @@
           </DataTemplate>
 
           <DataTemplate DataType="securityvm:RecommendationRow">
-            <Border Classes="group boxed">
-              <ctl:FieldRow Classes="wide" AutomationProperties.Name="{Binding Description}">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide" AutomationProperties.Name="{Binding Description}">
                 <StackPanel Classes="finding-stack">
                   <Grid Classes="opens-item finding-row tight" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
                     <ToggleButton Classes="disclosure" IsVisible="{Binding HasSeveralKeys}" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center"
@@ -156,11 +156,11 @@
                   </Border>
                 </StackPanel>
               </ctl:FieldRow>
-            </Border>
+            </ctl:BoxedTable>
           </DataTemplate>
           <DataTemplate DataType="securityvm:LostTagRow">
-            <Border Classes="group boxed">
-              <ctl:FieldRow Classes="wide">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide">
                 <StackPanel Classes="finding-stack">
                   <Grid Classes="opens-item finding-row" ColumnDefinitions="*,Auto" Background="Transparent"
                         AutomationProperties.Name="{Binding Description}">
@@ -200,11 +200,11 @@
                   </Border>
                 </StackPanel>
               </ctl:FieldRow>
-            </Border>
+            </ctl:BoxedTable>
           </DataTemplate>
           <DataTemplate DataType="securityvm:ReminderRow">
-            <Border Classes="group boxed">
-              <ctl:FieldRow Classes="wide">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
                   <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
@@ -226,13 +226,13 @@
                   <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
                 </Grid>
               </ctl:FieldRow>
-            </Border>
+            </ctl:BoxedTable>
           </DataTemplate>
           <DataTemplate DataType="vm:GuessedFieldRow">
             <StackPanel Classes="section">
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
-            <Border Classes="group boxed">
-              <ctl:FieldRow Classes="wide">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
                   <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
@@ -248,13 +248,13 @@
                   <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
                 </Grid>
               </ctl:FieldRow>
-            </Border>
+            </ctl:BoxedTable>
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenAnItemToChangeAFieldsType}" />
             </StackPanel>
           </DataTemplate>
           <DataTemplate DataType="vm:ConflictedCopyRow">
-            <Border Classes="group boxed">
-              <ctl:FieldRow Classes="wide">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide">
                 <StackPanel Classes="finding-stack">
                   <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{Binding Name}" />
                   <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce}" />
@@ -267,20 +267,20 @@
                   </StackPanel>
                 </StackPanel>
               </ctl:FieldRow>
-            </Border>
+            </ctl:BoxedTable>
           </DataTemplate>
           <!-- The items left out of the checks by their mark in the vault, each with Put back. -->
           <DataTemplate DataType="securityvm:LeftOutFinding">
             <StackPanel Classes="section">
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.LeftOutOfChecksReason}" />
-            <Border Classes="group boxed">
+            <ctl:BoxedTable>
               <ItemsControl Name="LeftOutRows" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LeftOutRow">
-                    <ctl:FieldRow Classes="wide">
+                    <ctl:FieldRow Classes="boxed wide">
                       <Grid Classes="finding-row" ColumnDefinitions="Auto,*,Auto">
                         <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
                         <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
@@ -291,7 +291,7 @@
 
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </Border>
+            </ctl:BoxedTable>
             </StackPanel>
           </DataTemplate>
 
@@ -299,8 +299,8 @@
           <DataTemplate DataType="securityvm:VaultFinding">
             <Panel DataContext="{Binding Owner}" x:DataType="securityvm:RecommendationsViewModel">
               <Panel Name="FragileKeyFileCard" IsVisible="{Binding $parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
-                <Border Classes="group boxed">
-                  <ctl:FieldRow Classes="wide">
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed wide">
                     <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
                       <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -309,12 +309,12 @@
                       </StackPanel>
                     </Grid>
                   </ctl:FieldRow>
-                </Border>
+                </ctl:BoxedTable>
 
               </Panel>
               <Panel Name="KeyDerivationCard" IsVisible="{Binding !$parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
-                <Border Classes="group boxed">
-                  <ctl:FieldRow Classes="wide">
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed wide">
                     <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
                       <StackPanel Classes="finding-stack">
                         <TextBlock Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.ThisVaultProtectsItsPasswordWithOlderSettings}" />
@@ -332,7 +332,7 @@
                       </StackPanel>
                     </Grid>
                   </ctl:FieldRow>
-                </Border>
+                </ctl:BoxedTable>
 
               </Panel>
             </Panel>

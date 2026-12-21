@@ -18,7 +18,7 @@
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
     </Border>
-    <Border Classes="boxed" IsVisible="{Binding HasFacts}">
+    <ctl:BoxedTable Classes="in-sheet" IsVisible="{Binding HasFacts}">
       <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -27,13 +27,13 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="agentsvm:LooseningFact">
-            <ctl:FieldRow Label="{Binding Name}">
+            <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
               <TextBlock Classes="cell" Text="{Binding Value}" />
             </ctl:FieldRow>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </Border>
+    </ctl:BoxedTable>
     <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
       <TextBlock Text="{Binding Caption}" />
       <StackPanel Grid.Column="1">

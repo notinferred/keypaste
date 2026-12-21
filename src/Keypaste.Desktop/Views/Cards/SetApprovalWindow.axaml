@@ -30,7 +30,7 @@
       <StackPanel Classes="claim-body">
         <views:PromptHead />
         <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-        <Border Classes="claim-table">
+        <ctl:BoxedTable Classes="claim-table">
           <ScrollViewer>
             <ItemsControl Name="FieldsList" ItemsSource="{Binding Fields}">
               <ItemsControl.ItemTemplate>
@@ -43,7 +43,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-        </Border>
+        </ctl:BoxedTable>
         <Border Classes="claim-says">
           <StackPanel>
             <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">

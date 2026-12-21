@@ -218,12 +218,17 @@
   </Style>
 
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
-  <Style Selector="Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+  <Style Selector="ctl|BoxedTable Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter,
+                   Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
-  <Style Selector="Border.group Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
+  <Style Selector="ctl|BoxedTable Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                   Border.group Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
   </Style>
@@ -265,27 +270,6 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <!-- A boxed table (DESIGN, Boxed table): the table fill in a hairline ring, radius 10, rows 38 high, the name in the secondary text. -->
-  <Style Selector="Border.group.boxed">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-  </Style>
-  <Style Selector="Border.group.boxed ctl|FieldRow">
-    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
-  </Style>
-  <Style Selector="Border.group.boxed ctl|FieldRow /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="Normal" />
-  </Style>
-  <!-- A place's tables are boxed (DESIGN, Boxed table), as Border.group.boxed draws them, filling the item pane's width. -->
-  <Style Selector="views|PlaceFrame Border.group">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-  </Style>
   <Style Selector="views|PlaceFrame StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -297,35 +281,41 @@
   <!--
     A place's boxed table, as Settings draws it: rows 38 high whose words sit 14 in and 12 from the end,
     the name column the design's 220 in the muted text, then the value, then the row's control at the end.
-      Border.boxed-table      the table: its fill in a hairline ring, radius 10, giving its rows the name column
+      ctl:BoxedTable          a table with an inset ring and a shorter name column in a sheet
       ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line
       TextBlock.cell          a row's value in ink; muted for a description, mono for a path or a command
       TextBlock.table-note    one line under a table, in the label size and the muted text
   -->
-  <Style Selector="Border.boxed-table">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpNameColumnWidth}" />
+  <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
+    <Setter Property="AlignCell" Value="True" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.in-sheet">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.received">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetsRowLabelWidth}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed">
     <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed /template/ Grid#Columns">
-    <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed.tall /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpTableTallRowPad}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <!-- Received fields use the sheet's own inset. -->
+  <Style Selector="ctl|BoxedTable.received ctl|FieldRow /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpFieldRowColumnsMargin}" />
+  </Style>
   <!-- A boxed table round a form, its words 14 in, 14 down and 12 up from its foot. -->
-  <Style Selector="Border.boxed-table.padded">
+  <Style Selector="ctl|BoxedTable.padded">
     <Setter Property="Padding" Value="{StaticResource KpTableFormPad}" />
   </Style>
   <!-- A form's buttons at its end, and a row of a section's buttons, 8 apart. -->

@@ -32,9 +32,9 @@
     <TextBlock Name="SettingsProblem" Classes="body danger" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
 
     <StackPanel Classes="section" IsVisible="{Binding ChangesRun}" ctl:ShowInView.OnShow="True">
-      <Border Classes="group">
+      <ctl:BoxedTable>
         <ctl:GroupedRows>
-          <ctl:FieldRow Label="{x:Static res:Strings.MayRunCommands}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MayRunCommands}">
             <Border Classes="segmented" HorizontalAlignment="Left">
               <ItemsControl Name="RunChoices" ItemsSource="{Binding RunChoices}" ItemsPanel="{StaticResource Segments}" ItemTemplate="{StaticResource Segment}" />
             </Border>
@@ -43,7 +43,7 @@
             </ctl:FieldRow.Actions>
           </ctl:FieldRow>
         </ctl:GroupedRows>
-      </Border>
+      </ctl:BoxedTable>
     </StackPanel>
 
     <StackPanel Classes="section" IsVisible="{Binding ChangesAnswers}" ctl:ShowInView.OnShow="True">
@@ -51,7 +51,7 @@
         <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AlwaysAnswers}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Name="AnswersDone" Classes="sm" Content="{x:Static res:Strings.Done}" Command="{Binding DoneCommand}" />
       </Grid>
-      <Border Classes="group">
+      <ctl:BoxedTable>
         <ItemsControl Name="RememberedAnswers" ItemsSource="{Binding Remembered}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="agentsvm:RememberedRow">
@@ -67,7 +67,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Border>
+      </ctl:BoxedTable>
     </StackPanel>
 
   </StackPanel>

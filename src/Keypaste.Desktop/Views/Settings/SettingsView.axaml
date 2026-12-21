@@ -40,7 +40,7 @@
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Start}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.OpenAtLogin}" IsVisible="{Binding OpenAtLoginSupported}">
                       <TextBlock Name="OpenAtLoginNote" Classes="cell muted" Text="{Binding OpenAtLoginNote}" ToolTip.Tip="{Binding OpenAtLoginNote}" IsVisible="{Binding HasOpenAtLoginNote}" />
@@ -72,12 +72,12 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <StackPanel Classes="section" IsVisible="{Binding OffersSearchShortcut}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Window}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SearchFromAnyApp}">
                       <TextBlock Name="SearchShortcutShown" Classes="cell mono" Classes.warn="{Binding HasSearchShortcutNote}" Text="{Binding SearchShortcutShown}" />
@@ -95,7 +95,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
                 <Border Classes="note-box warn" IsVisible="{Binding HasSearchShortcutNote}">
                   <DockPanel>
                     <ctl:KpIcon Classes="warn" Icon="alert-triangle" DockPanel.Dock="Left" />
@@ -107,7 +107,7 @@
               <!-- Motion follows the system; Text size is the zoom. -->
               <StackPanel Classes="section" Name="AccessibilitySection">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Accessibility}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ReduceTransparency}" IsVisible="{x:Static settingsvm:SettingsViewModel.OffersReduceTransparency}">
                       <ctl:FieldRow.Actions>
@@ -121,12 +121,12 @@
                       <ComboBox Name="TextSize" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.TextSize}" />
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AgentsAndTheTerminal}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <!-- The keypaste a terminal finds, which is this computer's and no vault's: a switch that links it, or what is there instead. -->
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.UseKeypasteFromTheTerminal}" IsVisible="{Binding CliLinkSupported}">
@@ -188,7 +188,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
                 <TextBlock ctl:MachineRuns.InText="True" Name="ShellHookNote" Classes="table-note" Text="{Binding ShellHookNote}" IsVisible="{Binding !ShellHookNeedsLink}" />
                 <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkNote" Classes="table-note" Text="{Binding CliLinkNote}" IsVisible="{Binding HasCliLinkNote}" />
                 <Border Name="CliReplaceForm" Classes="form danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">
@@ -204,7 +204,7 @@
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Reminders}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RemindMeBeforeAnItemExpires}">
                       <TextBlock Classes="cell muted" Text="{x:Static res:Strings.RemindMeBeforeAnItemExpiresHelp}" />
@@ -239,12 +239,12 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisComputer}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RecentVaults}">
                       <TextBlock Name="RecentVaultsCount" Classes="cell" Text="{Binding RecentVaultsCount}" />
@@ -264,7 +264,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
                 <Border Name="ForgetAllForm" Classes="form danger" IsVisible="{Binding IsConfirmingForgetAll}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelForgetAllCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Text="{x:Static res:Strings.ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb}" Classes="form-text" />
@@ -281,7 +281,7 @@
 
               <!-- With several vaults open, the vault this section shows. -->
               <StackPanel Classes="section" IsVisible="{Binding OffersVaultChoice}">
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.VaultLabel}">
                     <ctl:FieldRow.Actions>
                       <ComboBox Name="SettingsVault" Classes="quiet"
@@ -290,13 +290,13 @@
                                 SelectedItem="{Binding ShownVault}" />
                     </ctl:FieldRow.Actions>
                   </ctl:FieldRow>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <!-- Unlock methods (A34): each method's state with its own Change… or Add…, which opens that method's form in place under the table. -->
               <StackPanel Classes="section" DataContext="{Binding Access}" x:DataType="settingsvm:VaultAccessViewModel">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.UnlockMethods}" />
-                <Border Name="UnlockMethods" Classes="boxed-table">
+                <ctl:BoxedTable Name="UnlockMethods">
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MasterPassword}">
                       <TextBlock Name="PasswordState" Classes="cell muted" Text="{Binding PasswordState}" />
@@ -330,10 +330,10 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
 
                 <!-- The method's form, in place: the current password, then only the chosen method's change. Every password field here is a MaskedInput. -->
-                <Border Name="AccessForm" Classes="boxed-table padded" IsVisible="{Binding IsFormOpen}" ctl:ShowInView.OnShow="True"
+                <ctl:BoxedTable Name="AccessForm" Classes="padded" IsVisible="{Binding IsFormOpen}" ctl:ShowInView.OnShow="True"
                         ctl:FormKeys.Confirm="{Binding ReviewCommand}" ctl:FormKeys.Cancel="{Binding CloseFormCommand}">
                   <StackPanel Classes="form-fields">
                     <StackPanel Classes="field-stack">
@@ -422,7 +422,7 @@
                       <Button Name="ReviewAccessChange" Classes="primary" Content="{x:Static res:Strings.Change}" Command="{Binding ReviewCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:BoxedTable>
 
                 <StackPanel Classes="busy-line" IsVisible="{Binding Busy}">
                   <ctl:KpIcon Classes="muted small" Icon="refresh-cw" Classes.spinning="{Binding Busy}" />
@@ -437,7 +437,7 @@
               <!-- The vault's file (A34): where it is, the copies kept of it, and a copy to take elsewhere. -->
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.File}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
                       <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
@@ -467,7 +467,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
             </StackPanel>
 
@@ -475,7 +475,7 @@
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Locking}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockAfter}">
                       <ctl:FieldRow.Actions>
@@ -503,13 +503,13 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <!-- Offered only on versions of Windows that support the request. -->
               <StackPanel Classes="section" IsVisible="{Binding OffersHideFromCapture}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Screen}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideKeypasteFromScreenCapture}">
                       <TextBlock Classes="cell muted" Text="{x:Static res:Strings.CaptureToolsHelp}" TextWrapping="Wrap" />
@@ -521,7 +521,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
                 <TextBlock Name="CaptureError" Classes="field-problem under" Text="{Binding CaptureWarning.Error}"
                            IsVisible="{Binding CaptureWarning.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
@@ -529,7 +529,7 @@
               <!-- How long the log of what was asked and given is kept on this computer. -->
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Activity}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeepActivityFor}">
                       <ctl:FieldRow.Actions>
@@ -548,7 +548,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
             </StackPanel>
 
@@ -560,10 +560,10 @@
               <StackPanel Name="BrowserFillCard" Classes="sections" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" DataContext="{Binding BrowserFill}" x:DataType="settingsvm:BrowserFillViewModel">
                 <StackPanel Classes="section">
                   <TextBlock Classes="section-heading" Text="{x:Static res:Strings.PairedBrowsers}" />
-                  <Border Classes="boxed-table padded" IsVisible="{Binding HasNoRows}">
+                  <ctl:BoxedTable Classes="padded" IsVisible="{Binding HasNoRows}">
                     <TextBlock Name="PairInTheExtension" Classes="cell muted" TextWrapping="Wrap" Text="{x:Static res:Strings.PairInTheExtension}" />
-                  </Border>
-                  <Border Classes="boxed-table" IsVisible="{Binding HasRows}">
+                  </ctl:BoxedTable>
+                  <ctl:BoxedTable IsVisible="{Binding HasRows}">
                     <ItemsControl Name="PairingsList" ItemsSource="{Binding Rows}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -610,14 +610,14 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                  </Border>
+                  </ctl:BoxedTable>
                   <TextBlock ctl:MachineRuns.InText="True" Name="BrowserFillMessage" Classes="table-note" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
                 </StackPanel>
 
                 <!-- The sign-in frames of other sites the person trusted, each offered only its own site's logins (THREATS.md T-80). -->
                 <StackPanel Name="TrustedFrames" Classes="section" IsVisible="{Binding HasFrames}">
                   <TextBlock Classes="section-heading" Text="{x:Static res:Strings.TrustedSignInFrames}" />
-                  <Border Classes="boxed-table">
+                  <ctl:BoxedTable>
                     <ItemsControl Name="FramesList" ItemsSource="{Binding Frames}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -654,7 +654,7 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                  </Border>
+                  </ctl:BoxedTable>
                 </StackPanel>
 
                 <!-- Each browser's host for keypaste's extension: a manifest of this computer's, not the vault's. -->
@@ -666,7 +666,7 @@
                             AutomationProperties.Name="{x:Static res:Strings.BrowsersOnThisComputer}">
                     <StackPanel Classes="section">
                       <TextBlock ctl:MachineRuns.InText="True" Name="BrowserHostsUnavailable" Classes="table-note" TextWrapping="Wrap" Text="{Binding UnavailableText}" IsVisible="{Binding !IsAvailable}" />
-                      <Border Classes="boxed-table" IsVisible="{Binding IsAvailable}">
+                      <ctl:BoxedTable IsVisible="{Binding IsAvailable}">
                         <ItemsControl Name="BrowserHostsList" ItemsSource="{Binding Rows}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -702,7 +702,7 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                      </Border>
+                      </ctl:BoxedTable>
                       <TextBlock Name="BrowserHostsShared" Classes="table-note" TextWrapping="Wrap" Text="{Binding SharedText}" IsVisible="{Binding HasSharedText}" />
                     </StackPanel>
                   </Expander>
@@ -717,7 +717,7 @@
                 <StackPanel Classes="sections" IsVisible="{Binding IsSignedIn}">
                   <StackPanel Classes="section">
                     <TextBlock Classes="section-heading" Text="{x:Static res:Strings.KeypasteAccount}" />
-                    <Border Classes="boxed-table">
+                    <ctl:BoxedTable>
                       <ctl:GroupedRows>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Email}">
                           <SelectableTextBlock Name="AccountEmail" Classes="cell" Text="{Binding Email}" />
@@ -726,7 +726,7 @@
                           <TextBlock Name="AccountSignedInOn" Classes="cell" Text="{Binding SignedInOn}" />
                         </ctl:FieldRow>
                       </ctl:GroupedRows>
-                    </Border>
+                    </ctl:BoxedTable>
                     <TextBlock Classes="table-note" Text="{x:Static res:Strings.YourVaultsStayOnThisComputer}" />
                   </StackPanel>
                   <!-- A32: the account's actions, then the ask that the one chosen opens under them; the chosen action waits, greyed, until it is answered. -->
@@ -736,7 +736,7 @@
                       <Button Name="AccountSignOutEverywhere" Content="{x:Static res:Strings.SignOutOfEveryComputerEllipsis}" Command="{Binding AskSignOutEverywhereCommand}" />
                       <Button Name="AccountDelete" Content="{x:Static res:Strings.DeleteAccountEllipsis}" Command="{Binding AskDeleteCommand}" />
                     </WrapPanel>
-                    <Border Name="SignOutEverywhereForm" Classes="boxed-table padded" IsVisible="{Binding IsConfirmingSignOutEverywhere}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                    <ctl:BoxedTable Name="SignOutEverywhereForm" Classes="padded" IsVisible="{Binding IsConfirmingSignOutEverywhere}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                       <StackPanel Classes="form-body">
                         <TextBlock Classes="form-text" Text="{Binding SignOutEverywhereQuestion}" />
                         <StackPanel Classes="form-buttons end">
@@ -744,8 +744,8 @@
                           <Button Name="ConfirmSignOutEverywhere" Classes="danger" Content="{x:Static res:Strings.SignOutOfEveryComputer}" Command="{Binding SignOutEverywhereCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
-                    <Border Name="DeleteAccountForm" Classes="boxed-table padded" IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                    </ctl:BoxedTable>
+                    <ctl:BoxedTable Name="DeleteAccountForm" Classes="padded" IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                       <StackPanel Classes="form-body">
                         <DockPanel>
                           <ctl:KpIcon Classes="danger" Icon="alert-triangle" DockPanel.Dock="Left" Margin="{DynamicResource KpNoteIconGap}" />
@@ -756,12 +756,12 @@
                           <Button Name="ConfirmDeleteAccount" Classes="danger" Content="{x:Static res:Strings.DeleteAccount}" Command="{Binding DeleteCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:BoxedTable>
                   </StackPanel>
                 </StackPanel>
 
                 <!-- Signed out, the sign-in the Share sheet offers. -->
-                <Border Classes="boxed-table padded" IsVisible="{Binding IsSignedOut}">
+                <ctl:BoxedTable Classes="padded" IsVisible="{Binding IsSignedOut}">
                   <StackPanel Classes="form-body">
                     <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
@@ -771,7 +771,7 @@
                             IsVisible="{Binding SignIn.IsAsking}"
                             Content="{x:Static res:Strings.SendSignInLink}" Command="{Binding SignIn.SendCommand}" />
                   </StackPanel>
-                </Border>
+                </ctl:BoxedTable>
 
               </StackPanel>
             </StackPanel>
@@ -782,7 +782,7 @@
               <!-- Updates: the switches, where they stand and Update now; nothing here opens over the person's work. -->
               <StackPanel Classes="section" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisCopy}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CheckForUpdatesAutomatically}" IsVisible="{Binding Updates.CanUpdateItself, FallbackValue=False}">
                       <ctl:FieldRow.Actions>
@@ -830,19 +830,19 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
 
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Support}" />
-                <Border Classes="boxed-table">
+                <ctl:BoxedTable>
                   <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Diagnostics}">
                     <TextBlock Classes="cell muted" TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.ADiagnosticReportWithNoSecretsInIt}" />
                     <ctl:FieldRow.Actions>
                       <Button Name="OpenDiagnostics" Classes="ghost" Content="{x:Static res:Strings.DiagnosticsEllipsis}" Command="{Binding ShowDiagnosticsCommand}" />
                     </ctl:FieldRow.Actions>
                   </ctl:FieldRow>
-                </Border>
+                </ctl:BoxedTable>
               </StackPanel>
             </StackPanel>
 

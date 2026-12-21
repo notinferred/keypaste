@@ -239,7 +239,7 @@ public sealed class ItemListDrawnTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        Assert.True(shell.Named<Border>("DetailsRows").IsEffectivelyVisible, "Details is not shown");
+        Assert.True(shell.Named<BoxedTable>("DetailsRows").IsEffectivelyVisible, "Details is not shown");
         Assert.True(shell.Named<Control>("ChangedRow").IsEffectivelyVisible, "Details doesn't say when the item changed");
 
         // What the item menu's Show history runs.

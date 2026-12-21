@@ -449,7 +449,7 @@
   <!-- The app's scroll bars hide or stay as the system says, set on each bar (Lists.axaml), which outranks what its scroll viewer says;
        a card's boxes that run past their height keep their own bars in view, so these set the bars themselves. -->
   <Style Selector="Border.claim-quote > ScrollViewer /template/ ScrollBar, Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
-                   Border.claim-changes > ScrollViewer /template/ ScrollBar, Border.claim-table > ScrollViewer /template/ ScrollBar">
+                   ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar, ctl|BoxedTable.claim-table > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <Style Selector="TextBlock.claim-reason">
@@ -533,15 +533,12 @@
   </Style>
   <!-- What an edit changes, as the design draws a diff: on the table's ground inside its line, a line each, in a box of fixed height
        that scrolls with its scroll bar in view, so no edit moves the answers (THREATS T-2). -->
-  <Style Selector="Border.claim-changes">
+  <Style Selector="ctl|BoxedTable.claim-changes">
     <Setter Property="Height" Value="{StaticResource KpCardChangesHeight}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpCardChangesPad}" />
   </Style>
-  <Style Selector="Border.claim-changes > ScrollViewer">
+  <Style Selector="ctl|BoxedTable.claim-changes > ScrollViewer">
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />
@@ -556,15 +553,12 @@
   <!-- Names a card lists as a table, such as a linked set's fields: on the table's ground inside its line, each row a name in the
        mono and, at its end, where it comes from, dim and cut; a set has at most four, and the table keeps their height whatever they
        say, scrolling past it (THREATS T-2, T-56). -->
-  <Style Selector="Border.claim-table">
+  <Style Selector="ctl|BoxedTable.claim-table">
     <Setter Property="Height" Value="{StaticResource KpCardTableHeight}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpCardTablePad}" />
   </Style>
-  <Style Selector="Border.claim-table > ScrollViewer">
+  <Style Selector="ctl|BoxedTable.claim-table > ScrollViewer">
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />

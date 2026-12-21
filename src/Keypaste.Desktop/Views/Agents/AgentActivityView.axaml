@@ -282,7 +282,7 @@
                       </Border>
                     </StackPanel>
 
-                    <Border Classes="boxed-table">
+                    <ctl:BoxedTable>
                       <ctl:GroupedRows>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Connection}">
                           <StackPanel Classes="cell-lines">
@@ -316,7 +316,7 @@
                           </StackPanel>
                         </ctl:FieldRow>
                       </ctl:GroupedRows>
-                    </Border>
+                    </ctl:BoxedTable>
 
                     <!-- Its rules; what every agent gets lives in Agents › Every agent. -->
                     <StackPanel Classes="section">
@@ -326,7 +326,7 @@
                           <ctl:KpIcon Classes="small dim" Icon="info" />
                         </Border>
                       </StackPanel>
-                      <Border Classes="boxed-table">
+                      <ctl:BoxedTable>
                         <ctl:GroupedRows>
                           <!-- Which vaults the connected tool's registration reaches; Change… saves another choice into it. -->
                           <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vaults}" IsVisible="{Binding ShowsReach}">
@@ -462,7 +462,7 @@
                             </ctl:FieldRow.Actions>
                           </ctl:FieldRow>
                         </ctl:GroupedRows>
-                      </Border>
+                      </ctl:BoxedTable>
                     </StackPanel>
 
                     <Panel IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -550,13 +550,13 @@
                       IsVisible="{Binding Chosen, Converter={x:Static ObjectConverters.IsNull}}"
                       AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
               <StackPanel Classes="section">
-                <Border Classes="group boxed">
+                <ctl:BoxedTable Classes="in-sheet">
                   <ctl:GroupedRows>
-                    <ctl:FieldRow Label="{x:Static res:Strings.Name}">
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Name}">
                       <TextBox Name="ConnectName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
-                </Border>
+                </ctl:BoxedTable>
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
                 <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
                 <Border Classes="terminal">
@@ -641,16 +641,16 @@
                 <TextBlock Text="{Binding AddsHeading}" />
                 <TextBlock Grid.Column="1" Name="ConnectPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
               </Grid>
-              <Border Classes="diff" ToolTip.Tip="{Binding ActionTip}" AutomationProperties.HelpText="{Binding ActionTip}">
+              <ctl:BoxedTable Classes="diff" ToolTip.Tip="{Binding ActionTip}" AutomationProperties.HelpText="{Binding ActionTip}">
                 <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
-              </Border>
+              </ctl:BoxedTable>
             </StackPanel>
             <!-- What connecting or Save changes, and that it replaces a narrower reach the tool's entry holds, said before it is pressed. -->
             <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
                        AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
 
             <!-- The vaults the tool will reach; with several to choose from, its menu ticks All vaults or each vault. -->
-            <Border Classes="boxed-table in-sheet" IsVisible="{Binding ShowsReach}">
+            <ctl:BoxedTable Classes="in-sheet" IsVisible="{Binding ShowsReach}">
               <ctl:GroupedRows>
                 <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Reaches}">
                   <TextBlock Name="ConnectReach" Classes="cell" Text="{Binding ReachWords}" ToolTip.Tip="{Binding ReachWords}" />
@@ -672,7 +672,7 @@
                   </ctl:FieldRow.Actions>
                 </ctl:FieldRow>
               </ctl:GroupedRows>
-            </Border>
+            </ctl:BoxedTable>
 
             <!-- Whether the tool reaches keypaste once connected, and why not; then what connecting did and the copy it kept. -->
             <Border Classes="note-box" IsVisible="{Binding HasCheckMessage}" Classes.warn="{Binding !Reaches}">
@@ -720,9 +720,9 @@
                   <TextBlock Text="{Binding ByHandHeading}" />
                   <TextBlock Grid.Column="1" Name="ConfigPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
                 </Grid>
-                <Border Classes="diff">
+                <ctl:BoxedTable Classes="diff">
                   <SelectableTextBlock Name="ToolConfig" Classes="diff-lines plain" Text="{Binding ByHandLines}" />
-                </Border>
+                </ctl:BoxedTable>
                 <Button Name="CopyToolConfig" Classes="sm terminal-copy" HorizontalAlignment="Right" Content="{x:Static res:Strings.Copy}"
                         AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
               </StackPanel>

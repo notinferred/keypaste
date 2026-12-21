@@ -357,7 +357,7 @@
         <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
         <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
           <TextBlock Classes="table-label" Text="{x:Static res:Strings.StartFrom}" />
-          <Border Classes="boxed">
+          <ctl:BoxedTable>
             <StackPanel>
               <Button x:Name="StartBlank" Classes="projects-start" Command="{Binding StartBlankCommand}"
                       AutomationProperties.Name="{x:Static res:Strings.StartBlank}" AutomationProperties.HelpText="{x:Static res:Strings.StartBlankLine}">
@@ -394,7 +394,7 @@
                 </Grid>
               </Button>
             </StackPanel>
-          </Border>
+          </ctl:BoxedTable>
         </StackPanel>
 
         <ctl:EmptyState IsVisible="{Binding IsEmpty}"
@@ -429,11 +429,11 @@
               <StackPanel Classes="project-page">
 
                 <StackPanel x:Name="ProjectSetup" Classes="fields-block" IsVisible="{Binding ShowsSetup}">
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid Classes="setup-heading" ColumnDefinitions="*,Auto">
                     <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
+                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link label" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
                   </Grid>
-                  <Border Classes="boxed-table">
+                  <ctl:BoxedTable>
                     <StackPanel>
                       <Border Classes="project-step">
                         <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
@@ -485,7 +485,7 @@
                         </Grid>
                       </Border>
                     </StackPanel>
-                  </Border>
+                  </ctl:BoxedTable>
                 </StackPanel>
 
                 <StackPanel Classes="folder-list" IsVisible="{Binding Setup.IsPending}">
@@ -1030,7 +1030,7 @@
             <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
           </Grid>
         </Border>
-        <Border Classes="boxed">
+        <ctl:BoxedTable>
           <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProjectDeleteRow">
@@ -1044,7 +1044,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </Border>
+        </ctl:BoxedTable>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelDelete" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand, FallbackValue={x:Null}}" />

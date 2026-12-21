@@ -65,7 +65,7 @@
             <TextBlock x:Name="ReceivedViewsLeft" Classes="sheets-sub" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
             <TextBlock x:Name="ReceivedTitle" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
 
-            <Border Classes="boxed sheets-spaced">
+            <ctl:BoxedTable Classes="sheets-spaced received">
               <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -73,7 +73,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
                     <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
-                    <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
+                    <ctl:FieldRow Classes="boxed item-field" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
                                          Masked="{Binding IsMasked}"
                                          Command="{Binding CopyCommand}"
@@ -93,7 +93,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </Border>
+            </ctl:BoxedTable>
 
           </StackPanel>
         </StackPanel>

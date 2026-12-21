@@ -256,7 +256,7 @@
   <Style Selector="TextBlock.generator-history-sub">
     <Setter Property="Margin" Value="{StaticResource KpGeneratorHistorySubMargin}" />
   </Style>
-  <Style Selector="Border.generator-history-table, Border.generator-history-note">
+  <Style Selector="ctl|BoxedTable.generator-history-table, Border.generator-history-note">
     <Setter Property="Margin" Value="{StaticResource KpGeneratorHistoryTableMargin}" />
   </Style>
   <Style Selector="TextBlock.generator-history-empty">

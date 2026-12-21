@@ -169,15 +169,15 @@
                   </ctl:FieldRow>
                   <Grid Classes="row-help" IsVisible="{Binding ShowsConnectionStringHelp}">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="{DynamicResource KpNameColumnLength}" />
-                      <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
+                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
                   </Grid>
                   <Grid Classes="row-help problem" IsVisible="{Binding HasConnectionStringNote}">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="{DynamicResource KpNameColumnLength}" />
-                      <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
+                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" x:Name="NewItemConnectionStringNote" ctl:Announcer.Says="{Binding ConnectionStringNote}" Text="{Binding ConnectionStringNote}" />
                   </Grid>
@@ -404,13 +404,13 @@
           <!-- Details, as the item pane has them: where the item will be. -->
           <StackPanel x:Name="NewItemDetails" Classes="details">
             <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
-            <Border Classes="group boxed details">
+            <ctl:BoxedTable>
               <ctl:GroupedRows>
-                <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Location}">
+                <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Location}">
                   <TextBlock x:Name="NewItemLocation" Classes="value" Text="{Binding LocationLine}" TextTrimming="CharacterEllipsis" />
                 </ctl:FieldRow>
               </ctl:GroupedRows>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

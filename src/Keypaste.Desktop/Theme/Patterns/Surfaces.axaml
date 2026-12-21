@@ -49,14 +49,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- A boxed table inside a sheet or pane (DESIGN, Boxed table): the table fill, hairline rows, radius 10. -->
-  <Style Selector="Border.boxed">
-    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
   <Style Selector="Border.boxed-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
     <Setter Property="Padding" Value="12,6" />

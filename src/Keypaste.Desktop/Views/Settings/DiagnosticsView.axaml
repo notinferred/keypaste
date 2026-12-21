@@ -30,7 +30,7 @@
         <StackPanel Classes="sections">
 
           <StackPanel Classes="section">
-            <Border Classes="boxed-table">
+            <ctl:BoxedTable>
               <ctl:GroupedRows>
                 <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Version}">
                   <SelectableTextBlock Name="Version" Classes="cell" Text="{Binding Version}" />
@@ -48,13 +48,13 @@
                   <TextBlock Name="AnsweringAgents" Classes="cell" Text="{Binding AnsweringAgents}" ToolTip.Tip="{Binding AnsweringAgentsDetail}" />
                 </ctl:FieldRow>
               </ctl:GroupedRows>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
 
           <!-- Whether crash reports are sent, and those waiting, each a row whose View shows the exact JSON a request would carry. -->
           <StackPanel Name="CrashReportsCard" Classes="section" IsVisible="{Binding HasCrashReports}">
             <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CrashReports}" />
-            <Border Classes="boxed-table">
+            <ctl:BoxedTable>
               <ctl:GroupedRows>
                 <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.SendCrashReports}">
                   <TextBlock Classes="cell muted wraps" Text="{x:Static res:Strings.WhatFailedNeverAnythingFromYourVault}" />
@@ -66,9 +66,9 @@
                   </ctl:FieldRow.Actions>
                 </ctl:FieldRow>
               </ctl:GroupedRows>
-            </Border>
+            </ctl:BoxedTable>
             <TextBlock Name="CrashReportsSummary" Classes="cell-note" Text="{Binding ReportsSummary}" />
-            <Border Classes="boxed-table" IsVisible="{Binding HasReports}">
+            <ctl:BoxedTable IsVisible="{Binding HasReports}">
               <ItemsControl Name="CrashReportRows" ItemsSource="{Binding Reports}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -94,7 +94,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
         </StackPanel>
       </views:PlaceFrame.Page>

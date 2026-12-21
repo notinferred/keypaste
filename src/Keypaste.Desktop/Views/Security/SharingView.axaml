@@ -35,7 +35,7 @@
             </Button>
           </Grid>
 
-          <Border x:Name="Shares" Classes="group boxed" ClipToBounds="True">
+          <ctl:BoxedTable x:Name="Shares" ClipToBounds="True">
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="securityvm:SharingRow">
@@ -75,7 +75,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </Border>
+          </ctl:BoxedTable>
           <TextBlock x:Name="LinksNotShownAgain" Classes="caption table-inset" TextWrapping="Wrap" Text="{x:Static res:Strings.LinksCantBeShownAgain}" />
         </StackPanel>
       </StackPanel>

@@ -84,8 +84,19 @@ internal sealed class FieldRow : ContentControl
 
     internal const double LeastLabelWidth = 80;
     internal const double MostLabelWidth = 260;
-    private const double _fixedLabelWidth = 130;
 
+    /// <summary>Count the gap and the cell's own inset inside the name column so the value's text starts at its edge.</summary>
+    internal static readonly StyledProperty<bool> AlignCellProperty =
+        AvaloniaProperty.Register<FieldRow, bool>(nameof(AlignCell));
+
+    internal bool AlignCell
+    {
+        get => GetValue(AlignCellProperty);
+        set => SetValue(AlignCellProperty, value);
+    }
+
+    private double _nameColumn;
+    private double _cellInset;
     private TextBlock? _label;
     private Grid? _columns;
     private Control? _grip;
@@ -108,6 +119,12 @@ internal sealed class FieldRow : ContentControl
         base.OnApplyTemplate(e);
         _label = e.NameScope.Find<TextBlock>("Label");
         _columns = e.NameScope.Find<Grid>("Columns");
+
+        // Read the template's measures now, before detaching an editor clears its inherited styles and resources.
+        _nameColumn = (double)this.FindResource("KpNameColumnWidth")!;
+        _cellInset = Left("KpFieldRowColumnGap") + Left("KpHairline") + Left("KpValueCellPadding");
+
+        double Left(string key) => ((Thickness)this.FindResource(key)!).Left;
 
         if (_grip is not null)
         {
@@ -147,7 +164,9 @@ internal sealed class FieldRow : ContentControl
 
         if (_columns is { ColumnDefinitions.Count: > 0 } columns)
         {
-            columns.ColumnDefinitions[0].Width = new GridLength(double.IsNaN(width) ? (double.IsNaN(fixedWidth) ? _fixedLabelWidth : fixedWidth) : width);
+            var name = double.IsNaN(fixedWidth) ? _nameColumn : fixedWidth;
+            var inset = AlignCell ? _cellInset : 0;
+            columns.ColumnDefinitions[0].MaxWidth = double.IsNaN(width) ? Math.Max(0, name - inset) : width;
         }
 
         PseudoClasses.Set(":resizable", !double.IsNaN(width));
@@ -205,7 +224,7 @@ internal sealed class FieldRow : ContentControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty)
+        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty || change.Property == AlignCellProperty)
         {
             ShowLabelWidth();
         }

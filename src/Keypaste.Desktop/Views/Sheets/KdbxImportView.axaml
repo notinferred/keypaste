@@ -19,7 +19,7 @@
         <StackPanel>
 
           <!-- The file: its name and, once unlocked, how many items it holds; its state at the end; its format is the tooltip. -->
-          <Border Classes="boxed sheets-file" Classes.top="{Binding IsUnreadable}" ToolTip.Tip="{Binding CardFormat}">
+          <ctl:BoxedTable Classes="sheets-file" Classes.top="{Binding IsUnreadable}" ToolTip.Tip="{Binding CardFormat}">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <ctl:KpIcon Icon="file" />
               <StackPanel Grid.Column="1">
@@ -44,7 +44,7 @@
                 <TextBlock Classes="danger" Text="{x:Static res:Strings.CantRead}" />
               </StackPanel>
             </Grid>
-          </Border>
+          </ctl:BoxedTable>
 
           <!-- What opens the file, as the unlock screen asks it. The password, typed or pasted, goes to a buffer and is cleared once tried. -->
           <StackPanel IsVisible="{Binding ShowsUnlockForm}">
@@ -134,7 +134,7 @@
           <!-- Where each group of the file lands in the open vault, shown only while one of them can't. -->
           <StackPanel IsVisible="{Binding ShowsRows}">
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.MapGroupsIntoThisVault}" />
-            <Border Classes="boxed">
+            <ctl:BoxedTable>
               <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sheetsvm:ImportRowViewModel">
@@ -165,7 +165,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </Border>
+            </ctl:BoxedTable>
           </StackPanel>
 
           <TextBlock Classes="sheets-note" Text="{Binding SkippedText}" IsVisible="{Binding HasSkipped}" />

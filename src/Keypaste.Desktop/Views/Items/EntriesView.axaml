@@ -274,7 +274,7 @@
          only while its eye shows it or it is copied; a one-time code's current code with its time left; what identifies a private key or a certificate, never the key;
          a passkey's site and account with no Copy or Reveal; where a reference leads. Each Special type carries one line saying what agents get. -->
     <DataTemplate x:Key="ItemFieldRow" DataType="itemsvm:EntryFieldRow">
-      <Panel>
+      <Grid RowDefinitions="Auto,Auto">
       <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLinesUnder}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}" ToolTip.Tip="{Binding Kind}" IsVisible="{Binding IsShown}"
                     Focusable="True" ctl:RowClick.Command="{Binding CopyCodeCommand}"
                     ctl:RowKeys.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditCommand, FallbackValue={x:Null}}" ctl:RowKeys.Part="{Binding}"
@@ -384,34 +384,6 @@
             </ctl:FieldCell>
           </Panel>
 
-          <!-- A certificate's facts in a boxed table; its expiry turns the warning colour inside the warning window. -->
-          <Border Classes="group cert-facts" IsVisible="{Binding HasCertificateFacts}">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{DynamicResource KpCertFactsNameColumn}" />
-                <ColumnDefinition />
-              </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
-                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
-                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
-                <RowDefinition Height="{DynamicResource KpCertFactsRow}" />
-              </Grid.RowDefinitions>
-              <TextBlock Classes="muted" Text="{x:Static res:Strings.Subject}" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CertificateSubject}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Row="1" Classes="muted" Text="{x:Static res:Strings.Issuer}" VerticalAlignment="Center" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CertificateIssuer}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Row="2" Classes="muted" Text="{x:Static res:Strings.Expires}" VerticalAlignment="Center" />
-              <Grid Grid.Row="2" Grid.Column="1" Classes="expiry-line" ColumnDefinitions="Auto,Auto,*,Auto">
-                <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
-                <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Classes="caption" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
-              </Grid>
-              <TextBlock Grid.Row="3" Classes="muted" Text="{x:Static res:Strings.Names}" VerticalAlignment="Center" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" Text="{Binding CertificateNames}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </Grid>
-          </Border>
-
           <!-- What agents get from a Special type, in one line under its row. -->
           <StackPanel x:Name="AgentsGetLine" Classes="mark-words agents-get" IsVisible="{Binding HasAgentsGet}">
             <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
@@ -429,8 +401,34 @@
       <!-- While edited, the row is its editor, in the same place: a template's field labelled by its name, a person's own with its name and type chip. -->
       <ContentControl Content="{Binding Editor}" IsVisible="{Binding Editor.IsNamed, FallbackValue=False}" ContentTemplate="{StaticResource NamedFieldRow}" />
       <ContentControl Content="{Binding Editor}" IsVisible="{Binding Editor.IsTemplate, FallbackValue=False}" ContentTemplate="{StaticResource TemplateFieldRow}" />
-      </Panel>
-    
+      <!-- The facts span the row, outside the certificate value's column. -->
+      <ctl:BoxedTable Grid.Row="1" Classes="cert-facts">
+        <ctl:BoxedTable.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="IsShown" />
+            <Binding Path="HasCertificateFacts" />
+          </MultiBinding>
+        </ctl:BoxedTable.IsVisible>
+        <ctl:GroupedRows>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Subject}">
+            <TextBlock Classes="cell mono" Text="{Binding CertificateSubject}" />
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Issuer}">
+            <TextBlock Classes="cell" Text="{Binding CertificateIssuer}" />
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Expires}">
+            <Grid Classes="expiry-line" ColumnDefinitions="Auto,*,Auto">
+              <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+              <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes="cell" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" />
+              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+            </Grid>
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Names}">
+            <TextBlock Classes="cell mono" Text="{Binding CertificateNames}" />
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </ctl:BoxedTable>
+      </Grid>
     </DataTemplate>
   </UserControl.Resources>
 
@@ -1135,7 +1133,7 @@
                                  IsVisible="{Binding History.ShowsEmptyNote}"
                                  Text="{Binding History.EmptyNote}" />
 
-                      <Border Classes="boxed" IsVisible="{Binding History.Rows.Count}">
+                      <ctl:BoxedTable IsVisible="{Binding History.Rows.Count}">
                         <ListBox x:Name="Revisions"
                                  Classes="history revisions"
                                  AutomationProperties.Name="{x:Static res:Strings.EarlierVersions}"
@@ -1169,16 +1167,16 @@
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
-                      </Border>
+                      </ctl:BoxedTable>
                     </StackPanel>
 
                     <!-- What the chosen revision held where the item differs now, each a row of its label and the old value, as the item's own rows read.
                          Its password is dots until its eye shows it, and its copy icon or Copy copies it as the current one is copied.
                          Custom fields by name and protection, and the tags: never a field's value. Restore is its one quiet action. -->
-                    <Border x:Name="RevisionCard" Classes="boxed" IsVisible="{Binding History.HasSelection}">
+                    <ctl:BoxedTable x:Name="RevisionCard" IsVisible="{Binding History.HasSelection}">
                       <StackPanel>
                         <ctl:GroupedRows DataContext="{Binding History.Selected}" x:DataType="itemsvm:EntryRevisionRow">
-                          <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
                             <Panel>
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
                               <ctl:CopyableValue x:Name="CopyRevisionPassword"
@@ -1196,31 +1194,31 @@
                               </ctl:CopyableValue>
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
                             <Panel>
                               <ctl:SelectableValueText x:Name="RevisionUsername" Classes="value" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
                             <Panel>
                               <ctl:SelectableValueText x:Name="RevisionUrl" Classes="value" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="item-field top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
                             <Panel>
                               <ctl:SelectableValueText x:Name="RevisionNotes" Text="{Binding DisplayNotes}" TextWrapping="Wrap" HorizontalAlignment="Right" Classes="secondary size-13 revision-notes" />
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayNotes, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="item-field top-label" Label="{x:Static res:Strings.CustomFields}" IsVisible="{Binding FieldNamesDiffer}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.CustomFields}" IsVisible="{Binding FieldNamesDiffer}">
                             <Panel>
                               <TextBlock x:Name="RevisionFields" Classes="value mono" Text="{Binding FieldsSummary}" TextWrapping="Wrap" />
                               <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding FieldsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="item-field top-label" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding TagsDiffer}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding TagsDiffer}">
                             <Panel>
                               <TextBlock x:Name="RevisionTags" Classes="value mono" Text="{Binding TagsSummary}" TextWrapping="Wrap" />
                               <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding TagsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
@@ -1234,7 +1232,7 @@
                                 Content="{x:Static res:Strings.RestoreThisRevision}"
                                 Command="{Binding History.RestoreCommand}" />
                       </StackPanel>
-                    </Border>
+                    </ctl:BoxedTable>
 
                     <!-- A restore that puts back other project tags is written only after the person has seen what
                          it does to the item's projects, as every tag change is. -->
@@ -1261,14 +1259,14 @@
                        them: each named by when it was made, its eye showing it and Copy copying it through the clipboard that clears itself (THREATS T-71). -->
                   <StackPanel x:Name="GeneratedPasswordsCard" Classes="details" IsVisible="{Binding HasGeneratedPasswords}">
                     <TextBlock Classes="table-label" Text="{x:Static res:Strings.GeneratedPasswords}" />
-                    <Border Classes="group boxed details">
+                    <ctl:BoxedTable>
                       <ItemsControl x:Name="GeneratedPasswordLines" ItemsSource="{Binding GeneratedPasswords}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="genvm:GeneratedPasswordRow">
-                            <ctl:FieldRow Classes="item-field" Label="{Binding Generated}">
+                            <ctl:FieldRow Classes="boxed item-field" Label="{Binding Generated}">
                               <ctl:RevealedValue x:Name="GeneratedPasswordValue"
                                                  Classes="generated"
                                                  Source="{Binding}"
@@ -1286,22 +1284,22 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                    </Border>
+                    </ctl:BoxedTable>
                   </StackPanel>
 
                   <!-- Details, under its label: where the item is, the agents released it and its projects, then when it was made and changed (DESIGN, Boxed table). -->
                   <StackPanel x:Name="ItemDetails" Classes="details">
                     <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
-                    <Border Classes="group boxed details" x:Name="DetailsRows">
+                    <ctl:BoxedTable x:Name="DetailsRows">
                       <ctl:GroupedRows>
-                    <ctl:FieldRow x:Name="LocationRow" Classes="item-field" Label="{x:Static res:Strings.Location}" IsVisible="{Binding HasLocationLine}">
+                    <ctl:FieldRow x:Name="LocationRow" Classes="boxed item-field" Label="{x:Static res:Strings.Location}" IsVisible="{Binding HasLocationLine}">
                       <TextBlock x:Name="LocationText" Classes="value" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding LocationLead}" /><Run Classes.mono="{Binding IsProjectItem}" Text="{Binding LocationName}" />
                       </TextBlock>
                     </ctl:FieldRow>
 
                     <!-- The item's marks, each value a choice in place: Security's checks, Checked or Left out, and Browser fill, Offered or Hidden. -->
-                    <ctl:FieldRow x:Name="ChecksRow" Classes="item-field" Label="{x:Static res:Strings.SecurityChecks}">
+                    <ctl:FieldRow x:Name="ChecksRow" Classes="boxed item-field" Label="{x:Static res:Strings.SecurityChecks}">
                       <ComboBox x:Name="ChecksChoice" Classes="quiet mark"
                                 ItemsSource="{Binding ChecksChoices}" SelectedItem="{Binding ChecksChoice, Mode=TwoWay}"
                                 IsEnabled="{Binding !IsReadOnlyVault}"
@@ -1321,7 +1319,7 @@
                         </ComboBox.SelectionBoxItemTemplate>
                       </ComboBox>
                     </ctl:FieldRow>
-                    <ctl:FieldRow x:Name="BrowserFillRow" Classes="item-field" Label="{x:Static res:Strings.BrowserFill}">
+                    <ctl:FieldRow x:Name="BrowserFillRow" Classes="boxed item-field" Label="{x:Static res:Strings.BrowserFill}">
                       <ComboBox x:Name="BrowserFillChoice" Classes="quiet mark"
                                 ItemsSource="{Binding BrowserFillChoices}" SelectedItem="{Binding BrowserFillChoice, Mode=TwoWay}"
                                 IsEnabled="{Binding ChoosesBrowserFill}"
@@ -1345,7 +1343,7 @@
 
                     <!-- Agents: who received this entry, when last and how often, never a value, after the agent mark. -->
                     <ctl:FieldRow x:Name="AgentAccessCard"
-                                  Classes="item-field top-label"
+                                  Classes="boxed item-field top-label"
                                   Label="{x:Static res:Strings.AgentAccess}"
                                   IsVisible="{Binding ShowsAgentsRow}"
                                   ToolTip.Tip="{Binding AgentAccessTip}">
@@ -1370,7 +1368,7 @@
 
                     <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. SECURITY's guarantees and THREATS T-79
                          promise this line in Details. -->
-                    <ctl:FieldRow x:Name="OriginsCard" Classes="item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
+                    <ctl:FieldRow x:Name="OriginsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
                       <ItemsControl x:Name="OriginLines" ItemsSource="{Binding Origins}" HorizontalAlignment="Right">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="x:String">
@@ -1381,7 +1379,7 @@
                     </ctl:FieldRow>
 
                     <!-- Each project stage the item's own tags put it in, "keypaste-services › prod", and whether the stage is protected. Names, never a value. -->
-                    <ctl:FieldRow x:Name="EnvironmentsCard" Classes="item-field top-label" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
+                    <ctl:FieldRow x:Name="EnvironmentsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
                       <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:EnvironmentRow">
@@ -1402,14 +1400,14 @@
                       </ItemsControl>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow x:Name="CreatedRow" Classes="item-field" Label="{x:Static res:Strings.Created}" IsVisible="{Binding CreatedDay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <ctl:FieldRow x:Name="CreatedRow" Classes="boxed item-field" Label="{x:Static res:Strings.Created}" IsVisible="{Binding CreatedDay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                       <ctl:SelectableValueText x:Name="CreatedText" Classes="value" Text="{Binding CreatedDay}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
                     </ctl:FieldRow>
-                    <ctl:FieldRow x:Name="ChangedRow" Classes="item-field" Label="{x:Static res:Strings.Changed}" IsVisible="{Binding ChangedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <ctl:FieldRow x:Name="ChangedRow" Classes="boxed item-field" Label="{x:Static res:Strings.Changed}" IsVisible="{Binding ChangedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                       <ctl:SelectableValueText x:Name="ChangedText" Classes="value" Text="{Binding ChangedLine}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
                     </ctl:FieldRow>
                       </ctl:GroupedRows>
-                    </Border>
+                    </ctl:BoxedTable>
                   </StackPanel>
                   <!-- The pane's smaller forms: an attachment's removal, a project tag change, a field's removal and the one-time code's setup and removal. -->
                   <StackPanel Classes="pane-forms">
