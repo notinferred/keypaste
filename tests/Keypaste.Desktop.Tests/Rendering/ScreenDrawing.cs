@@ -37,6 +37,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.ViewModels.Sheets;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -46,12 +47,14 @@ using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Settings;
+using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -2175,6 +2178,7 @@ internal static partial class ScreenDrawing
             Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
+        DrawWindow(new AboutWindow(), output, "00d-about-window");
         DrawWindow(new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { }), output, "91b6-migration-summary");
 
         var run = new RunPrompt

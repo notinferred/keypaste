@@ -3,8 +3,8 @@ using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.ClosingTheMainWindowTests;
 

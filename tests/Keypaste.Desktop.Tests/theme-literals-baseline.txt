@@ -1,6 +1,4 @@
 # Literal values each view held when the rule began: <view> <property> <count>. ThemeLiteralsTests holds views to it; lower a line as its view moves values into Theme, and remove it at 0.
-AboutWindow.axaml Spacing 3
-AboutWindow.axaml Width 1
 Cards/ApprovalWindow.axaml Width 1
 Cards/ClashPickerWindow.axaml Width 1
 ComputerRemovalDialog.axaml Padding 1
@@ -32,12 +30,6 @@ Cards/ItemChangeWindow.axaml Width 1
 Cards/ItemPickWindow.axaml Width 1
 Cards/LoginChoiceWindow.axaml Spacing 1
 Cards/LoginChoiceWindow.axaml Width 1
-MigrationSummaryWindow.axaml ColumnSpacing 4
-MigrationSummaryWindow.axaml Margin 2
-MigrationSummaryWindow.axaml MaxWidth 4
-MigrationSummaryWindow.axaml Size 2
-MigrationSummaryWindow.axaml Spacing 7
-MigrationSummaryWindow.axaml Width 1
 Cards/PairingWindow.axaml FontWeight 1
 Cards/PairingWindow.axaml Height 1
 Cards/PairingWindow.axaml LetterSpacing 1
@@ -65,13 +57,6 @@ Cards/SuppliedValueWindow.axaml Size 2
 Cards/SuppliedValueWindow.axaml Spacing 4
 Cards/SuppliedValueWindow.axaml Width 1
 Cards/TerminalEditWindow.axaml Width 1
-TermsAgreementWindow.axaml Spacing 3
-TermsAgreementWindow.axaml Width 1
-TermsLink.axaml Spacing 1
-TermsWindow.axaml Height 1
-TermsWindow.axaml Margin 3
-TermsWindow.axaml Spacing 3
-TermsWindow.axaml Width 1
 TrashView.axaml ColumnSpacing 3
 TrashView.axaml Margin 4
 TrashView.axaml Padding 1

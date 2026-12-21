@@ -4,7 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Keypaste.Core.Terms;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 /// <summary>"Read the terms · Source code": opens the terms in its <see cref="TermsOfUse"/> data context in a small window over this one, having the keyboard back when it closes, or the app's source in the browser.</summary>
 internal sealed partial class TermsLink : UserControl

@@ -103,6 +103,7 @@ internal static partial class ScreenDrawing
         ["A10-login-item--leaves-protected-stage"] = "the tag edit that removes the stage tag isn't in the sample",
         ["1101b-add-field-row"] = "the field being added isn't in the sample, which lists it as a stored field",
         ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
+        ["142-migration"] = "the sample omits the folder results, and the app opens their summary in a separate window with Done",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
         ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
@@ -227,14 +228,14 @@ internal static partial class ScreenDrawing
             return PlaceUnseeded(id, sample!);
         }
 
-        if (!_seededPages.Contains(file) && !_fieldPages.IsMatch(file))
-        {
-            return $"the seeder doesn't show {file}'s states yet";
-        }
-
         if (_beyondSample.TryGetValue(id, out var beyond))
         {
             return beyond;
+        }
+
+        if (!_seededPages.Contains(file) && !_fieldPages.IsMatch(file))
+        {
+            return $"the seeder doesn't show {file}'s states yet";
         }
 
         if (sample?.List?.Rows is not { Count: > 0 } rows || (sample.Item is null && !ImportCompleted(sample)))

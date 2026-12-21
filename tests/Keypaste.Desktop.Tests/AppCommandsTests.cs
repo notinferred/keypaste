@@ -17,6 +17,7 @@ using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

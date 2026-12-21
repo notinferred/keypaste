@@ -13,16 +13,17 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Settings;
+using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.Views;
+namespace Keypaste.Desktop.Tests.Views.Sheets;
 
 /// <summary>
 /// The terms of use are asked the first time something needs keypaste's online services: signing in, making a share link on
@@ -302,7 +303,13 @@ public sealed class TermsWhenFirstNeededTests
 
         var escaped = gate.AgreedFirstAsync(_signInAgreement);
         RenderedShell.Drain();
-        Assert.Single(window.OwnedWindows).KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        var question = Assert.IsType<TermsAgreementWindow>(Assert.Single(window.OwnedWindows));
+        var read = Named<Button>(question, "OpenTerms");
+        WindowInput.Tap(question, read);
+        var reader = Assert.IsType<TermsWindow>(Assert.Single(question.OwnedWindows));
+        WindowInput.Escape(reader);
+        Assert.True(read.IsFocused);
+        question.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();
         Assert.False(await escaped.ConfigureAwait(true));
         Assert.False(File.Exists(Toml(fixture.Home)));
@@ -410,8 +417,22 @@ public sealed class TermsWhenFirstNeededTests
         Assert.Contains(TermsOfUse.Carried.Status, shown);
         Assert.All(TermsOfUse.Carried.Sections, section => Assert.Contains(section.Heading, shown));
 
+        var paragraphs = terms.GetVisualDescendants().OfType<SelectableTextBlock>().ToList();
+        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs), paragraphs.Select(block => block.Text));
+        Key(terms, PhysicalKey.Tab);
+        Assert.True(Named<Button>(terms, "Dismiss").IsFocused);
+        Key(terms, PhysicalKey.Tab);
+        Assert.True(text.IsFocused);
         Key(terms, PhysicalKey.PageDown);
         Assert.True(text.Offset.Y > 0);
+        Key(terms, PhysicalKey.PageUp);
+
+        var moves = 0;
+        terms.StartMove = _ => moves++;
+        WindowInput.Tap(terms, paragraphs[0]);
+        WindowInput.Tap(terms, paragraphs[0]);
+        Assert.False(string.IsNullOrEmpty(paragraphs[0].SelectedText));
+        Assert.Equal(0, moves);
 
         terms.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();

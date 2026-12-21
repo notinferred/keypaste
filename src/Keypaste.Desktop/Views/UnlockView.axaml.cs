@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views.Sheets;
 
 namespace Keypaste.Desktop.Views;
 

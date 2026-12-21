@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -11,6 +12,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -76,7 +78,10 @@ public sealed class BrandMarksTests
         {
             var symbol = Assert.IsType<BrandMark>(Assert.Single(Visible<BrandOutline>(about)));
             Assert.Equal(new Size(34, 34), symbol.Bounds.Size);
+            Assert.Equal(24, symbol.InkGeometry!.Bounds.Height, 0.1);
+            Assert.IsType<NoneAutomationPeer>(ControlAutomationPeer.CreatePeerForElement(symbol));
             var title = Assert.Single(Visible<TextBlock>(about), text => text.Text == "keypaste");
+            Assert.Equal("keypaste", ControlAutomationPeer.CreatePeerForElement(title).GetName());
             Assert.True(title.TranslatePoint(default, symbol)!.Value.Y - symbol.InkGeometry!.Bounds.Bottom >= 13);
         }
         finally
