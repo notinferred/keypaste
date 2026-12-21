@@ -60,7 +60,7 @@ public sealed class SearchKeyboardTests
         shell.Named<TextBox>("TitleSearch").Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
-        var rows = shell.Window.GetVisualDescendants().OfType<Border>().Where(row => row.Classes.Contains("search-row") && row.IsEffectivelyVisible).ToList();
+        var rows = shell.Window.GetVisualDescendants().OfType<Button>().Where(row => row.Classes.Contains("search-row") && row.IsEffectivelyVisible).ToList();
         Assert.Contains(rows, row => Spoken(row) == "stripe");
         var forget = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "SuggestionAction" && button.IsEffectivelyVisible);
         Assert.Equal(Resources.Strings.RemoveFromRecentSearches, Spoken(forget));

@@ -168,9 +168,9 @@ internal sealed class AppCommands : IShellMenus
                     Lock();
                 }
             });
-        var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>());
-        var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
-        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand);
+        var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>()) with { Icon = "trash", IsDestructive = true };
+        var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Icon = "globe", Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
+        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand) with { Icon = "download" };
         var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
         var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
@@ -305,10 +305,10 @@ internal sealed class AppCommands : IShellMenus
         ]);
 
         // Neither chord means anything to a text field, and neither holds Alt, which Windows reads as AltGr.
-        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && Pane() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
-        var copyPassword = Routed(Strings.CopyPassword, Pane, detail => detail.CopyPasswordCommand);
-        var copyUrl = Routed(Strings.CopyUrl, Pane, detail => detail.CopyUrlCommand);
-        var copyReference = Routed(Strings.CopyReference, Pane, detail => detail.CopyReferenceCommand);
+        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Icon = "user", Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && Pane() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
+        var copyPassword = Routed(Strings.CopyPassword, Pane, detail => detail.CopyPasswordCommand) with { Icon = "password" };
+        var copyUrl = Routed(Strings.CopyUrl, Pane, detail => detail.CopyUrlCommand) with { Icon = "globe" };
+        var copyReference = Routed(Strings.CopyReference, Pane, detail => detail.CopyReferenceCommand) with { Icon = "link" };
         var openUrl = Routed(Strings.OpenUrl, Pane, detail => detail.OpenUrlCommand);
         var rotate = Routed(Strings.Rotate, Pane, detail => detail.RotateCommand);
         var generatePassword = Routed(Strings.GenerateANewPasswordLabel, Pane, detail => detail.GeneratePasswordCommand);
@@ -320,100 +320,106 @@ internal sealed class AppCommands : IShellMenus
         var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
         var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
         var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
-        var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand);
+        var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy" };
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
-        var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand);
-        var purge = Routed(Strings.DeleteForGood, Trash, trash => trash.PurgeCommand);
-        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
-        var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand);
-        var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand);
-        var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand);
-        var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand);
-        var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand);
-        var typeAndRules = Routed(Strings.TypeAndRulesMenu, Field, field => field.TypeAndRulesCommand);
-        var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand);
-        var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand);
-        var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand);
-        var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand);
-        var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand);
-        var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand);
-        var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry);
-        var copyRunCommand = Routed(Strings.CopyRunCommand, Project, project => project.Copy.CopyRunCommandCommand);
-        var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand);
-        var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand);
-        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand);
-        var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand);
-        var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Tip = () => Variable()?.Reference };
-        var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
-        var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
-        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove);
-        var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand);
-        var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand);
-        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand);
+        var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
+        var purge = Routed(Strings.DeleteForGood, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
+        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Icon = "one-time-code", Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
+        var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand) with { Icon = "copy" };
+        var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand) with { Icon = "restore" };
+        var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
+        var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
+        var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
+        var typeAndRules = Routed(Strings.TypeAndRulesMenu, Field, field => field.TypeAndRulesCommand) with { Icon = "sliders" };
+        var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand) with { Icon = "trash", IsDestructive = true };
+        var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
+        var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
+        var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
+        var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand) with { Icon = "plus" };
+        var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand) with { Icon = "plus" };
+        var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry) with { Icon = "plus" };
+        var copyRunCommand = Routed(Strings.CopyRunCommand, Project, project => project.Copy.CopyRunCommandCommand) with { Icon = "terminal" };
+        var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand) with { Icon = "copy" };
+        var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand) with { Icon = "copy" };
+        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand) with { Icon = "clipboard-check" };
+        var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand) with { Icon = "copy" };
+        var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Icon = "link", Tip = () => Variable()?.Reference };
+        var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand) with { Icon = "pencil" };
+        var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand) with { Icon = "trash", IsDestructive = true };
+        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus", IsDestructive = true };
+        var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
+        var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
+        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand) with { Icon = "file-input" };
         var agentSettings = new AppCommand(
             Strings.AgentSettingsLabel,
             [],
             () => Agents() is { } agents && Target<AgentRow>() is { HasSettings: true } row && (!agents.IsOpened || agents.Selected != row),
-            OpenAgentSettings);
-        var connect = Routed(Strings.ConnectLabel, Agents, agents => agents.ConnectCommand, _ => AgentWithoutPane()) with { Says = () => AgentWithoutPane()?.ConnectLabel ?? Strings.ConnectLabel };
-        var repair = Routed(Strings.RepairLabel, Agents, agents => agents.RepairCommand, _ => AgentWithoutPane()) with { Says = () => AgentWithoutPane()?.RepairLabel ?? Strings.RepairLabel };
-        var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane());
+            OpenAgentSettings)
+        {
+            Icon = "settings",
+        };
+        var connect = Routed(Strings.ConnectLabel, Agents, agents => agents.ConnectCommand, _ => AgentWithoutPane()) with { Icon = "plug", Says = () => AgentWithoutPane()?.ConnectLabel ?? Strings.ConnectLabel };
+        var repair = Routed(Strings.RepairLabel, Agents, agents => agents.RepairCommand, _ => AgentWithoutPane()) with { Icon = "refresh-cw", Says = () => AgentWithoutPane()?.RepairLabel ?? Strings.RepairLabel };
+        var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane()) with { Icon = "log-out", IsDestructive = true };
         var showPrompt = Routed(Strings.ShowThePrompt, () => Agents() is { HasWaiting: true } agents ? agents : null, agents => agents.ShowPromptCommand, agents => agents.Waiting[0]);
         var openActivity = Routed(Strings.Activity, Agents, agents => agents.OpenActivityCommand);
         var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
         var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
         var showWholeLog = Routed(Strings.ShowAll, () => Log() is { OffersShowAll: true } log ? log : null, log => log.ShowWholeLogCommand);
-        var removeTag = Routed(Strings.RemoveTag, () => Items() is not null ? Target<EntryTagChip>() : null, chip => chip.RemoveCommand) with { Says = () => Target<EntryTagChip>()?.RemoveLabel ?? Strings.RemoveTag };
-        var moveNoteKey = Routed(Strings.MoveToFields, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.MoveCommand);
-        var moveNoteKeyToStage = Routed(Strings.MoveToStage, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.AskMoveToStageCommand);
-        var restoreLostTag = Routed(Strings.RestoreTag, () => Recommendations() is not null && Target<LostTagRow>() is { NeedsReview: true } row ? row : null, row => row.RestoreCommand);
+        var removeTag = Routed(Strings.RemoveTag, () => Items() is not null ? Target<EntryTagChip>() : null, chip => chip.RemoveCommand) with { Icon = "minus", IsDestructive = true, Says = () => Target<EntryTagChip>()?.RemoveLabel ?? Strings.RemoveTag };
+        var moveNoteKey = Routed(Strings.MoveToFields, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.MoveCommand) with { Icon = "folder-input" };
+        var moveNoteKeyToStage = Routed(Strings.MoveToStage, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.AskMoveToStageCommand) with { Icon = "box" };
+        var restoreLostTag = Routed(Strings.RestoreTag, () => Recommendations() is not null && Target<LostTagRow>() is { NeedsReview: true } row ? row : null, row => row.RestoreCommand) with { Icon = "tag" };
         var openFindingItem = Routed(
             Strings.OpenItem,
             () => Recommendations() is null ? null : Target<IRecommendationRow>()?.OpenCommand,
-            open => open);
-        var openReminderPage = Routed(Strings.OpenUrl, () => Recommendations() is not null ? Target<ReminderRow>() : null, row => row.OpenPageCommand) with { Says = () => Target<ReminderRow>()?.PageLabel ?? Strings.OpenUrl };
-        var dismissFinding = Routed(Strings.Dismiss, () => Finding() is { NeedsReview: true } finding ? finding : null, finding => finding.DismissCommand);
-        var reviewFindingAgain = Routed(Strings.ReviewAgain, () => Finding() is { IsDismissed: true } finding ? finding : null, finding => finding.ReviewAgainCommand);
+            open => open) with
+        {
+            Icon = "external-link",
+        };
+        var openReminderPage = Routed(Strings.OpenUrl, () => Recommendations() is not null ? Target<ReminderRow>() : null, row => row.OpenPageCommand) with { Icon = "globe", Says = () => Target<ReminderRow>()?.PageLabel ?? Strings.OpenUrl };
+        var dismissFinding = Routed(Strings.Dismiss, () => Finding() is { NeedsReview: true } finding ? finding : null, finding => finding.DismissCommand) with { Icon = "x" };
+        var reviewFindingAgain = Routed(Strings.ReviewAgain, () => Finding() is { IsDismissed: true } finding ? finding : null, finding => finding.ReviewAgainCommand) with { Icon = "restore" };
         var selectAllFindings = Routed(Strings.SelectAll, () => Recommendations() is { OffersBulkMove: true } recommendations ? recommendations : null, recommendations => recommendations.SelectAllCommand);
         var moveSelectedFindings = Routed(Strings.MoveSelected, () => Recommendations() is { HasSelectedKeys: true } recommendations ? recommendations : null, recommendations => recommendations.MoveSelectedCommand);
-        var checkLinks = Routed(Strings.CheckStatus, Links, links => links.RefreshCommand);
-        var revokeLink = Routed(Strings.RevokeLink, Links, links => links.RevokeRowCommand, _ => Target<SharingRow>()) with { Says = () => Target<SharingRow>()?.RevokeLabel ?? Strings.RevokeLink };
-        var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
+        var checkLinks = Routed(Strings.CheckStatus, Links, links => links.RefreshCommand) with { Icon = "refresh-cw" };
+        var revokeLink = Routed(Strings.RevokeLink, Links, links => links.RevokeRowCommand, _ => Target<SharingRow>()) with { Icon = "x", IsDestructive = true, Says = () => Target<SharingRow>()?.RevokeLabel ?? Strings.RevokeLink };
+        var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand) with { Icon = "trash", IsDestructive = true };
 
-        var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
+        var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries) { Icon = "folder-input" };
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
-        var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand);
-        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags);
-        var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
-        var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand);
+        var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Icon = "history" };
+        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags) with { Icon = "tag" };
+        var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
+        var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand) with { Icon = "braces" };
         _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
+        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" }];
         _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, renameProject, deleteProject];
         _vaultMenu =
         [
-            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)),
-            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)),
+            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
+            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)) { Icon = "search" },
             _line,
-            new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault),
+            new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault) { Icon = "lock" },
             _line,
-            new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault),
+            new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault) { Icon = "x" },
         ];
         _folderMenu =
         [
-            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)),
+            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)) { Icon = "folder-pen" },
             _line,
-            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)),
+            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)) { Icon = "trash", IsDestructive = true },
         ];
         _smartGroupMenu =
         [
-            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)) { Icon = "pencil" },
             _line,
-            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))),
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, typeAndRules, _line, removeField];
@@ -426,7 +432,10 @@ internal sealed class AppCommands : IShellMenus
             Strings.MakeASmartGroup,
             [],
             () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
-            () => ForgetIn(shell => shell.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag)));
+            () => ForgetIn(shell => shell.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag)))
+        {
+            Icon = "search",
+        };
         _tagMenu = [tagSmartGroup, _line, removeTag];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
         _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];
@@ -905,7 +914,7 @@ internal sealed class AppCommands : IShellMenus
             choice.Name,
             [],
             () => Unmodal() is not null && choice.Command!.CanExecute(choice.Parameter),
-            () => choice.Command!.Execute(choice.Parameter))),
+            () => choice.Command!.Execute(choice.Parameter)) { Icon = choice.Mark }),
     ];
 
     private static AppCommand Routed<T>(string header, Func<T?> target, Func<T, ICommand> command, Func<T, object?>? parameter = null)

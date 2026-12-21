@@ -451,9 +451,9 @@
                                 AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutBackups}"
                                 AutomationProperties.HelpText="{Binding BackupsTip}">
                           <Button.Flyout>
-                            <Flyout Placement="BottomEdgeAlignedRight">
+                            <ctl:Popover Placement="BottomEdgeAlignedRight">
                               <SelectableTextBlock ctl:MachineRuns.InText="True" Name="BackupsDetails" Classes="flyout-text" Text="{Binding BackupsTip}" />
-                            </Flyout>
+                            </ctl:Popover>
                           </Button.Flyout>
                         </Button>
                       </ctl:FieldRow.Actions>

@@ -236,7 +236,7 @@ internal sealed partial class ShellView : UserControl
             menu.Items.Add(new MenuItem
             {
                 Header = row.Name,
-                Icon = new KpIcon { Icon = "folder", Size = 14 },
+                Icon = new KpIcon { Icon = "folder" },
                 Command = new RelayCommand(() => shell.SelectedSidebarRow = row),
             });
         }
@@ -256,8 +256,7 @@ internal sealed partial class ShellView : UserControl
             return;
         }
 
-        var heading = new MenuItem { Header = Strings.Vaults, Focusable = false, IsHitTestVisible = false };
-        heading.Classes.Add("heading");
+        var heading = new MenuItem { Header = Strings.Vaults, Classes = { "heading" } };
         menu.Items.Add(heading);
 
         foreach (var vault in shell.VaultMenuRows)
@@ -271,9 +270,8 @@ internal sealed partial class ShellView : UserControl
             {
                 Name = "VaultChoice",
                 Header = header,
-                Icon = vault.IsInView ? new KpIcon { Icon = "check", Size = 14 } : null,
+                Icon = vault.IsInView ? new KpIcon { Icon = "check" } : null,
                 IsChecked = vault.IsInView,
-                Classes = { "vault-choice" },
                 Command = shell.ShowVaultFromMenuCommand,
                 CommandParameter = vault,
                 DataContext = vault,
@@ -283,8 +281,8 @@ internal sealed partial class ShellView : UserControl
         }
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus", Size = 14 }, Command = shell.CreateVaultCommand });
-        menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder", Size = 14 }, Command = shell.OpenVaultCommand });
+        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus" }, Command = shell.CreateVaultCommand });
+        menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
     }
 
     /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it.</summary>

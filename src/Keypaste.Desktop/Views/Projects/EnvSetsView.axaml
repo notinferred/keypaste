@@ -261,23 +261,49 @@
                     <ctl:KpIcon Icon="ellipsis" />
                     <Button.Flyout>
                       <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                        <MenuItem Name="ProjectAddItem" Header="{Binding AddEntryToStageLabel}" Command="{Binding BeginAddEntryToStageCommand}" />
-                        <MenuItem Name="ProjectItems" Header="{x:Static res:Strings.ItemsInEachStageLabel}" Command="{Binding ShowItemsCommand}" />
-                        <MenuItem Name="ProjectRenameStage" Header="{x:Static res:Strings.RenameStageLabel}" Command="{Binding BeginRenameSelectedStageCommand}" />
-                        <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}" />
+                        <MenuItem Name="ProjectAddItem" Header="{Binding AddEntryToStageLabel}" Command="{Binding BeginAddEntryToStageCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="plus" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectItems" Header="{x:Static res:Strings.ItemsInEachStageLabel}" Command="{Binding ShowItemsCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="box" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectRenameStage" Header="{x:Static res:Strings.RenameStageLabel}" Command="{Binding BeginRenameSelectedStageCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
+                        </MenuItem>
                         <Separator />
-                        <MenuItem Name="CopyReferences" Header="{x:Static res:Strings.CopyReferences}" Command="{Binding Copy.CopyReferencesCommand}" />
+                        <MenuItem Name="CopyReferences" Header="{x:Static res:Strings.CopyReferences}" Command="{Binding Copy.CopyReferencesCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Name="CopyRunCommand" Header="{x:Static res:Strings.CopyRunCommand}" Command="{Binding Copy.CopyRunCommandCommand}"
-                                  ToolTip.Tip="{Binding Copy.RunCommandNote}" ToolTip.ShowOnDisabled="True" />
-                        <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Folder.ChooseFileCommand}" />
-                        <MenuItem Name="ProjectImportFolder" Header="{x:Static res:Strings.ImportFromFolderLabel}" Command="{Binding Folder.ChooseFolderOfFileCommand}" />
+                                  ToolTip.Tip="{Binding Copy.RunCommandNote}" ToolTip.ShowOnDisabled="True">
+                          <MenuItem.Icon><ctl:KpIcon Icon="terminal" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Folder.ChooseFileCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="file-input" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectImportFolder" Header="{x:Static res:Strings.ImportFromFolderLabel}" Command="{Binding Folder.ChooseFolderOfFileCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="folder-input" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Name="HiddenFilesHint" Header="{Binding Folder.HiddenFilesHint}" IsEnabled="False" IsVisible="{Binding Folder.HasHiddenFilesHint}" />
-                        <MenuItem Name="ProjectPasteEnv" Header="{x:Static res:Strings.PasteDotEnvLabel}" Command="{Binding Paste.PasteCommand}" />
-                        <MenuItem Name="ProjectUndoImport" Header="{x:Static res:Strings.UndoImportLabel}" Command="{Binding Folder.BeginUndoCommand}" IsVisible="{Binding Folder.OffersUndo}" />
-                        <MenuItem Name="ProjectRotateSealKey" Header="{x:Static res:Strings.RotateSealKeyLabel}" Command="{Binding Seal.BeginRotateCommand}" />
+                        <MenuItem Name="ProjectPasteEnv" Header="{x:Static res:Strings.PasteDotEnvLabel}" Command="{Binding Paste.PasteCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="clipboard-check" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectUndoImport" Header="{x:Static res:Strings.UndoImportLabel}" Command="{Binding Folder.BeginUndoCommand}" IsVisible="{Binding Folder.OffersUndo}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="restore" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectRotateSealKey" Header="{x:Static res:Strings.RotateSealKeyLabel}" Command="{Binding Seal.BeginRotateCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="rotate-cw" /></MenuItem.Icon>
+                        </MenuItem>
                         <Separator />
-                        <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}" />
-                        <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteProjectLabel}" Classes="danger" Command="{Binding BeginDeleteCommand}" />
+                        <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteProjectLabel}" Classes="danger" Command="{Binding BeginDeleteCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                        </MenuItem>
                       </ctl:ButtonMenu>
                     </Button.Flyout>
                   </Button>
@@ -380,9 +406,9 @@
             </WrapPanel>
             <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
               <Button.Flyout>
-                <Flyout Placement="Bottom">
-                  <TextBlock Classes="flyout-text" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
-                </Flyout>
+                <ctl:Popover Placement="Bottom">
+                  <TextBlock Classes="flyout-text" Focusable="True" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
+                </ctl:Popover>
               </Button.Flyout>
             </Button>
           </StackPanel>

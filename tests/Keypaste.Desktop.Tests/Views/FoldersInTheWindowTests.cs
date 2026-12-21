@@ -86,7 +86,8 @@ public sealed class FoldersInTheWindowTests
         entries.MoveQuery = "wor";
         RenderedShell.Drain();
         var first = ((Control)popover.Child!).GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("menu-row"));
-        first.Command!.Execute(first.CommandParameter);
+        Assert.True(first.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(TopLevel.GetTopLevel(first)!);
         shell.Settle();
 
         Assert.False(entries.IsChoosingMove);
@@ -107,7 +108,7 @@ public sealed class FoldersInTheWindowTests
         var noFolder = ((Control)popover.Child!).GetVisualDescendants().OfType<ItemsControl>().Single(rows => rows.Name == "MoveMatches")
             .GetVisualDescendants().OfType<Button>().First();
         Assert.Equal(Strings.NoFolder, AutomationProperties.GetName(noFolder));
-        noFolder.Command!.Execute(noFolder.CommandParameter);
+        WindowInput.Tap(TopLevel.GetTopLevel(noFolder)!, noFolder);
         shell.Settle();
 
         Assert.Null(entries.Error);

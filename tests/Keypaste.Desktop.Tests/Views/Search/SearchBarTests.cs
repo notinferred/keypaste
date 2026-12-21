@@ -421,9 +421,13 @@ public sealed class SearchBarTests
         Assert.Equal([false, false, false, true], rows.Take(4).Select(row => row.StartsGroup));
         Assert.All(rows.Skip(4), row => Assert.Equal(SuggestionKind.Item, row.Kind));
         var dropdown = shell.Named<Popup>("DropdownPopup").Child!;
-        var labels = dropdown.GetVisualDescendants().OfType<MatchText>().Where(text => text.Classes.Contains("section-heading")).ToList();
-        Assert.Equal(rows.Where(row => row.IsHeading).Select(row => row.Text), labels.Select(text => text.Whole));
-        Assert.All(labels, label => Assert.Equal(11.5, label.FontSize));
+        var labels = dropdown.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("section-heading") && text.IsEffectivelyVisible).ToList();
+        Assert.Equal(rows.Where(row => row.IsHeading).Select(row => row.Text), labels.Select(text => text.Text));
+        Assert.All(labels, label =>
+        {
+            Assert.Equal(11.5, label.FontSize);
+            Assert.Equal(new Thickness(10, 6, 10, 4), label.Margin);
+        });
         var line = dropdown.GetVisualDescendants().OfType<Separator>().Single(separator => separator.IsEffectivelyVisible);
         Assert.Equal(new Thickness(4, 5), line.Margin);
         Assert.Equal(1, line.Bounds.Height);

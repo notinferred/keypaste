@@ -70,7 +70,7 @@
            OverlayInputPassThroughElement="{Binding #TitleSearch}"
            ShouldUseOverlayLayer="True">
       <!-- The form writes its rows into the field as text on Search or Return; there is no Clear, since the field's × clears. -->
-      <Border Name="FilterPanel" Classes="menu-box search-menu filter" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}" ctl:FormKeys.Confirm="{Binding ApplyFilterCommand}">
+      <Border Name="FilterPanel" Classes="popover search-menu filter" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}" ctl:FormKeys.Confirm="{Binding ApplyFilterCommand}">
         <!-- In a short window or at a large zoom the rows scroll, and the foot stays. -->
         <DockPanel>
           <Border DockPanel.Dock="Bottom" Classes="filter-foot">
@@ -154,7 +154,7 @@
            IsLightDismissEnabled="False"
            ShouldUseOverlayLayer="True"
            Focusable="False">
-      <Border Name="Dropdown" Classes="menu-box search-menu" RenderTransformOrigin="50%,0%">
+      <Border Name="Dropdown" Classes="popover search-menu" RenderTransformOrigin="50%,0%">
         <Border.RenderTransform>
           <TranslateTransform />
         </Border.RenderTransform>
@@ -164,33 +164,39 @@
               <DataTemplate x:DataType="vm:SearchSuggestion">
                 <StackPanel>
                   <Separator Classes="menu" IsVisible="{Binding StartsGroup}" />
-                  <Border Classes="search-row"
-                          Classes.two="{Binding HasDetail}"
-                          Classes.active="{Binding IsActive}"
-                          Classes.heading="{Binding IsHeading}"
-                          AutomationProperties.Name="{Binding}"
-                          ToolTip.Tip="{Binding KeysHint}">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                      <ctl:KpIcon Icon="{Binding Icon}" />
-                      <StackPanel Grid.Column="1">
-                        <ctl:MatchText Classes="first" Classes.section-heading="{Binding IsHeading}" Classes.mono="{Binding IsMono}" Whole="{Binding Text}" Spans="{Binding TextMarks}" />
-                        <ctl:MatchText Classes="second" Whole="{Binding Detail}" Spans="{Binding DetailMarks}" IsVisible="{Binding HasDetail}" />
-                      </StackPanel>
-                      <!-- A row's end: its place or count, or a recent search's ×; one column, so an empty end takes no room. -->
-                      <TextBlock Grid.Column="2" Classes="trail" Text="{Binding Trail}" IsVisible="{Binding Trail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <Button Grid.Column="2"
-                              Name="SuggestionAction"
-                              Classes="search-end"
-                              IsVisible="{Binding HasAction}"
-                              Focusable="False"
-                              Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ActCommand, FallbackValue={x:Null}}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{x:Static res:Strings.RemoveFromRecentSearches}"
-                              AutomationProperties.Name="{x:Static res:Strings.RemoveFromRecentSearches}">
-                        <ctl:KpIcon Icon="x" />
-                      </Button>
-                    </Grid>
-                  </Border>
+                  <TextBlock Classes="section-heading menu-heading" IsVisible="{Binding IsHeading}" Text="{Binding Text}" />
+                  <!-- The field keeps the keyboard while the arrows move the active row and Return chooses it. -->
+                  <Grid Classes="menu-actions" IsVisible="{Binding !IsHeading}">
+                    <Button Classes="menu-row search-row"
+                            Classes.two="{Binding HasDetail}"
+                            Classes.active="{Binding IsActive}"
+                            Focusable="False"
+                            Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ChooseCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding}"
+                            ToolTip.Tip="{Binding KeysHint}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" Classes.with-action="{Binding HasAction}">
+                        <ctl:KpIcon Icon="{Binding Icon}" />
+                        <StackPanel Grid.Column="1">
+                          <ctl:MatchText Classes="first" Classes.mono="{Binding IsMono}" Whole="{Binding Text}" Spans="{Binding TextMarks}" />
+                          <ctl:MatchText Classes="second" Whole="{Binding Detail}" Spans="{Binding DetailMarks}" IsVisible="{Binding HasDetail}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Classes="trail" Text="{Binding Trail}" IsVisible="{Binding Trail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </Grid>
+                    </Button>
+                    <!-- Forget has its own target so it can never choose the search underneath. -->
+                    <Button Name="SuggestionAction"
+                            Classes="search-end"
+                            Classes.active="{Binding IsActive}"
+                            IsVisible="{Binding HasAction}"
+                            Focusable="False"
+                            Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ActCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="{x:Static res:Strings.RemoveFromRecentSearches}"
+                            AutomationProperties.Name="{x:Static res:Strings.RemoveFromRecentSearches}">
+                      <ctl:KpIcon Icon="x" />
+                    </Button>
+                  </Grid>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
+using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views.Items;
 
@@ -17,9 +18,12 @@ internal sealed partial class FieldTypeMenuView : UserControl
 
     private void OnChosen(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is Button { Classes: var classes } && classes.Contains("type-option") && this.FindLogicalAncestorOfType<Popup>() is { } popup)
+        if (e.Source is Button { Command: { } choose, CommandParameter: FieldTypeOption option } && this.FindLogicalAncestorOfType<Popup>() is { } popup)
         {
+            // Closing clears the button's bindings before Avalonia reads them after Click. Keep that choice and run it once.
+            e.Handled = true;
             popup.IsOpen = false;
+            choose.Press(option);
         }
     }
 }

@@ -190,6 +190,12 @@
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
+  <x:Double x:Key="KpMenuIconSize">14</x:Double>
+  <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
+  <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
+  <x:Double x:Key="KpNewMenuGap">4</x:Double>
+  <!-- KpShadow reaches its blur past each edge, shifted by its vertical offset. -->
+  <Thickness x:Key="KpMenuShadowRoom">60,36,60,84</Thickness>
   <x:Double x:Key="KpTileSize">36</x:Double>
   <x:Double x:Key="KpTileIconSize">18</x:Double>
   <x:Double x:Key="KpTileStoredIconSize">20</x:Double>
@@ -371,13 +377,10 @@
   <Thickness x:Key="KpTypeChipPad">6,0</Thickness>
   <Thickness x:Key="KpTypeChipLeadMargin">0,0,6,0</Thickness>
   <Thickness x:Key="KpTypeChipTrailMargin">6,0,0,0</Thickness>
-  <!-- The @ picker under an edited value: 420 wide, its options 2 apart, each icon 10 from its words, its note under them. -->
+  <!-- The @ picker opens under an edited value, with its note below the choices. -->
   <x:Double x:Key="KpFieldPickerWidth">420</x:Double>
-  <x:Double x:Key="KpPopoverRowSpacing">2</x:Double>
-  <x:Double x:Key="KpMenuIconSpacing">10</x:Double>
   <Thickness x:Key="KpPickerNoteMargin">10,6,10,4</Thickness>
   <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
-  <Thickness x:Key="KpPopoverDividerMargin">0,4</Thickness>
   <!-- A one-time code: its ring 8 after its Copy. -->
   <x:Double x:Key="KpCodeRingGap">8</x:Double>
   <Thickness x:Key="KpCertFactsMargin">0,6,0,4</Thickness>
@@ -451,14 +454,9 @@
   <x:Double x:Key="KpSheetTop">84</x:Double>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">340</x:Double>
-  <!-- The grouped type menu (Theme/Patterns/ItemPane.axaml; final 1101a): 440 wide in two columns 8 apart; a group's label 10 in, 8 over its
-       rows; a row 10 in, its icon 10 from its words; the legend 10 under Special's rows, its icon 6 from its words. -->
+  <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
   <x:Double x:Key="KpTypeMenuWidth">440</x:Double>
   <x:Double x:Key="KpTypeMenuColumnSpacing">8</x:Double>
-  <Thickness x:Key="KpTypeMenuMargin">2</Thickness>
-  <Thickness x:Key="KpTypeGroupMargin">10,6,0,4</Thickness>
-  <Thickness x:Key="KpTypeOptionPadding">10,0</Thickness>
-  <x:Double x:Key="KpTypeOptionSpacing">10</x:Double>
   <x:Double x:Key="KpTypeLegendSpacing">6</x:Double>
   <Thickness x:Key="KpTypeLegendMargin">10,10,0,0</Thickness>
   <!-- A drop (ctl:DropCue): its frame 6 inside the target, its caption's icon 9 from its words, which wrap past 400. -->
@@ -754,6 +752,9 @@
   <Thickness x:Key="KpSearchPartGap">0,0,8,0</Thickness>
   <Thickness x:Key="KpSearchPlaceholderMargin">5,0,0,0</Thickness>
   <x:Double x:Key="KpSearchEndSize">24</x:Double>
+  <!-- A recent search reserves a button at its end with the icon 10 from the edge, aligned to the other rows. -->
+  <Thickness x:Key="KpSearchActionRoom">0,0,24,0</Thickness>
+  <Thickness x:Key="KpSearchActionMargin">0,0,5,0</Thickness>
   <x:Double x:Key="KpSearchScopeHeight">20</x:Double>
   <Thickness x:Key="KpSearchScopePadding">7,0</Thickness>
   <x:Double x:Key="KpSearchScopeSpacing">4</x:Double>
@@ -763,7 +764,6 @@
        A heading 6 over and 4 under its words; a line between groups 5 over and under, 4 in. -->
   <Thickness x:Key="KpMenuRowPadding">10,0</Thickness>
   <Thickness x:Key="KpMenuRowTwoPadding">10,5</Thickness>
-  <x:Double x:Key="KpMenuRowSpacing">9</x:Double>
   <Thickness x:Key="KpMenuRowEndMargin">18,0,0,0</Thickness>
   <Thickness x:Key="KpMenuRowSecondMargin">0,1,0,0</Thickness>
   <Thickness x:Key="KpMenuHeadingPadding">10,6,10,4</Thickness>
