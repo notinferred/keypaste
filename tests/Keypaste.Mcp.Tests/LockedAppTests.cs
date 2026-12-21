@@ -187,32 +187,36 @@ public sealed class LockedAppTests
         }
     }
 
-    /// <summary>Answers as the app does but hangs up on the first reply to the selected kind of request.</summary>
+    /// <summary>Drops the first selected status, withdrawal progress or write confirmation.</summary>
     private sealed class LockedAppDroppingOneReply : IDisposable
     {
         private readonly KnockListener _listener;
         private int _dropped;
         private int _answeredAfterTheDrop;
 
-        public LockedAppDroppingOneReply(string name, VaultIdentity vault, WaitingToUnlock waiting, string kind) =>
-            _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, kind), TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
+        public LockedAppDroppingOneReply(string name, VaultIdentity vault, WaitingToUnlock waiting, string kind, bool dropProgress = false) =>
+            _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, kind, dropProgress), TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
 
         public int AnsweredAfterTheDrop => Volatile.Read(ref _answeredAfterTheDrop);
 
         public void Dispose() => _listener.Dispose();
 
-        private JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, string kind)
+        private JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, string kind, bool dropProgress)
         {
             var reply = LockedAppEndpoint.Answer(line, vault, waiting);
             if (EndpointLines.Text(line, "kind") == kind)
             {
-                // The answer's own way of giving up on a peer, so nothing is written back.
-                if (Interlocked.Exchange(ref _dropped, 1) == 0)
+                var progress = kind == "cancel-wait" && EndpointLines.Text(reply, "state") == nameof(UnlockWaitState.Waiting);
+                if (progress == dropProgress && Interlocked.Exchange(ref _dropped, 1) == 0)
                 {
                     throw new IOException("dropped on purpose");
                 }
 
-                Interlocked.Increment(ref _answeredAfterTheDrop);
+                // A retry may see several progress updates. Only the final receipt confirms the write.
+                if (Volatile.Read(ref _dropped) != 0 && (kind != "cancel-wait" || reply["recorded"]?.GetValue<bool>() is true))
+                {
+                    Interlocked.Increment(ref _answeredAfterTheDrop);
+                }
             }
 
             return reply;
@@ -501,8 +505,10 @@ public sealed class LockedAppTests
         Assert.Equal(0, starter.Starts);
     }
 
-    [Fact]
-    public async Task ClosingInputAfterAdmission_WithTheFirstCancellationReplyLost_LeavesOneAppRecord()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosingInputAfterAdmission_WithACancellationReplyLost_LeavesOneAppRecord(bool dropProgress)
     {
         await using var harness = WithNobodyHoldingTheVault();
         var client = await harness.StartAsync();
@@ -510,7 +516,7 @@ public sealed class LockedAppTests
         using var log = new OwnerLog(Path.Combine(home, "app"));
         var clock = new ManualClock();
         var waiting = new WaitingToUnlock(clock, () => log.Log);
-        using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, "cancel-wait");
+        using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, "cancel-wait", dropProgress);
         var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the call was never held");
 
