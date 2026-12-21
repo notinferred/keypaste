@@ -25,14 +25,8 @@
     <Setter Property="Spacing" Value="{StaticResource KpUnlockLiveSpacing}" />
   </Style>
   <Style Selector="StackPanel.unlock-live > Button.unlock-wide">
-    <Setter Property="Height" Value="{StaticResource KpAnswerButtonHeight}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpAnswerButtonHeight}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.unlock-live > Button.unlock-wide:not(.primary) /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
   </Style>
   <Style Selector="StackPanel.unlock-live > TextBlock.unlock-message.error">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

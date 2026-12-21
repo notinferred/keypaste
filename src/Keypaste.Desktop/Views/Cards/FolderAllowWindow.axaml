@@ -58,8 +58,8 @@
           <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="Allow this folder" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="Allow this folder" Command="{Binding AllowOnceCommand}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>

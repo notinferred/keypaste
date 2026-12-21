@@ -14,12 +14,14 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
+using static Keypaste.Desktop.Tests.Controls.ButtonStatesTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
@@ -282,18 +284,28 @@ public sealed class WaitingListTests
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
             screen.Wake();
-            var card = new UnlockCardWindow(screen, clock);
+            var card = new UnlockCardWindow(screen, clock) { Clock = clock };
             card.Show();
+            card.Activate();
+            await Until(() => card.IsActive);
+            WindowInput.Drain();
+            var unlock = card.FindControl<Button>("CardUnlock")!;
+            Assert.True(unlock.IsEffectivelyVisible);
+            Assert.False(unlock.IsEffectivelyEnabled);
+            AssertFace(Face(unlock), "KpAccent", "KpOnAccent");
+            Assert.Equal(0, Face(unlock).BoxShadow.Count);
 
             clock.Advance(WaitingToUnlock.Expiry);
 
-            await Until(() => card.IsExpired);
+            await Until(() => card.IsExpired && card.IsArmed);
             Assert.True(card.IsVisible, "the card left without saying its request expired");
             Assert.True(card.FindControl<Control>("ExpiredPanel")!.IsVisible);
             Assert.False(card.FindControl<Control>("Live")!.IsVisible, "an expired card still offered the password field");
             Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(NameOf(home, vault), token!, Token));
 
-            card.FindControl<Button>("CardDismiss")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var dismiss = card.FindControl<Button>("CardDismiss")!;
+            CardAnswerButtonTests.AssertHover(card, dismiss, "KpFillControl", "ButtonBackgroundPointerOver", "KpText2");
+            WindowInput.Tap(card, dismiss);
             await Until(() => !card.IsVisible);
         });
 

@@ -53,8 +53,8 @@
           <TextBlock Grid.Column="1" Name="IdentityText" Text="{Binding Identity}" />
         </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
-          <Button Name="Allow" Classes="claim primary" Content="Pair" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
+          <Button Name="Allow" Classes="answer primary" Content="Pair" Command="{Binding AllowOnceCommand}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>

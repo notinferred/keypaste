@@ -20,6 +20,7 @@ public sealed class ButtonStatesTests
     [InlineData("", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpText2", "KpText2", "KpText2")]
     [InlineData("primary", "KpAccent", "KpAccentHover", "KpAccentPress", "KpOnAccent", "KpOnAccent", "KpOnAccent")]
     [InlineData("danger", "KpDangerTint", "KpDangerTintHover", "KpDangerTintPressed", "KpDanger", "KpDanger", "KpDanger")]
+    [InlineData("answer danger secondary", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpDanger", "KpDanger", "KpDanger")]
     [InlineData("ghost", null, "KpFillHover", "KpSel", "KpMuted", "KpInk", "KpInk")]
     [InlineData("quiet", null, "KpFillHover", "KpSel", "KpInk", "KpInk", "KpInk")]
     [InlineData("link", null, null, null, "KpAccentText", "KpInk", "KpMuted")]
@@ -49,6 +50,7 @@ public sealed class ButtonStatesTests
     [InlineData("")]
     [InlineData("primary")]
     [InlineData("danger")]
+    [InlineData("answer danger secondary")]
     [InlineData("ghost")]
     [InlineData("quiet")]
     [InlineData("link")]
@@ -132,6 +134,7 @@ public sealed class ButtonStatesTests
     [InlineData("", 30, 12)]
     [InlineData("sm", 28, 10)]
     [InlineData("lg", 34, 16)]
+    [InlineData("answer", 32, 12)]
     [InlineData("ghost", 30, 8)]
     [InlineData("quiet", 28, 0)]
     [InlineData("link", 20, 0)]
@@ -224,10 +227,10 @@ public sealed class ButtonStatesTests
 
     private static TextBlock Label(Button button) => button.GetVisualDescendants().OfType<TextBlock>().Single();
 
-    private static ContentPresenter Face(Button button) =>
+    internal static ContentPresenter Face(Button button) =>
         button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
 
-    private static void AssertFace(ContentPresenter face, string? fill, string words)
+    internal static void AssertFace(ContentPresenter face, string? fill, string words)
     {
         Assert.Equal(fill is null ? Colors.Transparent : ColorOf(fill), ColorOf(face.Background));
         Assert.Equal(ColorOf(words), ColorOf(face.Foreground));

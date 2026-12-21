@@ -185,6 +185,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Request cards.** Deny and Always allow now change shade when you point at them or press them. So does Dismiss on an expired unlock card. A red tint sets Delete for good apart from Deny.
 - **The backdrop on a large window:** On a window larger than 1600 by 800, such as one full screen on a large display, the backdrop stopped short and the window's plain colour showed in bands at the foot, the side and behind the title bar; it now covers the window at any size.
 - **An empty box under the search:** The search, holding the keyboard with nothing to suggest, drew an empty dropdown under the field; it opens only with something to list.
 - **"1 items":** Counts of one item, such as Security's Left out of checks, say "1 item". The rest of the app now does the same: the search field's "Search 1 item", Share's "1 field", a project's "1 stage, 1 variable", a certificate's "warns at 1 day", the note after adding a shared item with one field left out, and the counts in Trash, imports, Security, Projects, Settings and request cards.

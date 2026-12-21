@@ -46,8 +46,8 @@
         <TextBlock Name="QuestionText" Classes="claim-line size-13" Text="{Binding Title}" TextWrapping="Wrap" />
         <TextBlock Name="ExplanationText" Classes="claim-line size-13" Text="{Binding Explanation}" TextWrapping="Wrap" />
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
-          <Button Name="Deny" Classes="claim deny" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
-          <Button Name="Allow" Classes="claim primary" Content="Allow" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
+          <Button Name="Allow" Classes="answer primary" Content="Allow" Command="{Binding AllowOnceCommand}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>

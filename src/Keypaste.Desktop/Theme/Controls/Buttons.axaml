@@ -5,7 +5,8 @@
   <!--
     A button takes the control fill and secondary text unless its purpose calls for a variant.
       primary               the main action
-      danger                a destructive action
+      danger                a destructive action, or a refusal with secondary to keep the ordinary fill
+      answer                a fixed-height answer on a request card
       ghost                 muted, with no fill until hovered or open
       quiet                 a value and chevron at the edge of a table row, with no side padding
       link                  an inline action, in accent text or danger for a destructive action, sm in a table and label beside a label
@@ -64,6 +65,10 @@
         <Setter Property="MinHeight" Value="{StaticResource KpButtonLargeHeight}" />
         <Setter Property="Padding" Value="{StaticResource KpButtonLargePadding}" />
       </Style>
+      <Style Selector="^.answer">
+        <Setter Property="MinHeight" Value="{StaticResource KpAnswerButtonHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpAnswerButtonHeight}" />
+      </Style>
 
       <!-- A running command disables itself. Restore the default face before applying the variants. -->
       <Style Selector="^.busy">
@@ -91,13 +96,15 @@
       </Style>
 
       <Style Selector="^.danger /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
         <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
       </Style>
-      <Style Selector="^.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Style Selector="^.danger:not(.secondary) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      </Style>
+      <Style Selector="^.danger:not(.secondary):pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource KpDangerTintHover}" />
       </Style>
-      <Style Selector="^.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Style Selector="^.danger:not(.secondary):pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource KpDangerTintPressed}" />
       </Style>
 

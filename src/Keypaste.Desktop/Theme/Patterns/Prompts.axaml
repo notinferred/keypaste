@@ -301,36 +301,14 @@
     <Setter Property="Rows" Value="1" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpCardAnswerGap}" />
   </Style>
-  <!-- An answer that isn't the default sits on the control fill in the secondary ink, Deny's words in the danger colour. -->
-  <Style Selector="UniformGrid.claim-answers > Button.claim:not(.primary)">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="UniformGrid.claim-answers > Button.claim:not(.primary) /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="UniformGrid.claim-answers > Button.claim">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-  </Style>
-  <Style Selector="UniformGrid.claim-answers > Button.claim.primary">
-    <Setter Property="FontWeight" Value="Medium" />
-  </Style>
   <!-- Where an answer's words are long, as a value prompt's steps are, the row keeps each button's own width, Deny first. -->
   <Style Selector="StackPanel.claim-answers-natural">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardNaturalAnswerGap}" />
   </Style>
   <Style Selector="UniformGrid.claim-answers > Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.claim.deny">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector="Button.claim.deny /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
   <!-- The always-allow line and an expired card's line: quiet helper lines, not controls, muted so they read. -->
@@ -765,29 +743,23 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
-  <!-- A card's answers: 32 tall, 12 in. -->
-  <Style Selector="Button.claim">
-    <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
   <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
        more, as a picker's does for a pick, is greyed as any disabled button is. -->
-  <Style Selector="Border.claim.arming Button.claim:disabled /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.claim.arming Button.answer:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
   </Style>
-  <Style Selector="Border.claim.arming Button.claim.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.claim.arming Button.answer.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
   </Style>
-  <Style Selector="Border.claim.arming Button.claim.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+  <Style Selector="Border.claim.arming Button.answer.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.claim.arming Button.answer.danger:not(.secondary):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
   </Style>
 
   <!-- After this sheet's own rules, so a size named on an element holds over them here as it does elsewhere. -->
