@@ -14,7 +14,7 @@ internal sealed class LeftOutRow
 
         Item = item;
         Entry = owner.Named(item.Entry);
-        Mark = owner.MarkOf(item.Uuid);
+        Icon = owner.IconOf(item.Uuid);
         PutBackCommand = new AsyncRelayCommand(() => owner.PutBackAsync(this));
     }
 
@@ -27,10 +27,7 @@ internal sealed class LeftOutRow
     internal string EntryPath => RecommendationsViewModel.Shown(Item.Entry);
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal Controls.ItemMark Mark { get; }
-
-    /// <summary>What picks the tile's hue, as Items picks it: the item's UUID.</summary>
-    internal Guid Hue => Guid.TryParseExact(Item.Uuid, "N", out var id) ? id : Guid.Empty;
+    internal FindingIcon Icon { get; }
 
     /// <summary>What a screen reader hears for Put back.</summary>
     internal string PutBackName => UseText.PutBackInChecks(Entry);

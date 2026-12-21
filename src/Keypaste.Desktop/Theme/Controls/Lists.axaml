@@ -240,10 +240,10 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
     <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
   </Style>
-  <Style Selector="ctl|KpIcon.row-kind, ctl|KpIcon.place-icon, ctl|KpIcon.rail-icon, ctl|ItemIcon.row-kind">
+  <Style Selector="ctl|KpIcon.row-kind, ctl|KpIcon.place-icon, ctl|KpIcon.rail-icon, ctl|IconTile.row-kind">
     <Setter Property="TextElement.Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="ListBoxItem:selected ctl|KpIcon.row-kind, ListBoxItem:selected ctl|KpIcon.place-icon, ListBoxItem:selected ctl|KpIcon.rail-icon, ListBoxItem:selected ctl|ItemIcon.row-kind, ListBoxItem:selected ctl|KpIcon.claim-option-icon">
+  <Style Selector="ListBoxItem:selected ctl|KpIcon.row-kind, ListBoxItem:selected ctl|KpIcon.place-icon, ListBoxItem:selected ctl|KpIcon.rail-icon, ListBoxItem:selected ctl|IconTile.row-kind, ListBoxItem:selected ctl|KpIcon.claim-option-icon">
     <Setter Property="TextElement.Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="ctl|KpIcon.place-icon">

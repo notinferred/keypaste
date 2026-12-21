@@ -4,10 +4,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Views.Items;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -53,6 +56,7 @@ internal static class ComponentSheet
         ("field-row", 660, 54, () => FieldRows(Row("Username", Plain("news@acme.dev")))),
         ("field-row-hover", 660, 54, () => FieldRows(Pointed(Row("Password", Masked())))),
         ("field-row-editing", 660, 54, () => FieldRows(Editor("news@acme.dev", problem: null))),
+        ("tag-editor", 660, 54, () => new TagSample()),
         ("field-row-error", 660, 76, () => FieldRows(Editor("news@acme.dev", problem: "The vault could not be saved."))),
 
         ("field-rest", 420, 50, () => Field("news@acme.dev")),
@@ -80,14 +84,14 @@ internal static class ComponentSheet
         ("tag-danger", 120, 36, () => Chip("Leaked", "danger")),
         ("tag-agent", 120, 36, () => Chip("Agent", "agent")),
         ("keycap", 80, 34, () => new KeyHint { Content = new TextBlock { Text = "⌘K" } }),
-        ("agent-mark", 40, 32, () => Surface("agent-mark", null, new Thickness(4))),
-        ("icon-tile", 60, 52, () => Surface("item-tile", null)),
-        ("icon-tile-agent", 60, 52, () => Surface("place-tile agent", null)),
-        ("icon-tile-quiet", 60, 52, () => Surface("place-tile plain", null)),
-        ("icon-tile-warn", 60, 52, () => Surface("place-tile warn", null)),
+        ("agent-mark", 40, 32, () => new Border { Classes = { "agent-mark" }, Margin = new Thickness(4) }),
+        ("icon-tile", 60, 52, () => new IconTile()),
+        ("icon-tile-agent", 60, 52, () => new IconTile { Classes = { "agent" } }),
+        ("icon-tile-quiet", 60, 52, () => new IconTile { Classes = { "plain" } }),
+        ("icon-tile-warn", 60, 52, () => new IconTile { Classes = { "warn" } }),
 
-        ("note-warn", 420, 56, () => Surface("statement warn", Text("The vault was changed on another computer."), stretch: true)),
-        ("note-info", 420, 56, () => Surface("statement", Text("The vault was changed on another computer."), stretch: true)),
+        ("note-warn", 420, 56, () => new Note { Classes = { "warn" }, Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
+        ("note-info", 420, 56, () => new Note { Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
         ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "link") } } }),
         ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
@@ -115,6 +119,7 @@ internal static class ComponentSheet
         ["field-row"] = ["DX-018", "DX-033"],
         ["field-row-hover"] = ["DX-019", "DX-021", "DX-047"],
         ["field-row-editing"] = ["DX-033"],
+        ["tag-editor"] = ["DX-033"],
         ["field-row-error"] = ["DX-033", "DX-054"],
         ["field-rest"] = ["DX-036"],
         ["field-placeholder"] = ["DX-036"],
@@ -168,14 +173,20 @@ internal static class ComponentSheet
         foreach (var (id, width, height, build) in Parts)
         {
             var part = build();
+            using var scope = part as IDisposable;
             var window = Cell(part, width, height);
             window.Show();
             WindowInput.Drain();
             if (Marked(part, _focused) is { } focused)
             {
                 focused.Focus(NavigationMethod.Tab);
-                if (focused is UsernameBox && focused.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)
+                if (focused is UsernameBox or AutoCompleteBox && focused.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)
                 {
+                    if (focused is AutoCompleteBox)
+                    {
+                        box.Focus(NavigationMethod.Tab);
+                    }
+
                     box.ClearSelection();
                     box.CaretIndex = box.Text?.Length ?? 0;
                 }
@@ -261,7 +272,7 @@ internal static class ComponentSheet
     {
         var title = new MatchText { Whole = text, Classes = { "row-title" } };
         Grid.SetColumn(title, 1);
-        var kind = new Panel { Children = { new ItemIcon { Icon = "database", Classes = { "row-kind" } } } };
+        var kind = new Panel { Children = { new IconTile { Icon = "database", Classes = { "row-kind" } } } };
         Grid.SetRowSpan(kind, 2);
         var content = new Grid
         {
@@ -321,6 +332,37 @@ internal static class ComponentSheet
         row.Classes.Add("item-field");
         row.Classes.Set("editing", editing);
         return row;
+    }
+
+    // Use the pane's Tags row with its own input, commands and project safeguards.
+    private sealed class TagSample : Decorator, IDisposable
+    {
+        private readonly TempVault _file = new();
+        private readonly UnlockedScreens _screens;
+
+        internal TagSample()
+        {
+            _screens = new UnlockedScreens(_file.Path_, TempVault.Password, home: _file.Home);
+            var item = _screens.Open(new EntryName(string.Empty, "example"));
+            item.EditCommand.Execute(null);
+            item.DraftTag = "work";
+            item.AddTagCommand.Execute(null);
+
+            var pane = new EntriesView().FindControl<ContentControl>("EntryPane")!;
+            var detail = pane.DataTemplates.Single(template => template.Match(item)).Build(item)!;
+            var row = detail.GetLogicalDescendants().OfType<FieldRow>().Single(field => field.Name == "TagsRow");
+            ((GroupedRows)row.Parent!).Children.Remove(row);
+            row.DataContext = item;
+            Focused(row.GetLogicalDescendants().OfType<AutoCompleteBox>().Single());
+            Child = FieldRows(row);
+            Tag = "stretch";
+        }
+
+        public void Dispose()
+        {
+            _screens.Dispose();
+            _file.Dispose();
+        }
     }
 
     // A plain value at rest, selectable, with its hover button Copy.
@@ -389,13 +431,6 @@ internal static class ComponentSheet
         }
 
         return chip;
-    }
-
-    private static Border Surface(string classes, Control? child, Thickness margin = default, bool stretch = false)
-    {
-        var border = new Border { Child = child, Margin = margin, Tag = stretch ? "stretch" : null };
-        border.Classes.AddRange(classes.Split(' '));
-        return border;
     }
 
     // Marks a part to take keyboard focus once its window shows, which is what draws the theme's focus look.

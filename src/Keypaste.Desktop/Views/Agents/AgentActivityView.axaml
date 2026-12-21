@@ -139,34 +139,34 @@
             </MultiBinding>
           </Border.IsVisible>
           <StackPanel>
-            <Border Classes="note-box warn" IsVisible="{Binding IsUnavailable}">
+            <ctl:Note Classes="warn" IsVisible="{Binding IsUnavailable}">
               <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
                 <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Status}" />
               </Grid>
-            </Border>
+            </ctl:Note>
 
-            <Border Classes="note-box danger" IsVisible="{Binding HasAuditRefusal}">
+            <ctl:Note Classes="danger" IsVisible="{Binding HasAuditRefusal}">
               <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Classes="small danger" Icon="alert-triangle" />
                 <TextBlock Grid.Column="1" Name="AuditRefusalText" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding AuditRefusal}" Text="{Binding AuditRefusal}" />
               </Grid>
-            </Border>
+            </ctl:Note>
 
-            <Border Classes="note-box warn" IsVisible="{Binding HasClientsProblem}" ToolTip.Tip="{Binding ClientsProblemDetail}">
+            <ctl:Note Classes="warn" IsVisible="{Binding HasClientsProblem}" ToolTip.Tip="{Binding ClientsProblemDetail}">
               <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
                 <TextBlock Grid.Column="1" Name="ClientsProblemText" Classes="note-text" ctl:Announcer.Says="{Binding ClientsProblem}" Text="{Binding ClientsProblem}"
                            AutomationProperties.HelpText="{Binding ClientsProblemDetail}" />
               </Grid>
-            </Border>
+            </ctl:Note>
 
             <!-- Only the prompt window answers (T-2): a row names what was asked, never the agent's reason, and
                  Show prompt brings that window forward with Deny focused and its allows disarmed. -->
             <ItemsControl ItemsSource="{Binding Waiting}" IsVisible="{Binding HasWaiting}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="agentsvm:ActivityRow">
-                  <Border Classes="note-box agent">
+                  <ctl:Note Classes="agent">
                     <Grid Classes="note-row" ColumnDefinitions="Auto,*,Auto,Auto">
                       <Border Classes="agent-mark" />
                       <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Wants}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ctl:MachineRuns.InText="True" ToolTip.Tip="{Binding Wants}" />
@@ -175,7 +175,7 @@
                               Command="{Binding $parent[ItemsControl].((agentsvm:AgentActivityViewModel)DataContext).ShowPromptCommand}"
                               AutomationProperties.Name="{Binding Client, StringFormat={x:Static res:Strings.ShowThePromptFromValue}}" />
                     </Grid>
-                  </Border>
+                  </ctl:Note>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -189,9 +189,7 @@
               <StackPanel Name="EveryAgentPage" IsVisible="{Binding ShowsEveryAgent}">
                 <Border Classes="place-header">
                   <Grid Classes="place-head" ColumnDefinitions="Auto,*">
-                    <Border Classes="place-tile plain">
-                      <ctl:KpIcon Icon="users" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <ctl:IconTile Classes="plain" Icon="users" />
                     <StackPanel Grid.Column="1" Classes="place-heading">
                       <TextBlock Classes="place-title" Text="{x:Static res:Strings.EveryAgent}" />
                       <!-- Its tip says how agents are answered while this app serves the vault, which no drawing shows. -->
@@ -212,9 +210,7 @@
                      Repair and Disconnect at the right. -->
                 <Border Classes="place-header">
                   <Grid Name="AgentHeader" Classes="place-head" ColumnDefinitions="Auto,*,Auto">
-                    <Border Classes="place-tile agent">
-                      <ctl:KpIcon Icon="{Binding Icon}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <ctl:IconTile Classes="agent" Icon="{Binding Icon}" />
                     <StackPanel Grid.Column="1" Classes="place-heading">
                       <TextBlock Name="AgentTitle" Classes="place-title" Text="{Binding Title}" TextWrapping="Wrap" />
                       <TextBlock Classes="caption size-12-5 mono" Text="{Binding Named}" IsVisible="{Binding HasNamed}" />
@@ -251,7 +247,7 @@
                          as the access strip's End does and leaves its saved rules. -->
                     <StackPanel Name="AccessNow" Classes="section" IsVisible="{Binding HasAccessNow}">
                       <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AccessRightNow}" />
-                      <Border Classes="access-now">
+                      <ctl:Note Classes="agent access">
                         <StackPanel>
                           <Grid Classes="access-who" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                             <Border Classes="agent-mark" />
@@ -278,7 +274,7 @@
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
                         </StackPanel>
-                      </Border>
+                      </ctl:Note>
                     </StackPanel>
 
                     <ctl:BoxedTable>
@@ -603,13 +599,13 @@
                  tool's own command, then Cancel, the default, and the action named for it. -->
             <StackPanel Name="DisconnectForm" Classes="sheet-body" IsVisible="{Binding ConfirmsRemoval}"
                         ctl:FormKeys.Cancel="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
-              <Border Classes="statement">
+              <ctl:Note>
                 <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                   <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
                   <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                              Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
                 </Grid>
-              </Border>
+              </ctl:Note>
               <StackPanel Classes="field-stack">
                 <Grid Classes="section-head" ColumnDefinitions="*,Auto">
                   <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />
@@ -674,19 +670,19 @@
             </ctl:BoxedTable>
 
             <!-- Whether the tool reaches keypaste once connected, and why not; then what connecting did and the copy it kept. -->
-            <Border Classes="note-box" IsVisible="{Binding HasCheckMessage}" Classes.warn="{Binding !Reaches}">
+            <ctl:Note IsVisible="{Binding HasCheckMessage}" Classes.warn="{Binding !Reaches}">
               <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Reaches}" />
                 <ctl:KpIcon Classes="small warn" Icon="alert-triangle" IsVisible="{Binding !Reaches}" />
                 <TextBlock Grid.Column="1" Name="CheckMessage" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" />
               </Grid>
-            </Border>
-            <Border Classes="note-box warn" IsVisible="{Binding HasRunFailure}">
+            </ctl:Note>
+            <ctl:Note Classes="warn" IsVisible="{Binding HasRunFailure}">
               <Grid Classes="note-row" ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
                 <TextBlock Grid.Column="1" Name="ConnectFailure" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
               </Grid>
-            </Border>
+            </ctl:Note>
             <TextBlock Name="ConnectMessage" Classes="sheet-sub" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding ShowsMessageLine}" />
             <TextBlock Name="KeptCopy" Classes="sheet-sub" Text="{Binding KeptCopy}" IsVisible="{Binding HasKeptCopy}" />
 

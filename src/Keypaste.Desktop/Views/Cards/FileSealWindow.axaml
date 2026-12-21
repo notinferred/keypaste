@@ -30,17 +30,6 @@
     <Style Selector="Border.diff-line.removed TextBlock.sign">
       <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     </Style>
-    <Style Selector="Border.diff-tag">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="6,0" />
-      <Setter Property="Margin" Value="6,0,0,0" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.diff-tag TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-    </Style>
   </Window.Styles>
 
   <!-- A claim card for a folder's file whose seal fails or is missing. The comparison with the copy last verified here sits in a
@@ -80,9 +69,7 @@
                                   AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
                             <ctl:KpIcon Classes="small" Icon="{Binding EyeIcon}" />
                           </Button>
-                          <Border Classes="diff-tag" IsVisible="{Binding IsLiteral}">
-                            <TextBlock Classes="size-11" Text="literal" />
-                          </Border>
+                          <ctl:TagChip Classes="outline warn diff" IsVisible="{Binding IsLiteral}" Content="literal" />
                         </WrapPanel>
                       </Grid>
                     </Border>
@@ -96,9 +83,7 @@
                   <TextBlock Classes="mono size-12" Text=" " />
                   <WrapPanel Grid.Column="1">
                     <TextBlock Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
-                    <Border Classes="diff-tag">
-                      <TextBlock Classes="size-11" Text="fails" />
-                    </Border>
+                    <ctl:TagChip Classes="outline warn diff" Content="fails" />
                   </WrapPanel>
                 </Grid>
               </Border>

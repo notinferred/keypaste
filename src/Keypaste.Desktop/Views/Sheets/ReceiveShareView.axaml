@@ -29,7 +29,7 @@
                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
             <!-- How often it opens, until when, and what opening tells the sender, said before a view is spent. -->
-            <Border x:Name="ReceiveOpensNote" Classes="statement warn sheets-warning" IsVisible="{Binding IsReady}">
+            <ctl:Note x:Name="ReceiveOpensNote" Classes="warn sheets-warning" IsVisible="{Binding IsReady}">
               <Grid ColumnDefinitions="Auto,*">
                 <ctl:KpIcon Icon="alert-triangle" />
                 <StackPanel Grid.Column="1">
@@ -40,7 +40,7 @@
                              IsVisible="{Binding PrivacyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
               </Grid>
-            </Border>
+            </ctl:Note>
             <Panel IsVisible="{Binding NeedsSignIn}">
               <settings:AccountSignInView DataContext="{Binding SignIn}" />
             </Panel>
@@ -100,12 +100,12 @@
       </ScrollViewer>
 
       <StackPanel Grid.Row="2">
-        <Border Classes="statement danger sheets-warning" IsVisible="{Binding HasError}">
+        <ctl:Note Classes="danger sheets-warning" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
             <TextBlock Grid.Column="1" x:Name="ReceiveError" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
           </Grid>
-        </Border>
+        </ctl:Note>
 
         <!-- Before it opens: Open, which agrees to a host, spends the view once the sheet has said how often it opens, or asks again. -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsStatus}">

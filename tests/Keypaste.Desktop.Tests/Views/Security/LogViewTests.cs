@@ -57,6 +57,35 @@ public sealed class LogViewTests
     });
 
     [Fact]
+    public Task An_edited_record_has_its_own_warning_and_explanation() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/STRIPE_KEY", "env/prod/GITHUB_TOKEN");
+        home.Alter();
+        var model = new LogViewModel(home.Home);
+        var window = new Window { Width = 1100, Height = 800, Content = new LogView { DataContext = model } };
+        window.Show();
+        try
+        {
+            DrawnFrame.AssertDrawn(window);
+            var row = Assert.Single(model.Rows, record => record.Edited);
+            var edited = Assert.Single(window.GetVisualDescendants().OfType<TagChip>(), chip => chip.IsEffectivelyVisible);
+            Assert.Same(row, edited.DataContext);
+            Assert.Contains("danger", edited.Classes);
+            Assert.Equal(row.EditedWords, ToolTip.GetTip(edited));
+            Assert.Contains(edited.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "alert-triangle");
+            var label = Assert.Single(edited.GetVisualDescendants().OfType<TextBlock>());
+            Assert.Equal("Edited", label.Text);
+            Assert.Equal(edited.Foreground, label.Foreground);
+            Assert.Contains("Edited", row.RowName, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task The_log_divider_follows_the_whole_expanded_row() => HeadlessSession.On(() =>
     {
         using var home = new TempAuditHome();

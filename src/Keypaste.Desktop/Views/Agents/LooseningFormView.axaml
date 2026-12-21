@@ -11,13 +11,13 @@
        allows, what it covers, then Cancel, the default, and a button named for the action. -->
   <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
     <TextBlock Name="LooseningTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Title}" />
-    <Border Classes="statement warn">
+    <ctl:Note Classes="warn">
       <Grid Classes="note-row" ColumnDefinitions="Auto,*">
         <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="form-text"
+        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="primary" TextWrapping="Wrap"
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
-    </Border>
+    </ctl:Note>
     <ctl:BoxedTable Classes="in-sheet" IsVisible="{Binding HasFacts}">
       <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
         <ItemsControl.ItemsPanel>

@@ -146,7 +146,7 @@
           </StackPanel>
 
           <!-- The export is plaintext on disk, and keypaste leaves it there: delete it, and where copies may stay. -->
-          <Border Classes="statement warn sheets-warning" IsVisible="{Binding IsImported}">
+          <ctl:Note Classes="warn sheets-warning" IsVisible="{Binding IsImported}">
             <Grid ColumnDefinitions="Auto,*">
               <ctl:KpIcon Icon="trash" />
               <StackPanel Grid.Column="1">
@@ -156,7 +156,7 @@
                 <TextBlock Classes="muted mono" Text="{Binding FilePath}" />
               </StackPanel>
             </Grid>
-          </Border>
+          </ctl:Note>
 
           <TextBlock Classes="fw-help error"
                      ctl:MachineRuns.InText="True"

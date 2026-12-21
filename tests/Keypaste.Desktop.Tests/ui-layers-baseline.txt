@@ -1,8 +1,7 @@
 # What each view held when the layer rule began: <view> <Style|ControlTheme> <count>. UiLayersTests holds views to it; lower a line as its view's styles and themes move into Theme, and remove it at 0.
 Agents/AgentActivityView.axaml ControlTheme 1
-ComputerRemovalForms.axaml Style 3
 Projects/EnvSetsView.axaml ControlTheme 1
-Cards/FileSealWindow.axaml Style 6
+Cards/FileSealWindow.axaml Style 4
 Items/NewItemSheet.axaml ControlTheme 3
 MigrationSummaryWindow.axaml Style 3
 Search/SearchBarView.axaml ControlTheme 1

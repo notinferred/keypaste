@@ -97,7 +97,7 @@
                     <!-- The item being made in place, chosen at the list's top while its form is open: its kind's icon and "New login". -->
                     <DataTemplate DataType="itemsvm:NewItemRow">
                       <Grid Classes="item-row" ColumnDefinitions="Auto,*">
-                        <ctl:ItemIcon Classes="row-kind" Icon="{Binding Icon}" />
+                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
                         <TextBlock Grid.Column="1" Classes="row-title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </Grid>
                     </DataTemplate>
@@ -122,7 +122,7 @@
                       <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
-                          <ctl:ItemIcon Classes="row-kind" Icon="{Binding Icon}" Stored="{Binding StoredIcon}" />
+                          <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" Stored="{Binding StoredIcon}" />
                         </Panel>
                         <!-- Measure the name with room left for both its mark and the warning at the row's end. -->
                         <DockPanel Grid.Column="1" HorizontalSpacing="{DynamicResource KpItemRowColumnSpacing}">

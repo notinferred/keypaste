@@ -96,12 +96,12 @@
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
-                <Border Classes="note-box warn" IsVisible="{Binding HasSearchShortcutNote}">
+                <ctl:Note Classes="warn" IsVisible="{Binding HasSearchShortcutNote}">
                   <DockPanel>
                     <ctl:KpIcon Classes="warn" Icon="alert-triangle" DockPanel.Dock="Left" />
                     <TextBlock Name="SearchShortcutNote" Classes="note-text" Text="{Binding SearchShortcutNote}" />
                   </DockPanel>
-                </Border>
+                </ctl:Note>
               </StackPanel>
 
               <!-- Motion follows the system; Text size is the zoom. -->
@@ -191,7 +191,7 @@
                 </ctl:BoxedTable>
                 <TextBlock ctl:MachineRuns.InText="True" Name="ShellHookNote" Classes="table-note" Text="{Binding ShellHookNote}" IsVisible="{Binding !ShellHookNeedsLink}" />
                 <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkNote" Classes="table-note" Text="{Binding CliLinkNote}" IsVisible="{Binding HasCliLinkNote}" />
-                <Border Name="CliReplaceForm" Classes="form danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">
+                <ctl:Card Name="CliReplaceForm" Classes="danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock ctl:MachineRuns.InText="True" Text="{Binding CliReplacePrompt}" Classes="form-text" />
                     <StackPanel Classes="form-buttons">
@@ -199,7 +199,7 @@
                       <Button Name="ConfirmReplaceCli" Classes="danger" Content="{x:Static res:Strings.Replace}" Command="{Binding ConfirmReplaceCliCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
               </StackPanel>
 
               <StackPanel Classes="section">
@@ -265,7 +265,7 @@
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
-                <Border Name="ForgetAllForm" Classes="form danger" IsVisible="{Binding IsConfirmingForgetAll}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelForgetAllCommand}">
+                <ctl:Card Name="ForgetAllForm" Classes="danger" IsVisible="{Binding IsConfirmingForgetAll}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelForgetAllCommand}">
                   <StackPanel Classes="form-body">
                     <TextBlock Text="{x:Static res:Strings.ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb}" Classes="form-text" />
                     <StackPanel Classes="form-buttons">
@@ -273,7 +273,7 @@
                       <Button Name="ConfirmForgetAll" Classes="danger" Content="{x:Static res:Strings.ForgetThemAll}" Command="{Binding ForgetAllCommand}" />
                     </StackPanel>
                   </StackPanel>
-                </Border>
+                </ctl:Card>
               </StackPanel>
             </StackPanel>
 
@@ -398,8 +398,7 @@
                       </StackPanel>
                     </StackPanel>
 
-                    <Border IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}"
-                            Classes="form danger">
+                    <ctl:Card Classes="danger" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                       <StackPanel Classes="form-body">
                         <StackPanel Classes="form-buttons">
                           <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
@@ -415,7 +414,7 @@
                           <Button Name="ConfirmAccessChange" Classes="danger" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.ChangeAccess}" Command="{Binding ConfirmCommand}" />
                         </StackPanel>
                       </StackPanel>
-                    </Border>
+                    </ctl:Card>
 
                     <StackPanel Classes="form-buttons end" IsVisible="{Binding IsEditing}">
                       <Button Name="CloseAccessForm" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseFormCommand}" />

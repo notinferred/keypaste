@@ -472,7 +472,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     /// <summary>
@@ -1309,7 +1309,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => EntryKinds.Label(Kind);
@@ -1412,12 +1412,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The footer line that says where paired browsers fill the item, for one whose URL opens; empty otherwise.</summary>
     internal string FillsOn => WebAddress.TryOpenable(Url, out var address) ? $"Fills on {address.Host} in paired browsers." : string.Empty;
-
-    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue.</summary>
-    internal Guid Hue => Guid.TryParseExact(_uuid, "N", out var id) ? id : Guid.Empty;
-
-    /// <summary>What the item's tile draws in place of the letter, from its website, kind and tags.</summary>
-    internal Controls.ItemMark Mark => Controls.ItemMarks.Of(Url, Kind, Tags.Any(chip => ProjectTag.Read(chip.Tag).Kind == ProjectTagKind.Member));
 
     /// <summary>Whether the URL is shown as text, with a line saying why it opens nothing.</summary>
     internal bool ShowsUrlNote => Url.Length > 0 && !OpensUrl;
@@ -1553,7 +1547,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(HasStandardRows), nameof(Mark), nameof(RotatePrompt), nameof(DisplayTitle))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(HasStandardRows), nameof(RotatePrompt), nameof(DisplayTitle))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 

@@ -150,7 +150,10 @@ public sealed class EveryAgentPageTests
         agents.Settle();
 
         Assert.True(Shown<Border>(agents.Window, "GrantConfirmation").IsEffectivelyVisible);
-        Assert.Equal(AgentRules.RunConfirmation, Shown<TextBlock>(agents.Window, "LooseningStatement").Text);
+        var statement = Shown<TextBlock>(agents.Window, "LooseningStatement");
+        Assert.Equal(AgentRules.RunConfirmation, statement.Text);
+        Assert.Equal(statement.FindResource("KpFontSizeMeta"), statement.FontSize);
+        Assert.Equal(TextWrapping.Wrap, statement.TextWrapping);
         Assert.False(Rules(agents).EveryAgentRuns);
 
         Shown<Button>(agents.Window, "ConfirmLoosening").Command!.Press();

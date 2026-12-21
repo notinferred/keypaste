@@ -54,6 +54,8 @@
       <SolidColorBrush x:Key="KpMarkInk" Color="{StaticResource KpPaper95}" />
       <!-- Text and icons on an accent fill: the primary button's white. -->
       <SolidColorBrush x:Key="KpOnAccent" Color="{StaticResource KpWhite}" />
+      <!-- Small digits need text contrast on the accent. -->
+      <SolidColorBrush x:Key="KpCountTagInk" Color="{StaticResource KpNight29}" />
 
       <!-- Effect. -->
       <!-- line as a field's underline: Avalonia draws no BoxShadow on a Border whose sides differ in thickness, so an underlined field draws its hairline as edit-line's rest. -->
@@ -233,6 +235,11 @@
   <x:Double x:Key="KpHoverButtonSize">26</x:Double>
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
+  <x:Double x:Key="KpCountTagSize">15</x:Double>
+  <Thickness x:Key="KpCountTagPadding">4,0</Thickness>
+  <CornerRadius x:Key="KpCountTagRadius">8</CornerRadius>
+  <x:Double x:Key="KpCountTagFontSize">11</x:Double>
+  <Thickness x:Key="KpDiffTagMargin">6,0,0,0</Thickness>
   <!-- The full remove target occupies six of the seven pixels after a tag's words. -->
   <Thickness x:Key="KpRemovableTagPadding">7,0,1,0</Thickness>
   <CornerRadius x:Key="KpTagRemoveRadius">10</CornerRadius>
@@ -470,7 +477,6 @@
   <Thickness x:Key="KpVaultBodyMargin">0,64</Thickness>
   <Thickness x:Key="KpVaultSheetMargin">0,84,0,0</Thickness>
   <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
-  <CornerRadius x:Key="KpRadiusIcon">10</CornerRadius>
   <x:Double x:Key="KpToastHeight">36</x:Double>
   <x:Double x:Key="KpToastFootGap">16</x:Double>
   <Thickness x:Key="KpMenuBoxPad">6</Thickness>
@@ -658,7 +664,8 @@
   <Thickness x:Key="KpFlowNoteBoxMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpMeterMargin">0,12,0,0</Thickness>
   <!-- A statement's icon 9 from its words. -->
-  <x:Double x:Key="KpStatementIconGap">9</x:Double>
+  <Thickness x:Key="KpRemovalListedMargin">0,4</Thickness>
+  <Thickness x:Key="KpRemovalLeftMargin">12,2,0,2</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
   <!-- The ways to unlock, 14 apart in a line and 4 between lines. -->
@@ -667,16 +674,6 @@
   <!-- The tour's page dots, 6 round. -->
   <x:Double x:Key="KpTourDotSize">6</x:Double>
   <CornerRadius x:Key="KpTourDotRadius">4</CornerRadius>
-
-  <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
-  <SolidColorBrush x:Key="KpMonogram1" Color="{StaticResource KpBlue53}" />
-  <SolidColorBrush x:Key="KpMonogram2" Color="{StaticResource KpGreen40}" />
-  <SolidColorBrush x:Key="KpMonogram3" Color="{StaticResource KpOrange40}" />
-  <SolidColorBrush x:Key="KpMonogram4" Color="{StaticResource KpViolet55}" />
-  <SolidColorBrush x:Key="KpMonogram5" Color="{StaticResource KpRose42}" />
-  <SolidColorBrush x:Key="KpMonogram6" Color="{StaticResource KpSlate40}" />
-  <SolidColorBrush x:Key="KpMonogram7" Color="{StaticResource KpTeal31}" />
-  <SolidColorBrush x:Key="KpOnMonogram" Color="{StaticResource KpWhite}" />
 
   <!-- Motion: 120ms and 200ms on one curve, no bounce, for overlays appearing (dialog, toast).
        Hover, press and selection change instantly: a fade leaves a control's drawn state depending
@@ -847,7 +844,7 @@
        a stage's menu at least 200 wide, the vault's at least 140. -->
   <Thickness x:Key="KpFindingsUnderMargin">0,12,0,0</Thickness>
   <x:Double x:Key="KpFindingGroupsGap">20</x:Double>
-  <x:Double x:Key="KpFindingMonogramSize">30</x:Double>
+  <x:Double x:Key="KpFindingTileSize">30</x:Double>
   <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
   <x:Double x:Key="KpFindingStageWidth">200</x:Double>
   <x:Double x:Key="KpFindingVaultWidth">140</x:Double>

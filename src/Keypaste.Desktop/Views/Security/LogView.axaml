@@ -36,7 +36,7 @@
         </Grid>
 
         <!-- Check history's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->
-        <Border Name="Verdict" Classes="log-verdict" IsVisible="{Binding VerdictShown}" ToolTip.Tip="{Binding Verdict.Path}">
+        <ctl:Note Name="Verdict" Classes="verdict" IsVisible="{Binding VerdictShown}" ToolTip.Tip="{Binding Verdict.Path}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*,Auto">
             <Panel VerticalAlignment="Top">
               <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Verdict.IsOk}" />
@@ -69,7 +69,7 @@
             </StackPanel>
             <Button Grid.Column="2" Name="HideVerdict" Classes="link" VerticalAlignment="Top" Content="{x:Static res:Strings.Hide}" Command="{Binding HideVerdictCommand}" />
           </Grid>
-        </Border>
+        </ctl:Note>
 
         <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
         <WrapPanel Name="Filter" Classes="log-filters" IsVisible="{Binding HasTable}">
@@ -150,12 +150,12 @@
 
                       <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
                       <StackPanel Grid.Column="3" Classes="cell-words">
-                        <Border Classes="tag danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                          <StackPanel>
+                        <ctl:TagChip Classes="danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                          <StackPanel Classes="tag-label">
                             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
                             <TextBlock Text="{x:Static res:Strings.Edited}" />
                           </StackPanel>
-                        </Border>
+                        </ctl:TagChip>
                         <Border Name="UnreadReason"
                                 Background="Transparent"
                                 IsVisible="{Binding ReasonUnread}"

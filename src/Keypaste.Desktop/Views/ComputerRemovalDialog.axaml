@@ -22,7 +22,7 @@
               <Button Name="CloseRemovalLook" Classes="primary" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
             </StackPanel>
           </StackPanel>
-          <views:ComputerRemovalForms Classes="in-dialog" IsVisible="{Binding ShowsForm}" />
+          <views:ComputerRemovalForms IsVisible="{Binding ShowsForm}" />
         </StackPanel>
       </ScrollViewer>
     </ctl:SheetBox>

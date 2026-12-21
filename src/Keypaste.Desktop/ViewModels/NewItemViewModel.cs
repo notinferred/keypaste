@@ -687,7 +687,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (choice.Tag is { } tag)
         {
-            Tags = [new EntryTagChip(tag, RemoveTag)];
+            Tags = [new EntryTagChip(tag, RemoveTag, showProjectName: true)];
         }
 
         _presetTags = [.. Tags.Select(chip => chip.Tag)];
@@ -848,7 +848,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (next.Tag is { } tag && Tags.All(chip => chip.Tag != tag))
         {
-            Tags = [new EntryTagChip(tag, RemoveTag), .. Tags];
+            Tags = [new EntryTagChip(tag, RemoveTag, showProjectName: true), .. Tags];
         }
 
         _presetTags = [.. _presetTags.Where(preset => preset != was.Tag).Concat(next.Tag is { } added ? [added] : [])];
@@ -1909,7 +1909,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Tags = [.. Tags, new EntryTagChip(DraftTag.Trim(), RemoveTag)];
+        Tags = [.. Tags, new EntryTagChip(DraftTag.Trim(), RemoveTag, showProjectName: true)];
         DraftTag = string.Empty;
     }
 }

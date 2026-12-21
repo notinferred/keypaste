@@ -68,7 +68,7 @@ internal sealed class GuessedFieldRow : IOpensItem
 
         Finding = finding;
         Entry = owner.Named(finding.Entry);
-        Mark = owner.MarkOf(finding.EntryUuid);
+        Icon = owner.IconOf(finding.EntryUuid);
         Field = EntryNameSanitizer.Sanitize(finding.Field).Text;
         OpenCommand = new RelayCommand(() => owner.Open(this));
         ConfirmTypeCommand = new AsyncRelayCommand(() => owner.ConfirmTypeAsync(this));
@@ -86,10 +86,7 @@ internal sealed class GuessedFieldRow : IOpensItem
     internal string Field { get; }
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal Controls.ItemMark Mark { get; }
-
-    /// <summary>What picks the tile's hue, as Items picks it: the item's UUID.</summary>
-    internal Guid Hue => Guid.TryParseExact(Finding.EntryUuid, "N", out var id) ? id : Guid.Empty;
+    internal FindingIcon Icon { get; }
 
     /// <summary>The guessed type and who gets the field without asking, such as <c>Guessed text · every agent gets it without asking</c>.</summary>
     internal string Detail => $"Guessed {FieldTypes.Word(Finding.Type)} · {Who} {(Finding.Agents is [_] ? "gets" : "get")} it without asking";

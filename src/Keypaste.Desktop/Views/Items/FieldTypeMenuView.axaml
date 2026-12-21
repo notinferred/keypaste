@@ -19,7 +19,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
           <ctl:KpIcon Icon="{Binding Icon}" />
           <TextBlock Grid.Column="1" Text="{Binding Label}" />
-          <TextBlock Grid.Column="2" Classes="guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" />
+          <ctl:TagChip Grid.Column="2" Classes="guessed" IsVisible="{Binding IsGuessed}" />
           <ctl:KpIcon Grid.Column="3" Classes="detail" Icon="eye-off" IsVisible="{Binding StartsHidden}" />
         </Grid>
       </Button>

@@ -24,10 +24,11 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>Whether <see cref="Type"/> is keypaste's guess, which its chip says until the person chooses one.</summary>
     internal bool TypeGuessed { get; init; }
 
-    /// <summary>The line's type chip, such as "guessed Secret" or, once chosen, "Secret"; empty when it keeps its own type.</summary>
-    internal string TypeChip => (Type ?? TypeMenu?.Options.FirstOrDefault(option => option.IsChosen)?.Type) is { } type
-        ? TypeGuessed ? UseText.Guessed(FieldTypeWords.Name(type)) : FieldTypeWords.Name(type)
+    internal string TypeName => (Type ?? TypeMenu?.Options.FirstOrDefault(option => option.IsChosen)?.Type) is { } type
+        ? FieldTypeWords.Name(type)
         : string.Empty;
+
+    internal string TypeChip => TypeGuessed && TypeName.Length > 0 ? UseText.Guessed(TypeName) : TypeName;
 
     /// <summary>What a screen reader hears for the chip, such as "Type of NODE_ENV: guessed Text".</summary>
     internal string TypeSpoken => UseText.TypeOf(Key, TypeChip);

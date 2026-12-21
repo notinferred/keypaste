@@ -106,9 +106,9 @@ Copyright (c) Lucide Contributors 2022; portions copyright (c) Cole Bemis 2013-2
 
 ## Simple Icons
 
-Simple Icons' brand icons, by Simple Icons' contributors, are dedicated to the public domain under CC0 1.0 Universal; the full text is in `third_party/simple-icons/LICENSE.md`, and [UPSTREAM.md](third_party/simple-icons/UPSTREAM.md) records the release. As Simple Icons' disclaimer, `third_party/simple-icons/DISCLAIMER.md`, says, CC0 covers the drawings and not the marks: each brand icon is a trademark of its owner, and keypaste draws one only to show which service an item belongs to, implying no endorsement.
+Simple Icons' brand icons, by Simple Icons' contributors, are dedicated to the public domain under CC0 1.0 Universal; the full text is in `third_party/simple-icons/LICENSE.md`, and [UPSTREAM.md](third_party/simple-icons/UPSTREAM.md) records the release. As Simple Icons' disclaimer, `third_party/simple-icons/DISCLAIMER.md`, says, CC0 covers the drawings and not the marks: each brand icon is a trademark of its owner.
 
-The icons keypaste draws are vendored as SVG at `third_party/simple-icons/icons/`, with their entries from Simple Icons' data file. [simple-icons-to-axaml.py](scripts/simple-icons-to-axaml.py) converts them into path geometry and colours in `src/Keypaste.Desktop/Theme/Icons/ServiceIcons.axaml`. The shapes are not otherwise modified.
+The selected icons are vendored as SVG at `third_party/simple-icons/icons/`, with their entries from Simple Icons' data file. [simple-icons-to-axaml.py](scripts/simple-icons-to-axaml.py) converts them into path geometry and colours in `src/Keypaste.Desktop/Theme/Icons/ServiceIcons.axaml`. The desktop build excludes this catalog. The shapes are not otherwise modified.
 
 ## Polly
 

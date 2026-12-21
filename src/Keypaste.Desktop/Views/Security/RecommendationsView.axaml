@@ -31,7 +31,7 @@
                       <DataTemplate x:DataType="securityvm:PasswordRow">
                       <ctl:FieldRow Classes="boxed wide">
                                       <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
-                                        <ctl:KpIcon Classes="muted" Icon="globe" />
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                                         <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
                                           <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                                                         </StackPanel>
@@ -72,7 +72,7 @@
                   <ctl:GroupedRows>
                       <ctl:FieldRow Classes="boxed wide">
                                       <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
-                                        <ctl:KpIcon Classes="muted" Icon="globe" />
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                                         <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
                                           <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                                           <TextBlock Classes="cell-small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
@@ -149,7 +149,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <!-- The stage a project tag puts the item in, and every variable it brings, shown before anything is written. -->
-                  <Border Classes="form" IsVisible="{Binding IsChoosingStage}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmMoveToStageCommand}" ctl:FormKeys.Cancel="{Binding CancelMoveToStageCommand}">
+                  <ctl:Card IsVisible="{Binding IsChoosingStage}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmMoveToStageCommand}" ctl:FormKeys.Cancel="{Binding CancelMoveToStageCommand}">
                     <StackPanel Classes="finding-stack">
                       <TextBlock Classes="label" Text="{x:Static res:Strings.StageLabel}" IsVisible="{Binding ChoosesStage}" />
                       <ComboBox Name="RecommendationStage" Classes="field finding-stage" IsVisible="{Binding ChoosesStage}" ItemsSource="{Binding Stages}" SelectedItem="{Binding ChosenStage}" AutomationProperties.Name="{x:Static res:Strings.StageLabel}" />
@@ -159,7 +159,7 @@
                         <Button Classes="sm primary" Content="{x:Static res:Strings.Move}" Command="{Binding ConfirmMoveToStageCommand}" />
                       </StackPanel>
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
                 </StackPanel>
               </ctl:FieldRow>
             </ctl:BoxedTable>
@@ -191,7 +191,7 @@
                       </StackPanel>
                     </ctl:HoverActions>
                   </Grid>
-                  <Border Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding CancelRestoreCommand}">
+                  <ctl:Card IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding CancelRestoreCommand}">
                     <StackPanel Classes="finding-stack">
                       <ItemsControl ItemsSource="{Binding Confirmation}">
                         <ItemsControl.ItemTemplate>
@@ -205,7 +205,7 @@
                         <Button Classes="sm primary" Content="{x:Static res:Strings.AddTag}" Command="{Binding ConfirmRestoreCommand}" />
                       </StackPanel>
                     </StackPanel>
-                  </Border>
+                  </ctl:Card>
                 </StackPanel>
               </ctl:FieldRow>
             </ctl:BoxedTable>
@@ -215,7 +215,7 @@
               <ctl:FieldRow Classes="boxed wide">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
-                  <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
+                  <ctl:IconTile Classes="finding" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                   <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
                     <StackPanel Classes="finding-line">
                       <TextBlock Name="ReminderItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
@@ -245,7 +245,7 @@
               <ctl:FieldRow Classes="boxed wide">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
-                  <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
+                  <ctl:IconTile Classes="finding" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                   <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
                     <StackPanel Classes="finding-line">
                       <TextBlock Name="GuessedItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
@@ -294,7 +294,7 @@
                   <DataTemplate x:DataType="vm:LeftOutRow">
                     <ctl:FieldRow Classes="boxed wide">
                       <Grid Classes="finding-row" ColumnDefinitions="Auto,*,Auto">
-                        <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Classes="finding-mono" />
+                        <ctl:IconTile Classes="finding" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />
                         <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
                         <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
                           <Button Classes="sm ghost" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}"  />

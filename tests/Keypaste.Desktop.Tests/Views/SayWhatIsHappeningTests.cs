@@ -203,7 +203,8 @@ public sealed class SayWhatIsHappeningTests
             WindowInput.Drain();
             var confirm = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmAccessChange");
             WindowInput.Reveal(window, confirm);
-            var form = confirm.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("danger"));
+            var form = Assert.IsType<Card>(confirm.FindAncestorOfType<Card>());
+            Assert.Contains("danger", form.Classes);
             var cancel = form.GetVisualDescendants().OfType<Button>().Single(button => button.Command == access.CancelCommand);
             Button[] actions = [cancel, confirm];
             var changing = access.ConfirmCommand.ExecuteAsync(null);
