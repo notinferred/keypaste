@@ -6,7 +6,7 @@
 #
 #   docs       nothing reads it but ci's checks job, which runs on every push
 #   backend    keypaste.slnx, what its gates build (the compat and aot gates' AppDriver) and every repository file its tests read
-#              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc and format jobs.
+#              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc, aot-musl and format jobs.
 #              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
 #              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
@@ -180,6 +180,7 @@ scripts/make-compat-fixture.sh                    backend
 scripts/verify-keepassxc-*.sh                     backend
 scripts/lib/kpxc.sh                               backend,scripts
 scripts/install-keepassxc.sh                      backend,scripts,setup
+scripts/musl-cli.sh                               backend,scripts
 
 # The desktop's gates; the app gates, which need the app driver to hold the vault, also run in aot on the shipped binary.
 scripts/verify-shell-hook.sh                      backend,desktop
@@ -255,6 +256,7 @@ scripts/lib/installed-cpu.sh                      packaging,scripts
 scripts/plan-install.sh                           scripts
 scripts/release-completion.sh                     scripts
 scripts/lib/advertised-release.jq                 scripts
+scripts/lib/published-by.jq                       scripts
 scripts/lib/all-withdrawn.jq                      scripts
 scripts/lib/release-targets.jq                    scripts
 scripts/fixtures/release-matrix/*                 scripts

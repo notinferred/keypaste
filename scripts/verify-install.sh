@@ -8,7 +8,7 @@
 # before anything else. A page may claim only what a gate or a citation can hold.
 #
 # Usage:
-#   verify-install.sh <linux|linux-arm64|macos|macos-intel|windows|windows-arm64>
+#   verify-install.sh <linux|linux-arm64|linux-musl-x64|macos|macos-intel|windows|windows-arm64>
 #   verify-install.sh --selftest          check the install page's CPU substitutions offline
 #   verify-install.sh <os> --negative     corrupt the download and require the block to reject it
 #
@@ -37,13 +37,13 @@ die() { echo "::error::$*" >&2; exit 1; }
 # Each platform has one block. The other CPU uses the same commands with the filename substitution on the page.
 install_target() {
   case "$1" in
-    linux|linux-arm64) BLOCK_OS=linux; BASE_RID=linux-x64 ;;
+    linux|linux-arm64|linux-musl-x64) BLOCK_OS=linux; BASE_RID=linux-x64 ;;
     macos|macos-intel) BLOCK_OS=macos; BASE_RID=osx-arm64 ;;
     windows|windows-arm64) BLOCK_OS=windows; BASE_RID=win-x64 ;;
     *) die "unknown install target '$1'" ;;
   esac
   case "$1" in
-    linux-arm64) RID=linux-arm64 ;;
+    linux-arm64|linux-musl-x64) RID="$1" ;;
     macos-intel) RID=osx-x64 ;;
     windows-arm64) RID=win-arm64 ;;
     *) RID="$BASE_RID" ;;
@@ -81,6 +81,7 @@ if [ "${1:-}" = --selftest ]; then
   done <<'CASES'
 linux linux linux-x64 linux-x64 tar.gz
 linux-arm64 linux linux-x64 linux-arm64 tar.gz
+linux-musl-x64 linux linux-x64 linux-musl-x64 tar.gz
 macos macos osx-arm64 osx-arm64 tar.gz
 macos-intel macos osx-arm64 osx-x64 tar.gz
 windows windows win-x64 win-x64 zip
@@ -232,6 +233,10 @@ done
 [ -n "$found" ] || found="$(command -v keypaste 2>/dev/null || true)"
 [ -n "$found" ] || die "the $OS block ran cleanly but left no keypaste on PATH or in the working directory"
 
+if [ "$RID" = linux-musl-x64 ]; then
+  [ "$found" = "$SCRATCH/home/.local/bin/keypaste" ] || die "the Alpine block did not install the CLI in ~/.local/bin"
+  "$found" --selftest
+fi
 require_installed_cpu "$RID" "$found"
 printed="$("$found" --version | tr -d '\r')"
 [ "$printed" = "$EXPECT" ] \

@@ -91,7 +91,7 @@ jobs:
           exit 1
 
   install:
-    name: install (${{ matrix.os }})
+    name: install (${{ matrix.rid }})
     needs: origin
     if: needs.origin.outputs.installs != '[]'
     strategy:
@@ -145,6 +145,7 @@ jobs:
           set -euo pipefail
           # The checksum control intercepts curl. Windows downloads through Invoke-WebRequest.
           case "$KEYPASTE_RID" in
+            linux-musl-x64) bash scripts/musl-cli.sh install ;;
             win-*) scripts/verify-install.sh "$TARGET" --version "$KEYPASTE_EXPECT_VERSION" ;;
             *) scripts/verify-install.sh "$TARGET" --negative --version "$KEYPASTE_EXPECT_VERSION" ;;
           esac

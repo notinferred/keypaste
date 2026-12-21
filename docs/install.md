@@ -91,7 +91,7 @@ sha256sum -c keypaste-1.0.2-linux-x64.tar.gz.sha256 &&
 ```
 <!-- /install:linux -->
 
-For arm64, substitute `linux-arm64` in all three filenames. Both are built against glibc 2.35. The x64 binary is checked on a clean Debian 12 container; the equivalent container check is not implemented for arm64. Alpine and other musl distributions need a [source build](#building-from-source).
+For arm64, substitute `linux-arm64` in all three filenames. Both are built against glibc 2.35. The x64 binary is checked on a clean Debian 12 container; the equivalent container check is not implemented for arm64. On x64 Alpine, the advertised version needs a [source build](#building-from-source). The separate x64 musl CLI archive planned for 1.1.0 stable is tested in a clean Alpine 3.23 container. For a version that publishes it, substitute `linux-musl-x64` for `linux-x64` in all three filenames. The 1.1.0 release candidate omits this archive.
 
 Many distributions put `~/.local/bin` on `PATH` at your next login once the folder exists. If a terminal still can't find `keypaste`, add it and log in again:
 
@@ -138,7 +138,7 @@ On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On m
 
 ## Building from source
 
-Build from source to inspect the code you run, on musl distributions such as Alpine, or, before 1.1.0, on Intel Macs and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
+Build from source to inspect the code you run, or, before 1.1.0, on Intel Macs, Windows on ARM and musl distributions such as Alpine. With the .NET SDK pinned in [`global.json`](../global.json):
 
 ```sh
 git clone --recurse-submodules https://github.com/notinferred/keypaste

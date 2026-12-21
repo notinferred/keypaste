@@ -250,7 +250,7 @@ FAKE
   # Negative control: without the digest check, a verifier that exits 0 about another digest is believed.
   mkdir -p "$work/weak/scripts/lib"
   cp "$COMPLETION" "$work/weak/scripts/"
-  cp "$ROOT/scripts/lib/release-targets.jq" "$work/weak/scripts/lib/"
+  cp "$ROOT/scripts/lib/release-targets.jq" "$ROOT/scripts/lib/published-by.jq" "$work/weak/scripts/lib/"
   sed 's/any(\.verificationResult\.statement\.subject\[\]?; \.digest\.sha256 == \$d)/true/' "$SELF" > "$work/weak/scripts/verify-provenance.sh"
   cmp -s "$SELF" "$work/weak/scripts/verify-provenance.sh" && die "the weakened copy still checks the verified digest"
   expect accept weakened-believes-another-digest "all $count assets" -- env KEYPASTE_FAKE_GH=other-digest bash "$work/weak/scripts/verify-provenance.sh" --dir "$v" "$work/dist"

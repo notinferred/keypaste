@@ -12,7 +12,9 @@
 #   - the wrong assets, against a number and a floor, per component. Equality with the number
 #     release-targets.json advertises catches a target that failed to build. A floor of every RID that
 #     component has already published catches the edit that drops a target from the definition, which
-#     equality alone would happily agree with, even when the same edit adds another target.
+#     equality alone would happily agree with, even when the same edit adds another target. The number
+#     counts only the targets this version publishes (scripts/lib/published-by.jq), and the floor still
+#     holds every RID already published.
 #   - a file that is not a release asset. The upload is recursive, so a stray vault fixture, a build
 #     log or an .env picked up by a future edit to packaging would be published silently. The
 #     expected names come from the definition, not from a list written out here.
@@ -53,6 +55,8 @@
 set -euo pipefail
 
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-release-targets.json}"
+LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+readonly LIB
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -139,7 +143,8 @@ DIR="${2:-}"
 # happens to carry. A component publishing two packages for one RID must not read as two RIDs.
 pairs_of() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  jqr --arg v "$VERSION" --arg c "$1" '
+  jqr -L "$LIB" --arg v "$VERSION" --arg c "$1" '
+    include "published-by";
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
       then $comp.targets[] | . as $t | (.packages // [])[] | select(.internal == false)
@@ -147,7 +152,7 @@ pairs_of() {
            | split("{version}") | join($v)
            | split("{rid}")     | join($t.rid)
            | [$t.rid, .]
-      else $comp.targets[] | . as $t | $comp.archive_pattern
+      else $comp.targets[] | select(published_by($v)) | . as $t | $comp.archive_pattern
            | split("{version}") | join($v)
            | split("{rid}")     | join($t.rid)
            | split("{ext}")     | join($t.archive)
@@ -158,11 +163,12 @@ pairs_of() {
 
 want_of() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  jqr --arg c "$1" '
+  jqr -L "$LIB" --arg v "$VERSION" --arg c "$1" '
+    include "published-by";
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
       then [$comp.targets[] | [(.packages // [])[] | select(.internal == false)] | length] | add // 0
-      else $comp.targets | length
+      else [$comp.targets[] | select(published_by($v))] | length
       end' "$DEFINITION"
 }
 
