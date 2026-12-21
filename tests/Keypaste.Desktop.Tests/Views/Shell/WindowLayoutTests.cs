@@ -173,11 +173,11 @@ public sealed class WindowLayoutTests
         Assert.Equal(520, window.MinHeight);
     });
 
-    /// <summary>The breakpoints: at 1280 and up the three panes stand at 244, 320 and the rest; under 1280 the item pane shrinks, down to 520.</summary>
     [Theory]
-    [InlineData(1280)]
-    [InlineData(1100)]
-    public Task The_three_panes_stand_at_244_320_and_the_rest_down_to_1100(int width) => HeadlessSession.On(() =>
+    [InlineData(1280, WindowChrome.SidebarWidth, WindowChrome.ListWidth)]
+    [InlineData(1190, 226, 276)]
+    [InlineData(1100, 208, 232)]
+    public Task The_labelled_sidebar_and_list_leave_the_item_its_room(int width, double sidebarWidth, double listWidth) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-window-panes-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -189,10 +189,10 @@ public sealed class WindowLayoutTests
         var list = shell.Named<Border>("ListColumn");
         Assert.True(sidebar.IsEffectivelyVisible);
         Assert.False(shell.Named<Border>("Rail").IsEffectivelyVisible);
-        Assert.Equal(WindowChrome.SidebarWidth, sidebar.Bounds.Width);
-        Assert.Equal(WindowChrome.ListWidth, list.Bounds.Width);
-        Assert.Equal(WindowChrome.SidebarWidth, list.TranslatePoint(default, shell.Window)!.Value.X);
-        var item = width - WindowChrome.SidebarWidth - WindowChrome.ListWidth;
+        Assert.Equal(sidebarWidth, sidebar.Bounds.Width);
+        Assert.Equal(listWidth, list.Bounds.Width);
+        Assert.Equal(sidebarWidth, list.TranslatePoint(default, shell.Window)!.Value.X);
+        var item = width - sidebarWidth - listWidth;
         Assert.True(item >= WindowChrome.ItemPaneLeast, $"the item pane is {item} wide at {width}");
         Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
     });
@@ -224,14 +224,14 @@ public sealed class WindowLayoutTests
         Assert.Equal(3, foot.Count);
         Assert.All(foot.Zip(["Security", "Agents", "Settings"]), pair => Assert.StartsWith(pair.Second, pair.First, StringComparison.Ordinal));
 
-        foreach (var width in new[] { 1100, 1200 })
+        foreach (var (width, sidebarWidth) in new[] { (1100, 208), (1200, 228) })
         {
             shell.Window.Width = width;
             DrawnFrame.AssertDrawn(shell.Window);
             Assert.True(sidebar.IsEffectivelyVisible);
             Assert.False(rail.IsEffectivelyVisible);
             Assert.False(shell.Shell.IsNarrow);
-            Assert.Equal(WindowChrome.SidebarWidth, sidebar.Bounds.Width);
+            Assert.Equal(sidebarWidth, sidebar.Bounds.Width);
         }
     });
 

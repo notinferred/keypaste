@@ -20,7 +20,7 @@
 
     </StackPanel>
 
-    <!-- The bin at 320 in the list pane, the chosen item in the item pane, read-only (final 207). -->
+    <!-- The open item beside the bin is read-only. -->
     <ctl:ListDetail x:Name="Split"
                     ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"

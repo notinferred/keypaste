@@ -79,7 +79,11 @@ On a Mac, move keypaste.app to Applications and open it from there before you li
 
 ## Find and use items
 
-The window has three panes over the window's backdrop: the sidebar, 244 pixels wide; the list, 320; and the open item, which takes the rest. The title bar, 44 pixels tall, holds the search at its centre, 360 wide, and New and Lock: at its right on a Mac, beside the traffic lights' opposite end, and at its left on Windows and Linux, where the ≡ menu sits just before the window's own controls and opens the app's menus. Under 1280 pixels wide the item's pane gives up room first, down to 520; under 1100 the sidebar folds to a 56-pixel rail of the same places as icons, its counts hidden and Agents' mark kept, where pointing at an icon names it and the rail's Folders opens a menu of the folders; under 860 the list and the item take turns, an opened item taking the list's place with a back arrow. View › Hide sidebar folds the sidebar to the rail at any width, and Show sidebar opens it again where the window has room.
+Three panes share the window's backdrop. The title bar is 44 pixels tall and holds the search at its centre, 360 wide. New and Lock sit at the right on a Mac and at the left on Windows and Linux. On Windows and Linux the ≡ menu sits just before the window's own controls and opens the app's menus.
+
+At 1280 pixels wide and above, the sidebar takes 244 pixels, the list 320 and the open item the rest. As the window narrows, the sidebar and list give the item's title and actions room to stay together. At 1100 pixels wide, the sidebar takes 208 pixels, the list 232 and the open item 660.
+
+Under 1100 pixels the sidebar folds to a 56-pixel rail of the same places as icons. It hides the counts and keeps Agents' mark. Point at an icon to see its name. Folders opens a menu of the folders. Under 860 pixels an opened item takes the list's place with a back arrow. View › Hide sidebar folds the sidebar to the rail at any width, and Show sidebar opens it again where the window has room.
 
 Every notice shows in one place, at the foot of the window over the panes beside the sidebar: what a change did with its Undo or Restore, a refusal with Dismiss, another program's save with Reload, and the toasts that come and go above them. Notices and toasts float over the content and move nothing on the screen; a list or pane under one can scroll its last row clear of it. A save runs while the window keeps answering, and the title bar says saving until the file is written.
 

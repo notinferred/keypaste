@@ -16,9 +16,9 @@
       Grid.toast-row          a notice's or a toast's icon, sentence and actions
   -->
 
-  <!-- The title bar: 44 high over the panes' columns, the sidebar's tint to 244, the list's to 564, the item's after. -->
+  <!-- The title bar takes presses over the tints that follow the panes beneath it. -->
   <Style Selector="Border.title-bar">
-    <Setter Property="Background" Value="{DynamicResource KpTitleBarPanes}" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpTitleBarBorderThickness}" />
   </Style>
@@ -62,7 +62,7 @@
     <Setter Property="BorderThickness" Value="{StaticResource KpSidePaneBorderThickness}" />
   </Style>
   <Style Selector="Border.side-pane > DockPanel">
-    <Setter Property="Margin" Value="{StaticResource KpSidePaneMargin}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSidePaneMargin}" />
   </Style>
   <Style Selector="Border.side-pane.rail > DockPanel">
     <Setter Property="Margin" Value="{StaticResource KpRailMargin}" />
@@ -71,7 +71,7 @@
   <Style Selector="Button.vault-heading">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="{StaticResource KpVaultHeadingPadding}" />
+    <Setter Property="Padding" Value="{DynamicResource KpVaultHeadingPadding}" />
     <Setter Property="Margin" Value="{StaticResource KpVaultHeadingMargin}" />
     <Setter Property="Height" Value="{StaticResource KpVaultHeadingHeight}" />
     <Setter Property="MinHeight" Value="{StaticResource KpVaultHeadingMinHeight}" />
@@ -80,9 +80,8 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
-  <Style Selector="Button.vault-heading > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpVaultHeadingSpacing}" />
+  <Style Selector="Button.vault-heading > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
   </Style>
   <Style Selector="Button.vault-heading TextBlock">
     <Setter Property="MaxWidth" Value="{StaticResource KpVaultHeadingMaxWidth}" />

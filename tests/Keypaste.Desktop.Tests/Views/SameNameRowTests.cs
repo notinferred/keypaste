@@ -65,7 +65,7 @@ public sealed class SameNameRowTests
         // Each on a line of its own under its name, where the name starts (A11).
         foreach (var tell in github)
         {
-            var title = ((Visual)tell.Parent!).GetVisualChildren().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title"));
+            var title = ((Visual)tell.Parent!).GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title"));
             var under = tell.TranslatePoint(default, title)!.Value;
             Assert.True(under.Y >= title.Bounds.Height - 0.5, $"{tell.Text} is {under.Y:F1} under its name's top, inside its {title.Bounds.Height:F1}");
             Assert.Equal(0, under.X, 0.5);
@@ -77,7 +77,7 @@ public sealed class SameNameRowTests
 
         // A row of one line keeps its name centred in it: the name's box as tall as its line, in the row's middle.
         var lone = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("row-title") && block.DataContext is EntryRow { Title: "gitlab.com" });
-        var row = (Visual)lone.Parent!;
+        var row = lone.GetVisualAncestors().OfType<Grid>().Single(grid => grid.Classes.Contains("item-row"));
         Assert.Equal(lone.TextLayout.Height, lone.Bounds.Height, 0.5);
         var middle = lone.TranslatePoint(new Point(0, lone.Bounds.Height / 2), row)!.Value.Y;
         Assert.Equal(row.Bounds.Height / 2, middle, 0.5);

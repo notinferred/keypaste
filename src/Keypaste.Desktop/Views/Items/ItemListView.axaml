@@ -117,39 +117,42 @@
                       <!-- The icon the vault stores for it, else its kind's, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
                            or what tells it from another of its title on a line under its name (A11); when it last changed is the row's tooltip, and the
                            pane's Modified line. -->
-                      <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="*,Auto"
+                      <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
                           <ctl:ItemIcon Classes="row-kind" Icon="{Binding Icon}" Stored="{Binding StoredIcon}" />
                         </Panel>
-                        <!-- A search's match is marked in the title and the detail; an unnamed item shows its site or username, muted. -->
-                        <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Classes.unnamed="{Binding IsUnnamed}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" />
+                        <!-- Measure the name with room left for both its mark and the warning at the row's end. -->
+                        <DockPanel Grid.Column="1" HorizontalSpacing="{DynamicResource KpItemRowColumnSpacing}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource KpItemRowColumnSpacing}">
+                            <!-- A match is marked in the title and detail. An unnamed item shows its site or username, muted. -->
+                            <ctl:MatchText Classes="row-title" Classes.mono="{Binding IsMachineName}" Classes.unnamed="{Binding IsUnnamed}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" />
+                            <!-- The agent mark after the name while an agent acted on it or asks for it, with when as its words. -->
+                            <Border Grid.Column="1" Name="RowAgentMark" Classes="agent-mark" IsVisible="{Binding HasAgentMark}"
+                                    ToolTip.Tip="{Binding AgentMarkWords}" AutomationProperties.Name="{Binding AgentMarkWords}" />
+                          </Grid>
+                          <!-- A search result can show why it matched. It never shows a password or a field's value. -->
+                          <ctl:MatchText Name="RowSecondLine"
+                                         Classes="caption" TextWrapping="NoWrap"
+                                         IsVisible="{Binding ShowsDetailAtEnd}"
+                                         Whole="{Binding SecondLine}"
+                                         Spans="{Binding SecondLineMarks}"
+                                         ToolTip.Tip="{Binding SecondLine}"
+                                         VerticalAlignment="Center"
+                                         TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                         <!-- What tells it from another item of its title, under its name; never a password or a field's value. -->
                         <ctl:MatchText Name="RowTell"
                                        Grid.Row="1"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="3"
                                        Classes="caption row-tell" TextWrapping="NoWrap"
                                        IsVisible="{Binding TellsBelow}"
                                        Whole="{Binding SecondLine}"
                                        Spans="{Binding SecondLineMarks}"
                                        ToolTip.Tip="{Binding SecondLine}"
                                        TextTrimming="CharacterEllipsis" />
-                        <!-- Why it is in a result; never a password or a field's value. -->
-                        <ctl:MatchText Name="RowSecondLine"
-                                       Grid.Column="3"
-                                       Classes="caption" TextWrapping="NoWrap"
-                                       IsVisible="{Binding ShowsDetailAtEnd}"
-                                       Whole="{Binding SecondLine}"
-                                       Spans="{Binding SecondLineMarks}"
-                                       ToolTip.Tip="{Binding SecondLine}"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                        <!-- The agent mark after the name while an agent acted on it or asks for it, with when as its words. -->
-                        <Border Grid.Column="2" Name="RowAgentMark" Classes="agent-mark" IsVisible="{Binding HasAgentMark}"
-                                ToolTip.Tip="{Binding AgentMarkWords}" AutomationProperties.Name="{Binding AgentMarkWords}" />
                         <!-- The accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
-                        <StackPanel Grid.Column="4" Grid.RowSpan="2" Classes="row-marks">
+                        <StackPanel Grid.Column="2" Grid.RowSpan="2" Classes="row-marks">
                           <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                           <Border Name="RowTrail"
                                   Classes="trail"

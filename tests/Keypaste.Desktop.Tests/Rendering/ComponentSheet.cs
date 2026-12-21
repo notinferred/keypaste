@@ -265,7 +265,7 @@ internal static class ComponentSheet
         Grid.SetRowSpan(kind, 2);
         var content = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
             RowDefinitions = new RowDefinitions("*,Auto"),
             Children = { kind, title },
         };

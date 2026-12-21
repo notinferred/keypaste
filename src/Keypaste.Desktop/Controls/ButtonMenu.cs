@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -21,6 +22,14 @@ internal sealed class ButtonMenu : MenuFlyout
                 presenter.ItemsSource = choices;
             }
         };
+        Opened += (_, _) =>
+        {
+            if (Target?.FindAncestorOfType<ListDetail>() is { } panes)
+            {
+                Popover.FollowResize(Popup, panes);
+            }
+        };
+
         ShowInView.GiveTheKeyboardToWhatItOpens(this);
     }
 }

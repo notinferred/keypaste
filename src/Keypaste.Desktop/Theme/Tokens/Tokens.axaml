@@ -48,15 +48,6 @@
       <SolidColorBrush x:Key="KpPaneSide" Color="{StaticResource KpNight33A92}" />
       <SolidColorBrush x:Key="KpPaneList" Color="{StaticResource KpNight47A80}" />
       <SolidColorBrush x:Key="KpPaneItem" Color="{StaticResource KpNight43A38}" />
-      <!-- The title bar over the panes' columns: each pane's tint under it, the sidebar's to 244, the list's to 564, the item's after. -->
-      <LinearGradientBrush x:Key="KpTitleBarPanes" StartPoint="0,0" EndPoint="565,0">
-        <GradientStop Offset="0" Color="{StaticResource KpNight33A92}" />
-        <GradientStop Offset="0.4319" Color="{StaticResource KpNight33A92}" />
-        <GradientStop Offset="0.4319" Color="{StaticResource KpNight47A80}" />
-        <GradientStop Offset="0.9982" Color="{StaticResource KpNight47A80}" />
-        <GradientStop Offset="0.9982" Color="{StaticResource KpNight43A38}" />
-        <GradientStop Offset="1" Color="{StaticResource KpNight43A38}" />
-      </LinearGradientBrush>
       <SolidColorBrush x:Key="KpRingSurface" Color="{StaticResource KpWhiteA9}" />
       <SolidColorBrush x:Key="KpScrim" Color="{StaticResource KpNight20A55}" />
       <!-- The mark's ink on the dark window: the brand's light ink. -->
@@ -175,9 +166,11 @@
   <x:Double x:Key="KpSideWidth">244</x:Double>
   <GridLength x:Key="KpSideColumn">244</GridLength>
   <x:Double x:Key="KpListWidth">320</x:Double>
+  <x:Double x:Key="KpSideMinWidth">208</x:Double>
+  <x:Double x:Key="KpListMinWidth">232</x:Double>
   <x:Double x:Key="KpItemPaneMinWidth">520</x:Double>
   <x:Double x:Key="KpRailWidth">56</x:Double>
-  <!-- Narrow: under the first width the item pane shrinks, under the second the sidebar folds to the rail, under the third the list and item stack. -->
+  <!-- The sidebar and list narrow together until the sidebar folds to the rail. At the last step the list and item stack. -->
   <x:Double x:Key="KpNarrowShrink">1280</x:Double>
   <x:Double x:Key="KpNarrowRail">1100</x:Double>
   <x:Double x:Key="KpNarrowStack">860</x:Double>
@@ -368,6 +361,7 @@
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
   <x:Double x:Key="KpHealthHeight">18</x:Double>
+  <Thickness x:Key="KpTitleCellPadding">8,0,0,0</Thickness>
   <!-- A value cell's inset, its 8 and its 1 edge, taken back where words in a cell line up with words outside one. -->
   <Thickness x:Key="KpCellOutdent">-9,0,0,0</Thickness>
   <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
@@ -699,6 +693,9 @@
   <Thickness x:Key="KpTitleEndMargin">0,0,12,0</Thickness>
   <x:Double x:Key="KpSaveStateSpacing">6</x:Double>
   <Thickness x:Key="KpSidePaneBorderThickness">0,0,1,0</Thickness>
+  <x:Double x:Key="KpNarrowSideInset">6</x:Double>
+  <x:Double x:Key="KpNarrowSidePadding">8</x:Double>
+  <x:Double x:Key="KpNarrowSideGap">6</x:Double>
   <Thickness x:Key="KpSidePaneMargin">10,12</Thickness>
   <Thickness x:Key="KpRailMargin">0,12</Thickness>
   <Thickness x:Key="KpVaultHeadingPadding">12,2,12,6</Thickness>

@@ -68,20 +68,20 @@
   </Style>
 
   <!-- A row: its kind's icon muted until the row is chosen, then the accent; its name in the body weight. -->
-  <Style Selector="Grid.item-row > Panel, Grid.item-row > :is(TextBlock).row-title">
+  <Style Selector="Grid.item-row > Panel, Grid.item-row :is(TextBlock).row-title">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Grid.item-row.two">
     <Setter Property="Margin" Value="{StaticResource KpItemRowTwoMargin}" />
   </Style>
-  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two > :is(TextBlock).row-title">
+  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two :is(TextBlock).row-title">
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Grid.item-row.two > Panel">
     <Setter Property="Margin" Value="{StaticResource KpItemRowTwoIconMargin}" />
   </Style>
   <!-- Its two lines 1.4 times their size high, as the kit sets them, so a row of two is 48 high. -->
-  <Style Selector="Grid.item-row.two > :is(TextBlock).row-title">
+  <Style Selector="Grid.item-row.two :is(TextBlock).row-title">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
   </Style>
   <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
@@ -91,7 +91,7 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
   </Style>
   <!-- An unnamed item's site or username in its title's place, muted, so it doesn't read as a name. -->
-  <Style Selector="Grid.item-row > :is(TextBlock).row-title.unnamed">
+  <Style Selector="Grid.item-row :is(TextBlock).row-title.unnamed">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- The agent mark, Security's dot and a result's badge at the row's end, 6 apart. -->

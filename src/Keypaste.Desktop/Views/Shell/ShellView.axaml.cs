@@ -92,29 +92,90 @@ internal sealed partial class ShellView : UserControl
     {
         base.OnSizeChanged(e);
 
-        CentreSearch();
-
+        _width = e.NewSize.Width;
         if (_shell is not null)
         {
-            _width = e.NewSize.Width;
             _shell.IsNarrow = _width < WindowChrome.RailBelow;
-            JudgeContentTight();
         }
+
+        PlacePanes();
+        CentreSearch();
     }
 
-    // The width the window was last measured at, which the sidebar's changes judge the content's room from.
     private double _width;
+    private double _sidebarTightening;
 
-    /// <summary>Tells the shell whether the content is under <see cref="WindowChrome.ContentTightBelow"/> wide, where the log drops a column, whatever takes the rest of the window.</summary>
-    private void JudgeContentTight()
+    // Only a list beside a detail shares the shortage with the labelled sidebar. The rail keeps its own breakpoints.
+    private void PlacePanes()
     {
+        // The data context can arrive before the window's theme resources.
+        if (_root is null)
+        {
+            return;
+        }
+
+        var split = this.FindControl<Border>("ContentArea")!.FindDescendantOfType<ListDetail>();
+        var rail = _shell is { ShowsRail: true };
+        var full = SizeToken("KpNarrowShrink");
+        var amount = !rail && split is { ShowsList: true } && _width >= WindowChrome.RailBelow && _width < full
+            ? (full - _width) / (full - WindowChrome.RailBelow)
+            : 0;
+        var sidebar = Between(WindowChrome.SidebarWidth, SizeToken("KpSideMinWidth"), amount);
+        var list = Between(WindowChrome.ListWidth, SizeToken("KpListMinWidth"), amount);
+        var column = rail ? WindowChrome.RailWidth : sidebar;
+        this.FindControl<Grid>("BodyColumns")!.ColumnDefinitions[0].Width = new GridLength(column);
+        if (split is not null)
+        {
+            split.ListWidth = list;
+        }
+
+        this.FindControl<Border>("SidebarTint")!.Width = sidebar;
+        this.FindControl<Border>("ListTint")!.Width = list;
+        SpaceSidebar(amount);
+
         if (_shell is not null)
         {
-            _shell.ContentIsTight = _width - SidebarColumnWidth < WindowChrome.ContentTightBelow;
+            _shell.ContentIsTight = _width - column < WindowChrome.ContentTightBelow;
         }
     }
 
-    private double SidebarColumnWidth => _shell is { ShowsRail: true } ? WindowChrome.RailWidth : WindowChrome.SidebarWidth;
+    private static double Between(double full, double narrow, double amount) => full + ((narrow - full) * amount);
+
+    private double SizeToken(string name) => (double)this.FindResource(name)!;
+
+    // The full sidebar and the rail use the theme's own measures. Only this sidebar's horizontal space changes.
+    private void SpaceSidebar(double amount)
+    {
+        if (amount == _sidebarTightening)
+        {
+            return;
+        }
+
+        _sidebarTightening = amount;
+        var resources = this.FindControl<Border>("Sidebar")!.Resources;
+        var padding = SizeToken("KpNarrowSidePadding");
+        var gap = SizeToken("KpNarrowSideGap");
+        Size("KpSidePaneMargin", SizeToken("KpNarrowSideInset"));
+        Size("KpVaultHeadingPadding", padding);
+        Size("KpSidebarRowPadding", padding);
+        Size("KpSidebarRowSectionPadding", padding);
+        Size("KpPlaceIconMargin", gap);
+        Size("KpPlaceCountMargin", gap);
+        Size("KpPlaceMarkMargin", gap);
+
+        void Size(string key, double narrow)
+        {
+            if (amount == 0)
+            {
+                resources.Remove(key);
+                return;
+            }
+
+            var normal = (Thickness)this.FindResource(key)!;
+            double Edge(double full) => full == 0 ? 0 : Between(full, narrow, amount);
+            resources[key] = new Thickness(Edge(normal.Left), normal.Top, Edge(normal.Right), normal.Bottom);
+        }
+    }
 
     // Held so the title can go back once this has left the window, when the window can no longer be asked for.
     private Window? _named;
@@ -135,7 +196,7 @@ internal sealed partial class ShellView : UserControl
         var title = this.FindControl<Grid>("TitleColumns")!;
         var caption = WindowChrome.CaptionInset(InterfaceZoom.Factor);
         title.Margin = new Thickness(WindowChrome.LeadingInset(InterfaceZoom.Factor), 0, caption.Right + WindowChrome.BarPad, 0);
-        this.FindControl<Grid>("BodyColumns")!.ColumnDefinitions[0].Width = new GridLength(SidebarColumnWidth);
+        PlacePanes();
         CentreSearch();
     }
 
@@ -400,7 +461,6 @@ internal sealed partial class ShellView : UserControl
             _shell.PropertyChanged += OnShellChanged;
             _width = Bounds.Width;
             _shell.IsNarrow = _width > 0 && _width < WindowChrome.RailBelow;
-            JudgeContentTight();
         }
 
         PlaceSidebar();
@@ -512,12 +572,17 @@ internal sealed partial class ShellView : UserControl
             FillVaultMenu();
         }
 
+        if (e.PropertyName == nameof(ShellViewModel.Content))
+        {
+            // The content presenter installs the new screen after the property changes.
+            Dispatcher.UIThread.Post(PlacePanes, DispatcherPriority.Loaded);
+        }
+
         if (e.PropertyName == nameof(ShellViewModel.ShowsRail))
         {
             PlaceSidebar();
             Commands?.SidebarChanged();
             OnSidebarShownChanged();
-            JudgeContentTight();
         }
 
         if (e.PropertyName == nameof(ShellViewModel.SidebarRows))

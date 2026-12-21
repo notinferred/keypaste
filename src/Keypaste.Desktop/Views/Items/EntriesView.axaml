@@ -542,7 +542,7 @@
   <!-- The list on the left and the chosen item on the right. -->
   <DockPanel>
 
-    <!-- The list pane at 320 on its own tint, and the item pane taking the rest; under 860 wide they stack, an open item taking the list's place with a back arrow. -->
+    <!-- Under 860 pixels wide, an open item replaces the list. The back arrow returns to the list. -->
     <ctl:ListDetail x:Name="Split" ListWidth="{x:Static shell:WindowChrome.ListWidth}" DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}" ShowsDetail="{Binding HasOpenPane}" Background="{DynamicResource KpPaneItem}">
 
       <!-- The list, drawn above the item so its menus can lie over it. -->
