@@ -33,6 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- The selected row stands out in a list of radio choices. A long command in a request for a missing value keeps its scroll bar in view.
 - **Desktop tags.** When you edit an item or create one, a shield marks a protected project tag and a warning marks a malformed project tag. The “guessed” label appears beside the field type in the editor, type menu and project paste preview.
 - **Desktop item fields.** A custom Note stays masked and offers Open and Copy. Escape closes the dialog and returns focus to the field. Built-in Notes keeps Reveal. Changing a field to Checkbox keeps keyboard focus on it. An invalid name underlines the row in red and shows the reason below it.
 - **Copying a field.** Return on a code row copies the current code. Release and press Return again on the same field to edit. Only the latest successful copy shows a check, including copies from search and fields with identical labels. Switching items clears the old selection and cancels unfinished key presses and clicks so they cannot copy, reveal or open a different value.

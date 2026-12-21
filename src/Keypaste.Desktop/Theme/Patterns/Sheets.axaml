@@ -11,7 +11,7 @@
       TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
       TextBlock.sheets-account          the line on what an account is for, 12 under the sub line
       Grid.sheets-row                   a boxed table's row: its label 120 wide in muted, its value in the monospace and the ink, 8 apart
-      CheckBox.sheets-choice            a choice of what a sheet does, RadioButton.sheets-choice one of several on the selection fill once
+      CheckBox.sheets-choice            a choice of what a sheet does, RadioButton.radio-row one of several on the selection fill once
                                         chosen, its count in dim; ItemsControl.sheets-fields the fields under Whole item, indented
       ListBox.sheets-choice             a segmented choice that fills its cell, each segment centred
       :is(Control).sheets-spaced        a group of a sheet's form, 14 under the one before it
@@ -37,7 +37,7 @@
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
-      StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.sheets-option-row a radio row
+      StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.radio-row a radio row
                                         on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
                                         monospace in muted at the end; Border.sheets-format Export's one format, on the selection fill
       Grid.sheets-foot                  the footer, 20 under the sheet's body
@@ -84,17 +84,8 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
-  <Style Selector="CheckBox.sheets-choice, RadioButton.sheets-choice">
+  <Style Selector="CheckBox.sheets-choice">
     <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
-  </Style>
-  <Style Selector="RadioButton.sheets-choice">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="{StaticResource KpSheetsOptionPad}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
-  </Style>
-  <Style Selector="RadioButton.sheets-choice:checked">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="Grid.sheets-option > TextBlock.count">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
@@ -402,16 +393,6 @@
   <Style Selector="StackPanel.sheets-options">
     <Setter Property="Spacing" Value="{StaticResource KpSheetsOptionsGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
-  </Style>
-  <Style Selector="StackPanel.sheets-options > RadioButton">
-    <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="{StaticResource KpSheetsOptionPad}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
-  </Style>
-  <Style Selector="StackPanel.sheets-options > RadioButton:checked">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="Grid.sheets-option">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />

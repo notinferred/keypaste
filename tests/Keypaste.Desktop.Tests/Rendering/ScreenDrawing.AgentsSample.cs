@@ -34,7 +34,6 @@ internal static partial class ScreenDrawing
         ["A50-agent-pane--rules-unreadable"] = "the unreadable rules file isn't in the sample",
         ["A50-agent-pane--unavailable"] = "agents being unable to reach the vault isn't in the sample",
         ["A50-agent-pane--per-type"] = "Per type's open rows come from pressing it, which the sample doesn't record",
-        ["A52-agent-vaults--wider-command"] = "the wider command comes from choosing All vaults, which the sample doesn't record",
     };
 
     // An agent row's state, in the list's words for it.
@@ -63,6 +62,25 @@ internal static partial class ScreenDrawing
         if (sample.Menus is { Count: > 0 })
         {
             return "it draws an open menu, which the seeder doesn't open";
+        }
+
+        if (IsVaultChoice(sample))
+        {
+            if (sample.Sheet?.Radios is not [var all, var limited] || all.Name != Keypaste.Desktop.Resources.Strings.AllVaults ||
+                limited.Name != Keypaste.Desktop.Resources.Strings.OnlyThese || all.Chosen == limited.Chosen)
+            {
+                return "the vault preview needs a choice between All vaults and Only these; a single-vault radio list is not offered";
+            }
+
+            if (sample.Sheet.Note is not null || sample.Sheet.Lines is { Count: > 0 })
+            {
+                return "the preview of a wider command needs the tool's earlier exposure settings, which the sample does not give";
+            }
+
+            if (all.Chosen && sample.Sheet.Checks is { Count: > 0 } || limited.Chosen && sample.Sheet.Checks is not { Count: > 0 })
+            {
+                return "vault checkboxes are shown only when choosing Only these";
+            }
         }
 
         if (sample.Sheet?.Tools?.FirstOrDefault(found => Tool(found.Name) is null) is { } stranger)
@@ -95,17 +113,35 @@ internal static partial class ScreenDrawing
             ? new(tool, item, field)
             : null;
 
+    private static bool IsVaultChoice(DrawnSample sample) =>
+        sample.Item is { } agent && sample.Sheet?.Title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(agent.Title);
+
     private static void DrawAgentsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
-        var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+        var temporary = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
         // The pages write the home folder as ~, read from HOME, so a tool's ~/.claude.json is this computer's own.
         var userProfile = Environment.GetEnvironmentVariable("HOME");
-        var tools = new FakeTools(Path.Combine(directory, "computer"));
+        var tools = new FakeTools(Path.Combine(temporary, "computer"));
+        // All vaults requires the default home of this isolated computer and an ordinary pipe.
+        var directory = IsVaultChoice(sample) ? Path.Combine(tools.Home, KeypasteHome.DirectoryName) : temporary;
         Environment.SetEnvironmentVariable("HOME", tools.Home);
 
         try
         {
-            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(tools.Home, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
+            var documents = Directory.CreateDirectory(Path.Combine(tools.Home, "Documents")).FullName;
+            var path = Path.Combine(documents, (sample.Vault ?? "Personal") + ".kdbx");
+            if (IsVaultChoice(sample))
+            {
+                foreach (var choice in sample.Sheet!.Checks ?? [])
+                {
+                    if (string.IsNullOrWhiteSpace(choice.Name) || Path.GetFileName(choice.Name) != choice.Name ||
+                        !Keypaste.Core.Settings.LocalAccount.Hold(directory, Path.Combine(documents, choice.Name + ".kdbx")))
+                    {
+                        throw new UnseededException("the isolated account cannot hold the vault named by this checkbox");
+                    }
+                }
+            }
+
             var pending = PendingRequest(sample);
             var granted = GrantedRequest(sample);
             FillFromSample(path, sample, pending, granted);
@@ -184,26 +220,32 @@ internal static partial class ScreenDrawing
                 window.SetRenderScaling(scaling);
             }
 
-            shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-            var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-            Settle(agents.Looking);
-            agents.Refresh();
-            WindowInput.Drain();
-            ShowAgent(agents, sample);
-            ShowStrip(shell, sample);
-            WindowInput.Drain();
+            try
+            {
+                shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+                var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
+                Settle(agents.Looking);
+                agents.Refresh();
+                WindowInput.Drain();
+                ShowAgent(agents, sample);
+                ShowStrip(shell, sample);
+                WindowInput.Drain();
 
-            ShowSampleCounts(window, shell, sample);
-            Save(window, output, id);
-            check?.Invoke(window, id);
-            window.Close();
-            waiting?.Cancel();
-            held.Cancel();
+                ShowSampleCounts(window, shell, sample);
+                Save(window, output, id);
+                check?.Invoke(window, id);
+            }
+            finally
+            {
+                window.Close();
+                waiting?.Cancel();
+                held.Cancel();
+            }
         }
         finally
         {
             Environment.SetEnvironmentVariable("HOME", userProfile);
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(temporary, recursive: true);
         }
     }
 
@@ -379,7 +421,43 @@ internal static partial class ScreenDrawing
 
         if (agents.Connection is { } pane)
         {
-            ShowConnecting(pane, sample.Sheet);
+            if (pane.ChangesReach)
+            {
+                PreviewVaults(pane, sample.Sheet);
+            }
+            else
+            {
+                ShowConnecting(pane, sample.Sheet);
+            }
+        }
+        else if (IsVaultChoice(sample))
+        {
+            throw new UnseededException("the tool cannot open a vault preview");
+        }
+    }
+
+    private static void PreviewVaults(ConnectClientViewModel pane, DrawnSheet sheet)
+    {
+        if (!pane.OffersAllVaults || sheet.Radios is not [var all, _])
+        {
+            throw new UnseededException("the tool cannot choose All vaults on this computer");
+        }
+
+        pane.ReachesAll = all.Chosen;
+        Settle(pane.Choosing);
+        if (pane.ReachesOnlyThese)
+        {
+            var checks = sheet.Checks ?? [];
+            if (!pane.Vaults.Select(vault => vault.Name).SequenceEqual(checks.Select(choice => choice.Name)))
+            {
+                throw new UnseededException("the tool's vaults do not match the checkboxes");
+            }
+
+            foreach (var (vault, choice) in pane.Vaults.Zip(checks))
+            {
+                vault.IsChosen = choice.Chosen;
+                Settle(pane.Choosing);
+            }
         }
     }
 

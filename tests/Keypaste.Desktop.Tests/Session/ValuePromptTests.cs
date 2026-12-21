@@ -151,7 +151,19 @@ public sealed class ValuePromptTests
             Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.True(window.FindControl<ListBox>("SaveTargets")!.IsVisible);
             Assert.EndsWith("claude-code isn't given it now; if it asks for it later, you're asked every time.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
-            prompt.ChosenSave = prompt.SaveRows[1];
+            var targets = window.FindControl<ListBox>("SaveTargets")!;
+            var chosen = Assert.IsType<ListBoxItem>(targets.ContainerFromIndex(0));
+            Assert.True(chosen.IsSelected);
+            Assert.Same(prompt.SaveRows[0], prompt.ChosenSave);
+            Assert.Equal(prompt.SaveRows[0].Spoken, Avalonia.Automation.AutomationProperties.GetName(chosen));
+            Assert.True(Assert.Single(chosen.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.True(chosen.Focus(NavigationMethod.Tab));
+            Tap(window, PhysicalKey.ArrowDown);
+            WindowInput.Drain();
+            Assert.Same(prompt.SaveRows[1], prompt.ChosenSave);
+            Assert.False(chosen.IsSelected);
+            Assert.False(Assert.Single(chosen.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.False(prompt.IsAnswered);
             Click(window, "AllowOnce");
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "sk_test_saved", 1), await asking.WaitAsync(_wait, Token));
@@ -199,7 +211,14 @@ public sealed class ValuePromptTests
             Assert.True(prompt.OnLinkStep);
             Assert.Null(prompt.ChosenLink);
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
-            prompt.ChosenLink = prompt.LinkRows[0];
+            var targets = window.FindControl<ListBox>("LinkTargets")!;
+            Assert.Equal(-1, targets.SelectedIndex);
+            var first = Assert.IsType<ListBoxItem>(targets.ContainerFromIndex(0));
+            Assert.False(Assert.Single(first.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            WindowInput.Tap(window, first);
+            Assert.Same(prompt.LinkRows[0], prompt.ChosenLink);
+            Assert.True(Assert.Single(first.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.False(prompt.IsAnswered);
             WindowInput.Drain();
             Assert.Contains("also brings STRIPE_WEBHOOK_SECRET", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);

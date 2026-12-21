@@ -181,10 +181,46 @@
       </Style>
     </ControlTheme>
 
-    <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-      <Style Selector="^">
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="FontSize" Value="13" />
+    <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+      <Setter Property="CornerRadius" Value="{StaticResource KpCheckboxRadius}" />
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="MinHeight" Value="{StaticResource KpChoiceTargetHeight}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="Auto,*" Background="{TemplateBinding Background}" Margin="{TemplateBinding Padding}">
+            <Border Name="Check" Width="{StaticResource KpCheckboxSize}" Height="{StaticResource KpCheckboxSize}"
+                    VerticalAlignment="Center" CornerRadius="{TemplateBinding CornerRadius}">
+              <Panel>
+                <ctl:KpIcon Name="Tick" Icon="check" Size="{StaticResource KpCheckboxSize}" Foreground="{DynamicResource KpOnAccent}" />
+                <Border Name="Mixed" Width="{StaticResource KpCheckboxMixedWidth}" Height="{StaticResource KpCheckboxMixedHeight}" Background="{DynamicResource KpOnAccent}" />
+              </Panel>
+            </Border>
+            <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Margin="{StaticResource KpCheckboxCaptionGap}"
+                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                              IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:unchecked /template/ Border#Check">
+        <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource KpCheckboxRing}" />
+      </Style>
+      <Style Selector="^:unchecked:pointerover /template/ Border#Check">
+        <Setter Property="BorderBrush" Value="{DynamicResource CheckBoxCheckBackgroundStrokeUncheckedPointerOver}" />
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      </Style>
+      <Style Selector="^:checked /template/ Border#Check, ^:indeterminate /template/ Border#Check">
+        <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+      </Style>
+      <Style Selector="^:not(:checked) /template/ ctl|KpIcon#Tick, ^:not(:indeterminate) /template/ Border#Mixed">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Opacity" Value="{DynamicResource KpChoiceDisabledOpacity}" />
       </Style>
     </ControlTheme>
 
@@ -281,47 +317,55 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
-      <!-- A choice between options: a 16px ring around a 6px dot, both in the accent when picked. -->
-      <Style Selector="^:not(.segment)">
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      <Style Selector="^:not(.segment):not(.generator-chip)">
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="0,4" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="{StaticResource KpChoiceTargetHeight}" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
         <Setter Property="Template">
           <ControlTemplate>
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Background="{TemplateBinding Background}"
-                  Margin="{TemplateBinding Padding}">
-              <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
-                <Ellipse Name="Ring" StrokeThickness="1.5" />
-                <Ellipse Name="Dot" Width="6" Height="6" />
-              </Panel>
-              <ContentPresenter Grid.Column="1"
-                                Name="PART_ContentPresenter"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                Foreground="{TemplateBinding Foreground}"
-                                VerticalAlignment="Center" />
-            </Grid>
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Ellipse Name="Ring" Width="{StaticResource KpCheckboxSize}" Height="{StaticResource KpCheckboxSize}" VerticalAlignment="Center" />
+                <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Margin="{StaticResource KpRadioCaptionGap}"
+                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </Grid>
+            </Border>
           </ControlTemplate>
         </Setter>
       </Style>
-      <Style Selector="^:not(.segment) /template/ Ellipse#Ring">
-        <Setter Property="Stroke" Value="{DynamicResource KpBorderControl}" />
-        <Setter Property="Fill" Value="{DynamicResource KpWindow}" />
+      <Style Selector="^ /template/ Ellipse#Ring">
+        <Setter Property="Stroke" Value="{DynamicResource KpCheckboxRing}" />
+        <Setter Property="StrokeThickness" Value="{StaticResource KpHairlineWidth}" />
       </Style>
-      <Style Selector="^:not(.segment) /template/ Ellipse#Dot">
-        <Setter Property="Fill" Value="Transparent" />
-      </Style>
-      <Style Selector="^:not(.segment):pointerover /template/ Ellipse#Ring">
+      <Style Selector="^:pointerover /template/ Ellipse#Ring">
         <Setter Property="Stroke" Value="{DynamicResource RadioButtonOuterEllipseStrokePointerOver}" />
       </Style>
-      <Style Selector="^:not(.segment):checked /template/ Ellipse#Ring">
+      <Style Selector="^:checked /template/ Ellipse#Ring">
         <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
+        <Setter Property="StrokeThickness" Value="{StaticResource KpRadioSelectedStroke}" />
       </Style>
-      <Style Selector="^:not(.segment):checked /template/ Ellipse#Dot">
-        <Setter Property="Fill" Value="{DynamicResource KpAccent}" />
+      <Style Selector="^.radio-row">
+        <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="{StaticResource KpRadioRowPad}" />
+      </Style>
+      <Style Selector="^.radio-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      </Style>
+      <Style Selector="^.radio-row:checked">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
       <Style Selector="^:not(.segment):disabled">
-        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Opacity" Value="{DynamicResource KpChoiceDisabledOpacity}" />
       </Style>
       <Style Selector="^.segment">
         <Setter Property="FontSize" Value="12" />
@@ -365,11 +409,11 @@
 
     <ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
       <Style Selector="^.thin">
-        <Setter Property="MinHeight" Value="3" />
-        <Setter Property="Height" Value="3" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Background" Value="{DynamicResource KpSel}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpProgressHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpProgressHeight}" />
+        <Setter Property="CornerRadius" Value="{StaticResource KpProgressRadius}" />
+        <Setter Property="Background" Value="{DynamicResource KpProgressTrack}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
       </Style>
     </ControlTheme>
   </Styles.Resources>

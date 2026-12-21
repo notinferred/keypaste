@@ -282,7 +282,9 @@
   <x:Double x:Key="KpCardTableHeight">118</x:Double>
   <x:Double x:Key="KpCardTableNameMaxWidth">200</x:Double>
   <x:Double x:Key="KpCardWarningGap">6</x:Double>
-  <x:Double x:Key="KpCardOptionHeight">34</x:Double>
+  <x:Double x:Key="KpCardCommandHeight">54</x:Double>
+  <x:Double x:Key="KpCardTargetsMaxHeight">168</x:Double>
+  <Thickness x:Key="KpCardTargetsPad">0,4</Thickness>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
   <Thickness x:Key="KpCardOptionIconMargin">0,0,10,0</Thickness>
@@ -464,6 +466,16 @@
   <x:Double x:Key="KpTagHeight">20</x:Double>
   <x:Double x:Key="KpKeyHintMinWidth">18</x:Double>
   <x:Double x:Key="KpCheckboxSize">14</x:Double>
+  <x:Double x:Key="KpChoiceTargetHeight">24</x:Double>
+  <x:Double x:Key="KpChoiceDisabledOpacity">0.5</x:Double>
+  <x:Double x:Key="KpCheckboxMixedWidth">8</x:Double>
+  <x:Double x:Key="KpCheckboxMixedHeight">2</x:Double>
+  <CornerRadius x:Key="KpCheckboxRadius">4</CornerRadius>
+  <Thickness x:Key="KpCheckboxCaptionGap">9,0,0,0</Thickness>
+  <x:Double x:Key="KpRadioSelectedStroke">4</x:Double>
+  <Thickness x:Key="KpRadioCaptionGap">10,0,0,0</Thickness>
+  <Thickness x:Key="KpRadioRowPad">12,4</Thickness>
+  <CornerRadius x:Key="KpProgressRadius">2</CornerRadius>
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <Thickness x:Key="KpFieldFocusAboveError">0,0,0,3</Thickness>
@@ -977,7 +989,6 @@
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
-  <Thickness x:Key="KpSheetsOptionPad">10,0</Thickness>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>

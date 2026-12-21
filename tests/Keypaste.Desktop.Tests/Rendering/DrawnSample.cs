@@ -148,7 +148,12 @@ internal sealed record DrawnSheet(
     string? Note = null,
     IReadOnlyList<string>? Actions = null,
     bool Busy = false,
-    string? NoteText = null);
+    string? NoteText = null,
+    IReadOnlyList<DrawnChoice>? Radios = null,
+    IReadOnlyList<DrawnChoice>? Checks = null);
+
+/// <summary>A sheet's choice as shown, which may differ from its saved setting.</summary>
+internal sealed record DrawnChoice(string Name, bool Chosen);
 
 /// <summary>A tool a Connect sheet found: its name, what was found, whether it is ticked and whether it can't be.</summary>
 internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off);

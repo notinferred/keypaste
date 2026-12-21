@@ -436,14 +436,20 @@
   </Style>
   <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
        so words beyond its two lines never pass unseen (THREATS T-2). -->
-  <Style Selector="Border.claim-quote > ScrollViewer">
+  <Style Selector="ScrollViewer.claim-command">
+    <Setter Property="Height" Value="{StaticResource KpCardCommandHeight}" />
+  </Style>
+  <Style Selector="ScrollViewer.claim-command > StackPanel > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpCardFactLineHeight}" />
+  </Style>
+  <Style Selector="Border.claim-quote > ScrollViewer, ScrollViewer.claim-command">
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <!-- The app's scroll bars hide or stay as the system says, set on each bar (Lists.axaml), which outranks what its scroll viewer says;
        a card's boxes that run past their height keep their own bars in view, so these set the bars themselves. -->
-  <Style Selector="Border.claim-quote > ScrollViewer /template/ ScrollBar, Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
+  <Style Selector="ScrollViewer.claim-command /template/ ScrollBar, Border.claim-quote > ScrollViewer /template/ ScrollBar, Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
                    ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar, ctl|BoxedTable.claim-table > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
@@ -620,20 +626,21 @@
   </Style>
 
   <!-- The choices a card offers, each a row: its icon, its words, and quieter words at its end; the chosen one on the selection. -->
+  <Style Selector="Border.claim-targets">
+    <Setter Property="Padding" Value="{StaticResource KpCardTargetsPad}" />
+  </Style>
+  <Style Selector="ListBox.claim-choices">
+    <Setter Property="MaxHeight" Value="{StaticResource KpCardTargetsMaxHeight}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="Grid.claim-target > StackPanel">
+    <Setter Property="Margin" Value="{StaticResource KpRadioCaptionGap}" />
+  </Style>
   <Style Selector="ListBox.claim-options">
     <Setter Property="SelectionMode" Value="Single" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="MaxHeight" Value="{StaticResource KpCardOptionsMaxHeight}" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-  </Style>
-  <Style Selector="ListBox.claim-options > ListBoxItem">
-    <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="{StaticResource KpCardOptionPad}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpCardOptionHeight}" />
-    <Setter Property="Height" Value="{StaticResource KpCardOptionHeight}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
   </Style>
   <Style Selector="Grid.claim-option">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
@@ -650,6 +657,9 @@
     <Setter Property="DockPanel.Dock" Value="Left" />
     <Setter Property="Margin" Value="{StaticResource KpCardOptionIconMargin}" />
   </Style>
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > ctl|KpIcon.claim-option-icon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
   <Style Selector=":is(Panel).claim-option > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="NoWrap" />
@@ -664,7 +674,7 @@
   </Style>
   <Style Selector=":is(Panel).claim-option > TextBlock.claim-option-small">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <!-- A long site leaves room for the folder and title that tell same-named items apart. -->
   <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small">
