@@ -69,9 +69,9 @@ internal sealed partial class EntryDetailViewModel
     }
 
     private static string FieldCodeProblem(EntryFieldRow row, string? refusal) =>
-        refusal is null
+        DisplayTextSanitizer.Sanitize(refusal is null
             ? $"{row.DisplayName} could not be read. The vault may have locked. Unlock it, then try again."
-            : TotpRefusal(refusal);
+            : $"keypaste can't show this field's one-time code. {refusal} Edit the field to correct it.").Text;
 
     /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
     internal FieldType? HeldTypeOf(string field)

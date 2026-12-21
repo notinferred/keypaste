@@ -91,6 +91,8 @@ public sealed class OneTimeCodeRowTests
         var field = Assert.IsType<EntryFieldRow>(row.DataContext);
         var drawn = row.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
         var reason = Assert.Single(drawn.OfType<TextBlock>(), text => text.Text?.Contains("base32", StringComparison.Ordinal) == true);
+        Assert.Contains("this field's one-time code", reason.Text, StringComparison.Ordinal);
+        Assert.Contains("Other code", reason.Text, StringComparison.Ordinal);
         Assert.Equal(reason.Text, ControlAutomationPeer.CreatePeerForElement(reason).GetName());
         Assert.DoesNotContain(invalid, reason.Text, StringComparison.Ordinal);
         AutomationSurface.AssertNothingExposes(shell.Window, invalid);
