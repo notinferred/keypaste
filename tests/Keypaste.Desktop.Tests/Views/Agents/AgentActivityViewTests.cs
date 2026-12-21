@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -61,7 +62,11 @@ public sealed class AgentActivityViewTests
         var lines = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Name == "ConnectLines");
         Assert.True(lines.IsEffectivelyVisible);
         Assert.Equal(model.Connection.Preview, lines.Text);
-        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(lines.GetVisualParent()!), StringComparison.Ordinal);
+        var plan = lines.FindAncestorOfType<BoxedTable>()!;
+        Assert.Same(lines, plan.Content);
+        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(plan), StringComparison.Ordinal);
+        Assert.Equal(model.Connection.ActionTip, AutomationProperties.GetHelpText(plan));
+        Assert.Equal(model.Connection.ActionTip, ToolTip.GetTip(plan));
         // What it changes is said on the sheet, with the whole plan as its tip.
         var note = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectNote");
         Assert.True(note.IsEffectivelyVisible);
