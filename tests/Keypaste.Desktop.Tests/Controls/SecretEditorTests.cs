@@ -297,6 +297,84 @@ public sealed class SecretEditorTests
         Assert.True(buffer.Holds(value + "z"));
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Arrows_and_deletion_preserve_whole_characters_through_save(bool notes) => HeadlessSession.On(() =>
+    {
+        const string first = "A\U0001F600";
+        const string accented = "e\u0301";
+        const string joined = "\U0001F469\u200D\U0001F4BB";
+        using var shell = new RenderedShell();
+        var (detail, password) = EditPassword(shell);
+        var editor = notes ? shell.Named<SecretEditor>("DraftNotes") : password;
+        var buffer = notes ? detail.NewNotes : detail.NewPassword;
+        buffer.Replace(first + accented + joined);
+        shell.Settle();
+        Assert.True(editor.Focus());
+
+        WindowInput.Backspace(shell.Window, 1);
+        Assert.True(buffer.Holds(first + accented));
+        Press(shell, PhysicalKey.ArrowLeft);
+        Assert.Equal(first.Length, editor.Caret);
+        Press(shell, PhysicalKey.ArrowLeft);
+        Assert.Equal(1, editor.Caret);
+        Press(shell, PhysicalKey.ArrowRight);
+        Assert.Equal(first.Length, editor.Caret);
+        Press(shell, PhysicalKey.Delete);
+        Assert.True(buffer.Holds(first));
+        WindowInput.Backspace(shell.Window, 1);
+        Assert.True(buffer.Holds("A"));
+
+        shell.Window.KeyTextInput(joined);
+        RenderedShell.Drain();
+        Assert.True(buffer.Holds("A" + joined));
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var saved = file.Find(new EntryName(string.Empty, "github"))!;
+        Assert.Equal("A" + joined, notes ? saved.Notes : saved.Password);
+    });
+
+    [Fact]
+    public Task The_notes_caret_keeps_its_column_and_moves_to_either_end_of_a_line() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var (detail, _) = EditPassword(shell);
+        var notes = shell.Named<SecretEditor>("DraftNotes");
+        detail.NewNotes.Replace("aaaa\nb\naaaa");
+        shell.Settle();
+        Assert.True(notes.Focus());
+        Assert.Equal(11, notes.Caret);
+
+        Press(shell, PhysicalKey.ArrowUp);
+        Assert.Equal(6, notes.Caret);
+        Press(shell, PhysicalKey.ArrowUp);
+        Assert.Equal(4, notes.Caret);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(6, notes.Caret);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(11, notes.Caret);
+        Press(shell, PhysicalKey.Home);
+        Assert.Equal(7, notes.Caret);
+        Press(shell, PhysicalKey.ArrowUp);
+        Assert.Equal(5, notes.Caret);
+        Press(shell, PhysicalKey.End);
+        Assert.Equal(6, notes.Caret);
+        Command(shell, PhysicalKey.Home);
+        Assert.Equal(0, notes.Caret);
+        Command(shell, PhysicalKey.End);
+        Assert.Equal(11, notes.Caret);
+    });
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        RenderedShell.Drain();
+    }
+
     private static (EntryDetailViewModel Detail, SecretEditor Editor) EditPassword(RenderedShell shell, bool open = true)
     {
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

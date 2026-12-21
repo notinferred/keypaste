@@ -52,12 +52,15 @@ internal interface ICaretSink : ISecretSink
     /// <summary>How many characters it holds, which is all the editor's mask knows.</summary>
     int Length { get; }
 
+    /// <summary>The bounds of the whole text element at an index, without handing its text to the control.</summary>
+    (int Start, int End) GraphemeAt(int index);
+
     /// <summary>Inserts one typed character at <paramref name="at"/>.</summary>
     /// <param name="at">Where, from 0 to <see cref="Length"/>.</param>
     /// <param name="value">The character.</param>
     void Insert(int at, char value);
 
-    /// <summary>Removes the character at <paramref name="at"/>.</summary>
+    /// <summary>Removes the whole text element containing <paramref name="at"/>.</summary>
     /// <param name="at">Which, from 0 to <see cref="Length"/> less one.</param>
     void RemoveAt(int at);
 

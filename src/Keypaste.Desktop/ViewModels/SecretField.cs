@@ -162,7 +162,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated())
         {
-            _buffer.Backspace();
+            _buffer.RemoveGraphemeAt(_buffer.Length - 1);
         }
 
         Changed();
@@ -170,6 +170,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     /// <inheritdoc/>
     public int Length => MaskedLength;
+
+    /// <inheritdoc/>
+    public (int Start, int End) GraphemeAt(int index) => _buffer.GraphemeAt(index);
 
     /// <inheritdoc/>
     public void Insert(int at, char value)
@@ -198,7 +201,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated() && at >= 0 && at < _buffer.Length)
         {
-            _buffer.RemoveAt(at);
+            _buffer.RemoveGraphemeAt(at);
         }
 
         Changed();

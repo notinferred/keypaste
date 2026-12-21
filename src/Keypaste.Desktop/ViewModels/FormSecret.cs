@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -20,6 +21,9 @@ internal sealed class FormSecret(Func<SecretBuffer> current, Action<Action> edit
     public int Length => Buffer.Length;
 
     /// <inheritdoc/>
+    public (int Start, int End) GraphemeAt(int index) => Buffer.GraphemeAt(index);
+
+    /// <inheritdoc/>
     public void Insert(int at, char value) => edit(() => Buffer.Insert(Math.Clamp(at, 0, Buffer.Length), value));
 
     /// <inheritdoc/>
@@ -27,7 +31,7 @@ internal sealed class FormSecret(Func<SecretBuffer> current, Action<Action> edit
     {
         if (at >= 0 && at < Buffer.Length)
         {
-            Buffer.RemoveAt(at);
+            Buffer.RemoveGraphemeAt(at);
         }
     });
 

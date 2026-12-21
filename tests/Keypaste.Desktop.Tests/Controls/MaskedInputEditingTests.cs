@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
@@ -88,6 +90,28 @@ public sealed class MaskedInputEditingTests
         window.MouseUp(end, MouseButton.Left);
         WindowInput.Drain();
         Assert.Equal(buffer.Length, editor.Caret);
+    });
+
+    [Fact]
+    public Task Clicking_a_mask_cannot_split_an_emoji() => HeadlessSession.On(() =>
+    {
+        using var buffer = new SecretBuffer();
+        var (window, field) = Show(buffer);
+        var editor = field.Editor!;
+        WindowInput.Click(window, field);
+        window.KeyTextInput("\U0001F600");
+        WindowInput.Drain();
+        Assert.Equal(2, editor.Caret);
+
+        var dot = new FormattedText("•", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily), editor.FontSize, editor.Foreground);
+        var middle = editor.TranslatePoint(new Point(dot.WidthIncludingTrailingWhitespace, editor.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        WindowInput.Drain();
+
+        Assert.True(editor.Caret is 0 or 2);
+        Key(window, editor.Caret == 0 ? PhysicalKey.Delete : PhysicalKey.Backspace, RawInputModifiers.None);
+        Assert.True(buffer.IsZeroed);
     });
 
     [Fact]

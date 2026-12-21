@@ -108,6 +108,7 @@ internal sealed class SecretEditor : Control
 
     private int _caret;
     private int _lengthSeen;
+    private double? _verticalCaretX;
     private bool _menuOpen;
 
     // Whether this editor's value is the one being typed: it took the keyboard last in its window. A menu or the window going takes the
@@ -313,6 +314,7 @@ internal sealed class SecretEditor : Control
         {
             _lengthSeen = Length;
             _caret = Length;
+            _verticalCaretX = null;
             InvalidateVisual();
         }
         else if (change.Property == MaskedLengthProperty)
@@ -327,6 +329,7 @@ internal sealed class SecretEditor : Control
             {
                 _caret = Length;
                 _lengthSeen = Length;
+                _verticalCaretX = null;
             }
         }
     }
@@ -424,19 +427,22 @@ internal sealed class SecretEditor : Control
 
         if (Sink is { } sink && e.Text is { Length: > 0 } text)
         {
+            var at = Caret;
+
             foreach (var c in text)
             {
                 // A control character is a keystroke, not part of the value.
                 if (!char.IsControl(c))
                 {
-                    var at = Caret;
                     var before = sink.Length;
                     sink.Insert(at, c);
 
                     // Typing over a generated value replaces it whole, so the caret follows what is there now.
-                    MoveCaret(sink.Length == before + 1 ? at + 1 : sink.Length);
+                    at = sink.Length == before + 1 ? at + 1 : sink.Length;
                 }
             }
+
+            MoveCaret(at);
         }
 
         e.Handled = true;
@@ -452,12 +458,17 @@ internal sealed class SecretEditor : Control
         switch (e.Key)
         {
             case Key.Left:
-                MoveCaret(e.KeyModifiers.HasFlag(command) ? 0 : Caret - 1);
+                MoveCaret(e.KeyModifiers.HasFlag(command) ? 0 : Sink?.GraphemeAt(Caret - 1).Start ?? 0);
                 e.Handled = true;
                 break;
 
             case Key.Right:
-                MoveCaret(e.KeyModifiers.HasFlag(command) ? Length : Caret + 1);
+                MoveCaret(e.KeyModifiers.HasFlag(command) ? Length : Sink?.GraphemeAt(Caret).End ?? 0);
+                e.Handled = true;
+                break;
+
+            case Key.Up or Key.Down or Key.Home or Key.End when AcceptsReturn && ShowsValue && !e.KeyModifiers.HasFlag(command):
+                MoveInLines(e.Key);
                 e.Handled = true;
                 break;
 
@@ -480,7 +491,7 @@ internal sealed class SecretEditor : Control
                     sink.RemoveAt(at - 1);
                 }
 
-                MoveCaret(sink.Length == before - 1 ? at - 1 : Math.Min(at, sink.Length));
+                MoveCaret(at - (before - sink.Length));
                 e.Handled = true;
                 break;
 
@@ -532,9 +543,59 @@ internal sealed class SecretEditor : Control
 
     private void MoveCaret(int to)
     {
+        _verticalCaretX = null;
         _caret = Math.Clamp(to, 0, Length);
+
+        // A dot or a glyph boundary can fall inside a single text element.
+        if (_caret > 0 && _caret < Length && Sink is { } sink)
+        {
+            var (start, end) = sink.GraphemeAt(_caret);
+            _caret = _caret - start < end - _caret ? start : end;
+        }
+
         _lengthSeen = Length;
         InvalidateVisual();
+    }
+
+    private void MoveInLines(Key key)
+    {
+        if (Sink?.RevealEntered()?.Reveal() is not { Length: > 0 } shown)
+        {
+            return;
+        }
+
+        using var text = Lines(shown, Bounds.Width);
+        var lines = text.TextLines;
+        var at = Math.Min(Caret, shown.Length);
+        var index = 0;
+
+        while (index + 1 < lines.Count && lines[index + 1].FirstTextSourceIndex <= at)
+        {
+            index++;
+        }
+
+        static int End(TextLine line) => line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+
+        if (key is Key.Home or Key.End)
+        {
+            MoveCaret(key == Key.Home ? lines[index].FirstTextSourceIndex : End(lines[index]));
+            return;
+        }
+
+        var next = key == Key.Up ? index - 1 : index + 1;
+
+        if (next < 0 || next >= lines.Count)
+        {
+            MoveCaret(next < 0 ? 0 : shown.Length);
+            return;
+        }
+
+        // Keep the preferred column when passing through a shorter line.
+        var x = _verticalCaretX ?? text.HitTestTextPosition(at).Left;
+        var target = lines[next];
+        var hit = target.GetCharacterHitFromDistance(x);
+        MoveCaret(Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, target.FirstTextSourceIndex, End(target)));
+        _verticalCaretX = x;
     }
 
     private int LineCaretAt(Point at)
