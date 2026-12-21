@@ -245,7 +245,7 @@ function press(node, locator) {
 }
 
 // A cell's text can sit ten levels below the clickable row. Use the search's depth limit for the hit test too.
-function over(pid, node, point, trace) {
+function over(pid, node, point, trace, listHit) {
   const out = Ref();
   const status = $.AXUIElementCopyElementAtPosition(application(pid), point.x, point.y, out);
   if (trace) trace.hit = `AX error ${status}`;
@@ -255,6 +255,7 @@ function over(pid, node, point, trace) {
     if (trace) {
       const role = ax.text(hit, 'AXRole');
       if (!depth) trace.hit = role || 'unknown role';
+      if (role === 'AXList') return depth === 0 && !!listHit && listHit(hit, point, trace);
       if (PRESSABLE.test(role)) {
         trace.hit = `inside ${role}`;
         return false;
@@ -272,18 +273,26 @@ function click(pid, node, locator, kind, resolve) {
   front(pid);
   const trace = resolve ? {} : null;
   // A frame can trail a layout that has just changed, so its centre is clicked only once the screen shows the element there.
-  const point = until(5, () => {
+  function hitCentre() {
+    if (trace) trace.hit = 'no matching frame';
     const target = resolve ? resolve() : { value: node, owner: node };
     if (!target) return null;
     const frame = ax.frame(target.value.element);
     if (!frame || frame.width <= 0 || frame.height <= 0) return null;
     const centre = { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) };
-    return over(pid, target.owner, centre, trace) ? centre : null;
-  });
-  if (!point && trace) throw new Refused(`field row did not own the value centre (${trace.hit || 'no matching frame'})`);
+    return over(pid, target.owner, centre, trace, target.listHit) ? centre : null;
+  }
+  const point = until(5, hitCentre);
+  if (!point && trace) throw new Refused(`field row did not own the value centre (${trace.hit})`);
   if (!point) throw new Refused(`'${locator}' is not what the screen shows at its centre: ${JSON.stringify(ax.frame(node.element))}`);
   const mouse = MOUSE[kind];
   for (const type of [MOUSE_MOVED, mouse.down, mouse.up]) {
+    // Hover can reveal row actions. Check the same point again before pressing.
+    if (resolve && type === mouse.down) {
+      const current = hitCentre();
+      if (!current) throw new Refused(`field hit changed on hover (${trace.hit})`);
+      if (current.x !== point.x || current.y !== point.y) throw new Refused('field centre moved on hover');
+    }
     $.CGEventPost(HID_TAP, $.CGEventCreateMouseEvent(null, type, point, type === MOUSE_MOVED ? 0 : mouse.button));
     delay(0.08);
   }
@@ -302,16 +311,24 @@ function holdsFocus(element, depth = 0) {
 
 // The row handles the click. Its label and masked value share a name, and a refresh can replace both.
 function customField(pid, name, editing) {
-  const list = present(pid, 'id:CustomFields');
-  if (!list) return null;
-  const all = walk(list.node.element, () => false);
-  if (list.all.length + all.length >= LIMIT || all.some(node => node.depth + list.node.depth + 1 >= DEPTH)) {
-    throw new Refused('the field list exceeded the accessibility tree limits');
+  const root = window(pid);
+  if (!root) return null;
+  const tree = walk(root, () => false);
+  if (tree.length >= LIMIT || tree.some(node => node.depth >= DEPTH)) {
+    throw new Refused('the window exceeded the accessibility tree limits');
   }
+  const lists = tree.filter(n => n.identifier === 'CustomFields');
+  if (lists.length > 1) throw new Refused('multiple custom field lists in the window');
+  const list = lists[0];
+  if (!list || list.role !== 'AXList') return null;
   function ancestor(node, id) {
-    for (let at = node.parent; at >= 0; at = all[at].parent) if (all[at].identifier === id) return all[at];
+    for (let at = node.parent; at >= 0; at = tree[at].parent) {
+      if (tree[at].identifier === id) return tree[at];
+      if (tree[at] === list) break;
+    }
     return null;
   }
+  const all = tree.filter(n => ancestor(n, 'CustomFields') === list);
   function one(id) {
     const matches = all.filter(node => node.identifier === id);
     return matches.length === 1 ? matches[0] : null;
@@ -326,13 +343,41 @@ function customField(pid, name, editing) {
   const cell = one(`CopyField:${name}`);
   const columns = cell && ancestor(cell, 'Columns');
   const surface = columns && ancestor(columns, 'Surface');
-  const owner = surface && all[surface.parent];
+  const owner = surface && tree[surface.parent];
   // FieldRow's template has one root, Surface. A group containing multiple rows cannot own this click.
   if (!owner || owner.role !== 'AXGroup' || !ancestor(owner, 'PART_ItemsPresenter')) return null;
   if (all.some(n => n.parent === surface.parent && n !== surface)) return null;
-  if (!all.some(n => n.identifier === 'Label' && all[n.parent] === columns && n.attribute('AXValue') === name)) return null;
+  if (!all.some(n => n.identifier === 'Label' && tree[n.parent] === columns && n.attribute('AXValue') === name)) return null;
   const value = all.find(n => n.identifier === 'FieldValue' && ancestor(n, cell.identifier) === cell);
-  return value ? { value, owner } : null;
+
+  // macOS can report the list itself. Only a single path to this row identifies the item at that hit.
+  function listHit(hit, point, trace) {
+    function miss(reason) { trace.hit = `AXList, ${reason}`; return false; }
+    if (!$.CFEqual(hit, list.element)) return miss('different list');
+    for (let part = owner; part !== list; part = tree[part.parent]) {
+      if (all.some(n => n !== part && n.parent === part.parent)) return miss('additional item branch');
+    }
+    if (one('Surface') !== surface || one('FieldValue') !== value || !one('Label')) return miss('ambiguous row');
+    if (all.filter(n => n.identifier.startsWith('CopyField:')).length !== 1) return miss('ambiguous field');
+    // A missing frame or an edge proves neither a hit on a value nor a miss on a button.
+    function position(node) {
+      const box = ax.frame(node.element);
+      if (!box || !(box.width > 0 && box.height > 0)) return null;
+      const right = box.x + box.width;
+      const bottom = box.y + box.height;
+      if (![box.x, box.y, right, bottom].every(Number.isFinite)) return null;
+      if (point.x < box.x || point.x > right || point.y < box.y || point.y > bottom) return 'outside';
+      if (point.x > box.x && point.x < right && point.y > box.y && point.y < bottom) return 'inside';
+      return null;
+    }
+    if (![list, owner, value].every(node => position(node) === 'inside')) return miss('unverified field geometry');
+    return ['CopyButton', 'RevealToggle'].every(id => {
+      const button = one(id);
+      if (!button || button.role !== 'AXButton' || ancestor(button, cell.identifier) !== cell) return miss(`unverified ${id}`);
+      return position(button) === 'outside' || miss(`cannot exclude ${id} at this point`);
+    });
+  }
+  return value ? { value, owner, listHit } : null;
 }
 
 // The window's on-screen number: the one of the process's windows whose bounds are the AX window's, at any level,
