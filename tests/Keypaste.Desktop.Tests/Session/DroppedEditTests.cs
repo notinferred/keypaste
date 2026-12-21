@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
@@ -129,7 +130,9 @@ public sealed class DroppedEditTests
                 }
 
                 await app.Vaults!.LockAllAsync(VaultLockReason.Manual);
-                await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
+                // Process the lock without draining the deliberately blocked write queue.
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsType<UnlockView>(Root(main));
                 Assert.True(buffer.IsZeroed);
                 if (interrupted)
                 {

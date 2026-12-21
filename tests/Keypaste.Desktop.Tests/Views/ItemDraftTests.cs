@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
@@ -243,11 +244,18 @@ public sealed class ItemDraftTests
 
     [Theory]
     [InlineData("Edit")]
+    [InlineData("Generated")]
     [InlineData("Checks")]
     [InlineData("Browser")]
     public Task A_queued_change_cannot_land_after_the_same_file_is_unlocked_again(string choice) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell();
+        using var shell = new RenderedShell(seed: vault =>
+        {
+            if (choice == "Generated")
+            {
+                vault.AddTag(_github, ItemKinds.CardTag);
+            }
+        });
         var detail = OpenEdit(shell);
         var path = shell.Session.VaultPath!;
         var original = detail.Exclusions;
@@ -255,6 +263,16 @@ public sealed class ItemDraftTests
         {
             detail.NewPassword.Type('x');
         }
+        else if (choice == "Generated")
+        {
+            var number = detail.EmptyTemplateRows.Single(field => field.Name == KindFieldNames.Number).Editor!;
+            number.GenerateCommand.Press();
+            detail.GeneratorPopover!.UseCommand.Press();
+            shell.Settle();
+            Assert.True(number.Value.IsGenerated);
+            Assert.Null(detail.UnsavedDraft);
+        }
+
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var timeout = TimeSpan.FromSeconds(10);
@@ -276,7 +294,8 @@ public sealed class ItemDraftTests
             Assert.True(detail.IsSaving);
             shell.Session.Lock(VaultLockReason.Manual);
             Assert.False(shell.Session.IsUnlocked);
-            RenderedShell.Drain();
+            // Drain waits for writes. Keep the first writer blocked while the lock closes the pane.
+            Dispatcher.UIThread.RunJobs();
             Assert.True(detail.NewPassword.IsZeroed);
             using var master = TempVault.Secret(RenderedShell.Master);
             Assert.Equal(UnlockOutcome.Opened, shell.Session.TryUnlock(path, master.Value));
@@ -292,7 +311,12 @@ public sealed class ItemDraftTests
         Assert.Equal(RenderedShell.Current, shell.Session.Unlocked!.Find(_github)!.Password);
         Assert.Equal(original, shell.Session.Unlocked.ReadExclusions(_github));
         Assert.True(detail.NewPassword.IsZeroed);
-        Assert.Equal(choice == "Edit" ? "github" : null, shell.EditDroppedByLock?.Item);
+        Assert.Equal(choice is "Edit" or "Generated" ? "github" : null, shell.EditDroppedByLock?.Item);
+        if (choice == "Generated")
+        {
+            Assert.Null(shell.Session.Unlocked.ReadField(_github, KindFieldNames.Number));
+            Assert.False(shell.EditDroppedByLock!.Saved);
+        }
     });
 
     [Fact]
@@ -348,10 +372,11 @@ public sealed class ItemDraftTests
     [Fact]
     public Task Switching_back_to_text_never_saves_a_hidden_replacement_in_the_clear() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Region", "east", Protect: false, Type: FieldType.Text)]));
+        using var shell = new RenderedShell(seed: vault => vault.AddField(_github, new FieldWrite("Zone", "east", Protect: false, Type: FieldType.Text)));
         var detail = OpenEdit(shell);
-        var row = detail.EditorOf("Region");
+        var row = detail.EditorOf("Zone");
         var original = row.Text;
+        Assert.Equal(FieldType.Text, row.Type);
         Assert.Equal("east", original);
         row.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
         row.Value.Replace("hidden change");
@@ -361,12 +386,13 @@ public sealed class ItemDraftTests
         detail.SaveCommand.Press();
         shell.Settle();
         Assert.True(detail.IsEditing);
-        Assert.Equal(original, shell.Session.Unlocked!.ReadField(_github, "Region"));
+        Assert.Equal(row.ValueProblem(), shell.Shell.EntriesInView!.Error);
+        Assert.Equal(original, shell.Session.Unlocked!.ReadField(_github, "Zone"));
         row.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
         Assert.Equal("hidden change", row.Value.Compose());
         detail.SaveCommand.Press();
         shell.Settle();
-        Assert.Equal("hidden change", shell.Session.Unlocked!.ReadField(_github, "Region"));
+        Assert.Equal("hidden change", shell.Session.Unlocked!.ReadField(_github, "Zone"));
         Assert.True(row.Value.IsZeroed);
     });
 }

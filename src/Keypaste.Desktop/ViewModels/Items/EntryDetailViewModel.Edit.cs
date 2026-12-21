@@ -143,9 +143,11 @@ internal sealed partial class EntryDetailViewModel
     internal DroppedEdit? EditDroppedByLock => _unlock is { IsLive: false } ? EditIfClosed : null;
 
     // Replacing the shell for a different vault's lock may close this pane too.
-    internal DroppedEdit? EditIfClosed => _savingEdit ?? (_vaultKey is not null && _uuid is not null && EditDraft() is not null
+    internal DroppedEdit? EditIfClosed => _savingEdit ?? (EditDraft() is not null ? EditIdentity : null);
+
+    private DroppedEdit? EditIdentity => _vaultKey is not null && _uuid is not null
         ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
-        : null);
+        : null;
 
     private DroppedEdit? _savingEdit;
 

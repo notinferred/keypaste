@@ -2578,7 +2578,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private async Task<WriteResult<ItemEditResult>> SavingEditAsync(Func<WriteResult<ItemEditResult>> save)
     {
-        _savingEdit = EditIfClosed;
+        // A submitted change can be a generated value alone, even when leaving would need no discard prompt.
+        _savingEdit = EditIdentity;
         _savingEdit?.Saved = null;
         var saved = false;
         try
