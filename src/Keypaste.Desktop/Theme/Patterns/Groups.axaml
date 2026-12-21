@@ -248,6 +248,13 @@
     <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- The rows share the widest action's column. A value with no action can fill that space. -->
+  <Style Selector="ctl|FieldRow.boxed /template/ ContentPresenter#Actions">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed:not(:actions) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
   <Style Selector="ctl|FieldRow.boxed.tall /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpTableTallRowPad}" />
   </Style>

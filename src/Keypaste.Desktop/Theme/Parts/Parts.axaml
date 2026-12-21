@@ -623,6 +623,7 @@
 
   <!-- The ring overlays the rows so it never adds to the table's size or intercepts a press. -->
   <ControlTheme x:Key="{x:Type ctl:BoxedTable}" TargetType="ctl:BoxedTable">
+    <Setter Property="Grid.IsSharedSizeScope" Value="True" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="{DynamicResource KpFillTable}" />

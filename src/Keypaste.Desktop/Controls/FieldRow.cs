@@ -143,6 +143,7 @@ internal sealed class FieldRow : ContentControl
         }
 
         ShowLabelWidth();
+        ShareActions();
         ShowNamed();
     }
 
@@ -170,6 +171,15 @@ internal sealed class FieldRow : ContentControl
         }
 
         PseudoClasses.Set(":resizable", !double.IsNaN(width));
+    }
+
+    // A hidden row keeps its last measure, so it must leave the table's group until it shows again.
+    private void ShareActions()
+    {
+        if (_columns is { ColumnDefinitions.Count: 3 } columns)
+        {
+            columns.ColumnDefinitions[2].SharedSizeGroup = IsVisible ? "TableActions" : null;
+        }
     }
 
     private void OnGripPressed(object? sender, PointerPressedEventArgs e)
@@ -249,6 +259,14 @@ internal sealed class FieldRow : ContentControl
         else if (change.Property == GroupedRows.FollowsARowProperty)
         {
             PseudoClasses.Set(":follows", change.GetNewValue<bool>());
+        }
+        else if (change.Property == IsVisibleProperty)
+        {
+            ShareActions();
+        }
+        else if (change.Property == ActionsProperty)
+        {
+            PseudoClasses.Set(":actions", change.NewValue is not null);
         }
         else if (change.Property == ContentProperty)
         {

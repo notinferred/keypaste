@@ -4,6 +4,9 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -98,6 +101,71 @@ public sealed class BoxedTableTests
         {
             window.Close();
         }
+    });
+
+    [Fact]
+    public Task A_row_without_actions_uses_the_space_beside_its_neighbours_button() => HeadlessSession.On(() =>
+    {
+        var value = new TextBlock { Text = "Home" };
+        var first = Fact("Location", value);
+        var next = Fact("Changed", new TextBlock { Text = "Today" });
+        next.Actions = new Button { Content = "Change" };
+        var table = new BoxedTable { Content = new GroupedRows { Children = { first, next } } };
+        var window = new Window { Content = table, Width = 360, Height = 110 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var withAction = ValueStart(first);
+            Assert.Equal(withAction, ValueStart(next));
+            Assert.Equal(table.Bounds.Width - 12, withAction + value.Bounds.Width);
+            next.IsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(ValueStart(first) > withAction);
+            next.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(withAction, ValueStart(first));
+            next.Actions = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(ValueStart(first) > withAction);
+            Assert.Equal(ValueStart(first), ValueStart(next));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Adjacent_settings_keep_one_value_start_as_their_different_actions_take_room() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-boxed-settings-");
+        shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        shell.Settle();
+        var first = shell.Named<TextBlock>("DefaultVaultLine").FindAncestorOfType<FieldRow>()!;
+        var next = shell.Named<TextBlock>("ShellHookLine").FindAncestorOfType<FieldRow>()!;
+        var table = first.FindAncestorOfType<BoxedTable>()!;
+        Assert.Same(table, next.FindAncestorOfType<BoxedTable>());
+        var actions = new[] { Assert.IsAssignableFrom<Control>(first.Actions), Assert.IsAssignableFrom<Control>(next.Actions) };
+        var widths = actions.Select(action => action.Bounds.Width).ToArray();
+        Assert.NotEqual(widths[0], widths[1]);
+        table.Width = 360;
+        shell.Settle();
+        Assert.Equal(360, table.Bounds.Width);
+        Assert.Equal(ValueStart(first), ValueStart(next));
+        foreach (var (row, action, width) in new[] { (first, actions[0], widths[0]), (next, actions[1], widths[1]) })
+        {
+            var value = Assert.IsType<TextBlock>(row.Content);
+            Assert.True(value.Bounds.Width > 0);
+            Assert.Equal(width, action.Bounds.Width);
+            Assert.True(ValueStart(row) + value.Bounds.Width <= action.TranslatePoint(default, row)!.Value.X - 8);
+            Assert.Equal(table.Bounds.Width - 12, action.TranslatePoint(default, row)!.Value.X + width);
+        }
+
+        table.Width = 644;
+        shell.Settle();
+        Assert.Equal(242, ValueStart(first));
+        Assert.Equal(242, ValueStart(next));
     });
 
     private static FieldRow Fact(string label, Control value) => new() { Classes = { "boxed" }, Label = label, Content = value };
