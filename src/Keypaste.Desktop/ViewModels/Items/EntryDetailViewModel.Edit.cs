@@ -141,7 +141,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>The item whose changes a lock is about to drop, never a value; null while no edit holds a change.</summary>
     internal DroppedEdit? EditDroppedByLock =>
-        _vaultKey is not null && _session.Identity?.Key != _vaultKey && _uuid is not null && EditDraft() is not null
+        _vaultKey is not null && _unlock is { IsLive: false } && _uuid is not null && EditDraft() is not null
             ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
             : null;
 

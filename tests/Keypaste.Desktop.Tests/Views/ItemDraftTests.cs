@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
@@ -238,5 +239,43 @@ public sealed class ItemDraftTests
         Assert.True(detail.NewNotes.IsZeroed);
         Assert.Equal(clear ? string.Empty : "github", shell.Shell.Search);
         Assert.Equal(!clear, shell.Shell.EntriesInView!.ListsSeveralVaults);
+    });
+
+    [Fact]
+    public Task A_queued_edit_cannot_land_after_the_same_file_is_unlocked_again() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenEdit(shell);
+        var path = shell.Session.VaultPath!;
+        detail.NewPassword.Type('x');
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var timeout = TimeSpan.FromSeconds(10);
+        var holding = shell.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
+        var saving = detail.SaveCommand.ExecuteAsync(null);
+        try
+        {
+            Assert.True(detail.IsSaving);
+            shell.Session.Lock(VaultLockReason.Manual);
+            Assert.False(shell.Session.IsUnlocked);
+            using var master = TempVault.Secret(RenderedShell.Master);
+            Assert.Equal(UnlockOutcome.Opened, shell.Session.TryUnlock(path, master.Value));
+            Assert.False(holding.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            holding.Finish();
+            saving.Finish();
+        }
+
+        Assert.Equal(RenderedShell.Current, shell.Session.Unlocked!.Find(_github)!.Password);
+        Assert.True(detail.NewPassword.IsZeroed);
     });
 }

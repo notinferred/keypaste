@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
@@ -57,6 +58,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private GeneratorPopoverViewModel? _generatorPopover;
     private readonly AppVaultSession _session;
     private readonly string? _vaultKey;
+    private readonly SessionLifetime? _unlock;
     private UsernameSuggestions _usernames = new(null);
     private readonly ClipboardCountdown _clipboard;
     private readonly Action<EntryName> _restored;
@@ -94,6 +96,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         _session = session;
         _vaultKey = session.Identity?.Key;
+        _unlock = session.Lifetime;
         _clipboard = clipboard;
         _entryPath = entry.Path;
         _web = web;
@@ -478,12 +481,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
     internal string? UnsavedDraft =>
-        IsSaving ? null : EditDraft() ?? SetTotpDraft()
+        IsSaving && (!IsEditing || SaveCommand.IsRunning) ? null : EditDraft() ?? SetTotpDraft()
         ?? (DraftTag.Trim().Length > 0 ? "this tag" : null);
 
     internal Func<string?> EditDraft => () =>
     {
-        if (!IsEditing || IsSaving)
+        if (!IsEditing || (IsSaving && SaveCommand.IsRunning))
         {
             return null;
         }
@@ -2668,28 +2671,48 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var groupPath = GroupPath;
         var title = Title;
 
-        var write = await SavingAsync(_session.WriteAsync(
-            vault =>
+        var lifetime = _unlock;
+        string? typesUnrecorded = null;
+
+        ItemEditResult Apply(Vault vault)
+        {
+            var result = vault.EditItem(name, edit);
+
+            // The other users on the server follow in the same save, each its own revision.
+            if (result.Outcome == ItemEditOutcome.Edited)
             {
-                var result = vault.EditItem(name, edit);
-
-                // The other users on the server follow in the same save, each its own revision.
-                if (result.Outcome == ItemEditOutcome.Edited)
+                if (usedRecipe is { } recipe)
                 {
-                    if (usedRecipe is { } recipe)
-                    {
-                        vault.RememberGeneratorSettings(result.Name ?? name, recipe, keepRevision: false);
-                    }
-
-                    foreach (var (other, values) in others)
-                    {
-                        WriteOtherUser(vault, other, values);
-                    }
+                    vault.RememberGeneratorSettings(result.Name ?? name, recipe, keepRevision: false);
                 }
 
-                return result;
-            },
-            result => result.Outcome == ItemEditOutcome.Edited)).ConfigureAwait(true);
+                foreach (var (other, values) in others)
+                {
+                    WriteOtherUser(vault, other, values);
+                }
+            }
+
+            return result;
+        }
+
+        // Keep the draft still and the write queue occupied through the matching type confirmations.
+        var write = await SavingAsync(_session.WritingAsync(() =>
+        {
+            if (lifetime is null)
+            {
+                return new WriteResult<ItemEditResult>(WriteOutcome.Locked);
+            }
+
+            var written = _session.WriteFor(lifetime, Apply, result => result.Outcome == ItemEditOutcome.Edited, lockApart: false);
+
+            if (written.Outcome == WriteOutcome.Saved || written is { Outcome: WriteOutcome.NothingToSave, Value.Outcome: ItemEditOutcome.Unchanged })
+            {
+                List<(string Field, FieldType Type)> typed = [.. edit.Fields.Where(field => field.To is not null && field.Type is not null && !field.TypeGuessed).Select(field => (field.To!, field.Type!.Value))];
+                typesUnrecorded = _session.ConfirmTypes(written.Value?.Name ?? name, typed, lifetime);
+            }
+
+            return written;
+        })).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {
@@ -2718,16 +2741,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var renamed = write.Value?.Name is { } after && after.Title != Title ? after : null;
-        List<(string Field, FieldType Type)> typed = [.. edit.Fields.Where(field => field.To is not null && field.Type is not null && !field.TypeGuessed).Select(field => (field.To!, field.Type!.Value))];
-
-        string? typesUnrecorded = null;
-
-        if (typed.Count > 0)
-        {
-            var saved = renamed ?? Name;
-            typesUnrecorded = await _session.WritingAsync(() => _session.ConfirmTypes(saved, typed)).ConfigureAwait(true);
-        }
-
         EndEdit();
 
         if (renamed is not null)

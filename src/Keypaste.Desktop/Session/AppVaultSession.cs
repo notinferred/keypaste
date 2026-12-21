@@ -390,8 +390,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </summary>
     /// <param name="name">The item, as saved.</param>
     /// <param name="typed">Each field's name and the type the person gave it.</param>
+    /// <param name="lifetime">The unlock that accepted the edit, when a queued save must remain bound to it.</param>
     /// <returns>Null once every type is recorded, nothing to record included; otherwise what the person is told, naming no value.</returns>
-    internal string? ConfirmTypes(EntryName name, IReadOnlyList<(string Field, FieldType Type)> typed)
+    internal string? ConfirmTypes(EntryName name, IReadOnlyList<(string Field, FieldType Type)> typed, SessionLifetime? lifetime = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(typed);
@@ -403,7 +404,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         using var read = Read();
 
-        if (read.Vault is not { } vault || Identity is not { } identity || vault.EntryUuid(name) is not { } item)
+        if (read.Vault is not { } vault || (lifetime is not null && !ReferenceEquals(UnlockedFor(lifetime), vault))
+            || Identity is not { } identity || vault.EntryUuid(name) is not { } item)
         {
             return TypesUnrecorded("the vault locked or the item moved");
         }
@@ -411,7 +413,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         var rules = new Core.Agents.SealedAgentRules(
             Core.Agents.AgentRulesFile.For(_home, identity),
             () => vault,
-            edit => SessionHost.Saved(Write(edit, changed => changed)),
+            edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
         return rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem)
@@ -1902,13 +1904,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="lifetime">The unlock the edit was asked under; once it has ended the edit is refused as locked, never run on a later unlock's vault.</param>
     /// <param name="edit">The edit, given the open vault.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <param name="lockApart">A connection needs a separate lock thread because stopping the endpoint waits for the connection to end.</param>
     /// <returns>What happened.</returns>
-    internal WriteResult<T> WriteFor<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed)
+    internal WriteResult<T> WriteFor<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart = true)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
-        // A connection's write: a lock stops the endpoint, which waits for this very connection to end.
-        return WriteMerging(() => UnlockedFor(lifetime) is { } vault ? (vault, lifetime.Ended) : null, edit, changed, lockApart: true);
+        return WriteMerging(() => UnlockedFor(lifetime) is { } vault ? (vault, lifetime.Ended) : null, edit, changed, lockApart);
     }
 
     /// <summary>
