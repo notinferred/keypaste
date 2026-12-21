@@ -59,9 +59,9 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:EnvApprovalKey">
-                      <Border Classes="claim-chip" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Key}">
+                      <ctl:TagChip Classes="mono outline request-key" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Key}">
                         <TextBlock Classes="key mono size-12" Text="{Binding Key}" />
-                      </Border>
+                      </ctl:TagChip>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

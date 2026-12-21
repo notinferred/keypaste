@@ -41,7 +41,7 @@
 
         <StackPanel Spacing="6">
           <TextBlock Name="ValueLabelText" Classes="label size-13" Text="{Binding ValueLabel}" />
-          <Border Classes="claim-chip" Padding="10,6" CornerRadius="6">
+          <ctl:TagChip Classes="outline supplied-value">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <ctl:RevealedValue x:Name="RevealedText" DataContext="{Binding Revealed}" x:DataType="vm:PromptValueReveal"
                                  Source="{Binding}" MaskedLength="{Binding MaskedLength}"
@@ -50,7 +50,7 @@
               <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
                                 Target="{Binding #RevealedText}" Subject="the value the agent sent" />
             </Grid>
-          </Border>
+          </ctl:TagChip>
         </StackPanel>
 
         <StackPanel Spacing="6">

@@ -150,12 +150,12 @@
 
                       <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
                       <StackPanel Grid.Column="3" Classes="cell-words">
-                        <Border Classes="tag danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                          <StackPanel>
+                        <ctl:TagChip Classes="danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                          <StackPanel Classes="tag-label">
                             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
                             <TextBlock Text="{x:Static res:Strings.Edited}" />
                           </StackPanel>
-                        </Border>
+                        </ctl:TagChip>
                         <Border Name="UnreadReason"
                                 Background="Transparent"
                                 IsVisible="{Binding ReasonUnread}"

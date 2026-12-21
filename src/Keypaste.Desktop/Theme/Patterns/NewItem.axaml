@@ -119,17 +119,4 @@
   <Style Selector="StackPanel.icon-label > ctl|KpIcon, StackPanel.icon-label > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-
-  <!-- The tags being added: the chips, then the box and Add tag. -->
-  <Style Selector="StackPanel.new-tags">
-    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
-  </Style>
-  <Style Selector="WrapPanel.tag-chips">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="ItemSpacing" Value="{StaticResource KpTagSpacing}" />
-    <Setter Property="LineSpacing" Value="{StaticResource KpTagSpacing}" />
-  </Style>
-  <Style Selector="Grid.new-tag">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetFooterGap}" />
-  </Style>
 </Styles>

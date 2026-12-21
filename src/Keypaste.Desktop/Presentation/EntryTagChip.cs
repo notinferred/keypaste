@@ -1,6 +1,6 @@
 using Keypaste.Core;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>One of an entry's own tags, or a new item's, as a chip the pane or the form draws and can remove.</summary>
 /// <remarks>
@@ -10,7 +10,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// </remarks>
 internal sealed class EntryTagChip
 {
-    internal EntryTagChip(string tag, Action<EntryTagChip> remove)
+    internal EntryTagChip(string tag, Action<EntryTagChip> remove, bool showProjectName = false)
     {
         ArgumentNullException.ThrowIfNull(tag);
         ArgumentNullException.ThrowIfNull(remove);
@@ -21,10 +21,12 @@ internal sealed class EntryTagChip
         IsProject = read.Kind == ProjectTagKind.Member;
         IsMalformed = read.Kind == ProjectTagKind.Malformed;
         IsProtected = read.Protects;
-        Display = EntryNameSanitizer.Sanitize(IsProject ? $"{read.Project} · {read.Environment}" : tag).Text;
+        Written = EntryNameSanitizer.Sanitize(tag).Text;
+        Display = IsProject ? EntryNameSanitizer.Sanitize($"{read.Project} · {read.Environment}").Text : Written;
+        EditorText = showProjectName ? Display : Written;
         Tip = IsMalformed
-            ? $"{EntryNameSanitizer.Sanitize(tag).Text} puts this item in no project: {read.Problem}"
-            : IsProject ? EntryNameSanitizer.Sanitize(tag).Text : null;
+            ? $"{Written} puts this item in no project: {read.Problem}"
+            : IsProject ? Written : null;
 
         RemoveCommand = new RelayCommand(() => remove(this));
     }
@@ -33,13 +35,16 @@ internal sealed class EntryTagChip
     internal string Tag { get; }
 
     /// <summary>The tag as the item holds it, made safe to show, as the item pane's Tags row draws it.</summary>
-    internal string Written => EntryNameSanitizer.Sanitize(Tag).Text;
+    internal string Written { get; }
 
     /// <summary>Whether the tag is a project's, <c>env:…</c>, which reads as a machine name in the monospace.</summary>
     internal bool IsEnvTag => IsProject || IsMalformed;
 
     /// <summary>What the chip says.</summary>
     internal string Display { get; }
+
+    /// <summary>New item names a project and stage. An existing item shows the tag as entered.</summary>
+    internal string EditorText { get; }
 
     internal bool IsProject { get; }
 

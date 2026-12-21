@@ -9,6 +9,7 @@
              xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:presentation="using:Keypaste.Desktop.Presentation"
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:genvm="using:Keypaste.Desktop.ViewModels.Generator"
              x:Class="Keypaste.Desktop.Views.Items.EntriesView"
@@ -175,7 +176,7 @@
                   <DockPanel>
                     <ctl:KpIcon Classes="muted small chip-lead" DockPanel.Dock="Left" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
                     <ctl:KpIcon Classes="small chip-trail" DockPanel.Dock="Right" Icon="chevron-down" VerticalAlignment="Center" />
-                    <TextBlock DockPanel.Dock="Left" Classes="caption chip-lead" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <ctl:TagChip DockPanel.Dock="Left" Classes="guessed chip-lead" IsVisible="{Binding IsTypeGuessed}" />
                     <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                   <Button.Flyout>
@@ -932,51 +933,16 @@
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
                           <!-- Edited in place: the tags as chips with ×, and a box that adds one; a project tag change is named before it is kept. -->
-                          <StackPanel x:Name="TagsEditor" Classes="tags-editor" IsVisible="{Binding IsEditing}">
-                            <ItemsControl x:Name="DraftTags" Classes="tags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}">
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:EntryTagChip">
-                                  <ctl:TagChip Classes="removable action-row" Classes.mono="{Binding IsEnvTag}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                                    <DockPanel>
-                                      <ctl:HoverActions DockPanel.Dock="Right">
-                                        <Button Classes="chip-remove"
-                                                AutomationProperties.Name="{Binding RemoveLabel}"
-                                                ToolTip.Tip="{Binding RemoveLabel}"
-                                                Command="{Binding RemoveCommand}">
-                                          <ctl:KpIcon Classes="small" Icon="x" />
-                                        </Button>
-                                      </ctl:HoverActions>
-                                      <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
-                                  </ctl:TagChip>
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ctl:FieldCell Classes="in-place" ctl:FormKeys.Confirm="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                              <AutoCompleteBox x:Name="EditTag"
-                                               AutomationProperties.Name="{x:Static res:Strings.AddTag}"
-                                               Classes="bare mono"
-                                               Text="{Binding DraftTag, Mode=TwoWay}"
-                                               ItemsSource="{Binding TagSuggestions}"
-                                               FilterMode="ContainsOrdinal"
-                                               PlaceholderText="env:billing:prod" />
-                              <ctl:FieldCell.Actions>
-                                <Button Name="EditAddTag"
-                                        Classes="icon ghost sm"
-                                        HorizontalAlignment="Right"
-                                        Command="{Binding AddTagCommand}"
-                                        ToolTip.Tip="{x:Static res:Strings.AddTag}"
-                                        AutomationProperties.Name="{x:Static res:Strings.AddTag}">
-                                  <ctl:KpIcon Classes="small" Icon="plus" />
-                                </Button>
-                              </ctl:FieldCell.Actions>
-                            </ctl:FieldCell>
-                          </StackPanel>
+                          <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
+                                         AddCommand="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                            <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                             Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
+                          </ctl:TagEditor>
                           <!-- Each tag as written, a project's in the monospace; what a project's tag protects Details' Projects says. -->
                           <ctl:FieldCell Classes="words" IsVisible="{Binding !IsEditing}">
                             <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}">
                               <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:EntryTagChip">
+                                <DataTemplate x:DataType="presentation:EntryTagChip">
                                   <ctl:TagChip Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
@@ -1547,7 +1513,7 @@
                                       AutomationProperties.Name="{Binding TypeName}">
                                 <StackPanel Classes="mark-words">
                                   <ctl:KpIcon Classes="muted small" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
-                                  <TextBlock Classes="guessed" Text="{x:Static res:Strings.Guessed}" Foreground="{DynamicResource KpAccentText}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
+                                  <ctl:TagChip Classes="guessed" IsVisible="{Binding IsGuessed}" />
                                   <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
                                   <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
                                 </StackPanel>

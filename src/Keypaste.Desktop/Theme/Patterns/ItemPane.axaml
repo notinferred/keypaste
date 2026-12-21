@@ -228,7 +228,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
-  <!-- An item's tags in a row, 6 apart, wrapping. -->
+  <!-- An item's tags wrap when the line fills. -->
   <Style Selector="ItemsControl.tags">
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -410,12 +410,12 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
-  <!-- The tags being edited above the box that adds one. -->
-  <Style Selector="StackPanel.tags-editor">
-    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  <!-- Suggestions fill the draft. Only the adjacent Add action commits it. -->
+  <Style Selector="ctl|TagEditor > AutoCompleteBox">
+    <Setter Property="FilterMode" Value="ContainsOrdinal" />
+    <Setter Property="PlaceholderText" Value="env:billing:prod" />
   </Style>
-  <!-- The tag box's inner text field takes the keyboard, so it needs the box's accessible name. -->
-  <Style Selector="AutoCompleteBox#EditTag /template/ TextBox#PART_TextBox">
+  <Style Selector="ctl|TagEditor > AutoCompleteBox /template/ TextBox#PART_TextBox">
     <Setter Property="AutomationProperties.Name" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.Name)}" />
   </Style>
   <!-- A label over its table: the server's users, the history's versions. -->
@@ -543,11 +543,10 @@
     <Setter Property="Width" Value="{StaticResource KpTypeMenuWidth}" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpTypeMenuColumnSpacing}" />
   </Style>
-  <Style Selector="Button.type-option > Grid > TextBlock.guessed">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+  <Style Selector="Button.type-option.active > Grid > ctl|TagChip.guessed">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
-  <Style Selector="Button.type-option:disabled > Grid > TextBlock.guessed">
+  <Style Selector="Button.type-option:disabled > Grid > ctl|TagChip.guessed">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="StackPanel.type-legend">

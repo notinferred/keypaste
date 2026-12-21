@@ -70,7 +70,7 @@
                                   TextBlock.log-text
       Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
       Border.log-detail           a chosen row's account under it
-      Border.tag                  a word on a row, danger for Edited
+      ctl:TagChip.danger          the Edited label on a log row
   -->
 
   <!-- An empty list's line and link, a little over its middle. -->
@@ -498,27 +498,12 @@
     <Setter Property="Padding" Value="{StaticResource KpLogEditedPad}" />
   </Style>
   <!-- A word on a row, Edited: the label size on its tone's tint, 20 high, its icon 4 before it. -->
-  <Style Selector="Border.tag">
-    <Setter Property="Height" Value="{StaticResource KpTagHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpTagPadding}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
-    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-  </Style>
-  <Style Selector="Border.tag.danger">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-  </Style>
-  <Style Selector="Border.tag > StackPanel">
+  <Style Selector="ctl|TagChip > StackPanel.tag-label">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpTagIconGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.tag > StackPanel > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-  </Style>
-  <Style Selector="Border.tag.danger > StackPanel > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector="Border.tag > StackPanel > ctl|KpIcon">
+  <Style Selector="ctl|TagChip > StackPanel.tag-label > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
   </Style>
   <Style Selector="Grid.log-cells">

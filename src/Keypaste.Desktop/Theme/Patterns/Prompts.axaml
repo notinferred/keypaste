@@ -461,20 +461,23 @@
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="12" />
   </Style>
-  <Style Selector="Border.claim-chip">
+  <Style Selector="ctl|TagChip.request-key, ctl|TagChip.supplied-value">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="8,2" />
   </Style>
-  <!-- A chip stays on one line, a long name cut in the middle; its tooltip and accessible name hold all of it. -->
-  <Style Selector="Border.claim-chip TextBlock">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  <!-- Keep the full key in the accessible name and tooltip when it does not fit. -->
+  <Style Selector="ctl|TagChip.request-key > TextBlock">
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
-    <Setter Property="MaxWidth" Value="380" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
+  </Style>
+  <!-- A supplied value keeps the full line and its reveal control, including while masked. -->
+  <Style Selector="ctl|TagChip.supplied-value">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="{StaticResource KpCardTablePad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+  </Style>
+  <Style Selector="ctl|TagChip.diff">
+    <Setter Property="Margin" Value="{StaticResource KpDiffTagMargin}" />
   </Style>
 
   <!-- Details' facts, open: label and value, values in the mono where they are paths or names. -->

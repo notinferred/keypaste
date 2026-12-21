@@ -336,37 +336,11 @@
                         </Button>
                       </ctl:HoverActions>
                     </ctl:FieldRow.Actions>
-                    <StackPanel Classes="new-tags">
-                      <ItemsControl ItemsSource="{Binding ShownTags}" IsVisible="{Binding ShownTags.Count}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <WrapPanel Classes="tag-chips" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:EntryTagChip">
-                            <ctl:TagChip Classes="removable action-row" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                              <DockPanel>
-                                <ctl:HoverActions DockPanel.Dock="Right">
-                                  <Button Classes="chip-remove" AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}" Command="{Binding RemoveCommand}">
-                                    <ctl:KpIcon Classes="small" Icon="x" />
-                                  </Button>
-                                </ctl:HoverActions>
-                                <ctl:KpIcon Classes="secondary small" DockPanel.Dock="Left" Icon="shield-check" IsVisible="{Binding IsProtected}" />
-                                <ctl:KpIcon Classes="secondary small" DockPanel.Dock="Left" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
-                                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                              </DockPanel>
-                            </ctl:TagChip>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <!-- Suggests the vault's project tags as one is typed; choosing one fills the box for Add tag. The box takes what the button leaves. -->
-                      <Grid Classes="new-tag" ColumnDefinitions="*,Auto" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
-                        <ctl:FieldCell Classes="in-place no-slot">
-                          <AutoCompleteBox x:Name="NewItemTag" Classes="bare mono" Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" FilterMode="ContainsOrdinal" PlaceholderText="env:billing:prod" AutomationProperties.Name="{x:Static res:Strings.Tags}" />
-                        </ctl:FieldCell>
-                        <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
-                      </Grid>
+                    <StackPanel>
+                      <ctl:TagEditor Tags="{Binding ShownTags}" AddCommand="{Binding AddTagCommand}" ShowAddLabel="True">
+                        <AutoCompleteBox x:Name="NewItemTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.Tags}"
+                                         Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
+                      </ctl:TagEditor>
                       <TextBlock x:Name="NewItemTagProblem" Classes="field-problem under" IsVisible="{Binding HasTagProblem}" ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
                     </StackPanel>
                   </ctl:FieldRow>

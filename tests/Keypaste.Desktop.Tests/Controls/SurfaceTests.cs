@@ -1,9 +1,14 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -91,6 +96,50 @@ public sealed class SurfaceTests
             card.Classes.Add("danger");
             AssertColour("KpDangerTint", card.Background);
             AssertColour("KpDanger", card.BorderBrush);
+        });
+    });
+
+    [Fact]
+    public Task A_machine_name_reads_left_to_right_and_an_outlined_warning_keeps_its_ring() => HeadlessSession.On(() =>
+    {
+        var tag = new TagChip { Classes = { "mono", "outline" }, Content = "env:billing:prod" };
+        Show(new Border { FlowDirection = FlowDirection.RightToLeft, Child = tag }, () =>
+        {
+            Assert.Equal(FlowDirection.LeftToRight, tag.FlowDirection);
+            Assert.Equal("JetBrains Mono", tag.FontFamily.Name);
+            Assert.Equal(new CornerRadius(5), tag.CornerRadius);
+            Assert.Equal(new Thickness(7, 0), tag.Padding);
+            Assert.Equal(20, tag.Bounds.Height);
+            Assert.Equal(new Thickness(1), tag.BorderThickness);
+            AssertColour("KpRingSurface", tag.BorderBrush);
+            AssertColour("KpInk", tag.Foreground);
+            tag.Classes.Add("warn");
+            AssertColour("KpWarn", tag.BorderBrush);
+            AssertColour("KpWarn", tag.Foreground);
+            Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(tag.Background).Color.A);
+        });
+    });
+
+    [Fact]
+    public Task A_guessed_secret_keeps_the_warning_that_it_starts_hidden() => HeadlessSession.On(() =>
+    {
+        FieldType? chosen = null;
+        var menu = new FieldTypeMenuView { DataContext = new FieldTypeMenu(FieldType.Secret, true, type => chosen = type) };
+        Show(menu, () =>
+        {
+            var chip = Assert.Single(menu.GetVisualDescendants().OfType<TagChip>(), tag => tag.IsEffectivelyVisible);
+            var button = chip.FindAncestorOfType<Button>()!;
+            Assert.Equal(Strings.Guessed, chip.Content);
+            AssertColour("KpAccentText", chip.Foreground);
+            Assert.Contains(Strings.Guessed, AutomationProperties.GetName(button), StringComparison.Ordinal);
+            Assert.Contains(Strings.StartsHidden, AutomationProperties.GetName(button), StringComparison.Ordinal);
+            Assert.Contains(button.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "eye-off" && icon.IsEffectivelyVisible);
+            button.IsEnabled = false;
+            AssertColour("KpDim", chip.Foreground);
+            menu.DataContext = new FieldTypeMenu(FieldType.Text, false, type => chosen = type);
+            Dispatcher.UIThread.RunJobs();
+            Assert.DoesNotContain(menu.GetVisualDescendants().OfType<TagChip>(), tag => tag.IsEffectivelyVisible);
+            Assert.Null(chosen);
         });
     });
 

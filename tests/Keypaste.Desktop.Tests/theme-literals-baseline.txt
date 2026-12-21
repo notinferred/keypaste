@@ -58,11 +58,9 @@ Settings/DiagnosticsView.axaml Padding 1
 Cards/ShellApprovalWindow.axaml Width 1
 Cards/StageReuseWindow.axaml Width 1
 Cards/SuppliedValueWindow.axaml ColumnSpacing 2
-Cards/SuppliedValueWindow.axaml CornerRadius 1
 Cards/SuppliedValueWindow.axaml Height 1
 Cards/SuppliedValueWindow.axaml Margin 1
 Cards/SuppliedValueWindow.axaml MaxWidth 1
-Cards/SuppliedValueWindow.axaml Padding 1
 Cards/SuppliedValueWindow.axaml Size 2
 Cards/SuppliedValueWindow.axaml Spacing 4
 Cards/SuppliedValueWindow.axaml Width 1

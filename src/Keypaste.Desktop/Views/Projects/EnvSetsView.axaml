@@ -33,7 +33,8 @@
         <Button Grid.Column="2" Classes="ghost sm type-chip" IsVisible="{Binding HasTypeMenu}" VerticalAlignment="Center"
                 items:FieldTypeFlyout.Menu="{Binding TypeMenu}" AutomationProperties.Name="{Binding TypeSpoken}">
           <StackPanel Classes="icon-words">
-            <TextBlock Classes="caption" Text="{Binding TypeChip}" VerticalAlignment="Center" />
+            <ctl:TagChip Classes="guessed" IsVisible="{Binding TypeGuessed}" />
+            <TextBlock Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
             <ctl:KpIcon Classes="muted small" Icon="chevron-down" VerticalAlignment="Center" />
           </StackPanel>
         </Button>

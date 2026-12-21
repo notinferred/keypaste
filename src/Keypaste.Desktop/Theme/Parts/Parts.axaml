@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:platform="using:Keypaste.Desktop.Platform"
+                    xmlns:presentation="using:Keypaste.Desktop.Presentation"
                     xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
@@ -689,6 +690,63 @@
     <Style Selector="^.agent">
       <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
       <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+    </Style>
+    <Style Selector="^.outline.warn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <!-- Guessed sits inside the field's type button or menu option, which already supplies the fill. -->
+    <Style Selector="^.guessed">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+      <Setter Property="Content" Value="{x:Static res:Strings.Guessed}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:TagEditor}" TargetType="ctl:TagEditor">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <WrapPanel ItemSpacing="{StaticResource KpTableLabelGap}" LineSpacing="{StaticResource KpTableLabelGap}">
+          <ItemsControl Name="DraftTags" Classes="tags" ItemsSource="{TemplateBinding Tags}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="presentation:EntryTagChip">
+                <ctl:TagChip Classes="removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
+                             ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                  <DockPanel>
+                    <ctl:HoverActions DockPanel.Dock="Right">
+                      <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
+                              AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
+                        <ctl:KpIcon Classes="small" Icon="x" />
+                      </Button>
+                    </ctl:HoverActions>
+                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="shield-check" IsVisible="{Binding IsProtected}" />
+                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
+                    <TextBlock Text="{Binding EditorText}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </ctl:TagChip>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpSheetFooterGap}" ctl:FormKeys.Confirm="{TemplateBinding AddCommand}">
+            <ctl:FieldCell Classes="in-place no-slot">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </ctl:FieldCell>
+            <Button Name="EditAddTag" Grid.Column="1" Classes="ghost sm" Command="{TemplateBinding AddCommand}"
+                    Classes.icon="{TemplateBinding ShowAddLabel, Converter={x:Static BoolConverters.Not}}"
+                    ToolTip.Tip="{x:Static res:Strings.AddTag}" AutomationProperties.Name="{x:Static res:Strings.AddTag}">
+              <Panel>
+                <ctl:KpIcon Classes="small" Icon="plus" IsVisible="{TemplateBinding ShowAddLabel, Converter={x:Static BoolConverters.Not}}" />
+                <TextBlock Text="{x:Static res:Strings.AddTag}" IsVisible="{TemplateBinding ShowAddLabel}" />
+              </Panel>
+            </Button>
+          </Grid>
+        </WrapPanel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ ItemsControl#DraftTags:empty">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
   </ControlTheme>
 

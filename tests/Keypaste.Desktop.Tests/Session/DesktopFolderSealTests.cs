@@ -163,6 +163,7 @@ public sealed class DesktopFolderSealTests
             Assert.Equal([$"[ci id={Id(app)}]", "LOG_LEVEL=••••••••••••"], DiffTexts(window));
             Assert.DoesNotContain(DiffTexts(window), line => line.Contains("debug", StringComparison.Ordinal));
             Assert.True(window.FindControl<TextBlock>("LiteralWarningText")!.IsEffectivelyVisible);
+            AssertDiffTag(window, "literal");
             Assert.False(window.FindControl<TextBlock>("SealLineText")!.IsEffectivelyVisible);
             Assert.Equal(["Not now", "Seal"], Buttons(window).Where(button => button.Name is "Deny" or "AllowOnce").Select(button => button.Content as string));
 
@@ -216,6 +217,7 @@ public sealed class DesktopFolderSealTests
             Assert.Equal([" ", "−", "+"], Signs(window));
             Assert.Equal(["A=kp://ci/DEPLOY_KEY", "B=kp://ci/DEPLOY_KEY"], DiffTexts(window).Skip(1));
             Assert.False(window.FindControl<TextBlock>("LiteralWarningText")!.IsEffectivelyVisible);
+            AssertDiffTag(window, "fails");
             Assert.True(window.FindControl<TextBlock>("SealLineText")!.IsEffectivelyVisible);
             Assert.StartsWith("# keypaste-seal: 1 ", Text(window, "SealLineText"), StringComparison.Ordinal);
             Assert.Contains('…', Text(window, "SealLineText")!);
@@ -410,6 +412,14 @@ public sealed class DesktopFolderSealTests
     {
         var block = window.FindControl<TextBlock>(name)!;
         return block.Inlines is { Count: > 0 } inlines ? string.Concat(inlines.OfType<Run>().Select(run => run.Text)) : block.Text ?? string.Empty;
+    }
+
+    private static void AssertDiffTag(Window window, string word)
+    {
+        var chip = Assert.Single(window.GetVisualDescendants().OfType<TagChip>(), tag => tag.IsEffectivelyVisible && tag.Classes.Contains("diff"));
+        Assert.Contains("warn", chip.Classes);
+        Assert.Contains("outline", chip.Classes);
+        Assert.Equal(word, chip.Content);
     }
 
     private static List<FileSealLineViewModel> Lines(Window window) =>

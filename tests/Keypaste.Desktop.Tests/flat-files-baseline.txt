@@ -3,7 +3,6 @@ ViewModels/AppUpdates.cs
 ViewModels/ComputerRemovalViewModel.cs
 ViewModels/ConflictedCopyRow.cs
 ViewModels/CopiedRunCommand.cs
-ViewModels/EntryTagChip.cs
 ViewModels/FieldTypeMenu.cs
 ViewModels/FirstRunViewModel.cs
 ViewModels/FolderPrompt.cs
