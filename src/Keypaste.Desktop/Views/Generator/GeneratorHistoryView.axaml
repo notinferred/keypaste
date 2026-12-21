@@ -21,7 +21,7 @@
         <ItemsControl Name="GeneratorHistoryRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GeneratedPasswordRow">
-              <Border Classes="generator-history-row">
+              <Border Classes="generator-history-row action-row">
                 <Grid ColumnDefinitions="150,*,Auto">
                   <ctl:RevealedValue Name="HistoryValue"
                                      Source="{Binding}"
@@ -32,15 +32,17 @@
                     <TextBlock Text="{Binding Item}" />
                     <TextBlock Classes="when" Text="{Binding When}" />
                   </StackPanel>
-                  <StackPanel Grid.Column="2" Classes="acts">
-                    <ctl:RevealButton Classes="icon ghost sm" Target="{Binding #HistoryValue}" Subject="{Binding Spoken}" />
-                    <Button Classes="icon ghost sm" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
-                      <ctl:KpIcon Icon="copy" />
-                    </Button>
-                    <Button Classes="icon ghost sm" Command="{Binding ForgetCommand}" ToolTip.Tip="{x:Static res:Strings.Delete}" AutomationProperties.Name="{Binding ForgetName}">
-                      <ctl:KpIcon Icon="trash" />
-                    </Button>
-                  </StackPanel>
+                  <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                    <StackPanel Classes="acts">
+                      <ctl:RevealButton Classes="icon ghost sm" Target="{Binding #HistoryValue}" Subject="{Binding Spoken}" />
+                      <Button Classes="icon ghost sm" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
+                        <ctl:KpIcon Icon="copy" />
+                      </Button>
+                      <Button Classes="icon ghost sm" Command="{Binding ForgetCommand}" ToolTip.Tip="{x:Static res:Strings.Delete}" AutomationProperties.Name="{Binding ForgetName}">
+                        <ctl:KpIcon Icon="trash" />
+                      </Button>
+                    </StackPanel>
+                  </ctl:HoverActions>
                 </Grid>
               </Border>
             </DataTemplate>

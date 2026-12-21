@@ -305,21 +305,15 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <!-- The eye, Copy and Delete show on hover, or while one of them holds the keyboard, as a field's do. -->
-  <Style Selector="Border.generator-history-row > Grid > StackPanel.acts">
+  <Style Selector="Border.generator-history-row > Grid > ctl|HoverActions > StackPanel.acts">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpGeneratorHistoryActsSpacing}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="Border.generator-history-row:pointerover > Grid > StackPanel.acts, Border.generator-history-row:focus-within > Grid > StackPanel.acts">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <Style Selector="Border.generator-history-row > Grid > StackPanel.acts > :is(Button)">
+  <Style Selector="Border.generator-history-row > Grid > ctl|HoverActions > StackPanel.acts > :is(Button)">
     <Setter Property="Height" Value="{StaticResource KpGeneratorHistoryButtonHeight}" />
     <Setter Property="Width" Value="{StaticResource KpGeneratorHistoryButtonHeight}" />
   </Style>
-  <Style Selector="Border.generator-history-row > Grid > StackPanel.acts > Button > ctl|KpIcon">
+  <Style Selector="Border.generator-history-row > Grid > ctl|HoverActions > StackPanel.acts > Button > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpGeneratorButtonIconSize}" />
   </Style>
 </Styles>
