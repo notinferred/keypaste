@@ -385,20 +385,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         get => _newReviewStage;
         set
         {
-            var typed = value ?? string.Empty;
-            var normalized = EnvNameTyping.Stage(typed);
-            // A rejected character must stay visible and invalidate the plan, even after a valid name.
-            var stage = normalized.Length == typed.Length ? normalized : typed;
-            if (SetProperty(ref _newReviewStage, stage))
+            if (SetProperty(ref _newReviewStage, EnvNameTyping.ReviewStage(value ?? string.Empty)) && IsNamingStage)
             {
-                if (IsNamingStage)
-                {
-                    Prepare();
-                }
-            }
-            else if (!string.Equals(stage, typed, StringComparison.Ordinal))
-            {
-                OnPropertyChanged();
+                Prepare();
             }
         }
     }

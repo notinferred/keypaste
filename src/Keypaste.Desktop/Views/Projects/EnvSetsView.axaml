@@ -558,7 +558,7 @@
                       </StackPanel>
                       <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.IsNamingStage}">
                         <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <TextBox Name="NewReviewStage" Classes="mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
+                        <ctl:ReviewStageInput Name="NewReviewStage" Classes="mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
                                  AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageProblem}" />
                       </StackPanel>
                     </WrapPanel>

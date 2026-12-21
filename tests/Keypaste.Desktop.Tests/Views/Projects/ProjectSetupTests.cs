@@ -1,9 +1,11 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -249,6 +251,147 @@ public sealed class ProjectSetupTests
                 WindowInput.Tap(window, button);
             }
         }
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Fact]
+    public Task A_stage_edit_preserves_the_caret_and_only_the_visible_stage_controls_the_import() => OnBlank((window, shell, _, folder) =>
+    {
+        var review = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!.Folder;
+        var first = Path.Combine(folder, ".env");
+        var next = Path.Combine(folder, ".env.qa");
+        File.WriteAllText(first, "PORT=8000\n");
+        File.WriteAllText(next, "QA_PORT=8001\n");
+        review.ReviewFolder(folder, [first, next]);
+        WindowInput.Drain();
+        var stages = Named<ComboBox>("ReviewStage");
+        var field = Named<TextBox>("NewReviewStage");
+        var keep = Named<Button>("ImportKeep");
+        var convert = Named<Button>("ConfirmMove");
+        stages.SelectedItem = Strings.NewStageLabel;
+        WindowInput.Drain();
+        Assert.Equal(typeof(TextBox), field.StyleKey);
+        Assert.Equal(stages.MinWidth, field.MinWidth);
+        WindowInput.Click(window, field);
+        WindowInput.Type(window, "EU");
+        Assert.Equal("eu", field.Text);
+        field.CaretIndex = 0;
+        window.KeyTextInput("LIVE_");
+        WindowInput.Drain();
+        Assert.Equal("live-eu", field.Text);
+        Assert.Equal(5, field.CaretIndex);
+        field.SelectionStart = 0;
+        field.SelectionEnd = 4;
+        window.KeyTextInput("LIVE");
+        WindowInput.Drain();
+        Assert.Equal("live-eu", field.Text);
+        Assert.Equal(4, field.CaretIndex);
+        Assert.Equal(field.Text, review.NewReviewStage);
+
+        foreach (var invalid in new[] { "prod!", "-live-eu", "LIVE_EU!", new string('a', EnvProfileNames.MaximumLength + 1) })
+        {
+            field.SelectAll();
+            Assert.True(new AvaloniaClipboard(window).TrySetPlainAsync(invalid).Finish());
+            field.Paste();
+            WindowInput.Drain();
+            Assert.Equal(invalid, field.Text);
+            Assert.Equal(field.Text, review.NewReviewStage);
+            Assert.True(review.HasNewReviewStageProblem);
+            Assert.False(keep.IsEffectivelyEnabled);
+            Assert.False(convert.IsEffectivelyEnabled);
+            WindowInput.Enter(window);
+            Assert.True(review.IsReviewingMove);
+            Assert.Equal("PORT=8000\n", File.ReadAllText(first));
+            Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+        }
+
+        stages.SelectedItem = "dev";
+        WindowInput.Drain();
+        Assert.False(field.IsEffectivelyVisible);
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.Equal("PORT", Assert.Single(review.MoveRows).Key);
+        Assert.True(keep.IsEffectivelyEnabled);
+        Named<ComboBox>("ReviewFile").SelectedItem = ".env.qa";
+        WindowInput.Drain();
+        Assert.Equal("qa", stages.SelectedItem);
+        Assert.Equal("QA_PORT", Assert.Single(review.MoveRows).Key);
+        stages.SelectedItem = Strings.NewStageLabel;
+        WindowInput.Drain();
+        Assert.Equal(field.Text, review.NewReviewStage);
+        Assert.True(review.HasNewReviewStageProblem);
+        Assert.False(convert.IsEffectivelyEnabled);
+        review.CancelMoveCommand.Press();
+        WindowInput.Drain();
+        Assert.True(string.IsNullOrEmpty(field.Text));
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.False(review.IsReviewingMove);
+
+        T Named<T>(string name)
+            where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    });
+
+    [Theory]
+    [InlineData("prod", "PROD", "prod", "ConfirmMove", false)]
+    [InlineData("prod", "PROD", "prod", "ImportKeep", false)]
+    [InlineData("prod", "PROD", "prod", "Return", false)]
+    [InlineData("live-eu", "LIVE_EU", "live-eu", "Return", false)]
+    [InlineData("live-eu", "live eu", "live-eu", "ImportKeep", false)]
+    [InlineData("prod", "LIVE_EU", "live-eu", "Return", false)]
+    [InlineData("prod", "PROD", "prod", "ImportKeep", true)]
+    [InlineData("prod", "LIVE_EU", "live-eu", "ConfirmMove", true)]
+    [InlineData("live-eu", "live eu", "live-eu", "Return", true)]
+    public Task Replacing_a_stage_shows_the_actual_import_destination_before_submission(
+        string start, string replacement, string destination, string action, bool paste) => OnBlank((window, shell, _, folder) =>
+    {
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var project = screen.OpenProject!;
+        var review = project.Folder;
+        var source = Path.Combine(folder, ".env");
+        File.WriteAllText(source, "PORT=8000\n");
+        review.ReviewFile(source);
+        WindowInput.Drain();
+        Named<ComboBox>("ReviewStage").SelectedItem = Strings.NewStageLabel;
+        WindowInput.Drain();
+        var field = Named<TextBox>("NewReviewStage");
+        WindowInput.Click(window, field);
+        WindowInput.Type(window, start);
+        Assert.Equal(start, field.Text);
+        field.SelectAll();
+        if (paste)
+        {
+            Assert.True(new AvaloniaClipboard(window).TrySetPlainAsync(replacement).Finish());
+            field.Paste();
+        }
+        else
+        {
+            window.KeyTextInput(replacement);
+        }
+
+        WindowInput.Drain();
+        Assert.Equal(destination, field.Text);
+        Assert.Equal(field.Text, review.NewReviewStage);
+        Assert.Equal(destination.Length, field.CaretIndex);
+        Assert.False(review.HasNewReviewStageProblem);
+        Assert.True(Named<Button>("ImportKeep").IsEffectivelyEnabled);
+        Assert.True(Named<Button>("ConfirmMove").IsEffectivelyEnabled);
+        if (action == "Return")
+        {
+            WindowInput.Enter(window);
+        }
+        else
+        {
+            var button = Named<Button>(action);
+            WindowInput.Reveal(window, button);
+            WindowInput.Tap(window, button);
+        }
+
+        Assert.Null(screen.Error);
+        Assert.False(review.IsReviewingMove);
+        Assert.Contains(EnvResolution.List(shell.Anchor.Unlocked!, project.Name, destination).Variables, variable => variable.Key == "PORT");
+        Assert.Equal(action == "ImportKeep", File.Exists(source));
+        Assert.Equal(action != "ImportKeep", File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
 
         T Named<T>(string name)
             where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
