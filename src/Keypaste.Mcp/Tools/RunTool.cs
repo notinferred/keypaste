@@ -195,15 +195,20 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
         line.Entries = reply?.Entries;
         line.Session = reply?.Session;
 
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return ToolResults.Refuse(ToolText.AuditPending);
+        }
+
         // A value keypaste cannot record is one it does not hand over (T-6).
-        if (reply is { Recorded: false })
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
         {
             return Finish(client, line, Verdict.Denied(AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable), null);
         }
 
-        // A reply from here is one the owner recorded, a withdrawn request's included, so nothing that
-        // follows adds a line: a release dropped after it stays recorded.
-        line.Recorded = reply is not null;
+        // The owner can record a withdrawn wait before the request ever reaches an unlocked vault.
+        line.Recorded = recorded is true;
 
         // A client that closed the bridge's input has gone as surely as one that cancelled.
         if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
@@ -218,9 +223,6 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
         if (reply is null)
         {
-            // The app's line for the wait is this call's one record (law 3).
-            line.Recorded = outcome == ApproverOutcome.StayedLocked;
-
             return Finish(client, line, outcome switch
             {
                 ApproverOutcome.Refused when refusal?.Refusal is { } method => Verdict.Denied(method, refusal.Reason),

@@ -453,7 +453,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** The bridge refuses to start on a log it cannot write, and the app refuses agents while it cannot write its log. The approver records every request before replying, the bridge records every call no approver recorded, and a failed append refuses the response.
 
-**Limit.** A command that opens the vault itself is not logged, a stated exception to law 3 (T-30). A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
+**Limit.** A command that opens the vault itself is not logged, a stated exception to law 3 (T-30). A crash or lost reply after the append records an access that never reached the client. A wait can leave two lines if the app writes one and the bridge loses both the answer and the chance to confirm it. This can happen if the app stops abruptly, all replies are lost, the original listener disappears before the first reply arrives, or a paused bridge outlives the app's record of the result (T-81). An older bridge cannot withdraw a wait and an older app cannot confirm a withdrawal. In either case the app can log a timeout after the bridge records a cancellation. Once the app confirms a write in progress, the bridge waits up to two seconds for the result. With no result it refuses the request and leaves the write to the app. If that write later fails, the request can go unrecorded. A settings change sealed when no line could record it still holds, and the person is told.
 
 **Status.** `v0.3.0`; approver-side recording 1.0.0.
 
@@ -1142,7 +1142,12 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - A row's words are sanitized as an item's title is, capped at 64 and 128 characters (T-1).
 - The requester is shown as it names itself, as a prompt shows it (T-3).
 - At most three rows wait per requester and twelve in all; the rest are refused as busy.
-- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request. Unreleased: a request whose reply keypaste could not write is let go at once, recorded in that one line, and brings nothing forward.
+- Each wait expires after 45 seconds. The app records it in the audit log, the one line for that request. In the unreleased version, a request whose reply keypaste could not write is let go at once, recorded in that one line, and brings nothing forward.
+- A listing or search that another vault answered leaves only a notice on a locked vault. The bridge records that vault's refusal. If the lookup is cancelled during delivery, the app can withdraw the notice and record the cancellation. An older app that understands only waits does not show this notice. Finding which vault holds an item puts up no notice. A read of names from an open vault still has its own record (T-6).
+- In the unreleased version, the bridge withdraws a cancelled wait by its token. The app removes the row and confirms the write. A temporary pipe restricted to the same user checks each token against its vault, even after that vault stops accepting waits. If the app cannot reserve a receipt, it refuses the wait before adding a row.
+- If the first reply never delivered the token, the bridge can withdraw by a random reference for ten seconds on the original listener alone.
+- An unacknowledged result becomes eligible for removal from the temporary pipe ten seconds after completion or 55 seconds after admission, whichever comes first. The app checks every ten seconds and on new admissions. A result can remain available until that check. A paused bridge can also ask the original vault's listener for the last 480 results by token. The history contains no request text and is never saved.
+- On an ordinary status check after the vault stopped listening, the app can release an unrecorded wait back to the bridge. The bridge tries the vault's owner under the usual rules. It records a refusal it handles itself, one the app cannot answer or one the app confirms it could not record (T-6).
 - The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
 - With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
 - The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).

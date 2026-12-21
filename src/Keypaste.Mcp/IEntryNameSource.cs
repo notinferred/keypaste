@@ -80,6 +80,9 @@ internal sealed record EntryNameListing(
     /// <summary>Whether the owner recorded this listing, so the bridge writes no line.</summary>
     public bool Recorded { get; init; }
 
+    /// <summary>The app is still recording a refusal. No names can be shown.</summary>
+    public bool Recording { get; init; }
+
     /// <summary>Whether the keypaste app listens locked on this vault and the listing has not yet waited there, so it may.</summary>
     public bool LockedInApp { get; init; }
 
@@ -156,10 +159,6 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     /// <summary>This vault's names, asked so that a listing or search finding it locked in the app waits on its unlock screen (S-0008b).</summary>
     internal IEntryNameSource Waiting() => new ApproverEntryNameSource(approver, options, vault, waits: true);
 
-    /// <summary>Puts a row on the locked app's unlock screen saying the agent asked, waiting for nothing.</summary>
-    internal Task TellLockedAppAsync(CancellationToken cancellationToken) =>
-        LockedApp.TellAsync(vault, approver.Client, "item names", cancellationToken);
-
     /// <inheritdoc/>
     public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
     {
@@ -233,10 +232,24 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 : new EntryNameListing(VaultAvailability.NoSession, [], ToolText.NoSession, true);
         }
 
-        // A withdrawn request's reply is still read, so one its owner recorded adds no line here.
-        if ((cancellationToken.IsCancellationRequested || approver.HasInputEnded) && reply is not { Recorded: false })
+        if (outcome == ApproverOutcome.Recording)
         {
-            return new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true) { Recorded = reply is not null };
+            return new EntryNameListing(VaultAvailability.Failed, [], ToolText.AuditPending, true) { Recording = true };
+        }
+
+        // A listing must withhold names when either the wait or the answer could not be recorded.
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
+        {
+            return new EntryNameListing(VaultAvailability.Unrecorded, [], ToolText.AuditUnavailable, true)
+            {
+                Session = reply?.Session,
+            };
+        }
+
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
+        {
+            return new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true) { Recorded = recorded is true };
         }
 
         if (reply is not { } answer)
@@ -255,15 +268,6 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
             return outcome == ApproverOutcome.LockedFull || (vault is not null && ApproverEndpoint.MayListen(vault.LockedAppName))
                 ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { AuditReason = ToolText.NoApproverForListing, LockedInApp = !waits }
                 : new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.NoApproverForListing, true);
-        }
-
-        // Nothing an unrecorded reply named is shown: entry names are an asset too (law 5, T-6).
-        if (!answer.Recorded)
-        {
-            return new EntryNameListing(VaultAvailability.Unrecorded, [], ToolText.AuditUnavailable, true)
-            {
-                Session = answer.Session,
-            };
         }
 
         if (answer.Refusal == AuditMethod.VaultChanged)

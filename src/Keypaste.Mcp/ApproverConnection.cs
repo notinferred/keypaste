@@ -34,8 +34,7 @@ internal enum ApproverOutcome
     NoVault = 5,
 
     /// <summary>
-    /// The app was open with the vault locked, and the request waited on its unlock screen until nobody unlocked it in time: it was
-    /// never sent, the app recorded its refusal, and the agent is told to ask again once the vault is unlocked.
+    /// The app recorded a refusal on the unlock screen. A cancellation can have this outcome without an approver reply.
     /// </summary>
     StayedLocked = 6,
 
@@ -44,6 +43,12 @@ internal enum ApproverOutcome
 
     /// <summary>keypaste was closed, and the app the bridge started for the request failed to start or to open at the vault's unlock in time: nothing was sent, and the agent is refused as with no app.</summary>
     NotStarted = 8,
+
+    /// <summary>The app could not record the wait's refusal. The bridge must record the failure.</summary>
+    Unrecorded = 9,
+
+    /// <summary>The app was still recording the refusal when the bridge stopped waiting.</summary>
+    Recording = 10,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -323,6 +328,10 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 {
                     case UnlockHoldOutcome.StayedLocked:
                         return new(null, ApproverOutcome.StayedLocked);
+                    case UnlockHoldOutcome.Unrecorded:
+                        return new(null, ApproverOutcome.Unrecorded);
+                    case UnlockHoldOutcome.Recording:
+                        return new(null, ApproverOutcome.Recording);
                     case UnlockHoldOutcome.Refused:
                         return new(null, ApproverOutcome.LockedFull);
                     case UnlockHoldOutcome.StartFailed:
@@ -381,7 +390,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
     }
 
-    /// <summary>Waits on the locked app's unlock screen, named as the client names itself; a withdrawal ends the wait as no app.</summary>
+    /// <summary>Waits on the locked app's unlock screen and preserves its answer about a withdrawn call.</summary>
     private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
     {
         var said = Client;
@@ -389,7 +398,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
+            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
 
             // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
             if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)

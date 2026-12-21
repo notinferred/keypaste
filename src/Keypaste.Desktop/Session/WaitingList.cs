@@ -185,6 +185,7 @@ internal sealed class WaitingList : IDisposable
         StopWatchingChoice();
         _ticker?.Dispose();
         _ticker = null;
+        _waiting.Close();
 
         foreach (var endpoint in _listening.Values)
         {
@@ -199,7 +200,6 @@ internal sealed class WaitingList : IDisposable
         }
 
         _unlockListening.Clear();
-        _waiting.Lock();
     }
 
     // The vault that opened lets its requests go on, and a browser's for any vault.
@@ -279,6 +279,13 @@ internal sealed class WaitingList : IDisposable
 
         foreach (var (name, endpoint) in _listening.Where(listening => !wanted.ContainsKey(listening.Key)).ToList())
         {
+            // A refresh can see the open vault before OnOpened gets its turn to release the wait.
+            var held = _waiting.Waiting.FirstOrDefault(row => row.Kind == UnlockWaitKind.Agent && name == VaultIdentity.LockedAppPrefix + row.VaultKey);
+            if (held is not null && _vaults.Holding(held.Vault)?.Session.VaultPath is { } opened)
+            {
+                _waiting.Unlocked(opened);
+            }
+
             endpoint.Dispose();
             _listening.Remove(name);
         }
@@ -354,7 +361,18 @@ internal sealed class WaitingList : IDisposable
         }
 
         ShowRows();
+        // The wait can end while its display is still queued on the UI thread.
+        if (!_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         Joined?.Invoke(this, request);
+        if (_disposed || !_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         var now = _clock.GetUtcNow();
 
         if (_cameForward is null || (!IsShowing() && now - _cameForward >= ComesBackAtMost))

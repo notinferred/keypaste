@@ -454,8 +454,8 @@ internal static class ToolText
     /// <summary>Why a call was refused when the app is open and locked on the vault and nobody unlocked it while the call waited.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
-        but this vault is locked in it. This call waited on keypaste's unlock screen and nobody
-        unlocked the vault in time, so keypaste released nothing, whatever this agent's settings say.
+        but this vault is locked in it. The wait ended before the vault was unlocked, so keypaste
+        released nothing, whatever this agent's settings say.
 
         Ask the person you are working with to unlock this vault in the keypaste app, and ask again
         once it is unlocked. This call was recorded in the audit log as denied.
@@ -640,6 +640,12 @@ internal static class ToolText
         by any --expose in this server's MCP configuration. Do not retry this request.
         """;
 
+    /// <summary>Why a call was refused while the app was still writing its line.</summary>
+    internal const string AuditPending = """
+        keypaste: DENIED. The app was still recording this request when the bridge stopped waiting.
+        The bridge could not confirm the audit entry. Nothing was released or changed.
+        """;
+
     /// <summary>Why a call was refused when the log could not be written.</summary>
     internal const string AuditUnavailable = """
         keypaste: DENIED. The audit log could not be written, so this call was refused. keypaste does
@@ -739,6 +745,9 @@ internal static class ToolText
         without being able to name the caller. Send initialize, wait for its response, then call
         the tool again. This call was recorded in the audit log as denied.
         """;
+
+    /// <summary>Some vaults may already have answered and recorded their part of the lookup.</summary>
+    internal const string LookupWithdrawn = "keypaste: DENIED. The request was withdrawn before the lookup finished.";
 
     /// <summary>Why a request was abandoned. Rarely read: the client has already stopped listening.</summary>
     internal const string Cancelled = """

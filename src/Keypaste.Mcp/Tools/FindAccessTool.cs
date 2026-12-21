@@ -75,7 +75,7 @@ internal sealed class FindAccessTool(
             return Record(Denial(client, query, unserved.Method, unserved.Reason, null), ToolResults.Refuse(unserved.Refusal));
         }
 
-        var answers = await BridgeVaults.EachAsync(routes, names => names.FindAsync(query, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var answers = await vaults.EachAsync(routes, names => names.FindAsync(query, cancellationToken), cancellationToken).ConfigureAwait(false);
         List<Shown> shown = [];
 
         foreach (var (route, search) in answers)
@@ -92,7 +92,7 @@ internal sealed class FindAccessTool(
 
             if (search.Availability != VaultAvailability.Available)
             {
-                if (!search.Recorded && !Recorded(Denial(client, query, search.RefusalMethod, search.AuditReason ?? search.Reason, route.Key)))
+                if (!search.Recorded && !search.Recording && !Recorded(Denial(client, query, search.RefusalMethod, search.AuditReason ?? search.Reason, route.Key)))
                 {
                     return ToolResults.Refuse(ToolText.AuditUnavailable);
                 }
@@ -115,6 +115,11 @@ internal sealed class FindAccessTool(
             return ToolResults.Refuse(answers.Count > 1
                 ? string.Join("\n\n", answers.Select(answer => ToolText.InVault(answer.Route.Vault!.Name, answer.Listing.Reason)))
                 : answers[0].Listing.Reason);
+        }
+
+        if (vaults.WithholdPartialResults(answers, cancellationToken))
+        {
+            return ToolResults.Refuse(ToolText.LookupWithdrawn);
         }
 
         foreach (var each in shown)

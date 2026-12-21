@@ -136,7 +136,7 @@ internal sealed class RequestCredentialTool(
         // No cancellation token reaches this, and there is none to forward: appending is synchronous
         // and takes none. That is what makes "every call is logged" true even for the calls nobody
         // is waiting for any more.
-        if (!verdict.Recorded && !audit.TryAppend(record, out _))
+        if (!verdict.AppOwnsLine && !audit.TryAppend(record, out _))
         {
             return ToolResults.Refuse(ToolText.AuditUnavailable);
         }
@@ -208,32 +208,33 @@ internal sealed class RequestCredentialTool(
             },
             cancellationToken).ConfigureAwait(false);
 
-        // A reply its owner did not record is refused whatever it carried: a value keypaste cannot
-        // record is one it does not hand over (T-6).
-        if (reply is { Recorded: false })
+        if (outcome == ApproverOutcome.Recording)
+        {
+            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, ToolText.AuditPending, Refusal: ToolText.AuditPending) { AppOwnsLine = true, Route = route };
+        }
+
+        // A value that could not be recorded must never be released (T-6).
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
         {
             return new Verdict(
                 AuditDecision.Denied,
                 AuditMethod.Failed,
                 McpAudit.Unrecorded,
                 Refusal: ToolText.AuditUnavailable,
-                ResolvedEntry: reply.Entry,
-                Session: reply.Session)
+                ResolvedEntry: reply?.Entry,
+                Session: reply?.Session)
             {
                 Route = route,
             };
         }
 
-        // Checked after the exchange as well as before, and this is the important one: a person can
-        // say yes between the client giving up, or closing the bridge's input, and the reply arriving,
-        // and without this the bridge returns a credential for a request nobody was waiting for. A reply
-        // here is one the owner recorded, the withdrawn request's included; with none, the bridge
-        // records the call.
+        // An approval may arrive after cancellation. A recorded wait can end without a credential reply.
         if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request")
             {
-                Recorded = reply is not null,
+                AppOwnsLine = recorded is true,
                 Route = route,
             };
         }
@@ -269,7 +270,7 @@ internal sealed class RequestCredentialTool(
 
                 // The app's line for the wait is this call's one record (law 3).
                 ApproverOutcome.StayedLocked =>
-                    new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { Recorded = true },
+                    new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { AppOwnsLine = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
@@ -285,7 +286,7 @@ internal sealed class RequestCredentialTool(
         {
             return new Verdict(AuditDecision.Denied, reply.Method, reply.Reason, ResolvedEntry: reply.Entry, Session: reply.Session)
             {
-                Recorded = true,
+                AppOwnsLine = true,
                 Route = route,
             };
         }
@@ -298,7 +299,7 @@ internal sealed class RequestCredentialTool(
             ResolvedEntry: reply.Entry,
             Session: reply.Session)
         {
-            Recorded = true,
+            AppOwnsLine = true,
             Route = route,
         };
     }
@@ -355,8 +356,8 @@ internal sealed class RequestCredentialTool(
         string? ResolvedEntry = null,
         string? Session = null)
     {
-        /// <summary>Whether the owner recorded this call, so the bridge writes no line of its own.</summary>
-        public bool Recorded { get; init; }
+        /// <summary>Whether the app recorded this call or is still writing its line.</summary>
+        public bool AppOwnsLine { get; init; }
 
         /// <summary>The vault the request went to, or null when it went to none.</summary>
         public VaultRoute? Route { get; init; }

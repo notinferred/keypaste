@@ -1,5 +1,7 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -103,6 +105,40 @@ public sealed class ApproverConnectionTests
         await FollowUpAsync(connection);
 
         AssertOnlyTheFollowUpCameAfter(approver);
+    }
+
+    [Fact]
+    public async Task CancellationAfterTheLastPoll_PreservesAnExplicitWriteFailureForTheTool()
+    {
+        await using var harness = new McpHarness();
+        var home = Path.GetDirectoryName(harness.VaultPath)!;
+        var vault = VaultIdentity.Of(home, harness.VaultPath);
+        using var log = new OwnerLog(home);
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var admitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => admitted.SetResult(), _ => { });
+        using var ended = new CancellationTokenSource();
+        await using var connection = new ApproverConnection(harness.Approver.PipeName, vault.Path)
+        {
+            LockedAppName = app.Name,
+            InputEnded = ended.Token,
+        };
+
+        var exchange = connection.RequestAsync(Request(), Token).AsTask();
+        await admitted.Task.WaitAsync(_promptly, Token);
+        log.Dispose();
+        clock.Advance(WaitingToUnlock.Expiry);
+
+        // The connection has its answer, but the tool has not decided whether to add its own line yet.
+        await Eventually.HoldsAsync(() => exchange.IsCompleted, _promptly, "the connection never read the final status");
+        await ended.CancelAsync();
+        var (reply, outcome) = await exchange;
+
+        Assert.True(connection.HasInputEnded);
+        Assert.Null(reply);
+        Assert.Empty(log.Lines());
+        Assert.False(McpAudit.Confirmation(outcome, reply?.Recorded));
     }
 
     /// <summary>

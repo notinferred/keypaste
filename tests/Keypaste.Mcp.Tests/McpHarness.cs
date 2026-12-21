@@ -59,6 +59,9 @@ internal sealed class McpHarness : IAsyncDisposable
     private Task? _serving;
     private int _callsEnded;
 
+    /// <summary>Set once a cancellation notification reaches an active tool call.</summary>
+    internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>How many tool calls the server has finished handling, whether or not their client still waited for the answer.</summary>
     internal int CallsEnded => Volatile.Read(ref _callsEnded);
 
@@ -71,7 +74,7 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>Whether the server is started with this harness's directory as its <c>KEYPASTE_HOME</c>, whose log <see cref="AuditPath"/> is.</summary>
     internal bool InItsOwnHome { get; init; }
 
-    /// <summary>The clock and time zone the bridge reads an agent's end time on.</summary>
+    /// <summary>The clock for connection deadlines and polls of the locked app.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
@@ -233,6 +236,7 @@ internal sealed class McpHarness : IAsyncDisposable
         var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, listing);
         serverOptions.Filters.Request.CallToolFilters.Add(next => async (context, cancellationToken) =>
         {
+            using var registration = cancellationToken.Register(() => Cancelled.TrySetResult());
             try
             {
                 return await next(context, cancellationToken);
@@ -268,6 +272,7 @@ internal sealed class McpHarness : IAsyncDisposable
         new(pipeName, vaultPath)
         {
             InputEnded = _inputEnded.Token,
+            Clock = Clock,
             LockedAppName = lockedAppName,
             ClosedApp = closedApp,
             Identity = () => _identity?.Invoke(),

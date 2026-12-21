@@ -1,6 +1,10 @@
 # The audit log
 
-The approver appends one JSON line to `~/.keypaste/audit.jsonl` for every call it answers. The bridge writes one only for a call it refused itself or that no approver answered. `KEYPASTE_HOME` moves the folder; a bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone; the file keeps every line.
+The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record a refused or cancelled wait, the bridge records the refusal with the method `failed`. If the app confirms it is writing but the bridge gets no result within two seconds, the request is refused. The write stays with the app.
+
+A search or listing records one answer for each vault asked. When another vault answers, the notice on a locked vault's screen adds no second entry. If the agent withdraws the lookup before it finishes, the bridge returns a cancellation without names. An earlier release of names to the bridge still counts as a read. If a request leaves out the vault, the bridge may first read item names from open vaults to locate the item. Those reads have their own `list_entry_names` entries because the names crossed to the bridge.
+
+`KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
 A call whose line cannot be written is refused. keypaste never writes a value to a line, but item names are logged, and so is text an agent wrote: the first 200 characters of its stated reason and a run's command, either of which could contain a secret the agent put there. Treat the log as sensitive. On Windows it inherits its folder's permissions, so keep `KEYPASTE_HOME` in a folder only you can read.
 

@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -109,6 +110,428 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Equal(("wait_for_unlock", "denied", "cancelled", "claude-code"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("client").GetProperty("label").GetString()));
         _clock.Advance(WaitingToUnlock.Expiry);
         Assert.Single(log.Lines());
+    }
+
+    [Fact]
+    public async Task CancellingAnAgentWait_OnlyEndsThatVaultsAgentRow_AndAcknowledgesOneRecord()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var agent = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        var terminal = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+        var elsewhere = waiting.TryAdd(UnlockWaitKind.Agent, "editor", VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx")), "a value", out _)!;
+
+        async Task<bool?> CancelAsync(string token)
+        {
+            var reply = await EndpointLines.ExchangeAsync(_name, _wait, _wait, new JsonObject { ["kind"] = "cancel-wait", ["token"] = token }, Token);
+            Assert.NotNull(reply);
+            Assert.Equal(nameof(UnlockWaitState.Gone), EndpointLines.Text(reply, "state"));
+            Assert.True(reply.ContainsKey("recorded"));
+            return reply["recorded"]?.GetValue<bool>();
+        }
+
+        Assert.Null(await CancelAsync(terminal.Token));
+        Assert.Null(await CancelAsync(elsewhere.Token));
+        Assert.Null(await CancelAsync("unknown"));
+        Assert.Empty(log.Lines());
+        Assert.True(await CancelAsync(agent.Token));
+        Assert.True(await CancelAsync(agent.Token));
+        Assert.Equal([terminal, elsewhere], waiting.Waiting);
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(agent.Token));
+        var line = Assert.Single(log.Lines());
+        Assert.Equal("cancelled", line.GetProperty("method").GetString());
+        Assert.Equal(_vault.Key, line.GetProperty("vault").GetString());
+        Assert.DoesNotContain(agent.Token, line.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OnlyAnAdmittedAgentCanFollowItsWait_ForItsOwnVault_AfterTheVaultStopsListening()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        var (elsewhere, _, samePipe) = await LockedAppEndpoint.WaitAsync(otherName, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        var (terminal, _, noPipe) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", AgentWaitReceipts.NewReference(), Token);
+
+        Assert.NotNull(receipts);
+        Assert.Equal(receipts, samePipe);
+        Assert.Null(noPipe);
+        Assert.False(ApproverEndpoint.IsValidName(receipts, out _));
+        Assert.True(receipts.Length <= LaunchEndpoint.NewName().Length);
+        Assert.False(AgentWaitReceipts.IsName(_name));
+        Assert.False(AgentWaitReceipts.IsName(receipts[..^1] + "/"));
+        Assert.NotNull(token);
+        Assert.NotNull(elsewhere);
+        Assert.NotNull(terminal);
+
+        async Task<JsonObject> AskAsync(string endpoint, string kind, string which, bool acknowledge = false)
+        {
+            var request = new JsonObject { ["kind"] = kind, ["token"] = which, ["endpoint"] = endpoint };
+            var reply = await EndpointLines.ExchangeAsync(receipts, _wait, _wait, request, Token, acknowledge: acknowledge);
+            Assert.NotNull(reply);
+            return reply;
+        }
+
+        Assert.NotNull((await AskAsync(_name, "cancel-wait", elsewhere))["refusal"]);
+        Assert.NotNull((await AskAsync(_name, "wait-state", elsewhere))["refusal"]);
+        Assert.NotNull((await AskAsync(_name, "cancel-wait", terminal))["refusal"]);
+        Assert.NotNull((await AskAsync(_name, "wait", token))["refusal"]);
+        Assert.Empty(log.Lines());
+        Assert.Equal(3, waiting.Waiting.Count);
+
+        // The first reply was never acknowledged. The receipt survives the loss of the vault's listener.
+        Assert.True((await AskAsync(_name, "cancel-wait", token))["recorded"]!.GetValue<bool>());
+        first.Dispose();
+        Assert.True((await AskAsync(_name, "cancel-wait", token, acknowledge: true))["recorded"]!.GetValue<bool>());
+        Assert.Single(log.Lines());
+        Assert.DoesNotContain(token, log.Text(), StringComparison.Ordinal);
+
+        second.Dispose();
+        waiting.Lock();
+        var status = await AskAsync(otherName, "wait-state", elsewhere, acknowledge: true);
+        Assert.Equal(nameof(UnlockWaitState.Gone), EndpointLines.Text(status, "state"));
+        Assert.True(status["recorded"]!.GetValue<bool>());
+        Assert.Equal(["cancelled", "vault-locked", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
+        await Eventually.HoldsAsync(() => !ApproverEndpoint.MayListen(receipts), _wait, "the receipt pipe outlived every acknowledgement");
+    }
+
+    [Fact]
+    public async Task AnAdmissionReference_CanOnlyRecoverThatWaitOnItsOriginalVault()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, waiting, _ => { }, _ => { });
+        var reference = new string('a', 32);
+        var wait = new JsonObject
+        {
+            ["kind"] = "wait",
+            ["from"] = "agent",
+            ["requester"] = "editor",
+            ["asked"] = "a value",
+            ["receipts"] = true,
+            ["reference"] = reference,
+        };
+        var held = await EndpointLines.ExchangeAsync(_name, _wait, _wait, wait, Token);
+        Assert.NotNull(held);
+        var token = EndpointLines.Text(held, "token");
+        var receipts = EndpointLines.Text(held, "receipts");
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+
+        var duplicate = await EndpointLines.ExchangeAsync(_name, _wait, _wait, wait, Token);
+        Assert.NotNull(duplicate?["refusal"]);
+        var recovery = new JsonObject { ["kind"] = "cancel-wait", ["reference"] = reference };
+        var wrongVault = await EndpointLines.ExchangeAsync(otherName, _wait, _wait, recovery, Token);
+        Assert.NotNull(wrongVault?["refusal"]);
+        Assert.Single(waiting.Waiting);
+        Assert.Empty(log.Lines());
+
+        var result = await EndpointLines.ExchangeAsync(_name, _wait, _wait, recovery, Token);
+        Assert.NotNull(result);
+        Assert.True(result["recorded"]!.GetValue<bool>());
+        Assert.Null(result["token"]);
+        Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        Assert.Empty(waiting.Waiting);
+        Assert.Single(log.Lines());
+        Assert.DoesNotContain(reference, log.Text(), StringComparison.Ordinal);
+        Assert.DoesNotContain(token, log.Text(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARepeatedWithdrawal_ConfirmsTheSameWriter_AndCannotHoldUpShutdown(bool useReceipt)
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource<UnlockWaitEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes = 0;
+        waiting.Ended += (_, result) => ended.TrySetResult(result.End);
+        log.Log.AppendFinished += _ =>
+        {
+            Interlocked.Increment(ref writes);
+            writing.TrySetResult();
+            if (!resume.Task.Wait(_wait))
+            {
+                throw new TimeoutException("The cancellation writer was never released.");
+            }
+        };
+
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        async Task ConfirmPendingAsync()
+        {
+            var request = new JsonObject { ["kind"] = "cancel-wait", ["token"] = token, ["endpoint"] = _name, ["progress"] = true };
+            var reply = await EndpointLines.ExchangeAsync(useReceipt ? receipts : _name, _wait, TimeSpan.FromSeconds(1), request, Token);
+            Assert.NotNull(reply);
+            Assert.Equal(nameof(UnlockWaitState.Waiting), EndpointLines.Text(reply, "state"));
+            Assert.Null(reply["recorded"]);
+        }
+
+        try
+        {
+            await ConfirmPendingAsync();
+            await writing.Task.WaitAsync(_wait, Token);
+            await ConfirmPendingAsync();
+            await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);
+            Assert.Equal(1, Volatile.Read(ref writes));
+            Assert.Null(waiting.AgentRecord(token, _vault.Key));
+            Assert.Empty(waiting.Waiting);
+        }
+        finally
+        {
+            resume.TrySetResult();
+            await ended.Task.WaitAsync(_wait, Token);
+        }
+
+        Assert.Equal(UnlockWaitEnd.Cancelled, await ended.Task);
+        Assert.True(waiting.AgentRecord(token, _vault.Key));
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Single(log.Lines());
+    }
+
+    [Fact]
+    public async Task EachBridgeAtTheWaitingLimit_GetsItsOwnReceiptAndOnlyOneLine()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var calls = new List<(string Token, string Receipts)>();
+        for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+        {
+            var requester = $"editor {i / WaitingToUnlock.MostPerRequester}";
+            var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, requester, "a value", AgentWaitReceipts.NewReference(), Token);
+            Assert.NotNull(token);
+            Assert.NotNull(receipts);
+            calls.Add((token, receipts));
+        }
+
+        var overflow = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "another", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.Null(overflow.Token);
+        Assert.Null(overflow.Receipts);
+        var confirmations = await Task.WhenAll(calls.Select(call => LockedAppEndpoint.CancelAgentAsync(_name, call.Token, call.Receipts))).WaitAsync(_wait, Token);
+
+        Assert.All(confirmations, receipt => Assert.True(receipt.Recorded));
+        Assert.Empty(waiting.Waiting);
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Equal(WaitingToUnlock.MostWaiting, log.Lines().Count);
+        Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task EarlierUnacknowledgedWaits_CannotTakeTheNextWaitOffItsReceiptPipe()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var previous = new List<string>();
+        for (var i = 0; i < WaitingToUnlock.MostWaiting * 2; i++)
+        {
+            var earlier = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+            Assert.NotNull(earlier.Token);
+            Assert.NotNull(earlier.Receipts);
+            previous.Add(earlier.Token);
+            waiting.Refuse(earlier.Token);
+        }
+
+        var next = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "another", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(next.Token);
+        Assert.NotNull(next.Receipts);
+        app.Dispose();
+        Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, next.Token, next.Receipts)).Recorded);
+        Assert.Empty(waiting.Waiting);
+        foreach (var token in previous)
+        {
+            Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, next.Receipts)).Recorded);
+        }
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Equal(previous.Count + 1, log.Lines().Count);
+        Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
+    }
+
+    [Theory]
+    [InlineData("terminal", "item names", true)]
+    [InlineData("agent", "a value", true)]
+    [InlineData("agent", "item names", false)]
+    public void OnlyAnAgentLookupWithAReceipt_CanLeaveAnInformationalNotice(string from, string asked, bool receipts)
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        var reply = LockedAppEndpoint.Answer(new JsonObject
+        {
+            ["kind"] = "notice",
+            ["from"] = from,
+            ["requester"] = "editor",
+            ["asked"] = asked,
+            ["receipts"] = receipts,
+            ["reference"] = AgentWaitReceipts.NewReference(),
+        }, _vault, _waiting, app);
+
+        Assert.NotNull(reply["refusal"]);
+        Assert.Empty(_waiting.Waiting);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetryingAReceipt_OnlyRevealsTheNamedVaultsState(bool unlocked)
+    {
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, _waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        if (unlocked)
+        {
+            _waiting.Unlocked(_vault.Path);
+        }
+
+        var wrong = await LockedAppEndpoint.StateAsync(otherName, token, receipts, Token);
+        Assert.True(wrong.State is null or UnlockWaitState.Gone, $"another vault reported {wrong.State}");
+        Assert.Null(wrong.Recorded);
+        var right = await LockedAppEndpoint.StateAsync(_name, token, receipts, Token);
+        Assert.Equal(unlocked ? UnlockWaitState.Unlocked : UnlockWaitState.Waiting, right.State);
+        if (!unlocked)
+        {
+            Assert.False((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APausedBridge_RecoversOnlyItsOwnVaultsWriteResult_BeyondTheReceiptPipeLifetime(bool written)
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => written ? log.Log : null);
+        var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+        var otherName = LockedAppEndpoint.NameFor(other);
+        using var first = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        using var second = LockedAppEndpoint.Listen(otherName, other, waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        var active = await LockedAppEndpoint.WaitAsync(otherName, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.Equal(receipts, active.Receipts);
+        waiting.Refuse(token);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld + TimeSpan.FromSeconds(1));
+
+        Assert.Null((await LockedAppEndpoint.CancelAgentAsync(otherName, token, receipts)).Recorded);
+        Assert.Null((await LockedAppEndpoint.CancelAgentAsync(_name, "never held", receipts)).Recorded);
+        Assert.Equal(written, (await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        Assert.Equal(written ? 1 : 0, log.Lines().Count);
+        Assert.Equal(active.Token, Assert.Single(waiting.Waiting).Token);
+        waiting.Unlocked(other.Path);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+    }
+
+    [Fact]
+    public async Task RapidRefusals_CannotGrowTheHistoryOrEvictAPromisedReceipt()
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+        _waiting.Refuse(token);
+
+        string? first = null;
+        for (var index = 0; index <= AgentWaitReceipts.MostPending; index++)
+        {
+            var row = _waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _);
+            Assert.NotNull(row);
+            first ??= row.Token;
+            _waiting.Refuse(row.Token);
+        }
+
+        Assert.NotNull(first);
+        Assert.Null(_waiting.AgentRecord(first, _vault.Key));
+        Assert.False((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+    }
+
+    [Fact]
+    public void AFullReceiptPipe_RefusesBeforeAdmission_AndTakesNewWaitsOnceOldResultsExpire()
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { });
+        JsonObject Ask() => LockedAppEndpoint.Answer(new JsonObject
+        {
+            ["kind"] = "wait",
+            ["from"] = "agent",
+            ["requester"] = "editor",
+            ["asked"] = "a value",
+            ["receipts"] = true,
+            ["reference"] = AgentWaitReceipts.NewReference(),
+        }, _vault, _waiting, app);
+
+        int admitted = 0;
+        _waiting.Changed += (_, _) => admitted += _waiting.Waiting.Count;
+        var limit = AgentWaitReceipts.MostPending;
+        string? oldest = null;
+        for (var i = 0; i < limit; i++)
+        {
+            var reply = Ask();
+            var token = EndpointLines.Text(reply, "token");
+            Assert.NotNull(token);
+            Assert.NotNull(EndpointLines.Text(reply, "receipts"));
+            oldest ??= token;
+            _waiting.Refuse(token);
+        }
+
+        var full = Ask();
+        Assert.NotNull(full["refusal"]);
+        Assert.Null(full["token"]);
+        Assert.Equal(limit, admitted);
+        Assert.Empty(_waiting.Waiting);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        var after = Ask();
+        Assert.NotNull(after["receipts"]);
+        var newest = Assert.Single(_waiting.Waiting).Token;
+        Assert.Equal(EndpointLines.Text(after, "token"), newest);
+        Assert.NotNull(oldest);
+        Assert.False(_waiting.AgentRecord(oldest, _vault.Key));
+        _waiting.Refuse(newest);
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        Assert.Empty(_waiting.Waiting);
+        Assert.Null(_waiting.AgentRecord(oldest, _vault.Key));
+        Assert.False(_waiting.AgentRecord(newest, _vault.Key));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASilentBridgeCannotHoldUpShutdown_OrKeepItsReceiptPipeAlive(bool closing)
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var (_, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        Assert.NotNull(receipts);
+        if (closing)
+        {
+            await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);
+            Assert.Null(waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _));
+        }
+        else
+        {
+            _clock.Advance(WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld);
+        }
+
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal(closing ? "vault-locked" : "timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
+        await Eventually.HoldsAsync(() => !ApproverEndpoint.MayListen(receipts), TimeSpan.FromSeconds(2), "a silent bridge kept the receipt pipe open");
     }
 
     [Fact]
