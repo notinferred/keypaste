@@ -20,6 +20,37 @@ public sealed class EmptyTemplateFieldTests
     private static readonly EntryName _card = new(string.Empty, "visa");
 
     [Fact]
+    public Task Save_keeps_a_generated_value_in_an_empty_row_as_the_only_change() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-empty-generated-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "visa" });
+            vault.AddTag(_card, ItemKinds.CardTag);
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "visa");
+        RenderedShell.Drain();
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var row = detail.EmptyTemplateRows.Single(field => field.Name == KindFieldNames.Number).Editor!;
+        row.GenerateCommand.Press();
+        detail.GeneratorPopover!.UseCommand.Press();
+        shell.Settle();
+
+        Assert.True(row.Value.IsGenerated);
+        var generated = row.Value.Compose();
+        Assert.NotEmpty(generated);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.True(generated == file.ReadField(_card, KindFieldNames.Number));
+        Assert.True(row.Value.IsZeroed);
+    });
+
+    [Fact]
     public Task A_cards_missing_number_is_an_empty_row_that_a_click_fills() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-template-", vault =>

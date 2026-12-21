@@ -486,14 +486,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return null;
         }
 
-        return EditChanges() ? "your changes to this item" : null;
+        return ChangesOutsideFieldRows() || AllEditedFields.Any(row => row.HoldsTyping) ? "your changes to this item" : null;
     };
 
-    /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
-    private bool EditChanges() =>
+    /// <summary>Changes shared by the leave prompt and Save. The prompt checks typing in each row, while Save also keeps generated values.</summary>
+    private bool ChangesOutsideFieldRows() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
-        || _editRemovedFields.Count > 0 || _editOrderChanged || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
+        || _editRemovedFields.Count > 0 || _editOrderChanged || ComposeExpiry() is not null
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
@@ -2607,7 +2607,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         // An edit that changed nothing closes without a save.
-        if (!EditChanges())
+        if (!ChangesOutsideFieldRows() && !AllEditedFields.Any(row => row.IsChanged))
         {
             DiscardEdit();
             return;
