@@ -21,6 +21,8 @@ Add-Type -Name Native -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
+public const int SW_HIDE = 0;
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
 [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
@@ -222,35 +224,113 @@ if ($hostedArm) {
   }
 }
 
-function RequireHiddenSetup {
+function RequireHiddenSetup([switch]$AllowPending) {
   if ($setupHandle -eq [IntPtr]::Zero) { return }
   if (-not [Keypaste.Native]::OwnedBy($setupHandle, $setupOwner) -or
       [Keypaste.Native]::IsWindowVisible($setupHandle) -or
-      ($Action -ne 'launch-ready' -and [Keypaste.Native]::GetForegroundWindow() -eq $setupHandle)) {
+      (-not $AllowPending -and [Keypaste.Native]::GetForegroundWindow() -eq $setupHandle)) {
     RefuseInput 'Windows setup changed or returned. Refusing desktop input.'
   }
 }
 
-# Observe the freshly launched app without trying to move focus, even if hidden setup still owns it.
+function RequireLaunchProcess($app) {
+  if ($app.HasExited) { RefuseInput 'keypaste exited before gaining focus' }
+  if ($app.Id -ne $AppPid -or $app.SessionId -ne (Get-Process -Id $PID).SessionId -or
+      -not [string]::Equals($app.Path, $First, [StringComparison]::OrdinalIgnoreCase)) {
+    RefuseInput 'The launched process does not match the installed keypaste executable and desktop session'
+  }
+}
+
+function LaunchIdentity($info, [IntPtr]$handle) {
+  return $info -and $info.ProcessId -eq $AppPid -and [IntPtr]$info.NativeWindowHandle -eq $handle -and
+    $info.ControlType -eq $Types::Window -and $info.Name -ceq $Title -and $info.IsOffscreen -eq $false -and
+    $info.BoundingRectangle.Width -gt 0 -and $info.BoundingRectangle.Height -gt 0
+}
+
+function LaunchMain($app) {
+  $app.Refresh()
+  RequireLaunchProcess $app
+  $main = $app.MainWindowHandle
+  if ([Keypaste.Native]::OwnedBy($main, $AppPid) -and [Keypaste.Native]::IsWindowVisible($main)) {
+    $info = $Auto::FromHandle($main).Current
+    if ((LaunchIdentity $info $main) -and [Keypaste.Native]::OwnedBy($main, $AppPid) -and
+        [Keypaste.Native]::IsWindowVisible($main)) { return $main }
+  }
+  return [IntPtr]::Zero
+}
+
+# Only this launch may hide the original setup window or ask Windows to focus the verified app.
+function HandOffSetup($app, [IntPtr]$target, $clock, $claim) {
+  [IO.File]::Open($claim, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write).Dispose()
+  & "$PSScriptRoot/prepare-desktop-windows-arm64.ps1" -ExpectedWindow $setupHandle -ExpectedOwner $setupOwner
+  if ((LaunchMain $app) -ne $target -or $clock.Elapsed.TotalSeconds -ge 120 -or
+      -not [Keypaste.Native]::OwnedBy($setupHandle, $setupOwner) -or
+      -not [Keypaste.Native]::IsWindowVisible($setupHandle) -or
+      [Keypaste.Native]::GetForegroundWindow() -ne $setupHandle) {
+    RefuseInput 'The app or setup window changed before the handoff'
+  }
+  if (-not [Keypaste.Native]::ShowWindow($setupHandle, [Keypaste.Native]::SW_HIDE)) {
+    RefuseInput 'The verified setup window was no longer visible'
+  }
+
+  # Give Windows time to transfer focus naturally. Losing focus rules out an explicit request.
+  $canRequest = $true
+  $deadline = $clock.Elapsed.TotalSeconds + 5
+  do {
+    RequireHiddenSetup -AllowPending
+    $front = [Keypaste.Native]::GetForegroundWindow()
+    if ($front -eq $target) { return }
+    if ($front -ne $setupHandle) {
+      if ($front -ne [IntPtr]::Zero) { RefuseInput 'Another window took focus during the handoff' }
+      $canRequest = $false
+    }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.Elapsed.TotalSeconds -lt $deadline -and $clock.Elapsed.TotalSeconds -lt 120)
+  if ((LaunchMain $app) -ne $target -or $clock.Elapsed.TotalSeconds -ge 120) {
+    RefuseInput 'Could not confirm the same keypaste window after hiding setup'
+  }
+  if (-not [Keypaste.Native]::OwnedBy($target, $AppPid) -or -not [Keypaste.Native]::IsWindowVisible($target)) {
+    RefuseInput 'The keypaste window changed before the focus request'
+  }
+  RequireHiddenSetup -AllowPending
+  $front = [Keypaste.Native]::GetForegroundWindow()
+  if ($front -eq $target) { return }
+  if (-not $canRequest -or $front -ne $setupHandle) { RefuseInput 'Setup did not retain focus continuously' }
+  if (-not [Keypaste.Native]::SetForegroundWindow($target)) { RefuseInput 'Windows denied focus to keypaste' }
+  Write-Output 'Windows accepted one focus request for the verified keypaste window.'
+}
+
 function WaitForLaunch {
   if (-not $hostedArm -or $AppPid -le 0 -or $Title -cne 'keypaste' -or -not $First) {
     Fail 'Expected a hosted Windows Arm keypaste launch and its installed executable'
   }
   $app = Get-Process -Id $AppPid
-  if ($app.Id -ne $AppPid -or $app.SessionId -ne (Get-Process -Id $PID).SessionId -or
-      -not [string]::Equals($app.Path, $First, [StringComparison]::OrdinalIgnoreCase)) {
-    Fail 'The launched process does not match the installed keypaste executable and desktop session'
-  }
-
+  RequireLaunchProcess $app
   $clock = [Diagnostics.Stopwatch]::StartNew()
+  $target = [IntPtr]::Zero
+  $claim = [IO.Path]::Combine($env:RUNNER_TEMP, 'keypaste-windows-setup-handoff')
+  if ($setupHandle -ne [IntPtr]::Zero -and -not [IO.File]::Exists($claim)) {
+    do {
+      $target = LaunchMain $app
+      if ($target -ne [IntPtr]::Zero) { break }
+      Start-Sleep -Milliseconds 100
+    } while ($clock.Elapsed.TotalSeconds -lt 120)
+    if ($target -eq [IntPtr]::Zero -or $clock.Elapsed.TotalSeconds -ge 120) {
+      RefuseInput 'The installed keypaste main window was not visible behind setup within 120 s'
+    }
+    HandOffSetup $app $target $clock $claim
+  }
   $previous = [IntPtr]::Zero
   $stable = 0
   $everForeground = $false
   $best = 0
   do {
     RequireHiddenSetup
-    if ($app.HasExited) { Fail 'keypaste exited before gaining focus' }
+    if ($app.HasExited) { RefuseInput 'keypaste exited before gaining focus' }
     $front = [Keypaste.Native]::GetForegroundWindow()
+    if ($target -ne [IntPtr]::Zero -and $front -ne $target) {
+      RefuseInput 'Unexpected foreground window after the setup handoff'
+    }
     if ($front -ne $previous) { $stable = 0 }
     $previous = $front
     $info = $null
@@ -259,13 +339,16 @@ function WaitForLaunch {
     if ($ours -and [Keypaste.Native]::IsWindowVisible($front)) {
       try { $info = $Auto::FromHandle($front).Current } catch [System.Windows.Automation.ElementNotAvailableException] { }
     }
-    if ($info -and $info.ProcessId -eq $AppPid -and [IntPtr]$info.NativeWindowHandle -eq $front -and
-        $info.ControlType -eq $Types::Window -and $info.Name -ceq $Title -and $info.IsOffscreen -eq $false -and
-        $info.BoundingRectangle.Width -gt 0 -and $info.BoundingRectangle.Height -gt 0 -and
-        [Keypaste.Native]::GetForegroundWindow() -eq $front) {
+    $matchesApp = LaunchIdentity $info $front
+    $stillFront = [Keypaste.Native]::GetForegroundWindow() -eq $front
+    if ($target -ne [IntPtr]::Zero -and -not $stillFront) { RefuseInput 'keypaste lost focus during the handoff' }
+    if ($matchesApp -and $stillFront) {
       $stable++
       $best = [Math]::Max($best, $stable)
       if ($stable -ge 5) {
+        if ($target -ne [IntPtr]::Zero -and (LaunchMain $app) -ne $target) {
+          RefuseInput 'The verified keypaste main window changed'
+        }
         RequireHiddenSetup
         if ($app.HasExited -or -not [Keypaste.Native]::OwnedBy($front, $AppPid) -or
             -not [Keypaste.Native]::IsWindowVisible($front) -or [Keypaste.Native]::GetForegroundWindow() -ne $front -or
@@ -296,6 +379,9 @@ function WaitForLaunch {
 
 # If setup returns after the hosted runner's preflight, even an Alt key or an unfocused click could reach it.
 function CheckSetup([IntPtr]$front) {
+  if ($setupHandle -ne [IntPtr]::Zero -and $front -eq $setupHandle) {
+    RefuseInput 'The recorded setup window still has focus. Refusing desktop input.'
+  }
   if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_ARCH -eq 'ARM64' -and
       $front -ne [IntPtr]::Zero -and $Auto::FromHandle($front).Current.Name -ceq 'Microsoft account') {
     RefuseInput 'Windows setup may be in front again. Refusing desktop input.'
@@ -348,9 +434,11 @@ function Click($element, [string]$locator, [uint32]$down, [uint32]$up) {
   return "$x,$y"
 }
 
-RequireHiddenSetup
+if ($Action -ne 'launch-ready') { RequireHiddenSetup }
 switch ($Action) {
-  'launch-ready' { WaitForLaunch }
+  'launch-ready' {
+    try { WaitForLaunch } catch { RefuseInput "Launch handoff failed. $($_.Exception.Message)" }
+  }
   'window' {
     $window = Until ([int]$First) { Window }
     if (-not $window) { Fail "no window '$Title' for process $AppPid within $First s" }

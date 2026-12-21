@@ -1,5 +1,7 @@
 # First-sign-in setup can cover the hosted Windows Arm desktop even when UI Automation exposes no children.
-# Hide only the verified setup window without answering it. Windows PowerShell supplies .NET Framework UI Automation.
+# Identify it without changing focus. The launch driver repeats this check before it can hide the original window.
+param([IntPtr]$ExpectedWindow = [IntPtr]::Zero, [uint32]$ExpectedOwner = 0)
+$recheck = $PSBoundParameters.Count -ne 0
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'ARM64' -or
@@ -12,8 +14,6 @@ Add-Type -Name Setup -Namespace Keypaste -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
-public const int SW_HIDE = 0;
 
 [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
 [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
@@ -49,8 +49,12 @@ function RequireWindowIdentity($window, $owner) {
   if ($window.Current.Name -cne 'Microsoft account') { Refuse 'The setup window title does not match' }
 }
 
-# The next step launches keypaste. Its driver must distinguish no setup from a missing preparation result.
+# Only the read before installation writes the job record. Rechecking must match it exactly.
 function RecordSetup([string]$state) {
+  if ($recheck) {
+    if ($state -cne "$($ExpectedWindow.ToInt64()):$ExpectedOwner") { Refuse 'The original setup window changed' }
+    return
+  }
   [IO.File]::AppendAllText($env:GITHUB_ENV, "KEYPASTE_WINDOWS_SETUP=$state" + [Environment]::NewLine)
 }
 
@@ -134,6 +138,10 @@ function RequireSetupWindow($window, $headings, [string]$text) {
 }
 
 $handle = [Keypaste.Setup]::GetForegroundWindow()
+if ($recheck -and ($ExpectedWindow -eq [IntPtr]::Zero -or $ExpectedOwner -eq 0 -or
+    $handle -ne $ExpectedWindow -or (OwnerId $handle) -ne $ExpectedOwner)) {
+  Refuse 'The expected setup window is no longer in front'
+}
 if ($handle -eq [IntPtr]::Zero) { RecordSetup 'none'; return }
 $auto = [System.Windows.Automation.AutomationElement]
 $window = $auto::FromHandle($handle)
@@ -163,21 +171,5 @@ RequireWindowIdentity $window $owner
 if ([Keypaste.Setup]::GetForegroundWindow() -ne $handle -or (OwnerId $handle) -ne $owner.Id) {
   Refuse 'The setup window or its owner changed'
 }
-# ShowWindow reports prior visibility. The launched app must gain focus on its own.
-if (-not [Keypaste.Setup]::ShowWindow($handle, [Keypaste.Setup]::SW_HIDE)) {
-  Refuse 'The Windows setup window was no longer visible at the hide request'
-}
-$deadline = [DateTime]::UtcNow.AddSeconds(5)
-$hidden = 0
-do {
-  if ((OwnerId $handle) -ne $owner.Id) { Refuse 'The setup window changed owners after hiding' }
-  if ([Keypaste.Setup]::IsWindowVisible($handle)) {
-    if ($hidden) { Refuse 'Windows setup reappeared' }
-  } elseif (++$hidden -ge 5) {
-    RecordSetup "$($handle.ToInt64()):$($owner.Id)"
-    Write-Output 'The verified Windows setup window stayed hidden without an answer.'
-    return
-  }
-  Start-Sleep -Milliseconds 100
-} while ([DateTime]::UtcNow -lt $deadline)
-Refuse 'The Windows setup window did not stay hidden'
+if (-not [Keypaste.Setup]::IsWindowVisible($handle)) { Refuse 'The setup window is no longer visible' }
+RecordSetup "$($handle.ToInt64()):$($owner.Id)"
