@@ -1030,7 +1030,7 @@
         <ctl:Note>
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-            <TextBlock Grid.Column="1" Classes="form-text" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
+            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
           </Grid>
         </ctl:Note>
         <ctl:BoxedTable>
@@ -1068,7 +1068,7 @@
         <ctl:Note>
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="muted" Icon="info" />
-            <TextBlock Grid.Column="1" Classes="form-text" Text="{Binding Copy.CopyNote, FallbackValue={x:Null}}" />
+            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Copy.CopyNote, FallbackValue={x:Null}}" />
           </Grid>
         </ctl:Note>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">

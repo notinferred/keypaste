@@ -14,7 +14,7 @@
     <ctl:Note Classes="warn">
       <Grid Classes="note-row" ColumnDefinitions="Auto,*">
         <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="form-text"
+        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="primary" TextWrapping="Wrap"
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
     </ctl:Note>

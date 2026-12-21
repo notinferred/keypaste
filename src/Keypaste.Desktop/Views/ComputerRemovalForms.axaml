@@ -13,7 +13,7 @@
       <ctl:Note>
         <Grid ColumnDefinitions="Auto,*">
           <ctl:KpIcon Classes="muted" Icon="info" VerticalAlignment="Top" />
-          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.RemoveTheseFromThisComputerThenQuit}" TextWrapping="Wrap" Classes="form-text" />
+          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.RemoveTheseFromThisComputerThenQuit}" TextWrapping="Wrap" Classes="primary" />
         </Grid>
       </ctl:Note>
       <StackPanel Classes="field-stack">
