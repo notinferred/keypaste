@@ -44,27 +44,30 @@
       <!-- The foot: another vault, from those this computer opened or a file, a new vault and the selected vault's backups; on the vault
            screen, Open a file… where the form isn't opening one already, and the terms of use, agreed to only at an online service's first use. -->
       <ctl:VaultScreen.Foot>
-        <StackPanel>
-          <StackPanel Name="CaptureNotices" Classes="notices">
-            <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" Margin="{x:Static shell:WindowChrome.NoticeMargin}" />
-          </StackPanel>
-          <StackPanel Name="LockFoot" Classes="fw-links" HorizontalAlignment="Center">
-            <Button Name="OpenAnotherVault" Classes="link accent" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="Top" />
-              </Button.Flyout>
-            </Button>
-            <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
-            <Button Name="CreateAVaultFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
-            <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
-            <Button Name="RestoreBackupFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
-            <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
-            <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
-            <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
-          </StackPanel>
+        <StackPanel Name="LockFoot" Classes="fw-links">
+          <Button Name="OpenAnotherVault" Classes="link accent" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="Top" />
+            </Button.Flyout>
+          </Button>
+          <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
+          <Button Name="CreateAVaultFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
+          <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
+          <Button Name="RestoreBackupFoot" Classes="link accent" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+          <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
+          <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
+          <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
         </StackPanel>
       </ctl:VaultScreen.Foot>
     </ctl:VaultScreen>
+
+    <!-- Keep the warning above the links without letting its width affect their position. -->
+    <StackPanel Classes="notices" Margin="{DynamicResource KpVaultFootMargin}">
+      <Border Name="CaptureNotices">
+        <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" Margin="{x:Static shell:WindowChrome.NoticeMargin}" />
+      </Border>
+      <Border Height="{Binding #LockFoot.Bounds.Height}" IsHitTestVisible="False" />
+    </StackPanel>
     <ctl:DropCue Name="Cue" Classes="window" />
 
     <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
