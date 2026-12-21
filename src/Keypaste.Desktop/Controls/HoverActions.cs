@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -36,6 +37,16 @@ internal sealed class HoverActions : ContentControl
     private double _withWords;
     private bool _tight;
 
+    public HoverActions() => AddHandler(SelectingItemsControl.SelectionChangedEvent, OnSelectionChanged);
+
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source is ComboBox && Classes.Contains("persistent"))
+        {
+            RemeasureWords();
+        }
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -51,6 +62,7 @@ internal sealed class HoverActions : ContentControl
         else if (change.Property == KeyHintsProperty)
         {
             PseudoClasses.Set(":keys", change.GetNewValue<bool>());
+            RemeasureWords();
         }
         else if (change.Property == ContentProperty)
         {

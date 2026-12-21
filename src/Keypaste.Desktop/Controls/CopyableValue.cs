@@ -254,8 +254,7 @@ internal sealed class CopyableValue : FieldCell
         else if (change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
         {
             _openWord.Text = ClickVerb ?? Strings.Open;
-            _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
-            RemeasureWords();
+            UpdateCopyWord();
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
         {
@@ -315,7 +314,7 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
-        _copyWord.Text = Strings.Copied;
+        UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
             _ => Dispatcher.UIThread.Post(HideCheck),
@@ -329,7 +328,13 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", false);
         _copyGlyph.IsVisible = true;
         _copiedGlyph.IsVisible = false;
-        _copyWord.Text = CopyWord ?? Strings.Copy;
+        UpdateCopyWord();
+    }
+
+    private void UpdateCopyWord()
+    {
+        _copyWord.Text = ShowsCheck ? Strings.Copied : CopyWord ?? Strings.Copy;
+        RemeasureWords();
     }
 
     private void DressButtons()

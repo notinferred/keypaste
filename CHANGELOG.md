@@ -33,7 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
-- **Desktop row actions.** Point at a row or move the keyboard into it to see its actions. In narrow windows, Save a copy and Go to field keep their icons, tooltips and screen reader names. Pressing Return twice on the eye shows and hides the value without starting an edit.
+- **Desktop row actions.** Point at a row or move the keyboard into it to see its actions. In narrow windows, Save a copy and Go to field keep their icons, tooltips and screen reader names. The Copy label and its shortcut give way to keep one-time codes readable. Pressing Return twice on the eye shows and hides the value without starting an edit.
 - **Desktop tables.** Details and Settings give names and values consistent spacing. In narrow windows, long names leave room for the value and its controls.
 - **Desktop choices.** Dropdowns mark the current choice with a check. The Log and Agents menus tell screen readers which value is in effect.
 - **Desktop forms.** A field shows a thin line at rest, a blue line while you type and a red line when it needs correcting. The unlock card keeps the password prompt visible as you type. Switches without a caption line up with the end of the row.

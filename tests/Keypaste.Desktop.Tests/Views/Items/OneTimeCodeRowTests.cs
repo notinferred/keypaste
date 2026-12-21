@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -71,6 +72,63 @@ public sealed class OneTimeCodeRowTests
             Assert.Matches("^Next code in [0-9]+ s$", ControlAutomationPeer.CreatePeerForElement(ring).GetName());
             Assert.DoesNotContain(drawn.OfType<TextBlock>(), text => text.Text?.Contains(label == Strings.TOTP ? _setup : _fieldSetup, StringComparison.Ordinal) == true);
         }
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task A_narrow_code_keeps_every_digit_beside_its_copy_button(bool keyboard, bool roomForCopy) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-width-", Seed);
+        shell.Window.Width = 1400;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
+        shell.Settle();
+        var row = Row(shell, "GitHub 2FA");
+        var code = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "CodeText");
+        var value = code.FindAncestorOfType<CopyableValue>()!;
+        var copy = value.CopyButton;
+        var digits = Math.Ceiling(code.TextLayout.Width);
+        var word = copy.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Strings.Copy);
+        var withWord = copy.Bounds.Width;
+        Assert.True(word.IsEffectivelyVisible);
+        value.Width = digits + 26 + (roomForCopy ? withWord : 26) + 2;
+        shell.Settle();
+        Assert.Equal(roomForCopy, word.IsEffectivelyVisible);
+        if (keyboard)
+        {
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            shell.Settle();
+            Assert.True(value.KeyHints);
+        }
+        else
+        {
+            shell.Hover(code);
+        }
+
+        if (!roomForCopy)
+        {
+            Assert.False(word.IsEffectivelyVisible);
+            Assert.Equal(26, copy.Bounds.Width);
+        }
+
+        Assert.True(code.Bounds.Width >= digits, $"the digits need {digits} px but have {code.Bounds.Width} beside {copy.Bounds.Width} of actions");
+        Assert.All(code.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
+        Assert.DoesNotContain(value.GetVisualDescendants().OfType<Control>(), part => part.Classes.Contains("key-hint") && part.IsEffectivelyVisible);
+        Assert.Null(shell.Clipboard.Content);
+        if (keyboard)
+        {
+            Assert.True(row.IsFocused);
+            shell.Window.FocusManager!.Focus(null);
+            shell.Settle();
+            Assert.Equal(roomForCopy, word.IsEffectivelyVisible);
+        }
+
+        value.Width = double.NaN;
+        shell.Settle();
+        Assert.True(word.IsEffectivelyVisible);
+        Assert.Null(shell.Clipboard.Content);
     });
 
     [Fact]

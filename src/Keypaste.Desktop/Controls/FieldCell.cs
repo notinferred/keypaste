@@ -52,7 +52,7 @@ internal class FieldCell : ContentControl
         _plainWidth = 0;
         if (Actions is not null && Classes.Contains("words") && Content is Control value)
         {
-            var plain = value.Classes.Contains("value-line")
+            var plain = value.Classes.Contains("value-line") || (value is TextBlock { IsVisible: true } && value.Classes.Contains("value"))
                 ? value
                 : value.GetSelfAndVisualDescendants().OfType<SelectableValueText>().FirstOrDefault(text => text.IsVisible);
             if (plain is not null)
@@ -73,10 +73,7 @@ internal class FieldCell : ContentControl
             var secret = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault(part => part.IsVisible);
             var value = secret?.RoomForASecret ?? _plainWidth;
             var inset = cell.Padding.Left + cell.Padding.Right + cell.BorderThickness.Left + cell.BorderThickness.Right;
-            var keys = KeyHints ? slot.GetVisualDescendants().OfType<Control>()
-                .Where(part => part.Classes.Contains("key-hint") && part.IsVisible)
-                .Sum(part => part.DesiredSize.Width + ((part.Parent as StackPanel)?.Spacing ?? 0)) : 0;
-            slot.Fit(finalSize.Width - value - inset - grid.ColumnSpacing, slot.DesiredSize.Width - keys);
+            slot.Fit(finalSize.Width - value - inset - grid.ColumnSpacing, slot.DesiredSize.Width);
         }
 
         return base.ArrangeOverride(finalSize);

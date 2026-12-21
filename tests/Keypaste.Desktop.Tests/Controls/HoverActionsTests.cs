@@ -237,6 +237,42 @@ public sealed class HoverActionsTests
     });
 
     [Fact]
+    public Task Copy_returns_as_soon_as_the_longer_confirmation_expires_without_a_resize() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-hover-copied-");
+        var clock = new ManualClock();
+        shell.Window.SetValue(CopyableValue.ClockProperty, clock);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        shell.Settle();
+        var value = shell.Named<CopyableValue>("CopyUsername");
+        var username = shell.Named<SelectableValueText>("UsernameText");
+        var copy = value.CopyButton;
+        var fullWidth = copy.Bounds.Width;
+        Assert.True(copy.Focus(NavigationMethod.Tab));
+        value.Width = Math.Ceiling(username.TextLayout.Width) + 26 + fullWidth + 2;
+        shell.Settle();
+        Assert.True(Word(copy, Strings.Copy).IsEffectivelyVisible);
+        var width = value.Bounds.Width;
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Eventually.Holds(() => { RenderedShell.Drain(); return value.ShowsCheck; }, TimeSpan.FromSeconds(5), "the copy was not confirmed");
+        shell.Settle();
+        Assert.False(Word(copy, Strings.Copied).IsEffectivelyVisible);
+        Assert.Equal(26, copy.Bounds.Width);
+        Assert.True(copy.IsFocused);
+        clock.Advance(CopyableValue.CheckShownFor);
+        shell.Settle();
+        Assert.False(value.ShowsCheck);
+        Assert.True(Word(copy, Strings.Copy).IsEffectivelyVisible);
+        Assert.Equal(width, value.Bounds.Width);
+        Assert.Equal(fullWidth, copy.Bounds.Width);
+        Assert.True(copy.IsFocused);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Assert.Equal("me", shell.Clipboard.Content);
+    });
+
+    [Fact]
     public Task A_narrow_add_row_yields_the_type_words_and_keeps_the_picker() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-hover-picker-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
@@ -245,11 +281,13 @@ public sealed class HoverActionsTests
         shell.Settle();
         var picker = shell.Named<ComboBox>("NewVariableType");
         var row = picker.FindAncestorOfType<HoverActions>()!;
-        var chosen = picker.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("gives-way"));
+        TextBlock SelectedWord() => picker.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("gives-way"));
+        var chosen = SelectedWord();
         Assert.True(chosen.IsEffectivelyVisible);
         Assert.Equal(1, row.Opacity);
         var grid = Assert.IsType<Grid>(row.Content);
         var controls = grid.Children.Where(child => Grid.GetRow(child) == 1).ToArray();
+        var initialPickerWidth = picker.Bounds.Width;
         var fixedWidth = grid.Margin.Left + grid.Margin.Right + ((controls.Length - 1) * grid.ColumnSpacing)
             + controls.Where(child => Grid.GetColumn(child) >= 2).Sum(child => child.Bounds.Width);
         var inputs = controls.Where(child => Grid.GetColumn(child) < 2).ToArray();
@@ -271,6 +309,25 @@ public sealed class HoverActionsTests
         row.Width = double.NaN;
         shell.Settle();
         Assert.True(chosen.IsEffectivelyVisible);
+        Assert.True(picker.IsFocused);
+
+        var shortest = project.Paste.Types.MinBy(choice => choice.Label.Length)!;
+        var longest = project.Paste.Types.MaxBy(choice => choice.Label.Length)!;
+        picker.SelectedItem = shortest;
+        shell.Settle();
+        row.Width = fixedWidth - initialPickerWidth + picker.Bounds.Width + fullWidth + 4;
+        shell.Settle();
+        Assert.True(SelectedWord().IsEffectivelyVisible);
+        var width = row.Bounds.Width;
+        picker.SelectedItem = longest;
+        shell.Settle();
+        Assert.False(SelectedWord().IsEffectivelyVisible, $"the long type still shows at {width}, picker {picker.Bounds}");
+        Assert.Equal(longest.Label, ToolTip.GetTip(picker));
+        picker.SelectedItem = shortest;
+        shell.Settle();
+        Assert.Equal(width, row.Bounds.Width);
+        Assert.True(SelectedWord().IsEffectivelyVisible, $"the short type {shortest.Label} is hidden at {row.Bounds}, picker {picker.Bounds}");
+        Assert.Equal(shortest.Label, SelectedWord().Text);
         Assert.True(picker.IsFocused);
     });
 
