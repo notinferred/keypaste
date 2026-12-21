@@ -55,10 +55,13 @@
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
-  <!-- The table label's 16px line leaves the link its full 20px target. -->
+  <!-- Hide uses the bottom of the label gap so its target stays inside the page. -->
+  <Style Selector="StackPanel.setup-steps">
+    <Setter Property="Spacing" Value="{StaticResource KpSetupTableGap}" />
+  </Style>
   <Style Selector="Grid.setup-heading > Button.link">
-    <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
   <Style Selector="Border.project-step">
     <Setter Property="MinHeight" Value="{StaticResource KpStepRowHeight}" />

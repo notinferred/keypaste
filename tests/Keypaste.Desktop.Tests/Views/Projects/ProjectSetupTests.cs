@@ -478,9 +478,12 @@ public sealed class ProjectSetupTests
         var steps = Assert.IsType<StackPanel>(table.Content);
         Assert.Equal([44d, 44d, 44d], steps.Children.Select(row => row.Bounds.Height));
         Assert.Equal(132, table.Bounds.Height);
-        Assert.Equal(16, setup.Children[0].Bounds.Height);
+        var heading = Assert.IsType<Grid>(setup.Children[0]);
+        Assert.Equal(16, Assert.Single(heading.Children.OfType<TextBlock>()).Bounds.Height);
+        Assert.Equal(22, table.Bounds.Top);
         var hide = Named<Button>("HideProjectSetup");
         Assert.Equal(20, hide.Bounds.Height);
+        Assert.True(hide.Bounds.Top >= 0 && hide.Bounds.Bottom <= heading.Bounds.Height);
         Assert.Equal(11.5, hide.FontSize);
         var numbers = steps.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("step-number")).ToArray();
         Assert.Equal([11d, 11d, 11d], numbers.Select(number => Assert.IsType<TextBlock>(number.Child).FontSize));

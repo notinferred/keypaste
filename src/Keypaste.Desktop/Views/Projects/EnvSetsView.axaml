@@ -428,9 +428,9 @@
             <DataTemplate DataType="vm:EnvProjectViewModel">
               <StackPanel Classes="project-page">
 
-                <StackPanel x:Name="ProjectSetup" Classes="fields-block" IsVisible="{Binding ShowsSetup}">
+                <StackPanel x:Name="ProjectSetup" Classes="setup-steps" IsVisible="{Binding ShowsSetup}">
                   <Grid Classes="setup-heading" ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Center" />
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Top" />
                     <Button Grid.Column="1" Name="HideProjectSetup" Classes="link label" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
                   </Grid>
                   <ctl:BoxedTable>
