@@ -279,6 +279,13 @@ internal sealed class WaitingList : IDisposable
 
         foreach (var (name, endpoint) in _listening.Where(listening => !wanted.ContainsKey(listening.Key)).ToList())
         {
+            // A refresh can see the open vault before OnOpened gets its turn to release the wait.
+            var held = _waiting.Waiting.FirstOrDefault(row => row.Kind == UnlockWaitKind.Agent && name == VaultIdentity.LockedAppPrefix + row.VaultKey);
+            if (held is not null && _vaults.Holding(held.Vault)?.Session.VaultPath is { } opened)
+            {
+                _waiting.Unlocked(opened);
+            }
+
             endpoint.Dispose();
             _listening.Remove(name);
         }

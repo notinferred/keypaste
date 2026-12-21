@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -40,6 +41,68 @@ public sealed class WaitingListTests
 
     /// <summary>The home <see cref="App.Launch"/> composes the session from.</summary>
     private static string Home => KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ARefreshBetweenOpeningTheVaultAndPublishingItsUnlock_PreservesTheWait(bool refreshFirst) =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var shown = new TempVault();
+            var vault = Path.Combine(shown.Home, "waiting.kdbx");
+            File.Copy(shown.Path_, vault);
+            var clock = new ManualClock();
+            var bridge = new ManualClock();
+            using var vaults = Vaults(clock, home);
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            vaults.Opened += (_, _) =>
+            {
+                opened.TrySetResult();
+                if (!resume.Task.Wait(_wait))
+                {
+                    throw new TimeoutException("The unlock notification was not released.");
+                }
+            };
+            var waiting = new WaitingToUnlock(clock);
+            var ended = new TaskCompletionSource<UnlockWaitEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+            waiting.Ended += (_, result) => ended.TrySetResult(result.End);
+            using var list = new WaitingList(vaults, waiting, clock, _ => { });
+            using var screen = new UnlockViewModel(vaults.InView.Session, home.Path, new FakeVaultFilePicker(), () => { });
+            Assert.True(screen.Offer(vault));
+            list.Watch(screen);
+
+            var name = NameOf(home, vault);
+            var asking = UnlockHold.WaitForAgentAsync(name, "editor", "a value", bridge, null, Token);
+            await Until(() => bridge.PendingTimers > 0 && waiting.Waiting.Count == 1);
+            var unlocking = Task.Run(() => vaults.InView.Session.TryUnlock(vault, TempVault.Password), Token);
+            try
+            {
+                await opened.Task.WaitAsync(_wait, Token);
+                Assert.True(vaults.InView.Session.IsUnlocked);
+                var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home.Path, vault));
+                Assert.NotNull(owner);
+                await Until(() => ApproverEndpoint.MayListen(owner));
+                if (!refreshFirst)
+                {
+                    resume.TrySetResult();
+                    await unlocking.WaitAsync(_wait, Token);
+                }
+
+                vaults.Add();
+                await Until(() => !ApproverEndpoint.MayListen(name));
+                bridge.Advance(UnlockHold.Poll);
+                var result = await asking.WaitAsync(_wait, Token);
+                Assert.Equal(UnlockHoldOutcome.Unlocked, result.Outcome);
+                Assert.Equal(UnlockWaitEnd.Unlocked, await ended.Task.WaitAsync(_wait, Token));
+            }
+            finally
+            {
+                resume.TrySetResult();
+                await unlocking.WaitAsync(_wait, Token);
+            }
+        });
 
     [Fact]
     public Task The_first_request_after_a_lock_brings_the_window_forward_later_ones_join_and_a_hidden_window_comes_back_at_most_every_30_seconds_T81() =>

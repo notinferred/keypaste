@@ -183,7 +183,8 @@ public static class UnlockHold
                         cancellationToken.ThrowIfCancellationRequested();
                         if (receipts is not null)
                         {
-                            return (UnlockHoldOutcome.NoApp, string.Empty);
+                            // A stopped listener can release the wait while its vault's owner is already accepting requests.
+                            return (Ipc.ApproverEndpoint.MayListen(name) ? UnlockHoldOutcome.NoApp : UnlockHoldOutcome.Unlocked, string.Empty);
                         }
                     }
 

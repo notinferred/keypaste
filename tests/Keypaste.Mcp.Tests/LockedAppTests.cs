@@ -98,6 +98,62 @@ public sealed class LockedAppTests
     private static LockedAppEndpoint Listen(string name, McpHarness harness, WaitingToUnlock waiting, TimeProvider clock) =>
         LockedAppEndpoint.Listen(name, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, _ => { }, _ => { }, clock);
 
+    [Theory]
+    [InlineData("opened", true, null, null)]
+    [InlineData("opening", true, null, null)]
+    [InlineData("cancel", false, "cancelled", null)]
+    [InlineData("refuse", false, "cancelled", null)]
+    [InlineData("write-failed", false, null, "failed")]
+    public async Task AnOwnerAlreadyListening_ReceivesOnlyTheStillWantedRequest(string transition, bool sent, string? appMethod, string? bridgeMethod)
+    {
+        await using var approver = new FakeApprover();
+        var bridge = new ManualClock();
+        await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true, Clock = bridge };
+        var client = await harness.StartAsync();
+        using var log = new OwnerLog(Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app"));
+        var waiting = new WaitingToUnlock(TimeProvider.System, () => transition == "write-failed" ? null : log.Log);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1 && bridge.PendingTimers >= 2, _wait, "the bridge never waited");
+        var held = Assert.Single(waiting.Waiting);
+        approver.StartApproving();
+        if (transition == "opened")
+        {
+            waiting.Unlocked(harness.VaultPath);
+        }
+        else if (transition is "refuse" or "write-failed")
+        {
+            waiting.Refuse(held.Token);
+        }
+
+        app.Dispose();
+        if (transition == "cancel")
+        {
+            await harness.EndInputAsync();
+        }
+        else
+        {
+            bridge.Advance(UnlockHold.Poll);
+        }
+
+        var result = await asking.WaitAsync(_wait, Token);
+        waiting.Unlocked(harness.VaultPath);
+        if (sent)
+        {
+            Assert.Single(approver.Received);
+            Assert.False(result.IsError, TextOf(result));
+        }
+        else
+        {
+            Assert.Empty(approver.Received);
+            Assert.True(result.IsError);
+        }
+
+        Assert.Equal(appMethod is null ? [] : new[] { appMethod }, log.Lines().Select(line => Text(line, "method")));
+        Assert.Equal(bridgeMethod is null ? [] : new[] { bridgeMethod }, harness.AuditLines().Select(line => Text(Line(line), "method")));
+        Assert.Empty(waiting.Waiting);
+    }
+
     [Fact]
     public async Task WithTheAppLockedOnThisVault_EachRequestAndAListingWaits_AndOnceItsTimeRunsOutIsRefusedSayingToAskAgain_InOneLineTheAppWrote()
     {
