@@ -301,6 +301,10 @@ public sealed class IconRailTests
 
             var access = Mark("RailAgentsMark");
             var refusal = Mark("RailAgentsDot");
+            Assert.True(access.Width >= 8 && access.Height >= 8);
+            Assert.True(refusal.Width >= 6 && refusal.Height >= 6);
+            Assert.True(new Rect(row.Bounds.Size).Contains(access));
+            Assert.True(new Rect(row.Bounds.Size).Contains(refusal));
             Assert.False(access.Intersects(refusal), $"access at {access}, refusal at {refusal}");
         }
     });
