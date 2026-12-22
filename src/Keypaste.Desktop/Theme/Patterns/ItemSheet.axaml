@@ -4,11 +4,11 @@
 
   <!--
     Where an item is written, New item's form and the item pane edited in place alike, and a project's variables: one design for creating and
-    editing. Each value is typed in the cell it is read in (Groups.axaml, FieldCell.input), which draws the control edge at 3:1 round a bare input,
+    editing. Each value is typed in the cell it is read in (Groups.axaml, FieldCell.in-place), which draws the edit line under a bare input,
     so nothing moves between reading and editing (DESIGN Interaction 19). Each container carries the item-sheet class.
   -->
 
-  <!-- A suggesting box set bare inside an input cell, as TextBox.bare is. -->
+  <!-- A suggesting box set bare inside a cell, as TextBox.bare is. -->
   <Style Selector="AutoCompleteBox.bare /template/ TextBox#PART_TextBox, ctl|UsernameBox.bare /template/ TextBox#PART_TextBox">
     <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBareInputPadding}" />

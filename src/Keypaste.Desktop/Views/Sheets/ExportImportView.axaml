@@ -55,7 +55,7 @@
                it lands under and every item's row. -->
           <StackPanel IsVisible="{Binding IsPreviewing}">
             <TextBlock x:Name="ExportSummary" Classes="sheets-line" Text="{Binding Summary}" />
-            <Border Classes="segmented inset sheets-spaced" IsVisible="{Binding HasHeld}"
+            <Border Classes="segmented sheets-spaced" IsVisible="{Binding HasHeld}"
                     ToolTip.Tip="{x:Static res:Strings.KeepBothLandsEachBesideYoursUnderX77358f}">
               <StackPanel Orientation="Horizontal">
                 <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.KeepBoth}" IsChecked="{Binding KeepHeld}" />

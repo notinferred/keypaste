@@ -9,11 +9,10 @@
       StackPanel.sections    a page's column of sections, 20 apart, at most 640 wide from the page's left edge
       StackPanel.section     one section: its heading, its group and a caption under it, 6 apart
       ctl:FieldRow           (its ControlTheme in Theme/Parts) a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
-                             the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row
-                             that goes on from the one above; LabelContent puts a control, such as a field's name being typed, in the label's place;
+                             the label; add adaptive to put the label above while the row is narrow, mono-label for a machine name; LabelContent puts a control, such as a field's name being typed, in the label's place;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
       ctl:FieldCell          (its ControlTheme in Theme/Parts) a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
-                             the keyboard; input draws the control edge round the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
+                             the keyboard; in-place draws the edit line under the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
       ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
       ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
       ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
@@ -39,10 +38,6 @@
     </Setter>
   </Style>
 
-  <!-- A field changed since its item's edit began: a dot before the row and its label in semibold, so the mark is never colour alone. -->
-  <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
-    <Setter Property="IsVisible" Value="True" />
-  </Style>
   <!-- Every field's label, one style everywhere: the body size, regular, in the secondary text. -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
@@ -56,26 +51,19 @@
   <Style Selector="ctl|FieldRow:named /template/ ContentPresenter#LabelContent">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="ctl|FieldRow.changed /template/ TextBlock#Label">
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
-  </Style>
   <Style Selector="ctl|FieldRow:resizable /template/ Border#LabelGrip">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ Border#LabelGrip, ctl|FieldRow.adaptive:narrow /template/ Border#LabelGrip, ctl|FieldRow:no-value /template/ Border#LabelGrip">
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ Border#LabelGrip, ctl|FieldRow:no-value /template/ Border#LabelGrip">
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="ctl|FieldRow:follows /template/ Border#Rule">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <!-- A row that goes on from the one above, as an edited field's value does from its name, keeps no hairline between them. -->
-  <Style Selector="ctl|FieldRow.continues /template/ Border#Rule">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
   <Style Selector="ctl|FieldRow:no-value /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ DockPanel#LabelLine, ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="Margin" Value="{StaticResource KpStackedLabelMargin}" />
   </Style>
@@ -85,13 +73,13 @@
     <Setter Property="Margin" Value="{StaticResource KpAgentMarkAfter}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#PART_ContentPresenter, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.Row" Value="1" />
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#Actions, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#Actions">
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#Actions">
     <Setter Property="Grid.Row" Value="1" />
   </Style>
   <!-- A narrow row with no value gives its actions the whole line under its label, so a long action never runs past the row. -->
@@ -115,18 +103,6 @@
   <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
        so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when
        they light, when a value is revealed or copied, or when the item is edited. -->
-  <!-- A value being typed: the control edge and the card's ground round the same cell, its bare input inside it. -->
-  <Style Selector="ctl|FieldCell.input /template/ Border#Cell">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
-    <Setter Property="Background" Value="{DynamicResource TextControlBackground}" />
-  </Style>
-  <Style Selector="ctl|FieldCell.input:pointerover /template/ Border#Cell">
-    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
-  </Style>
-  <Style Selector="ctl|FieldCell.input:focus-within /template/ Border#Cell">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
   <!-- A value edited in place: no box and no fill, only the edit line under the whole cell, and the danger line while what was typed cannot be kept. -->
   <Style Selector="ctl|FieldCell.in-place /template/ Border#Cell">
     <Setter Property="BorderBrush" Value="Transparent" />
@@ -136,10 +112,7 @@
   <Style Selector="ctl|FieldCell.in-place:error /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
-  <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
-    <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
-  </Style>
-  <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
+  <!-- Inputs set bare inside a cell: the cell draws their line and padding, so their text starts where a read value's does. -->
   <Style Selector="TextBox.bare">
     <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBareInputPadding}" />

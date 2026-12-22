@@ -101,10 +101,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="TextBlock.fw-error">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
   <Style Selector="TextBlock.form-message.error">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
@@ -366,22 +362,7 @@
   <Style Selector="vault|UnlockForm:not(.full-window) Button.fw-restore-link.offered">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="WrapPanel.factors">
-    <Setter Property="ItemSpacing" Value="{StaticResource KpFactorsItemSpacing}" />
-    <Setter Property="LineSpacing" Value="{StaticResource KpFactorsLineSpacing}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
 
-  <!-- The tour's page dots: the current one in the accent. -->
-  <Style Selector="Border.fw-dot">
-    <Setter Property="Width" Value="{StaticResource KpTourDotSize}" />
-    <Setter Property="Height" Value="{StaticResource KpTourDotSize}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpTourDotRadius}" />
-    <Setter Property="Background" Value="{DynamicResource KpBorderStrong}" />
-  </Style>
-  <Style Selector="Border.fw-dot.current">
-    <Setter Property="Background" Value="{DynamicResource KpAccent}" />
-  </Style>
 
   <!-- The strength meter under a new master password, 12 under it (the field's 4 gap and the bar's 8): 3 px, its share in the strength's colour on the progress track. -->
   <Style Selector="ProgressBar.fw-meter">

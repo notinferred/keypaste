@@ -24,10 +24,6 @@
   <Style Selector=":is(Control).size-15">
     <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeHeading}" />
   </Style>
-  <!-- A name in a sentence a step below its heading, as a prompt's question names its field. -->
-  <Style Selector="Run.size-15">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeHeading}" />
-  </Style>
   <Style Selector=":is(Control).size-20">
     <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeTitle}" />
   </Style>

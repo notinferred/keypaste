@@ -30,7 +30,7 @@
         <ContentPresenter DockPanel.Dock="Top" Content="{Binding $parent[shell:PlaceFrame].ListHead}" />
         <ContentPresenter DockPanel.Dock="Bottom" Content="{Binding $parent[shell:PlaceFrame].ListFoot}" />
         <ListBox x:Name="PlaceSections"
-                 Classes="line-rows place-sections"
+                 Classes="line-rows"
                  ItemContainerTheme="{StaticResource PlaceRow}"
                  AutomationProperties.Name="{Binding $parent[shell:PlaceFrame].Title}"
                  ItemsSource="{Binding $parent[shell:PlaceFrame].Sections}"
@@ -87,7 +87,7 @@
       </Border>
 
       <!-- A page that scrolls itself, such as the activity log's table, takes the pane's height; any other scrolls here. -->
-      <Panel Classes="place-pages">
+      <Panel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding $parent[shell:PlaceFrame].PageScrolls}">
           <ContentPresenter Classes="place-page" Content="{Binding $parent[shell:PlaceFrame].ScrolledPage}" />
         </ScrollViewer>

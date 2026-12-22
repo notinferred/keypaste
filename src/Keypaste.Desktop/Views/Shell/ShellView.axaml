@@ -198,8 +198,8 @@
         </Panel>
       </Border>
 
-      <!-- The sidebar, or the icon rail it folds to, then the place in view. The screens' own styles read tight-content for what gives way where the content has little room. -->
-      <Grid Name="BodyColumns" Grid.Row="1" Classes.tight-content="{Binding ContentIsTight}">
+      <!-- The sidebar, or the icon rail it folds to, then the place in view. -->
+      <Grid Name="BodyColumns" Grid.Row="1">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="{DynamicResource KpSideColumn}" />
           <ColumnDefinition />

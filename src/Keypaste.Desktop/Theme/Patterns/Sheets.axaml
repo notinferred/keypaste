@@ -10,9 +10,6 @@
       Grid.sheets-title                 a title of two parts, Share and the item's name, 5 apart; sheets-title-name the name, at the body's weight
       TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
       Grid.sheets-row                   a boxed table's row: its label 120 wide in muted, its value in the monospace and the ink, 8 apart
-      CheckBox.sheets-choice            a choice of what a sheet does, RadioButton.radio-row one of several on the selection fill once
-                                        chosen, its count in dim; ItemsControl.sheets-fields the fields under Whole item, indented
-      ListBox.sheets-choice             a segmented choice that fills its cell, each segment centred
       :is(Control).sheets-spaced        a group of a sheet's form, 14 under the one before it
       Panel.sheets-file-frame           the file card's place, 16 under what precedes it; Rectangle.sheets-dashed its dashed hairline once
                                         the file is done with, and ctl:BoxedTable.sheets-file.done the card on no fill inside it
@@ -22,8 +19,7 @@
       TextBlock.sheets-lead             a field's or a table's label 18 under what precedes it
       TextBlock.sheets-note             a line the sheet adds under a card or a table, meta size in muted, 10 under it
       TextBlock.sheets-line             a sentence of the sheet's own, meta size in the second ink, 16 under what precedes it
-      StackPanel.sheets-done            what an import did: a mark and its words 8 apart, meta size, 14 under the card; sheets-left-out the
-                                        line under it, 8 under it
+      StackPanel.sheets-done            what an import did: a mark and its words 8 apart, meta size, 14 under the card
       ctl:Note.sheets-warning             a statement that must be read, 16 under what precedes it: .warn on the warning tint, .danger on the
                                         danger tint, its icon 14 in the tone and its words in the second ink
       StackPanel.sheets-waiting         a wait: the spinner and its words in muted, 16 under what precedes it
@@ -78,28 +74,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
-  <Style Selector="CheckBox.sheets-choice">
-    <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
-  </Style>
   <Style Selector="Grid.sheets-option > TextBlock.count">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector="ItemsControl.sheets-fields">
-    <Setter Property="Margin" Value="{StaticResource KpChoiceIndent}" />
-  </Style>
-  <Style Selector="ListBox.sheets-choice">
-    <Setter Property="Background" Value="{DynamicResource KpWindow}" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="ItemsPanel">
-      <ItemsPanelTemplate>
-        <UniformGrid Rows="1" />
-      </ItemsPanelTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="ListBox.sheets-choice > ListBoxItem">
-    <Setter Property="Padding" Value="{StaticResource KpSheetsChoicePad}" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(Control).sheets-spaced">
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
@@ -215,9 +192,6 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.sheets-done.sheets-left-out">
-    <Setter Property="Margin" Value="{StaticResource KpSheetsLeftOutMargin}" />
   </Style>
 
   <Style Selector="ctl|Note.sheets-warning">

@@ -24,13 +24,12 @@ public sealed class AccentElementsTests
     [Fact]
     public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none() => HeadlessSession.On(() =>
     {
-        var text = new TextBlock { Text = "42m left", FontSize = 11 };
-        text.Classes.Add("mono");
-        text.Classes.Add("accent");
+        var link = new Button { Content = "42m left" };
+        link.Classes.Add("link");
         var badge = new Border { Child = new TextBlock { Text = "3" } };
         badge.Classes.Add("badge");
 
-        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge)));
+        Assert.Empty(Count(Row(link, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge)));
     });
 
     [Fact]
@@ -68,11 +67,11 @@ public sealed class AccentElementsTests
     });
 
     [Fact]
-    public Task A_waiting_dot_is_none() => HeadlessSession.On(() =>
+    public Task An_attention_dot_is_none() => HeadlessSession.On(() =>
     {
         var dot = new Border();
         dot.Classes.Add("dot");
-        dot.Classes.Add("waiting");
+        dot.Classes.Add("attention");
 
         Assert.Empty(Count(Row(dot)));
     });

@@ -20,14 +20,13 @@ public sealed partial class DesignScaleTests
     // 9 between a note's icon and its words, 28 above a vault screen's actions, 44 the title bar a vault screen's column sits under and 64 the room
     // the column leaves for the logo above and the links below.
     private static readonly HashSet<double> _spacing = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 30, 32, 36, 40, 44, 56, 60, 64, 84];
-    // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
-    private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
+    // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5 and 9 are the design's tag and start tile.
+    private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14];
     // 12 is a chevron's, as the design sizes a chevron.
     private static readonly HashSet<double> _icons = [12, 14, 16, 20, 26];
 
-    // Display, title, sheet title, list header and dialog title, list title, body, mono and meta, small, label, table header, and the
-    // later tag.
-    private static readonly HashSet<double> _typeSizes = [54, 20, 16, 15, 14, 13, 12.5, 12, 11.5, 11, 10];
+    // Display, title, sheet title, list header and dialog title, list title, body, mono and meta, small, label and fine.
+    private static readonly HashSet<double> _typeSizes = [54, 20, 16, 15, 14, 13, 12.5, 12, 11.5, 11];
 
     /// <summary>The design's sizes, each as its token holds it.</summary>
     private static readonly Dictionary<string, double> _designSizes = new()
@@ -64,11 +63,7 @@ public sealed partial class DesignScaleTests
         ["KpSearchWidth"] = 480,
         ["KpSheetWidth"] = 520,
         ["KpCardWidth"] = 380,
-        ["KpRowPad"] = 12,
         ["KpBarPad"] = 16,
-        ["KpItemPad"] = 36,
-        ["KpSideHeadPad"] = 16,
-        ["KpRowMargin"] = 6,
         ["KpSectionGap"] = 22,
         ["KpFontSizeTitle"] = 20,
         ["KpFontSizeBody"] = 13,
@@ -78,13 +73,24 @@ public sealed partial class DesignScaleTests
         ["KpFontSizeLabel"] = 11.5,
     };
 
+    /// <summary>The design's insets, as the rows, headings, panes and headers that take them hold them: row-pad 12, row-margin 6, side-head-pad 16, item-pad 36 and item-head-pad 30 and 18.</summary>
+    private static readonly Dictionary<string, string> _designInsets = new()
+    {
+        ["KpLineRowsPadding"] = "12,0",
+        ["KpSidebarRowPadding"] = "12,0",
+        ["KpLineRowsMargin"] = "6,0",
+        ["KpListSectionPad"] = "12,16,12,6",
+        ["KpItemColumnMargin"] = "36,0,36,24",
+        ["KpItemHeaderPad"] = "36,30,36,18",
+        ["KpPlaceHeaderPad"] = "36,30,36,18",
+    };
+
     private static readonly HashSet<string> _spacingProperties = ["Margin", "Padding", "Spacing", "RowSpacing", "ColumnSpacing", "ItemSpacing", "LineSpacing"];
 
     /// <summary>Every token that holds a negative margin, and the room it gives back. Anything else moves the element rather than joining this list.</summary>
     private static readonly Dictionary<string, string> _negativeMargins = new()
     {
         ["KpCellOutdent"] = "A value cell's inset is taken back where its words line up with words outside a cell.",
-        ["KpChangedDotMargin"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
         ["KpFormLineOutset"] = "A form field's content keeps its room and place while its line rises a pixel.",
         ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
@@ -157,6 +163,10 @@ public sealed partial class DesignScaleTests
             $"{size.Key} is {_tokens.GetValueOrDefault(size.Key, "missing")}, not {size.Value}"));
 
     [Fact]
+    public void The_tokens_hold_the_design_insets() =>
+        Assert.All(_designInsets, inset => Assert.Equal(inset.Value, _tokens.GetValueOrDefault(inset.Key, "missing")));
+
+    [Fact]
     public void Icons_are_the_five_sizes()
     {
         Assert.DoesNotContain(_tokens, token => token.Key.StartsWith("KpIconSize", StringComparison.Ordinal) && !Number(token.Value).All(_icons.Contains));
@@ -190,7 +200,7 @@ public sealed partial class DesignScaleTests
             from element in document.Descendants()
             where element.Name.LocalName is "TextBlock" or "SelectableTextBlock"
             where SizeClasses(element).Contains(12)
-            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
+            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
             where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["terminal"]))
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 

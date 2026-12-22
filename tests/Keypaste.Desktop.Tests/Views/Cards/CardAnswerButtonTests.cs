@@ -42,13 +42,13 @@ public sealed class CardAnswerButtonTests
                 Assert.Equal(words, peer.GetName());
                 Assert.Equal(name, peer.GetAutomationId());
                 Assert.Equal(primary ? FontWeight.Medium : FontWeight.Normal, Face(button).FontWeight);
-                AssertHover(card, button, primary ? "KpAccent" : "KpFillControl", primary ? "KpAccentHover" : "ButtonBackgroundPointerOver", ink);
+                AssertHover(card, button, primary ? "KpAccent" : "KpFillControl", primary ? "AccentButtonBackgroundPointerOver" : "ButtonBackgroundPointerOver", ink);
                 AssertNothingFocused(card, "hover took focus");
                 Assert.False(IsAnswered(card));
 
                 clock.Advance(PromptWindow.FrontDelay);
                 WindowInput.Press(card, button);
-                AssertFace(Face(button), primary ? "KpAccentPress" : "ButtonBackgroundPressed", ink);
+                AssertFace(Face(button), primary ? "AccentButtonBackgroundPressed" : "ButtonBackgroundPressed", ink);
                 Assert.False(IsAnswered(card));
                 WindowInput.Release(card, button);
                 AssertAnswer(card, expected);
@@ -152,7 +152,7 @@ public sealed class CardAnswerButtonTests
             Assert.Equal(targets, (once.Bounds, save.Bounds));
             AssertHover(card, save, "KpFillControl", "ButtonBackgroundPointerOver", "KpText2");
             WindowInput.Hover(card, once);
-            AssertFace(Face(once), "KpAccentHover", "KpOnAccent");
+            AssertFace(Face(once), "AccentButtonBackgroundPointerOver", "KpOnAccent");
             AutomationSurface.AssertNothingExposes(card, typed);
             Assert.False(prompt.IsAnswered);
             var deny = card.FindControl<Button>("Deny")!;

@@ -190,15 +190,6 @@
       <Style Selector="^.capsule.icon, ^.capsule.more">
         <Setter Property="Width" Value="{StaticResource KpButtonHeaderIconWidth}" />
       </Style>
-      <!-- A tree row's fold keeps its target inside the row without taking room from the label. -->
-      <Style Selector="^.fold">
-        <Setter Property="Width" Value="{StaticResource KpButtonFoldSize}" />
-        <Setter Property="Height" Value="{StaticResource KpButtonFoldSize}" />
-        <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="{StaticResource KpButtonFoldRadius}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-      </Style>
 
       <Style Selector="^.link">
         <Setter Property="Padding" Value="{StaticResource KpButtonLinkPadding}" />
@@ -225,18 +216,6 @@
         <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
       </Style>
 
-      <Style Selector="^.split-face /template/ ContentPresenter#PART_ContentPresenter, ^.split-menu /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
-      <Style Selector="^.split-face:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^.split-menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
-      <Style Selector="^.split-face:pressed /template/ ContentPresenter#PART_ContentPresenter, ^.split-menu:pressed /template/ ContentPresenter#PART_ContentPresenter, ^.split-menu:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource KpSel}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
 
       <Style Selector="^:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
@@ -334,7 +313,7 @@
     </ControlTheme>
   </Styles.Resources>
 
-  <!-- The adorner follows the live control, including asymmetric split buttons. Its shadow extends outside the hit target. -->
+  <!-- The adorner follows the live control, at its own corner radius. Its shadow extends outside the hit target. -->
   <Style Selector=":is(TemplatedControl)">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
@@ -351,33 +330,5 @@
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
 
-  <!-- A split button: one 28px pill with a line round it, its face acting and its arrow opening its menu, each its own press target and focus ring. -->
-  <Style Selector="Border.split">
-    <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-  </Style>
-  <Style Selector="Border.split-line">
-    <Setter Property="Width" Value="{StaticResource KpHairlineWidth}" />
-    <Setter Property="Background" Value="{DynamicResource KpRingSurface}" />
-  </Style>
-  <Style Selector="Button.split-face, Button.split-menu">
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Height" Value="{StaticResource KpSplitButtonInnerSize}" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="Button.split-face">
-    <Setter Property="Padding" Value="{StaticResource KpButtonSmallPadding}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpSplitButtonFaceRadius}" />
-  </Style>
-  <Style Selector="Button.split-menu">
-    <Setter Property="Width" Value="{StaticResource KpSplitButtonInnerSize}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpSplitButtonMenuRadius}" />
-  </Style>
 
 </Styles>

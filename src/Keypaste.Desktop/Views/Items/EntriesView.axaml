@@ -144,7 +144,7 @@
                     <ItemsControl ItemsSource="{Binding PickOptions}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="itemsvm:FieldPick">
-                          <Button Classes="menu-row pick-option"
+                          <Button Classes="menu-row"
                                   Command="{Binding $parent[ItemsControl].((itemsvm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Shown}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -583,7 +583,7 @@
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
-                      <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Classes="title-cell" Background="Transparent" IsVisible="{Binding !IsEditing}">
+                      <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Background="Transparent" IsVisible="{Binding !IsEditing}">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Classes.unnamed="{Binding IsUnnamed}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
                       <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
@@ -903,7 +903,7 @@
                               <ctl:SelectableValueText x:Name="ExpiryText" Classes="value" Classes.danger="{Binding IsExpired}" Text="{Binding Expiry}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </ctl:FieldCell>
                             <!-- KeePass's own expiry, which KeePassXC shows too. Cleared, it never expires. -->
-                            <ctl:FieldCell x:Name="ExpiresEditor" Classes="in-place date" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                            <ctl:FieldCell x:Name="ExpiresEditor" Classes="in-place" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                               <CalendarDatePicker x:Name="DraftExpires"
                                                   Classes="in-cell"
                                                   HorizontalAlignment="Stretch"
@@ -1296,7 +1296,7 @@
                                   Label="{x:Static res:Strings.AgentAccess}"
                                   IsVisible="{Binding ShowsAgentsRow}"
                                   ToolTip.Tip="{Binding AgentAccessTip}">
-                      <StackPanel Classes="agent-lines">
+                      <StackPanel>
                         <TextBlock x:Name="AgentAccessSummary"
                                    Classes="value"
                                    IsVisible="{Binding ShowsAgentAccessSummary}"

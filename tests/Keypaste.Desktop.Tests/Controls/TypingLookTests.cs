@@ -194,25 +194,19 @@ public sealed class TypingLookTests
     [Theory]
     [InlineData(FlowDirection.LeftToRight, 1)]
     [InlineData(FlowDirection.RightToLeft, 2)]
-    public Task Tab_rings_each_split_target_at_its_own_radius_without_moving_either(FlowDirection direction, int scale) => HeadlessSession.On(() =>
+    public Task Tab_rings_each_button_in_a_row_at_its_own_radius_without_moving_either(FlowDirection direction, int scale) => HeadlessSession.On(() =>
     {
         var start = new Button { Content = "Before" };
-        var face = new Button { Classes = { "split-face" }, Content = "Generate" };
-        var menu = new Button { Classes = { "split-menu" }, Content = new KpIcon { Icon = "chevron-down" } };
+        var face = new Button { Content = "Generate" };
+        var menu = new Button { Classes = { "icon", "ghost", "xs" }, Content = new KpIcon { Icon = "chevron-down" } };
         Avalonia.Automation.AutomationProperties.SetName(menu, "More options");
-        var line = new Border { Classes = { "split-line" } };
-        var split = new Border
-        {
-            Classes = { "split" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { face, line, menu } },
-        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { face, menu } };
         var window = new Window
         {
             Width = 260,
             Height = 140,
             FlowDirection = direction,
-            Content = new StackPanel { Margin = new Thickness(12), Spacing = 12, Children = { start, split } },
+            Content = new StackPanel { Margin = new Thickness(12), Spacing = 12, Children = { start, row } },
         };
         window.Show();
         try
@@ -220,26 +214,26 @@ public sealed class TypingLookTests
             window.SetRenderScaling(scale);
             Assert.True(start.Focus(NavigationMethod.Pointer));
             WindowInput.Drain();
-            var targets = (face.Bounds, line.Bounds, menu.Bounds);
+            var targets = (face.Bounds, menu.Bounds);
             foreach (var button in new[] { face, menu })
             {
                 Key(window, PhysicalKey.Tab, RawInputModifiers.None);
                 Assert.True(button.IsFocused);
-                Assert.Equal(targets, (face.Bounds, line.Bounds, menu.Bounds));
+                Assert.Equal(targets, (face.Bounds, menu.Bounds));
                 var ring = Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(button)!.Children));
                 Assert.False(ring.IsHitTestVisible);
-                Assert.Equal(button == face ? new CornerRadius(14, 0, 0, 14) : new CornerRadius(0, 14, 14, 0), button.CornerRadius);
+                Assert.Equal(button == face ? new CornerRadius(7) : new CornerRadius(6), button.CornerRadius);
                 Assert.Equal(button.CornerRadius, ring.CornerRadius);
                 Assert.Equal(Application.Current!.FindResource(window.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
                 AssertRing(window, button);
             }
 
             // Changing a face while it holds focus must update the live adorner.
-            menu.CornerRadius = new CornerRadius(6);
+            menu.CornerRadius = new CornerRadius(0, 14, 14, 0);
             WindowInput.Drain();
             var current = Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(menu)!.Children));
             Assert.Equal(menu.CornerRadius, current.CornerRadius);
-            Assert.Equal(targets, (face.Bounds, line.Bounds, menu.Bounds));
+            Assert.Equal(targets, (face.Bounds, menu.Bounds));
             List<Button> presses = [];
             face.Click += (_, _) => presses.Add(face);
             menu.Click += (_, _) => presses.Add(menu);
@@ -284,7 +278,7 @@ public sealed class TypingLookTests
 
     [Theory]
     [InlineData("line-rows")]
-    [InlineData("segmented")]
+    [InlineData("history")]
     public Task Focus_stays_inside_the_selected_list_row_at_both_ends(string kind) => HeadlessSession.On(() =>
     {
         var list = new ListBox { Classes = { kind }, ItemsSource = new[] { "First", "Last" }, SelectedIndex = 0 };

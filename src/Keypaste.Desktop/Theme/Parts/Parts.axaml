@@ -109,7 +109,7 @@
       <Setter Property="Opacity" Value="0" />
     </Style>
 
-    <!-- Bare inside an input cell, which draws its edge, ground and padding (Groups.axaml, FieldCell.input). -->
+    <!-- Bare inside a cell, which draws its line and padding (Groups.axaml, FieldCell.in-place). -->
     <Style Selector="^.bare">
       <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
       <Setter Property="Padding" Value="0" />
@@ -446,7 +446,7 @@
           <ctl:ToastBox Classes="cue" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}"
                         Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" />
           <!-- Over a whole window, the caption stands by the pointer instead: the drop's icon, large and muted, and what dropping does in a tag. -->
-          <StackPanel Name="PointerCaption" Classes="drop-pointer" Margin="{TemplateBinding PointerMargin}" IsVisible="False">
+          <StackPanel Name="PointerCaption" Margin="{TemplateBinding PointerMargin}" IsVisible="False">
             <ctl:KpIcon Icon="{TemplateBinding Icon}" />
             <Border>
               <TextBlock Text="{TemplateBinding Caption}" ctl:MachineRuns.Words="{TemplateBinding CaptionWords}" />
@@ -900,7 +900,6 @@
         <Panel>
         <Border Name="ErrorFocus" IsHitTestVisible="False" />
         <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
-        <Ellipse Name="ChangedDot" Width="{DynamicResource KpChangedDotSize}" Height="{DynamicResource KpChangedDotSize}" Margin="{DynamicResource KpChangedDotMargin}" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
         <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="{DynamicResource KpNameShare}" />

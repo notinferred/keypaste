@@ -19,7 +19,7 @@ public sealed class ButtonStatesTests
 {
     [Theory]
     [InlineData("", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpText2", "KpText2", "KpText2")]
-    [InlineData("primary", "KpAccent", "KpAccentHover", "KpAccentPress", "KpOnAccent", "KpOnAccent", "KpOnAccent")]
+    [InlineData("primary", "KpAccent", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "KpOnAccent", "KpOnAccent", "KpOnAccent")]
     [InlineData("danger", "KpDangerTint", "KpDangerTintHover", "KpDangerTintPressed", "KpDanger", "KpDanger", "KpDanger")]
     [InlineData("answer danger secondary", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpDanger", "KpDanger", "KpDanger")]
     [InlineData("ghost", null, "KpFillHover", "KpSel", "KpMuted", "KpInk", "KpInk")]
