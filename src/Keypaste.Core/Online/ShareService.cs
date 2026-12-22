@@ -47,8 +47,9 @@ public sealed record ExpiredShares(int Forgotten, string? Failure);
 /// <param name="client">The share server.</param>
 /// <param name="clock">What time it is.</param>
 /// <param name="home">keypaste's home, from <see cref="KeypasteHome.Resolve"/>, whose audit lines name each vault by its key there.</param>
+/// <param name="actor">Who shares and revokes, as the audit lines record it: the person in the app, or a terminal.</param>
 /// <param name="openAudit">Opens the audit log, or returns null when it cannot; the service disposes it.</param>
-public sealed class ShareService(ShareClient client, TimeProvider clock, string home, Func<AuditLog?> openAudit)
+public sealed class ShareService(ShareClient client, TimeProvider clock, string home, AuditActor actor, Func<AuditLog?> openAudit)
 {
     /// <summary>The shortest a link may last.</summary>
     public static readonly TimeSpan MinimumTtl = TimeSpan.FromMinutes(5);
@@ -661,7 +662,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             new AuditRecord
             {
                 Tool = _tool,
-                Client = new AuditClient("keypaste share", CoreInfo.Version, null),
+                Client = new AuditClient(actor, "keypaste share", CoreInfo.Version, null),
                 Args = new AuditArgs { Entry = info.What, Item = info.Item, Field = info.Field },
                 Decision = AuditDecision.Granted,
                 Method = method,

@@ -142,12 +142,45 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.All(lines, line =>
         {
             Assert.Equal("no-bridge", line.GetProperty("client").GetProperty("name").GetString());
+            Assert.Equal("agent", line.GetProperty("actor").GetString());
             Assert.Equal("granted", line.GetProperty("decision").GetString());
             Assert.Equal(lifetime.Id, line.GetProperty("session").GetString());
             Assert.Equal(VaultKey, line.GetProperty("vault").GetString());
         });
         Assert.Equal("env/dev/STRIPE_KEY", lines[1].GetProperty("args").GetProperty("entry").GetString());
         Assert.DoesNotContain(_stripe, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>An agent that names itself and its label as keypaste names its own programs is recorded as an agent on every request it can make (T-10).</summary>
+    [Theory]
+    [InlineData("keypaste")]
+    [InlineData("keypaste app")]
+    [InlineData("keypaste run")]
+    [InlineData("keypaste run --session")]
+    [InlineData("keypaste agents")]
+    [InlineData("keypaste hook zsh")]
+    [InlineData("keypaste share")]
+    [InlineData("keypaste-something")]
+    [InlineData("terminal")]
+    [InlineData("person")]
+    public async Task An_agent_with_one_of_keypastes_names_is_recorded_as_an_agent(string name)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await ConnectAsync(owner);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient(name, "1.0", name) }, Token))?.Attached);
+
+        await client.ListAsync(Listing() with { ClientLabel = name }, Token);
+        await client.FindAsync(Search() with { ClientLabel = name }, Token);
+        await client.RequestAsync(Credential() with { ClientName = name, ClientLabel = name }, Token);
+        await client.RequestSetAsync(LinkedSet() with { ClientName = name, ClientLabel = name }, Token);
+        await client.ReleaseRunAsync(Run() with { ClientName = name, ClientLabel = name }, Token);
+
+        var lines = _log.Lines();
+        Assert.Equal(["find_access", "list_entry_names", "request_credential", "request_linked_set", "run"], lines.Select(line => line.GetProperty("tool").GetString()).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(lines, line => Assert.Equal(("agent", name), (line.GetProperty("actor").GetString(), line.GetProperty("client").GetProperty("name").GetString())));
+        Assert.True(AuditReader.TryRead(_log.Path, out var entries, out _, out var error), error);
+        Assert.All(entries, entry => Assert.Equal(name, entry.Client));
     }
 
     /// <summary>A listing carries nothing of its own, so it is recorded under the client its connection attached as, counting what it named.</summary>
@@ -229,6 +262,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
                 Assert.Equal(new EntryName("env/dev", "STRIPE_KEY"), found.Entry.Listing.Name);
                 var line = Assert.Single(_log.Lines());
                 Assert.Equal("find_access", line.GetProperty("tool").GetString());
+                Assert.Equal("agent", line.GetProperty("actor").GetString());
                 Assert.Equal(("granted", "found 1 item and linked 0 more"), (line.GetProperty("decision").GetString(), line.GetProperty("reason").GetString()));
                 Assert.Equal("STRIPE", line.GetProperty("args").GetProperty("query").GetProperty("text").GetString());
                 Assert.Equal(_agent, line.GetProperty("client").GetProperty("label").GetString());
@@ -260,6 +294,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(["no-session", "invalid-request"], lines.Select(line => line.GetProperty("method").GetString()));
         Assert.All(lines, line => Assert.Equal(("find_access", "denied"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString())));
         Assert.Equal("STRIPE", lines[0].GetProperty("args").GetProperty("query").GetProperty("text").GetString());
+        Assert.All(lines, line => Assert.Equal("agent", line.GetProperty("actor").GetString()));
     }
 
     /// <summary>A person's yes is recorded before the reply is read, with what was asked and for how long, and never the value.</summary>
@@ -318,6 +353,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.All(lines, line =>
         {
             Assert.Equal("request_linked_set", line.GetProperty("tool").GetString());
+            Assert.Equal("agent", line.GetProperty("actor").GetString());
             Assert.Equal(("granted", "prompt"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
             Assert.Equal(3, line.GetProperty("args").GetProperty("set").GetProperty("of").GetInt32());
             Assert.NotNull(line.GetProperty("args").GetProperty("item").GetString());

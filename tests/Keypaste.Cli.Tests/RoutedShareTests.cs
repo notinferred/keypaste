@@ -333,6 +333,7 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Equal(id, Assert.Single(Recorded()).Id);
         Assert.Contains(owner.AuditLines(), each => each.Contains("keypaste share makes a share link, 2 views, 1h, passphrase", StringComparison.Ordinal));
         Assert.Contains(owner.AuditLines(), each => each.Contains("\"method\":\"share-created\"", StringComparison.Ordinal));
+        Assert.All(owner.AuditLines(), each => Assert.Contains("\"actor\":\"terminal\"", each, StringComparison.Ordinal));
         foreach (var secret in new[] { _value, key, passphrase })
         {
             Assert.DoesNotContain(secret, Kept(owner), StringComparison.Ordinal);

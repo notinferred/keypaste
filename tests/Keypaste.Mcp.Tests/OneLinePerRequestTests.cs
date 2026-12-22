@@ -112,6 +112,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         Assert.All(lines, line =>
         {
             Assert.Equal("granted", line.GetProperty("decision").GetString());
+            Assert.Equal("agent", line.GetProperty("actor").GetString());
             Assert.Equal(McpHarness.ClientName, line.GetProperty("client").GetProperty("name").GetString());
             Assert.Equal(McpHarness.ClientLabel, line.GetProperty("client").GetProperty("label").GetString());
             Assert.Equal(_lifetime.Id, line.GetProperty("session").GetString());
@@ -174,6 +175,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
 
         var line = Assert.Single(harness.AuditLines());
         Assert.Equal("request_credential", Field(line, "tool"));
+        Assert.Equal("agent", Field(line, "actor"));
         Assert.Equal("denied", Field(line, "decision"));
         Assert.True(_person.Withdrawn);
         Assert.Empty(_log!.Lines());

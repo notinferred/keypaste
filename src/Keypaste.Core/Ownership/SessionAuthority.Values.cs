@@ -36,7 +36,7 @@ public sealed partial class SessionAuthority
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        var client = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
+        var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
 
         AuditRecord LineOf(ValueReply reply, string? origin) =>
             RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, ValueRequester.Agent, request.Exposure, request.Session, VaultNamed(request.Vault));
@@ -383,9 +383,10 @@ public sealed partial class SessionAuthority
         }
 
         var agent = RequestRecords.RequesterKind(ValueRequester.Agent);
+        var named = requester == agent && AgentNames.IsNamed(requesterLabel);
         var (held, who) = requester switch
         {
-            _ when requester == agent && AgentNames.IsNamed(requesterLabel) => (
+            _ when named => (
                 (Func<string, bool>)(key => string.Equals(key, ApprovalGate.Asker(requesterLabel, string.Empty), StringComparison.Ordinal)),
                 requesterLabel),
             _ when requester == agent => (key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal), "an agent without a name"),
@@ -404,7 +405,7 @@ public sealed partial class SessionAuthority
             where,
             variable,
             held,
-            () => _recorder.Recorded(RequestRecords.LetAskAgain(who, where, variable, lifetime.Id, _vault.Key))) > 0;
+            () => _recorder.Recorded(RequestRecords.LetAskAgain(who, named ? who : null, where, variable, lifetime.Id, _vault.Key))) > 0;
     }
 
     private static string TerminalEditPath(EntryName name) => TerminalEdit.PathOf(name);

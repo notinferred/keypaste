@@ -115,6 +115,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Edit, line.GetProperty("tool").GetString());
+        Assert.Equal("terminal", line.GetProperty("actor").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.DoesNotContain(_sentinel, _log.Text(), StringComparison.Ordinal);
         Assert.Single(Edited);
@@ -281,6 +282,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
                 line.GetProperty("decision").GetString(),
                 line.GetProperty("method").GetString(),
                 line.GetProperty("reason").GetString())));
+        Assert.All(_log.Lines(), line => Assert.Equal("terminal", line.GetProperty("actor").GetString()));
         Assert.DoesNotContain("old-password", _log.Text(), StringComparison.Ordinal);
     }
 

@@ -664,6 +664,7 @@ public sealed class AuditLog : IDisposable
             writer.WriteString("ts", timestamp);
             writer.WriteNumber("seq", sequence);
             writer.WriteNumber("pid", Environment.ProcessId);
+            writer.WriteString("actor", AuditActors.Wire(record.Client.Actor));
 
             writer.WriteStartObject("client");
             WriteOptional(writer, "name", record.Client.Name);
@@ -698,6 +699,7 @@ public sealed class AuditLog : IDisposable
 
             WriteOptional(writer, "item", args.Item);
             WriteOptional(writer, "field", args.Field);
+            WriteOptional(writer, "agent", args.Agent);
             if (withReasonExcerpt)
             {
                 WriteOptional(writer, "reason_excerpt", args.ReasonExcerpt);

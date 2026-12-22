@@ -173,7 +173,7 @@ public sealed class OneHomeJourneyTests
                     new AuditRecord
                     {
                         Tool = "request_credential",
-                        Client = new AuditClient(_client, "1.0", _label),
+                        Client = new AuditClient(AuditActor.Agent, _client, "1.0", _label),
                         Decision = AuditDecision.Denied,
                         Method = AuditMethod.Prompt,
                         Reason = "the journey's own record",

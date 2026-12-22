@@ -305,7 +305,8 @@ internal static class AgentsCommand
         using (log)
         {
             var record = RequestRecords.AccessChange(
-                AuditClient.Of(RequestRecords.RulesClient, CoreInfo.Version, agent),
+                AuditClient.Of(AuditActor.Terminal, RequestRecords.RulesClient, CoreInfo.Version, null),
+                agent,
                 string.Empty,
                 AuditDecision.Granted,
                 AuditMethod.RulesChanged,

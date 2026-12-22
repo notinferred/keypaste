@@ -1443,6 +1443,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 #pragma warning restore RS0030
             _clock,
             KeypasteHome.Resolve(Home),
+            Core.Audit.AuditActor.Person,
             () => Core.Audit.AuditLog.TryOpen(auditPath, _clock, out var log, out _) ? log : null);
 
         return new SharingViewModel(

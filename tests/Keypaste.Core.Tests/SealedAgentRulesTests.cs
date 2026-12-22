@@ -667,6 +667,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(_rules.Ignored);
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(("access_change", "granted", SessionServer.RewroteEarlierFormReason), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("reason").GetString()));
+        Assert.Equal("keypaste", line.GetProperty("actor").GetString());
         var reply = await RequestAsync();
         Assert.Equal((AuditMethod.Allowed, _password), (reply.Method, reply.Value));
     }

@@ -119,9 +119,9 @@ public sealed class AgentActivityTests
             app.WaitFor("^setting-done ", ++changes);
             var recorded = Workspace.Lines(workspace.OwnerLog)[^1];
             Assert.Equal(
-                ("access_change", "keypaste app", _label, "granted", "rules-changed"),
-                (recorded.GetProperty("tool").GetString(), recorded.GetProperty("client").GetProperty("name").GetString(),
-                 recorded.GetProperty("client").GetProperty("label").GetString(), recorded.GetProperty("decision").GetString(),
+                ("access_change", "person", "keypaste app", _label, "granted", "rules-changed"),
+                (recorded.GetProperty("tool").GetString(), recorded.GetProperty("actor").GetString(), recorded.GetProperty("client").GetProperty("name").GetString(),
+                 recorded.GetProperty("args").GetProperty("agent").GetString(), recorded.GetProperty("decision").GetString(),
                  recorded.GetProperty("method").GetString()));
         }
     }

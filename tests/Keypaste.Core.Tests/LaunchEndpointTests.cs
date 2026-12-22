@@ -94,6 +94,7 @@ public sealed class LaunchEndpointTests : IDisposable
         var line = Assert.Single(AuditLines());
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
+        Assert.Equal("person", line.GetProperty("actor").GetString());
         Assert.Equal("1 variable(s), confirmed in the app", line.GetProperty("reason").GetString());
         Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.DoesNotContain(_token, AuditText(), StringComparison.Ordinal);

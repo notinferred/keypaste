@@ -200,7 +200,7 @@ public sealed class TotpReleaseTests : IDisposable
     public void The_audit_line_names_a_code_as_totp_and_a_seed_field_as_invalid(string field, string recorded)
     {
         var record = RequestRecords.Credential(
-            AuditClient.Of("claude-code", "1.0", "claude-code"),
+            AuditClient.Of(AuditActor.Agent, "claude-code", "1.0", "claude-code"),
             "api/GitHub",
             field,
             "sign in to finish the deploy",

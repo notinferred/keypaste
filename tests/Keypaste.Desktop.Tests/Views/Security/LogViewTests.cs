@@ -316,7 +316,7 @@ public sealed class LogViewTests
     private static AuditRecord Release(AuditMethod method, string reason) => new()
     {
         Tool = "request_credential",
-        Client = new AuditClient("claude-code", "1.2.3", null),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", null),
         Args = AuditArgs.ForCredentialRequest("env/dev/STRIPE_KEY", "password", reason),
         Decision = AuditDecision.Granted,
         Method = method,

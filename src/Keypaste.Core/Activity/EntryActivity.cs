@@ -165,7 +165,7 @@ public sealed class EntryActivity
         {
             FoldChange(folded, entry, vaultKey);
 
-            // A terminal's edit or lookup, an agent's item change, a merge and a kind change name items but release nothing, so none is a use.
+            // A terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
             if (!entry.Granted
                 || entry.At is not { } at
                 || string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
@@ -173,6 +173,7 @@ public sealed class EntryActivity
                 || string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal)
+                || string.Equals(entry.Tool, AuditTools.AccessChange, StringComparison.Ordinal)
                 || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
             {
                 continue;
@@ -206,8 +207,8 @@ public sealed class EntryActivity
                 Released(folded.ByName, Key(each), client, how, at, counted: true);
             }
 
-            // A request for one field of one entry names the field the agent was released; a grant's end releases nothing more.
-            if (named.Count == 1 && entry.Field.Length > 0 && !string.Equals(entry.Method, _untilLockedEnded, StringComparison.Ordinal))
+            // A request for one field of one entry names the field the agent was released.
+            if (named.Count == 1 && entry.Field.Length > 0)
             {
                 if (!folded.FieldsByName.TryGetValue(Key(named[0]), out var fields))
                 {
@@ -436,9 +437,6 @@ public sealed class EntryActivity
 
         return _folded.ChangesByName.GetValueOrDefault(KeyOf(entry));
     }
-
-    // How the log writes an until-locked grant's end, a line that names the field it had given.
-    private const string _untilLockedEnded = "until-locked-ended";
 
     // A granted line that changed items: an agent's change or save, a terminal's edit, or a merge.
     private static void FoldChange(AuditReleases folded, AuditEntry entry, string vaultKey)

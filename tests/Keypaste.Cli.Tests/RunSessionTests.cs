@@ -486,6 +486,7 @@ public sealed class RunSessionTests : IDisposable
         var line = Assert.Single(owner.AuditLines());
         Assert.Contains("\"method\":\"prompt\"", line, StringComparison.Ordinal);
         Assert.Contains("confirmed in the app", line, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"person\"", line, StringComparison.Ordinal);
         Assert.DoesNotContain(pass, line, StringComparison.Ordinal);
     }
 

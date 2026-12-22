@@ -2853,7 +2853,7 @@ internal static partial class ScreenDrawing
                     new AuditRecord
                     {
                         Tool = "list_entry_names",
-                        Client = new AuditClient("claude-code", "1.0.43", null),
+                        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.0.43", null),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Exposure,
                         Reason = "listed 3 item names",
@@ -2872,7 +2872,7 @@ internal static partial class ScreenDrawing
                 foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
                 {
                     Assert.True(refusals.TryAppend(
-                        RequestRecords.Value(AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
+                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
                         out var failure), failure);
                 }
             }
@@ -3231,7 +3231,7 @@ internal static partial class ScreenDrawing
                 new AuditRecord
                 {
                     Tool = "request_credential",
-                    Client = new AuditClient(client, null, null),
+                    Client = new AuditClient(AuditActor.Agent, client, null, null),
                     Args = AuditArgs.ForCredentialRequest(EntryActivity.KeyOf(entry), "password", "demo"),
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,
@@ -3787,8 +3787,8 @@ internal static partial class ScreenDrawing
                     Assert.True(log.TryAppend(record, out var failure), failure);
                 }
 
-                var claude = new AuditClient("claude-code", "1.0.43", null);
-                var cursor = new AuditClient("cursor", "1.2.4", null);
+                var claude = new AuditClient(AuditActor.Agent, "claude-code", "1.0.43", null);
+                var cursor = new AuditClient(AuditActor.Agent, "cursor", "1.2.4", null);
 
                 static AuditRecord Credential(AuditClient client, string entry, string field, AuditDecision decision, AuditMethod method, string reason, int? seconds = null, string asked = "Run the database migration for the api service.") => new()
                 {
@@ -3826,7 +3826,7 @@ internal static partial class ScreenDrawing
                 Write(TimeSpan.FromMinutes(11), new AuditRecord
                 {
                     Tool = "share",
-                    Client = new AuditClient("keypaste share", "1.0.0", null),
+                    Client = new AuditClient(AuditActor.Person, "keypaste share", "1.0.0", null),
                     Args = new AuditArgs { Entry = "env/acme-api/.env", Field = "STRIPE_SECRET_KEY" },
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.ShareCreated,
@@ -3837,7 +3837,7 @@ internal static partial class ScreenDrawing
                 Write(TimeSpan.FromMinutes(3), new AuditRecord
                 {
                     Tool = "run",
-                    Client = new AuditClient("windsurf-cascade-background-agent", "0.9.2", null),
+                    Client = new AuditClient(AuditActor.Agent, "windsurf-cascade-background-agent", "0.9.2", null),
                     Args = AuditArgs.ForRun("env/acme-api-background-worker-queue/staging", "Run the nightly re-index."),
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,

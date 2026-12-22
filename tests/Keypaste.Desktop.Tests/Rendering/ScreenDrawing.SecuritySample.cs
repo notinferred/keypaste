@@ -263,7 +263,7 @@ internal static partial class ScreenDrawing
         var parts = _logRow.Match(row.What);
         var what = parts.Groups["what"].Value.Trim();
         var result = parts.Groups["result"].Success ? parts.Groups["result"].Value.Trim() : string.Empty;
-        var client = Tool(row.Who) is { } tool ? new AuditClient(tool.Id, null, tool.Id) : new AuditClient(row.Who, null, row.Who);
+        var client = Tool(row.Who) is { } tool ? new AuditClient(AuditActor.Agent, tool.Id, null, tool.Id) : new AuditClient(row.Agent ? AuditActor.Agent : AuditActor.Person, row.Who, null, row.Who);
 
         AuditRecord Asked(string entry, string? field, AuditDecision decision, AuditMethod method, string reason = "drawn") => new()
         {
@@ -297,7 +297,7 @@ internal static partial class ScreenDrawing
         if (Regex.Match(what, @"^Allowed (?<agent>.+) until lock$") is { Success: true } allowed && Tool(allowed.Groups["agent"].Value) is { } holder)
         {
             var (field, item) = named.Count > 0 ? named[0] : ("password", "drawn");
-            client = new AuditClient(holder.Id, null, holder.Id);
+            client = new AuditClient(AuditActor.Agent, holder.Id, null, holder.Id);
             return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked);
         }
 
@@ -335,7 +335,7 @@ internal static partial class ScreenDrawing
             return new AuditRecord
             {
                 Tool = "share",
-                Client = new AuditClient("keypaste", null, "keypaste"),
+                Client = new AuditClient(AuditActor.Person, "keypaste", null, "keypaste"),
                 Args = AuditArgs.ForCredentialRequest(info.What, "password", "drawn"),
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.ShareCreated,

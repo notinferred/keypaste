@@ -505,7 +505,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** The pipe admits only the current user (`PipeOptions.CurrentUserOnly`), and the approver answers only bridges attached to its current session. Nothing that unlocks a vault crosses the pipe, frames are capped, and at most 64 connections are served.
 
-**Limit.** Another user can pre-create the Unix socket path, so requests fail closed. On Unix the socket sits under each process's `TMPDIR`, so a process with another `TMPDIR` doesn't find the approver, and one whose `TMPDIR` makes the path too long for a socket is told so; both fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
+**Limit.** Another user can pre-create the Unix socket path, so requests fail closed. On Unix the socket sits under each process's `TMPDIR`, so a process with another `TMPDIR` doesn't find the approver, and one whose `TMPDIR` makes the path too long for a socket is told so; both fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory; a same-user process that sends the request a terminal, the shell hook or a browser sends is recorded as that. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
 
 **Status.** `v0.3.0` for the per-user pipe; session binding and the recorded program 1.0.0.
 

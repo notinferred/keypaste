@@ -160,6 +160,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Merge, line.GetProperty("tool").GetString());
+        Assert.Equal("keypaste", line.GetProperty("actor").GetString());
         Assert.Equal(("granted", "merged"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
         Assert.Equal(_surface, line.GetProperty("client").GetProperty("name").GetString());
         Assert.Equal("session-one", line.GetProperty("session").GetString());

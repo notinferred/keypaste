@@ -34,7 +34,7 @@ public static class AuditText
     internal const string TimeHeader = "time (UTC)";
 
     /// <inheritdoc cref="TimeHeader"/>
-    internal const string ClientHeader = "agent";
+    internal const string ClientHeader = "who";
 
     /// <inheritdoc cref="TimeHeader"/>
     internal const string EntryHeader = "item";
@@ -93,7 +93,7 @@ public static class AuditText
             [
                 doubted && unverified!.Contains(entry.Line) ? UnverifiedMark : " ",
                 When(entry),
-                Or(entry.Client),
+                Who(entry),
                 Folded(entry) is { Length: > 0 } folded ? folded : Or(Place(entry)),
                 Or(entry.Decision),
                 entry.ReasonUnread ? $"{Or(entry.Method)} {UnreadMark}" : Or(entry.Method),
@@ -130,6 +130,15 @@ public static class AuditText
 
         return lines;
     }
+
+    // An agent is marked whatever it calls itself, so none reads as the person or as one of keypaste's own programs.
+    private static string Who(AuditEntry entry) => entry.Actor switch
+    {
+        AuditActor.Agent => $"{Or(entry.Client)} (agent)",
+        AuditActor.Person => "you",
+        AuditActor.Keypaste => entry.Client.Length > 0 ? entry.Client : "keypaste",
+        _ => Or(entry.Client),
+    };
 
     /// <summary>What a summary or removal line stands for, in words, for the CLI and the app alike.</summary>
     /// <param name="entry">A line of the log.</param>

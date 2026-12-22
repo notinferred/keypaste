@@ -411,6 +411,9 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(3, _channel.ValuePrompts.Count);
         var cleared = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Contains("let claude-code ask again for STRIPE_KEY", cleared.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal("person", cleared.GetProperty("actor").GetString());
+        Assert.Equal(_agent, cleared.GetProperty("args").GetProperty("agent").GetString());
+        Assert.False(cleared.GetProperty("client").TryGetProperty("label", out _));
     }
 
     [Fact]

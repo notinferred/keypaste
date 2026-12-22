@@ -436,7 +436,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
 
         return log is not null && log.TryAppend(
-            RequestRecords.KindChange(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), name, to, moves, confirmed, Lifetime?.Id, Identity?.Key),
+            RequestRecords.KindChange(Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), name, to, moves, confirmed, Lifetime?.Id, Identity?.Key),
             out _);
     }
 
@@ -451,7 +451,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
 
         return log is not null && log.TryAppend(
-            RequestRecords.Pick(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), clash, holder, "Projects", Lifetime?.Id, Identity?.Key),
+            RequestRecords.Pick(Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), clash, holder, RequestRecords.Projects, Lifetime?.Id, Identity?.Key),
             out _);
     }
 
