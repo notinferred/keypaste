@@ -1,7 +1,7 @@
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// The terms of use, asked the first time something needs keypaste's online services: signing in, making a share link or

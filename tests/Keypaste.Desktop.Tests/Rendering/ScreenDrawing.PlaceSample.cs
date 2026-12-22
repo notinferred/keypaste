@@ -42,7 +42,7 @@ internal static partial class ScreenDrawing
         ["A30-settings-general--shortcut-taken"] = "the shortcut another app holds isn't in the sample",
         ["143-uninstall"] = "the Remove row's focus isn't in the sample",
         ["144-uninstall-confirm"] = "the uninstall sheet isn't in the sample",
-        ["141-terms"] = "the terms sheet isn't in the sample",
+        ["141-terms"] = "the sample omits the terms text, and the app opens its bundled terms in a separate window over its caller",
         ["A32-settings-account-delete--ask"] = "the delete ask comes from Delete account…, which the sample doesn't record",
         ["A32-settings-account-delete--deleting"] = "the delete in progress isn't in the sample",
         ["A33-settings-browser--rest"] = "its paired browsers come from pairings the extension makes with keys of its own, which the sample doesn't give",

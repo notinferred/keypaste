@@ -13,7 +13,6 @@ ViewModels/IOpensItem.cs
 ViewModels/LeftOutRow.cs
 ViewModels/LockedVaultViewModel.cs
 ViewModels/MergeNotice.cs
-ViewModels/MigrationSummaryViewModel.cs
 ViewModels/NewItemViewModel.cs
 ViewModels/PlaceSection.cs
 ViewModels/RestoreBackupViewModel.cs
@@ -21,7 +20,6 @@ ViewModels/SameNameTells.cs
 ViewModels/SecretField.cs
 ViewModels/ShellHookLine.cs
 ViewModels/SightNotes.cs
-ViewModels/TermsAgreementViewModel.cs
 ViewModels/TrashRow.cs
 ViewModels/TrashViewModel.cs
 ViewModels/TypedReveal.cs
@@ -30,8 +28,6 @@ ViewModels/UnlockViewModel.cs
 ViewModels/VaultChoice.cs
 ViewModels/VaultHue.cs
 ViewModels/WindowThread.cs
-Views/AboutWindow.axaml
-Views/AboutWindow.axaml.cs
 Views/ComputerRemovalDialog.axaml
 Views/ComputerRemovalDialog.axaml.cs
 Views/ComputerRemovalForms.axaml
@@ -43,20 +39,12 @@ Views/FirstRunView.axaml.cs
 Views/InterfaceZoom.cs
 Views/LockedVaultView.axaml
 Views/LockedVaultView.axaml.cs
-Views/MigrationSummaryWindow.axaml
-Views/MigrationSummaryWindow.axaml.cs
 Views/NewItemMenu.cs
 Views/OpenerProcess.cs
 Views/PlaceFrame.axaml
 Views/PlaceFrame.axaml.cs
 Views/PlatformWebLauncher.cs
 Views/StorageProviderPicker.cs
-Views/TermsAgreementWindow.axaml
-Views/TermsAgreementWindow.axaml.cs
-Views/TermsLink.axaml
-Views/TermsLink.axaml.cs
-Views/TermsWindow.axaml
-Views/TermsWindow.axaml.cs
 Views/TrashView.axaml
 Views/TrashView.axaml.cs
 Views/UnlockForm.axaml

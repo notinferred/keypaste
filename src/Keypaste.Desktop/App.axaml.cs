@@ -42,6 +42,7 @@ using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop;

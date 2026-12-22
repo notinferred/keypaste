@@ -1,0 +1,69 @@
+<sheets:SheetWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Sheets"
+                    x:Class="Keypaste.Desktop.Views.Sheets.MigrationSummaryWindow"
+                    x:DataType="vm:MigrationSummaryViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="{x:Static res:Strings.ProjectFoldersNowLinkByASealedFile}"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Resources>
+    <DataTemplate x:Key="MigrationFolder" x:DataType="vm:MigrationSummaryRow">
+      <Border Classes="migration-row">
+        <DockPanel>
+          <ctl:KpIcon Classes="small migration-mark" />
+          <Grid Classes="migration-details" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+            <TextBlock Classes="mono" Text="{Binding Folder}" TextWrapping="Wrap" />
+            <TextBlock Grid.Column="1" Classes="migration-end" Text="{Binding End}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary body" Text="{Binding Helper}"
+                       ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
+          </Grid>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+
+  <ctl:SheetBox Classes="windowed" KeyboardNavigation.TabNavigation="Cycle" AutomationProperties.AutomationId="MigrationSummary">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Name="TitleText" Classes="dialog-title" Text="{x:Static res:Strings.ProjectFoldersNowLinkByASealedFile}" />
+      <ScrollViewer Name="SheetBody" Focusable="False" Grid.Row="1" Classes="sheets-scroll" AutomationProperties.Name="{x:Static res:Strings.ProjectFoldersNowLinkByASealedFile}">
+        <StackPanel>
+          <TextBlock Name="LineText" Classes="sheets-sub" Text="{Binding Line}" ctl:MachineRuns.Words=".env.keypaste" />
+
+          <StackPanel Name="SealedGroup" Classes="migration-group" IsVisible="{Binding HasSealed}">
+            <TextBlock Classes="migration-label" Text="{Binding SealedHeading}" />
+            <ItemsControl Classes="migration-sealed" ItemsSource="{Binding Sealed}" ItemTemplate="{StaticResource MigrationFolder}" />
+          </StackPanel>
+
+          <StackPanel Name="NowDevGroup" Classes="migration-group" IsVisible="{Binding HasNowDev}">
+            <TextBlock Classes="migration-label" Text="{Binding NowDevHeading}" />
+            <ItemsControl Classes="migration-stage" ItemsSource="{Binding NowDev}" ItemTemplate="{StaticResource MigrationFolder}" />
+          </StackPanel>
+
+          <StackPanel Name="LeftGroup" Classes="migration-group" IsVisible="{Binding HasLeft}">
+            <TextBlock Classes="migration-label" Text="{Binding LeftHeading}" />
+            <ItemsControl ItemsSource="{Binding Left}" ItemTemplate="{StaticResource MigrationFolder}" />
+          </StackPanel>
+
+          <StackPanel Name="WaitingGroup" Classes="migration-group" IsVisible="{Binding HasWaiting}">
+            <TextBlock Classes="migration-label" Text="{Binding WaitingHeading}" />
+            <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource MigrationFolder}" />
+          </StackPanel>
+
+          <TextBlock Name="KeptText" Classes="sheets-note" Text="{Binding KeptNote}"
+                     ctl:MachineRuns.Words="projects.json.1.0.0" IsVisible="{Binding HasKeptNote}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot">
+        <StackPanel>
+          <Button Name="MigrationOpenProjects" Content="{x:Static res:Strings.OpenProjects}" />
+          <Button Name="MigrationDone" Classes="primary" Content="{x:Static res:Strings.Done}" IsCancel="True" IsDefault="True" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </ctl:SheetBox>
+</sheets:SheetWindow>

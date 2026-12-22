@@ -1,17 +1,7 @@
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
-
-/// <summary>One folder on the migration summary: the folder, what its row ends with, and a line under it, or none.</summary>
-/// <param name="Folder">The folder, the home folder as <c>~</c>.</param>
-/// <param name="End">The project or the reason, at the row's end.</param>
-/// <param name="Helper">What to do next, under the folder, or null.</param>
-/// <param name="Machine">The command in <paramref name="Helper"/>, set in the monospace, or null.</param>
-internal sealed record MigrationSummaryRow(string Folder, string End, string? Helper, string? Machine = null)
-{
-    internal bool HasHelper => Helper is not null;
-}
+namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
 /// What release 1.0.0's folder links became at a vault's first unlock, said once: the folders sealed and allowed, those that load dev

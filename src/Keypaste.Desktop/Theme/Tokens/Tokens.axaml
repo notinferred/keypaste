@@ -127,6 +127,7 @@
   </ResourceDictionary.ThemeDictionaries>
 
   <!-- Effect: the shadow of cards and windows above others. -->
+  <BoxShadows x:Key="KpNoShadow">none</BoxShadows>
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
   <!-- Type. Gantari and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own;
@@ -957,6 +958,25 @@
   <Thickness x:Key="KpListScopeMargin">18,0,16,8</Thickness>
 
   <!-- Sheets (Theme/Patterns/Sheets.axaml): import, export and share, their file card, fields, notes and footer, as the app additions' A60 to A62 draw them. -->
+  <Thickness x:Key="KpSheetWindowShadowRoom">24</Thickness>
+  <x:Double x:Key="KpAboutSectionGap">16</x:Double>
+  <x:Double x:Key="KpAboutVersionGap">4</x:Double>
+  <x:Double x:Key="KpAboutLicenceGap">2</x:Double>
+  <x:Double x:Key="KpTermsMaxHeight">540</x:Double>
+  <Thickness x:Key="KpTermsSectionsMargin">0,22,0,14</Thickness>
+  <Thickness x:Key="KpTermsSectionMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpTermsHeadingGap">4</x:Double>
+  <x:Double x:Key="KpTermsLineHeight">20.15</x:Double>
+  <Thickness x:Key="KpTermsParagraphMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpTermsFootMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpTermsFootPadding">0,14,0,0</Thickness>
+  <Thickness x:Key="KpTermsLinksMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpTermsLinksGap">6</x:Double>
+  <Thickness x:Key="KpMigrationGroupMargin">0,18,0,0</Thickness>
+  <Thickness x:Key="KpMigrationRowPadding">0,6</Thickness>
+  <Thickness x:Key="KpMigrationMarkMargin">0,2,10,0</Thickness>
+  <x:Double x:Key="KpMigrationColumnGap">10</x:Double>
+  <x:Double x:Key="KpMigrationHelperGap">2</x:Double>
   <Thickness x:Key="KpSheetsSubMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpSheetsFileMargin">0,16,0,0</Thickness>
   <Thickness x:Key="KpSheetsFilePad">14,12</Thickness>

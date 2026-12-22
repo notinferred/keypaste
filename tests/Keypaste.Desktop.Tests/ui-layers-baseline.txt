@@ -3,8 +3,6 @@ Agents/AgentActivityView.axaml ControlTheme 1
 Projects/EnvSetsView.axaml ControlTheme 1
 Cards/FileSealWindow.axaml Style 4
 Items/NewItemSheet.axaml ControlTheme 3
-MigrationSummaryWindow.axaml Style 3
 Search/SearchBarView.axaml ControlTheme 1
 Security/LogView.axaml ControlTheme 1
-TermsWindow.axaml Style 2
 TrashView.axaml ControlTheme 1

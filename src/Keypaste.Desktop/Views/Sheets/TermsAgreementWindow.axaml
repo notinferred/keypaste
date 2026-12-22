@@ -1,0 +1,32 @@
+<sheets:SheetWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Sheets"
+                    x:Class="Keypaste.Desktop.Views.Sheets.TermsAgreementWindow"
+                    x:DataType="vm:TermsAgreementViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="{x:Static res:Strings.TermsOfUse}"
+                    WindowStartupLocation="CenterOwner">
+
+  <ctl:SheetBox Classes="windowed" KeyboardNavigation.TabNavigation="Cycle">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.TermsOfUse}" />
+      <ScrollViewer Name="SheetBody" Focusable="False" Grid.Row="1" Classes="sheets-scroll" AutomationProperties.Name="{x:Static res:Strings.TermsOfUse}">
+        <StackPanel>
+          <TextBlock Name="AgreementText" Classes="sheets-sub" Text="{Binding Agreement}" />
+          <sheets:TermsLink DataContext="{Binding Terms}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </ScrollViewer>
+      <!-- Agree has no default key. Return starts on Cancel and Escape always cancels. -->
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot">
+        <StackPanel>
+          <Button Name="Deny" Content="{x:Static res:Strings.Cancel}" IsCancel="True" />
+          <Button Name="Agree" Classes="primary" Content="{x:Static res:Strings.Agree}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </ctl:SheetBox>
+</sheets:SheetWindow>

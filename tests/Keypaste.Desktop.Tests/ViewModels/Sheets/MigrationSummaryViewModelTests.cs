@@ -2,11 +2,12 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core.Projects;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
-namespace Keypaste.Desktop.Tests.ViewModels;
+namespace Keypaste.Desktop.Tests.ViewModels.Sheets;
 
 /// <summary>
 /// The migration summary (screen 3A): one group per outcome, each folder a row with its project or reason at the end,
@@ -84,6 +85,8 @@ public sealed class MigrationSummaryViewModelTests
             Assert.Contains("Now loads dev · 1", texts);
             Assert.Contains(Shown("code", "billing"), texts);
             Assert.Contains("vault Work · sealed when you unlock it", texts);
+            var marks = window.GetVisualDescendants().OfType<KpIcon>().Where(icon => icon.IsEffectivelyVisible && icon.Classes.Contains("migration-mark"));
+            Assert.Equal(["check", "check", "check", "alert-triangle"], marks.Select(icon => icon.Icon));
             Assert.Equal(["Open Projects", "Done"], window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).Select(button => button.Content as string));
 
             Press(window.FindControl<Button>("MigrationOpenProjects")!);

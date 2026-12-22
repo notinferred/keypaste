@@ -1,12 +1,12 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.ViewModels.Sheets;
 
-namespace Keypaste.Desktop.Views;
+namespace Keypaste.Desktop.Views.Sheets;
 
 /// <summary>The migration summary: shown once after the unlock that moved a vault's 1.0.0 folder links, with Open Projects and Done.</summary>
-internal sealed partial class MigrationSummaryWindow : PromptWindow
+internal sealed partial class MigrationSummaryWindow : SheetWindow
 {
     /// <summary>For the XAML loader alone; the app shows the window with its summary.</summary>
     public MigrationSummaryWindow()
@@ -20,11 +20,11 @@ internal sealed partial class MigrationSummaryWindow : PromptWindow
     {
         AvaloniaXamlLoader.Load(this);
         DataContext = summary;
-        FrameCard();
+        FrameSheet();
 
         var done = this.FindControl<Button>("MigrationDone")!;
         done.Click += (_, _) => Close();
-        Opened += (_, _) => done.Focus();
+        Opened += (_, _) => done.Focus(NavigationMethod.Tab);
 
         var open = this.FindControl<Button>("MigrationOpenProjects")!;
         open.IsVisible = openProjects is not null;

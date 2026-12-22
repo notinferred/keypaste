@@ -402,6 +402,7 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}"
@@ -409,13 +410,18 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
-                BoxShadow="{StaticResource KpShadow}">
+                BoxShadow="{TemplateBinding BoxShadow}">
           <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
         </Border>
       </ControlTemplate>
     </Setter>
-    <Style Selector="^.sheet">
+    <Style Selector="^.sheet, ^.windowed">
       <Setter Property="Width" Value="{DynamicResource KpSheetWidth}" />
+    </Style>
+    <Style Selector="^.windowed">
+      <Setter Property="Margin" Value="{StaticResource KpSheetWindowShadowRoom}" />
+    </Style>
+    <Style Selector="^.sheet">
       <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Top" />
