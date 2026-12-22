@@ -1043,6 +1043,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.Entries => ItemsScreen(),
             DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, ShowToast, name => OpenEntry(name, itemsVault))
             {
+                GeneratorPreferences = Preferences,
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
                 ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
@@ -1280,7 +1281,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1490,7 +1491,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         // The vault in view keeps what the popover makes, as it is the one the person is working in.
         var vault = ShownSession;
-        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), CloseGenerator, Preferences);
     }
 
     /// <summary>Generate ▾ › History…: the vault's generator history, as a dialog over whatever screen is showing.</summary>

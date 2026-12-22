@@ -195,6 +195,9 @@ public sealed record AppSettings
     /// <summary>The version of the terms of use the person last agreed to or changed crash reports under, or null.</summary>
     public string? TermsAgreed { get; init; }
 
+    /// <summary>The desktop generator's choices, or null until changed.</summary>
+    public GeneratorOptions? Generator { get; init; }
+
     /// <summary>How the person left the desktop app's window, or null until it has been kept or when the file's bounds make no window.</summary>
     public WindowLayout? Window { get; init; }
 
@@ -436,6 +439,11 @@ public sealed record AppSettings
             }
         }
 
+        if (document.Tables.FirstOrDefault(IsGeneratorSection) is { } generator)
+        {
+            settings = settings with { Generator = GeneratorOptions.Read(generator) };
+        }
+
         if (document.Tables.FirstOrDefault(IsWindowSection) is { } window)
         {
             settings = settings with { Window = ReadWindow(window) };
@@ -659,6 +667,7 @@ public sealed record AppSettings
         var section = existing.Tables.FirstOrDefault(table => string.Equals(table.Name, SectionName, StringComparison.Ordinal));
 
         // With no layout to write, a [[window]] whose bounds did not read stays as a hand edit left it, among the other sections.
+        var generator = settings.Generator is null ? null : existing.Tables.FirstOrDefault(IsGeneratorSection);
         var window = layout is null ? null : existing.Tables.FirstOrDefault(IsWindowSection);
         var log = existing.Tables.FirstOrDefault(IsLogSection);
         var recommendations = existing.Tables.FirstOrDefault(IsRecommendationsSection);
@@ -674,6 +683,15 @@ public sealed record AppSettings
             if (section is not null && !TryWrite(writer, section.Pairs.Where(pair => !_knownKeys.Contains(pair.Key, StringComparer.Ordinal))))
             {
                 return false;
+            }
+
+            if (settings.Generator is { } options)
+            {
+                options.Write(writer);
+                if (generator is not null && !TryWrite(writer, generator.Pairs.Where(pair => !GeneratorOptions.Known(pair.Key))))
+                {
+                    return false;
+                }
             }
 
             if (layout is not null)
@@ -795,7 +813,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -861,6 +879,8 @@ public sealed record AppSettings
     /// <remarks>A path holding a quote, a control character or, on Unix, a backslash cannot; nor can one longer than the file's strings.</remarks>
     internal static bool CanRecord(string vaultPath) =>
         new TomlWriter(TomlLimits.Paths).CanWrite(VaultKey, RecentVaults.Portable(vaultPath), _vaultComment);
+
+    private static bool IsGeneratorSection(TomlTable table) => string.Equals(table.Name, GeneratorOptions.Section, StringComparison.Ordinal);
 
     private static bool IsWindowSection(TomlTable table) => string.Equals(table.Name, WindowSectionName, StringComparison.Ordinal);
 

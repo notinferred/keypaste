@@ -30,6 +30,64 @@ public sealed class AppSettingsTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Generator_options_keep_sets_without_pasted_sequences_or_duplicates()
+    {
+        const string pasted = "zZ11!a_#zA¶";
+        const string punctuation = "~!~#!";
+        var initial = SecretRecipe.For(PasswordRecipe.Default with
+        {
+            Length = 48,
+            SymbolSet = punctuation,
+            Excluded = pasted,
+            MinimumDigits = 2,
+            MinimumSymbols = 1,
+        });
+        var words = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = 9, Separator = '·', Capitalize = true, AddNumber = true });
+        var choices = GeneratorOptions.Default.WithRecipe(initial).WithRecipe(words);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Generator = choices }));
+        var body = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain(pasted, body, StringComparison.Ordinal);
+        Assert.DoesNotContain(punctuation, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("!#1AZ_az", body, StringComparison.Ordinal);
+
+        Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_directory, Path.Combine(_directory, "one.kdbx"), onlyIfNone: true));
+        var read = Assert.IsType<GeneratorOptions>(AppSettings.Load(SettingsFile).Generator);
+        Assert.Equal(choices, read);
+        Assert.True(read.UseWords);
+        Assert.Equal(words.Words, read.Passphrase);
+        Assert.Equal("!#~", read.Password.SymbolSet);
+        Assert.Equal("!#1AZ_az", read.Password.Excluded);
+        Assert.Equal(initial.Characters.Characters().Order(), read.Password.Characters().Order());
+        Assert.Equal(48, read.Password.Length);
+        Assert.Equal(2, read.Password.MinimumDigits);
+        Assert.Equal(1, read.Password.MinimumSymbols);
+        Assert.Same(read, read.WithRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 0 })));
+    }
+
+    [Theory]
+    [InlineData("length = 48", "length = 0")]
+    [InlineData("uppercase", "unknown")]
+    [InlineData("words = 6", "words = 0")]
+    [InlineData("separator = 46", "separator = 999999")]
+    [InlineData("minimum_digits = 0", "minimum_digits = 49")]
+    [InlineData("minimum_symbols = 0", "minimum_symbols = 2147483647")]
+    [InlineData("separator = 46", "separator = 55296")]
+    [InlineData("length = 48", "length = 48\nleave_out = \"FFFFFFFFFFFFFFFFFFFFFFFF\"")]
+    [InlineData("length = 48", "length = 48\nsymbols = \"not a set\"")]
+    public void Broken_generator_preferences_leave_the_rest_of_the_file_intact(string before, string after)
+    {
+        var choices = GeneratorOptions.Default.WithRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 48 }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 600, Generator = choices }));
+        var file = File.ReadAllText(SettingsFile);
+        file = file.Replace(before, after, StringComparison.Ordinal);
+        File.WriteAllText(SettingsFile, file);
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var read));
+        Assert.Null(read.Generator);
+        Assert.Equal(600, read.IdleTimeoutSeconds);
+        Assert.Equal(file, File.ReadAllText(SettingsFile));
+    }
+
     /// <summary>The local account holds each vault opened once, in order, beside the chosen vault and every preference, which it leaves as they were.</summary>
     [Fact]
     public void The_local_account_holds_each_vault_opened_and_keeps_the_rest_of_the_file()

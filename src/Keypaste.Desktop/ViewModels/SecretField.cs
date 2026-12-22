@@ -68,6 +68,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     [ObservableProperty]
     internal partial bool IsGenerated { get; private set; }
 
+    // The preview and the form share the history IDs returned by successful saves of this generated value.
+    internal HashSet<string>? GeneratedHistoryIds { get; private set; }
+
     /// <summary>A key typed or pasted replaced a generated value.</summary>
     internal event EventHandler? GeneratedValueReplaced;
 
@@ -86,7 +89,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         PasswordGenerator.Append(recipe, _buffer);
         Note = string.Empty;
         IsGenerated = true;
-        Changed();
+        Changed(historyIds: new HashSet<string>(StringComparer.Ordinal));
     }
 
     /// <summary>Takes <paramref name="source"/>'s value, character by character, as a generated one that is moved to the form that keeps it.</summary>
@@ -108,7 +111,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         Note = string.Empty;
         IsGenerated = source.IsGenerated;
-        Changed();
+        Changed(historyIds: source.GeneratedHistoryIds);
     }
 
     /// <summary>Takes a value the generator history kept, as a generated one, so the next key typed replaces it whole.</summary>
@@ -425,6 +428,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         ForgetOpening();
         CancelPaste();
         _buffer.Dispose();
+        GeneratedHistoryIds = null;
         _disposed = true;
         Note = string.Empty;
 
@@ -447,8 +451,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return true;
     }
 
-    private void Changed(bool loaded = false)
+    private void Changed(bool loaded = false, HashSet<string>? historyIds = null)
     {
+        GeneratedHistoryIds = historyIds;
         CancelPaste();
         _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));

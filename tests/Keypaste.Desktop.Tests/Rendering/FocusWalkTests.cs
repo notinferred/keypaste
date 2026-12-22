@@ -100,6 +100,9 @@ public sealed class FocusWalkTests
             var body = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "GeneratorBody" && panel.IsEffectivelyVisible);
             var regenerate = body.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RegenerateGenerated");
             Assert.False(regenerate.IsEffectivelyEnabled);
+            var preview = body.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.Name == "GeneratedValue");
+            Assert.False(preview.IsRevealed);
+            Assert.Empty(preview.Rendered);
             var selected = body.GetVisualDescendants().OfType<RadioButton>().Single(button => button.IsChecked == true && button.Classes.Contains("generator-chip"));
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager!.GetFocusedElement());
             Assert.True(focused == selected, $"New value is disabled. Expected {selected.Name}, found {focused.Name}.");

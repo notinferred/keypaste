@@ -7,8 +7,8 @@
     The history sheet uses a boxed table with actions on hover.
     Classes:
       SheetBox.generator           the popover: generator-width on the menu surface, 14 in
-      Border.generator-value       the value: mono 15 medium in ink, a hairline under it, its eye and New value at its end; its box one line
-                                   high, words two, and a longer value wraps and scrolls inside it, so nothing under it moves as it grows
+      Border.generator-value       the value: mono 15 medium in ink, a hairline under it, its eye and New value at its end; its box three lines
+                                   high, and a longer value wraps and scrolls inside it, so nothing under it moves as it grows
       StackPanel.generator-mode    Password and Passphrase, 6 under the value
       Grid.generator-row           a setting's row: 36 high, 4 in, its label in a 64 column at the meta size in text2, 10 apart
       StackPanel.generator-sets    a row's choices at its end, 4 apart
@@ -40,23 +40,24 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorValueSpacing}" />
   </Style>
   <!-- The value keeps its box however long it grows, its scroll bar in view while it runs past, so a slider being dragged stays under the pointer. -->
-  <Style Selector="Border.generator-value > Grid > ScrollViewer">
+  <Style Selector="Border.generator-preview:focus-within">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+  </Style>
+  <Style Selector="Border.generator-preview > ScrollViewer">
     <Setter Property="Height" Value="{StaticResource KpGeneratorValueHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
-  <Style Selector="Border.generator-value.words > Grid > ScrollViewer">
-    <Setter Property="Height" Value="{StaticResource KpGeneratorValueWordsHeight}" />
-  </Style>
-  <Style Selector="Border.generator-value > Grid > ScrollViewer /template/ ScrollBar">
+  <Style Selector="Border.generator-preview > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
-  <Style Selector="Border.generator-value > Grid > ScrollViewer > ctl|RevealedValue">
+  <Style Selector="Border.generator-preview > ScrollViewer > ctl|GeneratedPreview">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpGeneratorValueFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.generator-value > Grid > Button, Border.generator-value > Grid > ctl|RevealButton">
     <Setter Property="Width" Value="{StaticResource KpGeneratorValueButtonSize}" />

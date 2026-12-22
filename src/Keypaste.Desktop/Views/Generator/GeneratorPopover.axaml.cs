@@ -26,6 +26,7 @@ namespace Keypaste.Desktop.Views.Generator;
 internal sealed partial class GeneratorPopover : UserControl
 {
     private const double _gap = 6;
+    private const double _edge = 8;
     private const double _rise = 4;
 
     private static readonly TimeSpan _enter = TimeSpan.FromMilliseconds(150);
@@ -35,7 +36,9 @@ internal sealed partial class GeneratorPopover : UserControl
 
     private readonly Canvas _layer;
     private readonly SheetBox _card;
-    private readonly RevealedValue _preview;
+    private readonly GeneratedPreview _preview;
+    private readonly ScrollViewer _valueBox;
+    private Rect _viewport;
     private IInputElement? _returnTo;
     private GeneratorPopoverViewModel? _shown;
     private IDisposable? _leaving;
@@ -50,14 +53,20 @@ internal sealed partial class GeneratorPopover : UserControl
         AvaloniaXamlLoader.Load(this);
         _layer = this.FindControl<Canvas>("PopoverLayer")!;
         _card = this.FindControl<SheetBox>("GeneratorCard")!;
-        _preview = this.FindControl<RevealedValue>("GeneratedValue")!;
+        _preview = this.FindControl<GeneratedPreview>("GeneratedValue")!;
+        _valueBox = this.FindControl<ScrollViewer>("GeneratedValueBox")!;
 
         // The card takes only an open generator, never the shell's context it would inherit before one opens.
         _card.DataContext = null;
         _layer.PointerPressed += OnPressedOutside;
         _card.PointerPressed += (_, e) => e.Handled = true;
         _card.SizeChanged += (_, _) => Place();
-        _layer.SizeChanged += (_, _) => Place();
+        // At high zoom the shell can be wider than the visible part of its window.
+        _layer.EffectiveViewportChanged += (_, e) =>
+        {
+            _viewport = e.EffectiveViewport;
+            Place();
+        };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         var length = this.FindControl<Slider>("LengthSlider")!;
         var words = this.FindControl<Slider>("WordsSlider")!;
@@ -107,6 +116,11 @@ internal sealed partial class GeneratorPopover : UserControl
         Dispatcher.UIThread.Post(
             () =>
             {
+                if (!ReferenceEquals(_shown, opened))
+                {
+                    return;
+                }
+
                 Place();
                 _preview.BeginReveal();
                 Control? target = this.FindControl<Button>("RegenerateGenerated");
@@ -127,6 +141,7 @@ internal sealed partial class GeneratorPopover : UserControl
         RevealedValue.ShownChanged -= OnPreviewShownChanged;
         _shown = null;
         _preview.EndReveal();
+        ResetPreview();
         _layer.IsHitTestVisible = false;
 
         if (_returnTo is InputElement { IsEffectivelyVisible: true } returnTo)
@@ -138,19 +153,30 @@ internal sealed partial class GeneratorPopover : UserControl
         Leave();
     }
 
-    private void OnValueChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(
-        () =>
-        {
-            if (_shown is not null && _showsOnItsOwn && !_preview.IsRevealed)
+    private void OnValueChanged(object? sender, EventArgs e)
+    {
+        ResetPreview();
+        Dispatcher.UIThread.Post(
+            () =>
             {
-                _preview.BeginReveal();
-            }
-        },
-        DispatcherPriority.Background);
+                if (ReferenceEquals(sender, _shown) && _showsOnItsOwn && !_preview.IsRevealed)
+                {
+                    _preview.BeginReveal();
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
+    private void ResetPreview()
+    {
+        _preview.Reset();
+        _valueBox.Offset = default;
+    }
 
     // A shown preview that ends while it still has a value was hidden on purpose; one that ends because settings were refused had nothing to show.
     private void OnPreviewShownChanged()
     {
+        ResetPreview();
         if (_preview.IsRevealed)
         {
             _previewWasShown = true;
@@ -230,6 +256,10 @@ internal sealed partial class GeneratorPopover : UserControl
             return;
         }
 
+        var bounds = new Rect(_layer.Bounds.Size);
+        var view = _viewport.Width > 0 ? bounds.Intersect(_viewport) : bounds;
+        _card.MaxWidth = Math.Max(0, view.Width - (2 * _edge));
+        _card.MaxHeight = Math.Max(0, view.Height - (2 * _edge));
         var size = _card.Bounds.Size;
         var anchor = AnchorBounds();
         double left;
@@ -238,18 +268,18 @@ internal sealed partial class GeneratorPopover : UserControl
         if (anchor is { } at)
         {
             left = at.Right - size.Width;
-            OpensDownward = at.Bottom + _gap + size.Height <= _layer.Bounds.Height || at.Top - _gap - size.Height < 0;
+            OpensDownward = at.Bottom + _gap + size.Height <= view.Bottom - _edge || at.Top - _gap - size.Height < view.Top + _edge;
             top = OpensDownward ? at.Bottom + _gap : at.Top - _gap - size.Height;
         }
         else
         {
             OpensDownward = true;
-            left = (_layer.Bounds.Width - size.Width) / 2;
-            top = 56;
+            left = view.Center.X - (size.Width / 2);
+            top = view.Top + 56;
         }
 
-        Canvas.SetLeft(_card, Math.Clamp(left, 8, Math.Max(8, _layer.Bounds.Width - size.Width - 8)));
-        Canvas.SetTop(_card, Math.Clamp(top, 8, Math.Max(8, _layer.Bounds.Height - size.Height - 8)));
+        Canvas.SetLeft(_card, Math.Clamp(left, view.Left + _edge, Math.Max(view.Left + _edge, view.Right - size.Width - _edge)));
+        Canvas.SetTop(_card, Math.Clamp(top, view.Top + _edge, Math.Max(view.Top + _edge, view.Bottom - size.Height - _edge)));
     }
 
     // The control that opened it, or the field row it sits in, or for Generate password… from a menu, the title bar's New it came from.
@@ -285,7 +315,39 @@ internal sealed partial class GeneratorPopover : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || e.KeyModifiers != KeyModifiers.None || _shown is not { } shown)
+        if (e.Handled || _shown is not { } shown)
+        {
+            return;
+        }
+
+        // Settings keep their text shortcuts. A selection in the preview never limits what Copy takes.
+        if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta && e.Source is not TextBox)
+        {
+            switch (e.Key)
+            {
+                case Key.A:
+                    if (_preview.IsRevealed && _preview.Focus(NavigationMethod.Tab))
+                    {
+                        _preview.SelectAll();
+                    }
+
+                    e.Handled = true;
+                    break;
+                case Key.C:
+                    if (shown.CopyCommand.CanExecute(null))
+                    {
+                        shown.CopyCommand.Execute(null);
+                    }
+
+                    e.Handled = true;
+                    break;
+                case Key.X:
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        if (e.KeyModifiers != KeyModifiers.None)
         {
             return;
         }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -163,9 +164,82 @@ public sealed class OneGeneratorTests
         AssertWhole(shell, "WordsNumber");
     });
 
+    [Theory]
+    [InlineData(1280, 800, 100, FlowDirection.LeftToRight)]
+    [InlineData(860, 720, 200, FlowDirection.LeftToRight)]
+    [InlineData(720, 620, 200, FlowDirection.RightToLeft)]
+    public Task A_wider_generator_keeps_long_values_and_the_last_control_in_reach(int width, int height, int zoom, FlowDirection direction) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            using var shell = new RenderedShell("keypaste-generator-fit-");
+            // A smaller screen caps the zoomed window even when the shell still has its 720 px minimum.
+            shell.Window.MinWidth = width;
+            shell.Window.MinHeight = height;
+            shell.Window.Width = width;
+            shell.Window.Height = height;
+            shell.Window.FlowDirection = direction;
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            var generator = shell.Shell.GeneratorPopover!.Generator;
+            generator.Length = GeneratorViewModel.MaximumLength;
+            generator.IsAdvancedOpen = true;
+            shell.Settle();
+
+            var layer = shell.Named<Canvas>("PopoverLayer");
+            var card = shell.Named<SheetBox>("GeneratorCard");
+            var preview = shell.Named<RevealedValue>("GeneratedValue");
+            var box = shell.Named<ScrollViewer>("GeneratedValueBox");
+            var available = new Rect(shell.Window.ClientSize).TransformToAABB(shell.Window.TransformToVisual(layer)!.Value);
+            Assert.Equal(width * 100d / zoom, available.Width, 1.0);
+            Assert.Equal(Math.Min(520, available.Width - 16), card.Bounds.Width, 1.0);
+            Assert.InRange(card.Bounds.Left, available.Left + 7, available.Right - card.Bounds.Width - 7);
+            Assert.InRange(card.Bounds.Top, available.Top + 7, available.Bottom - card.Bounds.Height - 7);
+            Assert.Equal(15, preview.RenderedFontSize);
+            Assert.Equal(FlowDirection.LeftToRight, preview.FlowDirection);
+            Assert.Equal(GeneratorViewModel.MaximumLength, preview.Rendered.Length);
+            AssertScrollable();
+
+            var settings = shell.Named<ScrollViewer>("GeneratorScroll");
+            var last = shell.Named<NumericUpDown>("MinimumSymbolsNumber").GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.True(last.Focus(NavigationMethod.Tab));
+            shell.Settle();
+            var origin = last.TranslatePoint(default, settings)!.Value;
+            Assert.InRange(origin.Y, -1, settings.Bounds.Height - last.Bounds.Height + 1);
+            Assert.InRange(origin.X, -1, settings.Bounds.Width - last.Bounds.Width + 1);
+
+            var copy = shell.Named<Button>("CopyGenerated");
+            Assert.True(copy.Focus(NavigationMethod.Tab));
+            shell.Settle();
+            var bottom = copy.TranslatePoint(new Point(0, copy.Bounds.Height), card)!.Value.Y;
+            Assert.InRange(bottom, copy.Bounds.Height, card.Bounds.Height);
+
+            generator.UseWords = true;
+            generator.WordCount = GeneratorViewModel.MaximumWords;
+            shell.Settle();
+            AssertScrollable();
+
+            void AssertScrollable()
+            {
+                Assert.True(preview.IsRevealed);
+                Assert.InRange(box.Viewport.Height, 59, 60);
+                Assert.True(box.Extent.Height > box.Viewport.Height);
+                Assert.Equal(0, box.Offset.Y);
+                Assert.InRange(box.Extent.Width, 1, box.Viewport.Width + 1);
+                box.ScrollToEnd();
+                shell.Settle();
+                Assert.Equal(box.Extent.Height, box.Viewport.Height + box.Offset.Y, 1.0);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
+    });
+
     /// <remarks>
     /// The value keeps one box however long it is, so dragging Length or Words never moves the slider under the pointer, and the
-    /// card keeps its size: a password's box is one line (209), a passphrase's two (A16), and a longer value scrolls inside it.
+    /// card keeps its size: both modes show three lines and a longer value scrolls inside the box.
     /// </remarks>
     [Fact]
     public Task The_sliders_stay_put_however_long_the_value_grows() => HeadlessSession.On(() =>
@@ -206,14 +280,14 @@ public sealed class OneGeneratorTests
         Assert.True(text.TextLayout.Width <= text.Bounds.Width + 0.5, $"{number} draws {text.TextLayout.Width:F1} of text in {text.Bounds.Width:F1}");
     }
 
-    // One popover, DESIGN's generator-width of 340, its right edge with the control that opened it, under or over it and never on it.
+    // One popover, 520 wide when there is room, its right edge with the control that opened it, under or over it and never on it.
     private static void AssertOnePopoverAt(RenderedShell shell, string anchor)
     {
         RenderedShell.Drain();
         var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<GeneratorPopover>());
         Assert.True(popover.IsEffectivelyVisible);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        Assert.Equal(340, card.Bounds.Width);
+        Assert.Equal(520, card.Bounds.Width);
 
         var opener = shell.Named<Button>(anchor);
         var at = new Rect(opener.TranslatePoint(default, shell.Window)!.Value, opener.Bounds.Size);

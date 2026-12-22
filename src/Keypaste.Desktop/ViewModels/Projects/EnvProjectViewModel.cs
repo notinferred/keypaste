@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -428,6 +429,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
     }
 
+    internal DesktopPreferences? GeneratorPreferences { get; init; }
+
     /// <summary>What Generate puts in the replace form's value.</summary>
     internal GeneratorViewModel Generator { get; } = new();
 
@@ -448,7 +451,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         CloseGenerator();
-        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGeneratedAsync(field, value), value => UseGenerated(field, value), CloseGenerator);
+        SecretRecipe? saved = null;
+        if (ReferenceEquals(field, ReplacementValue) && !field.IsGenerated && Replacing is { } row)
+        {
+            using var read = _session.Read();
+            saved = read.Vault?.ReadGeneratorSettings(row.Source.Entry);
+        }
+
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
+            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved);
     }
 
     // A replaced variable's value is kept on the item that holds it, under the variable's field; a new variable has no item yet.

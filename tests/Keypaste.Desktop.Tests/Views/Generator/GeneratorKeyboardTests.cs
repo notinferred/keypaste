@@ -42,6 +42,7 @@ public sealed class GeneratorKeyboardTests
         Assert.Equal(
             ["PasswordKind", "PassphraseKind", "LengthSlider", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AdvancedToggle", "CopyGenerated", "UseGenerated"],
             walked.Select(stop => NameOf(stop)).Where(name => name is not ("RevealGenerated" or "RegenerateGenerated")).Take(10));
+        Assert.Equal(["GeneratedValue", "RevealGenerated", "RegenerateGenerated"], walked.Skip(10).Select(NameOf));
         Assert.Contains(walked, stop => NameOf(stop) == "RegenerateGenerated");
     });
 

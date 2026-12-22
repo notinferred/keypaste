@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Settings;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
@@ -26,6 +27,15 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     internal GeneratorViewModel()
     {
+    }
+
+    /// <summary>Restores both modes before the generator starts listening for changes.</summary>
+    internal void TakeOptions(GeneratorOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        TakeRecipe(SecretRecipe.For(options.Password));
+        TakeRecipe(SecretRecipe.For(options.Passphrase));
+        UseWords = options.UseWords;
     }
 
     /// <summary>Takes every setting <paramref name="other"/> holds, as Use carries a generator's settings back to its form.</summary>

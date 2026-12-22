@@ -5,6 +5,7 @@ using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -563,8 +564,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _takesSetupKey;
     private RelayCommand? _addSetupKey;
 
-    // Kept at once, for no item yet, so a value used and not yet saved is never lost; Create moves it to the item it made.
-    private (AppVaultSession Session, string Id)? _keptBeforeCreate;
     private readonly ClipboardCountdown _clipboard;
     private readonly HashSet<NewItemField> _added = [];
     private bool _hasUsername;
@@ -1279,22 +1278,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return;
         }
 
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGeneratedAsync, UseGenerated, CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGeneratedAsync, UseGenerated, CloseGenerator, GeneratorPreferences, database: _template == ItemTemplate.Database);
     }
 
-    private async Task<string?> KeepGeneratedAsync(SecretField value)
-    {
-        var session = _saveIn.Session;
-        var (problem, id) = await GeneratorHistoryViewModel.KeepWithIdAsync(session, value, null).ConfigureAwait(true);
-
-        if (problem is not null || id is null)
-        {
-            return problem ?? Strings.GeneratedValueNotKept;
-        }
-
-        _keptBeforeCreate = (session, id);
-        return null;
-    }
+    private Task<string?> KeepGeneratedAsync(SecretField value) =>
+        GeneratorHistoryViewModel.KeepAsync(_saveIn.Session, value, null);
 
     private void UseGenerated(SecretField value)
     {
@@ -1549,6 +1537,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Generate, beside the password: a new generated password, replacing what the field holds.</summary>
     internal RelayCommand GenerateCommand { get; }
 
+    internal DesktopPreferences? GeneratorPreferences { get; init; }
+
     internal GeneratorViewModel Generator { get; } = new();
 
     /// <summary>The password: generated, or typed or pasted once <see cref="GeneratePassword"/> is off.</summary>
@@ -1727,7 +1717,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OneTimeCodeProblem = null;
 
         var keepsPassword = ShowsPassword && Password.IsGenerated && Password.HasValue ? Generator.Recipe : null;
-        var keptBeforeCreate = _keptBeforeCreate is { } kept && ReferenceEquals(kept.Session, _saveIn.Session) ? kept.Id : null;
+        // A later Copy can be an alternative to the password chosen with Use.
+        var keptBeforeCreate = Password.GeneratedHistoryIds?.ToArray();
         var session = _saveIn.Session;
         var groupPath = SaveInGroup;
         var entry = new VaultEntry
@@ -1763,9 +1754,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                     // The generated password goes into the item's own generator history, and its settings stay with it.
                     if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(groupPath, title)) is { } uuid)
                     {
-                        if (keptBeforeCreate is not null)
+                        if (keptBeforeCreate is { Length: > 0 })
                         {
-                            vault.ForgetGenerated(keptBeforeCreate);
+                            foreach (var kept in vault.ReadGeneratorHistory())
+                            {
+                                if (kept is { ItemUuid: null, Field: null, Browser: null } && keptBeforeCreate.Contains(kept.Id, StringComparer.Ordinal))
+                                {
+                                    vault.ForgetGenerated(kept.Id);
+                                }
+                            }
                         }
 
                         vault.KeepGenerated(generated, uuid);
