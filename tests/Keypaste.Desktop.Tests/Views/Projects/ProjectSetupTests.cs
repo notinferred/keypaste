@@ -495,7 +495,7 @@ public sealed class ProjectSetupTests
         Assert.Equal("dev, default", ControlAutomationPeer.CreatePeerForElement(selected).GetName());
         var state = Assert.Single(stages.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == Strings.DefaultWord && block.IsEffectivelyVisible);
         Assert.Equal("dev, default", AutomationProperties.GetName(state.GetVisualParent()!));
-        Assert.Equal(0, Named<Border>("VariablesCard").BoxShadow.Count);
+        Assert.Equal(0, RowHairlines());
         Assert.True(Named<Button>("AddStage").IsEffectivelyEnabled);
         Assert.False(Named<Button>("CopyAsDotEnv").IsEffectivelyVisible);
         Assert.Equal("keypaste run -- npm run dev", Named<TextBlock>("ProjectRunExample").Text);
@@ -529,7 +529,7 @@ public sealed class ProjectSetupTests
         Assert.Same(projects, shell.Content);
         Assert.Equal("dev", projects.OpenProject!.SelectedStageRow?.ToString());
         Assert.Same(projects.OpenProject.SelectedStageRow, stages.SelectedItem);
-        Assert.Equal(1, Named<Border>("VariablesCard").BoxShadow.Count);
+        Assert.Equal(1, RowHairlines());
         Assert.False(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
         var rows = Named<StackPanel>("AllowedFolders");
         var linked = Assert.Single(rows.GetVisualDescendants().OfType<ToggleSwitch>());
@@ -549,6 +549,8 @@ public sealed class ProjectSetupTests
         WindowInput.Tap(window, Assert.IsType<ListBoxItem>(stages.ContainerFromItem(dev)));
         Assert.Equal("dev", projects.OpenProject.SelectedProfile);
         Assert.Same(projects.OpenProject.SelectedStageRow, stages.SelectedItem);
+
+        int RowHairlines() => Named<Border>("VariablesCard").GetVisualDescendants().OfType<Border>().Count(border => border.Name == "Rule" && border.IsEffectivelyVisible);
 
         T Named<T>(string name)
             where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);

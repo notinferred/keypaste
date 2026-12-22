@@ -61,9 +61,9 @@
       <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{StaticResource KpSlate93}" />
       <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="KpDim" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource KpSlate60}" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="{StaticResource KpSlate60}" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="{StaticResource KpSlate60}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource KpSlate53}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="{StaticResource KpSlate53}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="{StaticResource KpSlate53}" />
       <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="KpDim" />
       <SolidColorBrush x:Key="TextControlButtonForeground" Color="{StaticResource KpSlate60}" />
       <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="{StaticResource KpSlate93}" />
@@ -218,6 +218,8 @@
   <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
   <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
 
+  <!-- Fluent draws a placeholder at half its colour, too faint to read. -->
+  <StaticResource x:Key="TextControlPlaceholderOpacity" ResourceKey="KpOpacityRest" />
   <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
   <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
   <Thickness x:Key="TextControlThemePadding">12,6</Thickness>

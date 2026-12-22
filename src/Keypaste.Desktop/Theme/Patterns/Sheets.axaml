@@ -421,13 +421,18 @@
 
   <!-- The window supplies the room for the sheet's shadow and tells it when another window has focus. -->
   <Style Selector="Window.inactive ctl|SheetBox.windowed">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpShadowPromptInactive}" />
   </Style>
+  <!-- With no room outside the sheet, its ring is a border inside. -->
   <Style Selector="Window.opaque ctl|SheetBox.windowed">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector="Window.opaque.inactive ctl|SheetBox.windowed">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="ctl|SheetBox.windowed TextBlock.dialog-title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />

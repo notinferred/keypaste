@@ -229,6 +229,10 @@
   <Style Selector="Button.projects-start > Grid > ctl|KpIcon.start-go">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
+  <!-- A stage renamed in its list row draws its line at the row's foot, where a row has no hairline. -->
+  <Style Selector="Grid.list-row > TextBox.field:focus /template/ Border#PART_BorderElement, Grid.list-row > TextBox.field:error /template/ Border#PART_BorderElement">
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <Style Selector="TextBox.stage-input">
     <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />
   </Style>

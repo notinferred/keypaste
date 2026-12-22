@@ -37,6 +37,29 @@ public sealed class ListRowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData("list-row", "KpText2")]
+    [InlineData("list-row-hover", "KpText2")]
+    [InlineData("list-row-selected", "KpInk")]
+    public Task Hover_fills_a_row_and_leaves_its_words_colour(string id, string colour) => HeadlessSession.On(() =>
+    {
+        var part = ComponentSheet.Parts.Single(part => part.Id == id);
+        var list = Assert.IsType<ListBox>(part.Build());
+        var window = new Window { Content = list, Width = part.Width, Height = part.Height };
+        window.Show();
+        DrawnFrame.AssertDrawn(window);
+        if (id != "list-row")
+        {
+            WindowInput.Hover(window, list.ContainerFromIndex(0)!);
+        }
+
+        WindowInput.Drain();
+        var title = list.GetVisualDescendants().OfType<MatchText>().Single();
+        Assert.True(window.TryFindResource(colour, window.ActualThemeVariant, out var token));
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)title.Foreground!).Color);
+        window.Close();
+    });
+
     [Fact]
     public Task Scrolling_reuses_heading_containers_as_choices_and_back_again() => HeadlessSession.On(() =>
     {

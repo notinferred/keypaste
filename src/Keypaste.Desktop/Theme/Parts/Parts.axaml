@@ -29,6 +29,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
     <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
@@ -41,7 +42,7 @@
     <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Panel>
+        <Panel Name="Lines">
           <Border Name="ErrorFocus" IsHitTestVisible="False" />
           <Border Name="Frame"
                   Background="{DynamicResource TextControlBackground}"
@@ -59,8 +60,7 @@
                                   FontFamily="{TemplateBinding FontFamily}"
                                   FontSize="{TemplateBinding FontSize}"
                                   AlwaysMasked="True"
-                                  Foreground="{DynamicResource KpInk}"
-                                  PlaceholderBrush="{DynamicResource KpMuted}" />
+                                  Foreground="{DynamicResource KpInk}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
                 <ctl:RevealedValue Name="PART_Revealed"
                                    FontFamily="{TemplateBinding FontFamily}"
@@ -400,11 +400,9 @@
     <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
     <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpSurfaceShadow}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}"
@@ -505,7 +503,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}" BoxShadow="{DynamicResource KpToastShadow}">
+                Padding="{TemplateBinding Padding}" BoxShadow="{DynamicResource KpSurfaceShadow}">
           <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
             <ctl:KpIcon Name="Mark" Icon="{TemplateBinding Icon}" VerticalAlignment="Center"
                         Size="{StaticResource KpIconSizeHover}"
@@ -528,8 +526,8 @@
             </StackPanel>
             <StackPanel Grid.Column="3" Name="Action" Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource KpToastKeyGap}"
                         Margin="{StaticResource KpToastGap}">
-              <Button Name="ToastOffer" Classes="link" Height="{StaticResource KpToastButtonSize}" Padding="{StaticResource KpToastActionPad}"
-                       Content="{TemplateBinding ActionText}" Command="{TemplateBinding ActionCommand}"
+              <Button Name="ToastOffer" Classes="link" Height="{StaticResource KpToastButtonSize}"
+                      Content="{TemplateBinding ActionText}" Command="{TemplateBinding ActionCommand}"
                       VerticalAlignment="Center" ToolTip.Tip="{TemplateBinding ActionTip}" />
               <ctl:KeyHint Name="UndoKeyHint" IsVisible="{TemplateBinding KeyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Text="{TemplateBinding KeyText}" />
@@ -544,6 +542,10 @@
         </Border>
       </ControlTemplate>
     </Setter>
+    <!-- Set here on a state, since a link's own padding wins over a value in the template or a style with no state. -->
+    <Style Selector="^:action /template/ Button#ToastOffer">
+      <Setter Property="Padding" Value="{StaticResource KpToastActionPad}" />
+    </Style>
     <Style Selector="^:not(:action) /template/ StackPanel#Action">
       <Setter Property="IsVisible" Value="False" />
     </Style>

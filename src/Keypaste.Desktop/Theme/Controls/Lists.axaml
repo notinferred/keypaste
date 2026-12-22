@@ -138,6 +138,10 @@
         <Setter Property="DockPanel.Dock" Value="Top" />
         <Setter Property="Margin" Value="{StaticResource KpListRuleMargin}" />
       </Style>
+      <!-- Hover changes the fill alone; the words keep the row's colour. -->
+      <Style Selector="^:pointerover:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      </Style>
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
