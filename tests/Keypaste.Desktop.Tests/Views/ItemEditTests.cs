@@ -12,6 +12,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
@@ -313,7 +314,7 @@ public sealed class ItemEditTests
         shell.Settle();
         var password = shell.Named<SecretEditor>("ReplacementPassword");
 
-        shell.Clock.Advance(Presentation.Mask.HideRevealedAfter);
+        shell.Clock.Advance(Mask.HideRevealedAfter);
         RenderedShell.Drain();
         Assert.True(detail.IsEditMasked, "the minute did not mask the edit");
 

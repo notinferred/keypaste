@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Shell"
              x:Class="Keypaste.Desktop.Views.Shell.UpdateResultView"
              x:DataType="vm:AppUpdates"
              IsVisible="{Binding ShowsResult, FallbackValue=False}">

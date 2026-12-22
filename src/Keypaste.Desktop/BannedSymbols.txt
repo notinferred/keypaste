@@ -11,7 +11,7 @@ M:System.Diagnostics.Process.Start(System.String,System.Collections.Generic.IEnu
 M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.SecureString,System.String);only OpenerProcess and DiagnosticsRelaunch start a program
 M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);only OpenerProcess and DiagnosticsRelaunch start a program
 T:System.Diagnostics.ProcessStartInfo;only OpenerProcess and DiagnosticsRelaunch start a program
-T:Keypaste.Desktop.Views.OpenerProcess;only PlatformWebLauncher hands an address to another program
+T:Keypaste.Desktop.Platform.OpenerProcess;only PlatformWebLauncher hands an address to another program
 M:Keypaste.Desktop.Session.IWebLauncher.OpenAsync(System.Uri);a web address is opened only where a person asked for one
 
 // Only the item pane's two attachment files reach an attachment.

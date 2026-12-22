@@ -147,9 +147,9 @@ internal sealed partial class EntriesView : UserControl
                 }
 
                 // Add tag and Add a note disappear as Edit opens. Their new rows take the keyboard.
-                if (_detail.EditStartsAt is ViewModels.NewItemField.Tags or ViewModels.NewItemField.Notes)
+                if (_detail.EditStartsAt is ViewModels.Items.NewItemField.Tags or ViewModels.Items.NewItemField.Notes)
                 {
-                    var name = _detail.EditStartsAt == ViewModels.NewItemField.Tags ? "TagsRow" : "NotesRow";
+                    var name = _detail.EditStartsAt == ViewModels.Items.NewItemField.Tags ? "TagsRow" : "NotesRow";
                     from = column.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.Name == name);
                 }
 

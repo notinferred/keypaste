@@ -188,16 +188,16 @@ public sealed class EnvCopyTests : IDisposable
     [InlineData(1280, 200)]
     public Task The_stage_menu_opens_under_its_button(double width, int percent) => HeadlessSession.On(() =>
     {
-        Keypaste.Desktop.Views.InterfaceZoom.Set(percent);
+        Keypaste.Desktop.Platform.InterfaceZoom.Set(percent);
 
         try
         {
             using var shell = new Rendering.RenderedShell("keypaste-copy-menu-");
             shell.OpenProject();
-            shell.Window.Width = width * Keypaste.Desktop.Views.InterfaceZoom.Factor;
+            shell.Window.Width = width * Keypaste.Desktop.Platform.InterfaceZoom.Factor;
             Rendering.RenderedShell.Drain();
             var button = shell.Named<Avalonia.Controls.Button>("ProjectMore");
-            var zoom = Keypaste.Desktop.Views.InterfaceZoom.Factor;
+            var zoom = Keypaste.Desktop.Platform.InterfaceZoom.Factor;
 
             var (menu, _) = shell.OpenMenu("ProjectMore");
             var drawn = Rendering.Menus.Presenter(menu);
@@ -211,7 +211,7 @@ public sealed class EnvCopyTests : IDisposable
         }
         finally
         {
-            Keypaste.Desktop.Views.InterfaceZoom.Set(100);
+            Keypaste.Desktop.Platform.InterfaceZoom.Set(100);
         }
     });
 

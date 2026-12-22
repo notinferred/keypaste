@@ -110,7 +110,7 @@ internal static class AccentElements
         var width = frame.PixelSize.Width;
         var height = frame.PixelSize.Height;
         var scaling = window.RenderScaling;
-        var zoom = Keypaste.Desktop.Views.InterfaceZoom.Factor;
+        var zoom = Keypaste.Desktop.Platform.InterfaceZoom.Factor;
         var surface = Surface(window, scaling, width, height);
         var mask = FramePixels.Read(frame, pixels =>
         {

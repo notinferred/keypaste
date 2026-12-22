@@ -9,13 +9,13 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

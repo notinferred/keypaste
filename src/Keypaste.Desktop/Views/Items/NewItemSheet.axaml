@@ -3,7 +3,6 @@
              xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:items="using:Keypaste.Desktop.Views.Items"
              xmlns:core="using:Keypaste.Core"
              x:Class="Keypaste.Desktop.Views.Items.NewItemSheet"
@@ -16,7 +15,7 @@
   <UserControl.Resources>
     <!-- A custom field's row: a template's own labelled by its name, one the person adds with its name typed where the label reads and its type and
          Remove in its ⋯ menu; a hidden value is typed in the drawn secret editor. -->
-    <DataTemplate x:Key="CustomFieldRow" x:DataType="vm:NewItemCustomField">
+    <DataTemplate x:Key="CustomFieldRow" x:DataType="itemsvm:NewItemCustomField">
       <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding Name}" Classes.top-label="{Binding TakesLines}">
         <ctl:FieldRow.LabelContent>
           <TextBox Classes="bare field-name" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
@@ -75,7 +74,7 @@
           KeyboardNavigation.TabNavigation="Cycle"
           AutomationProperties.Name="{x:Static res:Strings.NewItem}"
           ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
-    <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
+    <DockPanel DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
 
       <!-- The header: the kind's tile, which switches the kind and carries what was filled in over (F-3), the title holding the keyboard on its
            edit line, the kind under it, then Cancel and Save; one line under the title says what a kind switch carried over. -->
@@ -86,7 +85,7 @@
             <Button.Flyout>
               <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
                 <ctl:ButtonMenu.ItemContainerTheme>
-                  <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:NewItemKindOption">
+                  <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:NewItemKindOption">
                     <Setter Property="Header" Value="{Binding Label}" />
                     <Setter Property="Command" Value="{Binding Command}" />
                     <Setter Property="CommandParameter" Value="{Binding Template}" />
@@ -225,7 +224,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}" IsVisible="{Binding ShowsUsername}">
                     <ctl:FieldRow.Actions>
                       <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Classes="small" Icon="x" />
                         </Button>
                       </ctl:HoverActions>
@@ -250,7 +249,7 @@
                     <ctl:FieldRow.Actions>
                       <StackPanel Classes="row-actions">
                         <ctl:HoverActions>
-                          <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Password}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                          <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Password}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}">
                             <ctl:KpIcon Classes="small" Icon="x" />
                           </Button>
                         </ctl:HoverActions>
@@ -282,7 +281,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
                     <ctl:FieldRow.Actions>
                       <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Url}" ToolTip.Tip="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Url}" ToolTip.Tip="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Classes="small" Icon="x" />
                         </Button>
                       </ctl:HoverActions>
@@ -296,7 +295,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasOneTimeCodeProblem}" Label="{x:Static res:Strings.OneTimeCode}" IsVisible="{Binding ShowsOneTimeCode}">
                     <ctl:FieldRow.Actions>
                       <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.OneTimeCode}" ToolTip.Tip="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.OneTimeCode}" ToolTip.Tip="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Classes="small" Icon="x" />
                         </Button>
                       </ctl:HoverActions>
@@ -317,7 +316,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
                     <ctl:FieldRow.Actions>
                       <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Notes}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Notes}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Classes="small" Icon="x" />
                         </Button>
                       </ctl:HoverActions>
@@ -331,7 +330,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasTagProblem}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTags}">
                     <ctl:FieldRow.Actions>
                       <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Tags}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Classes="small" Icon="x" />
                         </Button>
                       </ctl:HoverActions>
@@ -364,9 +363,9 @@
                       <Button.Flyout>
                         <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding FieldOptions}">
                           <ctl:ButtonMenu.ItemContainerTheme>
-                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:NewItemFieldOption">
+                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:NewItemFieldOption">
                               <Setter Property="Header" Value="{Binding Label}" />
-                              <Setter Property="Command" Value="{Binding $parent[ctl:FieldRow].((vm:NewItemViewModel)DataContext).AddFieldCommand}" />
+                              <Setter Property="Command" Value="{Binding $parent[ctl:FieldRow].((itemsvm:NewItemViewModel)DataContext).AddFieldCommand}" />
                               <Setter Property="CommandParameter" Value="{Binding Field}" />
                               <Setter Property="Icon">
                                 <Template>
@@ -389,7 +388,7 @@
             <TextBlock Classes="label" Text="{x:Static res:Strings.SaveIn}" />
             <ComboBox x:Name="NewItemSaveIn" Classes="field" Grid.Column="1" ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" AutomationProperties.Name="{x:Static res:Strings.SaveIn}">
               <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:SaveInChoice">
+                <DataTemplate x:DataType="itemsvm:SaveInChoice">
                   <StackPanel Classes="icon-label">
                     <ctl:KpIcon Classes="small" Icon="users" />
                     <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />

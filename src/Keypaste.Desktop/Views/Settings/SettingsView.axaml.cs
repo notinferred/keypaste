@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels.Settings;
 
 namespace Keypaste.Desktop.Views.Settings;

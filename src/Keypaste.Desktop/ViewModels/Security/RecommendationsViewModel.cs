@@ -28,7 +28,7 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// </para>
 /// <para>
 /// A row names its entry and key or problem, never the value. Moving goes through
-/// <see cref="Vault.MoveNoteKeys"/>, which reads the values again under the vault's lock and
+/// <see cref="Core.Vault.MoveNoteKeys"/>, which reads the values again under the vault's lock and
 /// refuses once the notes have changed since this check.
 /// </para>
 /// </remarks>
@@ -370,7 +370,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
             if (merged.Unflushed)
             {
-                said = $"{said} {Vault.UnflushedText}";
+                said = $"{said} {Core.Vault.UnflushedText}";
             }
 
             Tell(said, merged.LeftBehind is null && !merged.Unflushed ? ToastTone.Success : ToastTone.Warning);
@@ -562,7 +562,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         Checking = CheckAsync(generation, vault, _session.Clock.GetUtcNow(), _expiryDays);
     }
 
-    private async Task CheckAsync(int generation, Vault vault, DateTimeOffset now, int expiryDays)
+    private async Task CheckAsync(int generation, Core.Vault vault, DateTimeOffset now, int expiryDays)
     {
         var check = _check;
         var session = _session;
@@ -587,7 +587,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private Task _moving = Task.CompletedTask;
 
     /// <summary>Every finding in <paramref name="vault"/>, or null once another copy, or none, is open, or <see cref="Dispose"/> stopped the check, mid-scan.</summary>
-    private static Findings? Scan(NoteKeyCheck check, AppVaultSession session, Vault vault, DateTimeOffset now, int expiryDays)
+    private static Findings? Scan(NoteKeyCheck check, AppVaultSession session, Core.Vault vault, DateTimeOffset now, int expiryDays)
     {
         using var read = session.Read();
 
@@ -617,7 +617,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>Shows a finished scan's findings, unless a later check, a lock or <see cref="Dispose"/> came first.</summary>
-    private void Show(int generation, Vault vault, Task<Findings?> scan)
+    private void Show(int generation, Core.Vault vault, Task<Findings?> scan)
     {
         if (generation != _generation || _disposed || !ReferenceEquals(_session.Unlocked, vault))
         {
@@ -874,7 +874,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private static string Shown(ProjectMembership stage) => EntryNameSanitizer.SanitizePath(stage.ToString()).Text;
 
-    private async Task WriteAsync(Func<Vault, NoteKeyMove> act, int keys, ProjectMembership? stage)
+    private async Task WriteAsync(Func<Core.Vault, NoteKeyMove> act, int keys, ProjectMembership? stage)
     {
         var write = await _session.WriteAsync(act, result => result.Moved).ConfigureAwait(true);
 
@@ -1325,7 +1325,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal FindingIcon IconOf(string entryUuid) => _icons.GetValueOrDefault(entryUuid);
 
-    private static Dictionary<string, FindingIcon> IconsOf(Vault vault, IReadOnlyList<VaultEntry> entries)
+    private static Dictionary<string, FindingIcon> IconsOf(Core.Vault vault, IReadOnlyList<VaultEntry> entries)
     {
         var stored = vault.ReadStoredIcons();
         Dictionary<string, FindingIcon> icons = new(StringComparer.Ordinal);

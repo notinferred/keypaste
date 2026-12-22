@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Items;
 using Xunit;
 

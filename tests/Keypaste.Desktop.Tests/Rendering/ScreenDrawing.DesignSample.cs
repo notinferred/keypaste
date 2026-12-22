@@ -15,7 +15,6 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
@@ -996,7 +995,7 @@ internal static partial class ScreenDrawing
             var item = new EntryName(string.Empty, sample.Item?.Title ?? string.Empty);
             var report = new VaultMergeReport(true, [new MergeConflict(item, OpenCopyCurrent: false)], [], []);
             var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, _sampleNow);
-            say.Invoke(shell, [Keypaste.Desktop.ViewModels.MergeNotice.Saved(shell.VaultName, merged), true, true]);
+            say.Invoke(shell, [Keypaste.Desktop.ViewModels.Shell.MergeNotice.Saved(shell.VaultName, merged), true, true]);
         }
 
         switch (sample.Toast)

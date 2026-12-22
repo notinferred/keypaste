@@ -324,7 +324,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         };
     }
 
-    private (string State, bool Offers, string Label) StateOf(Vault vault)
+    private (string State, bool Offers, string Label) StateOf(Core.Vault vault)
     {
         if (_referencePath() is not { } path)
         {
@@ -375,13 +375,13 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         return folders.TryAllow(folder, verified.ProjectId, verified.ShownText, _session.Clock.GetUtcNow(), out var problem) ? null : problem;
     }
 
-    private static VerifiedEnvFile? Verified(Vault vault, string text) =>
+    private static VerifiedEnvFile? Verified(Core.Vault vault, string text) =>
         SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(text), out var file, out _) == SealedEnvFileRead.Read
         && file!.TryVerify(vault, out var verified, out _) == EnvSealCheck.Verified
             ? verified
             : null;
 
     /// <summary>Whether an allow names this project, by any of its records' IDs.</summary>
-    private static bool Names(Vault vault, FolderAllowance allow, ProjectRecord record) =>
+    private static bool Names(Core.Vault vault, FolderAllowance allow, ProjectRecord record) =>
         ProjectRecords.FindById(vault, allow.ProjectId) is { } named && string.Equals(named.Id, record.Id, StringComparison.Ordinal);
 }

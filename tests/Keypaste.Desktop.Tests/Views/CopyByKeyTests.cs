@@ -20,7 +20,7 @@ public sealed class CopyByKeyTests
     private static readonly RawInputModifiers _command =
         OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = _password });
         Assert.True(vault.SetTotp(new EntryName(string.Empty, "box"), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"));

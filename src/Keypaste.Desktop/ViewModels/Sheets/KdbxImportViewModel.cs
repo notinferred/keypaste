@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Import;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Vault;
 
 namespace Keypaste.Desktop.ViewModels.Sheets;
 

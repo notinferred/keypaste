@@ -12,14 +12,15 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vault;
 
 namespace Keypaste.AppDriver;
 

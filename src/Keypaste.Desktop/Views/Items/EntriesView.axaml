@@ -8,9 +8,7 @@
              xmlns:agents="using:Keypaste.Desktop.Views.Agents"
              xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:presentation="using:Keypaste.Desktop.Presentation"
-             xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:genvm="using:Keypaste.Desktop.ViewModels.Generator"
              x:Class="Keypaste.Desktop.Views.Items.EntriesView"
              x:DataType="itemsvm:EntriesViewModel">
@@ -708,7 +706,7 @@
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
                       </MenuItem>
                       <!-- Add tag, for an item with no tags, which shows no Tags row to add one in. -->
-                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditCommand}" CommandParameter="{x:Static vm:NewItemField.Tags}">
+                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
                         <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">

@@ -1,7 +1,7 @@
 <views:PromptWindow xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
-                    xmlns:shared="using:Keypaste.Desktop.ViewModels"
+                    xmlns:presentation="using:Keypaste.Desktop.Presentation"
                     xmlns:views="using:Keypaste.Desktop.Views.Cards"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:res="using:Keypaste.Desktop.Resources"
@@ -43,7 +43,7 @@
           <TextBlock Classes="label" Text="New value" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <ctl:MaskedInput x:Name="ValueInput" Classes="field" Grid.Column="0"
-                             DataContext="{Binding Value}" x:DataType="shared:SecretField"
+                             DataContext="{Binding Value}" x:DataType="presentation:SecretField"
                              Sink="{Binding}" MaskedLength="{Binding MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}" />
             <Button Grid.Column="1" Name="Generate" VerticalAlignment="Center">
@@ -63,7 +63,7 @@
             <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
             <TextBlock Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="shared:SecretField" Text="{Binding Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="presentation:SecretField" Text="{Binding Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
           <StackPanel >

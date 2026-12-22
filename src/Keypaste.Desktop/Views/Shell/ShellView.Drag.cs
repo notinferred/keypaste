@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Items;
 

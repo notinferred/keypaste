@@ -1,5 +1,5 @@
 using Keypaste.Core.Approval;
-using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 

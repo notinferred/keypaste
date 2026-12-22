@@ -290,7 +290,7 @@ internal sealed partial class EntriesViewModel
     internal Action<string, ToastAction>? OfferInToast { get; init; }
 
     /// <summary>Undo of a move: every item back where it was, or none when any one's place is taken or it is gone, so an undo never half applies.</summary>
-    private static bool MoveBack(Vault vault, IReadOnlyList<(EntryName From, EntryName To)> moves)
+    private static bool MoveBack(Core.Vault vault, IReadOnlyList<(EntryName From, EntryName To)> moves)
     {
         if (moves.Any(move => vault.RelocationRefusal(move.To, new EntryName(move.From.GroupPath, move.To.Title)) is not null))
         {

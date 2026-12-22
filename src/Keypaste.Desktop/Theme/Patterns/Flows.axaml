@@ -1,7 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls"
-        xmlns:views="using:Keypaste.Desktop.Views">
+        xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+        xmlns:vault="using:Keypaste.Desktop.Views.Vault">
 
   <!--
     Full-window flows, the vault screens: one centred 400 px column
@@ -11,7 +12,7 @@
   -->
 
   <!-- Only the sheet over the lock screen needs room for the logo. -->
-  <Style Selector="views|ComputerRemovalDialog.over-lock > Border > ctl|SheetBox.sheet">
+  <Style Selector="sheets|ComputerRemovalDialog.over-lock > Border > ctl|SheetBox.sheet">
     <Setter Property="Margin" Value="{StaticResource KpVaultSheetMargin}" />
   </Style>
 
@@ -371,7 +372,7 @@
   <Style Selector="Button.fw-restore-link">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="views|UnlockForm:not(.full-window) Button.fw-restore-link.offered">
+  <Style Selector="vault|UnlockForm:not(.full-window) Button.fw-restore-link.offered">
     <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="WrapPanel.factors">

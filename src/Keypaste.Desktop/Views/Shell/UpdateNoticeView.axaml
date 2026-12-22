@@ -1,0 +1,34 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Shell"
+             x:Class="Keypaste.Desktop.Views.Shell.UpdateNoticeView"
+             x:DataType="vm:AppUpdates">
+
+  <!-- The ready strip stays in place under any floating reports. -->
+  <Border Name="UpdateNotice" Classes="strip warn" IsVisible="{Binding ShowsReadyStrip, FallbackValue=False}">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <ctl:KpIcon Icon="download" Classes="small" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Name="UpdateNoticeText" Text="{Binding NoticeText}" ctl:Announcer.Says="{Binding NoticeText}"
+                 ToolTip.Tip="{Binding NoticeText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="2" Classes="strip-links">
+        <Button Name="UpdateNoticeWhatsNew" Classes="link" Content="{x:Static res:Strings.WhatsNew}"
+                IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
+        <Button Name="UpdateNoticeDisable" Classes="link" Content="{x:Static res:Strings.DisableAutomaticUpdates}"
+                IsVisible="{Binding NoticeOffersDisable}" Command="{Binding DisableAutomaticUpdatesCommand}" />
+        <Button Name="UpdateNoticeUpdateNow" Classes="link" Content="{x:Static res:Strings.UpdateNow}"
+                IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
+      </StackPanel>
+      <Button Name="UpdateNoticeDismiss"
+              Grid.Column="3"
+              Classes="icon ghost sm"
+              VerticalAlignment="Center"
+              Command="{Binding DismissNoticeCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Dismiss}"
+              AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
+        <ctl:KpIcon Icon="x" Classes="small" />
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

@@ -3,9 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:security="using:Keypaste.Desktop.Views.Security"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.Security.RecommendationsView"
              x:DataType="securityvm:RecommendationsViewModel">
 
@@ -238,7 +236,7 @@
               </ctl:FieldRow>
             </ctl:BoxedTable>
           </DataTemplate>
-          <DataTemplate DataType="vm:GuessedFieldRow">
+          <DataTemplate DataType="securityvm:GuessedFieldRow">
             <StackPanel Classes="section">
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
             <ctl:BoxedTable>
@@ -264,7 +262,7 @@
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenAnItemToChangeAFieldsType}" />
             </StackPanel>
           </DataTemplate>
-          <DataTemplate DataType="vm:ConflictedCopyRow">
+          <DataTemplate DataType="securityvm:ConflictedCopyRow">
             <ctl:BoxedTable>
               <ctl:FieldRow Classes="boxed wide">
                 <StackPanel Classes="finding-stack">
@@ -291,7 +289,7 @@
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:LeftOutRow">
+                  <DataTemplate x:DataType="securityvm:LeftOutRow">
                     <ctl:FieldRow Classes="boxed wide">
                       <Grid Classes="finding-row" ColumnDefinitions="Auto,*,Auto">
                         <ctl:IconTile Classes="finding" Icon="{Binding Icon.Kind}" Stored="{Binding Icon.Stored}" />

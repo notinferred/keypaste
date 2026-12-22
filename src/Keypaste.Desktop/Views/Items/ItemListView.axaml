@@ -6,8 +6,6 @@
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
-             xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.Items.ItemListView"
              x:DataType="itemsvm:EntriesViewModel">
 

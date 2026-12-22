@@ -8,6 +8,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Vault;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 

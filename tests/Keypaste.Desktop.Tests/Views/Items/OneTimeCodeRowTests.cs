@@ -28,7 +28,7 @@ public sealed class OneTimeCodeRowTests
     private const string _setup = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
     private const string _fieldSetup = "JBSWY3DPEHPK3PXP";
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         var box = new EntryName(string.Empty, "box");
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = "SENTINEL-CODE-ROW-PASSWORD-5e1a" });
@@ -36,7 +36,7 @@ public sealed class OneTimeCodeRowTests
         vault.SetFields(box, [new FieldWrite("GitHub 2FA", _fieldSetup, Type: FieldType.OneTimeCode)]);
     }
 
-    private static void SeedTwo(Vault vault)
+    private static void SeedTwo(Core.Vault vault)
     {
         Seed(vault);
         vault.AddEntry(new VaultEntry { Title = "other", Username = "dev" });

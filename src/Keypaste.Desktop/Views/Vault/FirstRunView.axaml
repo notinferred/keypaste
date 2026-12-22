@@ -1,0 +1,37 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Vault"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Vault.FirstRunView"
+             x:DataType="vm:FirstRunViewModel">
+
+
+  <!-- The vault screen with KeePass files found on this computer: they come first, then Create a vault. With none found the screen is
+       the unlock form's create form, and Open a file… and the terms of use are links at the window's foot either way. -->
+  <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
+    <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
+    <TextBlock Classes="fw-label section over-table label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+    <ctl:BoxedTable>
+      <ListBox Name="KeePassXcList"
+               Classes="fw-files"
+               AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
+               ItemsSource="{Binding KeePassXc}"
+               SelectedItem="{Binding SelectedKeePassXc}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
+            <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Location}">
+              <ctl:KpIcon Classes="muted" Icon="file" Size="{DynamicResource KpIconSize}" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="mono primary fw-file-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="fw-note fw-file-folder" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+              </StackPanel>
+              <ctl:KpIcon Classes="dim" Grid.Column="2" Icon="chevron-right" Size="{DynamicResource KpIconSizeHover}" VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </ctl:BoxedTable>
+    <Button Name="CreateVault" Classes="fw-wide fw-under-table lg" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
+  </StackPanel>
+</UserControl>

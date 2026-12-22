@@ -284,7 +284,7 @@ selftest() {
     check "verify-demo.sh's $page plans the backend" backend branch "$page"
   done
   check "an App test plans the desktop alone" desktop \
-    branch tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs README.md
+    branch tests/Keypaste.Desktop.Tests/Views/Vault/UnlockFormTests.cs README.md
   # The backend's source rules read all of src/, and the extension's scripts build AppDriver, which references the App.
   check 'an App change plans the backend, the desktop and the extension' 'backend desktop extension' \
     branch src/Keypaste.Desktop/Views/Shell/MainWindow.axaml
@@ -328,7 +328,7 @@ selftest() {
     'backend desktop extension packaging every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.Desktop/App.axaml.cs
 
   : > "$work/output"
-  echo tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
+  echo tests/Keypaste.Desktop.Tests/Views/Vault/UnlockFormTests.cs > "$work/app-paths"
   check 'the outputs reach GITHUB_OUTPUT too' desktop env GITHUB_OUTPUT="$work/output" GITHUB_EVENT_NAME=push \
     GITHUB_REF=refs/heads/task/example bash "$SELF" --paths "$work/app-paths"
   if [ "$(cat "$work/output")" != "$(expected desktop)" ]; then

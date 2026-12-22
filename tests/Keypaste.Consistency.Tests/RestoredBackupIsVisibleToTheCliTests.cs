@@ -2,8 +2,8 @@ using Keypaste.Cli;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Vault;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

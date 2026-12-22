@@ -183,7 +183,7 @@ public sealed partial class DesignScaleTests
     [Fact]
     public void A_view_sets_a_size_through_a_class() =>
         Assert.Empty(
-            from file in Files().Where(file => Path.GetFileName(Path.GetDirectoryName(file)) == "Views")
+            from file in Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml", SearchOption.AllDirectories)
             from element in XDocument.Load(file).Descendants()
             from value in Values(element, ["FontSize"], _ => false)
             select $"{Path.GetFileName(file)}: <{element.Name.LocalName}> {value}");

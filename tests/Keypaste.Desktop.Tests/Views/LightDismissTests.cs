@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -104,7 +104,7 @@ public sealed class LightDismissTests
     private static Button BackupsLearnMore(RenderedShell shell)
     {
         var settings = shell.Show<Keypaste.Desktop.ViewModels.Settings.SettingsViewModel>(DestinationKind.Settings);
-        settings.Section = Keypaste.Desktop.ViewModels.SettingsSectionChoice.ThisVault;
+        settings.Section = Keypaste.Desktop.ViewModels.Settings.SettingsSectionChoice.ThisVault;
         RenderedShell.Drain();
         return shell.Named<Button>("LearnMoreBackups");
     }
@@ -156,7 +156,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-dialog-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.BeginAddOfKindCommand.Press(Keypaste.Desktop.ViewModels.ItemTemplate.Login);
+        entries.BeginAddOfKindCommand.Press(Keypaste.Desktop.ViewModels.Items.ItemTemplate.Login);
         RenderedShell.Drain();
         var (menu, _) = shell.OpenMenu("AddFieldMenu");
 

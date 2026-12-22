@@ -7,11 +7,11 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.Views;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -527,7 +527,7 @@ public sealed class EmptyFieldPromptTests
         Assert.Equal(0, shell.Clipboard.SetCount);
     }
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         vault.CreateEntry(new VaultEntry { Title = "Sample", Kind = ItemKind.Login },
             [new FieldWrite("Alias", "", Protect: false, Type: FieldType.Text),

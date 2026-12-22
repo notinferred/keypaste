@@ -10,7 +10,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
@@ -47,7 +46,7 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> DangerForms =>
         ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash"];
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "box", GroupPath = "servers" });
         vault.AddEntry(new VaultEntry { Title = "spare", GroupPath = "other" });
@@ -59,7 +58,7 @@ public sealed class KeepUnsavedWorkTests
         Assert.True(vault.RemoveTags(new EntryName(string.Empty, "github"), ["env:billing:old"]));
     }
 
-    private static Action<Vault> SeedFor(string name) => vault =>
+    private static Action<Core.Vault> SeedFor(string name) => vault =>
     {
         Seed(vault);
 

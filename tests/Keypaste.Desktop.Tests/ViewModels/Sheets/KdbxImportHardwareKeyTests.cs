@@ -3,8 +3,8 @@ using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Sheets;
