@@ -63,12 +63,19 @@ public sealed class ItemReadsAsPasswordsTests
 
         var fields = shell.Named<Border>("ItemFields");
         var add = shell.Named<Button>("AddEditedField");
-        Assert.DoesNotContain("primary", add.Classes);
+        var note = shell.Named<Button>("AddItemNote");
+        Assert.Same(add.GetVisualParent(), note.GetVisualParent());
+        Assert.All(new[] { add, note }, button =>
+        {
+            Assert.True(button.IsEffectivelyVisible);
+            Assert.Contains("field-add", button.Classes);
+            Assert.DoesNotContain("primary", button.Classes);
+        });
         Assert.All(
-            fields.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button != add),
+            fields.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button != add && button != note),
             button => Assert.NotNull(button.FindAncestorOfType<CopyableValue>()));
         Assert.All(
-            fields.GetVisualDescendants().OfType<KpIcon>().Where(icon => icon.IsEffectivelyVisible && !add.IsVisualAncestorOf(icon)),
+            fields.GetVisualDescendants().OfType<KpIcon>().Where(icon => icon.IsEffectivelyVisible && !add.IsVisualAncestorOf(icon) && !note.IsVisualAncestorOf(icon)),
             icon => Assert.NotNull(icon.FindAncestorOfType<CopyableValue>()));
         Assert.All(Shown<RevealButton>(shell), eye => Assert.NotNull(eye.FindAncestorOfType<CopyableValue>()));
     });

@@ -752,7 +752,7 @@
     </Setter>
   </ControlTheme>
 
-  <!-- DESIGN's tag (ctl:TagChip), the one chip on every screen: 20 high, 7 in, radius 5, the control fill, its words at the label size in the
+  <!-- DESIGN's tag (ctl:TagChip), 7 in, radius 5, the control fill, its words at the label size in the
        muted text; a tone recolours words and fill together, so a tone is never colour on the words alone. -->
   <ControlTheme x:Key="{x:Type ctl:TagChip}" TargetType="ctl:TagChip">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
@@ -784,6 +784,10 @@
       <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
       <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>
+    <Style Selector="^.item-tag">
+      <Setter Property="MinHeight" Value="{StaticResource KpItemTagHeight}" />
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    </Style>
     <Style Selector="^.removable">
       <Setter Property="Padding" Value="{DynamicResource KpRemovableTagPadding}" />
     </Style>
@@ -814,20 +818,6 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
     </Style>
-    <Style Selector="^.count">
-      <Setter Property="MinWidth" Value="{StaticResource KpCountTagSize}" />
-      <Setter Property="MinHeight" Value="{StaticResource KpCountTagSize}" />
-      <Setter Property="Height" Value="{StaticResource KpCountTagSize}" />
-      <Setter Property="Padding" Value="{StaticResource KpCountTagPadding}" />
-      <Setter Property="CornerRadius" Value="{StaticResource KpCountTagRadius}" />
-      <Setter Property="FontSize" Value="{StaticResource KpCountTagFontSize}" />
-      <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
-      <Setter Property="Background" Value="{DynamicResource KpAccent}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpCountTagInk}" />
-    </Style>
-    <Style Selector="^.count /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="HorizontalAlignment" Value="Center" />
-    </Style>
     <!-- Guessed sits inside the field's type button or menu option, which already supplies the fill. -->
     <Style Selector="^.guessed">
       <Setter Property="Background" Value="Transparent" />
@@ -845,7 +835,7 @@
           <ItemsControl Name="DraftTags" Classes="tags" ItemsSource="{TemplateBinding Tags}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="presentation:EntryTagChip">
-                <ctl:TagChip Classes="removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
+                <ctl:TagChip Classes="item-tag removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
                              ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
                   <DockPanel>
                     <ctl:HoverActions DockPanel.Dock="Right">
@@ -924,6 +914,7 @@
       <ControlTemplate>
         <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
+        <Border Name="ErrorFocus" IsHitTestVisible="False" />
         <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
         <Ellipse Name="ChangedDot" Width="{DynamicResource KpChangedDotSize}" Height="{DynamicResource KpChangedDotSize}" Margin="{DynamicResource KpChangedDotMargin}" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
         <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">

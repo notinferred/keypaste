@@ -21,11 +21,53 @@ public sealed class EmptyFieldPromptTests
 {
     private const string _sentinel = "sentinel-password-1546";
 
+    [Fact]
+    public Task An_item_with_no_note_offers_Add_a_note_beside_Add_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-note-action-", Seed);
+        var detail = Open(shell).Detail!;
+        Assert.False(detail.ShowsNotesRow);
+        var add = shell.Named<Button>("AddItemNote");
+        var field = shell.Named<Button>("AddEditedField");
+        Assert.True(add.IsEffectivelyVisible);
+        Assert.Same(add.GetVisualParent(), field.GetVisualParent());
+        Assert.Equal(Strings.AddANote, ControlAutomationPeer.CreatePeerForElement(add).GetName());
+        Assert.True(add.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.Space);
+        Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+        Assert.True(add.IsFocused);
+        shell.Tap(add);
+        Assert.Equal(Strings.AddANoteQuestion, shell.Named<TextBlock>("EmptyEditQuestion").Text);
+        Assert.True(shell.Named<TextBlock>("EmptyEditNotice").IsEffectivelyVisible);
+        Confirm(shell, detail);
+        Assert.True(shell.Named<SecretEditor>("DraftNotes").IsFocused);
+        Assert.False(add.IsEffectivelyVisible);
+        WindowInput.Escape(shell.Window);
+        Assert.False(detail.ShowsNotesRow);
+        Assert.True(add.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task An_empty_Note_keeps_its_body_and_the_prompt_does_not_warn_about_absent_values() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-note-body-", vault =>
+            vault.CreateEntry(new VaultEntry { Title = "Blank", Kind = ItemKind.SecureNote }, [], []));
+        var detail = Open(shell, "Blank").Detail!;
+        Assert.True(detail.ShowsNotesRow);
+        Assert.False(detail.ShowsAddNote);
+        shell.Tap(shell.Named<TextBlock>("NoNotes"));
+        Assert.Equal(Strings.AddANoteQuestion, shell.Named<TextBlock>("EmptyEditQuestion").Text);
+        Assert.False(shell.Named<TextBlock>("EmptyEditNotice").IsEffectivelyVisible);
+        Confirm(shell, detail);
+        Assert.True(shell.Named<SecretEditor>("DraftNotes").IsFocused);
+    });
+
     [Theory]
     [InlineData("Username", "DraftUsername")]
     [InlineData("Password", "ReplacementPassword")]
     [InlineData("Url", "DraftUrl")]
-    [InlineData("Notes", "DraftNotes")]
     public Task A_placeholder_asks_before_opening_the_item_and_focusing_its_value(string part, string input) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-standard-", Seed);
@@ -131,7 +173,7 @@ public sealed class EmptyFieldPromptTests
     {
         using var shell = new RenderedShell("keypaste-empty-keys-", Seed);
         var detail = Open(shell).Detail!;
-        var row = shell.Named<FieldRow>("NotesRow");
+        var row = shell.Named<FieldRow>("UrlRow");
         Assert.True(row.Focus(NavigationMethod.Tab));
         shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
         shell.Settle();
@@ -141,7 +183,9 @@ public sealed class EmptyFieldPromptTests
         Assert.True(cancel.IsFocused);
         Assert.Contains(":focus-visible", cancel.Classes);
         Assert.Equal(Strings.Cancel, ControlAutomationPeer.CreatePeerForElement(cancel).GetName());
-        Assert.Equal(Strings.EditingShowsSecrets, ControlAutomationPeer.CreatePeerForElement(edit).GetHelpText());
+        var help = ControlAutomationPeer.CreatePeerForElement(edit).GetHelpText();
+        Assert.StartsWith(UseText.EditFieldQuestion(detail.UrlField.DisplayName), help, StringComparison.Ordinal);
+        Assert.EndsWith(Strings.EditRevealsValues, help, StringComparison.Ordinal);
         Press(shell, PhysicalKey.Tab);
         Assert.True(edit.IsFocused);
         Press(shell, PhysicalKey.Tab);
@@ -183,20 +227,41 @@ public sealed class EmptyFieldPromptTests
         Assert.Equal(confirm, detail.IsEditing);
     });
 
-    [Fact]
-    public Task A_prompt_cannot_follow_a_switch_to_another_item_history_or_lock() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_prompt_cannot_follow_a_switch_to_another_item_history_or_lock(bool byKey) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-switch-", Seed);
         var entries = Open(shell);
         var first = entries.Detail!;
-        var row = shell.Named<FieldRow>("NotesRow");
-        shell.Press(row);
+        var row = shell.Named<Button>("AddItemNote");
+        if (byKey)
+        {
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            shell.Settle();
+        }
+        else
+        {
+            shell.Press(row);
+        }
+
         entries.Selected = entries.Rows.Single(item => item.Title == "github");
         shell.Settle();
         var next = entries.Detail!;
-        shell.Release(shell.Named<FieldRow>("NotesRow"));
+        if (byKey)
+        {
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            shell.Settle();
+        }
+        else
+        {
+            shell.Release(shell.Named<Button>("AddItemNote"));
+        }
+
         AssertNoPrompt(shell, next);
-        shell.Tap(shell.Named<FieldRow>("NotesRow"));
+        shell.Tap(shell.Named<Button>("AddItemNote"));
         Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
         next.History.ToggleCommand.Execute(null);
         shell.Settle();
@@ -204,13 +269,13 @@ public sealed class EmptyFieldPromptTests
         AssertNoPrompt(shell, next);
         next.History.ToggleCommand.Execute(null);
         shell.Settle();
-        shell.Tap(shell.Named<FieldRow>("NotesRow"));
+        shell.Tap(shell.Named<Button>("AddItemNote"));
         Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
         entries.Selected = entries.Rows.Single(item => item.Title == "Sample");
         shell.Settle();
         AssertNoPrompt(shell, entries.Detail!);
         Assert.False(first.IsEditing || next.IsEditing);
-        shell.Tap(shell.Named<FieldRow>("NotesRow"));
+        shell.Tap(shell.Named<Button>("AddItemNote"));
         Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
         var current = entries.Detail!;
         shell.PressLock();
@@ -296,7 +361,7 @@ public sealed class EmptyFieldPromptTests
 
         void Ask()
         {
-            var row = shell.Named<FieldRow>("NotesRow");
+            var row = shell.Named<Button>("AddItemNote");
             WindowInput.Reveal(shell.Window, row);
             shell.Tap(row);
             shell.Tap(shell.Named<Button>("ConfirmEmptyEdit"));
@@ -322,7 +387,7 @@ public sealed class EmptyFieldPromptTests
     {
         using var shell = new RenderedShell("keypaste-empty-read-only-", Seed);
         var detail = Open(shell).Detail!;
-        var row = shell.Named<FieldRow>("NotesRow");
+        var row = shell.Named<Button>("AddItemNote");
         shell.Tap(row);
         var confirm = shell.Named<Button>("ConfirmEmptyEdit");
         var path = shell.Session.VaultPath!;
@@ -340,6 +405,34 @@ public sealed class EmptyFieldPromptTests
         {
             File.SetAttributes(path, attributes);
         }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_newly_filled_secret_needs_its_own_confirmation_before_Edit_opens(bool password) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-empty-late-value-", vault =>
+            vault.CreateEntry(new VaultEntry { Title = "Blank", Kind = ItemKind.Login },
+                [new FieldWrite("Token", "", Type: FieldType.Secret)], []));
+        var detail = Open(shell, "Blank").Detail!;
+        shell.Tap(shell.Named<FieldRow>("UrlRow"));
+        Assert.False(shell.Named<TextBlock>("EmptyEditNotice").IsEffectivelyVisible);
+        using (var read = shell.Session.Read())
+        {
+            var vault = read.Vault!;
+            Assert.True(password
+                ? vault.UpdateEntry(vault.Find(detail.Name)! with { Password = _sentinel })
+                : vault.SetFields(detail.Name, [new FieldWrite("Token", _sentinel, Type: FieldType.Secret)]));
+        }
+
+        shell.Tap(shell.Named<Button>("ConfirmEmptyEdit"));
+        Assert.False(detail.IsEditing);
+        Assert.False(detail.NewPassword.HasValue);
+        Assert.True(shell.Named<TextBlock>("EmptyEditNotice").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
+        Confirm(shell, detail);
+        Assert.True(shell.Named<TextBox>("DraftUrl").IsFocused);
     });
 
     [Theory]
@@ -374,7 +467,7 @@ public sealed class EmptyFieldPromptTests
         var previous = InterfaceZoom.Percent;
         try
         {
-            var target = shell.Named<FieldRow>("NotesRow");
+            var target = shell.Named<Button>("AddItemNote");
             shell.Tap(target);
             Assert.True(shell.Named<Button>("CancelEmptyEdit").IsFocused);
             shell.Window.Width = 860;

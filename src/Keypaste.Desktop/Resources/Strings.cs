@@ -37,6 +37,7 @@ public static class Strings
     public static string ActualSize => Manager.GetString("ActualSize", CultureInfo.CurrentUICulture)!;
     public static string AddAField => Manager.GetString("AddAField", CultureInfo.CurrentUICulture)!;
     public static string AddANote => Manager.GetString("AddANote", CultureInfo.CurrentUICulture)!;
+    public static string AddANoteQuestion => Manager.GetString("AddANoteQuestion", CultureInfo.CurrentUICulture)!;
     public static string AddANumber => Manager.GetString("AddANumber", CultureInfo.CurrentUICulture)!;
     public static string AddAStage => Manager.GetString("AddAStage", CultureInfo.CurrentUICulture)!;
     public static string AddAStageSuchAsStagingOrProd => Manager.GetString("AddAStageSuchAsStagingOrProd", CultureInfo.CurrentUICulture)!;
@@ -385,12 +386,13 @@ public static class Strings
     public static string EachTypesDefault => Manager.GetString("EachTypesDefault", CultureInfo.CurrentUICulture)!;
     public static string EarlierVersions => Manager.GetString("EarlierVersions", CultureInfo.CurrentUICulture)!;
     public static string Edit => Manager.GetString("Edit", CultureInfo.CurrentUICulture)!;
+    public static string EditFieldQuestion => Manager.GetString("EditFieldQuestion", CultureInfo.CurrentUICulture)!;
     public static string EditFields => Manager.GetString("EditFields", CultureInfo.CurrentUICulture)!;
     public static string EditFieldsLabel => Manager.GetString("EditFieldsLabel", CultureInfo.CurrentUICulture)!;
     public static string EditMenu => Manager.GetString("EditMenu", CultureInfo.CurrentUICulture)!;
+    public static string EditRevealsValues => Manager.GetString("EditRevealsValues", CultureInfo.CurrentUICulture)!;
     public static string EditSmartGroupLabel => Manager.GetString("EditSmartGroupLabel", CultureInfo.CurrentUICulture)!;
     public static string Edited => Manager.GetString("Edited", CultureInfo.CurrentUICulture)!;
-    public static string EditingShowsSecrets => Manager.GetString("EditingShowsSecrets", CultureInfo.CurrentUICulture)!;
     public static string Email => Manager.GetString("Email", CultureInfo.CurrentUICulture)!;
     public static string EmailExample => Manager.GetString("EmailExample", CultureInfo.CurrentUICulture)!;
     public static string Empty => Manager.GetString("Empty", CultureInfo.CurrentUICulture)!;
@@ -723,7 +725,6 @@ public static class Strings
     public static string LinkedFolder => Manager.GetString("LinkedFolder", CultureInfo.CurrentUICulture)!;
     public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;
     public static string LinksMadeFromThisVaultOnKeypasteCom => Manager.GetString("LinksMadeFromThisVaultOnKeypasteCom", CultureInfo.CurrentUICulture)!;
-    public static string LinksYouMadeFromAnItemsMenuXfaa446 => Manager.GetString("LinksYouMadeFromAnItemsMenuXfaa446", CultureInfo.CurrentUICulture)!;
     public static string LoadAutomatically => Manager.GetString("LoadAutomatically", CultureInfo.CurrentUICulture)!;
     public static string LocateEllipsis => Manager.GetString("LocateEllipsis", CultureInfo.CurrentUICulture)!;
     public static string Location => Manager.GetString("Location", CultureInfo.CurrentUICulture)!;
@@ -1181,7 +1182,6 @@ public static class Strings
     public static string ShareLinksAccountExplanation => Manager.GetString("ShareLinksAccountExplanation", CultureInfo.CurrentUICulture)!;
     public static string ShareLinksNeedAFreeKeypasteAccount => Manager.GetString("ShareLinksNeedAFreeKeypasteAccount", CultureInfo.CurrentUICulture)!;
     public static string ShareNeedsAnAccount => Manager.GetString("ShareNeedsAnAccount", CultureInfo.CurrentUICulture)!;
-    public static string ShareNeverSeesALink => Manager.GetString("ShareNeverSeesALink", CultureInfo.CurrentUICulture)!;
     public static string ShareNotOpenedYet => Manager.GetString("ShareNotOpenedYet", CultureInfo.CurrentUICulture)!;
     public static string ShareOpenedByValueOnValue => Manager.GetString("ShareOpenedByValueOnValue", CultureInfo.CurrentUICulture)!;
     public static string ShareOpenedLastView => Manager.GetString("ShareOpenedLastView", CultureInfo.CurrentUICulture)!;

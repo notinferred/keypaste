@@ -113,10 +113,11 @@ internal sealed partial class EntriesView : UserControl
                     return;
                 }
 
-                // Add tag hides the menu button before focus returns to it, so the menu names the row that takes the keyboard.
-                if (_detail.EditStartsAt == ViewModels.NewItemField.Tags)
+                // Add tag and Add a note disappear as Edit opens. Their new rows take the keyboard.
+                if (_detail.EditStartsAt is ViewModels.NewItemField.Tags or ViewModels.NewItemField.Notes)
                 {
-                    from = column.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.Name == "TagsRow");
+                    var name = _detail.EditStartsAt == ViewModels.NewItemField.Tags ? "TagsRow" : "NotesRow";
+                    from = column.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.Name == name);
                 }
 
                 // The value takes the caret, not a field's name typed in its label's place.

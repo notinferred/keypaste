@@ -10,12 +10,13 @@ namespace Keypaste.Desktop.Views.Items;
 
 internal sealed partial class EntriesView
 {
-    private (Popup Prompt, FieldRow Row, object Field, EntryDetailViewModel Detail)? _emptyEdit;
+    private (Popup Prompt, Control Row, object Field, EntryDetailViewModel Detail)? _emptyEdit;
 
     private void ShowEmptyEdit(object field)
     {
         if (_window is not { IsActive: true } || _detail is not { } detail || _emptyEdit is not null
-            || this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, field)
+            || this.GetVisualDescendants().OfType<Control>().FirstOrDefault(row =>
+                row is (FieldRow or Button { Name: "AddItemNote" }) && ReferenceEquals(row.DataContext, field)
                 && row.IsEffectivelyVisible && row.IsEffectivelyEnabled) is not { } row
             || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(popup => popup.Name == "EmptyEditPrompt") is not { } prompt)
         {
@@ -28,7 +29,8 @@ internal sealed partial class EntriesView
         row.DetachedFromVisualTree += DismissEmptyEdit;
         detail.History.PropertyChanged += OnHistoryChanged;
         prompt.PlacementTarget = row.GetVisualDescendants().OfType<FieldCell>().FirstOrDefault(cell => cell.IsEffectivelyVisible)
-            ?? (Control)row;
+            ?? row;
+        prompt.Child!.DataContext = detail.DescribeEmptyEdit(field);
         prompt.IsOpen = true;
     }
 
@@ -78,10 +80,10 @@ internal sealed partial class EntriesView
 
     private void OnConfirmEmptyEdit(object? sender, RoutedEventArgs e)
     {
-        if (_emptyEdit is { } open)
+        if (_emptyEdit is { } open && open.Prompt.Child?.DataContext is EmptyEditText prompt)
         {
             DismissEmptyEdit();
-            open.Detail.FillEmptyField(open.Field, () => ReturnToField(open.Row, open.Field, open.Detail));
+            open.Detail.FillEmptyField(open.Field, prompt, () => ReturnToField(open.Row, open.Field, open.Detail));
         }
     }
 
@@ -93,13 +95,14 @@ internal sealed partial class EntriesView
             open.Row.DataContextChanged -= DismissEmptyEdit;
             open.Row.DetachedFromVisualTree -= DismissEmptyEdit;
             open.Detail.History.PropertyChanged -= OnHistoryChanged;
-            open.Prompt.Child?.RemoveHandler(KeyDownEvent, OnEmptyEditKey);
+            open.Prompt.Child!.RemoveHandler(KeyDownEvent, OnEmptyEditKey);
+            open.Prompt.Child.DataContext = null;
             open.Prompt.PlacementTarget = null;
             ReturnToField(open.Row, open.Field, open.Detail);
         }
     }
 
-    private bool ReturnToField(FieldRow row, object field, EntryDetailViewModel detail) =>
+    private bool ReturnToField(Control row, object field, EntryDetailViewModel detail) =>
         _window is { IsActive: true } && _entries?.Detail == detail && !detail.IsEditing && !detail.History.IsOpen
         && ReferenceEquals(row.DataContext, field) && row.IsEffectivelyVisible && row.IsEffectivelyEnabled
         && this.IsVisualAncestorOf(row) && row.Focus(NavigationMethod.Tab);

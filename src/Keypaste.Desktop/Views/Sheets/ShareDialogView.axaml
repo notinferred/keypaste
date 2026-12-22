@@ -34,10 +34,7 @@
 
           <!-- Signed out, what the account is for and the sign-in stand in place of the form; while the link is waited for, the sign-in says where it went. -->
           <StackPanel Name="ShareSignIn" IsVisible="{Binding NeedsAccount}">
-            <StackPanel IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}">
-              <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.ShareNeedsAnAccount}" />
-              <TextBlock Classes="sheets-note sheets-account" Text="{x:Static res:Strings.ShareNeverSeesALink}" />
-            </StackPanel>
+            <TextBlock Classes="sheets-sub" IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}" Text="{x:Static res:Strings.ShareNeedsAnAccount}" />
             <settings:AccountSignInView DataContext="{Binding SignIn}" />
           </StackPanel>
 

@@ -50,6 +50,9 @@ public sealed class TagEditorTests
             WindowInput.Drain();
             var chip = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());
             Assert.Equal("work", AutomationProperties.GetName(chip));
+            Assert.Equal(24, chip.Bounds.Height);
+            Assert.Equal(13, chip.FontSize);
+            Assert.Equal(13, chip.GetVisualDescendants().OfType<TextBlock>().Single(label => label.Text == "work").FontSize);
             Assert.True(chip.TranslatePoint(new Point(chip.Bounds.Width, 0), input)!.Value.X <= 0);
             Assert.True(input.IsKeyboardFocusWithin);
             Assert.InRange(row.Bounds.Height, 20, cell.Height - 16);
@@ -127,7 +130,8 @@ public sealed class TagEditorTests
         var chip = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());
         var remove = Assert.Single(chip.GetVisualDescendants().OfType<Button>());
         var add = shell.Named<Button>("EditAddTag");
-        Assert.Equal(new Size(20, 20), remove.Bounds.Size);
+        Assert.Equal(new Size(24, 24), remove.Bounds.Size);
+        Assert.Equal(chip.Bounds.Height, remove.Bounds.Height);
         Assert.Equal(new Size(28, 28), add.Bounds.Size);
         Assert.True(input.Bounds.Width > 28);
         Assert.True(chip.TranslatePoint(new Point(0, chip.Bounds.Height), input)!.Value.Y <= 0);

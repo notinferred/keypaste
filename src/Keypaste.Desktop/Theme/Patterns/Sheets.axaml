@@ -9,7 +9,6 @@
     Classes:
       Grid.sheets-title                 a title of two parts, Share and the item's name, 5 apart; sheets-title-name the name, at the body's weight
       TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
-      TextBlock.sheets-account          the line on what an account is for, 12 under the sub line
       Grid.sheets-row                   a boxed table's row: its label 120 wide in muted, its value in the monospace and the ink, 8 apart
       CheckBox.sheets-choice            a choice of what a sheet does, RadioButton.radio-row one of several on the selection fill once
                                         chosen, its count in dim; ItemsControl.sheets-fields the fields under Whole item, indented
@@ -60,10 +59,6 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="TextBlock.sheets-note.sheets-account">
-    <Setter Property="Margin" Value="{StaticResource KpSheetsAccountMargin}" />
-  </Style>
-
   <Style Selector="Grid.sheets-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsRowGap}" />
   </Style>

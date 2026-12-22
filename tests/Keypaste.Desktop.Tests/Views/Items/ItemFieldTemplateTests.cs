@@ -393,22 +393,41 @@ public sealed class ItemFieldTemplateTests
         var card = shell.Named<Grid>("SecurityCard");
         Assert.True(card.IsEffectivelyVisible);
         Assert.Equal(frame.FindResource("KpHealthGap"), card.TranslatePoint(default, frame)!.Value.Y - frame.Bounds.Height);
-        foreach (var name in new[] { "Username", "Password", "Url", "Notes" })
+        foreach (var name in new[] { "Username", "Password", "Url" })
         {
             var row = shell.Named<FieldRow>($"{name}Row");
             Assert.True(row.IsEffectivelyVisible);
             Assert.Equal(row.FindResource("KpFieldHeight"), row.Bounds.Height);
-            if (name is "Url" or "Notes")
-            {
-                var hidden = Copy(row);
-                Assert.True(shell.Named<TextBlock>($"No{name}").IsEffectivelyVisible);
-                Assert.False(hidden.IsEffectivelyVisible);
-                Assert.Null(hidden.Command);
-                Assert.Null(hidden.CommandClick);
-                Assert.Null(Assert.IsType<BuiltInField>(row.DataContext).RevealSource);
-            }
         }
+
+        AssertEmptyValue(shell, "Url");
+        Assert.False(shell.Named<FieldRow>("NotesRow").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("AddItemNote").IsEffectivelyVisible);
     });
+
+    [Fact]
+    public Task A_blank_Note_keeps_its_body_row_without_copy_or_reveal() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-blank-note-row-", vault =>
+            vault.CreateEntry(new VaultEntry { Title = "First", Kind = ItemKind.SecureNote }, [], []));
+        Open(shell);
+        var row = shell.Named<FieldRow>("NotesRow");
+        Assert.True(row.IsEffectivelyVisible);
+        Assert.Equal(row.FindResource("KpFieldHeight"), row.Bounds.Height);
+        AssertEmptyValue(shell, "Notes");
+        Assert.False(shell.Named<Button>("AddItemNote").IsEffectivelyVisible);
+    });
+
+    private static void AssertEmptyValue(RenderedShell shell, string name)
+    {
+        var row = shell.Named<FieldRow>($"{name}Row");
+        var hidden = Copy(row);
+        Assert.True(shell.Named<TextBlock>($"No{name}").IsEffectivelyVisible);
+        Assert.False(hidden.IsEffectivelyVisible);
+        Assert.Null(hidden.Command);
+        Assert.Null(hidden.CommandClick);
+        Assert.Null(Assert.IsType<BuiltInField>(row.DataContext).RevealSource);
+    }
 
     private static void Seed(Vault vault)
     {
