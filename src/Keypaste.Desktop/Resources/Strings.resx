@@ -503,6 +503,7 @@
   <data name="SetupKeyOrOtpauthLink" xml:space="preserve"><value>Setup key or otpauth:// link</value></data>
   <data name="SortThisList" xml:space="preserve"><value>Sort this list</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="EditingShowsSecrets" xml:space="preserve"><value>Editing shows every secret in this item.</value></data>
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>

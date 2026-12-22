@@ -229,6 +229,11 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Whether the field can be changed from here.</summary>
     internal bool IsWritable => !IsReadOnly;
 
+    // Template rows have no date picker. A checkbox toggles directly, and File and Passkey have no editable value here.
+    internal override string? FieldToCheck =>
+        IsWritable && IsShown && Value is null or "" && Type is not (FieldType.File or FieldType.Passkey or FieldType.Checkbox)
+            && (Type != FieldType.Date || Owner.Layout.Place(Name) is null) ? Name : null;
+
     /// <summary>Whether Generate is offered: on a protected field keypaste may write.</summary>
     internal bool CanGenerate => !IsReadOnly && IsProtected && Type == FieldType.Secret;
 

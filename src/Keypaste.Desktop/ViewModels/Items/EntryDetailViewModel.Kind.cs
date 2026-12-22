@@ -183,6 +183,7 @@ internal sealed partial class EntryDetailViewModel
     {
         DisposeEditedFields();
         var layout = Layout;
+        var empty = EmptyTemplateRows;
 
         // An API key's own key, which the person named, leads as the template's row would.
         foreach (var key in LeadFields.Where(row => layout.Preset(row.Name) is null))
@@ -192,12 +193,12 @@ internal sealed partial class EntryDetailViewModel
 
         foreach (var preset in layout.Lead)
         {
-            AddTemplateRow(preset, EditedLeadFields);
+            AddTemplateRow(preset, EditedLeadFields, empty);
         }
 
         foreach (var preset in layout.Trail)
         {
-            AddTemplateRow(preset, EditedTrailFields);
+            AddTemplateRow(preset, EditedTrailFields, empty);
         }
 
         foreach (var row in ListedFields)
@@ -215,13 +216,13 @@ internal sealed partial class EntryDetailViewModel
     }
 
     // A template's field the item lacks is offered empty, so a card made blank or changed to a card takes its Number here.
-    private void AddTemplateRow(PresetField preset, ObservableCollection<EditedFieldRow> rows)
+    private void AddTemplateRow(PresetField preset, ObservableCollection<EditedFieldRow> rows, IReadOnlyList<EmptyTemplateRow> empty)
     {
         if (Shown.FirstOrDefault(row => row.Name == preset.Name) is { } held)
         {
             rows.Add(EditedRow(held, preset));
         }
-        else if (TemplateChoice.EditOffersEmpty(preset))
+        else if (empty.Any(row => row.Name == preset.Name))
         {
             rows.Add(NewEditedField(null, preset));
         }
