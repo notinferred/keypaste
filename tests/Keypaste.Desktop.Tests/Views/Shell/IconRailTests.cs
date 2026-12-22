@@ -160,6 +160,15 @@ public sealed class IconRailTests
         RenderedShell.Drain();
         Assert.Equal("Work", Assert.IsType<EntriesViewModel>(shell.Shell.Content).ListTitle);
         menu.Hide();
+
+        shell.Shell.SearchBar.Run("github");
+        shell.Frame();
+        shell.Tap(label);
+        var again = Assert.IsType<ButtonMenu>(Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(label));
+        Menus.Choose(again, Assert.Single(again.Items.OfType<MenuItem>()));
+        RenderedShell.Drain();
+        Assert.False(shell.Shell.SearchBar.HasSearch);
+        Assert.Equal(["aws"], shell.Shell.EntriesInView!.Rows.Select(row => row.Title));
     });
 
     /// <summary>

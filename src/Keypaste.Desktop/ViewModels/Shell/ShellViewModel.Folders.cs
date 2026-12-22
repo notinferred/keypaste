@@ -166,7 +166,7 @@ internal sealed partial class ShellViewModel
                  && (renamed == prompt.GroupPath || renamed.StartsWith(prompt.GroupPath + "/", StringComparison.Ordinal)))
         {
             var now = path + renamed[prompt.GroupPath.Length..];
-            ShowPlace(prompt.Vault, ItemPlace.Folder, (object?)SidebarRows.OfType<FolderRow>().FirstOrDefault(row => row.Vault == prompt.Vault && row.GroupPath == now) ?? prompt.Vault, folder: now);
+            ShowPlace(prompt.Vault, ItemPlace.Folder, folder: now);
         }
         else if (prompt.Ask == FolderAsk.New && prompt.ThenMovesChosen)
         {
@@ -356,5 +356,5 @@ internal sealed partial class ShellViewModel
     }
 
     private void ShowSmartGroup(VaultSection vault, SmartGroup group) =>
-        ShowPlace(vault, ItemPlace.Smart, vault, smartGroup: group);
+        ShowPlace(vault, ItemPlace.Smart, smartGroup: group);
 }

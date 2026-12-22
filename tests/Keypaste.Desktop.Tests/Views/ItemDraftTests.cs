@@ -198,6 +198,37 @@ public sealed class ItemDraftTests
         Assert.Null(list.Detail);
     });
 
+    [Fact]
+    public Task Choosing_a_folder_leaves_the_search_only_when_the_edit_is_discarded() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-search-draft-", vault => vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "box" }));
+        var bar = shell.Shell.SearchBar;
+        bar.Run("github");
+        shell.Settle();
+        var detail = shell.Shell.EntriesInView!.Detail!;
+        detail.EditCommand.Press();
+        detail.NewNotes.Type('x');
+        var work = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        var nav = shell.Named<ListBox>("Nav");
+        shell.Frame();
+
+        shell.Tap(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(work)));
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        shell.Shell.KeepDraftCommand.Press();
+        shell.Settle();
+        Assert.True(detail.NewNotes.HasValue);
+        Assert.Equal("github", bar.Query);
+        Assert.Equal("github", shell.Shell.Search);
+
+        shell.Tap(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(work)));
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        shell.Shell.ConfirmDiscardCommand.Press();
+        shell.Settle();
+        Assert.True(detail.NewNotes.IsZeroed);
+        Assert.False(bar.HasSearch);
+        Assert.Equal(["box"], shell.Shell.EntriesInView!.Rows.Select(row => row.Title));
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -288,13 +288,14 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
-    /// <summary>The list does not hear a press on its chosen row, but All items pressed again lists every item of the vault in view.</summary>
+    /// <summary>Selection changes already navigate. A tap on the chosen row can still leave a search.</summary>
     private void OnPlaceTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Visual source && _shell is { } shell
-            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is PlaceRow { Place: ItemPlace.All })
+            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is { } row
+            && Equals(row, shell.SelectedSidebarRow))
         {
-            shell.ShowEveryItem();
+            shell.ActivateSidebarRow(row);
         }
     }
 
@@ -317,7 +318,7 @@ internal sealed partial class ShellView : UserControl
             {
                 Header = row.Name,
                 Icon = new KpIcon { Icon = "folder" },
-                Command = new RelayCommand(() => shell.SelectedSidebarRow = row),
+                Command = new RelayCommand(() => shell.ActivateSidebarRow(row)),
             });
         }
 
