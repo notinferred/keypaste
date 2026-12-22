@@ -55,7 +55,7 @@
                it lands under and every item's row. -->
           <StackPanel IsVisible="{Binding IsPreviewing}">
             <TextBlock x:Name="ExportSummary" Classes="sheets-line" Text="{Binding Summary}" />
-            <Border Classes="segmented inset sheets-spaced" IsVisible="{Binding HasHeld}"
+            <Border Classes="segmented sheets-spaced" IsVisible="{Binding HasHeld}"
                     ToolTip.Tip="{x:Static res:Strings.KeepBothLandsEachBesideYoursUnderX77358f}">
               <StackPanel Orientation="Horizontal">
                 <RadioButton Classes="segment" GroupName="ExportHeldNames" Content="{x:Static res:Strings.KeepBoth}" IsChecked="{Binding KeepHeld}" />
@@ -89,7 +89,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="sheetsvm:ExportPreviewRow">
-                        <Border Classes="sheets-group-row">
+                        <Border Classes="boxed-row flush">
                           <Grid Classes="sheets-lands" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
                             <TextBlock Text="{Binding Item}" ToolTip.Tip="{Binding Item}" />
                             <ctl:KpIcon Grid.Column="1" Icon="chevron-right" />
@@ -132,7 +132,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sheetsvm:ExportLossRow">
-                      <Border Classes="sheets-group-row">
+                      <Border Classes="boxed-row flush">
                         <StackPanel Classes="sheets-loss">
                           <TextBlock Text="{Binding Item}" IsVisible="{Binding HasItem}" />
                           <TextBlock Classes="note" Text="{Binding What}" />

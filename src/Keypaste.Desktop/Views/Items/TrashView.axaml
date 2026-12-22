@@ -99,6 +99,7 @@
                 <StackPanel Grid.Column="1" Spacing="{StaticResource KpTrashHeadingSpacing}" VerticalAlignment="Center">
                   <TextBlock x:Name="DetailTitle"
                              Classes="item-title"
+                             Classes.mono="{Binding IsMachineTitle}"
                              Text="{Binding DetailTitle}"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding DetailTitle}" />

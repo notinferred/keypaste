@@ -144,7 +144,7 @@
                     <ItemsControl ItemsSource="{Binding PickOptions}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="itemsvm:FieldPick">
-                          <Button Classes="menu-row pick-option"
+                          <Button Classes="menu-row"
                                   Command="{Binding $parent[ItemsControl].((itemsvm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Shown}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -583,7 +583,7 @@
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
-                      <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Classes="title-cell" Background="Transparent" IsVisible="{Binding !IsEditing}">
+                      <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Background="Transparent" IsVisible="{Binding !IsEditing}">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Classes.unnamed="{Binding IsUnnamed}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
                       <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
@@ -903,7 +903,7 @@
                               <ctl:SelectableValueText x:Name="ExpiryText" Classes="value" Classes.danger="{Binding IsExpired}" Text="{Binding Expiry}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </ctl:FieldCell>
                             <!-- KeePass's own expiry, which KeePassXC shows too. Cleared, it never expires. -->
-                            <ctl:FieldCell x:Name="ExpiresEditor" Classes="in-place date" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                            <ctl:FieldCell x:Name="ExpiresEditor" Classes="in-place" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                               <CalendarDatePicker x:Name="DraftExpires"
                                                   Classes="in-cell"
                                                   HorizontalAlignment="Stretch"
@@ -926,10 +926,10 @@
                         </ctl:FieldRow>
 
                         <!-- The entry's own tags, edited in Edit. A project tag reads as its project and environment, with a shield when every agent request for the entry is asked about. -->
-                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
-                          <!-- Edited in place: the tags as chips with ×, and a box that adds one; a project tag change is named before it is kept. -->
+                          <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->
                           <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
                                          AddCommand="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                             <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
@@ -996,9 +996,9 @@
                     <!-- A database user's server: every Database item of the same engine, host and port, each one user, with Add another user… to make the next. Names, never a value. -->
                     <StackPanel x:Name="ServerCard" Classes="server-card" IsVisible="{Binding ShowsServer}">
                       <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.UsersOnThisServer}" />
-                      <Border Classes="group">
+                      <ctl:BoxedTable>
                         <ctl:GroupedRows>
-                          <ctl:FieldRow Classes="item-field" Label="{Binding ServerAddress}">
+                          <ctl:FieldRow Classes="boxed item-field" Label="{Binding ServerAddress}">
                             <TextBlock x:Name="ServerCount" Classes="value" Text="{Binding ServerCount}" TextTrimming="CharacterEllipsis" />
                           </ctl:FieldRow>
                           <ItemsControl x:Name="ServerUsers" ItemsSource="{Binding ServerUsers}">
@@ -1007,7 +1007,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="itemsvm:ServerUserRow">
-                                <ctl:FieldRow Classes="item-field top-label" Label="{Binding Label}">
+                                <ctl:FieldRow Classes="boxed item-field top-label" Label="{Binding Label}">
                                   <Panel HorizontalAlignment="Right">
                                     <Button x:Name="OpenServerUser"
                                             Classes="link"
@@ -1024,7 +1024,7 @@
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
-                          <ctl:FieldRow Classes="item-field add-row">
+                          <ctl:FieldRow Classes="boxed item-field add-row">
                             <Button x:Name="AddAnotherUser" Classes="ghost sm add-field" HorizontalAlignment="Left" Command="{Binding AddUserCommand}" ToolTip.Tip="{x:Static res:Strings.AddAnotherUserTip}" AutomationProperties.Name="{x:Static res:Strings.AddAnotherUser}">
                               <StackPanel Classes="mark-words">
                                 <ctl:KpIcon Classes="small" Icon="plus" />
@@ -1033,7 +1033,7 @@
                             </Button>
                           </ctl:FieldRow>
                         </ctl:GroupedRows>
-                      </Border>
+                      </ctl:BoxedTable>
                     </StackPanel>
 
 
@@ -1296,7 +1296,7 @@
                                   Label="{x:Static res:Strings.AgentAccess}"
                                   IsVisible="{Binding ShowsAgentsRow}"
                                   ToolTip.Tip="{Binding AgentAccessTip}">
-                      <StackPanel Classes="agent-lines">
+                      <StackPanel>
                         <TextBlock x:Name="AgentAccessSummary"
                                    Classes="value"
                                    IsVisible="{Binding ShowsAgentAccessSummary}"
@@ -1432,13 +1432,14 @@
                         <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
                         <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
                         <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
-                        <Border x:Name="SetupCodeCheck" Classes="group setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
-                          <Grid ColumnDefinitions="*,Auto,Auto">
-                            <TextBlock Text="{x:Static res:Strings.CurrentCode}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="mono size-20" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Classes="mono muted size-12" Text="{Binding SetupCodeLeft}" VerticalAlignment="Center" />
-                          </Grid>
-                        </Border>
+                        <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
+                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
+                            <ctl:FieldRow.Actions>
+                              <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft}" />
+                            </ctl:FieldRow.Actions>
+                            <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
+                          </ctl:FieldRow>
+                        </ctl:BoxedTable>
                         <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
                         <StackPanel Classes="form-buttons">
                           <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
@@ -1536,9 +1537,9 @@
                           <TextBlock Classes="mono rules-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
                         </Grid>
-                        <Border Classes="group">
+                        <ctl:BoxedTable Classes="in-sheet">
                           <ctl:GroupedRows>
-                            <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.FieldType}">
+                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
                               <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
                                       AutomationProperties.Name="{Binding TypeName}">
                                 <StackPanel Classes="mark-words">
@@ -1554,7 +1555,7 @@
                                 </Button.Flyout>
                               </Button>
                             </ctl:FieldRow>
-                            <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.StartsHiddenLabel}">
+                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
                               <ctl:FieldRow.Actions>
                                 <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" IsEnabled="False"
                                               OnContent="" OffContent=""
@@ -1563,7 +1564,7 @@
                                               AutomationProperties.HelpText="{x:Static res:Strings.ItsTypeDecidesWhetherItStartsHidden}" />
                               </ctl:FieldRow.Actions>
                             </ctl:FieldRow>
-                            <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Agents}">
+                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">
                               <StackPanel Classes="mark-words" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding AgentsRule}" />
                                 <TextBlock Classes="muted" Text="·" />
@@ -1571,7 +1572,7 @@
                               </StackPanel>
                             </ctl:FieldRow>
                           </ctl:GroupedRows>
-                        </Border>
+                        </ctl:BoxedTable>
                         <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
                         <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
                         <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />

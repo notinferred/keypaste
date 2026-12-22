@@ -58,6 +58,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             PurgeCommand?.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(HasSeveralSelected));
             OnPropertyChanged(nameof(DetailTitle));
+            OnPropertyChanged(nameof(IsMachineTitle));
         };
         PurgeCommand = new RelayCommand(
             () => IsConfirmingPurge = true,
@@ -97,6 +98,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(HasSelection));
                 OnPropertyChanged(nameof(OffersChoice));
                 OnPropertyChanged(nameof(DetailTitle));
+                OnPropertyChanged(nameof(IsMachineTitle));
                 OnPropertyChanged(nameof(PurgePrompt));
                 RestoreCommand.NotifyCanExecuteChanged();
                 PurgeCommand.NotifyCanExecuteChanged();
@@ -126,6 +128,9 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     /// <summary>What the detail is headed with: the picked row's name, or how many are picked.</summary>
     internal string DetailTitle => SelectedRows.Count > 1 ? UseText.Items(SelectedRows.Count) : _selected?.DisplayTitle ?? string.Empty;
+
+    /// <summary>Whether <see cref="DetailTitle"/> is a machine name, drawn in the monospace as the item pane draws it.</summary>
+    internal bool IsMachineTitle => EntryRow.IsMachineTitle(DetailTitle);
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => [.. Table.SortChoices.Select(choice => choice with { Command = SortByCommand })];

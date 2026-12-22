@@ -3,8 +3,7 @@
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!-- The type scale as classes on TextBlock (and SelectableTextBlock). Letter spacing is in pixels:
-       the design's em values multiplied by each size. Avalonia has no text-transform, so an
-       uppercase label such as a table header is written in capitals. -->
+       the design's em values multiplied by each size. -->
 
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource KpWindow}" />
@@ -83,13 +82,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- A form's heading that names its one field is that field's label, in the heading's face. -->
-  <Style Selector=":is(TextBlock).dialog-title.label">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeHeading}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-
   <!-- A helper line under a field: its label's size at a lighter weight, so it never reads above its label. -->
   <Style Selector=":is(TextBlock).caption">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
@@ -98,13 +90,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- Table header and sidebar section label: 11/600, +0.04em, muted, written in capitals. -->
-  <Style Selector=":is(TextBlock).th">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeFine}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
-    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTableHead}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
 
   <!-- Machine names also take .mono below, including in a row title. -->
   <Style Selector=":is(TextBlock).row-title">
@@ -155,9 +140,6 @@
   <Style Selector=":is(TextBlock).muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector=":is(TextBlock).accent">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-  </Style>
   <Style Selector=":is(TextBlock).ok">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
@@ -166,9 +148,6 @@
   </Style>
   <Style Selector=":is(TextBlock).info">
     <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
-  </Style>
-  <Style Selector=":is(TextBlock).strong">
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
   </Style>
 
   <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium. -->
@@ -197,11 +176,6 @@
   <Style Selector="ctl|KpIcon.key-hint">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="Size" Value="{StaticResource KpFontSizeSmall}" />
-  </Style>
-  <!-- A quiet helper line with something to know, such as how to edit; muted, since dim does not read at 4.5:1. -->
-  <Style Selector=":is(TextBlock).hint">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
   </Style>
 
 </Styles>

@@ -22,9 +22,9 @@ public sealed class TokenContrastTests
     private const double _onAccent = 3;
 
     private static readonly string[] _grounds =
-        ["KpWindow", "KpPage", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
+        ["KpWindow", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
 
-    private static readonly string[] _accentFills = ["KpAccent", "KpAccentHover", "KpAccentPress"];
+    private static readonly string[] _accentFills = ["AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed"];
 
     /// <summary>The Fluent theme's copies of the control edge, at rest and under the pointer, which stock fields and choices draw.</summary>
     private static readonly (string AtRest, string PointerOver)[] _controlEdges =
@@ -47,7 +47,7 @@ public sealed class TokenContrastTests
     /// <summary>Hairlines, rings and edges: quiet, where WCAG 1.4.11 exempts the decorative ones.</summary>
     private static readonly string[] _edgeTokens =
     [
-        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong", "KpBorderSearch",
+        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong",
         .. _controlEdges.Select(edge => edge.AtRest),
     ];
 
@@ -60,10 +60,9 @@ public sealed class TokenContrastTests
     /// <summary>Grounds, tints and marks, which nothing is measured against this table for: a ground is measured from the other side.</summary>
     private static readonly HashSet<string> _notTextOrEdge =
     [
-        .. _grounds, "KpOnAccent", "KpAccentHover", "KpAccentPress", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
+        .. _grounds, "KpOnAccent", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
         "KpDangerTintPressed", "KpWarnTint", "KpSuccessTint", "KpScrim", "KpTimerAgent", "KpTimerPlain", "KpProgressTrack", "KpSpinnerRing",
-        "KpSkeleton", "KpCommandChip", "KpDropDim", "KpDropTarget", "KpDropTargetLine", "KpSettingWordLine", "KpShareOptionRing",
-        "KpShareOptionFill", "KpBgActiveHover", "KpBgRaised", "KpBgSearch", "KpBgSearchHover", "KpBgSearchFocused", "KpMatch",
+        "KpSkeleton", "KpCommandChip", "KpBgActiveHover", "KpBgRaised", "KpMatch",
     ];
 
     public static TheoryData<string, string> TextPairs()

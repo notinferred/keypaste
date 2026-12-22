@@ -9,13 +9,13 @@
   <!-- Agents › Every agent: what every agent can see, gets when it asks and may run, unless its own page or a more specific rule says
        otherwise. A change that gives agents more waits on DESIGN's Confirmation form, a sheet over the Agents screen. -->
   <StackPanel Name="AgentRulesCard" Classes="sections">
-    <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
+    <ctl:Note Name="AgentRulesIgnored" IsVisible="{Binding IsIgnored}">
       <Grid Classes="note-row" ColumnDefinitions="Auto,*">
         <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
         <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="form-text"
                    ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
       </Grid>
-    </Border>
+    </ctl:Note>
     <TextBlock Name="AgentRulesProblem" Classes="body danger" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
 
     <!-- One boxed table (A50): what agents can see, hosts and references, what they get when they ask, each type's own under Per type,

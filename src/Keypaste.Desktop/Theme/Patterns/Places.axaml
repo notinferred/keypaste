@@ -42,16 +42,14 @@
       Border.table-expander       a table row that opens more rows under it, Per type
       Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
       ComboBox.rule-choice        a new rule's menus, at least the name column's width
-      Border.remembered           an answer kept for an agent, a hairline over each after the first
+      Border.boxed-row.remembered an answer kept for an agent, 16 in and 8 down
     Findings (210):
-      StackPanel.findings-page    the findings' column, 36 from the pane's end; under when it sits under another vault's
-      StackPanel.finding-groups   a kind of finding's groups, 20 apart
+      StackPanel.findings-page    the findings' column, 36 from the pane's end
       StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
       Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
       ItemsControl.finding-keys   the keys a finding names, under it, 32 in
       ComboBox.finding-stage, finding-vault   the stage a key moves to, at least 200 wide; the vault the page shows, at least 140
       ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
-      StackPanel.flyout-stack     a flyout's paragraphs, 8 apart and 320 wide at most
     Shared links (202):
       Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
       Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
@@ -340,21 +338,11 @@
   <Style Selector="ComboBox.rule-choice">
     <Setter Property="MinWidth" Value="{StaticResource KpNameColumnWidth}" />
   </Style>
-  <Style Selector="Border.remembered">
+  <Style Selector="Border.boxed-row.remembered">
     <Setter Property="Padding" Value="{StaticResource KpRememberedPad}" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="StackPanel.findings-page">
     <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
-  </Style>
-  <Style Selector="StackPanel.findings-page.under">
-    <Setter Property="Margin" Value="{StaticResource KpFindingsUnderMargin}" />
-  </Style>
-  <Style Selector="StackPanel.finding-groups">
-    <Setter Property="Spacing" Value="{StaticResource KpFindingGroupsGap}" />
   </Style>
   <Style Selector="StackPanel.finding-stack">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
@@ -390,10 +378,6 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
-  </Style>
-  <Style Selector="StackPanel.flyout-stack">
-    <Setter Property="MaxWidth" Value="{StaticResource KpFlyoutTextWidth}" />
-    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="Border.share-row">
     <Setter Property="Background" Value="Transparent" />
@@ -544,9 +528,6 @@
   </Style>
   <Style Selector="Run.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector=":is(TextBlock).log-text.muted">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Run.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

@@ -9,13 +9,10 @@
 
   <Color x:Key="KpNight20A55">#8C020408</Color>
   <Color x:Key="KpNight29">#03060C</Color>
-  <Color x:Key="KpNight29A82">#D103060C</Color>
   <Color x:Key="KpNight33A92">#EB04070D</Color>
-  <Color x:Key="KpNight39">#05080F</Color>
   <Color x:Key="KpNight43A38">#61050911</Color>
   <Color x:Key="KpNight47A80">#CC060A12</Color>
   <Color x:Key="KpNight76">#0B111C</Color>
-  <Color x:Key="KpNight76A90">#E60B111C</Color>
 
   <Color x:Key="KpSlate53">#788495</Color>
   <Color x:Key="KpSlate60">#8A96A8</Color>
@@ -50,15 +47,12 @@
   <Color x:Key="KpBlue56">#3F7DD9</Color>
   <Color x:Key="KpBlue60">#4488F0</Color>
   <Color x:Key="KpBlue65">#4B93FF</Color>
-  <Color x:Key="KpBlue65A55">#8C4B93FF</Color>
-  <Color x:Key="KpBlue65A50">#804B93FF</Color>
   <Color x:Key="KpBlue65A40">#664B93FF</Color>
   <Color x:Key="KpBlue65A20">#334B93FF</Color>
   <Color x:Key="KpBlue65A14">#244B93FF</Color>
   <Color x:Key="KpBlue65A6">#0F4B93FF</Color>
   <Color x:Key="KpBlue72">#6FA9FF</Color>
   <Color x:Key="KpBlue78">#8FB8FF</Color>
-  <Color x:Key="KpBlue78A25">#408FB8FF</Color>
   <Color x:Key="KpBlue79">#93BEFF</Color>
   <Color x:Key="KpBlue86">#B7D4FF</Color>
 

@@ -15,13 +15,8 @@
   -->
 
   <!-- The warning tone: an expiring certificate, a reference whose source is gone, a type that waits for confirmation. -->
-  <Style Selector="ctl|FieldRow.item-field TextBlock.warn, StackPanel.item-forms TextBlock.warn">
+  <Style Selector="ctl|FieldRow.item-field TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-  </Style>
-  <!-- A plain value that takes lines, an Access or an Address, wraps level as notes do. -->
-  <Style Selector="SelectableTextBlock.value.lines">
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="TextTrimming" Value="None" />
   </Style>
 
   <!-- The title's cells, read and edited, set back by a value cell's inset, so the title's words start where the line under them does. -->
@@ -58,12 +53,8 @@
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!-- A note or ask between the hint and the rows stands 12 over them, as drawn. -->
-  <Style Selector="StackPanel.fields-block > :is(Control).note, StackPanel.fields-block > StackPanel.item-forms-top">
+  <Style Selector="StackPanel.fields-block > :is(Control).note">
     <Setter Property="Margin" Value="{StaticResource KpNoteUnder}" />
-  </Style>
-  <Style Selector="StackPanel.fields-block > TextBlock.hint">
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <!-- A note's line: its icon, words and one link, 8 apart. -->
   <Style Selector="ctl|Note > Grid.note-line">
@@ -416,10 +407,9 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
-  <!-- Suggestions fill the draft. Only the adjacent Add action commits it. -->
+  <!-- Suggestions fill the draft. Return adds it. -->
   <Style Selector="ctl|TagEditor > AutoCompleteBox">
     <Setter Property="FilterMode" Value="ContainsOrdinal" />
-    <Setter Property="PlaceholderText" Value="env:billing:prod" />
   </Style>
   <Style Selector="ctl|TagEditor > AutoCompleteBox /template/ TextBox#PART_TextBox">
     <Setter Property="AutomationProperties.LabeledBy" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.LabeledBy)}" />
@@ -474,20 +464,25 @@
   <Style Selector="SelectableTextBlock.revision-notes">
     <Setter Property="LineHeight" Value="{StaticResource KpRevisionNotesLineHeight}" />
   </Style>
-  <!-- Restore this revision under the chosen revision's rows, and the setup's current code in its box, 14 in and 8 down. -->
-  <Style Selector="Button.restore-revision, Border.setup-check > Grid">
+  <!-- Restore this revision under the chosen revision's rows, 14 in and 8 down. -->
+  <Style Selector="Button.restore-revision">
     <Setter Property="Margin" Value="{StaticResource KpBoxInset}" />
   </Style>
   <!-- Details' Supplied by an agent lines, one per field. -->
   <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{StaticResource KpDetailsValueLineMargin}" />
   </Style>
-  <!-- The one-time code's setup: its key and the code it gives now, at one width. -->
-  <Style Selector="ctl|MaskedInput.setup-key, Border.setup-check">
+  <!-- The one-time code's setup: its key and the code it gives now, at one width, the code large enough to read across to the site and its seconds dim. -->
+  <Style Selector="ctl|MaskedInput.setup-key, ctl|BoxedTable.setup-check">
     <Setter Property="Width" Value="{StaticResource KpTotpSetupWidth}" />
   </Style>
-  <Style Selector="Border.setup-check > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpHistoryColumnSpacing}" />
+  <Style Selector="ctl|BoxedTable.setup-check TextBlock.cell">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingSetupCode}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.setup-check TextBlock.seconds">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <!-- A Note opened to read: capped in height, its name and Close 12 over its lines. -->
   <Style Selector="ctl|SheetBox.opened-note">

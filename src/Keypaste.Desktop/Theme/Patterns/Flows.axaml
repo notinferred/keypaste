@@ -101,10 +101,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="TextBlock.fw-error">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
   <Style Selector="TextBlock.form-message.error">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
@@ -196,19 +192,6 @@
   </Style>
 
 
-  <!-- The boxed table a step lists in: the file chosen, the waiting requests, the ways to unlock. -->
-  <Style Selector="Border.fw-box-row">
-    <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
-  </Style>
-  <Style Selector="Border.fw-box-row.first">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(1) > Border.fw-box-row">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
   <!-- A button across the column, 34 high and 24 under what precedes it: Unlock, Touch ID (the control fill), the waiting screen's Unlock. -->
   <Style Selector="Button.fw-wide">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -227,7 +210,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
   </Style>
   <!-- On the accent, a button's spinner turns a white arc, as the kit draws it. -->
-  <Style Selector="Button.primary > StackPanel.face > ctl|Spinner /template/ Arc#PART_Arc">
+  <Style Selector="Button.primary > StackPanel > ctl|Spinner /template/ Arc#PART_Arc">
     <Setter Property="Stroke" Value="{DynamicResource KpOnAccent}" />
   </Style>
 
@@ -295,7 +278,7 @@
   <Style Selector="ctl|BoxedTable.fw-chosen">
     <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.fw-chosen > Grid, Border.fw-box-row > Grid">
+  <Style Selector="ctl|BoxedTable.fw-chosen > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFlowBoxColumnGap}" />
   </Style>
   <!-- Opening a KeePass file's reassurance line, 18 under the field, its check 10 from its words. -->
@@ -379,22 +362,7 @@
   <Style Selector="vault|UnlockForm:not(.full-window) Button.fw-restore-link.offered">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="WrapPanel.factors">
-    <Setter Property="ItemSpacing" Value="{StaticResource KpFactorsItemSpacing}" />
-    <Setter Property="LineSpacing" Value="{StaticResource KpFactorsLineSpacing}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
 
-  <!-- The tour's page dots: the current one in the accent. -->
-  <Style Selector="Border.fw-dot">
-    <Setter Property="Width" Value="{StaticResource KpTourDotSize}" />
-    <Setter Property="Height" Value="{StaticResource KpTourDotSize}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpTourDotRadius}" />
-    <Setter Property="Background" Value="{DynamicResource KpBorderStrong}" />
-  </Style>
-  <Style Selector="Border.fw-dot.current">
-    <Setter Property="Background" Value="{DynamicResource KpAccent}" />
-  </Style>
 
   <!-- The strength meter under a new master password, 12 under it (the field's 4 gap and the bar's 8): 3 px, its share in the strength's colour on the progress track. -->
   <Style Selector="ProgressBar.fw-meter">

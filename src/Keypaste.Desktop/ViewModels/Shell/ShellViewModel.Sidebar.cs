@@ -97,10 +97,6 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether the sidebar shows at its full width, with its names and counts.</summary>
     internal bool ShowsSidebar => !ShowsRail;
 
-    /// <summary>Whether the content is too tight for the log's every column, whatever takes the rest of the window; the view judges it from the window's width and what the sidebar takes.</summary>
-    [ObservableProperty]
-    internal partial bool ContentIsTight { get; set; }
-
     /// <summary>View › Hide sidebar and Show sidebar: the sidebar folds to the icon rail, or opens again where the window has room for it.</summary>
     [RelayCommand]
     internal void ToggleSidebar() => SidebarHidden = !SidebarHidden;

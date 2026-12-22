@@ -11,8 +11,8 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The cell is 28 high with 8 of padding inside a 1px edge, transparent while the value is only read; <c>Classes="input"</c> draws
-/// the control edge and the card's ground round the same cell for a value being typed, its input bare inside, so the text starts
+/// The cell is 28 high with 8 of padding inside a 1px edge, transparent while the value is only read; <c>Classes="in-place"</c> draws
+/// the edit line under the same cell for a value being typed, its input bare inside, so the text starts
 /// at the same x in both (DESIGN Interaction 19).
 /// </para>
 /// <para>

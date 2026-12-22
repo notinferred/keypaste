@@ -521,7 +521,7 @@
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
-                <TextBlock Name="CaptureError" Classes="field-problem under" Text="{Binding CaptureWarning.Error}"
+                <TextBlock Name="CaptureError" Classes="field-problem" Text="{Binding CaptureWarning.Error}"
                            IsVisible="{Binding CaptureWarning.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
 

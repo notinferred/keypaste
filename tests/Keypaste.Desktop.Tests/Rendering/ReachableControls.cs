@@ -62,7 +62,7 @@ internal static class ReachableControls
         var dots = new Rect(value.HasMirrorTransform ? box.Right - width : box.Left, box.Top, width, box.Height);
 
         return value.FindAncestorOfType<Panel>()?.GetVisualDescendants().OfType<TextBlock>()
-            .FirstOrDefault(block => block.IsEffectivelyVisible && Painted(block) && !block.Classes.Contains("under") && block.Text is { Length: > 0 } && InWindow(block, window).Deflate(_slack).Intersects(dots.Deflate(_slack)));
+            .FirstOrDefault(block => block.IsEffectivelyVisible && Painted(block) && block.Text is { Length: > 0 } && InWindow(block, window).Deflate(_slack).Intersects(dots.Deflate(_slack)));
     }
 
     private static bool Painted(Visual visual) => visual.Opacity > 0 && visual.GetVisualAncestors().All(ancestor => ancestor.Opacity > 0);

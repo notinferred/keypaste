@@ -153,11 +153,6 @@ internal sealed partial class ShellView : UserControl
         this.FindControl<Border>("SidebarTint")!.Width = sidebar;
         this.FindControl<Border>("ListTint")!.Width = list;
         SpaceSidebar(amount);
-
-        if (_shell is not null)
-        {
-            _shell.ContentIsTight = _width - column < WindowChrome.ContentTightBelow;
-        }
     }
 
     private static double Between(double full, double narrow, double amount) => full + ((narrow - full) * amount);

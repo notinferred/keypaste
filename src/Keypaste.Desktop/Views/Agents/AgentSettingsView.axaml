@@ -53,7 +53,7 @@
         <ItemsControl Name="RememberedAnswers" ItemsSource="{Binding Remembered}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="agentsvm:RememberedRow">
-              <Border Classes="remembered">
+              <Border Classes="boxed-row remembered">
                 <Grid Classes="section-head" ColumnDefinitions="*,Auto">
                   <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Name="RemoveAnswer" Classes="ghost sm" Content="{x:Static res:Strings.Remove}"

@@ -8,9 +8,8 @@
     the words put in them.
       sheet-foot        a sheet's footer: a helper line at the left in muted, the buttons at the right 8 apart
       backdrop          the modal scrim behind a dialog
-      field             a read-only value in a field-shaped box (a kp:// reference)
       terminal          a command or file preview; stays dark in the light theme
-      dot               6px status dot: add ok, warn, danger, info or idle; waiting adds the halo
+      dot               6px status dot: add ok, danger or info
   -->
 
   <Style Selector="Grid.sheet-foot">
@@ -35,13 +34,18 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- A boxed table's row of its own content, under a hairline after the first; flush where the content brings its own inset. -->
   <Style Selector="Border.boxed-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBoxedRowPad}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
-  <Style Selector="Border.boxed-row.next">
+  <Style Selector="Border.boxed-row:nth-child(n+2), ContentPresenter:nth-child(n+2) > Border.boxed-row">
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.boxed-row.flush">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
   </Style>
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
   <Style Selector="TextBlock.field-problem">
@@ -99,14 +103,6 @@
     <Setter Property="Background" Value="{DynamicResource KpScrim}" />
   </Style>
 
-  <Style Selector="Border.field">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-    <Setter Property="Padding" Value="{StaticResource KpFieldPadding}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpReadOnlyFieldHeight}" />
-  </Style>
 
   <Style Selector="Border.terminal">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
@@ -164,27 +160,17 @@
   <Style Selector="Border.dot.ok">
     <Setter Property="Background" Value="{DynamicResource KpSuccess}" />
   </Style>
-  <Style Selector="Border.dot.warn">
-    <Setter Property="Background" Value="{DynamicResource KpWarn}" />
-  </Style>
   <Style Selector="Border.dot.danger">
     <Setter Property="Background" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Border.dot.info">
     <Setter Property="Background" Value="{DynamicResource KpInfo}" />
   </Style>
-  <Style Selector="Border.dot.idle">
-    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
-  </Style>
   <!-- An item that needs attention, in the accent as Mail's unread dot is: a state mark, never a filled button. -->
   <Style Selector="Border.dot.attention">
     <Setter Property="Width" Value="{StaticResource KpAttentionDotSize}" />
     <Setter Property="Height" Value="{StaticResource KpAttentionDotSize}" />
     <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
-  </Style>
-  <Style Selector="Border.dot.waiting">
-    <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpWaitingHalo}" />
   </Style>
   <!-- Agents' warnings differ in shape so both can be read without colour. -->
   <Style Selector="Border.dot.stopped">
@@ -206,9 +192,6 @@
     <Setter Property="RenderTransform" Value="rotate(45deg)" />
   </Style>
 
-  <Style Selector="Border.sidebar.overlay">
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
-  </Style>
 
   <!-- Every place's header (Settings, Security, Agents): its name and the line under it 4 apart, that line 1.4 times its size as the design sets text,
        so the tables under the header start where the drawings put them. -->

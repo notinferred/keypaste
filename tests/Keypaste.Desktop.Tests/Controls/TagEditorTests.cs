@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -38,13 +39,11 @@ public sealed class TagEditorTests
             var first = Assert.IsType<EntryDetailViewModel>(row.DataContext);
             var editor = Assert.Single(row.GetVisualDescendants().OfType<TagEditor>());
             var input = Assert.IsType<AutoCompleteBox>(editor.Content);
-            var add = editor.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EditAddTag");
             Assert.Equal("EditTag", input.Name);
-            Assert.Contains("icon", add.Classes);
-            Assert.Equal(Strings.AddTag, AutomationProperties.GetName(add));
+            Assert.Equal(Strings.AddTag, AutomationProperties.GetName(input));
             Assert.Equal(AutoCompleteFilterMode.ContainsOrdinal, input.FilterMode);
-            Assert.Equal("env:billing:prod", input.PlaceholderText);
-            Assert.False(add.IsEffectivelyEnabled);
+            Assert.True(string.IsNullOrEmpty(input.PlaceholderText));
+            Assert.DoesNotContain(editor.GetVisualDescendants().OfType<Button>(), button => button.Command == editor.AddCommand && button.IsEffectivelyVisible);
             Assert.True(Input(input).Focus(NavigationMethod.Tab));
             WindowInput.Drain();
             var chip = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());
@@ -52,7 +51,7 @@ public sealed class TagEditorTests
             Assert.Equal(24, chip.Bounds.Height);
             Assert.Equal(13, chip.FontSize);
             Assert.Equal(13, chip.GetVisualDescendants().OfType<TextBlock>().Single(label => label.Text == "work").FontSize);
-            Assert.True(chip.TranslatePoint(new Point(chip.Bounds.Width, 0), input)!.Value.X <= 0);
+            Assert.Equal(-6, chip.TranslatePoint(new Point(chip.Bounds.Width, 0), Input(input))!.Value.X, 0.5);
             Assert.True(input.IsKeyboardFocusWithin);
             Assert.InRange(row.Bounds.Height, 20, cell.Height - 16);
 
@@ -94,11 +93,11 @@ public sealed class TagEditorTests
             Assert.True(Input(input).Focus(NavigationMethod.Tab));
             WindowInput.Type(window, "travel");
             Assert.Equal("travel", next.DraftTag);
-            Assert.True(add.IsEffectivelyEnabled);
-            WindowInput.Tap(window, add);
+            WindowInput.Enter(window);
             Assert.Equal("travel", Assert.Single(next.DraftTags).Tag);
             Assert.Equal("work", Assert.Single(first.DraftTags).Tag);
-            Assert.True(Input(input).Focus(NavigationMethod.Tab));
+            Assert.True(input.IsKeyboardFocusWithin);
+            Assert.Empty(next.DraftTag);
             WindowInput.Escape(window);
             Assert.False(next.IsEditing);
             Assert.True(first.IsEditing);
@@ -110,7 +109,7 @@ public sealed class TagEditorTests
     });
 
     [Fact]
-    public Task Long_tags_wrap_without_pushing_remove_or_add_out_of_the_row() => HeadlessSession.On(() =>
+    public Task Long_tags_wrap_without_pushing_remove_or_the_input_out_of_the_row() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-long-tag-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -128,25 +127,55 @@ public sealed class TagEditorTests
         shell.Settle();
         var chip = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());
         var remove = Assert.Single(chip.GetVisualDescendants().OfType<Button>());
-        var add = shell.Named<Button>("EditAddTag");
         Assert.Equal(new Size(24, 24), remove.Bounds.Size);
         Assert.Equal(chip.Bounds.Height, remove.Bounds.Height);
-        Assert.Equal(new Size(28, 28), add.Bounds.Size);
-        Assert.True(input.Bounds.Width > 28);
         Assert.True(chip.TranslatePoint(new Point(0, chip.Bounds.Height), input)!.Value.Y <= 0);
-        foreach (var button in new[] { remove, add })
+        foreach (var control in new Control[] { remove, input })
         {
-            var origin = button.TranslatePoint(default, editor)!.Value;
-            Assert.InRange(origin.X, 0, editor.Bounds.Width - button.Bounds.Width);
-            Assert.InRange(origin.Y, 0, editor.Bounds.Height - button.Bounds.Height);
+            var origin = control.TranslatePoint(default, editor)!.Value;
+            Assert.InRange(origin.X, 0, editor.Bounds.Width - control.Bounds.Width);
+            Assert.InRange(origin.Y, 0, editor.Bounds.Height - control.Bounds.Height);
         }
 
         Assert.True(remove.Focus(NavigationMethod.Tab));
         WindowInput.Enter(shell.Window);
         Assert.Empty(item.DraftTags);
-        Assert.True(add.Focus(NavigationMethod.Tab));
+        Assert.True(Input(input).Focus(NavigationMethod.Tab));
         WindowInput.Enter(shell.Window);
         Assert.Equal(new string('b', 120), Assert.Single(item.DraftTags).Tag);
+    });
+
+    /// <summary>Return is the item's one way to add a tag, so an open list of suggestions must not take it.</summary>
+    [Fact]
+    public Task Return_adds_the_typed_or_highlighted_tag_while_suggestions_show() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tag-return-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var github = items.Rows.Single(row => row.Title == "github");
+        Assert.True(shell.Session.Unlocked!.AddTag(items.Rows.First(row => row != github).Name, "travel"));
+        items.Selected = github;
+        var item = items.Detail!;
+        item.EditCommand.Execute(null);
+        shell.Settle();
+        var input = shell.Named<AutoCompleteBox>("EditTag");
+        Assert.True(Input(input).Focus(NavigationMethod.Tab));
+        Assert.Contains("travel", item.TagSuggestions);
+
+        WindowInput.Type(shell.Window, "trav");
+        shell.Settle();
+        Assert.True(input.IsDropDownOpen);
+        WindowInput.Enter(shell.Window);
+        Assert.Equal("trav", Assert.Single(item.DraftTags).Tag);
+        Assert.False(input.IsDropDownOpen);
+        Assert.True(input.IsKeyboardFocusWithin);
+
+        WindowInput.Type(shell.Window, "trave");
+        shell.Settle();
+        Assert.True(input.IsDropDownOpen);
+        shell.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Assert.Equal("travel", item.DraftTag);
+        WindowInput.Enter(shell.Window);
+        Assert.Equal(["trav", "travel"], item.DraftTags.Select(chip => chip.Tag));
     });
 
     [Fact]

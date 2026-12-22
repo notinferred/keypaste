@@ -139,7 +139,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sheetsvm:ImportRowViewModel">
                     <!-- A mapping row: its destination is labelled by the table's heading, Map groups into this vault. -->
-                    <Border Classes="sheets-group-row map-row">
+                    <Border Classes="boxed-row flush map-row">
                       <Grid Classes="sheets-group" ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="Auto,Auto">
                         <CheckBox IsChecked="{Binding Include}"
                                   AutomationProperties.Name="{Binding SourceGroup, StringFormat={x:Static res:Strings.CopyGroupValue}}"

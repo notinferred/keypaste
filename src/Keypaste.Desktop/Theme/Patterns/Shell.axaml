@@ -156,10 +156,6 @@
   <Style Selector="StackPanel.sheet-body">
     <Setter Property="Spacing" Value="{StaticResource KpSheetBodySpacing}" />
   </Style>
-  <Style Selector="StackPanel.sheet-title-row">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpSheetTitleRowSpacing}" />
-  </Style>
   <Style Selector="StackPanel.labelled">
     <Setter Property="Spacing" Value="{StaticResource KpLabelledSpacing}" />
   </Style>

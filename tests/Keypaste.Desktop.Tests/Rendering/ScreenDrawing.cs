@@ -3308,17 +3308,16 @@ internal static partial class ScreenDrawing
                 Children = { new BrandLockup(), new BrandMark(), new BrandWordmark() },
             },
             Row(Text("Agents", "h1"), Text("New share link", "dialog-title"), Text("All items", "list-title"), Text("Always allowed", "dialog-title")),
-            Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("TIME   ACTOR   RESULT", "th"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
+            Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
             Row(Button("Connect", ""), Button("Allow once", "primary"), Button("Deny", "ghost"), Button("End", "danger"), Button("New token", "link"), Button("Disabled", "primary", enabled: false), Button("Small", "sm"), Button("Large", "lg primary"), new Button { Classes = { "icon" }, Content = new KpIcon { Icon = "ellipsis", Size = 14 } }),
             Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260, Classes = { "field" } }, focused, new Keypaste.Desktop.Controls.SearchField { PlaceholderText = "Search secrets", Width = 300 }),
             Row(new ComboBox { Classes = { "field" }, ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
             Row(segments, new TagChip { Content = "dev" }, new TagChip { Classes = { "outline" }, Content = "inject-only" }, new TagChip { Content = "approval required" }, new KeyHint { Content = Text("Ctrl K", "") }),
-            Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot idle"), Text("Idle", "muted"), Box("dot waiting"), Text("0:28", "mono size-12 accent"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
+            Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot attention"), Text("0:28", "mono size-12"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
             Row(
                 new Border { Classes = { "card" }, Width = 260, Child = Text("card: hairline, no fill", "") },
                 new Border { Classes = { "card", "filled" }, Width = 260, Child = Text("card filled", "") },
-                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run --stage dev -- npm start", "") },
-                new Border { Classes = { "field" }, Width = 300, Child = Text("kp://acme-api/dev/STRIPE_SECRET_KEY", "mono secondary") }),
+                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run --stage dev -- npm start", "") }),
             Row(
                 new SheetBox { Width = 360, Content = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · stage dev", "subtitle") } } },
                 new ToastBox { Classes = { "success" }, Message = "Allowed claude-code for 1 hour" }),
@@ -3407,7 +3406,7 @@ internal static partial class ScreenDrawing
 
         foreach (var (state, column) in states.Select((state, index) => (state, index + 1)))
         {
-            var head = new TextBlock { Text = state.Length == 0 ? "rest" : state.TrimStart(':'), Classes = { "th" } };
+            var head = new TextBlock { Text = state.Length == 0 ? "rest" : state.TrimStart(':'), Classes = { "label" } };
             Grid.SetColumn(head, column);
             grid.Children.Add(head);
         }

@@ -56,7 +56,7 @@
           <ctl:FieldCell Classes="no-slot" IsVisible="{Binding IsBuilt}">
             <TextBlock Classes="value built" TextWrapping="Wrap" Text="{x:Static res:Strings.BuiltFromTheFields}" />
           </ctl:FieldCell>
-          <TextBlock Classes="field-problem under" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
+          <TextBlock Classes="field-problem" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
         </StackPanel>
       </ctl:FieldRow>
     </DataTemplate>
@@ -123,7 +123,7 @@
                       <ctl:FieldCell Classes="in-place no-slot">
                         <TextBox x:Name="NewItemKeyName" Classes="bare mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" AutomationProperties.Name="{x:Static res:Strings.Name}" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
                       </ctl:FieldCell>
-                      <TextBlock x:Name="NewItemKeyNameProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem under"
+                      <TextBlock x:Name="NewItemKeyNameProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
                                  IsVisible="{Binding HasKeyNameProblem}" ctl:Announcer.Says="{Binding KeyNameProblem}" Text="{Binding KeyNameProblem}" />
                     </StackPanel>
                   </ctl:FieldRow>
@@ -133,7 +133,7 @@
                       <ctl:FieldCell Classes="in-place no-slot">
                         <ctl:MaskedInput x:Name="NewItemKeyValue" Classes="bare" Sink="{Binding KeyValue}" MaskedLength="{Binding KeyValue.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.Key}" />
                       </ctl:FieldCell>
-                      <TextBlock x:Name="NewItemKeyValueProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem under"
+                      <TextBlock x:Name="NewItemKeyValueProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
                                  IsVisible="{Binding HasKeyValueProblem}" ctl:Announcer.Says="{Binding KeyValueProblem}" Text="{Binding KeyValueProblem}" />
                       <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding KeyValue.Note.Length}" Text="{Binding KeyValue.Note}" />
                     </StackPanel>
@@ -287,7 +287,7 @@
                       <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding TakesSetupKey}">
                         <ctl:MaskedInput x:Name="NewItemOneTimeCode" Classes="bare" Sink="{Binding OneTimeCode}" MaskedLength="{Binding OneTimeCode.MaskedLength}" ToolTip.Tip="{x:Static res:Strings.OptionalTheSetupKeyOrOtpauthLink}" AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
                       </ctl:FieldCell>
-                      <TextBlock x:Name="NewItemOneTimeCodeProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem under"
+                      <TextBlock x:Name="NewItemOneTimeCodeProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
                                  IsVisible="{Binding HasOneTimeCodeProblem}" ctl:Announcer.Says="{Binding OneTimeCodeProblem}" Text="{Binding OneTimeCodeProblem}" />
                       <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding OneTimeCode.Note.Length}" Text="{Binding OneTimeCode.Note}" />
                     </StackPanel>
@@ -320,7 +320,7 @@
                         <AutoCompleteBox x:Name="NewItemTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.Tags}"
                                          Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
                       </ctl:TagEditor>
-                      <TextBlock x:Name="NewItemTagProblem" Classes="field-problem under" IsVisible="{Binding HasTagProblem}" ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
+                      <TextBlock x:Name="NewItemTagProblem" Classes="field-problem" IsVisible="{Binding HasTagProblem}" ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
                     </StackPanel>
                   </ctl:FieldRow>
 

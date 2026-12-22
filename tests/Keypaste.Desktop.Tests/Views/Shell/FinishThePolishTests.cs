@@ -384,29 +384,6 @@ public sealed class FinishThePolishTests
     });
 
     [Fact]
-    public Task The_content_is_tight_only_beside_the_rail_below_824() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-tight-wide-");
-        shell.Window.Width = WindowChrome.RailBelow;
-        shell.Frame();
-        Assert.False(shell.Shell.ContentIsTight);
-
-        shell.Window.Width = 824;
-        shell.Frame();
-        Assert.True(shell.Shell.ShowsRail);
-        Assert.False(shell.Shell.ContentIsTight);
-
-        shell.Window.Width = 823;
-        shell.Frame();
-        Assert.True(shell.Shell.ContentIsTight);
-
-        shell.Window.Width = 1280;
-        shell.Shell.ToggleSidebarCommand.Execute(null);
-        shell.Frame();
-        Assert.False(shell.Shell.ContentIsTight);
-    });
-
-    [Fact]
     public void Permission_is_asked_once_at_a_calm_moment_and_never_beside_a_prompt()
     {
         using var notifications = new FakeNotifications();

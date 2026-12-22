@@ -59,9 +59,6 @@ internal static class WindowChrome
     /// <summary>The title bar's side padding.</summary>
     public static double BarPad => Token.Of<double>("KpBarPad");
 
-    /// <summary>Under this width the content is as tight as it is beside the rail.</summary>
-    public static double ContentTightBelow => Token.Of<double>("KpContentTightBelow");
-
     /// <summary>Where notices and toasts sit: at the window's foot, over the content, clear of its edges.</summary>
     public static Thickness NoticeMargin => Token.Of<Thickness>("KpNoticeMargin") + new Thickness(0, TitleBarHeight, 0, 0);
 

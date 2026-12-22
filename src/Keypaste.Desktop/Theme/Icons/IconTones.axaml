@@ -17,12 +17,6 @@
   <Style Selector="ctl|KpIcon.dim">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <Style Selector="ctl|KpIcon.accent">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-  </Style>
-  <Style Selector="ctl|KpIcon.on-accent">
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-  </Style>
   <Style Selector="ctl|KpIcon.ok">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
@@ -31,9 +25,6 @@
   </Style>
   <Style Selector="ctl|KpIcon.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-  </Style>
-  <Style Selector="ctl|KpIcon.info">
-    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
   </Style>
 
 </Styles>

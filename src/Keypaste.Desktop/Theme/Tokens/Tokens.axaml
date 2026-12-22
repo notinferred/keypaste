@@ -21,7 +21,6 @@
 
     <ResourceDictionary x:Key="Dark">
       <!-- Colour. -->
-      <SolidColorBrush x:Key="KpPage" Color="{StaticResource KpNight39}" />
       <SolidColorBrush x:Key="KpWindow" Color="{StaticResource KpNight29}" />
       <SolidColorBrush x:Key="KpInk" Color="{StaticResource KpSlate93}" />
       <SolidColorBrush x:Key="KpText2" Color="{StaticResource KpSlate80}" />
@@ -91,12 +90,6 @@
       <SolidColorBrush x:Key="KpSuccessTint" Color="{StaticResource KpGreen74A12}" />
       <!-- Projects. -->
       <SolidColorBrush x:Key="KpCommandChip" Color="{StaticResource KpBlackA35}" />
-      <SolidColorBrush x:Key="KpDropDim" Color="{StaticResource KpNight29A82}" />
-      <SolidColorBrush x:Key="KpDropTarget" Color="{StaticResource KpNight76A90}" />
-      <SolidColorBrush x:Key="KpDropTargetLine" Color="{StaticResource KpBlue65A55}" />
-      <SolidColorBrush x:Key="KpSettingWordLine" Color="{StaticResource KpWhiteA35}" />
-      <SolidColorBrush x:Key="KpShareOptionRing" Color="{StaticResource KpBlue65A50}" />
-      <SolidColorBrush x:Key="KpShareOptionFill" Color="{StaticResource KpBlue65A6}" />
       <!-- A file dragged over a vault screen: the window's wash, fainter than a target's selection tint (A01). -->
       <SolidColorBrush x:Key="KpDropWindowFill" Color="{StaticResource KpBlue65A6}" />
 
@@ -104,10 +97,6 @@
       <SolidColorBrush x:Key="KpBgPanel" Color="{StaticResource KpWhiteA2}" />
       <SolidColorBrush x:Key="KpBgActiveHover" Color="{StaticResource KpBlue65A20}" />
       <SolidColorBrush x:Key="KpBgRaised" Color="{StaticResource KpWhiteA12}" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="{StaticResource KpWhiteA5}" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="{StaticResource KpWhiteA7}" />
-      <SolidColorBrush x:Key="KpBgSearchFocused" Color="{StaticResource KpWhiteA5}" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="{StaticResource KpWhiteA9}" />
       <SolidColorBrush x:Key="KpBorderStrong" Color="{StaticResource KpWhiteA14}" />
       <SolidColorBrush x:Key="KpBorderControl" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpMatch" Color="Transparent" />
@@ -115,10 +104,6 @@
       <SolidColorBrush x:Key="KpInfo" Color="{StaticResource KpSlate80}" />
       <SolidColorBrush x:Key="KpRevealDigit" Color="{StaticResource KpBlue78}" />
       <SolidColorBrush x:Key="KpRevealSymbol" Color="{StaticResource KpAmber69}" />
-      <SolidColorBrush x:Key="KpAccentHover" Color="{StaticResource KpBlue60}" />
-      <SolidColorBrush x:Key="KpAccentPress" Color="{StaticResource KpBlue55}" />
-      <SolidColorBrush x:Key="KpAccentHalo" Color="{StaticResource KpBlue78A25}" />
-      <BoxShadows x:Key="KpWaitingHalo">0 0 0 3 #408FB8FF</BoxShadows>
       <SolidColorBrush x:Key="KpDangerTintHover" Color="{StaticResource KpRed74A18}" />
       <SolidColorBrush x:Key="KpDangerTintPressed" Color="{StaticResource KpRed74A24}" />
     </ResourceDictionary>
@@ -145,9 +130,8 @@
   <x:Double x:Key="KpFontSizeLabel">11.5</x:Double>
   <!-- What heads a list or names the one field of a form, and a name in a prompt's question. -->
   <x:Double x:Key="KpFontSizeHeading">15</x:Double>
-  <!-- The quietest words, such as a row's count or a table's head, and that head's capitals 0.04em apart. -->
+  <!-- The quietest words, such as a row's count. -->
   <x:Double x:Key="KpFontSizeFine">11</x:Double>
-  <x:Double x:Key="KpLetterSpacingTableHead">0.44</x:Double>
   <!-- A sentence at the body size, wrapped, and a helper line under a field. -->
   <x:Double x:Key="KpLineHeightSentence">18</x:Double>
   <x:Double x:Key="KpLineHeightCaption">16</x:Double>
@@ -155,7 +139,6 @@
   <x:Double x:Key="KpLineHeightMeta">17.5</x:Double>
   <x:Double x:Key="KpLineHeightLabel">16</x:Double>
   <x:Double x:Key="KpLineHeightSmall">16.8</x:Double>
-  <x:Double x:Key="KpFontSizeLaterTag">10</x:Double>
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
   <!-- A mask's dots at 14 px whatever the text around them, as DESIGN's mask row draws every masked value. -->
@@ -169,12 +152,10 @@
   <x:Double x:Key="KpLetterSpacingMonoTitle">-0.4</x:Double>
   <!-- A sheet's title at 16, -0.005em. -->
   <x:Double x:Key="KpLetterSpacingSheetTitle">-0.08</x:Double>
-  <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
-  <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
   <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
   <FontWeight x:Key="KpWeightEmphasis">Medium</FontWeight>
   <FontWeight x:Key="KpWeightTitle">SemiBold</FontWeight>
-  <!-- What stands out where it is read: a name in a sentence, a chosen segment, a changed field's label. -->
+  <!-- What stands out where it is read: a name in a sentence, a chosen segment. -->
   <FontWeight x:Key="KpWeightStrong">SemiBold</FontWeight>
 
   <!-- Size. -->
@@ -194,8 +175,6 @@
   <x:Double x:Key="KpNarrowShrink">1280</x:Double>
   <x:Double x:Key="KpNarrowRail">1100</x:Double>
   <x:Double x:Key="KpNarrowStack">860</x:Double>
-  <!-- The log's table needs 744 to reach its Result, with a margin for a longer word. -->
-  <x:Double x:Key="KpContentTightBelow">768</x:Double>
   <x:Double x:Key="KpColumnWidth">400</x:Double>
   <!-- The backdrop: the owner's banner behind the panes, 1600 wide, placed as CSS places it at 62% 40% of the room it overhangs. -->
   <x:Double x:Key="KpBackdropWidth">1600</x:Double>
@@ -212,8 +191,6 @@
   <x:Double x:Key="KpButtonExtraSmallSize">24</x:Double>
   <x:Double x:Key="KpButtonHeaderIconWidth">32</x:Double>
   <x:Double x:Key="KpButtonLinkHeight">20</x:Double>
-  <x:Double x:Key="KpButtonFoldSize">20</x:Double>
-  <CornerRadius x:Key="KpButtonFoldRadius">4</CornerRadius>
   <Thickness x:Key="KpButtonPadding">12,0</Thickness>
   <Thickness x:Key="KpButtonSmallPadding">10,0</Thickness>
   <Thickness x:Key="KpButtonLargePadding">16,0</Thickness>
@@ -228,9 +205,6 @@
   <x:Double x:Key="KpButtonInlineHeight">16</x:Double>
   <Thickness x:Key="KpButtonInlinePadding">2,0</Thickness>
   <Thickness x:Key="KpButtonInlineMargin">6,0,0,0</Thickness>
-  <x:Double x:Key="KpSplitButtonInnerSize">26</x:Double>
-  <CornerRadius x:Key="KpSplitButtonFaceRadius">14,0,0,14</CornerRadius>
-  <CornerRadius x:Key="KpSplitButtonMenuRadius">0,14,14,0</CornerRadius>
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
@@ -261,14 +235,12 @@
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
   <Thickness x:Key="KpDiffTagMargin">6,0,0,0</Thickness>
-  <!-- The full remove target occupies six of the seven pixels after a tag's words. -->
-  <Thickness x:Key="KpRemovableTagPadding">7,0,1,0</Thickness>
+  <!-- A tag's Remove target is round: half its 24 height. -->
   <CornerRadius x:Key="KpTagRemoveRadius">12</CornerRadius>
   <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
   <x:Double x:Key="KpTagSpacing">4</x:Double>
 
   <!-- Spacing. -->
-  <x:Double x:Key="KpRowPad">12</x:Double>
   <Thickness x:Key="KpCardPad">16,16,16,14</Thickness>
   <!-- A request card's parts, as the design spaces and sizes them (DESIGN, approval card family). -->
   <x:Double x:Key="KpCardHeadHeight">20</x:Double>
@@ -379,10 +351,6 @@
   <!-- The app menu's button on Windows and Linux: the room it and its gap take in the bar, and the gap to the window controls. -->
   <x:Double x:Key="KpAppMenuRoom">40</x:Double>
   <x:Double x:Key="KpAppMenuGap">4</x:Double>
-  <x:Double x:Key="KpItemPad">36</x:Double>
-  <Thickness x:Key="KpItemHeadPad">0,30,0,18</Thickness>
-  <x:Double x:Key="KpSideHeadPad">16</x:Double>
-  <x:Double x:Key="KpRowMargin">6</x:Double>
   <x:Double x:Key="KpSectionGap">22</x:Double>
   <Thickness x:Key="KpNotePad">12,10</Thickness>
   <!-- The item pane's parts: a form inside it, the health line's gaps, the space before Details, its label 6 over
@@ -391,7 +359,9 @@
   <x:Double x:Key="KpHealthSpacing">8</x:Double>
   <Thickness x:Key="KpDetailsMargin">0,6,0,0</Thickness>
   <x:Double x:Key="KpTableLabelGap">6</x:Double>
-  <x:Double x:Key="KpDetailsLineSpacing">8</x:Double>
+  <!-- A tag being edited starts where a cell's words do, past its 8 and its 1 edge, with room to click before a tag is typed. -->
+  <Thickness x:Key="KpTagEditorInset">9,0,0,0</Thickness>
+  <x:Double x:Key="KpTagInputMinWidth">120</x:Double>
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
   <Thickness x:Key="KpNoteUnder">0,0,0,6</Thickness>
@@ -411,8 +381,7 @@
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
   <!-- A field's row and its value's cell: the row 14 in from its group's edges and 38 high at least, its columns 5 from its top and bottom
-       and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value; the dot before a
-       changed row's label, 6 across, 10 before it. -->
+       and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value. -->
   <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
@@ -420,8 +389,6 @@
   <Thickness x:Key="KpValueCellPadding">8,0</Thickness>
   <x:Double x:Key="KpFieldSlotWidth">52</x:Double>
   <x:Double x:Key="KpFieldSlotSpacing">8</x:Double>
-  <x:Double x:Key="KpChangedDotSize">6</x:Double>
-  <Thickness x:Key="KpChangedDotMargin">-10,0,0,0</Thickness>
   <x:Double x:Key="KpHairlineHeight">1</x:Double>
   <Thickness x:Key="KpHairlineUnder">0,0,0,1</Thickness>
   <!-- A boxed table's row: 14 in at the start, 12 at the end, and the 5 above and below a row's columns. -->
@@ -514,6 +481,7 @@
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
+  <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
   <x:Double x:Key="KpOpenedNoteMaxHeight">520</x:Double>
   <Thickness x:Key="KpOpenedNoteHeadMargin">0,0,0,12</Thickness>
   <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
@@ -592,7 +560,6 @@
   <x:Double x:Key="KpBareInputHeight">26</x:Double>
   <Thickness x:Key="KpBareInputPadding">0,4</Thickness>
   <x:Double x:Key="KpSecretEditorHeight">22</x:Double>
-  <x:Double x:Key="KpReadOnlyFieldHeight">36</x:Double>
   <!-- A stepper keeps room for three digits. -->
   <x:Double x:Key="KpStepperMinWidth">56</x:Double>
   <!-- A slider: the row it keeps, the band that takes a press, its 3 px track and its thumb, whose edge the keyboard's focus draws. -->
@@ -614,7 +581,6 @@
   <x:Double x:Key="KpSectionsGap">20</x:Double>
   <x:Double x:Key="KpSectionsMaxWidth">640</x:Double>
   <x:Double x:Key="KpSectionLinesGap">6</x:Double>
-  <Thickness x:Key="KpGroupPad">14,12</Thickness>
   <Thickness x:Key="KpStackedLabelMargin">0,0,0,6</Thickness>
   <Thickness x:Key="KpTopLabelMargin">0,2,0,0</Thickness>
   <!-- A sheet's row that is not a field, a problem under the row being edited, and a notice strip's sides. -->
@@ -652,7 +618,6 @@
   <Thickness x:Key="KpVaultSheetMargin">0,84,0,0</Thickness>
   <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
   <x:Double x:Key="KpToastHeight">36</x:Double>
-  <x:Double x:Key="KpToastFootGap">16</x:Double>
   <Thickness x:Key="KpMenuBoxPad">6</Thickness>
   <x:Double x:Key="KpMenuBoxMinWidth">200</x:Double>
   <Thickness x:Key="KpSheetBoxPad">24,22,24,18</Thickness>
@@ -743,15 +708,7 @@
   <x:Double x:Key="KpGeneratorHistoryActsSpacing">2</x:Double>
   <x:Double x:Key="KpGeneratorHistoryButtonHeight">26</x:Double>
 
-  <!-- Projects. Column sets are a grid's ColumnDefinitions. -->
-  <x:String x:Key="KpColumnsStage">120,*,Auto</x:String>
-  <x:String x:Key="KpColumnsCompare">200,*,*,110</x:String>
-  <x:String x:Key="KpColumnsRules">200,*,*</x:String>
-  <x:String x:Key="KpColumnsTyped">200,110,*,Auto</x:String>
-  <x:String x:Key="KpColumnsFolders">260,*,Auto,Auto</x:String>
-  <x:Double x:Key="KpPickerWidth">330</x:Double>
-  <x:Double x:Key="KpPickerQueryHeight">34</x:Double>
-  <x:Double x:Key="KpPickerOptionHeight">32</x:Double>
+  <!-- Projects. -->
   <x:Double x:Key="KpStartRowHeight">62</x:Double>
   <x:Double x:Key="KpStartTileSize">32</x:Double>
   <CornerRadius x:Key="KpRadiusStartTile">9</CornerRadius>
@@ -770,14 +727,6 @@
   <x:Double x:Key="KpCommandCopyHeight">22</x:Double>
   <x:Double x:Key="KpCommandCopyGap">5</x:Double>
   <x:Double x:Key="KpCommandCopyIcon">13</x:Double>
-  <x:Double x:Key="KpDropTargetWidth">560</x:Double>
-  <x:Double x:Key="KpDropTargetHeight">300</x:Double>
-  <CornerRadius x:Key="KpRadiusDropTarget">16</CornerRadius>
-  <x:Double x:Key="KpDropTargetStroke">1.5</x:Double>
-  <x:Double x:Key="KpDropGhostAngle">-3</x:Double>
-  <x:Double x:Key="KpLaterTagHeight">16</x:Double>
-  <x:Double x:Key="KpRunningDotSize">7</x:Double>
-  <x:Double x:Key="KpAvatarSize">26</x:Double>
 
   <!-- Today's parts. -->
   <Thickness x:Key="KpFieldPadding">12,0</Thickness>
@@ -856,19 +805,9 @@
   <Thickness x:Key="KpRemovalLeftMargin">12,2,0,2</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
-  <!-- The ways to unlock, 14 apart in a line and 4 between lines. -->
-  <x:Double x:Key="KpFactorsItemSpacing">14</x:Double>
-  <x:Double x:Key="KpFactorsLineSpacing">4</x:Double>
-  <!-- The tour's page dots, 6 round. -->
-  <x:Double x:Key="KpTourDotSize">6</x:Double>
-  <CornerRadius x:Key="KpTourDotRadius">4</CornerRadius>
 
-  <!-- Motion: 120ms and 200ms on one curve, no bounce, for overlays appearing (dialog, toast).
-       Hover, press and selection change instantly: a fade leaves a control's drawn state depending
+  <!-- Hover, press and selection change instantly: a fade leaves a control's drawn state depending
        on when it is looked at, and the frame and accessibility tests read exactly that state. -->
-  <sys:TimeSpan x:Key="KpDurationFast">0:0:0.12</sys:TimeSpan>
-  <sys:TimeSpan x:Key="KpDurationBase">0:0:0.2</sys:TimeSpan>
-  <SplineEasing x:Key="KpEase" X1="0.2" Y1="0.8" X2="0.2" Y2="1" />
   <!-- How far a menu or popover slides as it enters. -->
   <x:Double x:Key="KpEnterRise">4</x:Double>
 
@@ -913,7 +852,6 @@
   <x:Double x:Key="KpToastKeyGap">6</x:Double>
   <x:Double x:Key="KpToastBodySpacing">4</x:Double>
   <x:Double x:Key="KpSheetBodySpacing">12</x:Double>
-  <x:Double x:Key="KpSheetTitleRowSpacing">8</x:Double>
   <x:Double x:Key="KpLabelledSpacing">4</x:Double>
   <Thickness x:Key="KpListPaneBorderThickness">0,0,1,0</Thickness>
   <Thickness x:Key="KpListHeadMargin">18,0,16,0</Thickness>
@@ -951,7 +889,6 @@
   <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
-  <Thickness x:Key="KpSegmentedPadding">12,4</Thickness>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>
   <!-- A segment drawn as its own button: its words, and the edge that keeps the focus ring's room. -->
   <Thickness x:Key="KpSegmentPadding">12,2</Thickness>
@@ -1047,10 +984,8 @@
   <Thickness x:Key="KpRuleRowMargin">14,0</Thickness>
   <x:Double x:Key="KpRuleRowHeight">40</x:Double>
   <Thickness x:Key="KpRememberedPad">16,8</Thickness>
-  <!-- Findings: kinds of finding 20 apart, the page 12 down under another vault's; an item's monogram 30 square; a finding's keys 32 in;
+  <!-- Findings: an item's monogram 30 square; a finding's keys 32 in;
        a stage's menu at least 200 wide, the vault's at least 140. -->
-  <Thickness x:Key="KpFindingsUnderMargin">0,12,0,0</Thickness>
-  <x:Double x:Key="KpFindingGroupsGap">20</x:Double>
   <x:Double x:Key="KpFindingTileSize">30</x:Double>
   <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
   <x:Double x:Key="KpFindingStageWidth">200</x:Double>
@@ -1190,7 +1125,6 @@
   <Thickness x:Key="KpSheetsSpacedMargin">0,14,0,0</Thickness>
   <x:Double x:Key="KpSheetsRowLabelWidth">120</x:Double>
   <x:Double x:Key="KpSheetsRowGap">8</x:Double>
-  <Thickness x:Key="KpSheetsChoicePad">0,4</Thickness>
   <x:Double x:Key="KpSheetsSharedTitleSize">15</x:Double>
   <Thickness x:Key="KpSheetsSharedTitleMargin">0,20,0,6</Thickness>
   <x:Double x:Key="KpSheetsDashedRadius">10</x:Double>
