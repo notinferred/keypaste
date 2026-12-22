@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -57,6 +59,10 @@ public sealed class UnlockCardTests
         AssertPasswordNames(password, label);
 
         Assert.False(card.IsArmed);
+        card.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        card.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        WindowInput.Drain();
+        Assert.Same(password.Editor, card.FocusManager!.GetFocusedElement());
         WindowInput.Type(card, "pending");
         Assert.Equal(0, password.MaskedLength);
         clock.Advance(UnlockCardWindow.ArmingDelay);

@@ -40,7 +40,7 @@
       Border.member-row                 an item tagged into a stage, its Remove shown while pointed at or holding the keyboard
       Border.member-rule                the hairline over each item after the first, 14 in
       Grid.member-cells                 its title, its variables and Remove, 12 apart, 14 in and 8 down, 24 high at least
-      StackPanel.member-lines           its title over the other stages it serves, 2 apart; TextBlock.member-empty a stage with none, 14 in and 10 down
+      StackPanel.member-lines           its title over the other stages it serves, 2 apart; ctl:EmptyState.member-empty a stage with none, 14 in and 10 down
       :is(Control).entry-find           Add item's search and its matches, 420 wide at most, the matches 240 high
   -->
 
@@ -286,7 +286,7 @@
   <Style Selector="StackPanel.member-lines">
     <Setter Property="Spacing" Value="{StaticResource KpMemberLinesSpacing}" />
   </Style>
-  <Style Selector="TextBlock.member-empty">
+  <Style Selector="ctl|EmptyState.member-empty">
     <Setter Property="Margin" Value="{StaticResource KpMemberEmptyMargin}" />
   </Style>
   <Style Selector="ctl|SearchField.entry-find, ListBox.entry-find">

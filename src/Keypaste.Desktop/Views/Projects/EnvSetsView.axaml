@@ -74,7 +74,7 @@
                              AutomationProperties.Name="{x:Static res:Strings.SearchProjects}" />
           </StackPanel>
           <Panel>
-            <ctl:EmptyState Classes="list-empty" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
+            <ctl:EmptyState Classes="raised" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
             <ListBox Name="EnvironmentRows"
                      AutomationProperties.Name="{x:Static res:Strings.ProjectsList}"
                      Classes="line-rows"
@@ -854,8 +854,8 @@
                       </ctl:GroupedRows>
                     </Border>
                     <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNewProblem}" Text="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
-                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding ShowsEmptyStageHint}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
-                               Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
+                    <ctl:EmptyState Classes="table caption" IsVisible="{Binding ShowsEmptyStageHint}" MachineWords=".env"
+                                    Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ProtectedStageAsksAgents}" />
                   </StackPanel>
@@ -931,7 +931,7 @@
                           </Grid>
                           <Border Classes="group">
                             <StackPanel>
-                              <TextBlock Classes="caption member-empty" IsVisible="{Binding !HasMembers}" Text="{Binding EmptyNote}" />
+                              <ctl:EmptyState Classes="table caption member-empty" IsVisible="{Binding !HasMembers}" Text="{Binding EmptyNote}" />
                               <ItemsControl ItemsSource="{Binding Members}">
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate x:DataType="vm:EnvMemberRow">

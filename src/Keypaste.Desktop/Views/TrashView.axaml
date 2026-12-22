@@ -105,11 +105,7 @@
         </Border>
 
         <Panel>
-          <TextBlock Classes="subtitle"
-                     Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}"
-                     HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding OffersChoice}" />
+          <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding OffersChoice}" />
 
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="36,30,36,24" Spacing="16" IsVisible="{Binding HasSelection}">

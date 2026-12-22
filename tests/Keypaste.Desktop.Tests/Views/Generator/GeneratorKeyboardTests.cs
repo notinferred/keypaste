@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -42,6 +43,35 @@ public sealed class GeneratorKeyboardTests
             ["PasswordKind", "PassphraseKind", "LengthSlider", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AdvancedToggle", "CopyGenerated", "UseGenerated"],
             walked.Select(stop => NameOf(stop)).Where(name => name is not ("RevealGenerated" or "RegenerateGenerated")).Take(10));
         Assert.Contains(walked, stop => NameOf(stop) == "RegenerateGenerated");
+    });
+
+    [Theory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public Task Tabbing_to_the_only_stop_in_an_empty_history_shows_its_ring(RawInputModifiers modifiers) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-empty-history-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.OpenGeneratorHistoryCommand.Execute(null);
+        RenderedShell.Drain();
+        var close = shell.Named<Button>("CloseGeneratorHistory");
+        Assert.Same(close, Focused(shell));
+        Assert.Equal("Close", Spoken(close));
+        var layer = AdornerLayer.GetAdornerLayer(close)!;
+        Assert.Empty(layer.Children);
+        var before = close.Bounds;
+        shell.Window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+        RenderedShell.Drain();
+        Assert.Same(close, Focused(shell));
+        Assert.Equal(before, close.Bounds);
+        Assert.Single(layer.Children);
+        Assert.Same(close, Assert.Single(Walk(shell, 1)));
+        Assert.Single(layer.Children);
+        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.Null(shell.Shell.GeneratorHistory);
     });
 
     [Fact]

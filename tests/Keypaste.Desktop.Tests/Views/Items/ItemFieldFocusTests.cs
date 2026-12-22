@@ -125,6 +125,37 @@ public sealed class ItemFieldFocusTests
         }
     });
 
+    [Theory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public Task The_first_Tab_after_clicking_Open_draws_focus_on_Close(RawInputModifiers modifiers) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-note-tab-", Seed);
+        var detail = Open(shell).Detail!;
+        var cell = NoteCell(shell);
+        WindowInput.Reveal(shell.Window, cell);
+        WindowInput.Hover(shell.Window, cell);
+        shell.Tap(cell.OpenButton);
+        var close = shell.Named<Button>("CloseOpenedNote");
+        var layer = AdornerLayer.GetAdornerLayer(close)!;
+        Assert.True(close.IsFocused);
+        Assert.Empty(layer.Children);
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+        shell.Settle();
+        Assert.True(close.IsFocused);
+        Assert.Contains(":focus-visible", close.Classes);
+        Assert.Single(layer.Children);
+        Assert.True(shell.Named<RevealedValue>("OpenedNoteText").IsRevealed);
+
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+        Assert.False(detail.ShowsOpenedNote);
+        Assert.Null(RevealedValue.Shown);
+        Assert.True(cell.OpenButton.IsFocused);
+    });
+
     [Fact]
     public Task Holding_Return_on_Open_cannot_press_Close() => CheckHeldReturn(opening: true);
 

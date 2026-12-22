@@ -72,7 +72,7 @@
 
           <Panel>
           <!-- No agent yet: one line and the one link that connects a tool (final 215). -->
-          <ctl:EmptyState Name="NoAgents" Classes="list-empty" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding ShowsEmpty}">
+          <ctl:EmptyState Name="NoAgents" Classes="raised" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding ShowsEmpty}">
             <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />
           </ctl:EmptyState>
           <ListBox Name="AgentRows"

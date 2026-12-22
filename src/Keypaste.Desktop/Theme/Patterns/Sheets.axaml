@@ -96,14 +96,6 @@
   <Style Selector="RadioButton.sheets-choice:checked">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
-  <!-- The keyboard on a choice: its row on the hover fill and its ring heavier, chosen or not. -->
-  <Style Selector="RadioButton.sheets-choice:focus-visible">
-    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="RadioButton.sheets-choice:focus-visible /template/ Ellipse#Ring">
-    <Setter Property="StrokeThickness" Value="{StaticResource KpSheetsFocusRingStroke}" />
-    <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
-  </Style>
   <Style Selector="Grid.sheets-option > TextBlock.count">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />

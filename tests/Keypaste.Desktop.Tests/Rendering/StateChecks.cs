@@ -5,6 +5,11 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Views;
 using Xunit;
 
@@ -182,7 +187,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
     }
 
     /// <summary>Tab from the window's start until the keyboard comes back round: each stop in order, and each that is hidden, unnamed or draws no focus.</summary>
-    private static List<string> Walk(Window window)
+    internal static List<string> Walk(Window window)
     {
         List<string> findings = [];
         HashSet<Control> stops = [];
@@ -228,7 +233,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
                 findings.Add($"stop {stops.Count} ({Describe(focused)}) has no name");
             }
 
-            if (Changed(before, after, frame.PixelSize, box, window.RenderScaling) < _leastFocusPixels)
+            if (!DrawsFocus(window, focused, box, before, after, frame))
             {
                 findings.Add($"stop {stops.Count} ({Describe(focused)}, \"{said}\") draws no focus");
             }
@@ -252,13 +257,61 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
 
     private static string Describe(Control control) => control.Name is { Length: > 0 } name ? $"{control.GetType().Name} {name}" : control.GetType().Name;
 
-    private static byte[] Pixels(Avalonia.Media.Imaging.WriteableBitmap frame, byte[]? spare)
+    private static byte[] Pixels(WriteableBitmap frame, byte[]? spare)
     {
         using var buffer = frame.Lock();
         var length = buffer.RowBytes * buffer.Size.Height;
         var bytes = spare?.Length == length ? spare : new byte[length];
         System.Runtime.InteropServices.Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
         return bytes;
+    }
+
+    // A secret editor draws its caret, but a form field or an item row draws the line beneath it.
+    private static Border? EditSurface(Control focused) => focused is SecretEditor
+        ? focused.GetVisualAncestors().OfType<Border>().FirstOrDefault(part => part switch
+        {
+            { Name: "Frame", TemplatedParent: MaskedInput input } => input.Classes.Contains("field"),
+            { Name: "Surface", TemplatedParent: FieldRow row } => row.Classes.Contains("item-field") && (row.Classes.Contains("editing") || row.Classes.Contains("draft")),
+            _ => false,
+        })
+        : null;
+
+    private static bool DrawsFocus(Window window, Control focused, Rect box, byte[] before, byte[] after, WriteableBitmap frame)
+    {
+        var size = frame.PixelSize;
+        var changed = Changed(before, after, size, box, window.RenderScaling);
+        if (EditSurface(focused) is not { } surface || surface.TransformToVisual(window) is not { } transform)
+        {
+            return changed >= _leastFocusPixels;
+        }
+
+        // A name and value share the same underline. Tab can change the editor, the line, or both.
+        var line = new Rect(0, surface.Bounds.Height - 4, surface.Bounds.Width, 4).TransformToAABB(transform);
+        if (changed < _leastFocusPixels && Changed(before, after, size, line, window.RenderScaling) < _leastFocusPixels)
+        {
+            return false;
+        }
+
+        // The previous stop’s ring disappearing can change those pixels even if the editor has no line.
+        var ink = Assert.IsType<BoxShadows>(surface.FindResource(window.ActualThemeVariant, "KpEditLine"))[0].Color;
+        var red = frame.Format == PixelFormat.Rgba8888 ? 0 : 2;
+        var blue = 2 - red;
+        var pixels = PixelRect.FromRect(line, window.RenderScaling).Intersect(new PixelRect(size));
+        var marked = 0;
+
+        for (var y = pixels.Y; y < pixels.Bottom; y++)
+        {
+            for (var x = pixels.X; x < pixels.Right; x++)
+            {
+                var at = (y * size.Width + x) * 4;
+                if (after[at + red] == ink.R && after[at + 1] == ink.G && after[at + blue] == ink.B)
+                {
+                    marked++;
+                }
+            }
+        }
+
+        return marked >= _leastFocusPixels;
     }
 
     private static int Changed(byte[] before, byte[] after, PixelSize size, Rect box, double scaling)

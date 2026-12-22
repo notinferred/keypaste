@@ -1,9 +1,11 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -174,7 +176,136 @@ public sealed class TypingLookTests
         window.Close();
     });
 
-    private static void AssertRing(TopLevel window, Border target)
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.RightToLeft, 2)]
+    public Task Tab_rings_each_split_target_at_its_own_radius_without_moving_either(FlowDirection direction, int scale) => HeadlessSession.On(() =>
+    {
+        var start = new Button { Content = "Before" };
+        var face = new Button { Classes = { "split-face" }, Content = "Generate" };
+        var menu = new Button { Classes = { "split-menu" }, Content = new KpIcon { Icon = "chevron-down" } };
+        Avalonia.Automation.AutomationProperties.SetName(menu, "More options");
+        var line = new Border { Classes = { "split-line" } };
+        var split = new Border
+        {
+            Classes = { "split" },
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { face, line, menu } },
+        };
+        var window = new Window
+        {
+            Width = 260,
+            Height = 140,
+            FlowDirection = direction,
+            Content = new StackPanel { Margin = new Thickness(12), Spacing = 12, Children = { start, split } },
+        };
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(scale);
+            Assert.True(start.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            var targets = (face.Bounds, line.Bounds, menu.Bounds);
+            foreach (var button in new[] { face, menu })
+            {
+                Key(window, PhysicalKey.Tab, RawInputModifiers.None);
+                Assert.True(button.IsFocused);
+                Assert.Equal(targets, (face.Bounds, line.Bounds, menu.Bounds));
+                var ring = Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(button)!.Children));
+                Assert.False(ring.IsHitTestVisible);
+                Assert.Equal(button == face ? new CornerRadius(14, 0, 0, 14) : new CornerRadius(0, 14, 14, 0), button.CornerRadius);
+                Assert.Equal(button.CornerRadius, ring.CornerRadius);
+                Assert.Equal(Application.Current!.FindResource(window.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
+                AssertRing(window, button);
+            }
+
+            // Changing a face while it holds focus must update the live adorner.
+            menu.CornerRadius = new CornerRadius(6);
+            WindowInput.Drain();
+            var current = Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(menu)!.Children));
+            Assert.Equal(menu.CornerRadius, current.CornerRadius);
+            Assert.Equal(targets, (face.Bounds, line.Bounds, menu.Bounds));
+            List<Button> presses = [];
+            face.Click += (_, _) => presses.Add(face);
+            menu.Click += (_, _) => presses.Add(menu);
+            WindowInput.Tap(window, face);
+            WindowInput.Tap(window, menu);
+            Assert.Equal([face, menu], presses);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_radio_has_a_keyboard_ring_even_when_its_dot_already_marks_the_choice(bool selected) => HeadlessSession.On(() =>
+    {
+        var start = new Button { Content = "Before" };
+        var option = new RadioButton { Content = "Only these", IsChecked = selected, Margin = new Thickness(8) };
+        var window = new Window { Width = 260, Height = 120, Content = new StackPanel { Children = { start, option } } };
+        window.Show();
+        try
+        {
+            Assert.True(start.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            var atRest = option.Bounds;
+            Key(window, PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.True(option.IsFocused);
+            Assert.Equal(selected, option.IsChecked);
+            Assert.Equal(atRest, option.Bounds);
+            AssertRing(window, option);
+            WindowInput.Tap(window, start);
+            Assert.Empty(AdornerLayer.GetAdornerLayer(option)!.Children);
+            Assert.Equal(selected, option.IsChecked);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData("line-rows")]
+    [InlineData("segmented")]
+    public Task Focus_stays_inside_the_selected_list_row_at_both_ends(string kind) => HeadlessSession.On(() =>
+    {
+        var list = new ListBox { Classes = { kind }, ItemsSource = new[] { "First", "Last" }, SelectedIndex = 0 };
+        var window = new Window { Width = 230, Height = 120, Content = list };
+        window.Show();
+        try
+        {
+            WindowInput.Drain();
+            foreach (var index in new[] { 0, 1 })
+            {
+                var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index));
+                var face = row.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+                var before = row.Bounds;
+                list.SelectedIndex = index;
+                Assert.True(row.Focus(NavigationMethod.Tab));
+                WindowInput.Drain();
+                Assert.True(row.IsSelected);
+                Assert.Equal(before, row.Bounds);
+                Assert.Equal(Application.Current!.FindResource(window.ActualThemeVariant, "KpFocusInset"), face.BoxShadow);
+                Assert.Empty(AdornerLayer.GetAdornerLayer(row)!.Children);
+                var frame = Pixels.Capture(window);
+                var bounds = Bounds(face, window);
+                var accent = Token("KpAccent");
+                Assert.True(frame.Counts(accent, bounds.X, bounds.Y, bounds.Width, 2) > 0);
+                Assert.True(frame.Counts(accent, bounds.X, bounds.Bottom - 2, bounds.Width, 2) > 0);
+                Assert.Equal(0, frame.Counts(accent, bounds.X, bounds.Y - 4, bounds.Width, 4));
+                Assert.Equal(0, frame.Counts(accent, bounds.X, bounds.Bottom, bounds.Width, 4));
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static void AssertRing(TopLevel window, Control target)
     {
         var frame = Pixels.Capture(window);
         var face = new Rect(target.Bounds.Size).TransformToAABB(target.TransformToVisual(window)!.Value);
@@ -194,7 +325,7 @@ public sealed class TypingLookTests
 
     [Theory]
     [MemberData(nameof(Focusable))]
-    public Task Keyboard_focus_rings_a_button_or_checkbox_whole_and_nothing_else_with_a_square_adorner(string name) => HeadlessSession.On(() =>
+    public Task Keyboard_focus_rings_buttons_and_leaves_controls_with_their_own_indicator_alone(string name) => HeadlessSession.On(() =>
     {
         Control control = name switch
         {
@@ -221,7 +352,7 @@ public sealed class TypingLookTests
 
         var adorners = AdornerLayer.GetAdornerLayer(target)!.Children;
 
-        if (name is "Button" or "Button.ghost" or "ToggleButton" or "CheckBox")
+        if (name is "Button" or "Button.ghost" or "ToggleButton" or "CheckBox" or "RadioButton")
         {
             var ring = Assert.IsType<Border>(Assert.Single(adorners));
             Assert.False(AdornerLayer.GetIsClipEnabled(ring), "the layer cuts the ring to the control's bounds, leaving two of its sides");

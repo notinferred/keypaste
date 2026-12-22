@@ -10,13 +10,14 @@
        time; its eye, Copy and Delete act on one, Clear history on all, after an ask in place of the table's foot. -->
   <ctl:SheetBox Name="GeneratorHistoryDialog"
                 Classes="sheet generator-history"
+                HasSingleTabStop="{Binding IsEmpty}"
                 ctl:FormKeys.Cancel="{Binding CloseCommand}"
                 KeyboardNavigation.TabNavigation="Cycle">
     <StackPanel>
       <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" />
       <TextBlock Classes="sheet-sub generator-history-sub" Text="{x:Static res:Strings.GeneratedPasswordsYouUsedOrCopied}" />
 
-      <TextBlock Name="GeneratorHistoryEmpty" Classes="generator-history-empty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.GeneratorHistoryEmpty}" />
+      <ctl:EmptyState Name="GeneratorHistoryEmpty" Classes="table meta generator-history-empty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.GeneratorHistoryEmpty}" />
       <ctl:BoxedTable Classes="generator-history-table" IsVisible="{Binding !IsEmpty}">
         <ItemsControl Name="GeneratorHistoryRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>

@@ -330,19 +330,20 @@
     </ControlTheme>
   </Styles.Resources>
 
-  <!--
-    Keyboard focus (DESIGN, Focus): `focus` round the control's corners, in place of Fluent's square adorner. The ring is not clipped, since the
-    adorner layer cuts it to the control's own bounds and the part outside them is the ring. A field shows edit-line, and lists, menus, radios,
-    switches and sliders draw their own focus, so they take no ring.
-  -->
+  <!-- The adorner follows the live control, including asymmetric split buttons. Its shadow extends outside the hit target. -->
   <Style Selector=":is(TemplatedControl)">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
-        <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocus}" />
+        <Border AdornerLayer.IsClipEnabled="False"
+                IsHitTestVisible="False"
+                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
+                BoxShadow="{DynamicResource KpFocus}" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>
-  <Style Selector="TextBox, ctl|SearchField, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ListBoxItem, MenuItem, RadioButton, ToggleSwitch, Slider">
+  <!-- Editors, scrolling rows, switches and sliders draw focus on their own surface. -->
+  <Style Selector="TextBox, ctl|SearchField, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ComboBoxItem, ListBoxItem, MenuItem,
+                   Button.menu-row, RadioButton.segment, ToggleButton.segment, ToggleSwitch, Slider">
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
 
@@ -359,7 +360,6 @@
     <Setter Property="Width" Value="{StaticResource KpHairlineWidth}" />
     <Setter Property="Background" Value="{DynamicResource KpRingSurface}" />
   </Style>
-  <!-- The split halves' rings are styles, not part of Button's theme, so they replace the ring every templated control takes above. -->
   <Style Selector="Button.split-face, Button.split-menu">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Height" Value="{StaticResource KpSplitButtonInnerSize}" />
@@ -368,22 +368,12 @@
   <Style Selector="Button.split-face">
     <Setter Property="Padding" Value="{StaticResource KpButtonSmallPadding}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpSplitButtonFaceRadius}" />
-    <Setter Property="FocusAdorner">
-      <FocusAdornerTemplate>
-        <Border AdornerLayer.IsClipEnabled="False" Margin="-4" BorderThickness="2" CornerRadius="18,4,4,18" BorderBrush="{DynamicResource KpAccent}" />
-      </FocusAdornerTemplate>
-    </Setter>
   </Style>
   <Style Selector="Button.split-menu">
     <Setter Property="Width" Value="{StaticResource KpSplitButtonInnerSize}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="CornerRadius" Value="{StaticResource KpSplitButtonMenuRadius}" />
-    <Setter Property="FocusAdorner">
-      <FocusAdornerTemplate>
-        <Border AdornerLayer.IsClipEnabled="False" Margin="-4" BorderThickness="2" CornerRadius="4,18,18,4" BorderBrush="{DynamicResource KpAccent}" />
-      </FocusAdornerTemplate>
-    </Setter>
   </Style>
 
 </Styles>

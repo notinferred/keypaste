@@ -171,6 +171,17 @@ internal sealed class MaskedInput : TemplatedControl
         {
             _editor?.Focus(e.NavigationMethod, e.KeyModifiers);
         }
+        else if (ReferenceEquals(e.Source, _editor))
+        {
+            // A refused submission hands the keyboard back without a navigation method.
+            PseudoClasses.Set(":keyboard-edit", e.NavigationMethod != NavigationMethod.Pointer);
+        }
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        PseudoClasses.Set(":keyboard-edit", false);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

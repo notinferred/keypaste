@@ -42,6 +42,17 @@
     <Setter Property="Padding" Value="14,12" />
   </Style>
 
+  <!-- An inset adorner stays inside the viewport and leaves the edit and error lines on the field. -->
+  <Style Selector="ctl|FieldRow.item-field, Button.place-row">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border IsHitTestVisible="False"
+                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
+                BoxShadow="{DynamicResource KpFocusInset}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
   <!-- A field changed since its item's edit began: a dot before the row and its label in semibold, so the mark is never colour alone. -->
   <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
     <Setter Property="IsVisible" Value="True" />

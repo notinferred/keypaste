@@ -153,6 +153,9 @@
         <Setter Property="Background" Value="{DynamicResource KpSel}" />
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
+      <Style Selector="^:focus-visible /template/ Border#PART_Row">
+        <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
+      </Style>
       <Style Selector="^:selected /template/ ctl|KpIcon#PART_Check">
         <Setter Property="IsVisible" Value="True" />
       </Style>
@@ -317,9 +320,6 @@
       <Style Selector="^:not(.segment):checked /template/ Ellipse#Dot">
         <Setter Property="Fill" Value="{DynamicResource KpAccent}" />
       </Style>
-      <Style Selector="^:not(.segment):focus-visible /template/ Ellipse#Ring">
-        <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
-      </Style>
       <Style Selector="^:not(.segment):disabled">
         <Setter Property="Opacity" Value="0.5" />
       </Style>
@@ -355,10 +355,8 @@
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
         <Setter Property="FontWeight" Value="SemiBold" />
       </Style>
-      <Style Selector="^.segment:checked /template/ Border#Pill">
-      </Style>
       <Style Selector="^.segment:focus-visible /template/ Border#Pill">
-        <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
       </Style>
       <Style Selector="^.segment:disabled">
         <Setter Property="Opacity" Value="0.5" />
@@ -438,6 +436,11 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
 
+  <!-- The error stays red on the frame. A keyboard edit draws its own line just above it. -->
+  <Style Selector="ctl|MaskedInput.field:error:keyboard-edit /template/ Border#ErrorFocus">
+    <Setter Property="Margin" Value="{StaticResource KpFieldFocusAboveError}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
   <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
@@ -541,10 +544,8 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="ToggleButton.segment:checked /template/ Border#Pill">
-  </Style>
   <Style Selector="ToggleButton.segment:focus-visible /template/ Border#Pill">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
   </Style>
   <Style Selector="ToggleButton.segment:disabled">
     <Setter Property="Opacity" Value="0.5" />

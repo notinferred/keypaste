@@ -240,10 +240,14 @@ public sealed class SearchBarTests
         Assert.Contains(":keyboard", field.Classes);
         UntilRingShows(ring);
 
-        // One ring, 4px out, inside the control so nothing clips it.
-        Assert.Equal(Bounds(shell, view), Bounds(shell, ring));
-        Assert.Equal(drawn.Inflate(4), Bounds(shell, ring));
-        Assert.True(Bounds(shell, shell.Named<Border>("TitleBar")).Contains(Bounds(shell, ring)), "the ring runs out of the title bar");
+        // The shadow extends 4 px beyond the field without changing its hit target.
+        Assert.Equal(drawn, Bounds(shell, ring));
+        Assert.False(ring.IsHitTestVisible);
+        Assert.Equal(field.CornerRadius, ring.CornerRadius);
+        Assert.Equal(Application.Current!.FindResource(field.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
+        var outside = Bounds(shell, ring).Inflate(4);
+        Assert.Equal(Bounds(shell, view), outside);
+        Assert.True(Bounds(shell, shell.Named<Border>("TitleBar")).Contains(outside), "the ring runs out of the title bar");
         Assert.Null(field.FocusAdorner);
 
         // Typing, the field draws no border, fill or glow; its only mark is the edit line.
@@ -251,6 +255,11 @@ public sealed class SearchBarTests
         Assert.Equal(default, box.BorderThickness);
         Assert.True(box.Background is null || box.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field keeps its fill while typing: {box.Background}");
         Assert.True(box.BoxShadow.Count == 0 || box.BoxShadow[0] is { Blur: 0, Spread: 0 }, "the field draws a glow of its own");
+
+        field.CornerRadius = new CornerRadius(10);
+        RenderedShell.Drain();
+        Assert.Equal(field.CornerRadius, ring.CornerRadius);
+        Assert.Equal(drawn, Bounds(shell, box));
     });
 
     [Fact]
@@ -304,7 +313,7 @@ public sealed class SearchBarTests
         var (pixels, width, _) = AccentElements.Read(frame);
 
         // The ring's top edge, halfway along: 2px thick, so the row one in from its top lies wholly on it.
-        var drawn = Bounds(shell, ring);
+        var drawn = Bounds(shell, ring).Inflate(4);
         var scaling = shell.Window.RenderScaling;
         var x = (int)(drawn.Center.X * scaling);
         var y = (int)((drawn.Top + 1) * scaling);

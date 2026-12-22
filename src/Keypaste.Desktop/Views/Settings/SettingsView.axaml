@@ -560,7 +560,7 @@
                 <StackPanel Classes="section">
                   <TextBlock Classes="section-heading" Text="{x:Static res:Strings.PairedBrowsers}" />
                   <ctl:BoxedTable Classes="padded" IsVisible="{Binding HasNoRows}">
-                    <TextBlock Name="PairInTheExtension" Classes="cell muted" TextWrapping="Wrap" Text="{x:Static res:Strings.PairInTheExtension}" />
+                    <ctl:EmptyState Name="PairInTheExtension" Classes="table" Text="{x:Static res:Strings.PairInTheExtension}" />
                   </ctl:BoxedTable>
                   <ctl:BoxedTable IsVisible="{Binding HasRows}">
                     <ItemsControl Name="PairingsList" ItemsSource="{Binding Rows}">
