@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -10,6 +11,34 @@ namespace Keypaste.Desktop.Tests.ViewModels.Security;
 [Trait("Level", "Unit")]
 public sealed class SecretFieldPasteTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_form_paste_replaces_only_the_selection_that_requested_it(bool edited)
+    {
+        using var current = new SecretBuffer();
+        using var pasted = new SecretBuffer();
+        current.Append("first");
+        pasted.Append("second");
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var field = new FormSecret(() => current, change => change(), async apply =>
+        {
+            await read.Task;
+            apply(pasted);
+        });
+        var pending = field.PasteAt(1, 3);
+        Assert.False(pending.IsCompleted);
+        Assert.True(current.Value.SequenceEqual("first"));
+        if (edited)
+        {
+            field.Insert(1, '!', 3);
+        }
+
+        read.SetResult();
+        Assert.Equal(edited ? 0 : pasted.Length, await pending);
+        Assert.True(current.Value.SequenceEqual(edited ? "f!t" : "fsecondt"));
+    }
+
     [Fact]
     public async Task A_fresh_paste_can_follow_a_cancelled_read_at_the_end_of_a_value()
     {
@@ -44,7 +73,7 @@ public sealed class SecretFieldPasteTests
         field.Load("first");
         var pasted = false;
         field.Pasted += (_, _) => pasted = true;
-        var pending = field.PasteAt(1);
+        var pending = field.PasteAt(1, 3);
         Assert.Equal(1, clipboard.ReadsInFlight);
         Assert.False(pending.IsCompleted);
 

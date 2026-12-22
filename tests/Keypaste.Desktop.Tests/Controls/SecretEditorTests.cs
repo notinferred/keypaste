@@ -78,19 +78,22 @@ public sealed class SecretEditorTests
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.IsFocused);
     });
 
-    /// <summary>A masked or edited secret has no selection to take: Cut and Copy are off in its menu, and their keys leave the clipboard and the value as they were.</summary>
+    /// <summary>A selection may change a masked password, but neither its menu nor a shortcut may copy it.</summary>
     [Fact]
-    public Task No_selection_Cut_or_Copy_reaches_a_secret() => HeadlessSession.On(() =>
+    public Task Selecting_a_masked_password_enables_neither_Cut_nor_Copy() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-secret-editor-copy-");
         var (detail, editor) = EditPassword(shell);
         var clipboardBefore = shell.Clipboard.Content;
+        detail.MaskEdit(EditMasks.Timer);
 
         var items = editor.ContextMenu!.Items.OfType<MenuItem>().ToList();
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
 
         Command(shell, PhysicalKey.A);
+        Assert.Equal(RenderedShell.Current.Length, editor.SelectionLength);
+        Assert.False(editor.ShowsValue);
         Command(shell, PhysicalKey.C);
         Command(shell, PhysicalKey.X);
         shell.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
@@ -98,6 +101,8 @@ public sealed class SecretEditorTests
         RenderedShell.Drain();
 
         Assert.Equal(clipboardBefore, shell.Clipboard.Content);
+        Assert.False(editor.ShowsValue);
+        Assert.Equal(RenderedShell.Current.Length - 1, editor.SelectionLength);
         Assert.Equal(RenderedShell.Current, detail.NewPassword.Compose());
         Assert.Equal(RenderedShell.Current.Length - 1, editor.Caret);
     });
@@ -189,7 +194,7 @@ public sealed class SecretEditorTests
     public Task A_lock_mid_edit_zeroes_and_drops_the_buffer_and_names_the_item() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-secret-editor-lock-");
-        var (detail, _) = EditPassword(shell);
+        var (detail, editor) = EditPassword(shell);
         var buffer = detail.NewPassword;
         var source = buffer.RevealEntered();
         Assert.NotNull(source);
@@ -197,11 +202,18 @@ public sealed class SecretEditorTests
         WindowInput.Type(shell.Window, _typed);
         Assert.Same(source, buffer.RevealEntered());
         Assert.Equal(RenderedShell.Current + _typed, source.Reveal());
+        Command(shell, PhysicalKey.A);
+        Assert.Equal(buffer.Length, editor.SelectionLength);
         var path = shell.Session.VaultPath!;
 
         shell.PressLock();
 
         Assert.True(buffer.IsZeroed, "the lock left the edited characters in memory");
+        Assert.False(editor.CanCopy);
+        Assert.False(editor.HasCaret);
+        Assert.Equal(0, editor.SelectionLength);
+        editor.Copy();
+        Assert.Equal(0, shell.Clipboard.SetCount);
         Assert.Null(source.Reveal());
         // The notice after the unlock names the item, never what was typed.
         Assert.Equal("github", shell.EditDroppedByLock?.Item);

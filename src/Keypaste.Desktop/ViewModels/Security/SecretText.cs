@@ -38,13 +38,15 @@ internal static class SecretText
         }
     }
 
-    internal static void RemoveGraphemeAt(this SecretBuffer buffer, int index)
+    internal static void RemoveAtSelection(this SecretBuffer buffer, int index, int selected = 0)
     {
-        var (start, end) = buffer.GraphemeAt(index);
-
-        while (end > start)
+        if (selected > 0)
         {
-            buffer.RemoveAt(--end);
+            buffer.RemoveRange(index, selected);
+            return;
         }
+
+        var (start, end) = buffer.GraphemeAt(index);
+        buffer.RemoveRange(start, end - start);
     }
 }

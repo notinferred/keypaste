@@ -1151,7 +1151,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
     private static void CopyWhole(RenderedShell shell, string value)
     {
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.True(preview.Focus(NavigationMethod.Tab));
         shell.Window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);
         shell.Window.KeyReleaseQwerty(PhysicalKey.A, RawInputModifiers.Control);

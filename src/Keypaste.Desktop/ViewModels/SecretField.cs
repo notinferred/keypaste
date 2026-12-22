@@ -64,7 +64,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     [ObservableProperty]
     internal partial string Note { get; private set; } = string.Empty;
 
-    /// <summary>Whether the value was generated, so the next key typed or pasted replaces it whole rather than adding to it.</summary>
+    /// <summary>Whether the next edit replaces a generated value whole unless a range was selected.</summary>
     [ObservableProperty]
     internal partial bool IsGenerated { get; private set; }
 
@@ -166,7 +166,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated())
         {
-            _buffer.RemoveGraphemeAt(_buffer.Length - 1);
+            _buffer.RemoveAtSelection(_buffer.Length - 1);
         }
 
         Changed();
@@ -179,43 +179,39 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     public (int Start, int End) GraphemeAt(int index) => _buffer.GraphemeAt(index);
 
     /// <inheritdoc/>
-    public void Insert(int at, char value)
+    public void Insert(int at, char value, int selected = 0)
     {
         if (_disposed)
         {
             return;
         }
 
-        if (ReplaceGenerated())
-        {
-            at = 0;
-        }
-
-        _buffer.Insert(Math.Clamp(at, 0, _buffer.Length), value);
+        _buffer.Insert(PrepareInsertion(at, selected), value);
         Changed();
     }
 
     /// <inheritdoc/>
-    public void RemoveAt(int at)
+    public void RemoveAt(int at, int selected = 0)
     {
         if (_disposed)
         {
             return;
         }
 
-        if (!ReplaceGenerated() && at >= 0 && at < _buffer.Length)
+        ReplaceGenerated(clear: selected == 0);
+        if (at >= 0 && at < _buffer.Length)
         {
-            _buffer.RemoveGraphemeAt(at);
+            _buffer.RemoveAtSelection(at, selected);
         }
 
         Changed();
     }
 
     /// <summary>Any outstanding read belongs to the earlier edit or value.</summary>
-    internal void CancelPaste() => _pendingPaste = null;
+    public void CancelPaste() => _pendingPaste = null;
 
     /// <inheritdoc/>
-    public async Task<int> PasteAt(int at)
+    public async Task<int> PasteAt(int at, int selected = 0)
     {
         if (_disposed)
         {
@@ -238,17 +234,12 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         CancelPaste();
         Note = NoteFor(outcome);
 
-        if (outcome != PasteOutcome.Pasted)
+        if (outcome != PasteOutcome.Pasted || pasted.Length == 0)
         {
             return 0;
         }
 
-        if (ReplaceGenerated())
-        {
-            at = 0;
-        }
-
-        at = Math.Clamp(at, 0, _buffer.Length);
+        at = PrepareInsertion(at, selected);
 
         for (var i = 0; i < pasted.Length; i++)
         {
@@ -437,15 +428,31 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         OnPropertyChanged(nameof(Note));
     }
 
-    // A generated value is replaced whole by what the person enters, never added to.
-    private bool ReplaceGenerated()
+    private int PrepareInsertion(int at, int selected)
+    {
+        ReplaceGenerated(clear: selected == 0);
+        at = Math.Clamp(at, 0, _buffer.Length);
+        if (selected > 0)
+        {
+            _buffer.RemoveRange(at, selected);
+        }
+
+        return at;
+    }
+
+    // Editing a selected range keeps the rest of the generated value, but ends its link to history.
+    private bool ReplaceGenerated(bool clear = true)
     {
         if (!IsGenerated)
         {
             return false;
         }
 
-        _buffer.Clear();
+        if (clear)
+        {
+            _buffer.Clear();
+        }
+
         IsGenerated = false;
         GeneratedValueReplaced?.Invoke(this, EventArgs.Empty);
         return true;

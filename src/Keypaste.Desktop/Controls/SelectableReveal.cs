@@ -8,14 +8,14 @@ using Avalonia.Media.TextFormatting;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>Only the generator's visible preview takes a selection. It keeps offsets, never a copy of the text.</summary>
-internal sealed class GeneratedPreview : RevealedValue
+/// <summary>The visible generator preview and an opened Note accept a selection by offset, without storing selected text.</summary>
+internal sealed class SelectableReveal : RevealedValue
 {
     internal static readonly StyledProperty<IBrush?> SelectionBrushProperty =
-        AvaloniaProperty.Register<GeneratedPreview, IBrush?>(nameof(SelectionBrush));
+        AvaloniaProperty.Register<SelectableReveal, IBrush?>(nameof(SelectionBrush));
 
     internal static readonly StyledProperty<IBrush?> CaretBrushProperty =
-        AvaloniaProperty.Register<GeneratedPreview, IBrush?>(nameof(CaretBrush));
+        AvaloniaProperty.Register<SelectableReveal, IBrush?>(nameof(CaretBrush));
 
     private int _anchor;
     private int _caret;
@@ -25,7 +25,7 @@ internal sealed class GeneratedPreview : RevealedValue
     private double? _column;
     private IPointer? _drag;
 
-    static GeneratedPreview() => AffectsRender<GeneratedPreview>(SelectionBrushProperty, CaretBrushProperty);
+    static SelectableReveal() => AffectsRender<SelectableReveal>(SelectionBrushProperty, CaretBrushProperty);
 
     internal IBrush? SelectionBrush
     {
@@ -39,11 +39,35 @@ internal sealed class GeneratedPreview : RevealedValue
         set => SetValue(CaretBrushProperty, value);
     }
 
+    internal bool SelectsWords { get; set; }
+
     internal int SelectionStart => Math.Min(_anchor, _caret);
 
     internal int SelectionLength => Math.Abs(_anchor - _caret);
 
-    // The popover tells us about a new value or the end of a reveal, even if the two values have the same length.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ShownChanged += OnShownChanged;
+        Reset();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ShownChanged -= OnShownChanged;
+        base.OnDetachedFromVisualTree(e);
+        Reset();
+    }
+
+    private void OnShownChanged()
+    {
+        if (Classes.Contains(":shown") != IsRevealed)
+        {
+            Reset();
+        }
+    }
+
+    // The generator can replace one revealed value with another of the same length.
     internal void Reset()
     {
         _drag?.Capture(null);
@@ -82,7 +106,14 @@ internal sealed class GeneratedPreview : RevealedValue
         }
 
         Focus(NavigationMethod.Pointer);
-        if (e.ClickCount > 1)
+        if (e.ClickCount == 2 && SelectsWords)
+        {
+            SetFromPointer(e, extend: false);
+            (_anchor, _caret) = SecretSelection.WordAt(Rendered, _caret);
+            _trailing = true;
+            InvalidateVisual();
+        }
+        else if (e.ClickCount > 1)
         {
             SelectAll();
         }
@@ -173,36 +204,10 @@ internal sealed class GeneratedPreview : RevealedValue
 
     private int InLines(TextLayout text, Key key, out bool trailing)
     {
-        var lines = text.TextLines;
-        var index = 0;
-        var character = _trailing ? _caret - 1 : _caret;
-        while (index < lines.Count - 1 && lines[index + 1].FirstTextSourceIndex <= character)
-        {
-            index++;
-        }
-
-        var line = lines[index];
-        trailing = key is Key.End or Key.Right;
-        if (key is Key.Home or Key.Left)
-        {
-            return line.FirstTextSourceIndex;
-        }
-
-        if (key is Key.End or Key.Right)
-        {
-            return line.FirstTextSourceIndex + line.Length;
-        }
-
-        _column ??= CaretBounds(text).Left;
-        var next = key == Key.Up ? index - 1 : index + 1;
-        if (next < 0 || next >= lines.Count)
-        {
-            return next < 0 ? 0 : Rendered.Length;
-        }
-
-        var hit = lines[next].GetCharacterHitFromDistance(_column.Value);
-        trailing = hit.TrailingLength > 0;
-        return hit.FirstCharacterIndex + hit.TrailingLength;
+        var next = SecretSelection.MoveInLines(text, key, _caret, _trailing, _column);
+        _column = next.Column;
+        trailing = next.Trailing;
+        return next.Position;
     }
 
     private void Move(TextLayout text, int index, bool extend, bool trailing, double? column = null)
@@ -221,17 +226,8 @@ internal sealed class GeneratedPreview : RevealedValue
 
     private Rect CaretBounds(TextLayout text)
     {
-        var caret = text.HitTestTextPosition(_caret);
-        if (_trailing && _caret > 0)
-        {
-            var previous = text.HitTestTextPosition(_caret - 1);
-            if (previous.Top < caret.Top)
-            {
-                return new Rect(Math.Min(previous.Right, Bounds.Width - 1), previous.Top, 1, previous.Height);
-            }
-        }
-
-        return caret.WithWidth(1);
+        var bounds = SecretSelection.CaretBounds(text, _caret, _trailing);
+        return bounds.WithX(Math.Min(bounds.X, Math.Max(0, Bounds.Width - 1)));
     }
 
     public override void Render(DrawingContext context)
@@ -242,10 +238,7 @@ internal sealed class GeneratedPreview : RevealedValue
             using var text = Lines();
             if (SelectionLength > 0 && SelectionBrush is { } selection)
             {
-                foreach (var rect in text.HitTestTextRange(SelectionStart, SelectionLength))
-                {
-                    context.FillRectangle(selection, rect);
-                }
+                SecretSelection.Highlight(context, text, selection, SelectionStart, SelectionLength, default);
             }
             else if (CaretBrush is { } caret)
             {

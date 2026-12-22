@@ -53,7 +53,7 @@
   <Style Selector="Border.generator-preview > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
-  <Style Selector="Border.generator-preview > ScrollViewer > ctl|GeneratedPreview">
+  <Style Selector="Border.generator-preview > ScrollViewer > ctl|SelectableReveal">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpGeneratorValueFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />

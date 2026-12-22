@@ -15,8 +15,7 @@ namespace Keypaste.Desktop.Tests.Controls;
 
 /// <summary>
 /// A form's password field edits as the item pane's secret editor does, since it is that editor: the caret moves with the arrows, Home,
-/// End and a click; typing and deleting act where it stands, in the zeroing buffer behind it; it draws one dot per character; and nothing
-/// can be selected, copied or undone.
+/// End and a click. Changes replace a range in the zeroing buffer behind its dots. Cut, Copy and undo remain off.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class MaskedInputEditingTests
@@ -115,7 +114,7 @@ public sealed class MaskedInputEditingTests
     });
 
     [Fact]
-    public Task Nothing_selects_copies_cuts_or_undoes() => HeadlessSession.On(() =>
+    public Task Selecting_dots_does_not_enable_copy_cut_or_undo() => HeadlessSession.On(() =>
     {
         using var buffer = new SecretBuffer();
         var (window, field) = Show(buffer);
@@ -130,9 +129,14 @@ public sealed class MaskedInputEditingTests
         Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
         Assert.Equal("secret", new string(buffer.Value));
         Assert.Equal(5, field.Editor!.Caret);
+        Assert.Equal(5, field.Editor.SelectionLength);
 
         var menu = (ContextMenu)field.Editor.ContextMenu!;
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => (string?)item.Header is "Cut" or "Copy"), item => Assert.False(item.IsEnabled));
+        Assert.Contains(menu.Items.OfType<MenuItem>(), item => (string?)item.Header == Resources.Strings.SelectAll);
+        Key(window, PhysicalKey.Backspace);
+        Assert.True(buffer.Value.SequenceEqual("t"));
+        Assert.Equal(0, field.Editor.Caret);
     });
 
     private static (Window Window, MaskedInput Field) Show(SecretBuffer buffer)

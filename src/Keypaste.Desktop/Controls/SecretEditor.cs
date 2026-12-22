@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -24,13 +26,12 @@ namespace Keypaste.Desktop.Controls;
 /// <see cref="ISecretSink.RevealEntered"/> only to draw a frame, as <see cref="RevealedValue"/> draws a revealed one.
 /// </para>
 /// <para>
-/// <b>What it offers.</b> A caret that the arrows, Home, End and a click move; typing, Backspace, Delete and paste where it stands.
-/// It has no selection, so nothing can be cut or copied out of it, and no undo, so no earlier value is kept: Esc restores the stored value
-/// by ending the edit, which is the row's, not this control's.
+/// <b>Selection.</b> The two ends are offsets in the buffer. Neither the clipboard nor automation receives selected text.
+/// A visible password in Edit can ask its own row to copy the whole value. Cut and undo stay disabled.
 /// </para>
 /// <para>
-/// <b>When it masks.</b> With <see cref="AlwaysMasked"/>, as every form's password field is, it draws one dot per character and the caret
-/// among them. Otherwise, while its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
+/// <b>When it masks.</b> With <see cref="AlwaysMasked"/>, a form draws one dot per character unless its eye is on.
+/// Otherwise, while its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
 /// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. With
 /// <see cref="ShowsWhileInFront"/>, as every secret of an item in Edit, the value shows whenever the window is in front and
 /// <see cref="Masked"/> is off, the keyboard elsewhere or not, and masked the editors without the keyboard draw a stored value's 12 dots.
@@ -62,6 +63,15 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<IBrush?> CaretBrushProperty =
         AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(CaretBrush));
 
+    internal static readonly StyledProperty<TimeSpan> CaretBlinkIntervalProperty =
+        TextBox.CaretBlinkIntervalProperty.AddOwner<SecretEditor>();
+
+    internal static readonly StyledProperty<IBrush?> SelectionBrushProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(SelectionBrush));
+
+    internal static readonly StyledProperty<ICommand?> CopyValueCommandProperty =
+        AvaloniaProperty.Register<SecretEditor, ICommand?>(nameof(CopyValueCommand));
+
     internal static readonly StyledProperty<IBrush?> PlaceholderBrushProperty =
         AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(PlaceholderBrush));
 
@@ -85,7 +95,7 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<double> MaskSpacingProperty =
         AvaloniaProperty.Register<SecretEditor, double>(nameof(MaskSpacing));
 
-    /// <summary>Whether the value stays masked even while edited, as the vault's own password does.</summary>
+    /// <summary>Whether only an explicit reveal through the form's eye may show the value.</summary>
     internal static readonly StyledProperty<bool> AlwaysMaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AlwaysMasked));
 
@@ -106,7 +116,16 @@ internal sealed class SecretEditor : Control
 
     private const double _caretWidth = 1.5;
 
+    private int _anchor;
     private int _caret;
+    private IPointer? _drag;
+    private DispatcherTimer? _blink;
+    private bool _blinkOff;
+    private readonly CaretLayer _caretLayer = new() { IsHitTestVisible = false, ClipToBounds = true };
+    private Rect _caretBounds;
+    private double _horizontalOffset;
+    private double _verticalOffset;
+    private bool _trailing;
     private int _lengthSeen;
     private double? _verticalCaretX;
     private bool _menuOpen;
@@ -115,12 +134,14 @@ internal sealed class SecretEditor : Control
     // keyboard elsewhere without making another value the one typed; only another control of the window taking it does.
     private bool _typing;
     private Window? _window;
+    private IRevealSource? _source;
+    private RevealedValue? _eye;
 
     static SecretEditor()
     {
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
         AffectsRender<SecretEditor>(
-            IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty,
+            IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, SelectionBrushProperty,
             PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
             ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty);
         AffectsMeasure<SecretEditor>(
@@ -129,12 +150,15 @@ internal sealed class SecretEditor : Control
 
     public SecretEditor()
     {
+        VisualChildren.Add(_caretLayer);
         FlowDirection = FlowDirection.LeftToRight;
         Cursor = new Cursor(StandardCursorType.Ibeam);
 
-        // A hidden field's menu: no Cut or Copy, ever, and Paste where the caret stands.
+        // Opening a menu masks the value, so even a password in Edit cannot copy here.
         var paste = new MenuItem { Header = Strings.Paste };
         paste.Click += (_, _) => Paste();
+        var select = new MenuItem { Header = Strings.SelectAll };
+        select.Click += (_, _) => SelectAll();
         ContextMenu = new ContextMenu
         {
             Items =
@@ -142,9 +166,14 @@ internal sealed class SecretEditor : Control
                 new MenuItem { Header = Strings.Cut, IsEnabled = false },
                 new MenuItem { Header = Strings.Copy, IsEnabled = false },
                 paste,
+                select,
             },
         };
-        ContextMenu.Opening += (_, _) => paste.IsEnabled = Sink is not null;
+        ContextMenu.Opening += (_, _) =>
+        {
+            paste.IsEnabled = CanPaste;
+            select.IsEnabled = Length > 0;
+        };
     }
 
     /// <summary>The person pressed Return: the row keeps the edit.</summary>
@@ -193,6 +222,24 @@ internal sealed class SecretEditor : Control
     {
         get => GetValue(CaretBrushProperty);
         set => SetValue(CaretBrushProperty, value);
+    }
+
+    internal TimeSpan CaretBlinkInterval
+    {
+        get => GetValue(CaretBlinkIntervalProperty);
+        set => SetValue(CaretBlinkIntervalProperty, value);
+    }
+
+    internal IBrush? SelectionBrush
+    {
+        get => GetValue(SelectionBrushProperty);
+        set => SetValue(SelectionBrushProperty, value);
+    }
+
+    internal ICommand? CopyValueCommand
+    {
+        get => GetValue(CopyValueCommandProperty);
+        set => SetValue(CopyValueCommandProperty, value);
     }
 
     internal IBrush? PlaceholderBrush
@@ -260,16 +307,32 @@ internal sealed class SecretEditor : Control
     /// <summary>Where the caret stands, from 0 to the value's length.</summary>
     internal int Caret => Math.Clamp(_caret, 0, Length);
 
-    /// <summary>Whether the caret is drawn: the editor has the keyboard, its window is in front and no menu is open.</summary>
-    internal bool HasCaret =>
-        IsKeyboardFocusWithin && !_menuOpen
-        && _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
+    internal int SelectionStart => Math.Min(Math.Clamp(_anchor, 0, Length), Caret);
+
+    internal int SelectionLength => Math.Abs(Math.Clamp(_anchor, 0, Length) - Caret);
+
+    /// <summary>Focus stays independent of the blink phase because it also controls what may be revealed.</summary>
+    internal bool HasCaret => IsKeyboardFocusWithin && IsEffectivelyEnabled && IsEffectivelyVisible && !_menuOpen && InFront;
+
+    internal bool DrawsCaret => HasCaret && SelectionLength == 0 && !_blinkOff;
 
     /// <summary>
-    /// Whether the value is drawn now rather than its dots: it is not masked, and the caret is drawn or, with <see cref="ShowsWhileInFront"/>,
-    /// its window is in front; a menu masks it until <see cref="Masked"/> lets it show again.
+    /// Whether the field may show its value. A form's eye, the window and the editor's focus govern this independently of blinking.
     /// </summary>
-    internal bool ShowsValue => !AlwaysMasked && !Masked && (ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
+    internal bool ShowsValue => !Masked && (AlwaysMasked ? _eye?.IsRevealed == true && HasCaret : ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
+
+    internal void ShowFromEye(RevealedValue? eye)
+    {
+        if (ReferenceEquals(_eye, eye))
+        {
+            return;
+        }
+
+        _eye = eye;
+        RefreshCaret();
+    }
+
+    private string? ShownValue() => !ShowsValue ? null : AlwaysMasked ? _eye?.Rendered : Sink?.RevealEntered()?.Reveal();
 
     private bool InFront => _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
 
@@ -279,6 +342,24 @@ internal sealed class SecretEditor : Control
 
     /// <summary>Whether the paste gesture or the Edit menu's Paste would paste here.</summary>
     internal bool CanPaste => Sink is not null;
+
+    internal bool CanCopy => HasCaret && !AlwaysMasked && ShowsValue && Length > 0 && CopyValueCommand?.CanExecute(Sink) == true;
+
+    internal void Copy()
+    {
+        if (CanCopy)
+        {
+            CopyValueCommand!.Execute(Sink);
+        }
+    }
+
+    internal void SelectAll()
+    {
+        // Native menus can leave focus here. Their command must show the selection under the mask.
+        _menuOpen = false;
+        _anchor = 0;
+        MoveCaret(Length, extend: true);
+    }
 
     /// <summary>What the frame draws, for a test: the dots, or a marker that the value is drawn, never the value itself.</summary>
     internal string Drawn => ShowsValue ? "(value)" : new string('•', DotCount);
@@ -299,8 +380,8 @@ internal sealed class SecretEditor : Control
 
     private async Task PasteAsync(ICaretSink sink)
     {
-        var at = Caret;
-        var added = await sink.PasteAt(at).ConfigureAwait(true);
+        var at = SelectionStart;
+        var added = await sink.PasteAt(at, SelectionLength).ConfigureAwait(true);
         if (added > 0 && ReferenceEquals(sink, Sink))
         {
             MoveCaret(at + added);
@@ -315,26 +396,57 @@ internal sealed class SecretEditor : Control
 
         if (change.Property == SinkProperty)
         {
-            _lengthSeen = Length;
-            _caret = Length;
-            _verticalCaretX = null;
-            InvalidateVisual();
-        }
-        else if (change.Property == MaskedLengthProperty)
-        {
-            if (AcceptsReturn)
+            if (!PasteCompleted.IsCompleted)
             {
-                InvalidateMeasure();
+                (change.OldValue as ICaretSink)?.CancelPaste();
             }
 
-            // A change this control did not make, such as Generate filling the value, leaves the caret at its end.
-            if (Length != _lengthSeen)
-            {
-                _caret = Length;
-                _lengthSeen = Length;
-                _verticalCaretX = null;
-            }
+            WatchValue(_window is null ? null : Sink?.RevealEntered());
+            ResetPosition();
         }
+        else if (change.Property == MaskedLengthProperty && Length != _lengthSeen)
+        {
+            ResetPosition();
+        }
+        else if (change.Property == MaskedProperty || change.Property == IsEffectivelyEnabledProperty || change.Property == IsVisibleProperty || change.Property == CaretBlinkIntervalProperty)
+        {
+            RefreshCaret();
+        }
+        else if (change.Property == FontFamilyProperty || change.Property == FontSizeProperty || change.Property == MaskSpacingProperty
+            || change.Property == ForegroundProperty || change.Property == CaretBrushProperty || change.Property == CaretHeightProperty)
+        {
+            _caretLayer.InvalidateVisual();
+        }
+    }
+
+    // A generated value may have the same length as the one it replaced.
+    private void WatchValue(IRevealSource? source)
+    {
+        if (_source is not null)
+        {
+            _source.Changed -= OnValueChanged;
+        }
+
+        _source = source;
+        if (_source is not null)
+        {
+            _source.Changed += OnValueChanged;
+        }
+    }
+
+    private void OnValueChanged(object? sender, EventArgs e) => ResetPosition();
+
+    private void ResetPosition()
+    {
+        _anchor = _caret = _lengthSeen = Length;
+        _trailing = false;
+        _verticalCaretX = null;
+        if (AcceptsReturn)
+        {
+            InvalidateMeasure();
+        }
+
+        RefreshCaret();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -349,12 +461,23 @@ internal sealed class SecretEditor : Control
             window.Activated += OnWindowChanged;
             window.Deactivated += OnWindowChanged;
             window.PropertyChanged += OnWindowPropertyChanged;
+            WatchValue(Sink?.RevealEntered());
+            RefreshCaret();
         }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         RevealedValue.HidingAll -= OnMenuOpened;
+        _drag?.Capture(null);
+        _blink?.Stop();
+        WatchValue(null);
+        if (!PasteCompleted.IsCompleted)
+        {
+            Sink?.CancelPaste();
+        }
+
+        _anchor = _caret;
 
         if (_window is { } window)
         {
@@ -371,10 +494,10 @@ internal sealed class SecretEditor : Control
     private void OnMenuOpened()
     {
         _menuOpen = true;
-        InvalidateVisual();
+        RefreshCaret();
     }
 
-    private void OnWindowChanged(object? sender, EventArgs e) => InvalidateVisual();
+    private void OnWindowChanged(object? sender, EventArgs e) => RefreshCaret();
 
     private void OnWindowFocused(object? sender, FocusChangedEventArgs e)
     {
@@ -389,7 +512,7 @@ internal sealed class SecretEditor : Control
     {
         if (change.Property == Window.WindowStateProperty || change.Property == IsVisibleProperty)
         {
-            InvalidateVisual();
+            RefreshCaret();
         }
     }
 
@@ -398,13 +521,52 @@ internal sealed class SecretEditor : Control
         base.OnGotFocus(e);
         _menuOpen = false;
         _typing = true;
-        InvalidateVisual();
+        RefreshCaret();
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+        RefreshCaret();
+    }
+
+    private void RefreshCaret()
+    {
+        _blink?.Stop();
+        _blinkOff = false;
         InvalidateVisual();
+        _caretLayer.InvalidateVisual();
+        if (!HasCaret)
+        {
+            _drag?.Capture(null);
+            return;
+        }
+
+        if (SelectionLength > 0 || CaretBlinkInterval <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        if (_blink is null)
+        {
+            _blink = new DispatcherTimer();
+            _blink.Tick += OnBlink;
+        }
+
+        _blink.Interval = CaretBlinkInterval;
+        _blink.Start();
+    }
+
+    private void OnBlink(object? sender, EventArgs e)
+    {
+        if (!HasCaret)
+        {
+            _blink?.Stop();
+            return;
+        }
+
+        _blinkOff = !_blinkOff;
+        _caretLayer.InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -420,8 +582,72 @@ internal sealed class SecretEditor : Control
 
         _menuOpen = false;
         Focus(NavigationMethod.Pointer);
-        MoveCaret(AcceptsReturn && ShowsValue ? LineCaretAt(e.GetPosition(this)) : CaretAt(e.GetPosition(this).X));
+        if (e.ClickCount >= 3 || (e.ClickCount == 2 && (!AcceptsReturn || !ShowsValue)))
+        {
+            SelectAll();
+        }
+        else
+        {
+            MoveFromPointer(e, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            if (e.ClickCount == 2 && ShownValue() is { } shown)
+            {
+                var (start, end) = SecretSelection.WordAt(shown, Caret);
+                _anchor = start;
+                MoveCaret(end, extend: true);
+            }
+            else
+            {
+                _drag = e.Pointer;
+                _drag.Capture(this);
+            }
+        }
+
         e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnPointerMoved(e);
+        if (e.Pointer == _drag)
+        {
+            MoveFromPointer(e, extend: true);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnPointerReleased(e);
+        if (e.Pointer == _drag)
+        {
+            MoveFromPointer(e, extend: true);
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        _drag = null;
+        base.OnPointerCaptureLost(e);
+    }
+
+    private void MoveFromPointer(PointerEventArgs e, bool extend)
+    {
+        var point = e.GetPosition(this);
+        if (AcceptsReturn && ShownValue() is { Length: > 0 } shown)
+        {
+            using var text = Lines(shown, Bounds.Width);
+            var (_, offset) = WrappedCaret(text, shown.Length);
+            var hit = text.HitTestPoint(new Point(point.X, point.Y - offset)).CharacterHit;
+            MoveCaret(hit.FirstCharacterIndex + hit.TrailingLength, extend, hit.TrailingLength > 0);
+        }
+        else
+        {
+            MoveCaret(CaretAt(point.X), extend);
+        }
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
@@ -430,7 +656,9 @@ internal sealed class SecretEditor : Control
 
         if (Sink is { } sink && e.Text is { Length: > 0 } text)
         {
-            var at = Caret;
+            var at = SelectionStart;
+            var selected = SelectionLength;
+            var changed = false;
 
             foreach (var c in text)
             {
@@ -438,95 +666,135 @@ internal sealed class SecretEditor : Control
                 if (!char.IsControl(c))
                 {
                     var before = sink.Length;
-                    sink.Insert(at, c);
+                    sink.Insert(at, c, selected);
 
                     // Typing over a generated value replaces it whole, so the caret follows what is there now.
-                    at = sink.Length == before + 1 ? at + 1 : sink.Length;
+                    at = sink.Length == before - selected + 1 ? at + 1 : sink.Length;
+                    selected = 0;
+                    changed = true;
                 }
             }
 
-            MoveCaret(at);
+            if (changed)
+            {
+                MoveCaret(at);
+            }
         }
 
         e.Handled = true;
         base.OnTextInput(e);
     }
 
+    // The pane must decide whether to reveal before its tunnelling key handler changes the mask.
+    internal static bool KeepsMask(KeyEventArgs e) =>
+        e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LWin or Key.RWin or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt
+        || (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta && e.Key is Key.A or Key.C or Key.V or Key.X or Key.Insert)
+        || (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key is Key.Insert or Key.Delete or Key.Left or Key.Right or Key.Home or Key.End or Key.Up or Key.Down);
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
 
-        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        var command = e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta;
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var toEdge = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        if (_menuOpen)
+        {
+            _menuOpen = false;
+            RefreshCaret();
+        }
 
         switch (e.Key)
         {
+            case Key.Left or Key.Right when !extend && SelectionLength > 0:
+                MoveCaret(e.Key == Key.Left ? SelectionStart : SelectionStart + SelectionLength);
+                e.Handled = true;
+                break;
+
+            case Key.Left or Key.Right when AcceptsReturn && ShowsValue && e.KeyModifiers.HasFlag(KeyModifiers.Meta):
+                MoveInLines(e.Key == Key.Left ? Key.Home : Key.End, extend);
+                e.Handled = true;
+                break;
+
             case Key.Left:
-                MoveCaret(e.KeyModifiers.HasFlag(command) ? 0 : Sink?.GraphemeAt(Caret - 1).Start ?? 0);
+                MoveCaret(toEdge ? 0 : Sink?.GraphemeAt(Caret - 1).Start ?? 0, extend);
                 e.Handled = true;
                 break;
 
             case Key.Right:
-                MoveCaret(e.KeyModifiers.HasFlag(command) ? Length : Sink?.GraphemeAt(Caret).End ?? 0);
+                MoveCaret(toEdge ? Length : Sink?.GraphemeAt(Caret).End ?? 0, extend, trailing: true);
                 e.Handled = true;
                 break;
 
-            case Key.Up or Key.Down or Key.Home or Key.End when AcceptsReturn && ShowsValue && !e.KeyModifiers.HasFlag(command):
-                MoveInLines(e.Key);
+            case Key.Up or Key.Down or Key.Home or Key.End when AcceptsReturn && ShowsValue && !toEdge:
+                MoveInLines(e.Key, extend);
                 e.Handled = true;
                 break;
 
-            case Key.Home:
-                MoveCaret(0);
+            case Key.Home or Key.Up:
+                MoveCaret(0, extend);
                 e.Handled = true;
                 break;
 
-            case Key.End:
-                MoveCaret(Length);
+            case Key.End or Key.Down:
+                MoveCaret(Length, extend);
                 e.Handled = true;
                 break;
 
-            case Key.Back when Sink is { } sink:
-                var before = sink.Length;
-                var at = Caret;
+            case Key.A when command:
+                SelectAll();
+                e.Handled = true;
+                break;
 
-                if (at > 0)
+            case Key.C when command:
+                // A repeat must not turn a Copy refused under the mask into a later release.
+                RowKeys.WaitForRelease(this, Key.C);
+                Copy();
+                e.Handled = true;
+                break;
+
+            // Only the explicit Copy shortcut can send a password out. Cut and undo stay off.
+            case Key.X or Key.Insert when command:
+            case Key.Z or Key.Y when toEdge:
+            case Key.Delete when e.KeyModifiers == KeyModifiers.Shift:
+                e.Handled = true;
+                break;
+
+            case Key.Back or Key.Delete when Sink is { } sink:
+                var at = SelectionStart;
+                var selected = SelectionLength;
+                if (selected > 0)
                 {
+                    sink.RemoveAt(at, selected);
+                }
+                else if (e.Key == Key.Back && at > 0)
+                {
+                    var before = sink.Length;
                     sink.RemoveAt(at - 1);
+                    at -= before - sink.Length;
                 }
-
-                MoveCaret(at - (before - sink.Length));
-                e.Handled = true;
-                break;
-
-            case Key.Delete when Sink is { } sink:
-                if (Caret < sink.Length)
+                else if (e.Key == Key.Delete && at < sink.Length)
                 {
-                    var here = Caret;
-                    sink.RemoveAt(here);
-                    MoveCaret(Math.Min(here, sink.Length));
+                    sink.RemoveAt(at);
                 }
 
+                MoveCaret(at);
                 e.Handled = true;
                 break;
 
-            case Key.V when e.KeyModifiers == command:
+            case Key.V when command:
+            case Key.Insert when e.KeyModifiers == KeyModifiers.Shift:
                 Paste();
                 e.Handled = true;
                 break;
 
-            // Nothing is selected, nothing leaves, and nothing earlier is kept to go back to.
-            case Key.C or Key.X or Key.A or Key.Z or Key.Y when e.KeyModifiers.HasFlag(command):
-                e.Handled = true;
-                break;
-
             case Key.Enter when AcceptsReturn && e.KeyModifiers == KeyModifiers.None && Sink is { } lines:
-                var line = Caret;
-                lines.Insert(line, '\n');
+                var line = SelectionStart;
+                lines.Insert(line, '\n', SelectionLength);
                 MoveCaret(line + 1);
                 e.Handled = true;
                 break;
 
-            // Left to the row around it, whose Return keeps, unless something listens here.
             case Key.Enter:
                 Kept?.Invoke(this, EventArgs.Empty);
                 e.Handled = Kept is not null;
@@ -544,8 +812,13 @@ internal sealed class SecretEditor : Control
         base.OnKeyDown(e);
     }
 
-    private void MoveCaret(int to)
+    private void MoveCaret(int to, bool extend = false, bool trailing = false)
     {
+        if (!PasteCompleted.IsCompleted)
+        {
+            Sink?.CancelPaste();
+        }
+
         _verticalCaretX = null;
         _caret = Math.Clamp(to, 0, Length);
 
@@ -556,61 +829,27 @@ internal sealed class SecretEditor : Control
             _caret = _caret - start < end - _caret ? start : end;
         }
 
+        if (!extend)
+        {
+            _anchor = _caret;
+        }
+
+        _trailing = trailing;
         _lengthSeen = Length;
-        InvalidateVisual();
+        RefreshCaret();
     }
 
-    private void MoveInLines(Key key)
+    private void MoveInLines(Key key, bool extend)
     {
-        if (Sink?.RevealEntered()?.Reveal() is not { Length: > 0 } shown)
+        if (ShownValue() is not { Length: > 0 } shown)
         {
             return;
         }
 
         using var text = Lines(shown, Bounds.Width);
-        var lines = text.TextLines;
-        var at = Math.Min(Caret, shown.Length);
-        var index = 0;
-
-        while (index + 1 < lines.Count && lines[index + 1].FirstTextSourceIndex <= at)
-        {
-            index++;
-        }
-
-        static int End(TextLine line) => line.FirstTextSourceIndex + line.Length - line.NewLineLength;
-
-        if (key is Key.Home or Key.End)
-        {
-            MoveCaret(key == Key.Home ? lines[index].FirstTextSourceIndex : End(lines[index]));
-            return;
-        }
-
-        var next = key == Key.Up ? index - 1 : index + 1;
-
-        if (next < 0 || next >= lines.Count)
-        {
-            MoveCaret(next < 0 ? 0 : shown.Length);
-            return;
-        }
-
-        // Keep the preferred column when passing through a shorter line.
-        var x = _verticalCaretX ?? text.HitTestTextPosition(at).Left;
-        var target = lines[next];
-        var hit = target.GetCharacterHitFromDistance(x);
-        MoveCaret(Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, target.FirstTextSourceIndex, End(target)));
-        _verticalCaretX = x;
-    }
-
-    private int LineCaretAt(Point at)
-    {
-        if (Sink?.RevealEntered()?.Reveal() is not { Length: > 0 } shown)
-        {
-            return 0;
-        }
-
-        using var text = Lines(shown, Bounds.Width);
-        var (_, offset) = WrappedCaret(text, shown.Length);
-        return Hit(text, new Point(at.X, at.Y - offset), shown.Length);
+        var (position, trailing, column) = SecretSelection.MoveInLines(text, key, Caret, _trailing, _verticalCaretX);
+        MoveCaret(position, extend, trailing);
+        _verticalCaretX = column;
     }
 
     private int CaretAt(double x)
@@ -620,7 +859,7 @@ internal sealed class SecretEditor : Control
             return Length;
         }
 
-        var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
+        var shown = ShownValue();
         var count = shown?.Length ?? Length;
 
         if (count == 0)
@@ -669,20 +908,27 @@ internal sealed class SecretEditor : Control
 
         var at = Math.Min(Caret, length);
         var x = line is null ? DotWidth(at, step) : line.HitTestTextPosition(at).Left;
-        return (x, Math.Min(0, Bounds.Width - _caretWidth - x));
+        var width = line?.WidthIncludingTrailingWhitespace ?? DotWidth(length, step);
+        _horizontalOffset = Scroll(_horizontalOffset, x, x + _caretWidth, width + _caretWidth, Bounds.Width);
+        return (x, _horizontalOffset);
     }
 
     private (Rect Caret, double Offset) WrappedCaret(TextLayout text, int length)
     {
-        var caret = text.HitTestTextPosition(Math.Min(Caret, length));
+        var caret = SecretSelection.CaretBounds(text, Math.Min(Caret, length), _trailing);
 
         if (caret.Height <= 0)
         {
             caret = caret.WithHeight(Layout("•").Height);
         }
 
-        return (caret, Math.Min(0, Bounds.Height - caret.Bottom));
+        _verticalOffset = Scroll(_verticalOffset, caret.Top, caret.Bottom, text.Height, Bounds.Height);
+        return (caret, _verticalOffset);
     }
+
+    // Keep the viewport still when a click or drag moves the caret inside it.
+    private static double Scroll(double offset, double start, double end, double extent, double viewport) =>
+        Math.Clamp(Math.Min(Math.Max(offset, -start), viewport - end), Math.Min(0, viewport - extent), 0);
 
     private double DotWidth(int count, double step) => count == 0 ? 0 : (count * step) - MaskSpacing;
 
@@ -690,16 +936,36 @@ internal sealed class SecretEditor : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        _caretLayer.Measure(availableSize);
         var line = Layout("•");
 
         // Lines shown take their wrapped height; masked, they take one line, as the mask draws.
-        if (AcceptsReturn && ShowsValue && Sink?.RevealEntered()?.Reveal() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
+        if (AcceptsReturn && ShownValue() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
         {
             using var lines = Lines(shown, availableSize.Width);
             return new Size(0, Math.Max(line.Height, lines.Height));
         }
 
         return new Size(0, line.Height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        _caretLayer.Arrange(new Rect(finalSize));
+        return finalSize;
+    }
+
+    // A blink redraws this line alone, without requesting another string from the secret buffer.
+    private sealed class CaretLayer : Control
+    {
+        public override void Render(DrawingContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            if (this.GetVisualParent() is SecretEditor { DrawsCaret: true } editor)
+            {
+                context.FillRectangle(editor.CaretBrush ?? editor.Foreground ?? Brushes.White, editor._caretBounds);
+            }
+        }
     }
 
     public override void Render(DrawingContext context)
@@ -718,7 +984,7 @@ internal sealed class SecretEditor : Control
         }
 
         // The value is read for this frame alone and goes out of scope with it.
-        var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
+        var shown = ShownValue();
 
         if (AcceptsReturn && shown is not null)
         {
@@ -743,6 +1009,20 @@ internal sealed class SecretEditor : Control
 
         using (context.PushClip(bounds))
         {
+            if (HasCaret && SelectionLength > 0 && SelectionBrush is { } selection)
+            {
+                if (layout is not null)
+                {
+                    SecretSelection.Highlight(context, layout, selection, SelectionStart, SelectionLength, new Vector(offset, top));
+                }
+                else
+                {
+                    var left = DotWidth(SelectionStart, step);
+                    var right = DotWidth(SelectionStart + SelectionLength, step);
+                    context.FillRectangle(selection, new Rect(offset + left, top, right - left, lineHeight));
+                }
+            }
+
             if (text is not null)
             {
                 context.DrawText(text, new Point(offset, top));
@@ -756,11 +1036,8 @@ internal sealed class SecretEditor : Control
                 }
             }
 
-            if (HasCaret)
-            {
-                var caretHeight = double.IsNaN(CaretHeight) ? lineHeight : Math.Min(CaretHeight, lineHeight);
-                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), _caretWidth, caretHeight));
-            }
+            var caretHeight = double.IsNaN(CaretHeight) ? lineHeight : Math.Min(CaretHeight, lineHeight);
+            _caretBounds = new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), _caretWidth, caretHeight);
         }
     }
 
@@ -772,12 +1049,14 @@ internal sealed class SecretEditor : Control
 
         using (context.PushClip(bounds))
         {
+            if (HasCaret && SelectionLength > 0 && SelectionBrush is { } selection)
+            {
+                SecretSelection.Highlight(context, text, selection, SelectionStart, SelectionLength, new Vector(0, offset));
+            }
+
             text.Draw(context, new Point(0, offset));
 
-            if (HasCaret)
-            {
-                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(caret.Left, offset + caret.Top, _caretWidth, caret.Height));
-            }
+            _caretBounds = new Rect(caret.Left, offset + caret.Top, _caretWidth, caret.Height);
         }
     }
 

@@ -8,8 +8,8 @@
   <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
        Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
 
-  <!-- Only a visible generator preview can hold a selection. Its viewport draws the focus ring. -->
-  <ControlTheme x:Key="{x:Type ctl:GeneratedPreview}" TargetType="ctl:GeneratedPreview">
+  <!-- A generator preview or opened Note accepts a selection only while revealed. -->
+  <ControlTheme x:Key="{x:Type ctl:SelectableReveal}" TargetType="ctl:SelectableReveal">
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -27,6 +27,7 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
@@ -99,8 +100,11 @@
     <Style Selector="^:disabled /template/ Border#Frame">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
-    <!-- The value the eye shows stands where the dots stood; the editor keeps the keyboard and its caret, unseen until the eye hides the value. -->
+    <!-- While the editor has the keyboard, it draws the revealed glyphs with the caret and selection. -->
     <Style Selector="^:revealed /template/ ctl|SecretEditor#PART_Editor">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="^:editing-reveal /template/ ctl|RevealedValue#PART_Revealed">
       <Setter Property="Opacity" Value="0" />
     </Style>
 

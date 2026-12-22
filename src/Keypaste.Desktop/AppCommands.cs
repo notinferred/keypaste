@@ -18,6 +18,7 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop;
@@ -224,7 +225,7 @@ internal sealed class AppCommands : IShellMenus
             new AppCommand(Strings.Cut, Chord(Key.X), () => Text() is { CanCut: true }, () => Text()?.Cut()) { ChordCanRun = static () => false },
             new AppCommand(Strings.Copy, Chord(Key.C), () => CanCopy(text: true), Copy) { ChordCanRun = () => CanCopy(text: false) },
             new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = static () => false },
-            new AppCommand(Strings.SelectAll, Chord(Key.A), () => Text() is { Text.Length: > 0 }, () => Text()?.SelectAll()) { ChordCanRun = static () => false },
+            new AppCommand(Strings.SelectAll, Chord(Key.A), CanSelectAll, SelectAll) { ChordCanRun = static () => false },
             _delete,
             _line,
             new AppCommand(
@@ -526,7 +527,21 @@ internal sealed class AppCommands : IShellMenus
 
     private TextBox? Text() => Focus() as TextBox;
 
-    private bool InField() => Focus() is TextBox or SecretEditor;
+    private bool InField() => Focus() is TextBox or SecretEditor or Control { DataContext: OpenedNote };
+
+    private bool CanSelectAll() => Focus() is TextBox { Text.Length: > 0 } or SecretEditor { Sink.Length: > 0 };
+
+    private void SelectAll()
+    {
+        if (Focus() is SecretEditor secret)
+        {
+            secret.SelectAll();
+        }
+        else
+        {
+            Text()?.SelectAll();
+        }
+    }
 
     // While the search the shortcut opened hands back, its chosen item answers ⇧⌘C and ⌘T rather than the open item.
     private bool SearchHandsBack() => Unmodal()?.SearchBar.HandsBack == true;
@@ -679,18 +694,18 @@ internal sealed class AppCommands : IShellMenus
     }
 
     // A TextBox copies its selection even behind a password character unless CanCopy is asked first.
+    // A protected editor handles the chord itself so a native menu cannot bypass its key-release guard.
     private bool CanCopy(bool text) =>
         SelectedText() is not null
         || FocusedPlainValue() is { Text.Length: > 0 }
-        || (TextToCopy() is { } field ? text && field.CanCopy
-        : FocusedRevision() is { } revision ? revision.CopyPasswordCommand.CanExecute(null)
-        : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null));
+        || (TextToCopy() is { } field ? text && field.CanCopy : ChosenPassword()?.CanExecute(null) == true);
 
-    // An earlier version's password holding the keyboard is what Copy copies, never the item's password now.
-    private EntryRevisionRow? FocusedRevision() =>
-        (Focus() as Control)?.FindAncestorOfType<CopyableValue>(includeSelf: true) is { DataContext: EntryRevisionRow revision } ? revision : null;
+    // Protected rows handle their own keys. An open Note can lose focus when its lines are hidden.
+    private AsyncRelayCommand? ChosenPassword() =>
+        (!InField() || SearchHoldsNoSelection()) && EntriesView.ProtectedRow(Focus() as Visual) is null
+        && Pane() is { ShowsOpenedNote: false } detail ? detail.CopyPasswordCommand : null;
 
-    // A value selected in the item view, such as part of a username or the notes, copies the selection, never the password.
+    // A plain value selected in the item view copies the selection, never the password.
     private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
 
     // A plain value holding the keyboard with nothing selected is what Copy copies, never the password beside it.
@@ -710,13 +725,9 @@ internal sealed class AppCommands : IShellMenus
         {
             field.Copy();
         }
-        else if (FocusedRevision() is { } revision)
-        {
-            revision.CopyPasswordCommand.Press();
-        }
         else
         {
-            Pane()?.CopyPasswordCommand.Press();
+            ChosenPassword()?.Press();
         }
     }
 

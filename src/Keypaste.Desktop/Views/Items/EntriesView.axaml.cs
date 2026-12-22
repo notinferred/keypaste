@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.Views.Items;
@@ -57,10 +58,42 @@ internal sealed partial class EntriesView : UserControl
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected ?? (_entries?.Rows is [var first, ..] ? first : null)), DispatcherPriority.Loaded);
     }
 
+    // The row, its eye and its Copy button all belong to the same value.
+    internal static FieldRow? ProtectedRow(Visual? source)
+    {
+        var row = source?.FindAncestorOfType<FieldRow>(includeSelf: true);
+        return row?.DataContext switch
+        {
+            ItemField field when Core.FieldTypes.Of(field.Type).Group != Core.FieldMenuGroup.CanBeShown => row,
+            GeneratedPasswordRow => row,
+            EntryRevisionRow when row.GetVisualDescendants().OfType<CopyableValue>().Any() => row,
+            _ => null,
+        };
+    }
+
     private void OnPaneKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Handled || _detail is not { } detail || e.Source is not Visual source || !InItemPane(source))
         {
+            return;
+        }
+
+        if (e is { Key: Key.C, KeyModifiers: KeyModifiers.Control or KeyModifiers.Meta } && ProtectedRow(source) is { } protectedRow)
+        {
+            e.Handled = true;
+            RowKeys.WaitForRelease(protectedRow, Key.C);
+            if (_window is { IsActive: true } && protectedRow.GetVisualDescendants().OfType<RevealedValue>().Any(value => value.IsEffectivelyVisible && value.IsRevealed))
+            {
+                var copy = protectedRow.DataContext switch
+                {
+                    ItemField { Type: Core.FieldType.Secret } field => field.CopyValueCommand,
+                    EntryRevisionRow revision => revision.CopyPasswordCommand,
+                    GeneratedPasswordRow kept => kept.CopyCommand,
+                    _ => null,
+                };
+                copy?.Press();
+            }
+
             return;
         }
 
@@ -464,6 +497,11 @@ internal sealed partial class EntriesView : UserControl
 
     private void OnEditTouched(object? sender, RoutedEventArgs e)
     {
+        if (_detail?.IsEditMasked == true && e is KeyEventArgs { Source: SecretEditor } key && SecretEditor.KeepsMask(key))
+        {
+            return;
+        }
+
         if (_window is { IsActive: true } && e.Source is Visual source && InItemPane(source))
         {
             _detail?.EditTouched();
@@ -674,6 +712,24 @@ internal sealed partial class EntriesView : UserControl
                 close.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
             }
         }
+    }
+
+    // Close remains the only Tab stop. Select All reaches the visible lines directly.
+    private static void OnOpenedNoteKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers is not (KeyModifiers.Meta or KeyModifiers.Control) || e.Key is not (Key.A or Key.C or Key.X))
+        {
+            return;
+        }
+
+        if (e.Key == Key.A && sender is SheetBox sheet
+            && sheet.GetVisualDescendants().OfType<SelectableReveal>().FirstOrDefault() is { IsRevealed: true } note
+            && note.Focus(NavigationMethod.Tab))
+        {
+            note.SelectAll();
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>A Note closed by a click outside it drops its lines in the pane too.</summary>

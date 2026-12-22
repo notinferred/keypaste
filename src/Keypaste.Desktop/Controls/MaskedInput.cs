@@ -20,7 +20,8 @@ namespace Keypaste.Desktop.Controls;
 /// <para>
 /// <b>It holds no password.</b> The editor sends each key to the <see cref="Sink"/>, a buffer that zeroes what it frees, and draws one
 /// dot per character with its caret among them; the arrows, Home, End and a click move the caret, and typing, Backspace, Delete and paste
-/// act where it stands. Nothing can be selected, cut, copied or undone, and neither this field's peer nor the editor's has a value pattern.
+/// replace a selection or act where it stands. Cut, Copy and undo stay disabled even when the eye is on.
+/// Neither this field's peer nor the editor's has a value pattern.
 /// </para>
 /// <para>
 /// <b>Its eye.</b> Every hidden input has an eye inside its end (DESIGN Interaction 9). It shows the value through a
@@ -129,6 +130,7 @@ internal sealed class MaskedInput : TemplatedControl
         _eye = e.NameScope.Find<RevealButton>("PART_Eye");
         NameEditor();
         AimEye();
+        OnShownChanged();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -154,6 +156,10 @@ internal sealed class MaskedInput : TemplatedControl
         {
             AimEye();
         }
+        else if (change.Property == MaskedLengthProperty)
+        {
+            OnShownChanged();
+        }
         else if (change.Property == AutomationProperties.NameProperty || change.Property == AutomationProperties.LabeledByProperty)
         {
             NameEditor();
@@ -175,6 +181,7 @@ internal sealed class MaskedInput : TemplatedControl
         {
             // A refused submission hands the keyboard back without a navigation method.
             PseudoClasses.Set(":keyboard-edit", e.NavigationMethod != NavigationMethod.Pointer);
+            OnShownChanged();
         }
     }
 
@@ -182,6 +189,7 @@ internal sealed class MaskedInput : TemplatedControl
     {
         base.OnLostFocus(e);
         PseudoClasses.Set(":keyboard-edit", false);
+        OnShownChanged();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -221,7 +229,15 @@ internal sealed class MaskedInput : TemplatedControl
         base.OnKeyDown(e);
     }
 
-    private void OnShownChanged() => PseudoClasses.Set(":revealed", _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed));
+    private void OnShownChanged()
+    {
+        var shown = _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed);
+        // The eye owns the reveal. While typing, the editor must draw the same glyphs it hit-tests.
+        var editing = shown && _editor is { IsFocused: true, Sink.Length: > 0 };
+        _editor?.ShowFromEye(editing ? _revealed : null);
+        PseudoClasses.Set(":revealed", shown && !editing);
+        PseudoClasses.Set(":editing-reveal", editing);
+    }
 
     // The editor is what has the keyboard, so a screen reader names it as it names the field.
     private void NameEditor()
