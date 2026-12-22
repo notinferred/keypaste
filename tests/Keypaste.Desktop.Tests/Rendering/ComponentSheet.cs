@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -50,7 +51,7 @@ internal static class ComponentSheet
         ("text-meta", 360, 34, () => Text("Changed 1 hour ago, by you", "muted", "size-12-5")),
         ("text-label", 360, 34, () => Text("Details", "section-heading")),
         ("text-mono", 360, 34, () => Text("DATABASE_URL NEWSLETTER_FROM", "mono")),
-        ("text-title-mono", 360, 44, () => Text(".env.newsletter", "item-title")),
+        ("text-title-mono", 360, 44, () => Text(".env.newsletter", "item-title", "mono")),
         ("text-title-sans", 360, 44, () => Text("Claude Code", "title")),
         ("text-sheet-title", 360, 38, () => Text("Share a copy", "dialog-title")),
 
@@ -105,7 +106,7 @@ internal static class ComponentSheet
         ("note-info", 420, 56, () => new Note { Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
         ("toast", 360, 52, () => new ToastBox { Message = "Moved to Trash", ActionText = "Undo" }),
         ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
-        ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
+        ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "sheet-sub") } } }),
     ];
 
     /// <summary>
@@ -195,7 +196,7 @@ internal static class ComponentSheet
             if (Marked(part, _focused) is { } focused)
             {
                 focused.Focus(NavigationMethod.Tab);
-                if (focused is UsernameBox or AutoCompleteBox && focused.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)
+                if ((focused as TextBox ?? focused.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()) is { } box)
                 {
                     if (focused is AutoCompleteBox)
                     {
@@ -204,6 +205,8 @@ internal static class ComponentSheet
 
                     box.ClearSelection();
                     box.CaretIndex = box.Text?.Length ?? 0;
+                    // The caret blinks and is the platform's, so the page hides its own too.
+                    box.CaretBrush = Brushes.Transparent;
                 }
             }
 

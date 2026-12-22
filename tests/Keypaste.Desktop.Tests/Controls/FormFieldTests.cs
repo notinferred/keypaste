@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -41,11 +42,28 @@ public sealed class FormFieldTests
         {
             Assert.Equal("Username or email", field.PlaceholderText);
             Assert.Equal(Brush("KpDim"), field.PlaceholderForeground);
+            Assert.Equal(1, field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == field.PlaceholderText && text.IsEffectivelyVisible).Opacity);
         }
+
+        var words = field.GetVisualDescendants().OfType<TextPresenter>().Single();
+        Assert.Equal(0, words.TranslatePoint(default, field)!.Value.X);
 
         Assert.Equal(id == "field-error", field.Classes.Contains(":error"));
         AssertLine(field, line);
         window.Close();
+    });
+
+    [Fact]
+    public Task A_secret_field_draws_its_placeholder_as_a_text_field_does() => HeadlessSession.On(() =>
+    {
+        foreach (var secret in new[] { new MaskedInput { Classes = { "field" } }, new MaskedInput { Classes = { "bare" } } })
+        {
+            var window = new Window { Content = new StackPanel { Children = { secret } } };
+            window.Show();
+            WindowInput.Drain();
+            Assert.Equal(Brush("KpDim"), secret.Editor!.PlaceholderBrush);
+            window.Close();
+        }
     });
 
     [Theory]

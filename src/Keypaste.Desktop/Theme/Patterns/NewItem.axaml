@@ -42,18 +42,11 @@
   <Style Selector="Grid.new-title > ctl|FieldCell.new-title">
     <Setter Property="Margin" Value="{StaticResource KpCellOutdent}" />
   </Style>
-  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare /template/ ctl|SecretEditor, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare /template/ ctl|SecretEditor">
-    <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
-  </Style>
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
   </Style>
 
-  <!-- A placeholder reads as an empty row's words do, in dim. -->
-  <Style Selector="ctl|FieldCell.in-place > TextBox.bare, ctl|FieldCell.in-place > Panel > TextBox.bare, ctl|FieldCell.new-title > TextBox.item-title">
-    <Setter Property="PlaceholderForeground" Value="{DynamicResource KpDim}" />
-  </Style>
   <!-- A row's link, such as Add setup key…, at the value's size. -->
   <Style Selector="ctl|FieldCell > Button.link">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />

@@ -108,6 +108,7 @@ public sealed class ToastHitTests
         Assert.Equal(2, buttons.Length);
         var undo = buttons.Single(button => button.Content as string == "Undo");
         var close = buttons.Single(button => button != undo);
+        Assert.Equal(undo.FindResource("KpToastActionPad"), undo.Padding);
         Assert.Equal("Dismiss", AutomationProperties.GetName(close));
         var frame = Assert.Single(notice.GetVisualChildren().OfType<Border>());
         Assert.Equal(36, notice.Bounds.Height);

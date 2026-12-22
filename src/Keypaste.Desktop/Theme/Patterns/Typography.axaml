@@ -34,6 +34,8 @@
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSheetTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingSheetTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 

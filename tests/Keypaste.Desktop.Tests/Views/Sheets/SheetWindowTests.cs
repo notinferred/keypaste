@@ -29,6 +29,8 @@ public sealed class SheetWindowTests
         Assert.Equal(new Thickness(24, 22, 24, 18), sheet.Padding);
         Assert.Equal(new CornerRadius(12), sheet.CornerRadius);
         Assert.Equal(new Thickness(24), sheet.Margin);
+        Assert.Equal(default, sheet.BorderThickness);
+        Assert.Contains(Enumerable.Range(0, sheet.BoxShadow.Count).Select(i => sheet.BoxShadow[i]), shadow => shadow is { Spread: 1, Blur: 0, IsInset: false });
         Assert.Equal(568, window.ClientSize.Width);
     }));
 
@@ -116,14 +118,14 @@ public sealed class SheetWindowTests
             Key(window, PhysicalKey.Tab);
             Assert.True(window.FindControl<Button>("Agree")!.IsFocused);
             var before = sheet.Bounds;
-            var active = sheet.BorderBrush;
+            var active = sheet.BoxShadow;
             WindowInput.Deactivate(window);
             Assert.False(window.IsActive);
-            Assert.NotEqual(active, sheet.BorderBrush);
+            Assert.NotEqual(active, sheet.BoxShadow);
             Assert.Equal(before, sheet.Bounds);
             window.Activate();
             WindowInput.Drain();
-            Assert.Equal(active, sheet.BorderBrush);
+            Assert.Equal(active, sheet.BoxShadow);
             Assert.True(cancel.IsFocused);
             WindowInput.Enter(window);
             Assert.False(window.IsVisible);
@@ -204,6 +206,7 @@ public sealed class SheetWindowTests
             Assert.Equal(new Rect(window.ClientSize), InWindow(sheet, window));
             Assert.Equal(default(CornerRadius), sheet.CornerRadius);
             Assert.Equal(0, sheet.BoxShadow.Count);
+            Assert.Equal(new Thickness(1), sheet.BorderThickness);
             Assert.True(window.FindControl<Button>("Dismiss")!.IsFocused);
             WindowInput.Escape(window);
             Assert.False(window.IsVisible);

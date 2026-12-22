@@ -218,6 +218,8 @@
   <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
   <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
 
+  <!-- Fluent draws a placeholder at half its colour, too faint to read. -->
+  <StaticResource x:Key="TextControlPlaceholderOpacity" ResourceKey="KpOpacityRest" />
   <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
   <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
   <Thickness x:Key="TextControlThemePadding">12,6</Thickness>
