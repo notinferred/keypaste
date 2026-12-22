@@ -196,19 +196,6 @@
   </Style>
 
 
-  <!-- The boxed table a step lists in: the file chosen, the waiting requests, the ways to unlock. -->
-  <Style Selector="Border.fw-box-row">
-    <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
-  </Style>
-  <Style Selector="Border.fw-box-row.first">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(1) > Border.fw-box-row">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
   <!-- A button across the column, 34 high and 24 under what precedes it: Unlock, Touch ID (the control fill), the waiting screen's Unlock. -->
   <Style Selector="Button.fw-wide">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -227,7 +214,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
   </Style>
   <!-- On the accent, a button's spinner turns a white arc, as the kit draws it. -->
-  <Style Selector="Button.primary > StackPanel.face > ctl|Spinner /template/ Arc#PART_Arc">
+  <Style Selector="Button.primary > StackPanel > ctl|Spinner /template/ Arc#PART_Arc">
     <Setter Property="Stroke" Value="{DynamicResource KpOnAccent}" />
   </Style>
 
@@ -295,7 +282,7 @@
   <Style Selector="ctl|BoxedTable.fw-chosen">
     <Setter Property="Padding" Value="{StaticResource KpFlowBoxRowPad}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.fw-chosen > Grid, Border.fw-box-row > Grid">
+  <Style Selector="ctl|BoxedTable.fw-chosen > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFlowBoxColumnGap}" />
   </Style>
   <!-- Opening a KeePass file's reassurance line, 18 under the field, its check 10 from its words. -->

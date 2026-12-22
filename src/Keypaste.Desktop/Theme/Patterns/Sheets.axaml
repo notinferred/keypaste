@@ -29,7 +29,6 @@
       StackPanel.sheets-waiting         a wait: the spinner and its words in muted, 16 under what precedes it
       Grid.sheets-code                  a code typed on the field's line, its Confirm at the end of the line
       Grid.sheets-group                 a group of the file and where it lands: tick, name and count, arrow and destination, 8 apart
-      Border.sheets-group-row           a group's row, under a hairline after the first
       ScrollViewer.sheets-scroll        what scrolls between the title and the footer at a large zoom, with room for its bar at the card's edge
       TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
@@ -302,14 +301,6 @@
   <Style Selector="Grid.sheets-group > TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="Border.sheets-group-row">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(1) > Border.sheets-group-row">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
   <Style Selector="ScrollViewer.sheets-scroll">
     <Setter Property="Margin" Value="{StaticResource KpSheetsScrollOutset}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />

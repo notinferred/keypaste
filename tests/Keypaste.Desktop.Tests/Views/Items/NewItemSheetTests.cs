@@ -83,6 +83,7 @@ public sealed class NewItemSheetTests
         Assert.Contains("bare", shell.Named<MaskedInput>("NewEntryPassword").Classes);
         AssertBorderless(shell.Named<MaskedInput>("NewEntryPassword"));
         Assert.Equal(Strings.TypeOrGenerateOne, shell.Named<MaskedInput>("NewEntryPassword").PlaceholderText);
+        Assert.Equal(url.FontSize, Assert.Single(shell.Named<MaskedInput>("NewEntryPassword").GetVisualDescendants().OfType<SecretEditor>()).PlaceholderFontSize);
 
         var generate = shell.Named<Button>("NewEntryGenerate");
         Assert.Contains("ghost", generate.Classes);

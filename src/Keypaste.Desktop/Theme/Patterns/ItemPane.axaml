@@ -473,20 +473,25 @@
   <Style Selector="SelectableTextBlock.revision-notes">
     <Setter Property="LineHeight" Value="{StaticResource KpRevisionNotesLineHeight}" />
   </Style>
-  <!-- Restore this revision under the chosen revision's rows, and the setup's current code in its box, 14 in and 8 down. -->
-  <Style Selector="Button.restore-revision, Border.setup-check > Grid">
+  <!-- Restore this revision under the chosen revision's rows, 14 in and 8 down. -->
+  <Style Selector="Button.restore-revision">
     <Setter Property="Margin" Value="{StaticResource KpBoxInset}" />
   </Style>
   <!-- Details' Supplied by an agent lines, one per field. -->
   <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{StaticResource KpDetailsValueLineMargin}" />
   </Style>
-  <!-- The one-time code's setup: its key and the code it gives now, at one width. -->
-  <Style Selector="ctl|MaskedInput.setup-key, Border.setup-check">
+  <!-- The one-time code's setup: its key and the code it gives now, at one width, the code large enough to read across to the site and its seconds dim. -->
+  <Style Selector="ctl|MaskedInput.setup-key, ctl|BoxedTable.setup-check">
     <Setter Property="Width" Value="{StaticResource KpTotpSetupWidth}" />
   </Style>
-  <Style Selector="Border.setup-check > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpHistoryColumnSpacing}" />
+  <Style Selector="ctl|BoxedTable.setup-check TextBlock.cell">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingSetupCode}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.setup-check TextBlock.seconds">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <!-- A Note opened to read: capped in height, its name and Close 12 over its lines. -->
   <Style Selector="ctl|SheetBox.opened-note">

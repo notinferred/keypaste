@@ -64,7 +64,7 @@
                     </Button>
                   </Grid>
                 </Border>
-                <Border Classes="boxed-row next">
+                <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*,Auto,Auto">
                     <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Passphrase}" />
                     <ctl:RevealedValue x:Name="SharedPassphrase"
@@ -141,7 +141,7 @@
                     </ComboBox>
                   </Grid>
                 </Border>
-                <Border Classes="boxed-row next">
+                <Border Classes="boxed-row">
                   <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
                     <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Views}" />
                     <ComboBox x:Name="Views" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Views}"

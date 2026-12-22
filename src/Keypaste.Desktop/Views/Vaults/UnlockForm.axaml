@@ -52,7 +52,7 @@
           <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="cards:WaitingRow">
-                <Border Classes="fw-box-row fw-waiting-row" AutomationProperties.Name="{Binding Spoken}">
+                <Border Classes="boxed-row fw-waiting-row" AutomationProperties.Name="{Binding Spoken}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <Panel>
                       <Border Classes="agent-mark" IsVisible="{Binding IsAgent}" />
@@ -216,7 +216,7 @@
                   Command="{Binding UnlockCommand}"
                   AutomationProperties.Name="{x:Static res:Strings.Open}">
             <StackPanel Classes="face">
-              <ctl:KpIcon Icon="refresh-cw" Size="{DynamicResource KpIconSizeHover}" IsVisible="{Binding IsUnlocking}" Classes.spinning="{Binding IsUnlocking}" />
+              <ctl:Spinner IsVisible="{Binding IsUnlocking}" />
               <TextBlock Text="{x:Static res:Strings.Open}" IsVisible="{Binding !Busy}" />
               <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
             </StackPanel>

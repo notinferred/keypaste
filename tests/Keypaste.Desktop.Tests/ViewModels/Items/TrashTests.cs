@@ -286,6 +286,36 @@ public sealed class TrashTests : IDisposable
         Assert.True(trash.RestoreCommand.CanExecute(null));
     }
 
+    /// <summary>The detail's title is set in the monospace for a machine name, as the item pane sets it, and in words for how many are picked.</summary>
+    [Fact]
+    public void The_detail_heads_a_machine_name_in_the_monospace()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "deploy-key", GroupPath = "servers" });
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
+        Delete(context, "servers/production");
+        Delete(context, "servers/deploy-key");
+        using var trash = new TrashViewModel(context.Session);
+        var machine = trash.Rows.Single(row => row.DisplayTitle == "deploy-key");
+        var words = trash.Rows.Single(row => row.DisplayTitle == "production");
+
+        trash.Selected = words;
+        Assert.False(trash.IsMachineTitle);
+
+        var raised = Record(trash);
+        trash.Selected = machine;
+        Assert.True(trash.IsMachineTitle);
+        Assert.Contains(nameof(TrashViewModel.IsMachineTitle), raised);
+
+        trash.SelectedRows.Add(words);
+        trash.SelectedRows.Add(machine);
+        Assert.False(trash.IsMachineTitle);
+    }
+
     [Fact]
     public void Arming_the_permanent_deletion_announces_which_buttons_can_be_pressed()
     {

@@ -42,7 +42,7 @@ public sealed class FormFieldTests
         if (id == "field-placeholder")
         {
             Assert.Equal("Username or email", field.PlaceholderText);
-            Assert.Equal(Brush("KpDim"), field.PlaceholderForeground);
+            Assert.Equal(((ISolidColorBrush)Brush("KpDim")).Color, Assert.IsAssignableFrom<ISolidColorBrush>(field.PlaceholderForeground).Color);
             Assert.Equal(1, field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == field.PlaceholderText && text.IsEffectivelyVisible).Opacity);
         }
 
@@ -290,6 +290,7 @@ public sealed class FormFieldTests
         shell.Settle();
         Assert.True(pane.HasSetupCode);
         Assert.False(pane.HasTotpSetupProblem);
+        Assert.True(shell.Named<BoxedTable>("SetupCodeCheck").IsEffectivelyVisible);
         Assert.False(shell.Named<TextBlock>("TotpSetupProblem").IsEffectivelyVisible);
         AssertLine(field, "KpEditLine");
         AutomationSurface.AssertNothingExposes(shell.Window, sample);

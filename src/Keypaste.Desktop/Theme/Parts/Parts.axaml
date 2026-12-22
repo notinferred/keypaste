@@ -31,6 +31,7 @@
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
     <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
+    <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
   </ControlTheme>

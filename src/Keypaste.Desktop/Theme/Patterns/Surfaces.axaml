@@ -35,13 +35,18 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- A boxed table's row of its own content, under a hairline after the first; flush where the content brings its own inset. -->
   <Style Selector="Border.boxed-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpBoxedRowPad}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
-  <Style Selector="Border.boxed-row.next">
+  <Style Selector="Border.boxed-row:nth-child(n+2), ContentPresenter:nth-child(n+2) > Border.boxed-row">
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.boxed-row.flush">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
   </Style>
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
   <Style Selector="TextBlock.field-problem">

@@ -89,7 +89,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="sheetsvm:ExportPreviewRow">
-                        <Border Classes="sheets-group-row">
+                        <Border Classes="boxed-row flush">
                           <Grid Classes="sheets-lands" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
                             <TextBlock Text="{Binding Item}" ToolTip.Tip="{Binding Item}" />
                             <ctl:KpIcon Grid.Column="1" Icon="chevron-right" />
@@ -132,7 +132,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sheetsvm:ExportLossRow">
-                      <Border Classes="sheets-group-row">
+                      <Border Classes="boxed-row flush">
                         <StackPanel Classes="sheets-loss">
                           <TextBlock Text="{Binding Item}" IsVisible="{Binding HasItem}" />
                           <TextBlock Classes="note" Text="{Binding What}" />

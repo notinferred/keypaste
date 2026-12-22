@@ -8,9 +8,6 @@
     Grouped rows, the design's one container on every screen: inset panels as System Settings draws them.
       StackPanel.sections    a page's column of sections, 20 apart, at most 640 wide from the page's left edge
       StackPanel.section     one section: its heading, its group and a caption under it, 6 apart
-      Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
-                             ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
-      Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
       ctl:FieldRow           (its ControlTheme in Theme/Parts) a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
                              the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row
                              that goes on from the one above; LabelContent puts a control, such as a field's name being typed, in the label's place;
@@ -29,16 +26,6 @@
   </Style>
   <Style Selector="StackPanel.section">
     <Setter Property="Spacing" Value="{StaticResource KpSectionLinesGap}" />
-  </Style>
-
-  <Style Selector="Border.group">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-  </Style>
-  <Style Selector="Border.group.padded">
-    <Setter Property="Padding" Value="{StaticResource KpGroupPad}" />
   </Style>
 
   <!-- An inset adorner stays inside the viewport and leaves the edit and error lines on the field. -->
@@ -170,16 +157,11 @@
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
   <Style Selector="ctl|BoxedTable Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ctl|BoxedTable ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   ctl|BoxedTable Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.group ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.group Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+                   ctl|BoxedTable Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="ctl|BoxedTable Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
-                   ctl|BoxedTable ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.group Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
-                   Border.group ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                   ctl|BoxedTable ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
   </Style>
 

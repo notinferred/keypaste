@@ -320,7 +320,7 @@
       <StackPanel Classes="item-column">
 
         <!-- A tag that starts env: and breaks the grammar puts its item in no project; one cased wrong offers the lower-case stage, asked before it is written. -->
-        <Border Classes="group padded" IsVisible="{Binding HasMalformedTags}">
+        <ctl:Note Classes="warn" IsVisible="{Binding HasMalformedTags}">
           <StackPanel Classes="form-body">
             <ItemsControl Name="MalformedTags" ItemsSource="{Binding MalformedTags}">
               <ItemsControl.ItemsPanel>
@@ -330,7 +330,7 @@
                 <DataTemplate x:DataType="vm:EnvTagProblemRow">
                   <Grid Classes="tag-problem" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Classes="warn small" Icon="alert-triangle" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Sentence}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Sentence}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2" Classes="form-buttons" VerticalAlignment="Center">
                       <Button Classes="sm" Content="{Binding FixLabel}" IsVisible="{Binding HasFix}" Command="{Binding Change}" />
                       <Button Classes="sm ghost" Content="{x:Static res:Strings.OpenItem}" Command="{Binding Open}" />
@@ -343,7 +343,7 @@
               <ItemsControl ItemsSource="{Binding FixLines}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="size-13" Text="{Binding}" TextWrapping="Wrap" />
+                    <TextBlock Classes="note-text" Text="{Binding}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -353,7 +353,7 @@
               </StackPanel>
             </StackPanel>
           </StackPanel>
-        </Border>
+        </ctl:Note>
 
         <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
         <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
@@ -922,7 +922,7 @@
                               </StackPanel>
                             </Button>
                           </Grid>
-                          <Border Classes="group">
+                          <ctl:BoxedTable>
                             <StackPanel>
                               <ctl:EmptyState Classes="table caption member-empty" IsVisible="{Binding !HasMembers}" Text="{Binding EmptyNote}" />
                               <ItemsControl ItemsSource="{Binding Members}">
@@ -955,7 +955,7 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                             </StackPanel>
-                          </Border>
+                          </ctl:BoxedTable>
                         </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -1030,7 +1030,7 @@
           <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProjectDeleteRow">
-                <Border Classes="sheets-group-row">
+                <Border Classes="boxed-row flush">
                   <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Icon="{Binding Icon}" />
                     <TextBlock Grid.Column="1" Classes="lands" Text="{Binding Name}" />

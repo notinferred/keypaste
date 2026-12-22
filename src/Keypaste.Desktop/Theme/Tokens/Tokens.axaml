@@ -516,6 +516,7 @@
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
+  <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
   <x:Double x:Key="KpOpenedNoteMaxHeight">520</x:Double>
   <Thickness x:Key="KpOpenedNoteHeadMargin">0,0,0,12</Thickness>
   <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>

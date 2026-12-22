@@ -520,9 +520,9 @@
 
             <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
               <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <Border Classes="group padded">
-                <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
-              </Border>
+              <ctl:Note>
+                <SelectableTextBlock Name="SetupPromptText" Classes="note-text" Text="{x:Static res:Strings.SetupPromptText}" />
+              </ctl:Note>
               <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
                       Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
             </StackPanel>
@@ -681,9 +681,9 @@
 
             <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
               <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <Border Classes="group padded">
-                <SelectableTextBlock Name="ToolSetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{Binding SetupPrompt}" />
-              </Border>
+              <ctl:Note>
+                <SelectableTextBlock Name="ToolSetupPromptText" Classes="note-text" Text="{Binding SetupPrompt}" />
+              </ctl:Note>
               <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
                       Command="{Binding CopySetupPromptCommand}" />
             </StackPanel>
@@ -746,7 +746,7 @@
                       AutomationProperties.Name="{Binding Connection.ActionLabel, FallbackValue={x:Null}}"
                       Command="{Binding Connection.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Connection.IsReady, FallbackValue=False}">
                 <StackPanel Classes="busy-line">
-                  <ctl:KpIcon Classes="small spinning" Icon="refresh-cw" IsVisible="{Binding Connection.IsRunning, FallbackValue=False}" />
+                  <ctl:Spinner IsVisible="{Binding Connection.IsRunning, FallbackValue=False}" />
                   <TextBlock Text="{Binding Connection.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Connection.IsRunning, FallbackValue=True}" />
                   <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Connection.IsRunning, FallbackValue=False}" />
                 </StackPanel>

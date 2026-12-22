@@ -42,7 +42,7 @@
       Border.table-expander       a table row that opens more rows under it, Per type
       Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
       ComboBox.rule-choice        a new rule's menus, at least the name column's width
-      Border.remembered           an answer kept for an agent, a hairline over each after the first
+      Border.boxed-row.remembered an answer kept for an agent, 16 in and 8 down
     Findings (210):
       StackPanel.findings-page    the findings' column, 36 from the pane's end; under when it sits under another vault's
       StackPanel.finding-groups   a kind of finding's groups, 20 apart
@@ -340,12 +340,8 @@
   <Style Selector="ComboBox.rule-choice">
     <Setter Property="MinWidth" Value="{StaticResource KpNameColumnWidth}" />
   </Style>
-  <Style Selector="Border.remembered">
+  <Style Selector="Border.boxed-row.remembered">
     <Setter Property="Padding" Value="{StaticResource KpRememberedPad}" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="StackPanel.findings-page">
     <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
