@@ -6,8 +6,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 

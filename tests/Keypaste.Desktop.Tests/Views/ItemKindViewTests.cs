@@ -22,7 +22,7 @@ public sealed class ItemKindViewTests
 
     private static readonly EntryName _db = new(string.Empty, "billing-db");
 
-    private static void Seed(Vault vault) =>
+    private static void Seed(Core.Vault vault) =>
         vault.CreateEntry(
             new VaultEntry { Title = _db.Title, GroupPath = string.Empty, Username = "app_rw", Password = _password, Kind = ItemKind.Database },
             [

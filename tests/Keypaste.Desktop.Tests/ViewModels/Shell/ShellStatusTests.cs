@@ -576,7 +576,7 @@ public sealed class ShellStatusTests
             session.Unlocked.Save();
         }
 
-        Assert.Equal(Vault.UnflushedText, shell.Notice);
+        Assert.Equal(Core.Vault.UnflushedText, shell.Notice);
         Assert.False(session.TakeUnflushedSave());
     }
 
@@ -1165,7 +1165,7 @@ public sealed class ShellStatusTests
         return entries.Detail!;
     }
 
-    private static void Elsewhere(TempVault fixture, Action<Vault> change)
+    private static void Elsewhere(TempVault fixture, Action<Core.Vault> change)
     {
         using var other = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         change(other);

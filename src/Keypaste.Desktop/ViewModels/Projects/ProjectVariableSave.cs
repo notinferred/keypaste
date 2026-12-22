@@ -19,10 +19,10 @@ internal sealed class ProjectVariableSave(
 
     internal bool HasVariables { get; private set; }
 
-    internal Task<WriteResult<bool>> WriteAsync(Func<Vault, bool> edit) => session.WritingAsync(() => Write(edit));
+    internal Task<WriteResult<bool>> WriteAsync(Func<Core.Vault, bool> edit) => session.WritingAsync(() => Write(edit));
 
     // Folder adoption already runs on the session's write queue and calls this inside its vault step.
-    internal WriteResult<bool> Write(Func<Vault, bool> edit)
+    internal WriteResult<bool> Write(Func<Core.Vault, bool> edit)
     {
         if (lifetime is null)
         {

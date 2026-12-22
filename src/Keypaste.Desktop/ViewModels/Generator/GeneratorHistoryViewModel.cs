@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -70,7 +71,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
     }
 
     /// <summary>One item's kept values, newest first.</summary>
-    internal static IReadOnlyList<GeneratedValue> For(Vault? vault, string itemUuid) =>
+    internal static IReadOnlyList<GeneratedValue> For(Core.Vault? vault, string itemUuid) =>
         vault is null ? [] : [.. vault.ReadGeneratorHistory().Where(kept => string.Equals(kept.ItemUuid, itemUuid, StringComparison.OrdinalIgnoreCase))];
 
     [ObservableProperty]

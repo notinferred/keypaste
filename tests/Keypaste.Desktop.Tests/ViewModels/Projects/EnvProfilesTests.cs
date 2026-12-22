@@ -8,9 +8,9 @@ using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
@@ -556,7 +556,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("prod, protected", project.Columns[1].Spoken);
 
         var sentry = project.Rows.Single(row => row.Key == "SENTRY_DSN");
-        Assert.Equal(["missing", Presentation.Mask.Stored], sentry.Cells.Select(cell => cell.Label));
+        Assert.Equal(["missing", Mask.Stored], sentry.Cells.Select(cell => cell.Label));
         Assert.Null(sentry.Variable);
         Assert.True(sentry.IsMissingHere);
         Assert.Equal("Missing in dev", sentry.MissingNote);
@@ -643,7 +643,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(named.From);
         Assert.Empty(named.FromNote);
         Assert.Equal("env/acme-api/variables", named.FromTip);
-        Assert.Equal(Presentation.Mask.Stored + ", from env/acme-api/variables", named.Spoken);
+        Assert.Equal(Mask.Stored + ", from env/acme-api/variables", named.Spoken);
         Assert.Contains("env/acme-api/variables", named.Selected.Tip, StringComparison.Ordinal);
         Assert.Equal("Missing in staging", named.MissingNote);
 

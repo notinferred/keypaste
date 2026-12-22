@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Keypaste.Core.Terms;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Views.Sheets;
 

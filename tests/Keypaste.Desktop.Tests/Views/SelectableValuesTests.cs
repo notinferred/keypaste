@@ -23,7 +23,7 @@ public sealed class SelectableValuesTests
 {
     private const string _notes = "Recovery codes are in the safe\nOrg owner: platform team";
 
-    private static RenderedShell OnGithub(Action<Vault>? seed = null)
+    private static RenderedShell OnGithub(Action<Core.Vault>? seed = null)
     {
         var shell = new RenderedShell("keypaste-selectable-", seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -33,7 +33,7 @@ public sealed class SelectableValuesTests
         return shell;
     }
 
-    private static void WithNotesAndTypedRegion(Vault vault) =>
+    private static void WithNotesAndTypedRegion(Core.Vault vault) =>
         vault.EditItem(
             new EntryName(string.Empty, "github"),
             new ItemEdit { Notes = _notes, Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text)] });

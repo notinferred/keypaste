@@ -10,13 +10,13 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Projects;
+using Keypaste.Desktop.Views.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;

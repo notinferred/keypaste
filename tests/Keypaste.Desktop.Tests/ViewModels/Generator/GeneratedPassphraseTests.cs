@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 

@@ -12,7 +12,6 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Items;
 using Xunit;
@@ -429,7 +428,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Null(Assert.IsType<BuiltInField>(row.DataContext).RevealSource);
     }
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         vault.CreateEntry(
             new VaultEntry { Title = "Second", Kind = ItemKind.Login, Username = "second", Password = _changed },

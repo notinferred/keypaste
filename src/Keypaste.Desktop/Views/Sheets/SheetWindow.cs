@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Views.Sheets;

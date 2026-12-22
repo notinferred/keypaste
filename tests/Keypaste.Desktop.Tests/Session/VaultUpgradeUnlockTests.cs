@@ -2,7 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

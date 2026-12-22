@@ -6,7 +6,6 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;

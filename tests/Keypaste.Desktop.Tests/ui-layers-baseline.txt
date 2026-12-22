@@ -5,4 +5,4 @@ Cards/FileSealWindow.axaml Style 4
 Items/NewItemSheet.axaml ControlTheme 3
 Search/SearchBarView.axaml ControlTheme 1
 Security/LogView.axaml ControlTheme 1
-TrashView.axaml ControlTheme 1
+Items/TrashView.axaml ControlTheme 1

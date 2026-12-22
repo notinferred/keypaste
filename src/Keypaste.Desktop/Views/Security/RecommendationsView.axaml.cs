@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Security;
 
 namespace Keypaste.Desktop.Views.Security;
 

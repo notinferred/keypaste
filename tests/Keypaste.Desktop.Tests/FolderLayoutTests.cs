@@ -8,15 +8,9 @@ namespace Keypaste.Desktop.Tests;
 /// mirror each other, Theme/ is split by layer, each namespace matches its folder, and a file in a feature folder holds one type named
 /// as the file, so a reader finds a type by its name and its feature by its folder.
 /// </summary>
-/// <remarks>
-/// <c>flat-files-baseline.txt</c> lists the files still directly in Views/ and ViewModels/ when the rule began; a file may leave the
-/// list as its feature moves into a folder, and a new one may never join it, so the list only shrinks.
-/// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class FolderLayoutTests
 {
-    private const string _baseline = "flat-files-baseline.txt";
-
     // Theme's layers: the palette and tokens, the built-in controls' themes, keypaste's own controls' themes, icons, and the patterns views compose.
     private static readonly string[] _themeLayers = ["Tokens", "Controls", "Parts", "Icons", "Patterns"];
 
@@ -27,19 +21,12 @@ public sealed partial class FolderLayoutTests
     private static partial Regex TopLevelType();
 
     [Fact]
-    public void No_view_or_view_model_is_added_outside_a_feature_folder_and_the_list_only_shrinks()
+    public void Views_and_view_models_sit_only_in_feature_folders()
     {
         var desktop = Desktop();
-        var flat = new[] { "Views", "ViewModels" }
-            .SelectMany(layer => Directory.EnumerateFiles(Path.Combine(desktop, layer)).Select(file => $"{layer}/{Path.GetFileName(file)}"))
-            .Order(StringComparer.Ordinal)
-            .ToList();
-        var allowed = File.ReadAllLines(Path.Combine(Root(), "tests", "Keypaste.Desktop.Tests", _baseline))
-            .Where(line => line.Length > 0 && !line.StartsWith('#'))
-            .ToHashSet(StringComparer.Ordinal);
-
-        Assert.True(flat.All(allowed.Contains), "files directly in Views/ or ViewModels/; put them in a feature folder:\n" + string.Join('\n', flat.Where(file => !allowed.Contains(file))));
-        Assert.True(allowed.All(flat.Contains), $"remove these lines of {_baseline}, which moved or went:\n" + string.Join('\n', allowed.Where(file => !flat.Contains(file))));
+        var loose = new[] { "Views", "ViewModels" }
+            .SelectMany(layer => Directory.EnumerateFiles(Path.Combine(desktop, layer)).Select(file => $"{layer}/{Path.GetFileName(file)}"));
+        Assert.Empty(loose);
     }
 
     // The features views and view models are grouped by (ARCHITECTURE, Desktop UI).

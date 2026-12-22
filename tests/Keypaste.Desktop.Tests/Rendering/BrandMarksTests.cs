@@ -10,9 +10,10 @@ using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

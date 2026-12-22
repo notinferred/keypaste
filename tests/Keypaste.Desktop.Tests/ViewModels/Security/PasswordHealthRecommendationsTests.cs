@@ -313,7 +313,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         Assert.Equal("Mail is no longer in this vault. Check the list, then try again.", shell.Said());
     }
 
-    private static void Add(Vault vault, EntryName name, string password) =>
+    private static void Add(Core.Vault vault, EntryName name, string password) =>
         vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Password = password });
 
     private static NavItem Settings(ShellViewModel shell) =>

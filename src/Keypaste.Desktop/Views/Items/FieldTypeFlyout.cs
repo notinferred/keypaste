@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.Views.Items;
 

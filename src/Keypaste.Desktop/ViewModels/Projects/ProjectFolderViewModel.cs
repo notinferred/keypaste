@@ -246,7 +246,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     }
 
     /// <summary>The first folder this computer allowed to use the project, or null.</summary>
-    private string? AllowedFolder(Vault vault) =>
+    private string? AllowedFolder(Core.Vault vault) =>
         ProjectRecords.Find(vault, _project) is { } record && _session.FoldersOf(vault) is { } folders
             ? folders.All().FirstOrDefault(allow => ProjectRecords.FindById(vault, allow.ProjectId)?.Id == record.Id)?.Folder
             : null;

@@ -766,7 +766,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Each finding of this project's record, then what settles it; null when there is none.</summary>
-    private string? Unmatched(Vault vault)
+    private string? Unmatched(Core.Vault vault)
     {
         var findings = ProjectRecords.Findings(vault).Where(finding => string.Equals(finding.Project, Name, StringComparison.Ordinal)).ToList();
 
@@ -804,7 +804,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private IReadOnlyList<EntryName> MembersOf(string environment) =>
         _catalog?.Find(Name, environment)?.Members ?? [];
 
-    private void ListEnvironments(Vault vault)
+    private void ListEnvironments(Core.Vault vault)
     {
         Environments =
         [
@@ -825,7 +825,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>The names of an entry's fields a project releases; no value is read.</summary>
-    private static IReadOnlyList<string> KeysOn(Vault vault, EntryName entry, string project)
+    private static IReadOnlyList<string> KeysOn(Core.Vault vault, EntryName entry, string project)
     {
         try
         {
@@ -1141,7 +1141,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private string _stageRenameTo = string.Empty;
 
     /// <summary>How many lines of the folder's reference file a rename changes, and the file as it then reads, sealed again when it was sealed; none while locked.</summary>
-    private (int Count, string Text) PlanReferences(Func<Vault, (int Count, string Text)> plan) => _session.Read(plan, (0, string.Empty));
+    private (int Count, string Text) PlanReferences(Func<Core.Vault, (int Count, string Text)> plan) => _session.Read(plan, (0, string.Empty));
 
     internal void BeginRenameStage(string stage)
     {
@@ -1771,7 +1771,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Preview(vault, entry, tags, adding: false);
     }
 
-    private void Preview(Vault vault, EntryName entry, IReadOnlyList<string> tags, bool adding)
+    private void Preview(Core.Vault vault, EntryName entry, IReadOnlyList<string> tags, bool adding)
     {
         try
         {

@@ -31,7 +31,7 @@ public sealed class SearchBarTests
     private static readonly RawInputModifiers _command =
         OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "workday", Username = "sam@acme.test", Password = "w-secret", Url = "https://acme.workday.com" });
         vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "work vpn", Username = "sam.rivera", Password = "v-secret" });

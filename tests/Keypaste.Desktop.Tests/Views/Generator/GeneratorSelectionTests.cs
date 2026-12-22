@@ -8,10 +8,10 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Generator;
-using Keypaste.Desktop.Views;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Generator;

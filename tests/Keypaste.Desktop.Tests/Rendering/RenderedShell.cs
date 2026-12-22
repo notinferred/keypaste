@@ -15,14 +15,15 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

@@ -18,7 +18,7 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class ItemFieldActionTests
 {
-    private static void Seed(Vault vault)
+    private static void Seed(Core.Vault vault)
     {
         foreach (var title in new[] { "First", "Second" })
         {

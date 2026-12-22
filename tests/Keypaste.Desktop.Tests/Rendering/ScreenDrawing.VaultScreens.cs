@@ -10,10 +10,10 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls"
-        xmlns:views="using:Keypaste.Desktop.Views"
+        xmlns:shell="using:Keypaste.Desktop.Views.Shell"
         xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!--
@@ -227,12 +227,12 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <Style Selector="views|PlaceFrame StackPanel.sections">
+  <Style Selector="shell|PlaceFrame StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
   </Style>
-  <Style Selector="views|PlaceFrame StackPanel.section">
+  <Style Selector="shell|PlaceFrame StackPanel.section">
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!--

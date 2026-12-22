@@ -2,7 +2,6 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:views="using:Keypaste.Desktop.Views"
         xmlns:ctl="using:Keypaste.Desktop.Controls"
         x:Class="Keypaste.Desktop.Views.Shell.MainWindow"
         Title="keypaste"
@@ -34,7 +33,7 @@
             WindowDecorationProperties.ElementRole="TitleBar" />
 
     <!-- The update notice in the notice strip at the unlock screen's foot, as the shell draws it at its own. -->
-    <views:UpdateNoticeView Name="UpdateNoticeHost" DataContext="{Binding $parent[shell:MainWindow].Updates}"
+    <shell:UpdateNoticeView Name="UpdateNoticeHost" DataContext="{Binding $parent[shell:MainWindow].Updates}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Bottom" />
 

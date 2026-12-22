@@ -36,9 +36,9 @@ public sealed class AccentElementsTests
     [Fact]
     public Task A_primary_button_stays_one_element_when_it_is_drawn_at_200_percent() => HeadlessSession.On(() =>
     {
-        Keypaste.Desktop.Views.InterfaceZoom.Set(200);
+        Keypaste.Desktop.Platform.InterfaceZoom.Set(200);
 
-        Assert.Single(Count(new Keypaste.Desktop.Views.ZoomFrame(Row(Primary("Copy password")))));
+        Assert.Single(Count(new Keypaste.Desktop.Views.Shell.ZoomFrame(Row(Primary("Copy password")))));
     });
 
     [Fact]

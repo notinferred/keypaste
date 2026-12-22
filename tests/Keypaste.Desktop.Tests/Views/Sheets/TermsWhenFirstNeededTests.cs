@@ -17,10 +17,10 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vault;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Sheets;

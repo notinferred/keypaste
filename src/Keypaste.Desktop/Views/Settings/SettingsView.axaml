@@ -3,25 +3,25 @@
              xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
              xmlns:settings="using:Keypaste.Desktop.Views.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              x:Class="Keypaste.Desktop.Views.Settings.SettingsView"
              x:DataType="settingsvm:SettingsViewModel">
 
   <Panel>
     <DockPanel>
-      <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
+      <shell:PlaceFrame Title="{x:Static res:Strings.Settings}"
                       PlainTile="True"
-                        Sections="{x:Static vm:SettingsSectionChoice.All}"
+                        Sections="{x:Static settingsvm:SettingsSectionChoice.All}"
                         Section="{Binding Section}"
                         SectionIsOpen="{Binding SectionIsOpen}"
                         Heading="{Binding SectionHeading}"
                         Subheading="{Binding SectionSubheading}">
-        <views:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.HeaderActions>
           <Panel IsVisible="{Binding ShowsAbout}">
           <Button Name="CheckForUpdatesHeader" Classes="capsule"
-                  DataContext="{Binding Updates}" x:DataType="vm:AppUpdates"
+                  DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates"
                   IsVisible="{Binding OffersCheckNow, FallbackValue=False}"
                   Command="{Binding CheckNowCommand, FallbackValue={x:Null}}"
                   AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesNow}">
@@ -31,8 +31,8 @@
             </StackPanel>
           </Button>
           </Panel>
-        </views:PlaceFrame.HeaderActions>
-        <views:PlaceFrame.Page>
+        </shell:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.Page>
           <Panel>
 
             <!-- General (A30): keypaste on this computer, every row under the section label the design gives it. -->
@@ -806,7 +806,7 @@
                                       IsChecked="{Binding InstallUpdates}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="vm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}">
+                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}">
                       <StackPanel Classes="cell-lines">
                         <TextBlock Name="UpdateStatus" Classes="cell wraps"
                                    ctl:Announcer.Says="{Binding Status, FallbackValue=''}" Text="{Binding Status, FallbackValue=''}" />
@@ -848,8 +848,8 @@
             </StackPanel>
 
           </Panel>
-        </views:PlaceFrame.Page>
-      </views:PlaceFrame>
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
     </DockPanel>
 
     <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->

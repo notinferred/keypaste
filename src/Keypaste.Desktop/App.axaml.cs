@@ -36,14 +36,15 @@ using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.Theme.Patterns;
 using Keypaste.Desktop.Theme.Tokens;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vault;
 
 namespace Keypaste.Desktop;
 

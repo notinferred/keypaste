@@ -14,10 +14,10 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vault;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vault;
 using DesktopApp = Keypaste.Desktop.App;
 
 namespace Keypaste.ClipboardObserver;

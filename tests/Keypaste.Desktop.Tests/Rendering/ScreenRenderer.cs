@@ -1,4 +1,4 @@
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Platform;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

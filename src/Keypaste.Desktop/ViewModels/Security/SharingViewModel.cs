@@ -7,6 +7,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
 
 namespace Keypaste.Desktop.ViewModels.Security;
@@ -267,7 +268,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The item's fields with a value, read from the vault the item is in, by name and never by value.</summary>
-    private void LoadChoices(Vault vault, EntryName item)
+    private void LoadChoices(Core.Vault vault, EntryName item)
     {
         List<ShareFieldChoice> choices = [];
         try

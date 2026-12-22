@@ -2,30 +2,29 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              x:Class="Keypaste.Desktop.Views.Settings.DiagnosticsView"
              x:DataType="settingsvm:DiagnosticsViewModel">
 
   <Panel>
-    <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
+    <shell:PlaceFrame Title="{x:Static res:Strings.Settings}"
                       PlainTile="True"
-                      Sections="{x:Static vm:SettingsSectionChoice.All}"
-                      Section="{x:Static vm:SettingsSectionChoice.About}"
+                      Sections="{x:Static settingsvm:SettingsSectionChoice.All}"
+                      Section="{x:Static settingsvm:SettingsSectionChoice.About}"
                       Heading="{x:Static res:Strings.Diagnostics}"
                       Subheading="{x:Static res:Strings.ADiagnosticReportWithNoSecretsInIt}"
                       Icon="bug"
                       Screen="Diagnostics">
-      <views:PlaceFrame.HeaderActions>
+      <shell:PlaceFrame.HeaderActions>
         <Button Name="CopyDiagnostics" Classes="capsule" Command="{Binding CopyCommand}" AutomationProperties.Name="{x:Static res:Strings.CopyDiagnostics}">
           <StackPanel Classes="icon-words">
             <ctl:KpIcon Icon="copy" />
             <TextBlock Text="{x:Static res:Strings.CopyDiagnostics}" />
           </StackPanel>
         </Button>
-      </views:PlaceFrame.HeaderActions>
-      <views:PlaceFrame.Page>
+      </shell:PlaceFrame.HeaderActions>
+      <shell:PlaceFrame.Page>
         <!-- A35: what this copy is and where it keeps things, then crash reports: whether they are sent, and each one waiting. -->
         <StackPanel Classes="sections">
 
@@ -97,8 +96,8 @@
             </ctl:BoxedTable>
           </StackPanel>
         </StackPanel>
-      </views:PlaceFrame.Page>
-    </views:PlaceFrame>
+      </shell:PlaceFrame.Page>
+    </shell:PlaceFrame>
 
     <!-- A waiting report's JSON, as a sheet over the screen. -->
     <ItemsControl ItemsSource="{Binding Reports}">

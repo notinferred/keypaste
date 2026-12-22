@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.Views.Items;

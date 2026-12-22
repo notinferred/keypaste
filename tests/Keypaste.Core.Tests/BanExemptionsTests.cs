@@ -39,16 +39,16 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/Clipboard/AvaloniaClipboard.cs"] = 3,
         ["src/Keypaste.Desktop/CrashReporting.cs"] = 2,
         ["src/Keypaste.Desktop/DiagnosticsRelaunch.cs"] = 1,
+        ["src/Keypaste.Desktop/Platform/OpenerProcess.cs"] = 1,
+        ["src/Keypaste.Desktop/Platform/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Desktop/Session/SessionHost.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Agents/ConnectClientViewModel.cs"] = 1,
-        ["src/Keypaste.Desktop/ViewModels/AppUpdates.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentRow.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentsViewModel.cs"] = 9,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryDetailViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Security/RecommendationsViewModel.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/Shell/AppUpdates.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Shell/ShellViewModel.cs"] = 6,
-        ["src/Keypaste.Desktop/Views/OpenerProcess.cs"] = 1,
-        ["src/Keypaste.Desktop/Views/PlatformWebLauncher.cs"] = 1,
     };
 
     [Fact]

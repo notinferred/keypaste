@@ -12,12 +12,12 @@
              xmlns:security="using:Keypaste.Desktop.Views.Security"
              xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:vaultvm="using:Keypaste.Desktop.ViewModels.Vault"
              xmlns:projectsvm="using:Keypaste.Desktop.ViewModels.Projects"
              xmlns:projects="using:Keypaste.Desktop.Views.Projects"
              xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
-             xmlns:views="using:Keypaste.Desktop.Views"
+             xmlns:vault="using:Keypaste.Desktop.Views.Vault"
              xmlns:gen="using:Keypaste.Desktop.Views.Generator"
              xmlns:searchviews="using:Keypaste.Desktop.Views.Search"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
@@ -42,31 +42,31 @@
       <projects:EnvSetsView />
     </DataTemplate>
 
-    <DataTemplate DataType="vm:TrashViewModel">
-      <views:TrashView />
+    <DataTemplate DataType="itemsvm:TrashViewModel">
+      <items:TrashView />
     </DataTemplate>
 
     <DataTemplate DataType="securityvm:LogViewModel">
-      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
-                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static vm:SecuritySectionChoice.All}}"
-                        Section="{x:Static vm:SecuritySectionChoice.ActivityLog}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static securityvm:SecuritySectionChoice.All}}"
+                        Section="{x:Static securityvm:SecuritySectionChoice.ActivityLog}"
                         Screen="Log"
                         Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
                         PageScrolls="False">
         <!-- Show the result of Check history below the status so it stays with the log. -->
-        <views:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.HeaderActions>
           <Button Name="CheckHistory" Command="{Binding VerifyCommand}" AutomationProperties.Name="{x:Static res:Strings.CheckHistory}">
             <StackPanel Classes="icon-label">
               <ctl:KpIcon Classes="small" Icon="hash" VerticalAlignment="Center" />
               <TextBlock Text="{x:Static res:Strings.CheckHistory}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-        </views:PlaceFrame.HeaderActions>
-        <views:PlaceFrame.Page>
+        </shell:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.Page>
           <security:LogView />
-        </views:PlaceFrame.Page>
-      </views:PlaceFrame>
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
     </DataTemplate>
 
     <DataTemplate DataType="settingsvm:SettingsViewModel">
@@ -78,16 +78,16 @@
     </DataTemplate>
 
     <DataTemplate DataType="securityvm:SharingViewModel">
-      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
-                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static vm:SecuritySectionChoice.All}}"
-                        Section="{x:Static vm:SecuritySectionChoice.SharedLinks}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static securityvm:SecuritySectionChoice.All}}"
+                        Section="{x:Static securityvm:SecuritySectionChoice.SharedLinks}"
                         Screen="Sharing"
                         Subheading="{x:Static res:Strings.LinksMadeFromThisVaultOnKeypasteCom}">
-        <views:PlaceFrame.Page>
+        <shell:PlaceFrame.Page>
           <security:SharingView />
-        </views:PlaceFrame.Page>
-      </views:PlaceFrame>
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
     </DataTemplate>
 
     <DataTemplate DataType="settingsvm:DiagnosticsViewModel">
@@ -95,7 +95,7 @@
     </DataTemplate>
 
     <DataTemplate DataType="securityvm:RecommendationsViewModel">
-      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
                         Sections="{Binding Sections}"
                         Section="{Binding ChosenSection, Mode=TwoWay}"
@@ -104,21 +104,21 @@
                         Subheading="{Binding Chosen.PageSub, FallbackValue={x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}}"
                         PageScrolls="False">
         <!-- A finding's Ignore, which dismisses it, and Review again once it is. -->
-        <views:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.HeaderActions>
           <security:FindingActions />
-        </views:PlaceFrame.HeaderActions>
+        </shell:PlaceFrame.HeaderActions>
         <!-- Offer a choice of vaults only while several are open. -->
-        <views:PlaceFrame.ListHead>
+        <shell:PlaceFrame.ListHead>
           <security:FindingsScope />
-        </views:PlaceFrame.ListHead>
-        <views:PlaceFrame.Page>
+        </shell:PlaceFrame.ListHead>
+        <shell:PlaceFrame.Page>
           <security:RecommendationsView />
-        </views:PlaceFrame.Page>
-      </views:PlaceFrame>
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
     </DataTemplate>
 
-    <DataTemplate DataType="vm:LockedVaultViewModel">
-      <views:LockedVaultView />
+    <DataTemplate DataType="vaultvm:LockedVaultViewModel">
+      <vault:LockedVaultView />
     </DataTemplate>
 
   </UserControl.DataTemplates>
@@ -155,7 +155,7 @@
                   <TextBlock Text="{x:Static res:Strings.NewLabel}" />
                 </StackPanel>
                 <Button.Flyout>
-                  <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
+                  <ctl:ButtonMenu shell:NewItemMenu.OffersTemplates="True" />
                 </Button.Flyout>
               </Button>
               <Button Name="LockButton" Classes="ghost icon" WindowDecorationProperties.ElementRole="User"
@@ -422,7 +422,7 @@
         </Border>
         <!-- The app's update, ready, refused or just installed; it waits while a toast shows, one at a time, and comes back after. -->
         <Panel IsVisible="{Binding ShowsUpdateNotice}">
-          <views:UpdateNoticeView DataContext="{Binding Updates}" />
+          <shell:UpdateNoticeView DataContext="{Binding Updates}" />
         </Panel>
         <!-- End affects only grants that expire on lock. Saved rules can be reviewed separately. -->
         <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
@@ -509,7 +509,7 @@
             </StackPanel>
           </DataTemplate>
 
-          <DataTemplate DataType="vm:TrashViewModel">
+          <DataTemplate DataType="itemsvm:TrashViewModel">
             <StackPanel Classes="toast-list">
               <ctl:ToastBox Classes="success" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" DismissCommand="{Binding DismissNoticeCommand}" />
               <ctl:ToastBox Classes="danger" IsVisible="{Binding HasError}" Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
@@ -526,7 +526,7 @@
           </DataTemplate>
 
           <!-- A locked vault has no notices of its own; without this the shell's own template would draw its form a second time here. -->
-          <DataTemplate DataType="vm:LockedVaultViewModel">
+          <DataTemplate DataType="vaultvm:LockedVaultViewModel">
             <Panel />
           </DataTemplate>
 
@@ -557,7 +557,7 @@
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
     <gen:GeneratorPopover>
       <gen:GeneratorPopover.DataContext>
-        <MultiBinding Converter="{x:Static views:FirstOpen.Generator}">
+        <MultiBinding Converter="{x:Static shell:FirstOpen.Generator}">
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
@@ -645,7 +645,7 @@
       <ctl:SheetBox Name="FolderDialog"
               Classes="sheet"
               DataContext="{Binding FolderPrompt}"
-              x:DataType="vm:FolderPrompt"
+              x:DataType="shellvm:FolderPrompt"
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Classes="sheet-body">
           <TextBlock Name="FolderPromptHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
@@ -732,7 +732,7 @@
 
     <!-- Help › Uninstall keypaste…, as a dialog on the modal backdrop over the window. -->
     <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <views:ComputerRemovalDialog DataContext="{Binding Removal}" />
+      <sheetsv:ComputerRemovalDialog DataContext="{Binding Removal}" />
     </Panel>
 
   </Panel>

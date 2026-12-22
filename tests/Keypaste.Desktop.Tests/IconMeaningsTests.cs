@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

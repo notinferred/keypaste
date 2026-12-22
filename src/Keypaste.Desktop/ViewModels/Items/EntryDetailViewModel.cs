@@ -372,7 +372,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// were; and both choices are raised whatever the marks are, since a choice in place that set its own value hears no change when the
     /// marks end where they started.
     /// </remarks>
-    private async Task ToggleExclusionAsync(ItemExclusions shown, Func<Vault, EntryName, bool> change)
+    private async Task ToggleExclusionAsync(ItemExclusions shown, Func<Core.Vault, EntryName, bool> change)
     {
         var before = Exclusions;
         Exclusions = shown;
@@ -840,7 +840,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="what">What the value is, as a sentence about it starts, such as <c>The password</c>.</param>
     /// <param name="refused">What does not happen to it when it cannot leave, such as <c>copied</c>.</param>
     /// <returns>The filled value, never empty, or null once why it cannot leave was reported.</returns>
-    internal string? Filled(Func<Vault, PlaceholderFill?> fill, string what, string refused)
+    internal string? Filled(Func<Core.Vault, PlaceholderFill?> fill, string what, string refused)
     {
         ArgumentNullException.ThrowIfNull(fill);
 
@@ -2048,7 +2048,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Takes the TOTP's shape, never its seed: the spec is zeroed here, and each code is computed again at its press.</summary>
-    private void ReadTotp(Vault vault)
+    private void ReadTotp(Core.Vault vault)
     {
         using var spec = vault.ReadTotp(Name, out var refusal);
 
@@ -2065,7 +2065,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="unchanged">What to say when it found nothing, or null to say the entry is gone.</param>
     /// <returns>Whether the change was saved.</returns>
     /// <remarks>The item's name is read here, on the window's thread, and handed to <paramref name="change"/>, which runs off it while the pane may close.</remarks>
-    private async Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged)
+    private async Task<bool> WriteAsync(Func<Core.Vault, EntryName, bool> change, string? unchanged)
     {
         var name = Name;
         var path = _entryPath;
@@ -2102,7 +2102,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return true;
     }
 
-    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
+    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Core.Vault, T> edit, Func<T, bool> changed) =>
         _unlock is { } lifetime
             ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false))
             : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
@@ -2168,7 +2168,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
-    private List<string> Breaks(Vault vault, string field, string newName)
+    private List<string> Breaks(Core.Vault vault, string field, string newName)
     {
         var change = FieldRenameChange.Preview(vault, Name, field);
         var stagesGivingField = Tags
@@ -2701,7 +2701,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var lifetime = _unlock;
         string? typesUnrecorded = null;
 
-        ItemEditResult Apply(Vault vault)
+        ItemEditResult Apply(Core.Vault vault)
         {
             var result = vault.EditItem(name, edit);
 

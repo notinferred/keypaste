@@ -1,7 +1,7 @@
 <views:PromptWindow xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
-                    xmlns:shared="using:Keypaste.Desktop.ViewModels"
+                    xmlns:presentation="using:Keypaste.Desktop.Presentation"
                     xmlns:views="using:Keypaste.Desktop.Views.Cards"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:res="using:Keypaste.Desktop.Resources"
@@ -88,7 +88,7 @@
                       IsVisible="{Binding OffersLink}" Command="{Binding LinkStepCommand}" />
             </WrapPanel>
           </Grid>
-          <TextBlock Name="ValueNote" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="shared:SecretField"
+          <TextBlock Name="ValueNote" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="presentation:SecretField"
                      Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note.Length}" />
         </StackPanel>
 

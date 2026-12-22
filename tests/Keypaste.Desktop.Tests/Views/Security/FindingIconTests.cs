@@ -12,8 +12,8 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.ViewModels.Security;
-using Keypaste.Desktop.Views;
 using Keypaste.Desktop.Views.Security;
+using Keypaste.Desktop.Views.Shell;
 using SkiaSharp;
 using Xunit;
 
@@ -171,7 +171,7 @@ public sealed class FindingIconTests
         Assert.False(app.TryGetResource("Service.github", ThemeVariant.Default, out _));
     });
 
-    private static void Add(Vault vault, EntryName name, ItemKind kind, string url, string password = "")
+    private static void Add(Core.Vault vault, EntryName name, ItemKind kind, string url, string password = "")
     {
         vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Kind = kind, Url = url, Password = password });
         vault.SetExpiryUnchecked(name, AppClock.Start.AddDays(3));

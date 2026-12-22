@@ -10,6 +10,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -23,6 +24,7 @@ using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Vault;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -2163,7 +2165,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 if (merged.Unflushed)
                 {
-                    said = $"{said} {Vault.UnflushedText}";
+                    said = $"{said} {Core.Vault.UnflushedText}";
                 }
 
                 Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true);
@@ -2386,7 +2388,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (session.TakeUnflushedSave())
             {
-                Say(Vault.UnflushedText, stays: true);
+                Say(Core.Vault.UnflushedText, stays: true);
             }
 
             if (session.IsUnlocked)

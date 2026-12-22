@@ -14,7 +14,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Theme.Tokens;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Desktop;

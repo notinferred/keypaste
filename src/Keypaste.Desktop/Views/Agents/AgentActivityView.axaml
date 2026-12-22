@@ -4,9 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:agents="using:Keypaste.Desktop.Views.Agents"
              xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
-             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.Agents.AgentActivityView"
              x:DataType="agentsvm:AgentActivityViewModel">
 

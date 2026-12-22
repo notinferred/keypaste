@@ -9,7 +9,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Vault;
 
 namespace Keypaste.Desktop.Views.Shell;
 
