@@ -9,9 +9,6 @@ namespace Keypaste.Desktop.ViewModels.Shell;
 /// <summary>The title bar's search: what it suggests, where it searches, what Save search keeps, and the copy the search shortcut hands back after.</summary>
 internal sealed partial class ShellViewModel : ISearchBarHost
 {
-    // The fields KeePass gives every item, which Has field never offers: a filter by them would hold nearly everything.
-    private static readonly HashSet<string> _standardFields = new(StringComparer.OrdinalIgnoreCase) { "Title", "UserName", "Password", "URL", "Notes" };
-
     private SearchBarViewModel? _searchBar;
     private EntriesViewModel? _finder;
     private SearchScope _finderScope;
@@ -127,7 +124,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     ];
 
     IReadOnlyList<string> ISearchBarHost.FieldNames(SearchScope scope) =>
-        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Read(open => SmartGroups.ItemsOf(open), []).SelectMany(item => item.Fields)).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Read(open => SmartGroups.ItemsOf(open), []).SelectMany(item => item.Fields)).Where(name => !FieldNameRules.IsStandard(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Items' list over a scope's vaults for the dropdown, kept while the scope and the unlocked vaults stay: it matches as Items does,

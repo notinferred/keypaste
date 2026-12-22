@@ -54,6 +54,10 @@
       <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
         <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
       </Style>
+      <!-- The keys as the app writes every shortcut; the state makes this win over the text Fluent's template gives. -->
+      <Style Selector="^:not(:separator) /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Text" Value="{Binding $parent[MenuItem].InputGesture, Converter={x:Static ctl:MenuKeys.Converter}}" />
+      </Style>
       <Style Selector="^.heading">
         <Setter Property="Focusable" Value="False" />
       </Style>

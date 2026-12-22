@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -53,8 +54,8 @@ public sealed class SidebarAddTests
     [InlineData(860)]
     public Task The_search_stays_centred_on_the_window_as_it_narrows(int width) => HeadlessSession.On(() =>
     {
-        var was = WindowChrome.System;
-        WindowChrome.System = TitleBarSystem.MacOS;
+        var was = DrawnSystem.Current;
+        DrawnSystem.Current = DesktopSystem.MacOS;
 
         try
         {
@@ -70,7 +71,7 @@ public sealed class SidebarAddTests
         }
         finally
         {
-            WindowChrome.System = was;
+            DrawnSystem.Current = was;
         }
     });
 
@@ -121,9 +122,9 @@ public sealed class SidebarAddTests
     [InlineData("Linux")]
     public Task On_Windows_and_Linux_New_and_Lock_sit_at_the_left_and_the_app_menu_before_the_window_controls(string drawnAs) => HeadlessSession.On(() =>
     {
-        var system = Enum.Parse<TitleBarSystem>(drawnAs);
-        var was = WindowChrome.System;
-        WindowChrome.System = system;
+        var system = Enum.Parse<DesktopSystem>(drawnAs);
+        var was = DrawnSystem.Current;
+        DrawnSystem.Current = system;
 
         try
         {
@@ -147,7 +148,7 @@ public sealed class SidebarAddTests
         }
         finally
         {
-            WindowChrome.System = was;
+            DrawnSystem.Current = was;
         }
     });
 

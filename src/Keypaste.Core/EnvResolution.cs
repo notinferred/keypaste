@@ -51,7 +51,28 @@ public enum EnvOutcome
 /// <summary>Why one variable of an env set cannot be released. Never carries its value.</summary>
 /// <param name="Key">The variable's name.</param>
 /// <param name="Reason">What is wrong with it, ending with the entries it concerns in parentheses.</param>
-public sealed record EnvProblem(string Key, string Reason);
+public sealed record EnvProblem(string Key, string Reason)
+{
+    /// <summary>What kind of problem it is, which a front end decides by; the words of <see cref="Reason"/> are for a person to read.</summary>
+    /// <remarks>Not sent to another keypaste, so one read from a reply is <see cref="EnvProblemKind.Other"/>.</remarks>
+    public EnvProblemKind Kind { get; init; }
+}
+
+/// <summary>The kinds of problem a front end says or acts on in its own way.</summary>
+public enum EnvProblemKind
+{
+    /// <summary>Any other, told by its reason.</summary>
+    Other = 0,
+
+    /// <summary>Its item expired.</summary>
+    Expired = 1,
+
+    /// <summary>Its value holds a KeePass placeholder keypaste can't fill in.</summary>
+    Placeholder = 2,
+
+    /// <summary>Several items hold it with different values and the person picked none.</summary>
+    OnSeveralItems = 3,
+}
 
 /// <summary>A variable a set names that its stage does not hold, which the person may be asked to type. Holds no value.</summary>
 /// <param name="Name">The name the set gives it: a file's line's name, or the key.</param>
@@ -377,7 +398,7 @@ public static class EnvResolution
 {
     private const string _notInSet = "is not in this stage's set";
 
-    /// <summary>How a problem for a key on more than one item starts, which a front end reads it by.</summary>
+    /// <summary>How a sentence says a key is on more than one item.</summary>
     public const string OnSeveralItems = "is on more than one item";
 
     /// <summary>Resolves a project's default profile from the vault as its file holds it.</summary>
@@ -702,7 +723,7 @@ public static class EnvResolution
 
         foreach (var same in members.GroupBy(member => member.Key, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
-            yield return new EnvProblem(same.Key, $"{OnSeveralItems} with different values ({Where([.. same])}); the person picks the one this stage uses");
+            yield return new EnvProblem(same.Key, $"{OnSeveralItems} with different values ({Where([.. same])}); the person picks the one this stage uses") { Kind = EnvProblemKind.OnSeveralItems };
         }
 
         // Windows holds one variable where Linux holds two, so a set with names differing only in case means different things.
@@ -826,12 +847,13 @@ public static class EnvResolution
     private static readonly UTF8Encoding _strictText = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
-    private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) => new(member.Key, $"{fill.Refusal} ({Where([member])})");
+    private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) =>
+        new(member.Key, $"{fill.Refusal} ({Where([member])})") { Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder : EnvProblemKind.Other };
 
     /// <summary>That a member's entry expired at or before now, naming it, or null when it has not.</summary>
     private static EnvProblem? Expired(EnvMember member, DateTimeOffset now) =>
         member.Entry.ExpiredAt(now) is { } expires
-            ? new EnvProblem(member.Key, $"expired {expires.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)} ({Where([member])})")
+            ? new EnvProblem(member.Key, $"expired {expires.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)} ({Where([member])})") { Kind = EnvProblemKind.Expired }
             : null;
 
     /// <summary>Every variable one environment holds, ordinal by key and then by entry, and whether the environment is there.</summary>

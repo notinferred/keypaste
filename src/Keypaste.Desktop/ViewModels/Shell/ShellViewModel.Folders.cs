@@ -113,7 +113,6 @@ internal sealed partial class ShellViewModel
         };
     }
 
-    [RelayCommand]
     private void CloseFolderPrompt() => FolderPrompt = null;
 
     private async Task ConfirmFolderAsync(FolderPrompt prompt)

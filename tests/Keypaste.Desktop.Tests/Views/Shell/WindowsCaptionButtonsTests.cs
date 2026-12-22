@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.Views.Shell;
@@ -90,7 +91,7 @@ public sealed class WindowsCaptionButtonsTests
 
             Assert.Equal(LinuxCaptionButtons.Gap, InHost(buttons[1], host).Left - InHost(buttons[0], host).Right, 0.5);
             Assert.InRange(_windowWidth - InHost(buttons[2], host).Right, 1, LinuxCaptionButtons.Gap);
-            Assert.True(_windowWidth - InHost(buttons[0], host).Left <= WindowChrome.CaptionButtonsWidthFor(TitleBarSystem.Linux), "the controls take more room than the title bar leaves them");
+            Assert.True(_windowWidth - InHost(buttons[0], host).Left <= WindowChrome.CaptionButtonsWidthFor(DesktopSystem.Linux), "the controls take more room than the title bar leaves them");
             window.Close();
         }
         finally

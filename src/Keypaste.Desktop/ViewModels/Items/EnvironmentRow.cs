@@ -25,10 +25,9 @@ internal sealed class EnvironmentRow
         Tag = tags.FirstOrDefault(chip => chip.IsProject && chip.Display == Label);
         Stage = EntryNameSanitizer.Sanitize($"{environment.Project} › {environment.Environment}").Text;
         IsProtected = EnvProfileNames.IsProtected(environment.Environment);
-        RequiresApproval = environment.ApprovalRequired == true;
         IsUnusable = environment.Problems.Count > 0;
         Status = IsUnusable
-            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem.Reason)}"))
+            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem)}"))
             : environment.ApprovalRequired switch
             {
                 true => "approval required",
@@ -43,16 +42,11 @@ internal sealed class EnvironmentRow
     /// <summary>The tag that puts the item here, which the Tags row leaves to this line, or null.</summary>
     internal EntryTagChip? Tag { get; }
 
-    internal bool HasTag => Tag is not null;
-
     /// <summary>The project and stage as Details' Projects row writes them, "billing › prod".</summary>
     internal string Stage { get; }
 
     /// <summary>Whether the stage is protected, which Details marks with its tag in place of the status.</summary>
     internal bool IsProtected { get; }
-
-    /// <summary>Whether an agent gets the item here only once a person answers.</summary>
-    internal bool RequiresApproval { get; }
 
     /// <summary>Whether resolving the environment refuses one of the item's variables.</summary>
     internal bool IsUnusable { get; }

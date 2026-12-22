@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -43,7 +44,7 @@ internal static class NewItemMenu
 
     public static void SetOffersTemplates(MenuFlyout menu, bool value) => menu.SetValue(OffersTemplatesProperty, value);
 
-    private static KeyModifiers Command => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+    private static KeyModifiers Command => DrawnSystem.IsMac ? KeyModifiers.Meta : KeyModifiers.Control;
 
     // Made before the menu first opens, as the app's other menus are.
     private static void Build(MenuFlyout menu)
@@ -75,7 +76,7 @@ internal static class NewItemMenu
             Name = "Generate",
             Header = Strings.GeneratePassword,
             Icon = new KpIcon { Icon = "wand-2" },
-            InputGesture = OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
+            InputGesture = DrawnSystem.IsMac ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
         });
     }
 

@@ -22,7 +22,5 @@ internal sealed record SmartGroupRow(VaultSection Vault, SmartGroup Group, int I
 
     internal static string AutomationId => "SmartGroup";
 
-    internal bool ShowsVaultName => VaultName.Length > 0;
-
     public override string ToString() => string.Join(", ", new[] { Title, VaultName, Count }.Where(part => part.Length > 0));
 }

@@ -360,12 +360,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
 
     internal void TypePassword(char c) => PasswordInput.Type(c);
 
-    internal void BackspacePassword() => PasswordInput.Backspace();
-
     internal void ClearPassword() => PasswordInput.Clear();
-
-    /// <summary>Appends what is on the clipboard to the file's password.</summary>
-    internal Task PastePasswordAsync() => PasswordInput.Paste();
 
     private void EditPassword(Action edit)
     {
@@ -600,7 +595,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
                 default:
                     var reason = DisplayTextSanitizer.Sanitize(write.Reason!).Text;
                     Check();
-                    Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+                    Message = UseText.ImportNotDone(reason, refused: write.Refusal is ImportRefusedException);
                     return;
             }
         }

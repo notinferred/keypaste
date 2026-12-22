@@ -47,9 +47,6 @@ internal static class ItemPlaces
         _ => "layers",
     };
 
-    /// <summary>Whether the sidebar lists the place while it holds nothing: the kinds of item a vault may not have stay out until it has one.</summary>
-    internal static bool ShownEmpty(ItemPlace place) => place is ItemPlace.All or ItemPlace.Logins or ItemPlace.Environments or ItemPlace.Trash;
-
     /// <summary>Whether an item of <paramref name="kind"/> is listed in <paramref name="place"/>.</summary>
     internal static bool Holds(ItemPlace place, EntryKind kind) => place switch
     {

@@ -385,10 +385,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Type and rules for the field it was opened from, or null while it is closed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTypeAndRules))]
     internal partial TypeAndRulesViewModel? TypeAndRules { get; private set; }
-
-    internal bool ShowsTypeAndRules => TypeAndRules is not null;
 
     /// <summary>Opens Type and rules for a field.</summary>
     internal void OpenTypeAndRules(EntryFieldRow row)

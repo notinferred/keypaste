@@ -122,8 +122,8 @@ public sealed class ItemAddMenuTests
     [InlineData(200, "MacOS")]
     public Task The_menu_opens_4px_under_New_aligned_to_it_with_a_shadow(int percent, string drawnAs) => HeadlessSession.On(() =>
     {
-        var was = WindowChrome.System;
-        WindowChrome.System = Enum.Parse<TitleBarSystem>(drawnAs);
+        var was = DrawnSystem.Current;
+        DrawnSystem.Current = Enum.Parse<DesktopSystem>(drawnAs);
         InterfaceZoom.Set(percent);
 
         try
@@ -155,7 +155,7 @@ public sealed class ItemAddMenuTests
         finally
         {
             InterfaceZoom.Set(100);
-            WindowChrome.System = was;
+            DrawnSystem.Current = was;
         }
     });
 

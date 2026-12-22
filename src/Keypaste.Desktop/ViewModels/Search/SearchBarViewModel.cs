@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
@@ -92,7 +93,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal partial string Placeholder { get; set; } = Strings.Search;
 
     /// <summary>The chord that reaches the field, shown dim at its right while it rests.</summary>
-    public static string ShortcutHint => Views.Shell.WindowChrome.System == Views.Shell.TitleBarSystem.MacOS ? "⌘K" : "Ctrl K";
+    public static string ShortcutHint => ShortcutText.Chord("K");
 
     /// <summary>Whether the search the list shows holds a term, which the filter button shows in the accent.</summary>
     internal bool IsFiltered => SearchQuery.Read(Query).Terms.Count > 0;
@@ -102,8 +103,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>Whether the list shows the search the field holds, so Return goes to its results rather than searching again.</summary>
     internal bool ShowsWhatIsTyped => IsSearching && string.Equals(Text.Trim(), Query, StringComparison.Ordinal);
-
-    internal static string GoLabel => Strings.ClearSearch;
 
     internal string ScopeLabel => Label(Scope);
 

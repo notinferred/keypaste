@@ -318,7 +318,7 @@ internal sealed partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(answered);
 
-        var tray = WindowChrome.System == TitleBarSystem.MacOS;
+        var tray = DrawnSystem.IsMac;
         this.FindControl<TextBlock>("FirstCloseTitle")!.Text = tray ? Keypaste.Desktop.Resources.Strings.FirstCloseTitleMac : Keypaste.Desktop.Resources.Strings.FirstCloseTitleTray;
         this.FindControl<TextBlock>("FirstCloseLine")!.Text = tray ? Keypaste.Desktop.Resources.Strings.FirstCloseLineMac : Keypaste.Desktop.Resources.Strings.FirstCloseLineTray;
         this.FindControl<RadioButton>("KeepRunning")!.IsChecked = keepRunning;

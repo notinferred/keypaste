@@ -435,7 +435,7 @@
                              ListsAsTyped="True"
                              Text="{Binding Owner.DraftUsername, Mode=TwoWay}"
                              ItemsSource="{Binding Owner.UsedUsernames}"
-                             ItemFilter="{Binding Owner.UsernameFilter}"
+                             Suggest="{Binding Owner.SuggestUsernames}"
                              Suggestions="{Binding Owner.SuggestedUsernames}"
                              ctl:Announcer.Says="{Binding Owner.SuggestedUsernamesSpoken}"
                              AutomationProperties.Name="{x:Static res:Strings.Username}" />

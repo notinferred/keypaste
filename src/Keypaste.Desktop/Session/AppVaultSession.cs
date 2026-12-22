@@ -1964,7 +1964,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         catch (VaultException e)
         {
-            return new WriteResult<T>(WriteOutcome.Failed, Reason: e.Message);
+            return new WriteResult<T>(WriteOutcome.Failed, Reason: e.Message) { Refusal = e };
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(UnlockedNow()?.Vault, opened.Vault))
         {

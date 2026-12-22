@@ -34,7 +34,6 @@ internal sealed class RunApprovalViewModel : PromptViewModel
             [var one] => $"{one} changes how programs start.",
             var several => $"{string.Join(", ", several)} change how programs start.",
         };
-        Named = ShortCommand(prompt.Command);
         VariablesShown = Variables.Count == 0 ? "none" : string.Join(", ", Variables.Select(variable => variable.Name));
         Reason = prompt.Reason;
         Scrubbed = prompt.ReasonWasAltered ? "The reason is not what the agent sent: it was scrubbed." : string.Empty;
@@ -95,9 +94,6 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     internal string Scrubbed { get; }
 
     internal string Truncation { get; }
-
-    /// <summary>The command as the question names it, cut so it never wraps a line; the facts hold all of it.</summary>
-    internal string Named { get; }
 
     /// <summary>The longest command a question or consequence names.</summary>
     internal const int CommandLength = 24;

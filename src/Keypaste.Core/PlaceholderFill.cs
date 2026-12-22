@@ -21,12 +21,15 @@ public sealed class PlaceholderFill
     /// </summary>
     public string? Refusal { get; }
 
+    /// <summary>Whether what refused the value is a placeholder in it, rather than a reason of the value's own.</summary>
+    internal bool IsPlaceholder { get; private init; }
+
     /// <summary>Each distinct non-empty secret text filled in at any depth, so a run's output can be scrubbed of it; a known plain field's own value, such as a port, is not one.</summary>
     internal IReadOnlyList<string> Parts { get; }
 
     internal static PlaceholderFill Filled(string value, IReadOnlyList<string> parts) => new(value, null, parts);
 
-    internal static PlaceholderFill Refused(PlaceholderRefusal refusal) => new(null, refusal.Reason, []);
+    internal static PlaceholderFill Refused(PlaceholderRefusal refusal) => new(null, refusal.Reason, []) { IsPlaceholder = true };
 
     /// <summary>A value that cannot leave for a reason of its own, completing a sentence about the value.</summary>
     internal static PlaceholderFill Refused(string reason) => new(null, reason, []);

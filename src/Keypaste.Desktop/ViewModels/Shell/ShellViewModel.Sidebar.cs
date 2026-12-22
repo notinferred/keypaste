@@ -98,7 +98,6 @@ internal sealed partial class ShellViewModel
     internal bool ShowsSidebar => !ShowsRail;
 
     /// <summary>View › Hide sidebar and Show sidebar: the sidebar folds to the icon rail, or opens again where the window has room for it.</summary>
-    [RelayCommand]
     internal void ToggleSidebar() => SidebarHidden = !SidebarHidden;
 
     /// <summary>The order of the places at the sidebar's foot.</summary>
@@ -161,12 +160,9 @@ internal sealed partial class ShellViewModel
 
             _projects = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(HasProjects));
             RebuildSidebar();
         }
     }
-
-    internal bool HasProjects => _projects.Count > 0;
 
     /// <summary>The sidebar row for where the shell is, or null on a place the sidebar does not list. Choosing a row goes there.</summary>
     internal object? SelectedSidebarRow
@@ -566,19 +562,6 @@ internal sealed partial class ShellViewModel
     [RelayCommand]
     private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
 
-    /// <summary>New's face: a project on Environments, else an item of the kind of the place in view, or a login, saving in the vault in view.</summary>
-    [RelayCommand]
-    private void NewHere()
-    {
-        if (NewStartsProject)
-        {
-            NewProject();
-            return;
-        }
-
-        OnItemsPlace()?.BeginAddCommand.Press();
-    }
-
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {_itemsVault.Title}";
 
@@ -869,7 +852,6 @@ internal sealed partial class ShellViewModel
 
         _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Members).Distinct().Count()))];
         OnPropertyChanged(nameof(Projects));
-        OnPropertyChanged(nameof(HasProjects));
         RebuildSidebar();
     }
 

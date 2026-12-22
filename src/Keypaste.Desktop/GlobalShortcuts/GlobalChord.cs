@@ -72,18 +72,6 @@ internal sealed record GlobalChord(ChordModifiers Modifiers, ChordKey Key)
     internal string Text =>
         string.Join('+', _written.Where(part => Modifiers.HasFlag(part.Modifier)).Select(part => part.Text).Append(Key == ChordKey.K ? "k" : "space"));
 
-    /// <summary>The chord as the platform writes it: ⌃⌥⇧⌘K on a Mac, Ctrl+Alt+Shift+K elsewhere.</summary>
-    internal string Shown(bool mac)
-    {
-        var key = Key == ChordKey.K ? "K" : "Space";
-
-        return mac
-            ? string.Concat(Mark(ChordModifiers.Control, "⌃"), Mark(ChordModifiers.Alt, "⌥"), Mark(ChordModifiers.Shift, "⇧"), Mark(ChordModifiers.Command, "⌘"), key)
-            : string.Concat(Mark(ChordModifiers.Control, "Ctrl+"), Mark(ChordModifiers.Alt, "Alt+"), Mark(ChordModifiers.Shift, "Shift+"), key);
-
-        string Mark(ChordModifiers modifier, string mark) => Modifiers.HasFlag(modifier) ? mark : string.Empty;
-    }
-
     /// <summary>
     /// The chord <c>app.toml</c>'s text names on this platform: the default where it names none, nothing for <c>off</c>,
     /// and nothing for a chord this platform does not offer, since taking a key from every other app is not to be guessed at.

@@ -1,7 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -38,7 +38,6 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         HasSettings = AgentNames.IsNamed(card.Label);
         Label = HasSettings ? card.Label : null;
         Title = card.Tool?.DisplayName ?? McpClientCatalog.Find(card.Name)?.DisplayName ?? card.Label ?? card.Name;
-        Initials = InitialsOf(Title);
         Named = Label is { } label && !string.Equals(label, card.Tool?.Id ?? McpClientCatalog.Find(card.Name)?.Id, StringComparison.Ordinal) && !string.Equals(label, Title, StringComparison.Ordinal)
             ? label
             : string.Empty;
@@ -59,8 +58,6 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
     internal string Named { get; }
 
     internal bool HasNamed => Named.Length > 0;
-
-    internal string Initials { get; }
 
     /// <summary>The name an agent gave, from which Give it a name… suggests a label.</summary>
     internal string GivenName => _card.Name;
@@ -165,8 +162,6 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool OffersRepair { get; set; }
 
-    internal bool OffersToolActions => OffersRepair || OffersDisconnect;
-
     /// <summary>Whether its settings are open; opening them the first time reads them.</summary>
     internal bool IsOpen
     {
@@ -202,7 +197,6 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Icon));
             OnPropertyChanged(nameof(OffersConnect));
             OnPropertyChanged(nameof(OffersDisconnect));
-            OnPropertyChanged(nameof(OffersToolActions));
         }
 
         List<AgentSession> sessions = [.. card.Sessions.Select(session => new AgentSession(session.Folder ?? "—", Asked(session.LastRequestAt)))];
@@ -230,13 +224,11 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         StatusDetail = card.Presence?.State is McpToolState.CannotTell or McpToolState.Problem ? card.Presence.Reason : null;
         Source = card switch
         {
-            { Presence.State: McpToolState.Connected, Configuration: { } path } => UseText.ConnectedThrough(UnlockViewModel.HomeShort(path)),
+            { Presence.State: McpToolState.Connected, Configuration: { } path } => UseText.ConnectedThrough(HomeFolder.Shorten(path)),
             { Presence.State: McpToolState.NotConnected } => UseText.FoundHere,
             _ => State,
         };
     }
-
-    partial void OnOffersRepairChanged(bool value) => OnPropertyChanged(nameof(OffersToolActions));
 
     /// <summary>Which vaults the connected tool reaches, as its registration says; null for a row that is no connected tool.</summary>
     internal McpVaultReach? Reach { get; private set; }
@@ -306,14 +298,6 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         {
             yield return "hasn't asked in the last 30 days";
         }
-    }
-
-    /// <summary>Two lower-case letters: the first of two words, or the first two of one (<c>cursor</c> is <c>cu</c>).</summary>
-    private static string InitialsOf(string title)
-    {
-        var words = title.Split(['-', ' ', '_', '.'], StringSplitOptions.RemoveEmptyEntries);
-        var initials = words.Length > 1 ? $"{words[0][0]}{words[1][0]}" : words.FirstOrDefault() ?? string.Empty;
-        return new string([.. initials.Take(2)]).ToLowerInvariant();
     }
 
     /// <summary>What a screen reader says for the row in the list: its name and what it is now.</summary>

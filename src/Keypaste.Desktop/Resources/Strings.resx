@@ -73,7 +73,6 @@
   <data name="LockThisVault" xml:space="preserve"><value>Lock this vault</value></data>
   <data name="CloseVault" xml:space="preserve"><value>Close vault</value></data>
   <data name="AllVaults" xml:space="preserve"><value>All vaults</value></data>
-  <data name="ModifiedValue" xml:space="preserve"><value>Modified {0}</value></data>
   <data name="OpenAsItsOwnVault" xml:space="preserve"><value>Open as its own vault</value></data>
   <data name="RotateValuePassword" xml:space="preserve"><value>Rotate {0}'s password? Change it where you use it too.</value></data>
   <data name="RotateValuePasswordOnValue" xml:space="preserve"><value>Rotate {0}'s password? Change it on {1} too.</value></data>
@@ -109,7 +108,6 @@
   <data name="CopyValue" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="DeleteThisReportItWontBeSent" xml:space="preserve"><value>Delete this report? It won't be sent.</value></data>
   <data name="CrashReports" xml:space="preserve"><value>Crash reports</value></data>
-  <data name="Create" xml:space="preserve"><value>Create</value></data>
   <data name="CreateAKeypasteVault" xml:space="preserve"><value>Create a keypaste vault</value></data>
   <data name="CreateAVault" xml:space="preserve"><value>Create a vault…</value></data>
   <data name="CreateAndCopyLink" xml:space="preserve"><value>Create and copy link</value></data>
@@ -142,7 +140,6 @@
   <data name="Done" xml:space="preserve"><value>Done</value></data>
   <data name="Duplicate" xml:space="preserve"><value>Duplicate</value></data>
   <data name="EarlierVersions" xml:space="preserve"><value>Earlier versions</value></data>
-  <data name="EditFields" xml:space="preserve"><value>Edit fields</value></data>
   <data name="Empty" xml:space="preserve"><value>(empty)</value></data>
   <data name="EmptyTrash" xml:space="preserve"><value>Empty Trash</value></data>
   <data name="EnterFullScreen" xml:space="preserve"><value>Enter full screen</value></data>
@@ -183,7 +180,6 @@
   <data name="Imported" xml:space="preserve"><value>Imported</value></data>
   <data name="Items" xml:space="preserve"><value>Items</value></data>
   <data name="ItemsYouCanAdd" xml:space="preserve"><value>Items you can add</value></data>
-  <data name="KeePassItemID" xml:space="preserve"><value>KeePass item ID</value></data>
   <data name="KeePassXCsDatabases" xml:space="preserve"><value>KeePassXC's databases</value></data>
   <data name="KeepBoth" xml:space="preserve"><value>Keep both</value></data>
   <data name="KeepBothLandsEachBesideYoursUnderX77358f" xml:space="preserve"><value>Keep both lands each beside yours under a numbered name, such as GitHub (2). Nothing in your vault is replaced.</value></data>
@@ -306,7 +302,6 @@
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
   <data name="Separator" xml:space="preserve"><value>Separator</value></data>
   <data name="ServedFromAnEarlierApprovalUnderAXde6ddd" xml:space="preserve"><value>Served from an earlier approval, under a reason you never saw.</value></data>
-  <data name="SetANewMasterPassword" xml:space="preserve"><value>Set a new master password</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
@@ -544,7 +539,6 @@
   <data name="ExampleItemTitle" xml:space="preserve"><value>github</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
   <data name="DefaultVault" xml:space="preserve"><value>Default vault</value></data>
-  <data name="Show" xml:space="preserve"><value>Show</value></data>
   <data name="AToolAlreadyRunningKeepsItsVault" xml:space="preserve"><value>An AI tool that is already running keeps its vault until it restarts</value></data>
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
   <data name="Window" xml:space="preserve"><value>Window</value></data>
@@ -572,7 +566,6 @@
   <data name="KeypasteMovedTurnOnAgain" xml:space="preserve"><value>keypaste moved, so turn it on again</value></data>
   <data name="AnotherProgramAnswersItsExtension" xml:space="preserve"><value>Another program answers its extension</value></data>
   <data name="ExtensionNotInstalled" xml:space="preserve"><value>Extension not installed</value></data>
-  <data name="KeyFileLower" xml:space="preserve"><value>key file</value></data>
   <data name="KeepAsItIs" xml:space="preserve"><value>Keep as it is</value></data>
   <data name="ClosingTheWindowKeepsKeypasteRunning" xml:space="preserve"><value>Closing the window keeps keypaste running, and open vaults stay unlocked until they lock</value></data>
   <data name="MinimizingTheWindowPutsItInTheTray" xml:space="preserve"><value>Minimizing the window puts it in the tray instead of the taskbar, except while a request waits for you</value></data>
@@ -649,7 +642,6 @@
   <data name="OneLineOfThisLogCouldNotBeRead" xml:space="preserve"><value>1 line of this log could not be read as a record. Check log integrity says why.</value></data>
   <data name="CheckLogIntegrity" xml:space="preserve"><value>Check log integrity</value></data>
   <data name="ConnectAnAIToolEllipsis" xml:space="preserve"><value>Connect an AI tool…</value></data>
-  <data name="Running" xml:space="preserve"><value>Running…</value></data>
   <data name="PasswordProtection" xml:space="preserve"><value>Password protection</value></data>
   <data name="ThisVaultProtectsItsPasswordWithOlderSettings" xml:space="preserve"><value>This vault protects its password with older settings, which make each guess at it cheaper for anyone who has a copy of the file.</value></data>
   <data name="KeyDerivationNowAndAfterValue" xml:space="preserve"><value>Now {0}. Strengthen changes it to {1}.</value></data>
@@ -910,7 +902,7 @@
   <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
   <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
   <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review.</value></data>
-  <data name="HiddenFilesLinux" xml:space="preserve"><value>Hidden files: Ctrl+H</value></data>
+  <data name="HiddenFilesValue" xml:space="preserve"><value>Hidden files: {0}</value></data>
   <data name="ImportFromFolderLabel" xml:space="preserve"><value>Import from folder…</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
@@ -1071,7 +1063,6 @@
   <data name="BuiltFromValue" xml:space="preserve"><value>Built from {0}</value></data>
   <data name="FieldNoLongerProtected" xml:space="preserve"><value>This field will no longer be protected.</value></data>
   <data name="LoginChoiceWindowTitle" xml:space="preserve"><value>keypaste: which login gets the new password</value></data>
-  <data name="UpdateWhichLogin" xml:space="preserve"><value>Update which login?</value></data>
   <data name="SiteChangedAPasswordValue" xml:space="preserve"><value>{0} changed a password. Pick the login it belongs to; its old password moves to History.</value></data>
   <data name="SavedLoginsThatMatchThisSite" xml:space="preserve"><value>Saved logins that match this site</value></data>
   <data name="SaveAsNewLogin" xml:space="preserve"><value>Save as new login</value></data>
@@ -1111,7 +1102,6 @@
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
   <data name="Options" xml:space="preserve"><value>Options</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
-  <data name="UseValueAsPassword" xml:space="preserve"><value>Use {0} as the password</value></data>
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
@@ -1434,7 +1424,6 @@
   <data name="UseTouchId" xml:space="preserve"><value>Use Touch ID</value></data>
   <data name="UseWindowsHello" xml:space="preserve"><value>Use Windows Hello</value></data>
   <data name="AddThisLineToValue" xml:space="preserve"><value>Add it to {0} yourself. keypaste never edits that file.</value></data>
-  <data name="TerminalNowRunsKeypasteFromValue" xml:space="preserve"><value>A terminal now runs keypaste from {0}.</value></data>
   <data name="OpenAKeePassFile" xml:space="preserve"><value>Open a KeePass file</value></data>
   <data name="OpenAFileEllipsis" xml:space="preserve"><value>Open a file…</value></data>
   <data name="UnlockingAnswersNoneOfThese" xml:space="preserve"><value>Unlocking answers none of these.</value></data>

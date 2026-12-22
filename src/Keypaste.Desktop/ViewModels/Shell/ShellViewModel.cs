@@ -299,12 +299,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal CaptureWarning CaptureWarning { get; init; } = new();
 
-    /// <summary>Every destination, in sidebar order.</summary>
-    /// <remarks>The trailing underscore keeps it from colliding with the <see cref="Navigation.Destinations"/> class.</remarks>
-#pragma warning disable CA1822
-    internal IReadOnlyList<Destination> Destinations_ => Navigation.Destinations.All;
-#pragma warning restore CA1822
-
     /// <summary>Goes up from a screen to the screen or place it sits under.</summary>
     internal RelayCommand BackCommand { get; }
 
@@ -487,7 +481,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The titlebar's status line: whether the file holds what is open.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
     internal partial string VaultSaveWords { get; private set; } = string.Empty;
 
     /// <summary>The colour of the titlebar's dot.</summary>
@@ -502,7 +495,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal bool VaultStatusDanger => VaultStatusTone == StatusTone.Danger;
 
     /// <summary>Whether the title bar says the vault file's state: while it doesn't hold what is open, and once another program's save was taken in.</summary>
-    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || VaultSaveWords.StartsWith("updated ", StringComparison.Ordinal);
+    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || TookInAnotherSave;
+
+    /// <summary>Whether the file holds what is open after another program's save was taken in.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
+    internal partial bool TookInAnotherSave { get; private set; }
 
     /// <summary>The titlebar's tooltip: when the file was saved, and where it is.</summary>
     [ObservableProperty]
@@ -638,7 +636,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Find's first chord on the search field, in the platform's own spelling.</summary>
-    public static string SearchShortcut => OperatingSystem.IsMacOS() ? "⌘F" : "Ctrl F";
+    public static string SearchShortcut => ShortcutText.Chord("F");
 
     /// <summary>What the toast band is saying.</summary>
     internal ToastStack Toasts { get; }
@@ -1283,7 +1281,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1647,7 +1645,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The receive sheet's first fetch, for a test to wait on.</summary>
     internal Task ReceivedOpening { get; private set; } = Task.CompletedTask;
 
-    [RelayCommand]
     private void CloseReceived()
     {
         var received = Received;
@@ -1669,7 +1666,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Share = share;
     }
 
-    [RelayCommand]
     private void CloseShare()
     {
         var share = Share;
@@ -2000,6 +1996,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             VaultSaveWords = string.Empty;
             VaultStatusDetail = string.Empty;
             VaultStatusTone = StatusTone.Ok;
+            TookInAnotherSave = false;
             VaultChanged = null;
             return;
         }
@@ -2036,6 +2033,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             VaultSaveStatus.ChangedOnDisk => ("changed on disk", StatusTone.Danger),
             _ => ("file unreadable", StatusTone.Danger),
         };
+
+        TookInAnotherSave = state.Status == VaultSaveStatus.Saved && _updatedAt.ContainsKey(session);
 
         VaultStatusDetail = (state.Status, _updatedAt.TryGetValue(session, out var at) ? at : (DateTimeOffset?)null, state.SavedAt) switch
         {

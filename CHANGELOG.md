@@ -10,6 +10,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Security
 
+- **Closed forms:** A New item form, an item's edit and a one-time code keep nothing of what they held once you close them or the vault locks: the title, username, website, host, key name, notes, custom fields, pasted lines and the last code.
 - **One-time code setup keys:** In keypaste 1.0.1 and 1.0.2, a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gave its setup key, from which every later code can be made, wherever its value was read: to an agent that asked for it, to any agent unasked under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`. Every path now gives only its current code. If an agent could reach such a field, set the one-time code up again at its site ([SECURITY](SECURITY.md#supported-versions)).
 - **Field types on every path:** A field's type now decides what leaves keypaste wherever a value is read: agents' requests, listings and suggestions, `keypaste run` and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, share links, a project's export and `.env` copy, and `keypaste get` and `show --reveal`. A one-time code gives only its current code, and a Private key or a Passkey gives nothing unless a rule naming it, confirmed in the app, allows it. A File reaches only a run or an agent that asks for it. A field with no type counts as Secret.
 
@@ -33,6 +34,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Your home folder as `~`.** The lock screen, key file, project folder and AI tool screens shorten your home folder by one rule. A vault or key file kept directly in it now shows `~` instead of the full path. On a Mac or Windows a project folder's path is shortened whatever its capitals.
 - **Search.** Choosing a folder or All items clears the search and its filters, even if you choose the same place again.
 - **Vault menu.** The menu starts with the open vaults. Each name shows just its lock state beside it. Item counts remain in the sidebar.
 - **Password generator.** The wider preview shows up to three lines at once. Longer passwords and passphrases scroll inside it, and Copy and Use stay in view even at larger text sizes. Select visible text by dragging or using Shift and the arrow keys. Ctrl+A or ⌘A selects it all. Ctrl+C or ⌘C copies the whole password or passphrase, even when only part is selected. Cut is disabled. History keeps the whole generated value once. Saving a new item links its chosen password and keeps any copied alternatives in history.
@@ -49,6 +51,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Empty lists.** The Activity log shows a link beside an empty filter’s message when more rows are available. The message can wrap in a narrow pane.
 - **Desktop row actions.** Point at a row or move the keyboard into it to see its actions. In narrow windows, Save a copy and Go to field keep their icons, tooltips and screen reader names. The Copy label and its shortcut give way to keep one-time codes readable. Pressing Return twice on the eye shows and hides the value without starting an edit.
 - **Desktop tables.** Details and Settings give names and values consistent spacing. In narrow windows, long names leave room for the value and its controls. Type and rules, a one-time code's setup, a database's users and a stage's items sit in the same outlined table, and lists in sheets have a line between rows. A machine name in Trash is in the monospace, as the item shows it.
+- **Desktop shortcuts.** Windows and Linux write every shortcut one way, such as Ctrl K or Ctrl Shift C, in tooltips, hints, menus and Settings. Some places used a + between the keys before.
 - **Desktop choices.** Dropdowns mark the current choice with a check. The Log and Agents menus tell screen readers which value is in effect.
 - **Desktop forms.** A field shows a thin line at rest, a blue line while you type and a red line when it needs correcting. The unlock card keeps the password prompt visible as you type. Switches without a caption line up with the end of the row. Every empty field shows its prompt in one readable grey, and what you type starts where its label and line do. New item's password hint is the size of the other fields' hints.
 - **Desktop buttons.** Links share a lighter blue in forms, strips and floating notices. End stays red where it ends an agent's access. Unavailable buttons keep their size and show dim text with a thin outline. A busy button keeps its usual colours.

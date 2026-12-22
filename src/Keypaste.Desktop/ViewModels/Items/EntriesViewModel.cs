@@ -441,10 +441,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal string DeletePrompt =>
         Selected is { } row ? $"Delete {row.DisplayName} for good?" : string.Empty;
 
-    /// <summary>Whether the open item's Copy password holds the view's amber: not while a form here shows a primary of its own, since a view has one amber element.</summary>
-    internal bool CopyPasswordIsPrimary =>
-        !IsAdding && _detail is not { HasOwnPrimary: true };
-
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
 
@@ -518,7 +514,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
             if (SetProperty(ref _detail, value))
             {
-                OnPropertyChanged(nameof(CopyPasswordIsPrimary));
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
                 // Disposed on the way out, not left to a collection: it holds a username, a URL and
@@ -614,7 +609,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(Selected));
                 OnPropertyChanged(nameof(ListedRows));
                 OnPropertyChanged(nameof(ListSelection));
-                OnPropertyChanged(nameof(CopyPasswordIsPrimary));
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
                 OnPropertyChanged(nameof(DeletePrompt));
@@ -675,7 +669,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         if (e.PropertyName == nameof(EntryDetailViewModel.HasOwnPrimary))
         {
-            OnPropertyChanged(nameof(CopyPasswordIsPrimary));
         }
     }
 
@@ -692,12 +685,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Opens the form of the template it is given.</summary>
     internal RelayCommand<ItemTemplate> BeginAddOfKindCommand { get; }
-
-    /// <summary>Goes to Activity, where each agent's use of the item is told in full; the shell's.</summary>
-    internal Action? ShowActivity { get; init; }
-
-    [RelayCommand]
-    private void OpenActivity() => ShowActivity?.Invoke();
 
     /// <summary>The open vaults a new item can be saved in, the one in view first; the shell gives them, and alone the vault in view is the one.</summary>
     internal Func<IReadOnlyList<SaveInChoice>>? SaveInPlaces { get; init; }
@@ -995,9 +982,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Open(ItemTemplate.Database);
         _newItem?.StartAsUserOf(connection);
     }
-
-    /// <summary>Selects <paramref name="name"/> where the list now holds it.</summary>
-    internal void SelectListed(EntryName name, AppVaultSession vault) => SelectIfListed(name, vault);
 
     private void Reselect(EntryName name, AppVaultSession vault)
     {

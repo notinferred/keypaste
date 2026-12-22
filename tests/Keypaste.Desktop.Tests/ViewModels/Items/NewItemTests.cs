@@ -536,7 +536,7 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Equal(8, form.SuggestedUsernames.Count);
         Assert.Contains("8 usernames", form.SuggestedUsernamesSpoken, StringComparison.Ordinal);
-        Assert.Equal(8, form.UsedUsernames.Count(username => form.UsernameFilter("example", username)));
+        Assert.Equal(8, form.SuggestUsernames("example").Count);
 
         form.Dispose();
 
@@ -655,12 +655,13 @@ public sealed class NewItemTests : IDisposable
             form.CustomFields[^1].Name = field;
         }
 
+        var isPreset = form.PresetCustomFields.Any(custom => custom.Name == field);
         Type(form.CustomFields.Single(custom => custom.Name == field).Secret, "4111");
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "mine"));
         Assert.Equal([tag], item.Tags);
-        Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Secret }], item.Fields);
+        Assert.Equal([new EntryField(field, true, false) { Type = isPreset ? null : FieldType.Secret }], item.Fields);
         Assert.Equal("4111", item.Read(field));
         Assert.Equal(FieldType.Secret, FieldTypes.OfRequest(field, item.Entry.Kind, item.Fields[0].Type, isProtected: true));
     }
@@ -848,6 +849,30 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Null(_entries.NewItem);
         Assert.True(form.KeyValue.IsZeroed);
+    }
+
+    /// <summary>A save the vault's file refuses leaves the form open with everything as it was typed.</summary>
+    [Fact]
+    public void A_failed_save_keeps_everything_typed()
+    {
+        var form = NewItemForm.Open(_entries, "gitlab", ItemTemplate.Login);
+        form.Username = "ada";
+        form.Url = "https://gitlab.example";
+        form.AddFieldCommand.Execute(NewItemField.Notes);
+        form.Notes = "typed notes";
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        var custom = form.CustomFields[^1];
+        custom.Name = "Region";
+        custom.Value = "eu-west-1";
+        Type(form.Password, "pw-typed");
+
+        File.WriteAllText(_vaultPath, "not a vault");
+        _entries.ConfirmAddCommand.Press();
+
+        Assert.Same(form, _entries.NewItem);
+        Assert.Equal(("gitlab", "ada", "https://gitlab.example", "typed notes"), (form.Title, form.Username, form.Url, form.Notes));
+        Assert.Equal(("Region", "eu-west-1"), (custom.Name, custom.Value));
+        Assert.Equal("pw-typed", form.Password.Compose());
     }
 
     private static void Type(SecretField field, string text)

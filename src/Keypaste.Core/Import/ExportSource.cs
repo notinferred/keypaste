@@ -123,7 +123,8 @@ public sealed class ExportSource : IDisposable
     /// with no history item of its own, under a later second than every version it carries. The edit names each
     /// new item, and a taken-back one names everything.
     /// </remarks>
-    /// <exception cref="VaultException">The plan is refused or no longer matches the vault, or adding failed. Nothing was imported.</exception>
+    /// <exception cref="ImportRefusedException">The plan is refused or no longer matches the vault.</exception>
+    /// <exception cref="VaultException">Adding failed. Nothing was imported.</exception>
     /// <exception cref="Exception">Whatever <paramref name="save"/> threw, once everything was taken back.</exception>
     public ImportResult Commit(Vault target, ExportPlan plan, Action<Vault> save)
     {
@@ -134,12 +135,12 @@ public sealed class ExportSource : IDisposable
 
         if (plan.Refusal is { } refusal)
         {
-            throw new VaultException($"Nothing was imported: {refusal}.");
+            throw new ImportRefusedException($"Nothing was imported: {refusal}.");
         }
 
         if (!Plan(target, plan.Into, plan.Decisions).SameAs(plan))
         {
-            throw new VaultException("Nothing was imported: the vault changed since the preview. Preview the import again.");
+            throw new ImportRefusedException("Nothing was imported: the vault changed since the preview. Preview the import again.");
         }
 
         List<ImportedEntry> entries = [.. plan.Rows.Where(row => row.Lands is not null).Select(row => Entry(row.Lands!, Items[row.Index]))];

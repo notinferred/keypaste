@@ -1,4 +1,3 @@
-using Avalonia.Data.Converters;
 using Keypaste.Core;
 using Keypaste.Core.Online;
 using Keypaste.Desktop.Clipboard;
@@ -26,15 +25,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 {
     /// <summary>What <see cref="Ttl"/> offers.</summary>
     internal static readonly IReadOnlyList<string> TtlOptions = ["1h", "24h", "7d"];
-
-    /// <summary>Says one of <see cref="TtlOptions"/> as the dialog offers it.</summary>
-    public static readonly FuncValueConverter<string, string> TtlInWords = new(ttl => ttl switch
-    {
-        "1h" => "1 hour",
-        "24h" => "24 hours",
-        "7d" => "7 days",
-        _ => ttl ?? string.Empty,
-    });
 
     /// <summary>What <see cref="Views"/> offers.</summary>
     internal static readonly IReadOnlyList<int> ViewOptions = [1, 3, 10];
@@ -171,9 +161,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>The title of the item an item's Share… opened this for, as its pane draws it.</summary>
     internal string ItemTitle => _item is { } item ? EntryNameSanitizer.Sanitize(item.Title).Text : SelectedWhat ?? string.Empty;
-
-    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its tile's hue as everywhere else.</summary>
-    internal Guid ItemHue => Guid.TryParseExact(_item?.Uuid, "N", out var id) ? id : Guid.Empty;
 
     /// <summary>The item's fields with a value, each checked to go in the link; all of them by default, the whole item.</summary>
     [ObservableProperty]

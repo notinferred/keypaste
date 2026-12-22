@@ -54,8 +54,6 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
-    <!-- An item shows its kind's icon. Keep the generated service catalog out of the app. -->
-    <AvaloniaXaml Remove="Theme/Icons/ServiceIcons.axaml" />
   </ItemGroup>
 
   <!-- Only ci.yml's packages name where crash reports go; a source build sends none. -->

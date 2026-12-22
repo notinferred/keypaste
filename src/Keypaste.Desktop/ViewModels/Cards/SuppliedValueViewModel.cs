@@ -44,7 +44,7 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
 
     /// <summary>Where it goes, the first to start.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Warning), nameof(Consequence), nameof(Replaces), nameof(ReplaceLine), nameof(ChosenText))]
+    [NotifyPropertyChangedFor(nameof(Warning), nameof(Consequence), nameof(Replaces), nameof(ReplaceLine))]
     internal partial SuppliedTargetRow? Chosen { get; set; }
 
     partial void OnChosenChanged(SuppliedTargetRow? value)
@@ -58,9 +58,6 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
     internal partial bool ConfirmsReplace { get; set; }
 
     partial void OnConfirmsReplaceChanged(bool value) => Refresh();
-
-    /// <summary>The chosen place, as the picker shows it.</summary>
-    internal string ChosenText => Chosen?.Text ?? string.Empty;
 
     /// <summary>Whether the chosen place holds a value Save replaces.</summary>
     internal bool Replaces => Chosen?.Replaces == true;

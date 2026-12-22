@@ -8,12 +8,9 @@ internal sealed partial class KindRule : ObservableObject
 {
     internal KindRule(RuledType category, string name, ICommand choose)
     {
-        Category = category;
         Name = name;
         Choices = [.. new AccessRule?[] { null, AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.Select(rule => new RuleChoice(category, rule, command: choose))];
     }
-
-    internal RuledType Category { get; }
 
     /// <summary>The type as its row names it.</summary>
     internal string Name { get; }

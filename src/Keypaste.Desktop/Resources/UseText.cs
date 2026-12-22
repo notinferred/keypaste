@@ -169,9 +169,6 @@ internal static class UseText
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 
-    /// <summary>A generated password's Use in Details, naming it by its time.</summary>
-    internal static string UseAsPassword(string label) => string.Format(CultureInfo.CurrentCulture, Strings.UseValueAsPassword, label);
-
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
@@ -290,6 +287,15 @@ internal static class UseText
             : string.Format(CultureInfo.CurrentCulture, Strings.ValueDays, hours / 24);
     }
 
+    /// <summary>A lifetime the Share sheet offers for a link, such as "24 hours" for <c>24h</c>.</summary>
+    internal static string ShareLifetime(string? ttl) => ttl switch
+    {
+        "1h" => "1 hour",
+        "24h" => "24 hours",
+        "7d" => "7 days",
+        _ => ttl ?? string.Empty,
+    };
+
     /// <summary>What Add to vault did, with how many fields it left out.</summary>
     internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0
         ? string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValue, title, vault)
@@ -327,8 +333,6 @@ internal static class UseText
     internal static string RotatePassword(string item, string? host) => host is null
         ? string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePassword, item)
         : string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePasswordOnValue, item, host);
-
-    internal static string Modified(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ModifiedValue, when);
 
     internal static string CopyInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.CopyIntoValue, vault);
 
@@ -722,9 +726,6 @@ internal static class UseText
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
 
-    /// <summary>What first run's terminal switch linked: "A terminal now runs keypaste from /usr/local/bin/keypaste."</summary>
-    internal static string TerminalNowRunsKeypasteFrom(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TerminalNowRunsKeypasteFromValue, path);
-
     /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
     internal static string InDays(int days) => days switch
     {
@@ -985,6 +986,13 @@ internal static class UseText
 
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
+
+    /// <summary>Why an import did nothing: a refused one's reason already says that nothing was imported, a failed copy's or save's doesn't.</summary>
+    internal static string ImportNotDone(string reason, bool refused) =>
+        refused ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+
+    /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
+    internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);
 
     /// <summary>The search field's accessible name, with the scope the hidden pill would name.</summary>
     internal static string SearchWithScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithScopeValue, scope);

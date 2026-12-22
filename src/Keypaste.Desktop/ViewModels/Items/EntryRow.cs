@@ -49,14 +49,11 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
             {
                 _use = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Use)));
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsInUse)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRecent)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsIdle)));
             }
         }
     }
-
-    internal bool IsInUse => _use == EntryUseState.InUse;
 
     private EntryUseState _agentUse;
 

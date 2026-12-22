@@ -11,9 +11,6 @@ internal sealed record EnvEnvironmentEntries(string Name, bool IsProtected, IRea
 {
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
 
-    /// <summary>The section's heading, in capitals as the design writes table headers.</summary>
-    internal string Heading => DisplayName.ToUpperInvariant();
-
     internal bool HasMembers => Members.Count > 0;
 
     internal string AddName => $"Add an item to {DisplayName}";

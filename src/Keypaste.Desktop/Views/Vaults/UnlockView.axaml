@@ -20,7 +20,7 @@
 
             <vault:FirstRunView Name="FirstRun" DataContext="{Binding FirstRun}" IsVisible="{Binding $parent[vault:UnlockView].((vm:UnlockViewModel)DataContext).ShowsFirstRunStep, FallbackValue=False}" />
 
-            <vault:UnlockForm Name="Form" Classes="full-window">
+            <vault:UnlockForm Name="Form">
               <vault:UnlockForm.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                   <Binding Path="!ShowsFirstRunStep" />

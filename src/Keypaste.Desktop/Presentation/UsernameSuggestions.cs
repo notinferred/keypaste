@@ -1,5 +1,4 @@
 using System.Globalization;
-using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
@@ -24,16 +23,8 @@ internal sealed class UsernameSuggestions
     private string? _matchedText;
     private IReadOnlyList<string> _matched = [];
 
-    /// <summary>Every username the vault uses, which a username box holds as its items and narrows with a <see cref="Filter"/>.</summary>
+    /// <summary>Every username the vault uses, which a username box holds as its items and narrows by <see cref="Matching"/>.</summary>
     internal IReadOnlyList<string> Used { get; }
-
-    /// <summary>A username box's filter, which shows exactly what <paramref name="suggested"/> offers for its text, so the list and its spoken count follow one rule.</summary>
-    internal static AutoCompleteFilterPredicate<object?> Filter(Func<string, IReadOnlyList<string>> suggested)
-    {
-        ArgumentNullException.ThrowIfNull(suggested);
-
-        return (typed, item) => item is string username && suggested(typed ?? string.Empty).Contains(username, StringComparer.Ordinal);
-    }
 
     /// <summary>At most eight used usernames holding what is typed, whatever its case, leaving out the one typed exactly.</summary>
     internal IReadOnlyList<string> Matching(string typed)

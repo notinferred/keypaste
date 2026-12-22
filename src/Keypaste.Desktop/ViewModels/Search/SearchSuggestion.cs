@@ -72,10 +72,8 @@ internal sealed partial class SearchSuggestion : ObservableObject
 
     /// <summary>What the row's tooltip says: how an item is copied or opened from the keyboard; nothing for other rows.</summary>
     internal string? KeysHint => Kind != SuggestionKind.Item ? null
-        : _handsBack ? UseText.CopyWithKeys(ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
-        : UseText.CopyOrOpenWithKeys(ShortcutText.Chord(ReturnKey), ReturnKey);
-
-    private static string ReturnKey => OperatingSystem.IsMacOS() ? "↩" : "Enter";
+        : _handsBack ? UseText.CopyWithKeys(ShortcutText.ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
+        : UseText.CopyOrOpenWithKeys(ShortcutText.Chord(ShortcutText.ReturnKey), ShortcutText.ReturnKey);
 
     /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
     internal string? Writes { get; }

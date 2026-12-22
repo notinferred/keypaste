@@ -175,8 +175,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             if (SetProperty(ref _confirming, value))
             {
                 OnPropertyChanged(nameof(IsConfirming));
-                OnPropertyChanged(nameof(ConfirmText));
-                OnPropertyChanged(nameof(ConfirmAction));
                 OnPropertyChanged(nameof(Form));
             }
         }
@@ -189,12 +187,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
     /// <summary>Whether a change that releases a type unasked waits on the person's confirmation.</summary>
     internal bool IsConfirming => Confirming is not null;
-
-    /// <summary>What the person confirms the agent will then receive.</summary>
-    internal string ConfirmText => Confirming?.Text ?? string.Empty;
-
-    /// <summary>The confirming button's words, naming its result.</summary>
-    internal string ConfirmAction => Confirming?.Action ?? string.Empty;
 
     internal IRelayCommand<SettingChoice> ChooseCommand { get; }
 

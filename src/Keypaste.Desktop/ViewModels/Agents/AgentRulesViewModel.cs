@@ -207,7 +207,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
                 OnPropertyChanged(nameof(IsConfirming));
                 OnPropertyChanged(nameof(ConfirmText));
                 OnPropertyChanged(nameof(ConfirmAction));
-                OnPropertyChanged(nameof(ConfirmCaption));
                 OnPropertyChanged(nameof(Form));
             }
         }
@@ -221,9 +220,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
     /// <summary>The confirming button's words, naming its result.</summary>
     internal string ConfirmAction => Confirming?.Action ?? string.Empty;
-
-    /// <summary>Where the person undoes it once confirmed.</summary>
-    internal string ConfirmCaption => Confirming?.Caption ?? string.Empty;
 
     /// <summary>The waiting change as DESIGN's Confirmation form draws it, or null.</summary>
     internal LooseningForm? Form => Confirming is { } waiting

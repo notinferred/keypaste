@@ -192,9 +192,6 @@ internal sealed partial class GeneratorPopover : UserControl
         }
     }
 
-    /// <summary>Whether a new value still shows on its own; a test seam for the hiding rules.</summary>
-    internal bool ShowsOnItsOwn => _showsOnItsOwn;
-
     private void Enter()
     {
         _card.Transitions = null;

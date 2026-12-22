@@ -670,8 +670,10 @@ internal static partial class ScreenDrawing
         Words("merging", StatusTone.Pending);
         Save(window, output, "61-title-merging");
 
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), true);
         Words("updated 14:02", StatusTone.Ok);
         Save(window, output, "61-title-updated");
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), false);
 
         Words("file unreadable", StatusTone.Danger);
         Save(window, output, "61-title-file-unreadable");
@@ -1345,18 +1347,18 @@ internal static partial class ScreenDrawing
     /// </summary>
     private static void DrawTitleBars(DemoVault demo, string output)
     {
-        var was = WindowChrome.System;
+        var was = DrawnSystem.Current;
 
         try
         {
-            foreach (var (system, name, style) in new (TitleBarSystem, string, Avalonia.Styling.IStyle)[]
+            foreach (var (system, name, style) in new (DesktopSystem, string, Avalonia.Styling.IStyle)[]
             {
-                (TitleBarSystem.Windows, "10w-secrets-windows", WindowsCaptionButtons.FullHeight()),
-                (TitleBarSystem.Linux, "10l-secrets-linux", LinuxCaptionButtons.Circles()),
-                (TitleBarSystem.MacOS, "10m-secrets-macos", new Avalonia.Styling.Styles()),
+                (DesktopSystem.Windows, "10w-secrets-windows", WindowsCaptionButtons.FullHeight()),
+                (DesktopSystem.Linux, "10l-secrets-linux", LinuxCaptionButtons.Circles()),
+                (DesktopSystem.MacOS, "10m-secrets-macos", new Avalonia.Styling.Styles()),
             })
             {
-                WindowChrome.System = system;
+                DrawnSystem.Current = system;
                 Application.Current!.Styles.Add(style);
 
                 try
@@ -1373,7 +1375,7 @@ internal static partial class ScreenDrawing
                     var window = new MainWindow { Width = _width * InterfaceZoom.Factor, Height = _height * InterfaceZoom.Factor };
                     window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
 
-                    if (system != TitleBarSystem.MacOS)
+                    if (system != DesktopSystem.MacOS)
                     {
                         window.UseMenuButton(new MenuFlyout());
                     }
@@ -1383,7 +1385,7 @@ internal static partial class ScreenDrawing
                     var entries = Assert.IsType<EntriesViewModel>(shell.Content);
                     entries.Selected = entries.Rows.First(row => row.Title == "github");
 
-                    if (system != TitleBarSystem.MacOS)
+                    if (system != DesktopSystem.MacOS)
                     {
                         DrawnDecorations.Show(window, InterfaceZoom.Factor);
                         Save(window, output, name);
@@ -1402,7 +1404,7 @@ internal static partial class ScreenDrawing
         }
         finally
         {
-            WindowChrome.System = was;
+            DrawnSystem.Current = was;
         }
     }
 

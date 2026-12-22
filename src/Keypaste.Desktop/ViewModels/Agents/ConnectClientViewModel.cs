@@ -1,5 +1,5 @@
-using Keypaste.Core;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
@@ -204,10 +204,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
     /// <summary>Where the tool's file is, as one muted line under the entry; empty for a tool set up by its own command.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConfigPlace))]
     internal partial string ConfigPlace { get; private set; } = string.Empty;
-
-    internal bool HasConfigPlace => ConfigPlace.Length > 0;
 
     /// <summary>What the action changes, in one short line.</summary>
     [ObservableProperty]
@@ -321,9 +318,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether a plan is ready to run.</summary>
     internal bool HasPlan => Pending is not null;
 
-    /// <summary>Whether the run's own button and note show: a plan to connect or change vaults; Disconnect has its form.</summary>
-    internal bool OffersRun => HasPlan && !Removes;
-
     /// <summary>What the last action did, or why it could not.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage), nameof(ConfirmsRemoval))]
@@ -383,7 +377,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal AsyncRelayCommand OpenInstallLinkCommand { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval), nameof(OffersRun))]
+    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial McpSetupPlan? Pending { get; set; }
 
@@ -540,7 +534,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (plan.Steps.OfType<McpConfigEdit>().FirstOrDefault() is { } edit)
         {
             RemovalHeading = Resources.Strings.KeypasteRemovesTheseLines;
-            RemovalPlace = Shortened(edit.Path);
+            RemovalPlace = HomeFolder.Shorten(edit.Path, _connector.Machine.Home);
             RemovedLines = reading.Launch is { } launch
                 ? $"\"{McpClientCatalog.ServerName}\": {{ \"command\": {Quoted(launch.Command)}, \"args\": [{string.Join(", ", launch.Arguments.Select(Quoted))}] }}"
                 : $"\"{McpClientCatalog.ServerName}\": {{ … }}";
@@ -757,13 +751,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         {
             var exists = File.Exists(edit.Path);
             AddsHeading = Resources.Strings.KeypasteAddsTheseLines;
-            AddsPlace = Shortened(edit.Path);
+            AddsPlace = HomeFolder.Shorten(edit.Path, _connector.Machine.Home);
             AddedLines = edit.Entry is { } entry ? Added(edit.ServersKey, entry) : string.Empty;
             _copies = exists && edit.Backup is not null;
-            ConfigPlace = Removes ? string.Empty : UseText.GoesIn(Shortened(edit.Path));
+            ConfigPlace = Removes ? string.Empty : UseText.GoesIn(HomeFolder.Shorten(edit.Path, _connector.Machine.Home));
             ActionNote = exists
-                ? $"{verb} edits {Shortened(edit.Path)} and keeps a backup."
-                : $"{verb} creates {Shortened(edit.Path)}.";
+                ? $"{verb} edits {HomeFolder.Shorten(edit.Path, _connector.Machine.Home)} and keeps a backup."
+                : $"{verb} creates {HomeFolder.Shorten(edit.Path, _connector.Machine.Home)}.";
             notes.Insert(0, exists
                 ? $"Changes only keypaste's part of {edit.Path}, and keeps the first original as {edit.Backup ?? McpConfigFile.BackupPath(edit.Path)}."
                 : $"Creates {edit.Path} holding only keypaste's part.");
@@ -788,11 +782,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Preview = plan.Display;
         ActionTip = string.Join('\n', [plan.Display, .. notes]);
     }
-
-    private string Shortened(string path) =>
-        _connector.Machine.Home is { Length: > 0 } home && path.StartsWith(home + Path.DirectorySeparatorChar, PathIdentity.Comparison)
-            ? "~" + path[home.Length..]
-            : path;
 
     private static string Afterwards(McpClient client, bool removing)
     {

@@ -23,12 +23,8 @@ internal sealed class PairingViewModel : PromptViewModel
         _name = prompt.SuggestedName;
         Identity = prompt.IdentityText;
         Code = prompt.Code;
-        Title = $"Pair {prompt.Identity.Browser} with keypaste?";
         Check = $"Pair only if {prompt.Identity.Browser} shows the same code.";
     }
-
-    /// <summary>The question: <c>Pair Chrome with keypaste?</c>.</summary>
-    internal string Title { get; }
 
     /// <summary>The six digits the extension shows too, as <c>472 913</c>.</summary>
     internal string Code { get; }

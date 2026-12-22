@@ -14,7 +14,6 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
         Project = prompt.Project;
         Stage = prompt.Stage;
-        Keys = [.. prompt.KeyEntries.Select(named => new EnvApprovalKey(named.Key, named.Entry))];
         Entries = string.Join(", ", prompt.NamedEntries);
         KeysShown = prompt.Keys.Count == 0 ? "none" : string.Join(", ", prompt.Keys);
         Meta = UseText.Variables(prompt.Keys.Count)
@@ -44,10 +43,6 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
     /// <summary>Every variable's name, as its fact lists them, wrapping in the facts' box (THREATS.md T-65).</summary>
     internal string KeysShown { get; }
-
-    internal IReadOnlyList<EnvApprovalKey> Keys { get; }
-
-    internal bool HasNoKeys => Keys.Count == 0;
 
     /// <summary>The items the values come from, for Details.</summary>
     internal string Entries { get; }

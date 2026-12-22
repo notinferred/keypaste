@@ -92,6 +92,27 @@ public sealed class EntryTotpTests : IDisposable
         Assert.Equal(_codeAt11, totp.Reveal());
     }
 
+    /// <summary>A tick already waiting for the window's thread when the row closes brings no code back.</summary>
+    [Fact]
+    public void A_closed_row_holds_no_code_even_when_its_last_tick_comes_late()
+    {
+        using var context = New();
+        Queue<Action> waiting = [];
+        var row = new EntryTotpRow(context.Open(_github), context.Clock, waiting.Enqueue, 6, TimeSpan.FromSeconds(30), () => "123456");
+        Assert.Equal("123 456", row.Code);
+
+        context.Clock.Advance(TimeSpan.FromSeconds(2));
+        row.Dispose();
+        Assert.NotEmpty(waiting);
+
+        while (waiting.TryDequeue(out var tick))
+        {
+            tick();
+        }
+
+        Assert.Equal(string.Empty, row.Code);
+    }
+
     [Fact]
     public void The_row_says_its_code_moved_on_when_the_period_ends_and_not_before()
     {

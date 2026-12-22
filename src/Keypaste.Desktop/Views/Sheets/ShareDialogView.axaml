@@ -4,6 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
              x:Class="Keypaste.Desktop.Views.Sheets.ShareDialogView"
              x:DataType="securityvm:SharingViewModel">
 
@@ -135,7 +136,7 @@
                               ItemsSource="{Binding TtlChoices}" SelectedItem="{Binding Ttl}">
                       <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Text="{Binding Converter={x:Static securityvm:SharingViewModel.TtlInWords}}" />
+                          <TextBlock Text="{Binding Converter={x:Static sheets:ShareLifetimeWords.Converter}}" />
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>

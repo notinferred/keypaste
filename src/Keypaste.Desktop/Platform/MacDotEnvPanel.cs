@@ -53,17 +53,6 @@ internal static class MacDotEnvPanel
         return panel;
     }
 
-    /// <summary>Whether the panel shows hidden files, for a check on this platform.</summary>
-    internal static bool ShowsHiddenFiles(IntPtr panel) => SendByte(panel, Sel("showsHiddenFiles")) != 0;
-
-    /// <summary>The folder the panel opens in, or null.</summary>
-    internal static string? DirectoryOf(IntPtr panel)
-    {
-        var url = Send(panel, Sel("directoryURL"));
-        var path = url == IntPtr.Zero ? IntPtr.Zero : Send(Send(url, Sel("path")), Sel("UTF8String"));
-        return path == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(path);
-    }
-
     private static IntPtr Text(string text)
     {
         var bytes = Marshal.StringToCoTaskMemUTF8(text);

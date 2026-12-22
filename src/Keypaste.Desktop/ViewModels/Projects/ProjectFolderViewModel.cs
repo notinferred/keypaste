@@ -1,7 +1,9 @@
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -139,7 +141,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>The line under Import .env… saying how to show hidden files, where the platform's dialog hides them; empty elsewhere.</summary>
     /// <remarks>macOS's panel shows them, as keypaste opens it, and Windows does not hide dot-files.</remarks>
-    internal string HiddenFilesHint { get; } = OperatingSystem.IsLinux() ? Strings.HiddenFilesLinux : string.Empty;
+    internal string HiddenFilesHint { get; } = DrawnSystem.Current == DesktopSystem.Linux ? UseText.HiddenFilesWithKeys(ShortcutText.Chord("H")) : string.Empty;
 
     internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
 
@@ -226,7 +228,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal string? ReferencePath => Folder is { } folder ? Path.Combine(folder, EnvReferenceFile.FileName) : null;
 
     /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
-    internal static string ShownPath(string path) => Shown(Tilde(path));
+    internal static string ShownPath(string path) => Shown(HomeFolder.Shorten(path));
 
     /// <summary>Reads which folder this computer allowed for the project and its <c>.env</c> again, and offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
@@ -895,15 +897,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
         var problem = EntryNameSanitizer.SanitizeProse(result.Problem, 1024).Text.TrimEnd('.');
         return UseText.ImportStopped(file, adoption.Stage, problem, result.Done.Contains(FolderAdoptionStep.Vault));
-    }
-
-    private static string Tilde(string directory)
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-        return home.Length > 0 && (directory == home || directory.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            ? "~" + directory[home.Length..]
-            : directory;
     }
 
     private static string Shown(string text) => DisplayTextSanitizer.Sanitize(text, 2048).Text;

@@ -70,8 +70,6 @@ internal sealed class TypeAndRulesViewModel
 
     internal string TypeName => FieldTypeWords.Name(Type);
 
-    internal string TypeIcon => FieldTypeWords.Icon(Type);
-
     /// <summary>Whether its type is keypaste's guess, which the dropdown marks "guessed" until the person chooses.</summary>
     internal bool IsGuessed { get; }
 

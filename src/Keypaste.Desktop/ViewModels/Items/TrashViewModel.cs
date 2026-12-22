@@ -1,5 +1,5 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
-using Avalonia.Collections;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -42,7 +42,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     private bool _sorting;
 
     /// <summary>The rows selected in the list, which Restore takes together when there are several.</summary>
-    internal AvaloniaList<object> SelectedRows { get; } = [];
+    internal ObservableCollection<object> SelectedRows { get; } = [];
 
     internal TrashViewModel(AppVaultSession session, TableState? table = null)
     {
@@ -329,7 +329,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         _sorting = true;
         Rows = [.. Arranged(Rows)];
         SelectedRows.Clear();
-        SelectedRows.AddRange(chosen);
+        chosen.ForEach(SelectedRows.Add);
         _sorting = false;
 
         OnPropertyChanged(nameof(Selected));

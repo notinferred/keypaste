@@ -71,6 +71,4 @@ internal sealed partial class SettingsView : UserControl
             }).ToList();
         }
     }
-
-    private VaultAccessViewModel? Access => (DataContext as SettingsViewModel)?.Access;
 }

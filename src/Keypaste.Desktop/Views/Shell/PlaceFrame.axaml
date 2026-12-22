@@ -7,7 +7,7 @@
              x:Class="Keypaste.Desktop.Views.Shell.PlaceFrame">
 
   <!-- Under 860 pixels wide, an open section replaces the list. The back arrow returns to the list. -->
-  <ctl:ListDetail x:Name="Split"
+  <ctl:ListDetail x:Name="Split" Classes="place-frame"
                   ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                   DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
                   ShowsDetail="{Binding $parent[shell:PlaceFrame].SectionIsOpen}">

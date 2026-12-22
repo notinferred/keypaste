@@ -1,3 +1,5 @@
+using Keypaste.Core;
+
 namespace Keypaste.Desktop.Session;
 
 /// <summary>What happened when an edit was written through <see cref="AppVaultSession.Write{T}"/>.</summary>
@@ -32,6 +34,9 @@ internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, 
     /// edit, so the vault matches its file again and the edit can simply be made again.
     /// </summary>
     internal bool Merged { get; init; }
+
+    /// <summary>What <see cref="AppVaultSession.WriteWhole{T}"/>'s edit or save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
+    internal VaultException? Refusal { get; init; }
 
     /// <summary>What a screen says when the write did not go through, or null when it did.</summary>
     /// <param name="redo">What to do again once the vault is reloaded, as the screen words it, such as "delete this again".</param>
