@@ -288,13 +288,14 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
-    /// <summary>The list does not hear a press on its chosen row, but All items pressed again lists every item of the vault in view.</summary>
+    /// <summary>Selection changes already navigate. A tap on the chosen row can still leave a search.</summary>
     private void OnPlaceTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Visual source && _shell is { } shell
-            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is PlaceRow { Place: ItemPlace.All })
+            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is { } row
+            && Equals(row, shell.SelectedSidebarRow))
         {
-            shell.ShowEveryItem();
+            shell.ActivateSidebarRow(row);
         }
     }
 
@@ -317,7 +318,7 @@ internal sealed partial class ShellView : UserControl
             {
                 Header = row.Name,
                 Icon = new KpIcon { Icon = "folder" },
-                Command = new RelayCommand(() => shell.SelectedSidebarRow = row),
+                Command = new RelayCommand(() => shell.ActivateSidebarRow(row)),
             });
         }
 
@@ -325,7 +326,7 @@ internal sealed partial class ShellView : UserControl
         FlyoutBase.ShowAttachedFlyout(label);
     }
 
-    /// <summary>The vault menu: each open vault, the one in view ticked, with its count or that it is locked; then Create vault… and Open KeePass file….</summary>
+    /// <summary>The vault menu: each open vault and its lock state, with a tick beside the vault in view; then Create vault… and Open KeePass file….</summary>
     private void FillVaultMenu()
     {
         var menu = (MenuFlyout)this.FindControl<Button>("VaultHeading")!.Flyout!;
@@ -335,9 +336,6 @@ internal sealed partial class ShellView : UserControl
         {
             return;
         }
-
-        var heading = new MenuItem { Header = Strings.Vaults, Classes = { "heading" } };
-        menu.Items.Add(heading);
 
         foreach (var vault in shell.VaultMenuRows)
         {

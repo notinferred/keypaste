@@ -8,6 +8,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Shell;
@@ -71,6 +72,83 @@ public sealed class SearchByTheListTests
 
         Assert.Equal("box", search.Text);
         Assert.Equal(["box"], entries.Rows.Select(row => row.Title));
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task Choosing_a_folder_or_All_items_clears_search_even_on_the_current_row(bool folder, bool again) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-search-place-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var nav = shell.Named<ListBox>("Nav");
+        var servers = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "servers");
+        var all = shell.Shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.All);
+        if (folder == again)
+        {
+            shell.Shell.SelectedSidebarRow = servers;
+        }
+
+        var bar = shell.Shell.SearchBar;
+        bar.Run("title:spare");
+        shell.Frame();
+        Assert.True(bar.IsFiltered);
+        Assert.Equal(["spare"], entries.Rows.Select(row => row.Title));
+
+        object destination = folder ? servers : all;
+        shell.Tap(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(destination)));
+
+        Assert.Equal(destination, shell.Shell.SelectedSidebarRow);
+        Assert.False(bar.HasSearch);
+        Assert.Empty(shell.Shell.Search);
+        Assert.Empty(entries.Search);
+        Assert.Equal(string.Empty, shell.Named<TextBox>("TitleSearch").Text);
+        Assert.DoesNotContain("on", shell.Named<Button>("FilterButton").Classes);
+        Assert.Contains(entries.Rows, row => row.Title == "box");
+        Assert.Equal(!folder, entries.Rows.Any(row => row.Title == "spare"));
+    });
+
+    [Fact]
+    public Task Choosing_a_folder_clears_words_still_being_typed() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-search-typing-", Seed);
+        Find(shell);
+        WindowInput.Type(shell.Window, "spare");
+        shell.Frame();
+        var bar = shell.Shell.SearchBar;
+        Assert.Equal("spare", bar.Text);
+        Assert.False(bar.IsSearching);
+
+        var nav = shell.Named<ListBox>("Nav");
+        var servers = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "servers");
+        shell.Tap(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(servers)));
+
+        Assert.Equal(servers, shell.Shell.SelectedSidebarRow);
+        Assert.Empty(bar.Text);
+        Assert.False(bar.IsDropdownOpen);
+    });
+
+    [Fact]
+    public Task All_items_leaves_an_all_vaults_search_without_changing_its_scope() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-search-vaults-", secondVault: "second");
+        var bar = shell.Shell.SearchBar;
+        var vault = shell.Shell.VaultInView;
+        bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        bar.Run("github");
+        shell.Frame();
+        Assert.True(shell.Shell.EntriesInView!.ListsSeveralVaults);
+
+        var nav = shell.Named<ListBox>("Nav");
+        shell.Tap(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(shell.Shell.SelectedSidebarRow!)));
+
+        Assert.False(bar.HasSearch);
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        Assert.Same(vault, shell.Shell.VaultInView);
+        Assert.False(shell.Shell.EntriesInView!.ListsSeveralVaults);
+        Assert.Contains("github", shell.Shell.RecentSearches);
     });
 
     [Fact]

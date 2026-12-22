@@ -127,7 +127,7 @@ public sealed class AssistiveTechnologyTests
         Assert.Equal(Strings.VaultMenu, peer.GetName());
         Assert.Equal(shell.Shell.VaultInView.Title, peer.GetHelpText());
         Assert.Equal([shell.Shell.VaultInView.Title, "acme"], shell.Shell.VaultMenuRows.Select(row => row.Title));
-        Assert.All(shell.Shell.VaultMenuRows, row => Assert.EndsWith("· unlocked", row.State, StringComparison.Ordinal));
+        Assert.All(shell.Shell.VaultMenuRows, row => Assert.Equal("unlocked", row.State));
         return Task.CompletedTask;
     });
 

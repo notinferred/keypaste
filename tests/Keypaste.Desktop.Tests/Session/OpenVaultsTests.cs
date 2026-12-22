@@ -377,7 +377,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal(["example"], items.Rows.Select(row => row.Title));
         Assert.Equal("acme", items.ListSubtitle);
         Assert.Equal("1", AllCountOf(shell, "acme"));
-        Assert.Equal("1 · unlocked", shell.VaultMenuRows.Single(row => row.Title == "acme").State);
+        Assert.Equal("unlocked", shell.VaultMenuRows.Single(row => row.Title == "acme").State);
     }
 
     [Fact]

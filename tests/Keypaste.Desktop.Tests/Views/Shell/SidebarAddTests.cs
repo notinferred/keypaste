@@ -220,6 +220,8 @@ public sealed class SidebarAddTests
         var (menu, _) = shell.OpenMenu("VaultHeading");
         var vaults = menu.Items.OfType<MenuItem>().Where(item => item.Name == "VaultChoice").ToList();
         Assert.Equal(2, vaults.Count);
+        Assert.Same(vaults[0], menu.Items[0]);
+        Assert.All(vaults, item => Assert.Equal("unlocked", Assert.IsType<Grid>(item.Header).Children.OfType<TextBlock>().Last().Text));
         Assert.NotNull(vaults[0].Icon);
         Assert.Null(vaults[1].Icon);
         Assert.Same(shell.Shell.CreateVaultCommand, Menus.Item(menu, "CreateVault").Command);

@@ -126,7 +126,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The vault menu's rows: each open vault, the one in view ticked, with its count or that it is locked.</summary>
+    /// <summary>The vault menu's rows: each open vault and its lock state, with a tick beside the vault in view.</summary>
     internal IReadOnlyList<VaultRow> VaultMenuRows =>
         [.. Account.Vaults.Select(vault => new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)) { IsInView = vault == _itemsVault })];
 
@@ -223,7 +223,7 @@ internal sealed partial class ShellViewModel
             switch (value)
             {
                 case PlaceRow { Vault: null } top:
-                    ShowPlace(_itemsVault, top.Place, top, allAccounts: true);
+                    ShowPlace(_itemsVault, top.Place, allAccounts: true);
                     break;
                 case SectionRow { IsPlace: true }:
                     ShowVaultScreen(_itemsVault, DestinationKind.EnvSets);
@@ -232,16 +232,16 @@ internal sealed partial class ShellViewModel
                     ShowVaultScreen(vault, DestinationKind.Trash);
                     break;
                 case PlaceRow { Vault: { } vault } place:
-                    ShowPlace(vault, place.Place, place);
+                    ShowPlace(vault, place.Place, clearSearch: place.Place == ItemPlace.All);
                     break;
                 case ProjectRow project:
                     OpenProject(project.Name);
                     break;
                 case FolderRow folder:
-                    ShowPlace(folder.Vault, ItemPlace.Folder, folder, folder: folder.GroupPath);
+                    ShowPlace(folder.Vault, ItemPlace.Folder, clearSearch: true, folder: folder.GroupPath);
                     break;
                 case SmartGroupRow smart:
-                    ShowPlace(smart.Vault, ItemPlace.Smart, smart, smartGroup: smart.Group);
+                    ShowPlace(smart.Vault, ItemPlace.Smart, smartGroup: smart.Group);
                     break;
                 case NavItem item:
                     SelectedFootPlace = item;
@@ -369,7 +369,7 @@ internal sealed partial class ShellViewModel
     {
         Count();
 
-        ShowPlace(vault, ItemPlace.All, vault);
+        ShowPlace(vault, ItemPlace.All);
     }
 
     /// <summary>
@@ -413,7 +413,7 @@ internal sealed partial class ShellViewModel
                 return;
             }
 
-            ShowPlace(vault, ItemPlace.All, vault);
+            ShowPlace(vault, ItemPlace.All);
 
             if (Content is EntriesViewModel entries)
             {
@@ -542,10 +542,27 @@ internal sealed partial class ShellViewModel
     /// <summary>The vault a screen that acts on one vault shows first: the vault in view, or the window's own while that is locked.</summary>
     private VaultSection VaultForScreens => _itemsVault.IsLocked ? SectionOf(_session) : _itemsVault;
 
-    /// <summary>All items pressed again: every item of the vault in view.</summary>
+    /// <summary>A tap or a rail menu choice can repeat a selection without changing the list's selected row.</summary>
+    internal void ActivateSidebarRow(object row)
+    {
+        if (!Equals(row, SelectedSidebarRow))
+        {
+            SelectedSidebarRow = row;
+        }
+        else if (row is PlaceRow { Place: ItemPlace.All } && _place == ItemPlace.Smart)
+        {
+            ShowPlace(_itemsVault, ItemPlace.All, clearSearch: true);
+        }
+        else if (row is FolderRow or PlaceRow { Place: ItemPlace.All } && SearchBar.HasSearch)
+        {
+            SearchBar.Clear();
+        }
+    }
+
+    /// <summary>Every item of the vault in view.</summary>
     internal void ShowEveryItem()
     {
-        ShowPlace(_itemsVault, ItemPlace.All, _itemsVault);
+        ShowPlace(_itemsVault, ItemPlace.All);
     }
 
     /// <summary>One of New's templates: its form, saving in the vault in view.</summary>
@@ -628,8 +645,13 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Lists one of a vault's places on Items: a kind's, or a folder's or smart group's when one is given.</summary>
-    private void ShowPlace(VaultSection vault, ItemPlace place, object row, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null) => Leave(() =>
+    private void ShowPlace(VaultSection vault, ItemPlace place, bool clearSearch = false, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null) => Leave(() =>
     {
+        if (clearSearch && SearchBar.HasSearch)
+        {
+            SearchBar.Clear();
+        }
+
         var switched = vault != _itemsVault || _allAccounts != allAccounts;
         _itemsVault = vault;
         _place = place;
