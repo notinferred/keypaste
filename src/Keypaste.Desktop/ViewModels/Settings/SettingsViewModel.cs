@@ -791,9 +791,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
         : string.Empty;
 
-    /// <summary>Whether a copy is there to put back, for the line that says how.</summary>
-    internal bool HasBackupCopies => _session.VaultPath is { } path && VaultBackups.List(path).Count > 0;
-
 #pragma warning disable CA1822
     internal string CloseHelp => Strings.ClosingTheWindowKeepsKeypasteRunning;
 

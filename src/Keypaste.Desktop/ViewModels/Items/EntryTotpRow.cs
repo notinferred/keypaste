@@ -90,8 +90,6 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     /// </summary>
     internal string? AgentsGet { get; }
 
-    internal bool HasAgentsGet => AgentsGet is not null;
-
     /// <summary>Whole seconds until the next code, read from the clock rather than counted down.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Countdown))]

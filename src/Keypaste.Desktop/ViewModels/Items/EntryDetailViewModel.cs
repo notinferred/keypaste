@@ -173,7 +173,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewPassword = new SecretField(clipboard);
         NewNotes = new SecretField(clipboard) { TakesLines = true };
         NewNotes.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NotesChanged));
-        NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
         NewTotp.PropertyChanged += (_, _) => SetupChanged();
@@ -226,7 +225,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFields), nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey))]
+    [NotifyPropertyChangedFor(nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey))]
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 
@@ -238,8 +237,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             row.Dispose();
         }
     }
-
-    internal bool HasFields => Fields.Count > 0;
 
     /// <summary>
     /// The custom fields the Custom fields card lists: <see cref="Fields"/> without the ones the one-time code row already shows a
@@ -262,7 +259,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 OnPropertyChanged(nameof(ShowsTotp));
                 OnPropertyChanged(nameof(ListedFields));
                 OnPropertyChanged(nameof(HasListedFields));
-                OnPropertyChanged(nameof(HasStandardRows));
                 OnPropertyChanged(nameof(CanAddTotp));
                 previous?.Dispose();
             }
@@ -273,7 +269,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Why the item's TOTP cannot be computed, naming a field and never a value; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotpProblem), nameof(HasStandardRows), nameof(CanAddTotp))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotpProblem), nameof(CanAddTotp))]
     internal partial string? TotpProblem { get; private set; }
 
     internal bool ShowsTotpProblem => TotpProblem is not null;
@@ -470,7 +466,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
+    [NotifyPropertyChangedFor(nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     /// <summary>
@@ -480,8 +476,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsKindTag(chip.Tag) && !(IsProjectItem && chip.IsEnvTag)).OrderBy(chip => chip.IsEnvTag)];
 
     internal bool HasRowTags => RowTags.Count > 0;
-
-    internal bool HasTags => Tags.Count > 0;
 
     /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once, and a card's or an identity's, which its kind says.</summary>
     internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)) && !IsKindTag(chip.Tag))];
@@ -528,21 +522,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote), nameof(TitleChanged))]
+    [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote))]
     internal partial string DraftTitle { get; set; } = string.Empty;
-
-    /// <summary>Whether the title typed differs from the item's, which marks its row before Save.</summary>
-    internal bool TitleChanged => IsEditing && DraftTitle.Trim() != _editOpenedWith.Title;
-
-    internal bool UsernameChanged => IsEditing && DraftUsername != _editOpenedWith.Username;
 
     internal bool PasswordChanged => IsEditing && NewPassword.ChangedSinceLoad;
 
-    internal bool UrlChanged => IsEditing && DraftUrl != _editOpenedWith.Url;
-
     internal bool NotesChanged => IsEditing && NewNotes.ChangedSinceLoad;
-
-    internal bool TagsChanged => IsEditing && !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
     /// <summary>Why the title typed cannot be used, or null.</summary>
     /// <remarks>The rejected text is not echoed back unless the sanitizer offers a name it will create.</remarks>
@@ -598,7 +583,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other, and never a card's or an identity's, which the edit keeps.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TagsChanged))]
     internal partial IReadOnlyList<EntryTagChip> DraftTags { get; private set; } = [];
 
     /// <summary>
@@ -1093,18 +1077,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Starts an edit as <see cref="LeavingFieldForm"/> opens a form: at once, or once the person lets go of what the open form holds.</summary>
-    private Task LeavingFieldFormAsync(Func<Task> edit)
-    {
-        if (SetTotpDraft() is { } draft && AskDiscard is { } ask)
-        {
-            ask(draft, () => _ = edit(), null);
-            return Task.CompletedTask;
-        }
-
-        return edit();
-    }
-
     /// <summary>Raised with a field's name when its row was replaced under the keyboard.</summary>
     internal event Action<string>? FieldRebuilt;
 
@@ -1195,10 +1167,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>When its current password was set, as the metadata row shows it.</summary>
     [ObservableProperty]
     internal partial string Rotated { get; private set; } = string.Empty;
-
-    /// <summary>The footer's one line: how long since the item changed.</summary>
-    [ObservableProperty]
-    internal partial string ModifiedLine { get; private set; } = string.Empty;
 
     /// <summary>The footer line's tooltip: when the item was created, changed and its password set.</summary>
     internal string TimesTip => string.Join(Environment.NewLine, new[] { (Strings.Created, Created), (Strings.Modified, Modified), (Strings.Rotated, Rotated) }.Where(time => time.Item2.Length > 0).Select(time => $"{time.Item1} {time.Item2}"));
@@ -1383,21 +1351,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the item's KeePass UUID is known, which Copy KeePass ID copies.</summary>
     internal bool HasKeePassId => _uuid is { Length: > 0 };
 
-    /// <summary>Copies the item's KeePass UUID, which names it in KeePassXC and holds no value.</summary>
-    [RelayCommand]
-    private async Task CopyKeePassIdAsync()
-    {
-        if (_uuid is { Length: > 0 } uuid)
-        {
-            await _clipboard.CopyPlainAsync(uuid.ToLowerInvariant(), Strings.KeePassItemID).ConfigureAwait(true);
-        }
-    }
-
     /// <summary>Whether the URL is a link that opens in the browser: http or https, or a bare address as https.</summary>
     internal bool OpensUrl => WebAddress.TryOpenable(Url, out _);
-
-    /// <summary>The footer line that says where paired browsers fill the item, for one whose URL opens; empty otherwise.</summary>
-    internal string FillsOn => WebAddress.TryOpenable(Url, out var address) ? $"Fills on {address.Host} in paired browsers." : string.Empty;
 
     /// <summary>Whether the URL is shown as text, with a line saying why it opens nothing.</summary>
     internal bool ShowsUrlNote => Url.Length > 0 && !OpensUrl;
@@ -1436,11 +1391,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>
     /// The item this pane is looking at, reached by its UUID.
     /// </summary>
-    /// <remarks>
-    /// The pane used to reach for <see cref="Path"/>, and two entries can answer to one of those —
-    /// so a copy served a secret the person had not selected and an edit wrote to its neighbour.
-    /// Every vault access below goes through this instead.
-    /// </remarks>
+    /// <remarks>Two entries can share a path, so every vault access below goes through this, never the path.</remarks>
     internal EntryName Name => new(_groupPath, _title) { Uuid = _uuid };
 
     private EntryActivity? _activity;
@@ -1479,11 +1430,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The <c>kp://</c> reference that names this entry, or null for one no reference resolves.</summary>
     internal string? Reference { get; private set; }
-
-    /// <summary>The entry's path, for the header and for the CLI hint.</summary>
-    /// <remarks>A label, not an identity: joining is lossy, so nothing here looks an entry up by
-    /// it. Drawn as <see cref="DisplayPath"/>.</remarks>
-    internal string Path => _entryPath;
 
     /// <summary>The title as the pane draws it; an unnamed item's site, else its username, until the person names it.</summary>
     internal string DisplayTitle => UnnamedItem.Shown(_title, Url, Username);
@@ -1528,17 +1474,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DisplayTextSanitizer.Sanitize(Notes, DisplayTextSanitizer.MaximumNotesLength).Text;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DisplayUsername), nameof(HasUsername), nameof(HasStandardRows), nameof(DisplayTitle))]
+    [NotifyPropertyChangedFor(nameof(DisplayUsername), nameof(HasUsername), nameof(DisplayTitle))]
     [NotifyCanExecuteChangedFor(nameof(CopyUsernameCommand))]
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(HasStandardRows), nameof(RotatePrompt), nameof(DisplayTitle))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsNotes), nameof(DisplayNotes), nameof(HasStandardRows))]
+    [NotifyPropertyChangedFor(nameof(ShowsNotes), nameof(DisplayNotes))]
     internal partial string Notes { get; private set; }
 
     /// <summary>
@@ -1550,7 +1496,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// it is visible to anyone who can already see that an entry exists.
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword), nameof(HasStandardRows))]
+    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword))]
     [NotifyCanExecuteChangedFor(nameof(CopyPasswordCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand))]
     internal partial int PasswordLength { get; private set; }
 
@@ -1559,9 +1505,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool HasUrl => Url.Length > 0;
 
     internal bool HasPassword => PasswordLength > 0;
-
-    /// <summary>Whether the pane draws any of the rows every item may have, so an item with none leaves no gap for them.</summary>
-    internal bool HasStandardRows => HasUsername || HasPassword || HasUrl || ShowsNotes || _totp is not null || TotpProblem is not null;
 
     /// <inheritdoc/>
     public int MaskedLength => PasswordLength;
@@ -1573,9 +1516,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// replacement nobody typed is exactly what an empty buffer already means.
     /// </remarks>
     internal SecretField NewPassword { get; }
-
-    /// <summary>What the password's eye shows while the item is edited: the replacement typed, or while there is none, the password it keeps.</summary>
-    internal SecretFieldReveal NewPasswordRevealed { get; }
 
     /// <summary>The entry's earlier values, and the way back to one of them.</summary>
     /// <remarks>
@@ -1604,12 +1544,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         using var read = _session.Read();
         GeneratedPasswords = [.. GeneratorHistoryViewModel.For(read.Vault, uuid)
-            .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title, use: null) { Now = _session.Clock.GetUtcNow() })];
+            .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title) { Now = _session.Clock.GetUtcNow() })];
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
-    [NotifyPropertyChangedFor(nameof(TitleChanged), nameof(UsernameChanged), nameof(PasswordChanged), nameof(UrlChanged), nameof(NotesChanged), nameof(TagsChanged), nameof(ExpiryChanged))]
+    [NotifyPropertyChangedFor(nameof(PasswordChanged), nameof(NotesChanged))]
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
     internal partial bool IsEditing { get; private set; }
 
@@ -1617,7 +1557,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool IsViewing => !IsEditing;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken), nameof(UsernameChanged))]
+    [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken))]
     internal partial string DraftUsername { get; set; } = string.Empty;
 
     /// <summary>The usernames this vault already uses that hold what is typed, which Edit's username box offers; choosing one fills it.</summary>
@@ -1634,7 +1574,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal IReadOnlyList<string> UsedUsernames => _usernames.Used;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UrlChanged))]
     internal partial string DraftUrl { get; set; } = string.Empty;
 
     /// <summary>The notes in Edit, held as a secret is, since notes are hidden until shown: drawn by the editor and never in a text control.</summary>
@@ -1813,7 +1752,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OnPropertyChanged(nameof(HasKeePassId));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(GroupPath));
-        OnPropertyChanged(nameof(Path));
         OnPropertyChanged(nameof(Location));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(LocationLine));
@@ -1959,7 +1897,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             _modified = times?.Modified;
             ShowChanged();
             Modified = UseText.Dated(times?.Modified, now);
-            ModifiedLine = times?.Modified is { } modified ? UseText.Modified(UseText.DaysAgo(modified, now)) : string.Empty;
             Expiry = UseText.LocalMinute(times?.Expires);
             IsExpired = times?.Expires <= now;
             _expires = times?.Expires;
@@ -2473,8 +2410,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
     }
 
-    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null, IRevealSource? kept = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind, kept) { Picks = PickFields, AddsPastedLines = AddPastedLinesAsync };
+    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind) { Picks = PickFields, AddsPastedLines = AddPastedLinesAsync };
 
     /// <summary>
     /// Add N fields: each <c>KEY=value</c> line pasted into a new field becomes a field of its own, named by its key, its type guessed from its
@@ -2766,7 +2703,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             OnPropertyChanged(nameof(DisplayTitle));
             OnPropertyChanged(nameof(IsUnnamed));
             OnPropertyChanged(nameof(IsMachineTitle));
-            OnPropertyChanged(nameof(Path));
             OnPropertyChanged(nameof(DisplayPath));
         }
 

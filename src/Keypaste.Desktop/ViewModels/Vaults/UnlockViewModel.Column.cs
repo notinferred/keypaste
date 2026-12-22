@@ -243,8 +243,6 @@ internal sealed partial class UnlockViewModel
 
     internal bool NewIsGood => NewStrengthLevel == PasswordStrengthLevel.Good;
 
-    internal bool NewIsStrong => NewStrengthLevel == PasswordStrengthLevel.Strong;
-
     private uint? _newBits;
 
     private PasswordStrengthLevel? NewStrengthLevel => _newBits is { } bits ? PasswordStrength.LevelOf(bits) : null;
@@ -256,6 +254,5 @@ internal sealed partial class UnlockViewModel
         OnPropertyChanged(nameof(NewStrengthShare));
         OnPropertyChanged(nameof(NewIsWeak));
         OnPropertyChanged(nameof(NewIsGood));
-        OnPropertyChanged(nameof(NewIsStrong));
     }
 }

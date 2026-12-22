@@ -34,8 +34,6 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
 
     internal bool HasMissing => MissingCount > 0;
 
-    internal string MissingCountText => MissingCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
-
     /// <summary>What a screen reader hears for the row, including the count of missing values.</summary>
     internal string Spoken => string.Join(", ", new[]
     {

@@ -31,8 +31,6 @@ internal sealed partial class ClashOptionRow : ObservableObject
 
     internal bool HasOrigin => Origin.Length > 0;
 
-    internal bool HasChanged => Changed.Length > 0 && !HasOrigin;
-
     /// <summary>The folder after the title, " · Work › Payments", or nothing for No folder.</summary>
     internal string PlaceWords => Place.Length > 0 ? " \u00b7 " + Place : string.Empty;
 

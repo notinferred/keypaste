@@ -48,11 +48,6 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>Whether the value is drawn, masked or shown.</summary>
     internal bool HasValue => !IsMissingHere;
 
-    /// <summary>What <c>keypaste run</c> refuses in the value, short, in the warning colour beside it.</summary>
-    internal string Problem => Selected.State == EnvCellState.Unusable ? Selected.Note : string.Empty;
-
-    internal bool HasProblem => Problem.Length > 0;
-
     /// <summary>The item holding most of the stage's variables, which no row names.</summary>
     internal string? CommonSource { get; init; }
 

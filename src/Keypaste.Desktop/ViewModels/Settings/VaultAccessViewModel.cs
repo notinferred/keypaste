@@ -69,33 +69,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>What unlocks the vault now, read from the vault each time.</summary>
     internal string Factors => Now is { } now ? $"This vault {Opens(now)}" : string.Empty;
 
-    /// <summary>What unlocks the vault now, in a few words: Master password, or Password + key file.</summary>
-    internal string FactorNames => Now switch
-    {
-        null => string.Empty,
-        (var password, var keyfile, var slot) => string.Join(
-            " + ",
-            new[]
-            {
-                password ? (keyfile is null && slot is null ? Strings.MasterPassword : Strings.Password) : null,
-                keyfile is null ? null : (password ? Strings.KeyFileLower : Strings.KeyFile),
-                slot is null ? null : Strings.YubiKey,
-            }.OfType<string>()),
-    };
-
-    /// <summary>The sheet's title, naming the vault.</summary>
-    internal string FormTitle => $"Change what unlocks {(_session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : "this vault")}";
-
-    /// <summary>The master password's pop-up: keep it, or set a new one.</summary>
-    internal IReadOnlyList<AccessChangeChoice> PasswordChanges { get; } =
-        [new(KeyfileChoice.Keep, Strings.KeepAsItIs), new(KeyfileChoice.Attach, Strings.SetANewMasterPassword)];
-
-    internal AccessChangeChoice? PasswordChange
-    {
-        get => PasswordChanges[SetPassword ? 1 : 0];
-        set => SetPassword = value?.Choice == KeyfileChoice.Attach;
-    }
-
     /// <summary>The key file's pop-up: keep it, add or replace one, or stop using it.</summary>
     internal IReadOnlyList<AccessChangeChoice> KeyfileChanges =>
         HasKeyfile
@@ -212,9 +185,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>Whether this computer unlocks the vault with Touch ID or Windows Hello: the row's switch.</summary>
     internal bool QuickUnlockOn => _session.KeepsQuickUnlock;
 
-    /// <summary>What its Change… button is called to assistive technology.</summary>
-    internal string ChangeQuickUnlockName => $"Change {QuickUnlockName}";
-
     /// <summary>Turns the quick unlock off for this vault, or on once the person confirms with it, as the unlock after a password does.</summary>
     [RelayCommand]
     private async Task ChangeQuickUnlockAsync()
@@ -304,7 +274,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         {
             if (IsEditing && SetProperty(ref _setPassword, value))
             {
-                OnPropertyChanged(nameof(PasswordChange));
                 OnPropertyChanged(nameof(Summary));
                 ReviewCommand.NotifyCanExecuteChanged();
 
@@ -341,12 +310,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     internal bool HasHardwareKey => Now?.Slot is not null;
 
     internal string AttachHardwareKeyLabel => HasHardwareKey ? "Use a different YubiKey slot" : "Add a YubiKey";
-
-    internal bool KeepHardwareKey
-    {
-        get => HardwareKey == KeyfileChoice.Keep;
-        set => ChooseHardwareKey(value, KeyfileChoice.Keep);
-    }
 
     internal bool AttachHardwareKey
     {
@@ -460,7 +423,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     private partial KeyfileChoice Keyfile { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeepHardwareKey), nameof(AttachHardwareKey), nameof(RemoveHardwareKey), nameof(HardwareKeyWarning))]
+    [NotifyPropertyChangedFor(nameof(AttachHardwareKey), nameof(RemoveHardwareKey), nameof(HardwareKeyWarning))]
     [NotifyPropertyChangedFor(nameof(Summary), nameof(HasHardwareKeyWarning), nameof(HardwareKeyChange))]
     [NotifyCanExecuteChangedFor(nameof(ReviewCommand))]
     private partial KeyfileChoice HardwareKey { get; set; }
@@ -508,30 +471,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     internal void TypeCurrent(char c) => CurrentInput.Type(c);
 
-    internal void BackspaceCurrent() => CurrentInput.Backspace();
-
-    internal void ClearCurrent() => CurrentInput.Clear();
-
     internal void TypeNew(char c) => NewInput.Type(c);
 
-    internal void BackspaceNew() => NewInput.Backspace();
-
-    internal void ClearNew() => NewInput.Clear();
-
     internal void TypeConfirm(char c) => ConfirmInput.Type(c);
-
-    internal void BackspaceConfirm() => ConfirmInput.Backspace();
-
-    internal void ClearConfirm() => ConfirmInput.Clear();
-
-    /// <summary>Appends what is on the clipboard to the current master password.</summary>
-    internal Task PasteCurrentAsync() => CurrentInput.Paste();
-
-    /// <summary>Appends what is on the clipboard to the new master password.</summary>
-    internal Task PasteNewAsync() => NewInput.Paste();
-
-    /// <summary>Appends what is on the clipboard to the confirmation.</summary>
-    internal Task PasteConfirmAsync() => ConfirmInput.Paste();
 
     /// <summary>Reads the clipboard into a buffer of the paste's own, as the unlock screen does, and appends it only while the form is still being edited.</summary>
     private async Task PasteIntoAsync(Action<SecretBuffer> append)
@@ -836,7 +778,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         IsConfirming = false;
         if (SetProperty(ref _setPassword, false, nameof(SetPassword)))
         {
-            OnPropertyChanged(nameof(PasswordChange));
             OnPropertyChanged(nameof(Summary));
             ReviewCommand.NotifyCanExecuteChanged();
         }
@@ -849,7 +790,6 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         Message = string.Empty;
         OnPropertyChanged(nameof(Now));
         OnPropertyChanged(nameof(Factors));
-        OnPropertyChanged(nameof(FactorNames));
         OnPropertyChanged(nameof(PasswordState));
         OnPropertyChanged(nameof(KeyfileState));
         OnPropertyChanged(nameof(KeyfileIsOn));

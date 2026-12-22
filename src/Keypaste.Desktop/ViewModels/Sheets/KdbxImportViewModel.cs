@@ -360,12 +360,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
 
     internal void TypePassword(char c) => PasswordInput.Type(c);
 
-    internal void BackspacePassword() => PasswordInput.Backspace();
-
     internal void ClearPassword() => PasswordInput.Clear();
-
-    /// <summary>Appends what is on the clipboard to the file's password.</summary>
-    internal Task PastePasswordAsync() => PasswordInput.Paste();
 
     private void EditPassword(Action edit)
     {

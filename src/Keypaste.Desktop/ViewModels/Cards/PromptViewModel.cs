@@ -80,9 +80,6 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether a terminal command asks rather than an agent, as Core decided it, never as the requester names itself.</summary>
     internal virtual bool AsksFromTerminal => false;
 
-    /// <summary>The requester line's icon: a command's or an agent's.</summary>
-    internal string RequesterIcon => AsksFromTerminal ? "terminal" : "bot";
-
     /// <summary>A terminal command's process id, with its separator, so the person can tell their own terminal's request; empty otherwise.</summary>
     internal string RequesterPid => AsksFromTerminal && Requester?.Pid is { } pid ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $" · pid {pid}") : string.Empty;
 

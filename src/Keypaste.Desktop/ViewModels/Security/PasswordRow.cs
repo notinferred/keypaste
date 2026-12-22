@@ -65,22 +65,6 @@ internal sealed class PasswordRow : IRecommendationRow
     /// <summary>The item's group path and title, for its tooltip.</summary>
     internal string EntryPath => RecommendationsViewModel.Shown(Finding.Entry);
 
-    /// <summary>A group's heading.</summary>
-    internal static string Heading(PasswordProblem problem) => problem switch
-    {
-        PasswordProblem.Weak => "Weak passwords",
-        PasswordProblem.Reused => "Reused passwords",
-        _ => "Expired items",
-    };
-
-    /// <summary>What a group's heading means.</summary>
-    internal static string Reason(PasswordProblem problem) => problem switch
-    {
-        PasswordProblem.Weak => "Short or predictable enough to be guessed.",
-        PasswordProblem.Reused => "The same password is on more than one item.",
-        _ => "Their expiry date has passed.",
-    };
-
     public bool IsDismissed { get; }
 
     public bool NeedsReview => !IsDismissed;
@@ -101,8 +85,6 @@ internal sealed class PasswordRow : IRecommendationRow
 
     /// <summary>Change password…, on a weak password still to review: the item in Items, in its edit with the generator open.</summary>
     internal RelayCommand ChangePasswordCommand { get; }
-
-    internal bool OffersChangePassword => Finding.Problem == PasswordProblem.Weak && NeedsReview;
 
     /// <summary>Generate, on a weak or reused password still to review: the item in Items, in its edit with the generator open; an expired item's fix is its own.</summary>
     internal bool OffersGenerate => Finding.Problem != PasswordProblem.Expired && NeedsReview;

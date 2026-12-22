@@ -37,9 +37,6 @@ internal static class PersonTime
     /// <summary>The time to the second.</summary>
     internal static string ClockWithSeconds(DateTimeOffset at) => Read(at.DateTime, "T", "HH:mm:ss");
 
-    /// <summary>The day of the week, abbreviated as the culture writes it.</summary>
-    internal static string Weekday(DateTimeOffset at) => Read(at.DateTime, "ddd", "ddd");
-
     /// <summary>The day of the week in full, as the culture writes it.</summary>
     internal static string WeekdayName(DateTimeOffset at) => Read(at.DateTime, "dddd", "dddd");
 

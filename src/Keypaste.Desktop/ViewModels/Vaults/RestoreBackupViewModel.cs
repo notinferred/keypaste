@@ -173,15 +173,13 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal partial bool Busy { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsError), nameof(HasNote))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsError))]
     internal partial string Message { get; private set; } = string.Empty;
 
     internal bool HasMessage => Message.Length > 0;
 
     /// <summary>Whether <see cref="Message"/> is a refusal, drawn in red under the password; only the idle note is not.</summary>
     internal bool IsError => HasMessage && !string.Equals(Message, _expired, StringComparison.Ordinal);
-
-    internal bool HasNote => HasMessage && !IsError;
 
     internal string Taken => Validated is { } summary
         ? $"Backup taken {PersonTime.Moment(Local(summary.Backup.TakenAt))}."
@@ -252,13 +250,6 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     private FormSecret? _passwordInput;
 
     internal void Type(char c) => PasswordInput.Type(c);
-
-    internal void Backspace() => PasswordInput.Backspace();
-
-    internal void ClearPassword() => PasswordInput.Clear();
-
-    /// <summary>Appends what is on the clipboard to the backup's password, as the unlock field does.</summary>
-    internal Task PasteAsync() => PasswordInput.Paste();
 
     /// <summary>Reads the clipboard into a buffer of the paste's own and hands it over once the clipboard has answered.</summary>
     private async Task PasteIntoAsync(Action<SecretBuffer> append)

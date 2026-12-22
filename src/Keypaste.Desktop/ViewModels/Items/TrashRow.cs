@@ -51,9 +51,6 @@ internal sealed class TrashRow
     /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
 
-    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue, the same as it had before it was deleted.</summary>
-    internal Guid Hue => Guid.TryParseExact(Id.ToString(), "N", out var id) ? id : Guid.Empty;
-
     /// <summary>Whether the group this came from is still in the vault.</summary>
     /// <remarks>
     /// An empty path means No folder. A null path means the bin has no live group to name,

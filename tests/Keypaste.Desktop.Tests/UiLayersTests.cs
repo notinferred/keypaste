@@ -11,8 +11,8 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "Rules")]
 public sealed partial class UiLayersTests
 {
-    // The raw colours: the design's palette and the brands' own colours.
-    private static readonly string[] _paletteFiles = ["Primitives.axaml", "ServiceIcons.axaml"];
+    // The raw colours: the design's palette.
+    private const string _paletteFile = "Primitives.axaml";
 
     // The semantic tokens and Fluent's keys mapped onto them, which read the palette and write a colour only in a shadow.
     private static readonly string[] _tokenFiles = ["Tokens.axaml", "Fluent.axaml"];
@@ -41,7 +41,7 @@ public sealed partial class UiLayersTests
     {
         var theme = Path.Combine(Desktop(), "Theme");
         var found = Directory.EnumerateFiles(theme, "*.axaml", SearchOption.AllDirectories)
-            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)))
+            .Where(file => Path.GetFileName(file) != _paletteFile)
             .SelectMany(file => File.ReadLines(file)
                 .Where(line => !(_tokenFiles.Contains(Path.GetFileName(file)) && line.Contains("<BoxShadows ", StringComparison.Ordinal)))
                 .SelectMany(line => ColourLiteral().Matches(line).Select(match => $"{Path.GetFileName(file)}: {match.Value}")));
@@ -59,7 +59,7 @@ public sealed partial class UiLayersTests
         var readers = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
             .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal))
             .Where(file => !Path.GetRelativePath(desktop, file).Replace('\\', '/').StartsWith("obj/", StringComparison.Ordinal))
-            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)) && !_tokenFiles.Contains(Path.GetFileName(file)))
+            .Where(file => Path.GetFileName(file) != _paletteFile && !_tokenFiles.Contains(Path.GetFileName(file)))
             .SelectMany(file => palette.Matches(File.ReadAllText(file)).Select(match => $"{Path.GetRelativePath(desktop, file)}: {match.Value}"));
         Assert.Empty(readers);
     }

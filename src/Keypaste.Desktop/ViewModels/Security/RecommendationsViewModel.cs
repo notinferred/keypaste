@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
@@ -115,10 +114,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>Whether this check is drawn under another vault's, which heads the page, as every vault's are.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPageHeader))]
     internal partial bool IsListedUnderAnother { get; set; }
-
-    internal bool ShowsPageHeader => !IsListedUnderAnother;
 
     /// <summary>The filter's choice: every vault, while others are drawn under this one, or this vault alone.</summary>
     internal VaultChoice? ShownVault
@@ -138,10 +134,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>The vault's title over its findings while every vault's are listed, or empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsVaultHeading))]
     internal partial string VaultHeading { get; set; } = string.Empty;
-
-    internal bool ShowsVaultHeading => VaultHeading.Length > 0;
 
     /// <summary>Whether this check's findings are listed with other vaults', each naming its vault.</summary>
     internal bool IsListedAcross => VaultHeading.Length > 0;
@@ -268,31 +261,22 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>The keys left in notes, one row for each item's: those needing review first, then those dismissed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasNoteKeys), nameof(OffersBulkMove), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasNoteKeys), nameof(OffersBulkMove))]
     internal partial IReadOnlyList<RecommendationRow> Rows { get; private set; } = [];
 
     /// <summary>Every project tag an entry lost in another app: those needing review first, then those dismissed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasLostTags), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasLostTags))]
     internal partial IReadOnlyList<LostTagRow> LostTags { get; private set; } = [];
 
     /// <summary>Every weak, reused or expired password: those needing review first, then those dismissed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasPasswords), nameof(Line), nameof(PasswordGroups))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty))]
     internal partial IReadOnlyList<PasswordRow> Passwords { get; private set; } = [];
-
-    /// <summary>The passwords by problem, in the order the problems are declared.</summary>
-    internal IReadOnlyList<PasswordGroup> PasswordGroups =>
-    [
-        .. Passwords
-            .GroupBy(row => row.Finding.Problem)
-            .OrderBy(group => group.Key)
-            .Select(group => new PasswordGroup(PasswordRow.Heading(group.Key), PasswordRow.Reason(group.Key), [.. group])),
-    ];
 
     /// <summary>Every item expiring soon or marked as needing an update: those needing review first, then those dismissed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasReminders), nameof(Line), nameof(ReminderGroups))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(ReminderGroups))]
     internal partial IReadOnlyList<ReminderRow> Reminders { get; private set; } = [];
 
     /// <summary>The reminders by reason, in the order the reasons are declared.</summary>
@@ -304,28 +288,22 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .Select(group => new ReminderGroup(ReminderRow.Heading(group.Key), ReminderRow.Reason(group.Key, _expiryDays), [.. group])),
     ];
 
-    internal bool HasReminders => Reminders.Count > 0;
-
     /// <summary>Every field whose type keypaste guessed and the person has not confirmed, which an agent now gets without asking.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasGuessedFields), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty))]
     internal partial IReadOnlyList<GuessedFieldRow> GuessedFields { get; private set; } = [];
-
-    internal bool HasGuessedFields => GuessedFields.Count > 0;
 
     /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasLeftOutItems), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasLeftOutItems))]
     internal partial IReadOnlyList<LeftOutRow> LeftOutItems { get; private set; } = [];
 
     internal bool HasLeftOutItems => LeftOutItems.Count > 0;
 
     /// <summary>Sync tools' conflicted copies beside the vault, each to review and merge.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasConflictedCopies), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty))]
     internal partial IReadOnlyList<ConflictedCopyRow> ConflictedCopies { get; private set; } = [];
-
-    internal bool HasConflictedCopies => ConflictedCopies.Count > 0;
 
     /// <summary>Shows the conflicted copies the vault's owner last found, keeping the rows of those still there.</summary>
     internal void ShowConflictedCopies()
@@ -421,11 +399,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>The vault's key file, when it is one keyed by its exact bytes (T-28).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasFragileKeyFile), nameof(FragileKeyFileWarning), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasFragileKeyFile), nameof(FragileKeyFileWarning))]
     internal partial string? FragileKeyFile { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(Line), nameof(FragileKeyFileNeedsReview))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(FragileKeyFileNeedsReview))]
     internal partial bool FragileKeyFileDismissed { get; private set; }
 
     internal bool HasFragileKeyFile => FragileKeyFile is not null;
@@ -436,11 +414,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>How the vault derives its key, while that is weaker than keypaste's, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasWeakKeyDerivation), nameof(KeyDerivationDetails), nameof(Line))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasWeakKeyDerivation), nameof(KeyDerivationDetails))]
     internal partial VaultKeyDerivation? WeakKeyDerivation { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(Line), nameof(KeyDerivationNeedsReview), nameof(OffersStrengthen))]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(KeyDerivationNeedsReview), nameof(OffersStrengthen))]
     internal partial bool KeyDerivationDismissed { get; private set; }
 
     /// <summary>Whether Strengthen's confirmation is showing.</summary>
@@ -473,20 +451,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>The one line that sums up what is listed; whatever was dismissed stays reachable from it.</summary>
-    internal string Line
-    {
-        get
-        {
-            var dismissed = Rows.Count + LostTags.Count + Passwords.Count + Reminders.Count + (HasFragileKeyFile ? 1 : 0) + (HasWeakKeyDerivation ? 1 : 0)
-                + ConflictedCopies.Count + LeftOutItems.Count + GuessedFields.Count - NeedsReview;
-
-            return NeedsReview > 0
-                ? string.Create(CultureInfo.InvariantCulture, $"Recommendations: {NeedsReview} to review")
-                : string.Create(CultureInfo.InvariantCulture, $"Recommendations: nothing to review, {dismissed} dismissed");
-        }
-    }
-
     /// <summary>How many findings still need review; the Settings row shows this.</summary>
     internal int NeedsReview =>
         Rows.Count(row => !row.IsDismissed) + LostTags.Count(row => !row.IsDismissed)
@@ -506,8 +470,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     internal bool HasSelectedKeys => Rows.Any(row => row.IsSelected && !row.IsDismissed);
 
     internal bool HasLostTags => LostTags.Count > 0;
-
-    internal bool HasPasswords => Passwords.Count > 0;
 
     /// <summary>Where what an act here did, or why it was refused, is said: the window's floating notice.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }

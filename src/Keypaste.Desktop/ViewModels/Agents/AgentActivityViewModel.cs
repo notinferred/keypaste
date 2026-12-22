@@ -94,7 +94,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         _web = web;
         OpenActivityCommand = new RelayCommand(() => openActivity?.Invoke(), () => openActivity is not null);
         _toast = toast ?? ((_, _) => { });
-        OffersActivity = openActivity is not null;
         _auditPath = KeypasteHome.AuditPath(home);
         _home = home;
         _clock = clock ?? TimeProvider.System;
@@ -362,8 +361,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Security › Activity log: what agents asked for, and what came of it.</summary>
     internal RelayCommand OpenActivityCommand { get; }
 
-    internal bool OffersActivity { get; }
-
     /// <summary>What every agent can see of an item without asking, as the defaults set it; unknown while they can't be read.</summary>
     [ObservableProperty]
     internal partial string CanSee { get; private set; } = Resources.Strings.UnknownWhileAgentsCantReachTheVault;
@@ -395,9 +392,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     internal bool HasWaiting => _waiting.Count > 0;
 
-    /// <summary>The audit log history is read from.</summary>
-    internal string AuditPath => _auditPath;
-
     private bool CanConnect => _connector is not null && _authority is not null && Connection is not { IsBusy: true };
 
     private void EndAccess(AgentRow? row)
@@ -410,7 +404,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Reads the authority and the log again.</summary>
-    [RelayCommand]
     internal void Refresh() => Read(force: true);
 
     /// <summary>The status as the screen says it, with nothing allowed without asking.</summary>

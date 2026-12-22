@@ -375,9 +375,6 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The menu bar or tray icon <see cref="Launch"/> composed.</summary>
     internal AppTray? Tray => _tray;
 
-    /// <summary>The chord that searches keypaste from any app, as <see cref="Launch"/> composed it, or null where none is.</summary>
-    internal SearchShortcut? SearchShortcut => _searchShortcut;
-
     /// <summary>The requests waiting for a locked vault's unlock; none unless <see cref="Claim"/> is held, or after quitting.</summary>
     internal WaitingList? WaitingList => _waitingList;
 

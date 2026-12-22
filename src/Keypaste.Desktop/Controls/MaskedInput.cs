@@ -114,9 +114,6 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>The paste this field last started, for a test to await.</summary>
     internal Task PasteCompleted => _editor?.PasteCompleted ?? Task.CompletedTask;
 
-    /// <summary>Pastes where the caret stands, as the paste gesture does, for the Edit menu.</summary>
-    internal void Paste() => _editor?.Paste();
-
     /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink; nothing where the field stays masked.</summary>
     private IRevealSource? Revealing => StaysMasked ? null : RevealSource ?? Sink?.RevealEntered();
 

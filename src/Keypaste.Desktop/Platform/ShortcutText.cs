@@ -61,9 +61,4 @@ internal static partial class ShortcutText
     public static string CopyUsername => $"{Strings.CopyUsername}, {ShiftChord("C")}";
 
     public static string CopyOneTimeCode => $"Copy the code, {Chord("T")}; the clipboard clears itself";
-
-    public static string IdleLock =>
-        $"Counted from the last key or click. A machine that sleeps for longer than this wakes locked. {Chord("L")} locks now.";
-
-    public static string Paste => $"Type it or press {Chord("V")} to paste.";
 }

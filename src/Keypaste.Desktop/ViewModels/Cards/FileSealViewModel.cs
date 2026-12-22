@@ -42,9 +42,6 @@ internal sealed class FileSealViewModel : PromptViewModel
     /// <summary>Whether the file has a seal line, which fails.</summary>
     internal bool HasSeal { get; }
 
-    /// <summary>The heading after <c>.env.keypaste</c>: again, or that it has no seal.</summary>
-    internal string TitleTail => HasSeal ? " again?" : "? It has no seal";
-
     internal string Folder { get; }
 
     internal string Project { get; }

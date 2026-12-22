@@ -168,9 +168,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The environment's two letters for its tile.</summary>
     internal string Initials => EnvListRow.InitialsOf(DisplayName);
 
-    /// <summary>The tile's colour, the same for a name wherever it is drawn.</summary>
-    internal Guid Hue => EnvListRow.HueOf(Name);
-
     /// <summary>Imports a <c>.env</c> into this project.</summary>
 
     /// <summary>The project's folder on this computer.</summary>
@@ -228,14 +225,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The variables, masked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Count), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Count))]
     internal partial IReadOnlyList<EnvVariableRow> Variables { get; private set; } = [];
 
     /// <summary>How many variables this project holds.</summary>
     internal int Count => Variables.Count;
-
-    /// <summary>What the card says under its name.</summary>
-    internal string Summary => UseText.Variables(Count);
 
     /// <summary>Whether another open vault has a project of this name, which the copied run command then names its vault for.</summary>
     internal Func<string, bool> ProjectElsewhere

@@ -159,12 +159,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
         ? "keypaste.request_attachment"
         : "keypaste.request_credential";
 
-    /// <summary>The question after the agent: a standard field in words with the item's title, which has no mono name then.</summary>
-    internal string Asked => FieldWords(Field) is { } words ? $" {words} {Titled(_itemTitle)}" : " ";
-
-    /// <summary>A key the question names as it is, in the mono, or nothing for a standard field.</summary>
-    internal string Key => FieldWords(Field) is null ? Field : string.Empty;
-
     /// <inheritdoc/>
     protected override string Asks => FieldWords(Field) is { } words ? $"Give {Agent} {words} {_itemTitle}?" : $"Give {Agent} {Field} from {_itemTitle}?";
 

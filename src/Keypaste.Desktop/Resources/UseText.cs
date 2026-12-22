@@ -169,9 +169,6 @@ internal static class UseText
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 
-    /// <summary>A generated password's Use in Details, naming it by its time.</summary>
-    internal static string UseAsPassword(string label) => string.Format(CultureInfo.CurrentCulture, Strings.UseValueAsPassword, label);
-
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
@@ -336,8 +333,6 @@ internal static class UseText
     internal static string RotatePassword(string item, string? host) => host is null
         ? string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePassword, item)
         : string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePasswordOnValue, item, host);
-
-    internal static string Modified(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ModifiedValue, when);
 
     internal static string CopyInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.CopyIntoValue, vault);
 
@@ -730,9 +725,6 @@ internal static class UseText
 
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
-
-    /// <summary>What first run's terminal switch linked: "A terminal now runs keypaste from /usr/local/bin/keypaste."</summary>
-    internal static string TerminalNowRunsKeypasteFrom(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TerminalNowRunsKeypasteFromValue, path);
 
     /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
     internal static string InDays(int days) => days switch

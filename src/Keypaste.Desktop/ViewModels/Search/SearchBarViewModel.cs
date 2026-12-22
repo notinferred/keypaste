@@ -104,8 +104,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Whether the list shows the search the field holds, so Return goes to its results rather than searching again.</summary>
     internal bool ShowsWhatIsTyped => IsSearching && string.Equals(Text.Trim(), Query, StringComparison.Ordinal);
 
-    internal static string GoLabel => Strings.ClearSearch;
-
     internal string ScopeLabel => Label(Scope);
 
     /// <summary>The scope pill's name, which says what it chooses.</summary>

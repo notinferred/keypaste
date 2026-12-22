@@ -10,7 +10,6 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     {
         ArgumentNullException.ThrowIfNull(prompt);
 
-        Project = prompt.Project;
         Profile = prompt.Profile;
         AskedBy = prompt.Requester ?? string.Empty;
         Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
@@ -37,8 +36,6 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override string Asks => $"Run {Command} with {Values}?";
-
-    internal string Project { get; }
 
     /// <summary>The project, and the vault its values come from when that is not the vault the request named.</summary>
     internal string ProjectLine { get; }

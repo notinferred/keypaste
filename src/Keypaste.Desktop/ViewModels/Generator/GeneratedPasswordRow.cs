@@ -9,8 +9,7 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
-/// One value the generator history keeps, masked: its eye reads it from the open vault, its copy goes through the clearing
-/// clipboard, and Use, in an item's Details, makes it that item's password.
+/// One value the generator history keeps, masked: its eye reads it from the open vault and its copy goes through the clearing clipboard.
 /// </summary>
 /// <remarks>
 /// The row carries the value's id and time, never the value (THREATS T-71): it is read when revealed or copied and goes
@@ -22,7 +21,6 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
 
     private readonly AppVaultSession _session;
     private readonly ClipboardCountdown _clipboard;
-    private readonly Action<GeneratedPasswordRow>? _use;
     private readonly Func<GeneratedPasswordRow, Task>? _forget;
 
     internal GeneratedPasswordRow(
@@ -30,7 +28,6 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
         ClipboardCountdown clipboard,
         GeneratedValue kept,
         string item,
-        Action<GeneratedPasswordRow>? use = null,
         Func<GeneratedPasswordRow, Task>? forget = null)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -39,7 +36,6 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
 
         _session = session;
         _clipboard = clipboard;
-        _use = use;
         _forget = forget;
         Id = kept.Id;
         Created = kept.Created;
@@ -71,18 +67,12 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     /// <summary>The item it was generated for, or words saying it was for none.</summary>
     internal string Item { get; }
 
-    internal bool Uses => _use is not null;
-
-    internal bool Forgets => _forget is not null;
-
-    /// <summary>The copy, reveal and Use buttons' name: the row's time, never its value.</summary>
+    /// <summary>The copy and reveal buttons' name: the row's time, never its value.</summary>
     internal string Spoken => string.Create(CultureInfo.CurrentCulture, $"{Strings.GeneratedValueName}, {When}");
 
     internal string CopyName => UseText.Copy(Spoken);
 
     internal string ForgetName => UseText.Delete(Spoken);
-
-    internal string UseName => UseText.UseAsPassword(Spoken);
 
     /// <inheritdoc/>
     public int MaskedLength => _maskLength;
@@ -104,9 +94,6 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
 
     [RelayCommand]
     private Task CopyAsync() => Reveal() is { } value ? _clipboard.CopyAsync(value, Strings.GeneratedValueName) : Task.CompletedTask;
-
-    [RelayCommand]
-    private void Use() => _use?.Invoke(this);
 
     [RelayCommand]
     private Task ForgetAsync() => _forget?.Invoke(this) ?? Task.CompletedTask;

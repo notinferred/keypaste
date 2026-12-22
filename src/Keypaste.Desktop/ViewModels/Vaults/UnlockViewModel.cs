@@ -555,10 +555,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Where a file handed here is when keypaste has not opened it, every character of it visible, until another is selected: typing does not clear it, because it is what tells a look-alike from the person's vault.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNewFileLocation), nameof(NewFileNotice), nameof(Lede), nameof(LedeIsPath))]
+    [NotifyPropertyChangedFor(nameof(NewFileNotice), nameof(Lede), nameof(LedeIsPath))]
     internal partial string? NewFileLocation { get; private set; }
-
-    internal bool HasNewFileLocation => NewFileLocation is not null;
 
     /// <summary>What a screen reader hears of it.</summary>
     internal string? NewFileNotice => NewFileLocation is { } location ? $"keypaste hasn't opened this file before: {location}" : null;
@@ -830,20 +828,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     internal void ClearPassword() => MasterInput.Clear();
 
-    /// <summary>Appends what is on the clipboard to the master password, as a person could have typed it.</summary>
-    internal Task PasteAsync() => MasterInput.Paste();
-
-    /// <summary>Appends what is on the clipboard to the new master password.</summary>
-    internal Task PasteNewAsync() => NewInput.Paste();
-
-    /// <summary>Appends what is on the clipboard to the confirmation.</summary>
-    internal Task PasteConfirmAsync() => ConfirmInput.Paste();
-
     /// <summary>Appends one character to the new master password.</summary>
     internal void TypeNew(char c) => NewInput.Type(c);
-
-    /// <summary>Removes the last character of the new master password.</summary>
-    internal void BackspaceNew() => NewInput.Backspace();
 
     /// <summary>Empties the new master password.</summary>
     internal void ClearNew() => NewInput.Clear();

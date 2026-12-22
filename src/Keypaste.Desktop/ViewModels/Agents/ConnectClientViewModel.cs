@@ -204,10 +204,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
     /// <summary>Where the tool's file is, as one muted line under the entry; empty for a tool set up by its own command.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConfigPlace))]
     internal partial string ConfigPlace { get; private set; } = string.Empty;
-
-    internal bool HasConfigPlace => ConfigPlace.Length > 0;
 
     /// <summary>What the action changes, in one short line.</summary>
     [ObservableProperty]
@@ -321,9 +318,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether a plan is ready to run.</summary>
     internal bool HasPlan => Pending is not null;
 
-    /// <summary>Whether the run's own button and note show: a plan to connect or change vaults; Disconnect has its form.</summary>
-    internal bool OffersRun => HasPlan && !Removes;
-
     /// <summary>What the last action did, or why it could not.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage), nameof(ConfirmsRemoval))]
@@ -383,7 +377,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal AsyncRelayCommand OpenInstallLinkCommand { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval), nameof(OffersRun))]
+    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial McpSetupPlan? Pending { get; set; }
 

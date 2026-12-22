@@ -813,7 +813,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.DoesNotContain(first!, row.Spoken, StringComparison.Ordinal);
         Assert.DoesNotContain(first!, row.Generated, StringComparison.Ordinal);
         Assert.StartsWith("Generated ", row.Generated, StringComparison.Ordinal);
-        Assert.False(row.Uses, "a generated password in Details offers Use");
 
         await row.CopyCommand.ExecuteAsync(null);
 
@@ -1053,7 +1052,6 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
         var pinRow = Assert.Single(detail.GeneratedPasswords, row => row.Field == "PIN");
-        Assert.False(pinRow.Uses);
         Assert.Contains("PIN", pinRow.Caption, StringComparison.Ordinal);
     }
 

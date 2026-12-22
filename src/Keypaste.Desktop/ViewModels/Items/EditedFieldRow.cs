@@ -35,7 +35,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
     /// <param name="text">The value of a field shown in the clear, which the row starts with; null for every other field.</param>
     /// <param name="kind">The item's kind, whose set may name the field plain.</param>
-    /// <param name="kept">The field's own value as the pane reads it, which its eye shows while nothing is typed over it; null for a field with none hidden.</param>
     internal EditedFieldRow(
         EntryField? field,
         ClipboardCountdown clipboard,
@@ -45,8 +44,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Action<EditedFieldRow, int> move,
         PresetField? preset = null,
         string? text = null,
-        ItemKind kind = ItemKind.None,
-        IRevealSource? kept = null)
+        ItemKind kind = ItemKind.None)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(changed);
@@ -69,7 +67,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
         Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
-        Revealed = new SecretFieldReveal(Value, kept);
         Value.Pasted += (_, _) => GuessFromPaste();
         Value.PropertyChanged += (_, _) =>
         {
@@ -116,12 +113,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether its name is typed in its row: a field the person names, whose type and place the person chooses.</summary>
     internal bool IsNamed => Preset is null;
 
-    /// <summary>The types a person's own field can take, for its type menu.</summary>
-    public static IReadOnlyList<FieldTypeChoice> TypeChoices => FieldTypeChoice.All;
-
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(TakesPaste))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(TakesPaste))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -234,17 +228,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     internal bool TakesLines => Type == FieldType.Note;
 
     internal bool TakesDate => Type == FieldType.Date;
-
-    /// <summary>Whether its value is typed in the row's input cell, as text or a secret; a date and a checkbox draw their own control.</summary>
-    internal bool TakesCell => TakesSecret || TakesText;
-
-    /// <summary>The field's menu's types, the one it has marked; choosing one sets <see cref="TypeChoice"/>.</summary>
-    internal IReadOnlyList<FieldTypeMenuItem> TypeMenu => [.. TypeChoices.Select(choice => new FieldTypeMenuItem(choice, choice.Type == Type, ChooseTypeCommand))];
-
-    /// <summary>Sets the field's type from its menu.</summary>
-    internal RelayCommand<FieldTypeChoice> ChooseTypeCommand => _chooseType ??= new RelayCommand<FieldTypeChoice>(choice => TypeChoice = choice!, _ => IsNamed && !IsReadOnly);
-
-    private RelayCommand<FieldTypeChoice>? _chooseType;
 
     internal bool TakesCheckbox => Type == FieldType.Checkbox;
 
@@ -479,12 +462,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>Whether <paramref name="field"/> is this row's value, as the generator's target is named.</summary>
     internal bool Holds(SecretField? field) => ReferenceEquals(Value, field);
-
-    /// <summary>What its eye shows: what was typed, or while nothing is, the value the field keeps.</summary>
-    internal SecretFieldReveal Revealed { get; }
-
-    /// <summary>Whether its empty value box stands for a hidden value the field keeps, so it shows the mask a held value shows.</summary>
-    internal bool KeepsMask => Revealed.Keeps;
 
     /// <summary>An empty text box can show an example. Hidden fields have no placeholder.</summary>
     internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;

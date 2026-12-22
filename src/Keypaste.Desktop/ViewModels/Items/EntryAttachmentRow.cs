@@ -40,10 +40,6 @@ internal sealed class EntryAttachmentRow
 
     internal string SaveLabel => $"Save {DisplayName}";
 
-    internal string ReplaceLabel => $"Replace {DisplayName}";
-
-    internal string RemoveLabel => $"Remove {DisplayName}";
-
     /// <summary>Asks where to save a copy, and writes one there only where nothing is.</summary>
     internal AsyncRelayCommand SaveCommand { get; }
 

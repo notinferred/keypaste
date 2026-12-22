@@ -18,8 +18,6 @@ internal sealed class TableState(string id, IReadOnlyList<TableColumn> columns, 
 
     internal string Id => id;
 
-    internal IReadOnlyList<TableColumn> Columns => columns;
-
     /// <summary>The header's sorts: each column, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices =>
     [
@@ -76,9 +74,6 @@ internal sealed class TableState(string id, IReadOnlyList<TableColumn> columns, 
         _chosen = chosen == ownOrder ? null : chosen;
         OrderChanged?.Invoke();
     }
-
-    /// <summary>What a column is called, or null when <paramref name="key"/> is not one of this table's.</summary>
-    internal string? NameOf(string key) => columns.FirstOrDefault(column => column.Key == key)?.Name;
 
     /// <summary>What a head says of itself: its column and the direction, in words.</summary>
     internal string HeadName(string column)

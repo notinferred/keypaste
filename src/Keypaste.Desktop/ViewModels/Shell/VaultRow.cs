@@ -9,16 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Shell;
 /// <param name="SaveMark">"merging" while another program's save is merged, "unsaved" while its file lacks a change made here, or empty.</param>
 internal sealed record VaultRow(VaultSection Vault, bool IsExpanded, bool IsLocked, string SaveMark = "")
 {
-    internal bool HasSaveMark => SaveMark.Length > 0;
-
     internal string Title => Vault.Title;
-
-    /// <summary>Whether its chevron shows: a locked vault has no places to fold.</summary>
-    internal bool IsExpandable => !IsLocked;
-
-    internal string Chevron => IsExpanded ? "chevron-down" : "chevron-right";
-
-    internal string FoldLabel => $"{(IsExpanded ? "Hide" : "Show")} {Title}'s places";
 
     internal string State => (IsLocked ? Strings.Locked : Strings.Unlocked).ToLowerInvariant();
 

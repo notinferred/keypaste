@@ -162,9 +162,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>The title of the item an item's Share… opened this for, as its pane draws it.</summary>
     internal string ItemTitle => _item is { } item ? EntryNameSanitizer.Sanitize(item.Title).Text : SelectedWhat ?? string.Empty;
 
-    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its tile's hue as everywhere else.</summary>
-    internal Guid ItemHue => Guid.TryParseExact(_item?.Uuid, "N", out var id) ? id : Guid.Empty;
-
     /// <summary>The item's fields with a value, each checked to go in the link; all of them by default, the whole item.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<ShareFieldChoice> FieldChoices { get; private set; } = [];

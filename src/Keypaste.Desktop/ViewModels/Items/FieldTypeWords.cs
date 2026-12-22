@@ -44,14 +44,6 @@ internal static class FieldTypeWords
         _ => "file-text",
     };
 
-    /// <summary>The menu group's heading.</summary>
-    internal static string Group(FieldMenuGroup group) => group switch
-    {
-        FieldMenuGroup.CanBeShown => Strings.CanBeShown,
-        FieldMenuGroup.Asked => Strings.Asked,
-        _ => Strings.Special,
-    };
-
     /// <summary>
     /// The one line a Special type carries under its row, saying what agents get by default (DESIGN, Field row): null for every other type,
     /// which carries none.

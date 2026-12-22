@@ -29,11 +29,8 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     /// <summary>The row's editor while the item is in Edit, or null while it shows its value.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEdited), nameof(IsShown))]
+    [NotifyPropertyChangedFor(nameof(IsShown))]
     internal partial EditedFieldRow? Editor { get; set; }
-
-    /// <summary>Whether the field is open in Edit.</summary>
-    internal bool IsEdited => Editor is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShown))]
@@ -118,17 +115,11 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
     internal override FieldType Type { get; }
 
-    /// <summary>The type's name, as Type and rules shows it.</summary>
-    internal string TypeName => FieldTypeWords.Name(Type);
-
     /// <summary>Whether its value shows in the clear as text: Text, URL, Email and Date.</summary>
     internal bool ShowsInClear { get; }
 
     /// <summary>The value of a field that shows in the clear or a checkbox, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
     internal string? Value { get; }
-
-    /// <summary>Whether a ⌘-click on its value opens it: a web address.</summary>
-    internal bool IsLink => Type == FieldType.Url;
 
     /// <summary>The value as the row draws it: a date in the person's own way of writing one.</summary>
     internal override string DisplayValue => Value switch

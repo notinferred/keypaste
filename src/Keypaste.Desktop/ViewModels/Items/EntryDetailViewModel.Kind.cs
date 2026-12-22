@@ -143,10 +143,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>The day the item expires while it is edited, or null for never; KeePass's own expiry, which KeePassXC shows too.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExpiryChanged))]
     internal partial DateTime? DraftExpires { get; set; }
-
-    internal bool ExpiryChanged => IsEditing && ComposeExpiry() is not null;
 
     partial void OnDraftExpiresChanged(DateTime? value) => SaveLines = [];
 
@@ -251,8 +248,7 @@ internal sealed partial class EntryDetailViewModel
                 FieldType.Note => null,
                 FieldType.Reference => ReadField(row.Name),
                 _ => row.Value,
-            },
-            EditedFieldRow.DrawsValue(row.Type) ? row : null);
+            });
 
     /// <summary>The expiry the edit writes, or null when it keeps the one the item has: the day chosen is the last it works, so it expires as that day ends, where the person is.</summary>
     private ItemExpiry? ComposeExpiry() =>
