@@ -20,10 +20,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 {
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
-    private readonly string? _openedText;
+    private string? _openedText;
     private readonly bool _openedGuessed;
     private bool _typeChosen;
-    private readonly bool _opening = true;
+    private bool _opening = true;
 
     /// <summary>A row for a field the item has, or for a new one when <paramref name="field"/> is null.</summary>
     /// <param name="field">The field the item has, or null for one the edit adds.</param>
@@ -563,5 +563,14 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     private string? ComposeValue() => !HoldsValue || HiddenReplacement ? null : WritesText ? Text : Value.Compose();
 
     /// <inheritdoc/>
-    public void Dispose() => Value.Dispose();
+    public void Dispose()
+    {
+        // Clearing the text and the name isn't typing, so neither guesses a type again.
+        _opening = true;
+        Value.Dispose();
+        _openedText = _openedText is null ? null : string.Empty;
+        Text = string.Empty;
+        Name = string.Empty;
+        PastedLines = [];
+    }
 }

@@ -10,6 +10,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Security
 
+- **Closed forms:** A New item form, an item's edit and a one-time code keep nothing of what they held once you close them or the vault locks: the title, username, website, host, key name, notes, custom fields, pasted lines and the last code.
 - **One-time code setup keys:** In keypaste 1.0.1 and 1.0.2, a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gave its setup key, from which every later code can be made, wherever its value was read: to an agent that asked for it, to any agent unasked under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`. Every path now gives only its current code. If an agent could reach such a field, set the one-time code up again at its site ([SECURITY](SECURITY.md#supported-versions)).
 - **Field types on every path:** A field's type now decides what leaves keypaste wherever a value is read: agents' requests, listings and suggestions, `keypaste run` and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, share links, a project's export and `.env` copy, and `keypaste get` and `show --reveal`. A one-time code gives only its current code, and a Private key or a Passkey gives nothing unless a rule naming it, confirmed in the app, allows it. A File reaches only a run or an agent that asks for it. A field with no type counts as Secret.
 

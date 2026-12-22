@@ -31,6 +31,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     private readonly string _label;
     private readonly CopySource? _fieldSource;
     private long _step;
+    private bool _disposed;
 
     /// <param name="owner">The pane.</param>
     /// <param name="clock">The clock codes are computed at.</param>
@@ -115,11 +116,22 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     {
     }
 
-    /// <summary>Stops the countdown.</summary>
-    public void Dispose() => _timer.Dispose();
+    /// <summary>Stops the countdown and lets go of the last code.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _timer.Dispose();
+        Code = string.Empty;
+    }
 
     private void Tick()
     {
+        // The timer's last tick can still be waiting for the window's thread.
+        if (_disposed)
+        {
+            return;
+        }
+
         var now = _clock.GetUtcNow();
         var step = (now - DateTimeOffset.UnixEpoch).Ticks / _period.Ticks;
 

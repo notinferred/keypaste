@@ -50,6 +50,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private string _presetHost = string.Empty;
     private IReadOnlyList<(string Name, string Value)> _presetFields = [];
     private IReadOnlyList<string> _presetTags = [];
+    private string _folder = string.Empty;
+    private bool _closed;
     private bool _titleRefused;
     private string? _titleRefusal;
     private bool _keyNameRefused;
@@ -133,7 +135,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal IReadOnlyList<SaveInChoice> Places { get; }
 
     /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in while it is saved in that folder's vault; empty for No folder.</summary>
-    internal string Folder { get; init; } = string.Empty;
+    internal string Folder
+    {
+        get => _folder;
+        init => _folder = value;
+    }
 
     /// <summary>The group the item is saved in: the folder the list showed, in its own vault, else No folder.</summary>
     private string SaveInGroup => ReferenceEquals(_saveIn, Places[0]) ? Folder : string.Empty;
@@ -1278,7 +1284,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             // A title another item in the place already has is the title's own problem, said under it; any other failure is a report.
             if (write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
             {
-                _titleRefusal = problem;
+                _titleRefusal = _closed ? null : problem;
                 OnPropertyChanged(nameof(TitleProblem));
                 OnPropertyChanged(nameof(HasTitleProblem));
             }
@@ -1300,8 +1306,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Removes a draft tag before the item exists.</summary>
     internal void RemoveTag(EntryTagChip chip) => Tags = [.. Tags.Where(tag => !ReferenceEquals(tag, chip))];
 
+    /// <summary>Lets go of everything the form was given or shows from the vault; <see cref="CreateAsync"/> keeps what a save under way still needs.</summary>
     public void Dispose()
     {
+        _closed = true;
         CloseGenerator();
         Password.Dispose();
         KeyValue.Dispose();
@@ -1313,12 +1321,34 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             field.Dispose();
         }
 
+        CustomFields.Clear();
+        Title = string.Empty;
+        Username = string.Empty;
+        Url = string.Empty;
+        Host = string.Empty;
+        KeyName = string.Empty;
+        Notes = string.Empty;
+        Engine = null;
+        _folder = string.Empty;
+        _presetTitle = string.Empty;
+        _presetUsername = string.Empty;
+        _presetUrl = string.Empty;
+        _presetHost = string.Empty;
+        _presetFields = [];
+        _presetTags = [];
+        _carried = [];
+        OnPropertyChanged(nameof(LocationLine));
+        OnPropertyChanged(nameof(CarriedOver));
+        OnPropertyChanged(nameof(HasCarriedOver));
         DraftTag = string.Empty;
         Tags = [];
         _vaultTags = [];
         OnPropertyChanged(nameof(TagSuggestions));
         _usernames = new UsernameSuggestions(null);
         OnPropertyChanged(nameof(UsedUsernames));
+        OnPropertyChanged(nameof(SuggestedUsernames));
+        OnPropertyChanged(nameof(SuggestedUsernamesSpoken));
+        OnPropertyChanged(nameof(SuggestUsernames));
     }
 
     private bool TryCustomFields(List<FieldWrite> fields)

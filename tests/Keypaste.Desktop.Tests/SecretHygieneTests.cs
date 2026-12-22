@@ -727,6 +727,101 @@ public sealed class SecretHygieneTests
         Assert.Equal(answeredBefore, Probe(entries).Answered);
     }
 
+    /// <summary>A New item form closed by Cancel or by the lock holds nothing typed into it, in any field it has.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_closed_new_item_form_holds_nothing_typed(bool locks)
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        foreach (var template in Enum.GetValues<ItemTemplate>())
+        {
+            shell.Current = Destinations.Of(DestinationKind.Entries);
+            var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+            entries.BeginAddOfKindCommand.Execute(template);
+            var form = entries.NewItem!;
+            Fill(form);
+            List<NewItemCustomField> rows = [.. form.CustomFields];
+
+            Assert.Contains(Surface(form), text => text.Contains(SentinelTitle, StringComparison.Ordinal));
+            Assert.Contains(Surface(form), text => text.Contains(SentinelPlainFieldValue, StringComparison.Ordinal));
+            var (answered, _) = Probe(form);
+
+            if (locks)
+            {
+                session.Lock(VaultLockReason.Manual);
+                shell.Dispose();
+            }
+            else
+            {
+                entries.CancelAddCommand.Press();
+            }
+
+            Assert.Null(entries.NewItem);
+            Assert.Null(form.UnsavedDraft);
+            Assert.Equal((answered, 0), Probe(form));
+
+            foreach (var text in Surface(form).Concat(rows.SelectMany(Surface)))
+            {
+                Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+            }
+
+            Assert.All([form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString, .. rows.Select(row => row.Secret)], field => Assert.False(field.HasValue));
+
+            if (locks)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>A closed edit's rows hold no text, no pasted line and no name typed, and the item's code goes with its pane.</summary>
+    [Fact]
+    public void A_closed_edits_rows_and_the_items_code_hold_nothing()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelTitle);
+        var detail = entries.Detail!;
+        detail.BeginSetTotpCommand.Execute(null);
+
+        foreach (var c in "JBSWY3DPEHPK3PXP")
+        {
+            detail.NewTotp.Type(c);
+        }
+
+        detail.ConfirmSetTotpCommand.Press();
+        var code = detail.Totp!;
+        Assert.NotEmpty(code.Code);
+
+        detail.EditCommand.Press();
+        var region = detail.AllEditedFields.Single(row => row.OpenedName == "Region");
+        region.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        region.Text = SentinelPlainFieldValue;
+        detail.AddEditedFieldCommand.Press();
+        var pasted = detail.EditedFields[^1];
+        pasted.Text = $"{SentinelEnvKey}={SentinelEnvValue}\nSECOND={SentinelOtherEnvValue}";
+        Assert.True(pasted.OffersPastedLines);
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Equal(string.Empty, code.Code);
+        Assert.Empty(pasted.PastedLines);
+
+        foreach (var text in Surface(pasted).Concat([region.Text, region.Name]))
+        {
+            Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>A Note opened to read, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
     [Fact]
     public void A_lock_takes_an_opened_note_type_and_rules_and_a_setup_code()
@@ -870,6 +965,32 @@ public sealed class SecretHygieneTests
         }
 
         return session;
+    }
+
+    /// <summary>Types a sentinel into every input the New item form has.</summary>
+    private static void Fill(NewItemViewModel form)
+    {
+        form.Title = SentinelTitle;
+        form.Username = SentinelUsername;
+        form.Url = SentinelUrl;
+        form.Host = SentinelProject;
+        form.KeyName = SentinelEnvKey;
+        form.Notes = SentinelNotes;
+        form.DraftTag = SentinelGroup;
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        form.CustomFields[^1].Name = SentinelOtherProject;
+        form.AddFieldCommand.Execute(NewItemField.ProtectedField);
+
+        foreach (var row in form.CustomFields)
+        {
+            row.Fill(row.IsProtected ? SentinelFieldValue : SentinelPlainFieldValue);
+        }
+
+        foreach (var field in new[] { form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString })
+        {
+            field.Replace(SentinelPassword);
+        }
     }
 
     /// <summary>Every string a view model exposes, however it is shaped.</summary>

@@ -269,5 +269,11 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose() => Secret.Dispose();
+    public void Dispose()
+    {
+        Secret.Dispose();
+        Name = string.Empty;
+        Value = string.Empty;
+        Preview = string.Empty;
+    }
 }
