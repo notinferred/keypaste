@@ -78,6 +78,55 @@ public sealed class EmptyFieldPromptTests
     });
 
     [Fact]
+    public Task A_field_differing_only_in_case_keeps_its_own_editor_without_a_duplicate_template_row() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-card-case-", vault =>
+            vault.CreateEntry(new VaultEntry { Title = "Card", Kind = ItemKind.Card },
+                [new FieldWrite("number", _sentinel, Protect: true)], []));
+        var detail = Open(shell, "Card").Detail!;
+        var row = ItemEditTests.FieldRowOf(shell, "number");
+        Assert.DoesNotContain(detail.EmptyTemplateRows, field => field.Name == "Number");
+        WindowInput.Reveal(shell.Window, row);
+        shell.Tap(row);
+        AssertNoPrompt(shell, detail);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Assert.True(RowKeys.Begin(row));
+        shell.Settle();
+
+        Assert.DoesNotContain(detail.AllEditedFields, field => field.Preset?.Name == "Number");
+        var editor = Assert.IsType<SecretEditor>(shell.Window.FocusManager!.GetFocusedElement());
+        var custom = Assert.IsType<EditedFieldRow>(editor.DataContext);
+        Assert.True(custom.IsNamed && custom.IsWritable && custom.IsProtected);
+        Assert.Equal("number", custom.OpenedName);
+        WindowInput.Type(shell.Window, "x");
+        Assert.True(custom.IsChanged);
+        detail.CancelCommand.Execute(null);
+        using var read = shell.Session.Read();
+        Assert.True(read.Vault!.ReadField(detail.Name, "number") == _sentinel);
+        Assert.Null(read.Vault.ReadField(detail.Name, "Number"));
+    });
+
+    [Fact]
+    public Task A_case_variant_added_after_the_prompt_blocks_the_missing_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-card-late-case-", Seed);
+        var detail = Open(shell, "Card").Detail!;
+        var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(found =>
+            found.IsEffectivelyVisible && found.DataContext is EmptyTemplateRow { Name: "Number" });
+        WindowInput.Reveal(shell.Window, row);
+        shell.Tap(row);
+        var confirm = shell.Named<Button>("ConfirmEmptyEdit");
+        using (var read = shell.Session.Read())
+        {
+            Assert.True(read.Vault!.AddField(detail.Name, new FieldWrite("nUmBer", _sentinel, Protect: true)));
+        }
+
+        shell.Tap(confirm);
+        AssertNoPrompt(shell, detail);
+        Assert.Null(RevealedValue.Shown);
+    });
+
+    [Fact]
     public Task Tab_and_Escape_stay_in_the_prompt_and_return_to_the_empty_field() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-keys-", Seed);

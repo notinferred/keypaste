@@ -118,7 +118,8 @@ internal sealed partial class EntryDetailViewModel
     {
         get
         {
-            var held = Fields.Select(row => row.Name).ToHashSet(StringComparer.Ordinal);
+            // Save reserves a name in every casing for new fields. Existing fields keep their exact names.
+            var held = Fields.Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var names = Layout.Lead.Concat(Layout.Trail).Where(preset => TemplateChoice.EditOffersEmpty(preset) && !held.Contains(preset.Name)).Select(preset => preset.Name).ToList();
 
             if (!names.SequenceEqual(_emptyTemplateRows.Select(row => row.Name), StringComparer.Ordinal))
@@ -195,7 +196,7 @@ internal sealed partial class EntryDetailViewModel
                     && (field is not EntryFieldRow custom || Fields.Contains(custom)) => vault.IsFieldEmpty(Name, name),
                 // A missing value is expected only for a row explicitly offered by the current template.
                 EmptyTemplateRow template when EmptyTemplateRows.Contains(template) =>
-                    vault.Fields(Name) is { } held && !held.Any(field => field.Name == template.Name),
+                    vault.Fields(Name) is { } held && !held.Any(field => string.Equals(field.Name, template.Name, StringComparison.OrdinalIgnoreCase)),
                 _ => false,
             };
         }
