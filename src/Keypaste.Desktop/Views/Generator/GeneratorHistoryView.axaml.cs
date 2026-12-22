@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.Views.Generator;
 
@@ -13,20 +12,6 @@ internal sealed partial class GeneratorHistoryView : UserControl
     private IInputElement? _returnTo;
 
     public GeneratorHistoryView() => AvaloniaXamlLoader.Load(this);
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        base.OnKeyDown(e);
-
-        // Tab cycles to Close itself in an empty history. Refocusing the same button leaves its pointer focus unchanged.
-        if (!e.Handled && e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift &&
-            DataContext is GeneratorHistoryViewModel { IsEmpty: true } &&
-            e.Source is Button { Name: "CloseGeneratorHistory" } close && !close.Classes.Contains(":focus-visible"))
-        {
-            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
-            e.Handled = close.Focus(NavigationMethod.Tab, e.KeyModifiers);
-        }
-    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

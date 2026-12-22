@@ -10,6 +10,7 @@
        time; its eye, Copy and Delete act on one, Clear history on all, after an ask in place of the table's foot. -->
   <ctl:SheetBox Name="GeneratorHistoryDialog"
                 Classes="sheet generator-history"
+                HasSingleTabStop="{Binding IsEmpty}"
                 ctl:FormKeys.Cancel="{Binding CloseCommand}"
                 KeyboardNavigation.TabNavigation="Cycle">
     <StackPanel>

@@ -1472,6 +1472,7 @@
                     <ctl:SheetBox x:Name="OpenedNote" Classes="opened-note" Width="{DynamicResource KpSheetWidth}"
                             DataContext="{Binding OpenedNote}" x:DataType="itemsvm:OpenedNote"
                             AutomationProperties.Name="{Binding Name}"
+                            HasSingleTabStop="True"
                             KeyboardNavigation.TabNavigation="Cycle"
                             ctl:FormKeys.Cancel="{Binding Close}">
                       <DockPanel>
