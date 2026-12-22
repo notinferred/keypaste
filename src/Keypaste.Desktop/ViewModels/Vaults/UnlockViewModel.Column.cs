@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -21,7 +22,7 @@ internal sealed partial class UnlockViewModel
 
     /// <summary>The line under the locked vault's name: why it locked, where a file this computer hasn't opened is, or Locked.</summary>
     internal string Lede => HasLockNote ? LockNote
-        : LedeIsPath ? DisplayTextSanitizer.Escaped(HomeShort(_selectedPath!))
+        : LedeIsPath ? DisplayTextSanitizer.Escaped(HomeFolder.Shorten(_selectedPath!))
         : Strings.Locked;
 
     /// <summary>Whether the lede is the path of a file this computer hasn't opened, every character of it shown.</summary>
@@ -174,10 +175,10 @@ internal sealed partial class UnlockViewModel
     }
 
     /// <summary>The folder the chosen file is in, the home folder written as ~, under its name on first run's Open a KeePass file.</summary>
-    internal string SelectedFolder => SelectedPath is { } path && System.IO.Path.GetDirectoryName(path) is { } folder ? Shown(HomeShort(folder)) : string.Empty;
+    internal string SelectedFolder => SelectedPath is { } path && System.IO.Path.GetDirectoryName(path) is { } folder ? Shown(HomeFolder.Shorten(folder)) : string.Empty;
 
     /// <summary>Where the new vault is saved, the home folder written as ~.</summary>
-    internal string SavedIn => NewVaultPath is { } path ? Shown(HomeShort(path)) : string.Empty;
+    internal string SavedIn => NewVaultPath is { } path ? Shown(HomeFolder.Shorten(path)) : string.Empty;
 
     /// <summary>The system's save panel, for another place or name.</summary>
     [RelayCommand]
@@ -256,14 +257,5 @@ internal sealed partial class UnlockViewModel
         OnPropertyChanged(nameof(NewIsWeak));
         OnPropertyChanged(nameof(NewIsGood));
         OnPropertyChanged(nameof(NewIsStrong));
-    }
-
-    internal static string HomeShort(string path)
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-        return home.Length > 0 && path.StartsWith(home + System.IO.Path.DirectorySeparatorChar, PathIdentity.Comparison)
-            ? "~" + path[home.Length..]
-            : path;
     }
 }

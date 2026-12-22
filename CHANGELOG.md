@@ -33,6 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Your home folder as `~`.** The lock screen, key file, project folder and AI tool screens shorten your home folder by one rule. A vault or key file kept directly in it now shows `~` instead of the full path. On a Mac or Windows a project folder's path is shortened whatever its capitals.
 - **Search.** Choosing a folder or All items clears the search and its filters, even if you choose the same place again.
 - **Vault menu.** The menu starts with the open vaults. Each name shows just its lock state beside it. Item counts remain in the sidebar.
 - **Password generator.** The wider preview shows up to three lines at once. Longer passwords and passphrases scroll inside it, and Copy and Use stay in view even at larger text sizes. Select visible text by dragging or using Shift and the arrow keys. Ctrl+A or ⌘A selects it all. Ctrl+C or ⌘C copies the whole password or passphrase, even when only part is selected. Cut is disabled. History keeps the whole generated value once. Saving a new item links its chosen password and keeps any copied alternatives in history.

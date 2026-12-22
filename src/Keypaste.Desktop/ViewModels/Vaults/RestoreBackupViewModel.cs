@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -117,7 +118,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
     internal bool HasKeyfile => KeyfilePath is not null;
 
     /// <summary>The key file's folder, the home folder written as ~, muted after its name.</summary>
-    internal string KeyfileFolder => KeyfilePath is { } path && Path.GetDirectoryName(path) is { } folder ? UnlockViewModel.HomeShort(folder) : string.Empty;
+    internal string KeyfileFolder => KeyfilePath is { } path && Path.GetDirectoryName(path) is { } folder ? HomeFolder.Shorten(folder) : string.Empty;
 
     /// <summary>Whether the check asks the YubiKey the unlock screen had chosen, as a copy made under one needs.</summary>
     internal bool UsesHardwareKey => _newHardwareKey is not null;

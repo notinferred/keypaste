@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
@@ -227,7 +228,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal string? ReferencePath => Folder is { } folder ? Path.Combine(folder, EnvReferenceFile.FileName) : null;
 
     /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
-    internal static string ShownPath(string path) => Shown(Tilde(path));
+    internal static string ShownPath(string path) => Shown(HomeFolder.Shorten(path));
 
     /// <summary>Reads which folder this computer allowed for the project and its <c>.env</c> again, and offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
@@ -896,15 +897,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
         var problem = EntryNameSanitizer.SanitizeProse(result.Problem, 1024).Text.TrimEnd('.');
         return UseText.ImportStopped(file, adoption.Stage, problem, result.Done.Contains(FolderAdoptionStep.Vault));
-    }
-
-    private static string Tilde(string directory)
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-        return home.Length > 0 && (directory == home || directory.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            ? "~" + directory[home.Length..]
-            : directory;
     }
 
     private static string Shown(string text) => DisplayTextSanitizer.Sanitize(text, 2048).Text;

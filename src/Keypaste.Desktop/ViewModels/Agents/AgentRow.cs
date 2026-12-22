@@ -1,7 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -230,7 +230,7 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         StatusDetail = card.Presence?.State is McpToolState.CannotTell or McpToolState.Problem ? card.Presence.Reason : null;
         Source = card switch
         {
-            { Presence.State: McpToolState.Connected, Configuration: { } path } => UseText.ConnectedThrough(UnlockViewModel.HomeShort(path)),
+            { Presence.State: McpToolState.Connected, Configuration: { } path } => UseText.ConnectedThrough(HomeFolder.Shorten(path)),
             { Presence.State: McpToolState.NotConnected } => UseText.FoundHere,
             _ => State,
         };

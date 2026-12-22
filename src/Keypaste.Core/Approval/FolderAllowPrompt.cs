@@ -1,3 +1,4 @@
+using Keypaste.Core.Home;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
@@ -67,22 +68,8 @@ public sealed record FolderAllowPrompt
     {
         ArgumentNullException.ThrowIfNull(folder);
 
-        var shown = Under(folder, home) ?? (home is { Length: > 0 } ? Under(PathIdentity.Canonical(folder), PathIdentity.Canonical(home)) : null) ?? folder;
+        var shown = HomeFolder.Under(folder, home) ?? (home is { Length: > 0 } ? HomeFolder.Under(PathIdentity.Canonical(folder), PathIdentity.Canonical(home)) : null) ?? folder;
 
         return DisplayTextSanitizer.Sanitize(shown.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0'), EnvRequestRules.MaximumDirectoryLength).Text;
-    }
-
-    /// <summary>The folder written from <c>~</c> when it is the home folder or under it, else null.</summary>
-    private static string? Under(string folder, string? home)
-    {
-        if (home is not { Length: > 0 })
-        {
-            return null;
-        }
-
-        var root = Path.TrimEndingDirectorySeparator(home);
-        return string.Equals(folder, root, PathIdentity.Comparison) || folder.StartsWith(root + Path.DirectorySeparatorChar, PathIdentity.Comparison)
-            ? "~" + folder[root.Length..]
-            : null;
     }
 }
