@@ -355,8 +355,7 @@ internal sealed class SecretEditor : Control
 
     internal void SelectAll()
     {
-        // Native menus can leave focus here. Their command must show the selection under the mask.
-        _menuOpen = false;
+        ResumeAfterMenu();
         _anchor = 0;
         MoveCaret(Length, extend: true);
     }
@@ -371,6 +370,7 @@ internal sealed class SecretEditor : Control
     {
         if (Sink is { } sink)
         {
+            ResumeAfterMenu();
             PasteCompleted = PasteAsync(sink);
         }
     }
@@ -495,6 +495,16 @@ internal sealed class SecretEditor : Control
     {
         _menuOpen = true;
         RefreshCaret();
+    }
+
+    // Native menus can leave focus here. Even a refused paste must show the selection under the mask.
+    private void ResumeAfterMenu()
+    {
+        if (_menuOpen)
+        {
+            _menuOpen = false;
+            RefreshCaret();
+        }
     }
 
     private void OnWindowChanged(object? sender, EventArgs e) => RefreshCaret();
@@ -698,11 +708,7 @@ internal sealed class SecretEditor : Control
         var command = e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta;
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var toEdge = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-        if (_menuOpen)
-        {
-            _menuOpen = false;
-            RefreshCaret();
-        }
+        ResumeAfterMenu();
 
         switch (e.Key)
         {

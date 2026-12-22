@@ -21,8 +21,8 @@ namespace Keypaste.Desktop.ViewModels;
 /// <c>SecretHygieneTests</c> reflects over every property of every view model and reads what it
 /// finds; a property returning the characters would hand them to that sweep, and one returning a
 /// <see cref="ReadOnlySpan{T}"/> would throw from it and take the sweep down with it. A method is
-/// invisible to both, and the only callers are the three <c>ConfirmAdd</c>/<c>SaveEdit</c> paths
-/// that write to the vault, and New item reading a connection string once as it is pasted.
+/// invisible to both. A caller asks explicitly for a string, for example to save a field,
+/// draw a reveal or copy the whole visible password draft.
 /// </para>
 /// <para>
 /// <b>It deliberately does not override <c>ToString</c>.</b> It is about to be the value of a
@@ -401,11 +401,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         _ => "The clipboard could not be read. Copy it again, then paste.",
     };
 
-    /// <summary>The entered characters, as the one string the vault write needs.</summary>
-    /// <remarks>
-    /// The string is unavoidable — <see cref="VaultEntry.Password"/> is one — and this is the only
-    /// place it is made. <see cref="SecretBuffer"/>'s remarks state what that costs.
-    /// </remarks>
+    /// <summary>Reads the whole current value for a caller that needs a string, such as a vault write or a draft Copy.</summary>
+    /// <remarks>The returned string cannot be wiped. See <see cref="SecretBuffer"/>.</remarks>
     internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
 
     /// <inheritdoc/>

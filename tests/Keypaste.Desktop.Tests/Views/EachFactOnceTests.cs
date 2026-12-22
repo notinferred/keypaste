@@ -9,7 +9,6 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
@@ -206,7 +205,7 @@ public sealed class EachFactOnceTests
         Assert.True(shell.Named<SecretEditor>("ReplacementPassword").IsEffectivelyVisible, "Edit did not open the empty password row");
     });
 
-    /// <summary>The password's copy icon says what it copies, and its chord.</summary>
+    /// <summary>The masked password's copy icon names its action without advertising a disabled shortcut.</summary>
     [Fact]
     public Task The_password_copy_icon_says_what_it_copies() => HeadlessSession.On(() =>
     {
@@ -215,7 +214,7 @@ public sealed class EachFactOnceTests
         var copy = shell.Named<CopyableValue>("CopyPasswordValue").CopyButton!;
 
         Assert.Equal("Copy Password", AutomationProperties.GetName(copy));
-        Assert.Equal(ShortcutText.CopyPassword, ToolTip.GetTip(copy));
+        Assert.Equal("Copy the password", ToolTip.GetTip(copy));
     });
 
     /// <summary>A row says its kind by its icon, named for a tooltip and a screen reader, and never again in words.</summary>

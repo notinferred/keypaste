@@ -109,12 +109,23 @@ public sealed class SecretSelectionTests
 
     [Theory]
     [InlineData("ReplacementPassword", "{PASSWORD}")]
+    [InlineData("ReplacementPassword", "{S:OLD_PASSWORD}")]
     [InlineData("EditedFieldValue", "{S:API_TOKEN}")]
     [InlineData("EditedFieldValue", "{S:INDIRECT}")]
+    [InlineData("EditedFieldValue", "{S:OLD_TOKEN}")]
     public Task Copy_refuses_a_draft_that_refers_back_to_its_own_saved_value(string name, string reference) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-editor-loop-", vault =>
-            Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite("INDIRECT", "{S:API_TOKEN}", Type: FieldType.Secret))));
+        {
+            var item = new EntryName(string.Empty, "github");
+            var target = item with { Uuid = vault.EntryUuid(item) };
+            Assert.True(vault.SetFields(item,
+            [
+                new FieldWrite("INDIRECT", "{S:API_TOKEN}", Type: FieldType.Secret),
+                new FieldWrite("OLD_PASSWORD", FieldReferences.To(target, "password"), Type: FieldType.Reference),
+                new FieldWrite("OLD_TOKEN", FieldReferences.To(target, "API_TOKEN"), Type: FieldType.Reference),
+            ]));
+        });
         var editor = shell.OpenEditor(name);
         var draft = Assert.IsType<SecretField>(editor.Sink);
         draft.Replace("before" + reference + "after");
@@ -370,8 +381,42 @@ public sealed class SecretSelectionTests
         Assert.False(editor.CanCopy);
     });
 
+    [Theory]
+    [InlineData("ReplacementPassword", "SaveEdit")]
+    [InlineData("ReplacementPassword", "CancelEdit")]
+    [InlineData("ReplacementPassword", "ReplacementPasswordGenerate")]
+    [InlineData("EditedFieldValue", "EditedFieldType")]
+    [InlineData("EditedFieldValue", "EditedFieldMenu")]
+    public Task An_edits_actions_cannot_copy_or_reveal_a_masked_password(string field, string action) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var editor = shell.OpenEditor(field);
+        var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
+        var row = editor.FindAncestorOfType<FieldRow>()!;
+        WindowInput.Reveal(shell.Window, row);
+        var button = action is "SaveEdit" or "CancelEdit" ? shell.Named<Button>(action)
+            : Assert.Single(row.GetVisualDescendants().OfType<Button>(), item => item.Name == action);
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        detail.MaskEdit(EditMasks.Timer);
+        shell.Settle();
+        Assert.True(button.IsFocused);
+        Assert.False(editor.ShowsValue);
+
+        var copy = shell.Commands.Menus.Single(group => group.Header == Resources.Strings.EditMenu)
+            .Entries.OfType<AppCommand>().Single(item => item.Header == Resources.Strings.Copy);
+        Press(shell.Window, PhysicalKey.C, RawInputModifiers.Meta);
+        Press(shell.Window, PhysicalKey.C, RawInputModifiers.Control);
+        Press(shell.Window, PhysicalKey.X, RawInputModifiers.Control);
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        Assert.False(copy.CanRun());
+        copy.Run();
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        Assert.True(detail.IsEditMasked);
+        Assert.False(editor.ShowsValue);
+    });
+
     [Fact]
-    public Task The_Edit_menu_selects_the_mask_after_it_hides_the_password() => HeadlessSession.On(() =>
+    public Task The_Edit_menu_selects_and_pastes_under_the_mask_after_it_hides_the_password() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell();
         var editor = shell.OpenEditor("ReplacementPassword");
@@ -390,6 +435,29 @@ public sealed class SecretSelectionTests
         Assert.False(editor.CanCopy);
         Press(shell.Window, PhysicalKey.C, RawInputModifiers.Meta);
         Assert.Equal(0, shell.Clipboard.SetCount);
+
+        var paste = edit.Entries.OfType<AppCommand>().Single(item => item.Header == Resources.Strings.Paste);
+        var draft = Assert.IsType<SecretField>(editor.Sink);
+        await Paste("refused\0input");
+        Assert.Equal(RenderedShell.Current.Length, editor.SelectionLength);
+        Assert.True(draft.Holds(RenderedShell.Current));
+        await Paste("replacement");
+        Assert.Equal(0, editor.SelectionLength);
+        Assert.Equal("replacement".Length, editor.Caret);
+        Assert.True(draft.Holds("replacement"));
+
+        async Task Paste(string text)
+        {
+            shell.Clipboard.Plant(text);
+            RevealedValue.HideShown();
+            Assert.True(paste.CanRun());
+            paste.Run();
+            await editor.PasteCompleted;
+            shell.Settle();
+            Assert.True(editor.HasCaret);
+            Assert.False(editor.ShowsValue);
+            Assert.False(editor.CanCopy);
+        }
     });
 
     [Fact]

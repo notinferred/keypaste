@@ -50,7 +50,7 @@ internal sealed partial class EntriesView : UserControl
         // Edit's keys in the item pane: ⌘E or Return opens it, ⌘S saves and Esc cancels, once an editor has not taken the key itself.
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Bubble);
 
-        // Edit's secrets show again at the person's next key or click in the pane, after a menu or Hide a revealed value after masked them.
+        // Selection and clipboard shortcuts must leave a masked edit hidden, even when its buttons have focus.
         AddHandler(KeyDownEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
@@ -497,7 +497,7 @@ internal sealed partial class EntriesView : UserControl
 
     private void OnEditTouched(object? sender, RoutedEventArgs e)
     {
-        if (_detail?.IsEditMasked == true && e is KeyEventArgs { Source: SecretEditor } key && SecretEditor.KeepsMask(key))
+        if (_detail?.IsEditMasked == true && e is KeyEventArgs key && SecretEditor.KeepsMask(key))
         {
             return;
         }
