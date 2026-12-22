@@ -549,5 +549,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Text = string.Empty;
         Name = string.Empty;
         PastedLines = [];
+        Linked = null;
     }
 }

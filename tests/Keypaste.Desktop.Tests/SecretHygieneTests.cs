@@ -822,6 +822,55 @@ public sealed class SecretHygieneTests
         }
     }
 
+    /// <summary>A closed edit's row holds nothing of the field it was linked to: its value, its name or the source it showed.</summary>
+    [Fact]
+    public void A_closed_edits_linked_row_holds_no_source()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelUnselectedTitle);
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.AddEditedFieldCommand.Press();
+        var linked = entries.Detail.EditedFields[^1];
+        linked.Text = "@API_TOKEN";
+        linked.ChoosePickCommand.Execute(linked.PickOptions.First(pick => pick.Shown.Contains(SentinelTitle, StringComparison.Ordinal)));
+        Assert.Contains(SentinelTitle, linked.Linked, StringComparison.Ordinal);
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Null(linked.Linked);
+        Assert.All(Surface(linked), text => Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal)));
+    }
+
+    /// <summary>What Save asked about names the project a typed tag puts the item in, and goes with the edit even where no field row was open.</summary>
+    [Fact]
+    public void A_closed_edit_holds_no_line_Save_asked_about()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelUnselectedTitle);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftTag = $"env:{SentinelOtherProject}";
+        detail.SaveCommand.Press();
+        Assert.Empty(detail.AllEditedFields);
+        Assert.Contains(detail.SaveLines, line => line.Contains(SentinelOtherProject, StringComparison.Ordinal));
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Empty(detail.SaveLines);
+    }
+
     /// <summary>A Note opened to read, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
     [Fact]
     public void A_lock_takes_an_opened_note_type_and_rules_and_a_setup_code()

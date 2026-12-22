@@ -29,11 +29,11 @@ public sealed partial class UiLayersTests
     [GeneratedRegex("<Color x:Key=\"([^\"]+)\"")]
     private static partial Regex PaletteKey();
 
-    // A name from Avalonia, or from one of the app's own visual layers, written whole or from inside Keypaste.Desktop.
-    [GeneratedRegex(@"\bAvalonia\b|(?:\bKeypaste\.Desktop\.|(?<![\w.]))(?:Views|Controls|Theme)\.[A-Z]|\bKeypaste\.Desktop\.(?:Views|Controls|Theme)\b")]
+    // A name from Avalonia, or from one of the app's own visual layers, written whole or from inside Keypaste or Keypaste.Desktop.
+    [GeneratedRegex(@"\bAvalonia\b|(?<![\w.])(?:Views|Controls|Theme)\.[A-Z]|\bDesktop\.(?:Views|Controls|Theme)\b")]
     private static partial Regex VisualName();
 
-    [GeneratedRegex(@"(?:\bKeypaste\.Desktop\.|(?<![\w.]))(?:Views|ViewModels)\.[A-Z]|\bKeypaste\.Desktop\.(?:Views|ViewModels)\b")]
+    [GeneratedRegex(@"(?<![\w.])(?:Views|ViewModels)\.[A-Z]|\bDesktop\.(?:Views|ViewModels)\b")]
     private static partial Regex ScreenName();
 
     [Fact]
@@ -102,6 +102,7 @@ public sealed partial class UiLayersTests
     [InlineData("using Keypaste.Desktop.Views.Shell;", true)]
     [InlineData("        var width = Views.Shell.WindowChrome.ListWidth;", true)]
     [InlineData("    private Controls.MaskedInput? _box;", true)]
+    [InlineData("    private Desktop.Controls.MaskedInput? _box;", true)]
     [InlineData("using static Keypaste.Desktop.Theme.Tokens.Token;", true)]
     [InlineData("    /// styled property on <see cref=\"Controls.MaskedInput\"/>", false)]
     [InlineData("        info.Views - views", false)]
@@ -112,6 +113,7 @@ public sealed partial class UiLayersTests
     [InlineData("        xmlns:vm=\"clr-namespace:Keypaste.Desktop.ViewModels.Items;assembly=keypaste-app\"", true)]
     [InlineData("using Keypaste.Desktop.Views.Cards;", true)]
     [InlineData("    private static double Bar => Views.Shell.WindowChrome.TitleBarHeight;", true)]
+    [InlineData("    private static double Bar => Desktop.Views.Shell.WindowChrome.TitleBarHeight;", true)]
     [InlineData("    New item in place (Views/Items/NewItemSheet): the item pane's own parts", false)]
     public void A_view_or_view_model_named_in_the_theme_is_found(string line, bool found) => Assert.Equal(found, ScreenName().IsMatch(line));
 

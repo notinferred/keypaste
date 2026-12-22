@@ -19,7 +19,7 @@ Copies beside the vault are lost with its disk.
 
 ## Restore a backup
 
-1. Lock keypaste with Ctrl+L, or ⌘L on a Mac.
+1. Lock keypaste with Ctrl L, or ⌘L on a Mac.
 2. On the unlock screen, choose the vault, then click **Restore a backup…**.
 3. Choose a copy by when it was taken.
 4. Type the master password that copy was made under, choose its key file if it had one, and click **Check this backup**.

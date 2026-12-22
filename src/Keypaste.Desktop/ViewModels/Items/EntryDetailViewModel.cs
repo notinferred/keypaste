@@ -1734,6 +1734,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         TagSuggestions = [];
         RemovingField = null;
         DisposeEditedFields();
+        SaveLines = [];
         DraftTags = [];
         DraftTitle = string.Empty;
         CloseTotpForms();
