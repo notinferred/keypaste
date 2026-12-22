@@ -336,6 +336,46 @@ public sealed class VaultSavedStateTests : IDisposable
     }
 
     [Fact]
+    public void A_draft_can_follow_another_items_field_but_no_alias_back_to_its_own()
+    {
+        using var vault = Seeded();
+        var item = _token with { Uuid = vault.EntryUuid(_token) };
+        var other = _other with { Uuid = vault.EntryUuid(_other) };
+        Assert.True(vault.SetFields(_other,
+        [
+            new FieldWrite("REDIRECT", FieldReferences.To(item, "password"), Type: FieldType.Reference),
+            new FieldWrite("API_KEY", "other key"),
+        ]));
+        Assert.True(vault.SetFields(_token,
+        [
+            new FieldWrite("API_KEY", "old key"),
+            new FieldWrite("LOCAL_PASSWORD", FieldReferences.To(item, "password"), Type: FieldType.Reference),
+            new FieldWrite("LOCAL_KEY", FieldReferences.To(item, "API_KEY"), Type: FieldType.Reference),
+            new FieldWrite("VIA_OTHER", FieldReferences.To(other, "REDIRECT"), Type: FieldType.Reference),
+            new FieldWrite("OTHER_PASSWORD", FieldReferences.To(other, "password"), Type: FieldType.Reference),
+            new FieldWrite("OTHER_KEY", FieldReferences.To(other, "API_KEY"), Type: FieldType.Reference),
+        ]));
+
+        const string others = "{S:OTHER_PASSWORD}:{S:OTHER_KEY}";
+        Assert.Equal("o1:other key", vault.FillDraftPlaceholders(_token, "Password", others)!.Value);
+        Assert.Equal("o1:other key", vault.FillDraftPlaceholders(_token, "API_KEY", others)!.Value);
+        Assert.Equal("old key", vault.FillDraftPlaceholders(_token, "Password", "{S:LOCAL_KEY}")!.Value);
+        Assert.Equal("v1", vault.FillDraftPlaceholders(_token, "API_KEY", "{S:LOCAL_PASSWORD}")!.Value);
+        Assert.Equal("v1:old key:v1", vault.FillPlaceholders(_token, "{S:LOCAL_PASSWORD}:{S:LOCAL_KEY}:{S:VIA_OTHER}")!.Value);
+        Refuses("Password", "{S:LOCAL_PASSWORD}");
+        Refuses("API_KEY", "{S:LOCAL_KEY}");
+        Refuses("Password", "{S:VIA_OTHER}");
+
+        void Refuses(string field, string alias)
+        {
+            var result = vault.FillDraftPlaceholders(_token, field, "before" + alias + "after")!;
+            Assert.Null(result.Value);
+            Assert.Empty(result.Parts);
+            Assert.NotNull(result.Refusal);
+        }
+    }
+
+    [Fact]
     public void A_revision_fills_in_its_password_from_its_own_fields()
     {
         using var vault = Seeded();

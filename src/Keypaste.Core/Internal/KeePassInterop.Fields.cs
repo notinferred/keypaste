@@ -236,12 +236,13 @@ internal sealed partial class KeePassInterop
     /// Whether a field whose whole value is a reference fills in its source's value: only where the person themselves takes the value, since
     /// an agent's request or a run is decided by the item it names and would otherwise reach another item unchecked.
     /// </param>
+    /// <param name="draftField">The field being edited, if any. A reference may not lead back to its saved value.</param>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal PlaceholderFields? ReadPlaceholderFields(EntryName name, bool follow = false)
+    internal PlaceholderFields? ReadPlaceholderFields(EntryName name, bool follow = false, string? draftField = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? PlaceholderFieldsOf(found.Entry, PathOf(found.Group)!, follow) : null;
+        return Locate(name) is { } found ? PlaceholderFieldsOf(found.Entry, PathOf(found.Group)!, follow, draftField) : null;
     }
 
     /// <summary>
@@ -636,7 +637,7 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var kind = KindOf(entry);
@@ -647,6 +648,6 @@ internal sealed partial class KeePassInterop
             names,
             TypesOf(entry, groupPath),
             names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry) : null);
+            follow ? FollowedOf(entry, draftField) : null);
     }
 }

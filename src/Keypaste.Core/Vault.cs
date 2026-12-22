@@ -1618,7 +1618,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             // The person's own copy, open or terminal read: a placeholder may fill in a reference's source.
-            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true), draftField);
+            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true, draftField), draftField);
         }
     }
 
