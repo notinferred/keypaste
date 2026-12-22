@@ -84,6 +84,25 @@ public sealed class VaultStoredIconTests : IDisposable
         Assert.Equal((_folder.Id, "Elsewhere"), Read(database => (Entry(database, _site.Title).ParentGroup.CustomIconUuid, Entry(database, _site.Title).ParentGroup.ParentGroup.Name)));
     }
 
+    /// <summary>A deleted folder's item comes back into a folder made again, which shows the icon the deleted one had.</summary>
+    [Fact]
+    public void Restoring_an_item_of_a_deleted_folder_makes_the_folder_again_with_its_icon()
+    {
+        Seed();
+
+        using (var vault = Open())
+        {
+            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_site.GroupPath));
+            Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id));
+            Assert.NotNull(vault.Find(_site));
+            vault.Save();
+        }
+
+        AssertAllHeld();
+        AssertShown(_site.Title, _picture);
+        Assert.Equal((_site.GroupPath, _folder.Id), Read(database => (Entry(database, _site.Title).ParentGroup.Name, Entry(database, _site.Title).ParentGroup.CustomIconUuid)));
+    }
+
     /// <summary>The other program stores an icon of its own meanwhile, on an item this copy didn't change.</summary>
     [Fact]
     public void A_merge_keeps_the_files_icons_and_one_another_program_added()
@@ -127,6 +146,51 @@ public sealed class VaultStoredIconTests : IDisposable
         Assert.Equal((VaultMergeSaveOutcome.Saved, string.Empty), (merged.Outcome, merged.Reason));
         AssertAllHeld();
         AssertShown(_site.Title, _picture);
+    }
+
+    /// <summary>The other program deleted a folder and its icon, and this copy added an item to it, so the merge keeps the folder and brings its icon back.</summary>
+    [Fact]
+    public void A_merge_brings_back_the_icon_of_a_folder_only_the_open_copy_holds()
+    {
+        Seed();
+        using var open = Open();
+        open.AddEntry(new VaultEntry { Title = "added", GroupPath = _site.GroupPath, Password = "mine" });
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            var site = Entry(database, _site.Title);
+            var folder = site.ParentGroup;
+            folder.ParentGroup.Groups.Remove(folder);
+            database.DeletedObjects.Add(new PwDeletedObject(site.Uuid, _seeded.AddMinutes(30)));
+            database.DeletedObjects.Add(new PwDeletedObject(folder.Uuid, _seeded.AddMinutes(30)));
+            database.CustomIcons.RemoveAll(icon => icon.Uuid.Equals(_folder.Id));
+        });
+
+        var merged = open.MergeAnotherSave();
+        using var copy = merged.Copy;
+
+        Assert.Equal((VaultMergeSaveOutcome.Saved, string.Empty), (merged.Outcome, merged.Reason));
+        Assert.Equal((_site.GroupPath, _folder.Id), Read(database => (Entry(database, "added").ParentGroup.Name, Entry(database, "added").ParentGroup.CustomIconUuid)));
+        AssertAllHeld();
+    }
+
+    /// <summary>The other program gave an item an icon before this copy changed the item's password, so the later version takes the icon too.</summary>
+    [Fact]
+    public void A_merge_joins_an_icon_set_on_the_older_side_to_the_later_change()
+    {
+        Seed();
+        Stored added = new("theirs", new PwUuid(true), RandomNumberGenerator.GetBytes(64), _seeded);
+        using var open = Open();
+        Assert.True(open.UpdateEntry(new VaultEntry { Title = _plain.Title, GroupPath = _plain.GroupPath, Username = "sam", Password = "mine" }));
+        ForeignEdit.InFile(VaultPath, _master, database => database.CustomIcons.Add(added.Icon()));
+        ForeignEdit.Apply(VaultPath, _master, _plain.Title, _seeded.AddMinutes(30), entry => entry.CustomIconUuid = added.Id);
+
+        var merged = open.MergeAnotherSave();
+        using var copy = merged.Copy;
+
+        Assert.Equal((VaultMergeSaveOutcome.Saved, string.Empty), (merged.Outcome, merged.Reason));
+        AssertAllHeld(added);
+        AssertShown(_plain.Title, added);
+        Assert.Equal("mine", Read(database => Entry(database, _plain.Title).Strings.ReadSafe(PwDefs.PasswordField)));
     }
 
     /// <summary>An import takes the icons its items, folders and revisions show, and leaves the target's own as they were.</summary>

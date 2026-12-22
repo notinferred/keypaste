@@ -1,4 +1,3 @@
-
 namespace Keypaste.Desktop.ViewModels.Security;
 
 /// <summary>
