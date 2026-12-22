@@ -199,7 +199,6 @@
   <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
   <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
-  <data name="LinksYouMadeFromAnItemsMenuXfaa446" xml:space="preserve"><value>Links you made from an item's ⋯ menu, end-to-end encrypted. The key lives in the link itself, so keypaste's servers never see it.</value></data>
   <data name="LockAndOpen" xml:space="preserve"><value>Lock and open</value></data>
   <data name="LockLabel" xml:space="preserve"><value>Lock</value></data>
   <data name="LockNow" xml:space="preserve"><value>Lock now</value></data>
@@ -503,7 +502,9 @@
   <data name="SetupKeyOrOtpauthLink" xml:space="preserve"><value>Setup key or otpauth:// link</value></data>
   <data name="SortThisList" xml:space="preserve"><value>Sort this list</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
-  <data name="EditingShowsSecrets" xml:space="preserve"><value>Editing shows every secret in this item.</value></data>
+  <data name="AddANoteQuestion" xml:space="preserve"><value>Add a note?</value></data>
+  <data name="EditFieldQuestion" xml:space="preserve"><value>Edit {0}?</value></data>
+  <data name="EditRevealsValues" xml:space="preserve"><value>Hidden values will be visible while you edit.</value></data>
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
@@ -660,7 +661,7 @@
   <data name="AnotherProgramSavedThisVaultSoItWasntStrengthened" xml:space="preserve"><value>Another program saved this vault meanwhile, and keypaste has merged its save, so the vault wasn't strengthened. Strengthen again.</value></data>
   <data name="Account" xml:space="preserve"><value>Account</value></data>
   <data name="ShareLinksNeedAFreeKeypasteAccount" xml:space="preserve"><value>Share links need a free keypaste account</value></data>
-  <data name="ShareLinksAccountExplanation" xml:space="preserve"><value>Links are encrypted on this computer and keypaste.com never sees what's in them. The account only lets you make them. Opening a link needs no account.</value></data>
+  <data name="ShareLinksAccountExplanation" xml:space="preserve"><value>Opening a link needs no account.</value></data>
   <data name="Email" xml:space="preserve"><value>Email</value></data>
   <data name="SendSignInLink" xml:space="preserve"><value>Send sign-in link</value></data>
   <data name="SendAgain" xml:space="preserve"><value>Send again</value></data>
@@ -1569,7 +1570,6 @@
   <data name="GenerateANewOneHereAndSaveItToThatLoginRepeatForEach" xml:space="preserve"><value>Generate a new one here and save it to that login. Repeat for each.</value></data>
   <data name="GenerateANewOneHereAndSaveItToThatLogin" xml:space="preserve"><value>Generate a new one here and save it to that login.</value></data>
   <data name="ShareNeedsAnAccount" xml:space="preserve"><value>Share links need a free keypaste account.</value></data>
-  <data name="ShareNeverSeesALink" xml:space="preserve"><value>keypaste.com never sees what’s in a link.</value></data>
   <data name="ShareOpensWithLinkAndPassphrase" xml:space="preserve"><value>Anyone with the link and the passphrase can open it.</value></data>
   <data name="ItemsCameIntoValue" xml:space="preserve"><value>Items came into {0}.</value></data>
   <data name="ExportDeleteValueNow" xml:space="preserve"><value>Delete {0} now.</value></data>

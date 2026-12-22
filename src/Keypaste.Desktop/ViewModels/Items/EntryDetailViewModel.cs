@@ -1308,7 +1308,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => EntryKinds.Label(Kind);

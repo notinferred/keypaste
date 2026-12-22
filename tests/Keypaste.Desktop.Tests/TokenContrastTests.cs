@@ -20,7 +20,6 @@ public sealed class TokenContrastTests
 
     // White on the accent is the design's primary button, at 3:1.
     private const double _onAccent = 3;
-    private const string _countTagInk = "KpCountTagInk";
 
     private static readonly string[] _grounds =
         ["KpWindow", "KpPage", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
@@ -104,8 +103,6 @@ public sealed class TokenContrastTests
         {
             AssertReads(Colour("KpOnAccent"), Colour(fill), _onAccent, $"KpOnAccent on {fill}");
         }
-
-        AssertReads(Colour(_countTagInk), Colour("KpAccent"), _text, $"{_countTagInk} on KpAccent");
     });
 
     [Fact]
@@ -143,7 +140,7 @@ public sealed class TokenContrastTests
             keys.AddRange(palette.Where(pair => pair.Value is SolidColorBrush).Select(pair => (string)pair.Key));
         }
 
-        var measured = _textTokens.Append(_countTagInk).Concat(_edgeTokens).Concat(_focusTokens).Concat(_disabledTokens).ToHashSet();
+        var measured = _textTokens.Concat(_edgeTokens).Concat(_focusTokens).Concat(_disabledTokens).ToHashSet();
         var unmeasured = keys.Distinct().Where(key => !measured.Contains(key) && !_notTextOrEdge.Contains(key)).ToList();
         Assert.True(unmeasured.Count == 0, string.Join(", ", unmeasured));
     });

@@ -154,7 +154,7 @@ public sealed class ItemEditTests
     [Fact]
     public Task A_click_selects_and_never_edits() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-edit-click-");
+        using var shell = new RenderedShell("keypaste-edit-click-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note" }));
         var entries = OpenGithub(shell);
 
         shell.Tap(shell.Named<SelectableValueText>("UsernameText"));
@@ -495,6 +495,10 @@ public sealed class ItemEditTests
         shell.Settle();
 
         Assert.False(entries.Detail!.IsEditing, entries.Error);
+        var tag = Assert.Single(shell.Named<FieldRow>("TagsRow").GetVisualDescendants().OfType<TagChip>(), chip => chip.IsEffectivelyVisible);
+        Assert.Equal(24, tag.Bounds.Height);
+        Assert.Equal(13, tag.FontSize);
+        Assert.Equal("work", tag.Content);
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Contains("work", file.Tags(_github)!);
     });
@@ -587,7 +591,7 @@ public sealed class ItemEditTests
     [Fact]
     public Task Return_in_the_notes_adds_a_line_and_the_box_stops_growing_at_its_height() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-edit-notes-");
+        using var shell = new RenderedShell("keypaste-edit-notes-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "one" }));
         var entries = OpenGithub(shell);
         var under = shell.Named<StackPanel>("CustomFieldList");
         var notes = shell.Named<Control>("NotesRow");
@@ -598,7 +602,9 @@ public sealed class ItemEditTests
         Assert.Equal(atRest, notes.Bounds.Height, 0.5);
         WindowInput.Click(shell.Window, shell.Named<SecretEditor>("DraftNotes"));
 
-        foreach (var line in new[] { "one", "two", "three", "four", "five", "six" })
+        Press(shell, PhysicalKey.End);
+        WindowInput.Enter(shell.Window);
+        foreach (var line in new[] { "two", "three", "four", "five", "six" })
         {
             WindowInput.Type(shell.Window, line);
             WindowInput.Enter(shell.Window);

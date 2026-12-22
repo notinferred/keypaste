@@ -2748,11 +2748,6 @@
       "name": "Website",
       "value": "https://github.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -2892,11 +2887,6 @@
      {
       "name": "Website",
       "value": "https://",
-      "placeholder": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
       "placeholder": true
      }
     ],
@@ -3041,11 +3031,6 @@
       "name": "Website",
       "value": "https://github.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -5922,11 +5907,6 @@
       "name": "Website",
       "value": "https://github.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -6078,11 +6058,6 @@
       "name": "Website",
       "value": "https://github.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -6251,11 +6226,6 @@
       "name": "Website",
       "value": "https://github.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -6368,11 +6338,6 @@
       "name": "Website",
       "value": "https://dashboard.contoso.com",
       "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "Add a note",
-      "placeholder": true
      }
     ],
     "tables": [
@@ -16637,7 +16602,6 @@
     "End",
     "Share",
     "Share links need a free keypaste account.",
-    "keypaste.com never sees what’s in a link.",
     "Email",
     "you@example.com",
     "Cancel",

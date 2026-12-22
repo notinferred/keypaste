@@ -41,7 +41,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - The ready update strip stays in view while a notice floats above it. A refused download offers Open keypaste.com, and the first start after an update offers What's new.
 - The selected row stands out in a list of radio choices. A request for a missing value keeps the whole command in a scrolling box so a long command leaves the question and buttons in place.
 - **Desktop tags.** When you edit an item or create one, a shield marks a protected project tag and a warning marks a malformed project tag. The “guessed” label appears beside the field type in the editor, type menu and project paste preview.
-- **Desktop item fields.** Click an empty field or press Space on its row to see an Edit prompt. Choosing Edit shows the item’s secrets and puts the cursor in that field. A custom Note stays masked and offers Open and Copy. Long lines in the open Note wrap even without spaces. Escape closes the dialog and returns focus to the field. Built-in Notes keeps Reveal. Changing a field to Checkbox keeps keyboard focus on it. An invalid name underlines the row in red and shows the reason below it.
+- **Desktop item fields.** Click an empty field or press Space on its row to see an Edit prompt for that field. Choose Add a note beside Add field to write the first note. The prompt explains when Edit will show hidden values. Tags are larger in both the item and the editor. A custom Note stays masked and offers Open and Copy. Long lines in the open Note wrap even without spaces. Escape closes the dialog and returns focus to the field. Built-in Notes keeps Reveal. Changing a field to Checkbox keeps keyboard focus on it. An invalid name underlines the row in red and shows the reason below it. Tab keeps the blue focus line above a red error line.
 - **Copying a field.** Return on a code row copies the current code. Release and press Return again on the same field to edit. Only the latest successful copy shows a check, including copies from search and fields with identical labels. Switching items clears the old selection and cancels unfinished key presses and clicks so they cannot copy, reveal or open a different value.
 - **Keyboard focus.** The ring follows each button’s corners. A dark gap keeps it visible on blue buttons. Scrolling rows keep the ring inside their edges. Tab shows which radio button holds the keyboard even when it is already selected. The generator keeps the keyboard when its settings prevent a new value. In an empty generator history, Tab highlights Close.
 - **Empty lists.** The Activity log shows a link beside an empty filter’s message when more rows are available. The message can wrap in a narrow pane.
@@ -143,6 +143,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Signing in to share:** Share and Settings › Account ask for the email on the lock screen's field, then say where the link went and how long it lasts ("Waiting · the link expires in 15 minutes") over the code from the sign-in page.
 
 ### Changed
+
+- **Sharing.** The sign-in prompt explains when an account is needed. The links list points to Share in the item menu.
 
 - **A new item's password starts empty:** New item no longer fills a generated password as it opens; Generate, at the password's end, fills one, and the generator beside it sets how.
 - **Every other kind in File:** API key, Identity, SSH key, Server, Wi-Fi and Blank item are no longer in New's menu; File › New item by kind makes every kind.

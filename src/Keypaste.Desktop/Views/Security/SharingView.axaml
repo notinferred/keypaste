@@ -19,7 +19,7 @@
         <StackPanel Classes="section" IsVisible="{Binding HasRows}">
           <Grid Classes="section-head" ColumnDefinitions="*,Auto">
             <TextBlock Name="CheckedText" Classes="caption table-inset" VerticalAlignment="Center" Text="{Binding CheckedText}"
-                       ToolTip.Tip="{x:Static res:Strings.LinksYouMadeFromAnItemsMenuXfaa446}" />
+                       ToolTip.Tip="{x:Static res:Strings.ChooseShareInAnItemsMenuToMakeOne}" />
             <Button Grid.Column="1"
                     x:Name="CheckStatus"
                     Classes="sm"

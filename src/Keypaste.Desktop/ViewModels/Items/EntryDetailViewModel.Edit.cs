@@ -48,6 +48,7 @@ internal sealed partial class EntryDetailViewModel
         if (e.PropertyName is nameof(IsEditing) or nameof(Notes))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsNotesRow)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
         }
 
         if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
@@ -107,8 +108,10 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool ShowsCodeRow => ShowsTotp || ShowsTotpProblem;
 
-    /// <summary>Whether the Notes row shows: on every item but a project's variables, which hold none unless written elsewhere.</summary>
-    internal bool ShowsNotesRow => IsLoose || ShowsNotes || IsEditing;
+    /// <summary>A Note has a body even while empty. On other items, offer to add the first note alongside Add field.</summary>
+    internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || IsEditing;
+
+    internal bool ShowsAddNote => IsLoose && !ShowsNotesRow && !IsReadOnlyVault;
 
     /// <summary>
     /// The item's kind's own fields it does not hold yet, each an empty row Edit fills, such as a card's Number after its kind changed to a card;
@@ -167,13 +170,48 @@ internal sealed partial class EntryDetailViewModel
         new(() => EmptyFieldClicked?.Invoke(row), () => CanFill(row));
 
     /// <summary>Check the same field again after any other draft has been dealt with, before handing it the keyboard.</summary>
-    internal void FillEmptyField(object row, Func<bool> returnToRow) => LeavingFieldForm(() =>
+    internal void FillEmptyField(object row, EmptyEditText prompt, Func<bool> returnToRow) => LeavingFieldForm(() =>
     {
         if (CanFill(row) && returnToRow())
         {
-            OpenEdit();
+            if (!prompt.RevealsValues && EditRevealsValues())
+            {
+                EmptyFieldClicked?.Invoke(row);
+                return;
+            }
+
+            OpenEdit(row is BuiltInField { Part: NewItemField.Notes } ? NewItemField.Notes : null);
         }
     });
+
+    internal EmptyEditText DescribeEmptyEdit(object field) => new(field switch
+    {
+        BuiltInField { Part: NewItemField.Notes } => Resources.Strings.AddANoteQuestion,
+        ItemField item => Resources.UseText.EditFieldQuestion(item.DisplayName),
+        EmptyTemplateRow template => Resources.UseText.EditFieldQuestion(template.Name),
+        _ => throw new ArgumentOutOfRangeException(nameof(field)),
+    }, EditRevealsValues());
+
+    /// <summary>Only check the empty flags. The prompt must not load a hidden value.</summary>
+    private bool EditRevealsValues()
+    {
+        if (ShowsNotes)
+        {
+            return true;
+        }
+
+        using var read = _session.Read();
+        try
+        {
+            return read.Vault is not { } vault || !vault.IsFieldEmpty(Name, "Password")
+                || Fields.Any(row => row.IsWritable && EditedFieldRow.DrawsValue(row.Type)
+                    && !vault.IsFieldEmpty(Name, row.Name));
+        }
+        catch (VaultException)
+        {
+            return true;
+        }
+    }
 
     private bool CanFill(object row)
     {

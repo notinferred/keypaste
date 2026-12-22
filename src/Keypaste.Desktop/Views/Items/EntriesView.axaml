@@ -940,7 +940,7 @@
                             <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="presentation:EntryTagChip">
-                                  <ctl:TagChip Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
+                                  <ctl:TagChip Classes="item-tag" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -960,12 +960,21 @@
                           </ItemsControl.ItemsPanel>
                         </ItemsControl>
                         <ctl:FieldRow Classes="item-field add-row" IsVisible="{Binding IsLoose}">
-                          <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
-                            <StackPanel>
-                              <ctl:KpIcon Classes="small" Icon="plus" />
-                              <TextBlock Text="{x:Static res:Strings.AddField}" />
-                            </StackPanel>
-                          </Button>
+                          <WrapPanel ItemSpacing="{StaticResource KpFormFieldsGap}">
+                            <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                              <StackPanel>
+                                <ctl:KpIcon Classes="small" Icon="plus" />
+                                <TextBlock Text="{x:Static res:Strings.AddField}" />
+                              </StackPanel>
+                            </Button>
+                            <ctl:FieldActionButton x:Name="AddItemNote" Classes="field-add" DataContext="{Binding NotesField}" x:DataType="itemsvm:BuiltInField"
+                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding RowCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
+                              <StackPanel>
+                                <ctl:KpIcon Classes="small" Icon="plus" />
+                                <TextBlock Text="{x:Static res:Strings.AddANote}" />
+                              </StackPanel>
+                            </ctl:FieldActionButton>
+                          </WrapPanel>
                         </ctl:FieldRow>
                       </StackPanel>
                       </StackPanel>
@@ -1466,14 +1475,17 @@
                          ShouldUseOverlayLayer="True"
                          Opened="OnEmptyEditOpened"
                          Closed="OnEmptyEditClosed">
-                    <Border x:Name="EmptyEditBox" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
+                    <Border x:Name="EmptyEditBox" x:DataType="itemsvm:EmptyEditText" DataContext="{x:Null}" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
                       <StackPanel Classes="form-body">
-                        <TextBlock Text="{x:Static res:Strings.EditingShowsSecrets}" TextWrapping="Wrap" />
+                        <StackPanel>
+                          <TextBlock x:Name="EmptyEditQuestion" Text="{Binding Question}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock x:Name="EmptyEditNotice" IsVisible="{Binding RevealsValues}" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EditRevealsValues}" />
+                        </StackPanel>
                         <StackPanel Classes="form-buttons end">
                           <Button x:Name="CancelEmptyEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Click="OnCancelEmptyEdit"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.EditingShowsSecrets}" />
+                                  AutomationProperties.HelpText="{Binding HelpText}" />
                           <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.EditingShowsSecrets}" />
+                                  AutomationProperties.HelpText="{Binding HelpText}" />
                         </StackPanel>
                       </StackPanel>
                     </Border>

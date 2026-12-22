@@ -23,6 +23,8 @@ internal static class UseText
     /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
     internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
 
+    internal static string EditFieldQuestion(string label) => string.Format(CultureInfo.CurrentCulture, Strings.EditFieldQuestion, label);
+
     /// <summary>The field label is safe to show when its value is copied.</summary>
     internal static string FieldCopied(string label) => string.Format(CultureInfo.CurrentCulture, Strings.ValueCopied, label);
 

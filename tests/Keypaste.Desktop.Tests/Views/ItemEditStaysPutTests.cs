@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -20,7 +21,8 @@ public sealed class ItemEditStaysPutTests
     [MemberData(nameof(Rows))]
     public Task Opening_Edit_leaves_the_row_where_it_was(string row) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-edit-stays-put-");
+        using var shell = new RenderedShell("keypaste-edit-stays-put-", vault =>
+            vault.UpdateEntry(vault.Find(new EntryName(string.Empty, "github"))! with { Notes = "A note" }));
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(found => found.Title == "github");
         RenderedShell.Drain();

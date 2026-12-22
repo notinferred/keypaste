@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
@@ -119,7 +120,24 @@ internal sealed class FieldRow : ContentControl
     private Control? _grip;
     private (double X, double Width)? _dragFrom;
 
-    public FieldRow() => PseudoClasses.Set(":no-value", true);
+    public FieldRow()
+    {
+        PseudoClasses.Set(":no-value", true);
+        // Clicking the editor that already has focus raises no new GotFocus.
+        AddHandler(PointerPressedEvent, (_, _) => PseudoClasses.Set(":keyboard-edit", false), RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        PseudoClasses.Set(":keyboard-edit", e.NavigationMethod != NavigationMethod.Pointer);
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        PseudoClasses.Set(":keyboard-edit", false);
+    }
 
     public static double GetLabelWidth(Control control) => control.GetValue(LabelWidthProperty);
 

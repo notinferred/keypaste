@@ -90,6 +90,51 @@ public sealed class FocusWalkTests
     });
 
     [Fact]
+    public Task An_invalid_connection_string_shows_keyboard_focus_above_its_error() => HeadlessSession.On(() =>
+    {
+        var inputs = new StateChecks.Inputs(StateChecks.Committed());
+        var sample = Assert.Single(inputs.Named("A18-new-item-suggestions--connection-not-read"));
+        var drawn = false;
+        var missing = ScreenDrawing.DrawSamples([sample], ScreenDrawing.NoExport, 1280, 1, (window, _) =>
+        {
+            var field = window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "NewItemConnectionString" && input.IsEffectivelyVisible);
+            var row = field.FindAncestorOfType<FieldRow>()!;
+            var surface = row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Surface" && part.TemplatedParent == row);
+            var danger = surface.FindResource(row.ActualThemeVariant, "KpDangerLine");
+            Assert.Equal(danger, surface.BoxShadow);
+            Assert.DoesNotContain(StateChecks.Walk(window), line => line.EndsWith("draws no focus", StringComparison.Ordinal));
+
+            var cue = row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "ErrorFocus" && part.TemplatedParent == row);
+            var title = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NewItemTitle" && box.IsEffectivelyVisible);
+            Assert.True(title.Focus(NavigationMethod.Pointer));
+            Assert.True(field.Editor!.Focus(NavigationMethod.Tab));
+            WindowInput.Drain();
+            Assert.Equal(danger, surface.BoxShadow);
+            Assert.Equal(surface.FindResource(row.ActualThemeVariant, "KpEditLine"), cue.BoxShadow);
+            Assert.Equal(2, cue.Margin.Bottom);
+            var error = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "NewItemConnectionStringNote" && text.IsEffectivelyVisible);
+            var reason = error.Text;
+            Assert.False(string.IsNullOrEmpty(reason));
+            WindowInput.Click(window, field.Editor);
+            Assert.True(error.IsEffectivelyVisible);
+            Assert.Equal(reason, error.Text);
+            Assert.Equal(danger, surface.BoxShadow);
+            Assert.Equal(default, cue.BoxShadow);
+
+            Assert.True(title.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            Assert.Equal(default, cue.BoxShadow);
+            Assert.True(field.Editor.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            Assert.Equal(default, cue.BoxShadow);
+            Assert.Equal(danger, surface.BoxShadow);
+            drawn = true;
+        });
+        Assert.Empty(missing);
+        Assert.True(drawn);
+    });
+
+    [Fact]
     public Task An_unavailable_new_value_keeps_the_keyboard_in_the_generator() => HeadlessSession.On(() =>
     {
         var inputs = new StateChecks.Inputs(StateChecks.Committed());
