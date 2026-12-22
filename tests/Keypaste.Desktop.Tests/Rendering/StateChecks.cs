@@ -50,7 +50,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
     /// <summary>Each state the list holds and each group drawn by hand, with each pass, so each case holds the UI thread for one drawing's checks.</summary>
     public static TheoryData<string, string> StatesAndPasses()
     {
-        var states = DrawnStates.Listed(List()).Concat(DrawnStates.Groups.Select(group => group.Name));
+        var states = GenericIds(List()).Concat(DrawnStates.Groups.Select(group => group.Name));
         return [.. from state in states from pass in _passes select (state, pass.Name)];
     }
 
@@ -166,6 +166,8 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
             return _finished;
         }
     }
+
+    internal static IEnumerable<string> GenericIds(string path) => DrawnStates.Listed(path).Except(DrawnStates.Ids, StringComparer.Ordinal);
 
     internal static string Committed()
     {

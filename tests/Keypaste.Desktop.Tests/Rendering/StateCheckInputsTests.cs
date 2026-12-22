@@ -46,6 +46,25 @@ public sealed class StateCheckInputsTests
     }
 
     [Fact]
+    public void Generic_samples_and_hand_drawn_groups_are_routed_disjointly()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var handDrawnId = DrawnStates.Ids.First();
+            File.WriteAllText(path, $$"""{"states":[{"id":"sample","file":"sample"},{"id":"{{handDrawnId}}","file":"hand"}],"finished":["sample","{{handDrawnId}}"]}""");
+
+            Assert.Equal(["sample"], StateChecks.GenericIds(path));
+            var inputs = new StateChecks.Inputs(path);
+            Assert.Equal(["sample", handDrawnId], inputs.Finished());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public Task A_check_still_visits_the_window_and_only_an_export_writes_the_frame_and_words() => HeadlessSession.On(() =>
     {
         var folder = Directory.CreateTempSubdirectory("keypaste-frame-output-");
