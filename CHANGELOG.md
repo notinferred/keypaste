@@ -33,6 +33,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Vault menu.** The menu starts with the open vaults. Each name shows just its lock state beside it. Item counts remain in the sidebar.
 - **Password generator.** The wider preview shows up to three lines at once. Longer passwords and passphrases scroll inside it, and Copy and Use stay in view even at larger text sizes. Select visible text by dragging or using Shift and the arrow keys. Ctrl+A or ⌘A selects it all. Ctrl+C or ⌘C copies the whole password or passphrase, even when only part is selected. Cut is disabled. History keeps the whole generated value once. Saving a new item links its chosen password and keeps any copied alternatives in history.
 
 - **Generator preferences.** The generator remembers the last valid password and passphrase settings on this device. An item's saved settings take precedence for that mode, including when you replace a project variable. Generated values stay out of the preferences file.

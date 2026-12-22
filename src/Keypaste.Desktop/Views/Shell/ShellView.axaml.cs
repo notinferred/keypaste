@@ -325,7 +325,7 @@ internal sealed partial class ShellView : UserControl
         FlyoutBase.ShowAttachedFlyout(label);
     }
 
-    /// <summary>The vault menu: each open vault, the one in view ticked, with its count or that it is locked; then Create vault… and Open KeePass file….</summary>
+    /// <summary>The vault menu: each open vault and its lock state, with a tick beside the vault in view; then Create vault… and Open KeePass file….</summary>
     private void FillVaultMenu()
     {
         var menu = (MenuFlyout)this.FindControl<Button>("VaultHeading")!.Flyout!;
@@ -335,9 +335,6 @@ internal sealed partial class ShellView : UserControl
         {
             return;
         }
-
-        var heading = new MenuItem { Header = Strings.Vaults, Classes = { "heading" } };
-        menu.Items.Add(heading);
 
         foreach (var vault in shell.VaultMenuRows)
         {

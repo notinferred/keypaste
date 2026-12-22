@@ -126,7 +126,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The vault menu's rows: each open vault, the one in view ticked, with its count or that it is locked.</summary>
+    /// <summary>The vault menu's rows: each open vault and its lock state, with a tick beside the vault in view.</summary>
     internal IReadOnlyList<VaultRow> VaultMenuRows =>
         [.. Account.Vaults.Select(vault => new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)) { IsInView = vault == _itemsVault })];
 

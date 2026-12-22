@@ -49,7 +49,7 @@ One vault is open in one app at a time, and only the app answers agents: `keypas
 
 ### Use several vaults
 
-The sidebar's heading names the vault in view; pressing it opens the vault menu, which lists each open vault, the one in view ticked, with its item count or that it is locked, then Create vault… and Open KeePass file…. Choosing a vault shows its items, or its unlock form while it is locked. Add vault… in the File menu does the same, and the heading's context menu locks or closes the vault in view and makes a folder or a saved search in it. Each vault has its own connection and settings for agents.
+The sidebar's heading names the vault in view. Press it to see each open vault and whether it is locked or unlocked. A tick marks the vault in view. Create vault… and Open KeePass file… follow the list. Choosing a vault shows its items, or its unlock form while it is locked. Add vault… in the File menu does the same, and the heading's context menu locks or closes the vault in view and makes a folder or a saved search in it. Each vault has its own connection and settings for agents.
 
 Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so does Security's Shared links. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all. Closing a vault forgets it: the recent list no longer offers it, keypaste no longer lists it after an unlock, and if it was the vault chosen for agents and the terminal, the vault you opened most recently that is still there is chosen instead. Its file stays where it is.
 
