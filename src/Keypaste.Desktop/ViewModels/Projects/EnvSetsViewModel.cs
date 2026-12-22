@@ -449,7 +449,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    private void ReadCatalog(Core.Vault vault)
+    private void ReadCatalog(Vault vault)
     {
         var catalog = ProjectCatalog.Read(vault);
         _stages = catalog.Projects.ToDictionary(listing => listing.Name, listing => listing.Environments.Count, StringComparer.Ordinal);

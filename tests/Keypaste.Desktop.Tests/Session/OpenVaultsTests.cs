@@ -19,7 +19,7 @@ using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

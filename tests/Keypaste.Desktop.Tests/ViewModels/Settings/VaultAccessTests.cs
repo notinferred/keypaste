@@ -6,7 +6,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Settings;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Settings;

@@ -14,7 +14,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -817,7 +817,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Asks where, then has the core write the copy.</summary>
     /// <remarks>
     /// <c>internal</c> for <see cref="UnlockViewModel.UnlockAsync"/>'s reason. The suggested name
-    /// only saves typing; every refusal is <see cref="Core.Vault.ExportTo"/>'s.
+    /// only saves typing; every refusal is <see cref="Vault.ExportTo"/>'s.
     /// </remarks>
     internal async Task ExportAsync()
     {

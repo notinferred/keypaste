@@ -4,9 +4,9 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
-using Keypaste.Desktop.Views.Vault;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

@@ -16,12 +16,13 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
-using Keypaste.Desktop.Views.Vault;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -158,7 +159,7 @@ public sealed class ItemPaneJourneyTests
             using var shell = new RenderedShell("keypaste-row-tip-");
             shell.Window.Width = 1400;
             var detail = shell.OpenPane();
-            var opened = Keypaste.Desktop.Tests.Views.ItemEditTests.FieldRowOf(shell, "API_TOKEN");
+            var opened = ItemEditTests.FieldRowOf(shell, "API_TOKEN");
             opened.Focus();
             Assert.True(RowKeys.Begin(opened));
             shell.Settle();

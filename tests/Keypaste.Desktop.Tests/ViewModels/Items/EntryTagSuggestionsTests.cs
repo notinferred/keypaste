@@ -79,7 +79,7 @@ public sealed class EntryTagSuggestionsTests : IDisposable
         Assert.Equal(["env:shop:staging", "finance"], detail.TagSuggestions);
     }
 
-    private static void Tagged(Core.Vault vault, string title, params string[] tags)
+    private static void Tagged(Vault vault, string title, params string[] tags)
     {
         var name = new EntryName("services", title);
         vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = title, Password = title + "-pw" });

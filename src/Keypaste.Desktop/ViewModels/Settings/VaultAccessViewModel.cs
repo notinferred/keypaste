@@ -5,7 +5,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.ViewModels.Settings;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every rule is <see cref="Core.Vault.ChangeAccess(VaultAccessChange, ReadOnlySpan{char}, ReadOnlySpan{char})"/>'s
+/// Every rule is <see cref="Vault.ChangeAccess(VaultAccessChange, ReadOnlySpan{char}, ReadOnlySpan{char})"/>'s
 /// and every byte moves in the session. This asks, confirms and reports.
 /// </para>
 /// <para>

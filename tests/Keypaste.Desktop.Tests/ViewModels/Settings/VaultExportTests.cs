@@ -13,7 +13,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 /// </summary>
 /// <remarks>
 /// The app moves no bytes (its <c>BannedSymbols</c> lists), so what is asserted here is that the
-/// button reaches <see cref="Core.Vault.ExportTo"/> and reports what it said. Each "nothing was written"
+/// button reaches <see cref="Vault.ExportTo"/> and reports what it said. Each "nothing was written"
 /// asserts first that the picker was reached, for <see cref="FakeVaultFilePicker"/>'s reason.
 /// </remarks>
 [Trait("Level", "Integration")]

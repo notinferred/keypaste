@@ -16,14 +16,15 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
-using Keypaste.Desktop.Views.Vault;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -243,7 +244,7 @@ internal sealed class RenderedShell : IDisposable
         Control row = name switch
         {
             "ReplacementPassword" => Named<FieldRow>("PasswordRow"),
-            "EditedFieldValue" => Keypaste.Desktop.Tests.Views.ItemEditTests.FieldRowOf(this, "API_TOKEN"),
+            "EditedFieldValue" => ItemEditTests.FieldRowOf(this, "API_TOKEN"),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such secret editor in the shell"),
         };
 

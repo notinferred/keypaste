@@ -103,12 +103,7 @@ public sealed class AccentElementsTests
         Assert.Single(Crowded(Row(Primary("Save"), Primary("Send"))));
     });
 
-    private static Border Form(params Control[] controls)
-    {
-        var form = new Border { Child = Row(controls) };
-        form.Classes.Add("form");
-        return form;
-    }
+    private static Card Form(params Control[] controls) => new() { Content = Row(controls) };
 
     private static IReadOnlyList<string> Crowded(Control content)
     {

@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.ViewModels.Search;
 /// </summary>
 /// <remarks>
 /// <b>Nothing here matches or copies.</b> The items come from <see cref="ISearchBarHost.Find"/>, which asks Core's
-/// <see cref="Core.Vault.Search"/>, so a query never reads a value; folders, tags and websites are ranked by Core's <see cref="SearchMatcher"/>
+/// <see cref="Vault.Search"/>, so a query never reads a value; folders, tags and websites are ranked by Core's <see cref="SearchMatcher"/>
 /// over their names. A copy is the item pane's own command through the window's clearing clipboard. Recent searches are the host's, in
 /// memory for the vault in view and only once a search found something; none is written down.
 /// </remarks>

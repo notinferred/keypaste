@@ -1,0 +1,1178 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Items;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Items;
+
+/// <summary>
+/// Edit, as a person drives it in the real shell, on the secret path (CONTRIBUTING): a click selects and never edits; the header's Edit, ⌘E or
+/// Return opens every field at once with every secret shown; Save writes once, Cancel and Esc write nothing; and the secrets mask on focus loss,
+/// a menu, minimizing or hiding, and Hide a revealed value after, the edit left open (THREATS T-25).
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class ItemEditTests
+{
+    private static readonly EntryName _github = new(string.Empty, "github");
+
+    [Fact]
+    public Task Edit_opens_every_field_and_shows_every_secret_and_Save_writes_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-all-");
+        var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+        var backups = Backups(shell);
+
+        PressButton(shell, "EditItem");
+        shell.Settle();
+
+        var detail = entries.Detail!;
+        Assert.True(detail.IsEditing);
+        foreach (var input in new[] { "DraftTitle", "DraftUsername", "ReplacementPassword", "DraftUrl", "DraftNotes" })
+        {
+            Assert.True(shell.Named<Control>(input).IsEffectivelyVisible, $"{input} is not open in Edit");
+        }
+
+        // Every secret is drawn in the clear, the one without the keyboard too, and none reaches the accessibility layer.
+        var password = shell.Named<SecretEditor>("ReplacementPassword");
+        var token = SecretEditorOf(shell, "API_TOKEN");
+        Assert.True(password.ShowsValue, "the password is not shown in Edit");
+        Assert.True(token.ShowsValue, "a secret field is not shown in Edit");
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
+
+        // Cancel and Save take the header's place, as in New item.
+        Assert.True(shell.Named<Button>("CancelEdit").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("SaveEdit").IsEffectivelyVisible);
+        Assert.False(shell.Named<Button>("EditItem").IsEffectivelyVisible);
+        Assert.False(shell.Named<Button>("ShareItem").IsEffectivelyVisible);
+
+        detail.DraftUsername = "maya";
+        detail.DraftUrl = "https://github.com/maya";
+        detail.NewPassword.Type('!');
+        detail.EditorOf("API_TOKEN").Value.Type('?');
+        PressButton(shell, "SaveEdit");
+        shell.Settle();
+
+        Assert.False(detail.IsEditing, entries.Error);
+        Assert.True(detail.NewPassword.IsZeroed, "Save left the password's characters in the buffer");
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var saved = file.Find(_github)!;
+        Assert.Equal("maya", saved.Username);
+        Assert.Equal("https://github.com/maya", saved.Url);
+        Assert.Equal(RenderedShell.Current + "!", saved.Password);
+        Assert.Equal(RenderedShell.FieldValue + "?", file.ReadField(_github, "API_TOKEN"));
+        Assert.Equal(RenderedShell.PlainFieldValue, file.ReadField(_github, "Region"));
+        Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
+        Assert.InRange(Backups(shell) - backups, 0, 1);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Add_tag_takes_the_keyboard_whether_the_menu_closes_before_or_after_Edit_opens(bool beforeClose) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tag-menu-focus-");
+        var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+        var button = shell.Named<Button>("EntryMenu");
+        var (menu, _) = shell.OpenMenu("EntryMenu");
+        var item = Menus.Item(menu, "AddTagFromPane");
+        Assert.True(item.Focus());
+        Assert.True(item.IsFocused);
+        Assert.True(menu.IsOpen);
+        if (beforeClose)
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(entries.Detail!.IsEditing);
+            menu.Hide();
+        }
+        else
+        {
+            var command = item.Command!;
+            var parameter = item.CommandParameter;
+            menu.Hide();
+            Assert.True(button.Focus());
+            Assert.True(button.IsFocused);
+            Assert.False(entries.Detail!.IsEditing);
+            command.Execute(parameter);
+        }
+
+        // The old menu button has left the header before layout can give the keyboard to the tag box.
+        Assert.True(entries.Detail.IsEditing);
+        Assert.False(button.IsEffectivelyVisible);
+        Assert.False(button.Focus());
+        Assert.True(shell.Window.IsActive);
+        shell.Settle();
+
+        Assert.False(menu.IsOpen);
+        Assert.True(entries.Detail.IsEditing);
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
+        var input = Assert.IsType<TextBox>(shell.Window.FocusManager!.GetFocusedElement());
+        var peer = ControlAutomationPeer.CreatePeerForElement(input);
+        Assert.Equal(Strings.AddTag, peer.GetName());
+
+        WindowInput.Type(shell.Window, "work");
+        Assert.Equal(Strings.AddTag, peer.GetName());
+        WindowInput.Enter(shell.Window);
+        if (beforeClose)
+        {
+            shell.Window.FocusManager!.Focus(null);
+            Assert.Null(shell.Window.FocusManager.GetFocusedElement());
+        }
+
+        Assert.True(shell.Named<Button>("SaveEdit").Focus(NavigationMethod.Tab));
+        shell.Settle();
+        Assert.True(entries.Detail.IsEditing);
+        Assert.Equal(revisions, Revisions(shell, _github));
+        PressButton(shell, "SaveEdit");
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Contains("work", file.Tags(_github)!);
+    });
+
+    /// <summary>A click selects, as text does everywhere, and never edits; a masked value is never selectable text, so a click on it selects nothing.</summary>
+    [Fact]
+    public Task A_click_selects_and_never_edits() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-click-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note" }));
+        var entries = OpenGithub(shell);
+
+        shell.Tap(shell.Named<SelectableValueText>("UsernameText"));
+        shell.Tap(shell.Named<RevealedValue>("CurrentPassword"));
+        shell.Tap(shell.Named<Control>("NotesRow"));
+        shell.Tap(shell.Named<TextBlock>("EntryTitle"));
+
+        Assert.False(entries.Detail!.IsEditing, "a click started an edit");
+        Assert.False(shell.Named<RevealedValue>("CurrentPassword").IsRevealed, "a click on a masked value showed it");
+
+        // A double-click selects a word of a plain value; on a masked one a double- or triple-click does nothing.
+        var username = shell.Named<SelectableValueText>("UsernameText");
+        WindowInput.Tap(shell.Window, username);
+        WindowInput.Tap(shell.Window, username);
+        Assert.False(string.IsNullOrEmpty(username.SelectedText), "a double-click selected no word of a plain value");
+        var password = shell.Named<RevealedValue>("CurrentPassword");
+        WindowInput.Tap(shell.Window, password);
+        WindowInput.Tap(shell.Window, password);
+        WindowInput.Tap(shell.Window, password);
+        RenderedShell.Drain();
+        Assert.False(password.IsRevealed, "a triple-click on a masked value showed it");
+        Assert.False(entries.Detail!.IsEditing, "a triple-click on a masked value started an edit");
+        Assert.Null(shell.Clipboard.Content);
+        Assert.IsNotType<SelectableTextBlock>(shell.Named<RevealedValue>("CurrentPassword"), exactMatch: false);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<SelectableTextBlock>(), text => (text.Text ?? string.Empty).Contains(RenderedShell.Current, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task Cancel_and_Esc_restore_every_field_and_write_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-esc-");
+        var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+        var detail = entries.Detail!;
+
+        foreach (var close in new Action[] { () => PressButton(shell, "CancelEdit"), () => WindowInput.Escape(shell.Window) })
+        {
+            detail.EditCommand.Press();
+            shell.Settle();
+            var token = detail.EditorOf("API_TOKEN").Value;
+            WindowInput.Type(shell.Window, "-typed");
+            detail.DraftUrl = "https://elsewhere.example";
+            token.Type('x');
+            close();
+            shell.Settle();
+
+            Assert.False(detail.IsEditing, "the edit stayed open");
+            Assert.True(detail.NewPassword.IsZeroed, "the cancelled edit left the password's characters in the buffer");
+            Assert.True(token.IsZeroed, "the cancelled edit left a field's characters in its buffer");
+            Assert.True(shell.Named<RevealedValue>("CurrentPassword").IsEffectivelyVisible);
+        }
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal(RenderedShell.Current, file.Find(_github)!.Password);
+        Assert.Equal("https://github.com/login", file.Find(_github)!.Url);
+        Assert.Equal(revisions, file.ReadHistory(_github)!.Count);
+    });
+
+    /// <summary>
+    /// Each way the window stops being in front, and any menu opening in it, masks every secret of the open edit: the value being typed one dot
+    /// per character, the others 12; the edit stays open and unsaved, and coming back shows them again. The menus are opened as a person opens
+    /// them: a field's type chip's flyout, a secret's own context menu, a text box's menu and a dropdown's list.
+    /// </summary>
+    [Theory]
+    [InlineData("focus")]
+    [InlineData("minimize")]
+    [InlineData("hide")]
+    [InlineData("chip flyout")]
+    [InlineData("secret's menu")]
+    [InlineData("text box menu")]
+    [InlineData("dropdown")]
+    public Task Every_secret_masks_and_the_edit_stays_open(string trigger) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-mask-");
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var password = shell.Named<SecretEditor>("ReplacementPassword");
+        var token = SecretEditorOf(shell, "API_TOKEN");
+        password.Focus(NavigationMethod.Tab);
+        WindowInput.Type(shell.Window, "!");
+
+        Action close = () => { };
+
+        switch (trigger)
+        {
+            case "focus":
+                WindowInput.Deactivate(shell.Window);
+                break;
+            case "minimize":
+                shell.Window.WindowState = WindowState.Minimized;
+                break;
+            case "hide":
+                shell.Window.Hide();
+                break;
+            case "chip flyout":
+                var chip = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
+                chip.Flyout!.ShowAt(chip);
+                close = () => chip.Flyout!.Hide();
+                break;
+            case "secret's menu":
+                password.ContextMenu!.Open(password);
+                close = () => password.ContextMenu!.Close();
+                break;
+            case "text box menu":
+                var url = shell.Named<TextBox>("DraftUrl");
+                Assert.NotNull(url.ContextFlyout);
+                url.ContextFlyout!.ShowAt(url);
+                close = () => url.ContextFlyout!.Hide();
+                break;
+            default:
+                var dropdown = shell.Window.GetVisualDescendants().OfType<ComboBox>().First(box => box.IsEffectivelyVisible);
+                dropdown.IsDropDownOpen = true;
+                close = () => dropdown.IsDropDownOpen = false;
+                break;
+        }
+
+        RenderedShell.Drain();
+
+        Assert.True(detail.IsEditing, $"{trigger} closed the edit");
+        Assert.True(detail.IsEditMasked, $"{trigger} did not mask the edit");
+        Assert.False(password.ShowsValue);
+        Assert.False(token.ShowsValue);
+        // A dropdown takes the keyboard itself, so the password is no longer the value being typed; a menu leaves it so.
+        Assert.Equal(trigger == "dropdown" ? new string('•', 12) : new string('•', RenderedShell.Current.Length + 1), password.Drawn);
+        Assert.Equal(new string('•', 12), token.Drawn);
+        Assert.False(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the notes stayed shown while masked");
+        Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
+
+        close();
+        shell.Window.WindowState = WindowState.Normal;
+        shell.Window.Show();
+        shell.Window.Activate();
+        WindowInput.Click(shell.Window, password);
+        RenderedShell.Drain();
+
+        Assert.False(detail.IsEditMasked, $"coming back after {trigger} did not show the secrets again");
+        Assert.True(password.ShowsValue);
+        Assert.True(token.ShowsValue);
+    });
+
+    /// <summary>
+    /// The window coming back shows only what its leaving masked: secrets Hide a revealed value after masked stay masked until the person's
+    /// next key or click in the edit.
+    /// </summary>
+    [Fact]
+    public Task Coming_back_keeps_the_minutes_mask_until_a_key_or_click() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-minute-back-");
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var password = shell.Named<SecretEditor>("ReplacementPassword");
+
+        shell.Clock.Advance(Mask.HideRevealedAfter);
+        RenderedShell.Drain();
+        Assert.True(detail.IsEditMasked, "the minute did not mask the edit");
+
+        WindowInput.Deactivate(shell.Window);
+        shell.Window.Activate();
+        RenderedShell.Drain();
+        Assert.True(detail.IsEditMasked, "the window coming back showed what the minute masked");
+        Assert.False(password.ShowsValue);
+
+        WindowInput.Click(shell.Window, password);
+        RenderedShell.Drain();
+        Assert.False(detail.IsEditMasked, "a click did not show the secrets again");
+        Assert.True(password.ShowsValue);
+    });
+
+    /// <summary>
+    /// A secret left untouched in Edit is never written back: when another program changes the password and removes a hidden field while the
+    /// edit is open, saving another field keeps both of its changes.
+    /// </summary>
+    [Fact]
+    public Task Save_writes_back_no_untouched_secret_another_program_changed() => HeadlessSession.On(() =>
+    {
+        const string theirs = "SENTINEL-THEIR-PASSWORD-9b3e";
+        using var shell = new RenderedShell("keypaste-edit-theirs-");
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+
+        var write = shell.Session.WriteAsync(
+            vault => vault.UpdateEntry(vault.Find(_github)! with { Password = theirs }) && vault.RemoveField(_github, "API_TOKEN"),
+            changed => changed);
+        Eventually.Holds(() => { RenderedShell.Drain(); return write.IsCompleted; }, TimeSpan.FromSeconds(10), "the other program's change was not written");
+        entries.ShowChangeFromElsewhere();
+        RenderedShell.Drain();
+        Assert.True(entries.Detail!.IsEditing, "a change from elsewhere closed the edit");
+
+        entries.Detail.DraftUrl += "?mine";
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("https://github.com/login?mine", file.Find(_github)!.Url);
+        Assert.Equal(theirs, file.Find(_github)!.Password);
+        Assert.Null(file.ReadField(_github, "API_TOKEN"));
+    });
+
+    /// <summary>
+    /// The item's notes and a field of the Note type in Edit are drawn by the secret editor, lines and all, and no text control or accessibility
+    /// peer holds them, shown or masked, since notes stay hidden until shown (THREATS T-22, T-25).
+    /// </summary>
+    [Fact]
+    public Task Notes_in_Edit_reach_no_accessibility_layer_shown_or_masked() => HeadlessSession.On(() =>
+    {
+        const string first = "SENTINEL-NOTES-8d2c";
+        const string runbook = "SENTINEL-RUNBOOK-5e71";
+        using var shell = new RenderedShell("keypaste-edit-notes-peer-", vault =>
+        {
+            Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = first + "\nSENTINEL-NOTES-LINE-2" }));
+            Assert.True(vault.AddField(_github, new FieldWrite("Runbook", runbook + "\nSENTINEL-RUNBOOK-LINE-2", Type: FieldType.Note)));
+        });
+        shell.Window.Width = 1400;
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+
+        var editor = shell.Named<SecretEditor>("DraftNotes");
+        Assert.True(editor.ShowsValue, "the notes are not shown in Edit");
+        var field = SecretEditorOf(shell, "Runbook");
+        Assert.True(field.ShowsValue, "a Note field is not shown in Edit");
+        Assert.True(field.AcceptsReturn, "a Note field's editor takes no lines");
+        Assert.True(entries.Detail.EditorOf("Runbook").Value.Holds(runbook + "\nSENTINEL-RUNBOOK-LINE-2"), "a Note field did not start from its lines");
+        var frame = shell.Frame();
+        Assert.True(frame.Shows(first, new TextStyle(new Typeface(editor.FontFamily), editor.FontSize), frame.Of(editor, shell.Window)), "the notes are not drawn in their editor");
+        Assert.True(frame.Shows(runbook, new TextStyle(new Typeface(field.FontFamily), field.FontSize), frame.Of(field, shell.Window)), "a Note field is not drawn in its editor");
+
+        foreach (var shown in new[] { true, false })
+        {
+            if (!shown)
+            {
+                WindowInput.Deactivate(shell.Window);
+                Assert.False(editor.ShowsValue, "the notes stayed shown once the window lost the front");
+                Assert.False(field.ShowsValue, "a Note field stayed shown once the window lost the front");
+            }
+
+            foreach (var line in new[] { first, "SENTINEL-NOTES-LINE-2", runbook, "SENTINEL-RUNBOOK-LINE-2" })
+            {
+                AutomationSurface.AssertNothingExposes(shell.Window, line);
+                Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(line, StringComparison.Ordinal));
+            }
+        }
+    });
+
+    /// <summary>A lock drops the whole edit and zeroes every secret typed, the password's and each field's, and writes nothing.</summary>
+    [Fact]
+    public Task A_lock_drops_the_edit_and_zeroes_every_buffer() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-lock-");
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        var revisions = Revisions(shell, _github);
+        detail.EditCommand.Press();
+        shell.Settle();
+        var token = detail.EditorOf("API_TOKEN").Value;
+        token.Type('x');
+        detail.NewPassword.Type('y');
+        detail.NewNotes.Type('z');
+        var password = detail.NewPassword;
+        var path = shell.Session.VaultPath!;
+
+        shell.PressLock();
+
+        Assert.True(password.IsZeroed, "the lock left the password's characters in memory");
+        Assert.True(token.IsZeroed, "the lock left a field's characters in memory");
+        Assert.True(detail.NewNotes.IsZeroed, "the lock left notes in memory");
+        Assert.Equal("github", shell.EditDroppedByLock?.Item);
+        using var file = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal(RenderedShell.Current, file.Find(_github)!.Password);
+        Assert.Equal(RenderedShell.FieldValue, file.ReadField(_github, "API_TOKEN"));
+        Assert.Equal(revisions, file.ReadHistory(_github)!.Count);
+    });
+
+    /// <summary>An item's only edit with nothing changed closes on Save without a write.</summary>
+    [Fact]
+    public Task Save_with_nothing_changed_writes_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-unchanged-");
+        var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+        var backups = Backups(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditing, entries.Error);
+        Assert.Equal(revisions, Revisions(shell, _github));
+        Assert.Equal(backups, Backups(shell));
+    });
+
+    /// <summary>Add tag clicked in the item's menu opens Edit with the keyboard in the tag box once the menu has faded and closed.</summary>
+    [Fact]
+    public Task Add_tag_clicked_in_the_item_menu_opens_Edit_at_the_tags() => HeadlessSession.On(() =>
+    {
+        using var motion = new DrivenMenuMotion(reduced: false);
+        using var shell = new RenderedShell("keypaste-edit-menu-tag-");
+        var entries = OpenGithub(shell);
+
+        var (menu, drawn) = shell.OpenMenu("EntryMenu");
+        motion.Advance(MenuMotion.Entering);
+        WindowInput.Tap(drawn, Menus.Rows(menu).Single(row => row.Name == "AddTagFromPane"));
+        RenderedShell.Drain();
+        motion.Advance(MenuMotion.Leaving);
+        shell.Settle();
+
+        Assert.False(menu.IsOpen);
+        Assert.True(entries.Detail!.IsEditing, "Add tag did not open Edit");
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row");
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
+    });
+
+    [Fact]
+    public Task An_item_with_no_tags_shows_no_Tags_row_and_Edit_takes_the_first() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-first-tag-");
+        var entries = OpenGithub(shell);
+
+        Assert.False(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "an item with no tags showed a Tags row");
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Edit did not show the Tags row");
+
+        shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "work");
+        WindowInput.Enter(shell.Window);
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail!.IsEditing, entries.Error);
+        var tag = Assert.Single(shell.Named<FieldRow>("TagsRow").GetVisualDescendants().OfType<TagChip>(), chip => chip.IsEffectivelyVisible);
+        Assert.Equal(24, tag.Bounds.Height);
+        Assert.Equal(13, tag.FontSize);
+        Assert.Equal("work", tag.Content);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Contains("work", file.Tags(_github)!);
+    });
+
+    /// <summary>A secret in Edit starts from the value it holds, so a key changes it where the caret stands rather than replacing it whole.</summary>
+    [Fact]
+    public Task A_secret_is_edited_from_its_value_with_a_caret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-caret-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        var editor = shell.Named<SecretEditor>("ReplacementPassword");
+        WindowInput.Click(shell.Window, editor);
+        Press(shell, PhysicalKey.End);
+        Assert.Equal(RenderedShell.Current.Length, editor.Caret);
+
+        Press(shell, PhysicalKey.Home);
+        WindowInput.Type(shell.Window, "X");
+        Press(shell, PhysicalKey.End);
+        WindowInput.Backspace(shell.Window, 1);
+        Command(shell, PhysicalKey.S);
+        shell.Settle();
+
+        Assert.False(entries.Detail!.IsEditing, $"⌘S did not save: {entries.Error}");
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("X" + RenderedShell.Current[..^1], file.Find(_github)!.Password);
+    });
+
+    /// <summary>
+    /// Another program's save landing while the item is in Edit leaves it open, and Save writes only what changed over the merged item.
+    /// </summary>
+    [Fact]
+    public Task A_change_from_elsewhere_during_an_edit_keeps_both() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-elsewhere-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.DraftUrl += "?mine";
+
+        // A terminal's edit, which the app writes for it, lands while the item is in Edit.
+        var write = shell.Session.WriteAsync(vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "theirs" }), changed => changed);
+        Eventually.Holds(() => { RenderedShell.Drain(); return write.IsCompleted; }, TimeSpan.FromSeconds(10), "the terminal's edit was not written");
+        entries.ShowChangeFromElsewhere();
+        RenderedShell.Drain();
+        Assert.True(entries.Detail!.IsEditing, "a change from elsewhere closed the edit");
+
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("https://github.com/login?mine", file.Find(_github)!.Url);
+        Assert.Equal("theirs", file.Find(_github)!.Notes);
+    });
+
+    [Fact]
+    public Task A_save_after_another_program_saved_writes_nothing_over_it_and_keeps_the_edit_open() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-conflict-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.DraftUrl += "?mine";
+
+        using (var other = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.True(other.UpdateEntry(other.Find(_github)! with { Username = "theirs" }));
+            other.Save();
+        }
+
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.Contains("changed this vault", entries.Error, StringComparison.Ordinal);
+        Assert.True(entries.Detail!.IsEditing, "the edit closed on a save that was refused");
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("theirs", file.Find(_github)!.Username);
+        Assert.Equal("https://github.com/login", file.Find(_github)!.Url);
+    });
+
+    /// <summary>
+    /// Notes in Edit take a line's height, as every row does, and grow with their lines up to a fixed height that then scrolls, so Return adds a
+    /// line and the rows under them stop moving once the box is full.
+    /// </summary>
+    [Fact]
+    public Task Return_in_the_notes_adds_a_line_and_the_box_stops_growing_at_its_height() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-notes-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "one" }));
+        var entries = OpenGithub(shell);
+        var under = shell.Named<StackPanel>("CustomFieldList");
+        var notes = shell.Named<Control>("NotesRow");
+        var atRest = notes.Bounds.Height;
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.Equal(atRest, notes.Bounds.Height, 0.5);
+        WindowInput.Click(shell.Window, shell.Named<SecretEditor>("DraftNotes"));
+
+        Press(shell, PhysicalKey.End);
+        WindowInput.Enter(shell.Window);
+        foreach (var line in new[] { "two", "three", "four", "five", "six" })
+        {
+            WindowInput.Type(shell.Window, line);
+            WindowInput.Enter(shell.Window);
+        }
+
+        shell.Settle();
+        var full = under.TranslatePoint(default, shell.Window)!.Value.Y;
+        WindowInput.Type(shell.Window, "seven");
+        WindowInput.Enter(shell.Window);
+        WindowInput.Type(shell.Window, "eight");
+        shell.Settle();
+
+        Assert.True(entries.Detail!.IsEditing, "Return in the notes saved instead of adding a line");
+        Assert.Equal("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight", entries.Detail.NewNotes.Compose());
+        Assert.Equal(full, under.TranslatePoint(default, shell.Window)!.Value.Y);
+    });
+
+    /// <summary>The Delete key on a field asks, deletes it with Undo, and the field stays in the item's history.</summary>
+    [Fact]
+    public Task Delete_asks_then_offers_Undo_and_the_field_stays_in_history() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-delete-");
+        var entries = OpenGithub(shell);
+        var row = FieldRowOf(shell, "Region");
+
+        row.Focus(NavigationMethod.Tab);
+        Press(shell, PhysicalKey.Delete);
+
+        Assert.True(entries.Detail!.IsRemovingField, "Delete did not ask first");
+        Assert.Equal("Delete Region?", entries.Detail.RemoveFieldPrompt);
+        shell.Settle();
+        var card = Assert.Single(shell.Window.GetVisualDescendants().OfType<Card>(), panel => panel.IsEffectivelyVisible);
+        Assert.Contains("danger", card.Classes);
+        Assert.Same(entries.Detail.CancelRemoveFieldCommand, FormKeys.GetCancel(card));
+        Assert.Null(FormKeys.GetConfirm(card));
+        var remove = Assert.Single(card.GetVisualDescendants().OfType<Button>(), button => button.Command == entries.Detail.ConfirmRemoveFieldCommand);
+        Assert.True(remove.IsEffectivelyVisible);
+        entries.Detail.ConfirmRemoveFieldCommand.Press();
+        shell.Settle();
+
+        using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.Null(file.ReadField(_github, "Region"));
+            Assert.Contains(file.ReadHistory(_github)!, revision => revision.CustomFields.Any(field => field.Name == "Region"));
+        }
+
+        Assert.True(entries.CanUndo, "the deletion offered no Undo");
+        Assert.True(entries.OffersUndoLink, "the notice offers no Undo beside what it says");
+        var notice = shell.Named<ToastBox>("EntryNotice");
+        var undo = notice.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "Undo");
+        Assert.True(undo.IsEffectivelyVisible, "the notice's Undo is not drawn");
+        // Its word drawn, not an empty box: a notice's catch-all template once drew a button's words as nothing.
+        Assert.True(undo.Bounds.Width > 0, "the notice's Undo is drawn with no width");
+        Assert.True(notice.GetVisualDescendants().OfType<KeyHint>().Single().IsEffectivelyVisible, "the notice shows no Undo key");
+        Assert.Contains("Region", entries.Notice, StringComparison.Ordinal);
+        entries.UndoCommand.Press();
+        shell.Settle();
+        Assert.Null(entries.Error);
+
+        using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.Equal(RenderedShell.PlainFieldValue, file.ReadField(_github, "Region"));
+        }
+    });
+
+    /// <summary>A field in Edit takes no Delete: the key edits its value.</summary>
+    [Fact]
+    public Task Delete_inside_an_edit_deletes_a_character_not_the_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-delete-in-edit-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Named<UsernameBox>("DraftUsername").IsKeyboardFocusWithin, "Edit did not give the first row the keyboard");
+        Press(shell, PhysicalKey.Backspace);
+
+        Assert.False(entries.Detail!.IsRemovingField);
+        Assert.Equal("m", entries.Detail.DraftUsername);
+    });
+
+    /// <summary>⌘E (Ctrl+E elsewhere) on a field that holds the keyboard opens Edit there, and so does Return twice: the first Return copies.</summary>
+    [Fact]
+    public Task Command_E_and_Return_twice_edit_a_field_from_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-keys-");
+        var entries = OpenGithub(shell);
+        var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+        var row = FieldRowOf(shell, "API_TOKEN");
+        Assert.True(row.Focus(NavigationMethod.Tab), "a field's row does not take the keyboard");
+        shell.Window.KeyPressQwerty(PhysicalKey.E, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.E, command);
+        shell.Settle();
+        Assert.True(entries.Detail!.IsEditing, "⌘E did not open Edit");
+        Assert.True(SecretEditorOf(shell, "API_TOKEN").IsFocused, "Edit did not keep the keyboard on the row it was opened from");
+        WindowInput.Escape(shell.Window);
+
+        row = FieldRowOf(shell, "Region");
+        row.Focus(NavigationMethod.Tab);
+        Press(shell, PhysicalKey.Enter);
+        Assert.False(entries.Detail!.IsEditing, "one Return edited the field");
+        Press(shell, PhysicalKey.Enter);
+        Assert.True(entries.Detail!.IsEditing, "Return twice did not open Edit");
+    });
+
+    /// <summary>
+    /// A row the keyboard reaches shows its buttons with their keys: Reveal ⌘R, Copy Return and Edit ⌘E (Ctrl elsewhere); the first Return copies the
+    /// value through the clipboard that clears itself, and ⌘R reveals it, neither starting an edit.
+    /// </summary>
+    [Fact]
+    public Task A_row_reached_by_the_keyboard_shows_its_keys_and_Return_copies_and_Command_R_reveals() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-key-hints-");
+        shell.Window.Width = 1400;
+        var entries = OpenGithub(shell);
+        var row = shell.Named<FieldRow>("PasswordRow");
+        var value = shell.Named<CopyableValue>("CopyPasswordValue");
+        var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        Assert.False(value.KeyHints, "a row nobody reached shows its keys");
+
+        Assert.True(row.Focus(NavigationMethod.Tab), "the password's row does not take the keyboard");
+        shell.Settle();
+
+        Assert.True(value.KeyHints, "the row the keyboard reached does not show its keys");
+        Assert.Contains(value.CopyButton.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "return" && icon.IsEffectivelyVisible);
+        Assert.Equal(ShortcutText.Chord("R"), value.RevealToggle.KeyHint);
+        Assert.Contains(value.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == ShortcutText.EditHint && text.IsEffectivelyVisible);
+
+        Press(shell, PhysicalKey.Enter);
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > 0; }, TimeSpan.FromSeconds(10), "the first Return copied nothing");
+        Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.False(entries.Detail!.IsEditing, "the first Return started an edit");
+
+        shell.Window.KeyPressQwerty(PhysicalKey.R, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.R, command);
+        shell.Settle();
+        Assert.True(shell.Named<RevealedValue>("CurrentPassword").IsRevealed, "⌘R did not reveal the row's value");
+        Assert.False(entries.Detail!.IsEditing, "⌘R started an edit");
+
+        shell.Window.FocusManager?.Focus(null);
+        shell.Settle();
+        Assert.False(value.KeyHints, "the keys stayed once the row lost the keyboard");
+    });
+
+    /// <summary>Add field opens Edit with an empty row, its name taking the keyboard; it starts hidden until it has a name (SECURITY, the desktop app).</summary>
+    [Fact]
+    public Task Add_field_starts_an_empty_hidden_row_and_Return_saves_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-add-");
+        var entries = OpenGithub(shell);
+
+        PressButton(shell, "AddEditedField");
+        Assert.True(entries.Detail!.IsEditing);
+        var name = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldName" && ReferenceEquals(box.DataContext, entries.Detail.AddedFields[^1]));
+        Assert.True(name.IsFocused, "the new row's name did not take the keyboard");
+        Assert.Equal(FieldType.Secret, entries.Detail.AddedFields[^1].Type);
+
+        WindowInput.Type(shell.Window, "DEPLOY_KEY");
+        WindowInput.Click(shell.Window, shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => editor.Name == "EditedFieldValue" && ReferenceEquals(editor.DataContext, entries.Detail.AddedFields[^1])));
+        WindowInput.Type(shell.Window, "deploy-secret");
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+
+        Assert.False(entries.Detail!.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("deploy-secret", file.ReadField(_github, "DEPLOY_KEY"));
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true });
+    });
+
+    /// <summary>An added field left empty ends without a save.</summary>
+    [Fact]
+    public Task An_added_field_left_empty_saves_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-add-empty-");
+        var entries = OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+
+        PressButton(shell, "AddEditedField");
+        WindowInput.Escape(shell.Window);
+        Assert.False(entries.Detail!.IsEditing);
+
+        PressButton(shell, "AddEditedField");
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.False(entries.Detail!.IsEditing);
+
+        Assert.Equal(revisions, Revisions(shell, _github));
+    });
+
+    /// <summary>A custom field edited in place shows its type chip; making a protected one plain says so in its row before it is kept.</summary>
+    [Fact]
+    public Task A_protected_field_made_plain_says_so_in_its_row() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-unprotect-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        var row = entries.Detail.EditorOf("API_TOKEN");
+        var note = RowControl<TextBlock>(shell, "LosesProtection");
+        Assert.False(note.IsEffectivelyVisible);
+
+        var option = row.TypeChooser.Options.Single(choice => choice.Type == FieldType.Text);
+        option.Command.Execute(option);
+        RenderedShell.Drain();
+        Assert.True(note.IsEffectivelyVisible, "a protected field made plain says nothing before it is kept");
+    });
+
+    /// <summary>Move down, from the field's menu while it is edited, writes the item's field order when kept.</summary>
+    [Fact]
+    public Task Move_down_reorders_the_fields_and_the_keep_writes_the_order() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-order-");
+        var entries = OpenGithub(shell);
+        Assert.Equal(["API_TOKEN", "Region"], entries.Detail!.ListedFields.Select(row => row.Name));
+
+        entries.Detail.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.EditorOf("API_TOKEN").MoveDownCommand.Execute(null);
+        entries.Detail!.SaveCommand.Press();
+        shell.Settle();
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal(["Region", "API_TOKEN"], file.Fields(_github)!.Select(field => field.Name));
+    });
+
+    /// <summary>The item's own reference names its fields, so renaming one first says what it breaks, and Return again keeps it.</summary>
+    [Fact]
+    public Task A_rename_that_breaks_a_reference_says_so_then_Return_keeps_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-rename-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.EditorOf("API_TOKEN").Name = "GITHUB_TOKEN";
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.True(entries.Detail.IsEditing, "a rename that breaks a reference was kept without saying so");
+        Assert.Contains(entries.Detail.SaveLines, line => line.Contains("kp:///github#API_TOKEN", StringComparison.Ordinal));
+        Assert.True(shell.Named<Note>("SaveLines").IsEffectivelyVisible);
+
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal(RenderedShell.FieldValue, file.ReadField(_github, "GITHUB_TOKEN"));
+    });
+
+    /// <summary>The title is edited in the header in Edit, and History restores the revision before it.</summary>
+    [Fact]
+    public Task The_title_is_edited_in_the_header_and_history_restores_the_revision_before() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-title-");
+        var entries = OpenGithub(shell);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        WindowInput.Click(shell.Window, shell.Named<TextBox>("DraftTitle"));
+        Press(shell, PhysicalKey.End);
+        WindowInput.Type(shell.Window, "-work");
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.Equal("github-work", entries.Selected?.Title);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        entries.Detail.NewNotes.Replace("edited");
+        WindowInput.Escape(shell.Window);
+
+        var history = entries.Detail!.History;
+        history.ToggleCommand.Press();
+        RenderedShell.Drain();
+        history.Selected = history.Rows[0];
+        history.RestoreCommand.Press();
+        RenderedShell.Drain();
+
+        Assert.Null(entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal(string.Empty, file.Find(new EntryName(string.Empty, "github-work"))!.Notes);
+    });
+
+    /// <summary>No menu offers Rename…, Replace value… or Rename field…, since Edit opens each.</summary>
+    [Fact]
+    public Task No_menu_offers_a_rename_or_a_replace() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-menus-");
+        OpenGithub(shell);
+        string[] gone = ["Rename…", "Replace value…", "Rename field…"];
+
+        var (pane, _) = shell.OpenMenu("EntryMenu");
+        Assert.DoesNotContain(pane.Items.OfType<MenuItem>().Select(item => item.Header as string), gone.Contains);
+        pane.Hide();
+        RenderedShell.Drain();
+
+        var item = shell.Commands.Menus.Single(menu => menu.Header == "Item");
+        Assert.DoesNotContain(item.Entries.OfType<AppCommand>().Select(command => command.Header), gone.Contains);
+    });
+
+    [Fact]
+    public Task Reverted_secrets_keep_concurrent_changes_to_the_password_notes_and_fields() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "old notes" }));
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var token = detail.EditorOf("API_TOKEN").Value;
+
+        foreach (var value in new[] { detail.NewPassword, detail.NewNotes, token })
+        {
+            value.Type('z');
+            value.Backspace();
+        }
+
+        Assert.Null(detail.UnsavedDraft);
+
+        var write = shell.Session.WriteAsync(
+            vault => vault.UpdateEntry(vault.Find(_github)! with { Password = "new password", Notes = "new notes" })
+                && vault.SetFields(_github, [new FieldWrite("API_TOKEN", "new token")]),
+            changed => changed);
+        write.Finish();
+        entries.ShowChangeFromElsewhere();
+        shell.Settle();
+        detail.DraftUsername = "changed";
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var item = file.Find(_github)!;
+        Assert.Equal("changed", item.Username);
+        Assert.Equal("new password", item.Password);
+        Assert.Equal("new notes", item.Notes);
+        Assert.Equal("new token", file.ReadField(_github, "API_TOKEN"));
+        Assert.True(detail.NewPassword.IsZeroed);
+        Assert.True(detail.NewNotes.IsZeroed);
+        Assert.True(token.IsZeroed);
+    });
+
+    [Fact]
+    public Task Changing_the_type_alone_keeps_a_concurrent_value() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var token = detail.EditorOf("API_TOKEN");
+        shell.Session.WriteAsync(vault => vault.SetFields(_github, [new FieldWrite("API_TOKEN", "new value", Type: FieldType.Secret)]), changed => changed).Finish();
+        shell.Settle();
+
+        MakePlain(token);
+        detail.SaveCommand.Press();
+        detail.Loosening!.Confirm.Press();
+        shell.Settle();
+        Assert.True(detail.IsConfirmingSave);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("new value", file.ReadField(_github, "API_TOKEN"));
+        Assert.Equal(FieldType.Text, detail.Fields.Single(field => field.Name == "API_TOKEN").Type);
+    });
+
+    [Fact]
+    public Task Clearing_an_opened_secret_writes_the_empty_value_and_cancel_forgets_the_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        detail.NewPassword.Clear();
+        Assert.True(detail.PasswordChanged);
+        detail.CancelCommand.Press();
+        Assert.True(detail.NewPassword.IsZeroed);
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.False(detail.PasswordChanged);
+        Assert.True(detail.NewPassword.Holds(RenderedShell.Current));
+        detail.NewPassword.Clear();
+        detail.EditorOf("API_TOKEN").Value.Clear();
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Empty(file.Find(_github)!.Password);
+        Assert.Empty(file.ReadField(_github, "API_TOKEN")!);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Second", "example", Type: FieldType.Secret)]));
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        MakePlain(detail.EditorOf("API_TOKEN"));
+        detail.SaveCommand.Press();
+        detail.Loosening!.Confirm.Press();
+        shell.Settle();
+        Assert.True(detail.IsConfirmingSave);
+
+        var second = detail.EditorOf("Second");
+        if (reuseName)
+        {
+            detail.EditorOf("API_TOKEN").RemoveCommand.Press();
+            second.Name = "API_TOKEN";
+        }
+
+        MakePlain(second);
+        Assert.False(detail.IsConfirmingSave);
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.NotNull(detail.Loosening);
+        Assert.Contains(second.Name, detail.Loosening.Statement, StringComparison.Ordinal);
+        detail.Loosening.Cancel.Press();
+        Assert.True(detail.IsEditing);
+        Assert.Null(detail.Loosening);
+    });
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("save")]
+    [InlineData("idle")]
+    [InlineData("saving")]
+    public Task A_delayed_paste_cannot_outlive_the_open_edit_or_its_idle_limit(string action) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var clipboard = new HeldClipboard { HoldReads = true };
+        clipboard.ReplaceExternally("delayed");
+        using var countdown = new ClipboardCountdown(clipboard, shell.Clock);
+        using var entries = new EntriesViewModel(shell.Session, countdown) { Clock = shell.Clock };
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        var password = detail.NewPassword.PasteAt(0);
+        var notes = detail.NewNotes.PasteAt(0);
+        Assert.Equal(2, clipboard.ReadsInFlight);
+
+        if (action == "saving")
+        {
+            detail.DraftUsername = "changed";
+            using var held = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var timeout = TimeSpan.FromSeconds(5);
+            var holding = shell.Session.WritingAsync(() =>
+            {
+                held.Set();
+                release.Wait(timeout, TestContext.Current.CancellationToken);
+                return false;
+            });
+            Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
+            var saving = detail.SaveCommand.ExecuteAsync(null);
+            try
+            {
+                Assert.True(detail.IsSaving);
+                clipboard.ReleaseReads();
+                Assert.Equal(0, password.Finish());
+                Assert.Equal(0, notes.Finish());
+                Assert.False(holding.IsCompleted);
+            }
+            finally
+            {
+                release.Set();
+                holding.Finish();
+                saving.Finish();
+            }
+
+            Assert.False(detail.IsEditing);
+            return;
+        }
+
+        if (action == "idle")
+        {
+            shell.Clock.Advance(TimeSpan.FromMinutes(1));
+            shell.Settle();
+            Assert.True(detail.IsEditMasked);
+        }
+        else
+        {
+            if (action == "save")
+            {
+                detail.DraftUsername = "changed";
+                detail.SaveCommand.Press();
+            }
+            else
+            {
+                detail.CancelCommand.Press();
+            }
+
+            Assert.False(detail.IsEditing);
+            detail.EditCommand.Press();
+        }
+
+        clipboard.ReleaseReads();
+        Assert.Equal(0, password.Finish());
+        Assert.Equal(0, notes.Finish());
+        Assert.True(detail.NewPassword.Holds(RenderedShell.Current));
+        Assert.False(detail.NewNotes.HasValue);
+        Assert.Null(detail.UnsavedDraft);
+    });
+
+    private static void MakePlain(EditedFieldRow row)
+    {
+        var option = row.TypeChooser.Options.Single(choice => choice.Type == FieldType.Text);
+        option.Command.Press(option);
+    }
+
+    private static EntriesViewModel OpenGithub(RenderedShell shell)
+    {
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        return entries;
+    }
+
+    private static void PressButton(RenderedShell shell, string name)
+    {
+        var button = shell.Named<Button>(name);
+        WindowInput.Reveal(shell.Window, button);
+        shell.Tap(button);
+    }
+
+    /// <summary>The shown row of one of the item's own fields.</summary>
+    internal static FieldRow FieldRowOf(RenderedShell shell, string field) =>
+        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.IsEffectivelyVisible && row.DataContext is EntryFieldRow { IsShown: true } shown && shown.Name == field);
+
+    /// <summary>The secret editor of one of the item's own fields in Edit.</summary>
+    private static SecretEditor SecretEditorOf(RenderedShell shell, string field) =>
+        shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => editor.IsEffectivelyVisible && editor.DataContext is EditedFieldRow { OpenedName: var name } && name == field);
+
+    private static void Command(RenderedShell shell, PhysicalKey key)
+    {
+        var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        shell.Window.KeyPressQwerty(key, command);
+        shell.Window.KeyReleaseQwerty(key, command);
+        shell.Settle();
+    }
+
+    private static T RowControl<T>(RenderedShell shell, string control)
+        where T : Control =>
+        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.Name == "EditedField" && row.IsEffectivelyVisible && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
+            .GetVisualDescendants().OfType<T>().Single(found => found.Name == control);
+
+    private static int Revisions(RenderedShell shell, EntryName name)
+    {
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        return file.ReadHistory(name)!.Count;
+    }
+
+    private static int Backups(RenderedShell shell) =>
+        Directory.Exists(VaultBackups.DirectoryFor(shell.Session.VaultPath!)) ? Directory.GetFiles(VaultBackups.DirectoryFor(shell.Session.VaultPath!)).Length : 0;
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        shell.Settle();
+    }
+}

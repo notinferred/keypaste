@@ -536,7 +536,7 @@ public sealed class AgentActivityViewModelTests
         internal string Session { get; }
 
         /// <param name="arrange">Writes into the vault before the app unlocks it, which then saves it.</param>
-        internal static async Task<App> StartAsync(Action<Core.Vault>? arrange = null)
+        internal static async Task<App> StartAsync(Action<Vault>? arrange = null)
         {
             var fixture = new TempVault();
             fixture.Sees();

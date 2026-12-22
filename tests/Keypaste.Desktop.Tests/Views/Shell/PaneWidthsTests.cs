@@ -31,7 +31,7 @@ public sealed class PaneWidthsTests
     private const string _item = ".env.newsletter";
     private const string _folder = "KeePassXC-Browser";
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         foreach (var title in new[] { _item, ".env.release", ".env" })
         {

@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class CertificateRowTests
 {
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         var certificate = FieldScreensExport.DemoCertificate("api.acme.dev", AppClock.Start.AddDays(20), "api.acme.dev");
         vault.AddEntry(new VaultEntry { Title = "TLS" });

@@ -2,7 +2,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Windows.Tests;
