@@ -510,7 +510,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Off, then this platform's chords, the default first.</summary>
     internal IReadOnlyList<SearchShortcutChoice> SearchShortcutChoices => _searchShortcutChoices ??=
         SearchShortcut is { } shortcut
-            ? [new(GlobalChord.OffText, Strings.Off), .. GlobalChord.Offered(shortcut.Mac).Select(chord => new SearchShortcutChoice(chord.Text, chord.Shown(shortcut.Mac)))]
+            ? [new(GlobalChord.OffText, Strings.Off), .. GlobalChord.Offered(shortcut.Mac).Select(chord => new SearchShortcutChoice(chord.Text, ShortcutText.Global(chord, shortcut.Mac)))]
             : [];
 
     /// <summary>The chord in force, or Off; choosing one writes it and registers it at once.</summary>
@@ -538,7 +538,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     {
         { State: SearchShortcutState.Unavailable, Unavailable: { } reason } => reason,
         { State: SearchShortcutState.Taken, Chosen: { } chord } shortcut =>
-            $"Another app or the system already uses {chord.Shown(shortcut.Mac)}, so it does nothing here. Choose other keys.",
+            $"Another app or the system already uses {ShortcutText.Global(chord, shortcut.Mac)}, so it does nothing here. Choose other keys.",
         _ => string.Empty,
     };
 

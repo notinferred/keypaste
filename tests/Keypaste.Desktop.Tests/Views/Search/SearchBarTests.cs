@@ -490,7 +490,7 @@ public sealed class SearchBarTests
         Assert.Equal(["netflix", "wordpress admin"], ItemsSuggested(bar).Order(StringComparer.Ordinal));
 
         // In the window's own search, each item's tooltip names the keys that work here: ⌘↩ copies its password and Return opens it.
-        var keys = OperatingSystem.IsMacOS() ? ("⌘↩", "↩") : ("Ctrl+Enter", "Enter");
+        var keys = OperatingSystem.IsMacOS() ? ("⌘↩", "↩") : ("Ctrl Enter", "Enter");
         Assert.All(
             bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind == SuggestionKind.Item),
             row => Assert.Equal($"Copy password ({keys.Item1}) or open the item ({keys.Item2})", row.KeysHint));

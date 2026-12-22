@@ -124,7 +124,7 @@ internal sealed class AppCommands : IShellMenus
         ArgumentNullException.ThrowIfNull(host);
 
         _host = host;
-        Mac = mac ?? OperatingSystem.IsMacOS();
+        Mac = mac ?? DrawnSystem.IsMac;
         var command = Mac ? KeyModifiers.Meta : KeyModifiers.Control;
         KeyGesture[] Chord(Key key, KeyModifiers also = KeyModifiers.None) => [new(key, command | also)];
 

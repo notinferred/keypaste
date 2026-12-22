@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Totp;
@@ -171,7 +170,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TagSuggestions));
         OnPropertyChanged(nameof(UsedUsernames));
         OnPropertyChanged(nameof(SuggestedUsernames));
-        OnPropertyChanged(nameof(UsernameFilter));
+        OnPropertyChanged(nameof(SuggestUsernames));
     }
 
     private void ChooseTemplate(ItemTemplate template)
@@ -978,8 +977,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The usernames this vault already uses that hold what is typed, which the username box offers; choosing one fills it.</summary>
     internal IReadOnlyList<string> SuggestedUsernames => _usernames.Matching(Username);
 
-    /// <summary>The username box's filter, by the same rule as <see cref="SuggestedUsernames"/>.</summary>
-    internal AutoCompleteFilterPredicate<object?> UsernameFilter => UsernameSuggestions.Filter(typed => _usernames.Matching(typed));
+    /// <summary>What the username box's list holds for a text, by the same rule as <see cref="SuggestedUsernames"/>.</summary>
+    internal Func<string, IReadOnlyList<string>> SuggestUsernames => _usernames.Matching;
 
     internal string? SuggestedUsernamesSpoken => UsernameSuggestions.Spoken(Username, SuggestedUsernames);
 

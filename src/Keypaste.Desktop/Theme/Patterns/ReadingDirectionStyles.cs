@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
-using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Theme.Patterns;
 
@@ -38,7 +37,7 @@ internal static class ReadingDirectionStyles
         {
             Setters = { new Setter(Visual.FlowDirectionProperty, FlowDirection.LeftToRight) },
         },
-        KeepsItsStart(selector => selector.OfType<Window>().Class(PromptWindow.Class).Descendant()),
+        KeepsItsStart(selector => selector.OfType<Window>().Class("prompt-window").Descendant()),
         KeepsItsStart(selector => selector.Is<MaskedInput>().Descendant()),
         KeepsItsStart(selector => selector.Is<TextBox>().Class("mono").Template()),
         KeepsItsStart(selector => selector.Is<AutoCompleteBox>().Class("mono").Descendant()),

@@ -1,4 +1,5 @@
 using Avalonia;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.Theme.Tokens;
 
@@ -11,9 +12,6 @@ namespace Keypaste.Desktop.Views.Shell;
 /// </summary>
 internal static class WindowChrome
 {
-    /// <summary>The system whose title bar the window draws: the one it runs on, or the one a drawing of another system's window names.</summary>
-    internal static TitleBarSystem System { get; set; } = OperatingSystem.IsMacOS() ? TitleBarSystem.MacOS : OperatingSystem.IsWindows() ? TitleBarSystem.Windows : TitleBarSystem.Linux;
-
     /// <summary>The title bar's height.</summary>
     public static double TitleBarHeight => Token.Of<double>("KpBarHeight");
 
@@ -63,24 +61,24 @@ internal static class WindowChrome
     public static Thickness NoticeMargin => Token.Of<Thickness>("KpNoticeMargin") + new Thickness(0, TitleBarHeight, 0, 0);
 
     /// <summary>Whether New and Lock sit at the title bar's left, as on Windows and Linux, rather than at its right, as on macOS.</summary>
-    public static bool ActionsAtStart => System != TitleBarSystem.MacOS;
+    public static bool ActionsAtStart => !DrawnSystem.IsMac;
 
     /// <summary>Whether New and Lock sit at the title bar's right, as on macOS.</summary>
-    public static bool ActionsAtEnd => System == TitleBarSystem.MacOS;
+    public static bool ActionsAtEnd => DrawnSystem.IsMac;
 
     /// <summary>Room the title bar's content leaves at its right for the ≡ app menu and the window controls the platform draws, which no zoom scales.</summary>
     /// <remarks>macOS needs none: its traffic lights sit at the left.</remarks>
     public static Thickness CaptionInset(double zoom) =>
-        System == TitleBarSystem.MacOS ? default : new Thickness(0, 0, (CaptionButtonsWidth / zoom) + MenuButtonWidth, 0);
+        DrawnSystem.IsMac ? default : new Thickness(0, 0, (CaptionButtonsWidth / zoom) + MenuButtonWidth, 0);
 
     /// <summary>The width the platform's window controls take at the title bar's right: none on macOS.</summary>
-    public static double CaptionButtonsWidth => CaptionButtonsWidthFor(System);
+    public static double CaptionButtonsWidth => CaptionButtonsWidthFor(DrawnSystem.Current);
 
     /// <summary>The width <paramref name="system"/>'s window controls take: three buttons on Windows, three circles with a gap beside each and before the first on Linux.</summary>
-    public static double CaptionButtonsWidthFor(TitleBarSystem system) => system switch
+    public static double CaptionButtonsWidthFor(DesktopSystem system) => system switch
     {
-        TitleBarSystem.Windows => 3 * Token.Of<double>("KpWindowsCaptionWidth"),
-        TitleBarSystem.Linux => (3 * LinuxCaptionButtons.Size) + (4 * LinuxCaptionButtons.Gap),
+        DesktopSystem.Windows => 3 * Token.Of<double>("KpWindowsCaptionWidth"),
+        DesktopSystem.Linux => (3 * LinuxCaptionButtons.Size) + (4 * LinuxCaptionButtons.Gap),
         _ => 0,
     };
 
@@ -91,5 +89,5 @@ internal static class WindowChrome
     public static double MenuButtonWidth => Token.Of<double>("KpAppMenuRoom");
 
     /// <summary>The title bar's room at its left before its first control: the traffic lights' on macOS, which no zoom scales, and the bar's padding elsewhere.</summary>
-    public static double LeadingInset(double zoom) => System == TitleBarSystem.MacOS ? Token.Of<double>("KpTrafficLightsRoom") / zoom : BarPad;
+    public static double LeadingInset(double zoom) => DrawnSystem.IsMac ? Token.Of<double>("KpTrafficLightsRoom") / zoom : BarPad;
 }

@@ -910,7 +910,7 @@
   <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
   <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
   <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review.</value></data>
-  <data name="HiddenFilesLinux" xml:space="preserve"><value>Hidden files: Ctrl+H</value></data>
+  <data name="HiddenFilesValue" xml:space="preserve"><value>Hidden files: {0}</value></data>
   <data name="ImportFromFolderLabel" xml:space="preserve"><value>Import from folder…</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>

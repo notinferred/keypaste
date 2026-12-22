@@ -10,6 +10,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -111,7 +112,7 @@ internal static partial class ScreenDrawing
             return null;
         }
 
-        var chord = GlobalChord.Offered(mac: true).First(offered => offered.Shown(mac: true) == shown);
+        var chord = GlobalChord.Offered(mac: true).First(offered => ShortcutText.Global(offered, mac: true) == shown);
         var preferences = new DesktopPreferences(home);
         Assert.True(preferences.Update(preferences.Current with { SearchShortcut = chord.Text }));
 #pragma warning disable CA2000 // The shortcut owns the system's chord it registers and disposes it.

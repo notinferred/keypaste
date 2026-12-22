@@ -290,6 +290,15 @@ internal static class UseText
             : string.Format(CultureInfo.CurrentCulture, Strings.ValueDays, hours / 24);
     }
 
+    /// <summary>A lifetime the Share sheet offers for a link, such as "24 hours" for <c>24h</c>.</summary>
+    internal static string ShareLifetime(string? ttl) => ttl switch
+    {
+        "1h" => "1 hour",
+        "24h" => "24 hours",
+        "7d" => "7 days",
+        _ => ttl ?? string.Empty,
+    };
+
     /// <summary>What Add to vault did, with how many fields it left out.</summary>
     internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0
         ? string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValue, title, vault)
@@ -985,6 +994,9 @@ internal static class UseText
 
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
+
+    /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
+    internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);
 
     /// <summary>The search field's accessible name, with the scope the hidden pill would name.</summary>
     internal static string SearchWithScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithScopeValue, scope);

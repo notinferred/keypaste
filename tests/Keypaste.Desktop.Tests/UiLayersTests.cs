@@ -5,7 +5,8 @@ namespace Keypaste.Desktop.Tests;
 
 /// <summary>
 /// The desktop UI's layers each depend only on the ones below (ARCHITECTURE, Desktop UI): colours are written once, in the token
-/// files; a ControlTheme lives in Theme; and a view lays out parts and binds rather than styling them.
+/// files; a ControlTheme lives in Theme and names no view; a view lays out parts and binds rather than styling them; and a view model
+/// holds no visual type.
 /// </summary>
 [Trait("Level", "Rules")]
 public sealed partial class UiLayersTests
@@ -27,6 +28,13 @@ public sealed partial class UiLayersTests
 
     [GeneratedRegex("<Color x:Key=\"([^\"]+)\"")]
     private static partial Regex PaletteKey();
+
+    // A name from Avalonia, or from one of the app's own visual layers, written whole or from inside Keypaste.Desktop.
+    [GeneratedRegex(@"\bAvalonia\b|(?:\bKeypaste\.Desktop\.|(?<![\w.]))(?:Views|Controls|Theme)\.[A-Z]|\bKeypaste\.Desktop\.(?:Views|Controls|Theme)\b")]
+    private static partial Regex VisualName();
+
+    [GeneratedRegex(@"(?:\bKeypaste\.Desktop\.|(?<![\w.]))(?:Views|ViewModels)\.[A-Z]|\bKeypaste\.Desktop\.(?:Views|ViewModels)\b")]
+    private static partial Regex ScreenName();
 
     [Fact]
     public void Colours_are_written_only_in_the_palette()
@@ -69,6 +77,45 @@ public sealed partial class UiLayersTests
             .Select(file => file.File);
         Assert.Empty(found);
     }
+
+    /// <summary>A view model says what is so and what can be done, never what draws it; a comment may name the control that reads it.</summary>
+    [Fact]
+    public void View_models_and_what_they_present_name_no_visual_type() => Assert.Empty(
+        from folder in new[] { "ViewModels", "Presentation" }
+        from file in Directory.EnumerateFiles(Path.Combine(Desktop(), folder), "*.*", SearchOption.AllDirectories)
+        from line in File.ReadLines(file)
+        where NamesVisual(line)
+        select $"{Path.GetRelativePath(Desktop(), file)}: {line.Trim()}");
+
+    /// <summary>A theme knows parts and classes, never the view that shows them, so any screen can use what it styles.</summary>
+    [Fact]
+    public void Theme_names_no_view_and_no_view_model() => Assert.Empty(
+        from file in Directory.EnumerateFiles(Path.Combine(Desktop(), "Theme"), "*.*", SearchOption.AllDirectories)
+        from line in File.ReadLines(file)
+        where ScreenName().IsMatch(line)
+        select $"{Path.GetRelativePath(Desktop(), file)}: {line.Trim()}");
+
+    [Theory]
+    [InlineData("using Avalonia;", true)]
+    [InlineData("using Avalonia.Controls;", true)]
+    [InlineData("    internal global::Avalonia.Media.IBrush? Ink { get; }", true)]
+    [InlineData("using Keypaste.Desktop.Views.Shell;", true)]
+    [InlineData("        var width = Views.Shell.WindowChrome.ListWidth;", true)]
+    [InlineData("    private Controls.MaskedInput? _box;", true)]
+    [InlineData("using static Keypaste.Desktop.Theme.Tokens.Token;", true)]
+    [InlineData("    /// styled property on <see cref=\"Controls.MaskedInput\"/>", false)]
+    [InlineData("        info.Views - views", false)]
+    public void A_visual_name_in_a_view_model_is_found(string line, bool found) => Assert.Equal(found, NamesVisual(line));
+
+    [Theory]
+    [InlineData("        xmlns:shell=\"using:Keypaste.Desktop.Views.Shell\"", true)]
+    [InlineData("        xmlns:vm=\"clr-namespace:Keypaste.Desktop.ViewModels.Items;assembly=keypaste-app\"", true)]
+    [InlineData("using Keypaste.Desktop.Views.Cards;", true)]
+    [InlineData("    private static double Bar => Views.Shell.WindowChrome.TitleBarHeight;", true)]
+    [InlineData("    New item in place (Views/Items/NewItemSheet): the item pane's own parts", false)]
+    public void A_view_or_view_model_named_in_the_theme_is_found(string line, bool found) => Assert.Equal(found, ScreenName().IsMatch(line));
+
+    private static bool NamesVisual(string line) => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && VisualName().IsMatch(line);
 
     [Fact]
     public void A_colour_literal_a_style_block_and_a_control_theme_are_found()

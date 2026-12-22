@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -139,7 +140,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>The line under Import .env… saying how to show hidden files, where the platform's dialog hides them; empty elsewhere.</summary>
     /// <remarks>macOS's panel shows them, as keypaste opens it, and Windows does not hide dot-files.</remarks>
-    internal string HiddenFilesHint { get; } = OperatingSystem.IsLinux() ? Strings.HiddenFilesLinux : string.Empty;
+    internal string HiddenFilesHint { get; } = DrawnSystem.Current == DesktopSystem.Linux ? UseText.HiddenFilesWithKeys(ShortcutText.Chord("H")) : string.Empty;
 
     internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
 

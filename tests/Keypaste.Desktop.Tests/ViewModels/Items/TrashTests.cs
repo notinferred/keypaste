@@ -755,7 +755,7 @@ public sealed class TrashTests : IDisposable
         using var trash = new TrashViewModel(context.Session);
         trash.Load();
         Assert.Equal(2, trash.Rows.Count);
-        trash.SelectedRows.AddRange(trash.Rows);
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
 
         Assert.False(trash.PurgeCommand.CanExecute(null));
 

@@ -9,6 +9,7 @@
   <!-- A locked vault while another stays open: the unlock form in the list's room, asking only for that vault. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <vault:UnlockForm Name="LockedVaultForm"
+                      Classes="in-pane"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
                       DataContext="{Binding Unlock}" />

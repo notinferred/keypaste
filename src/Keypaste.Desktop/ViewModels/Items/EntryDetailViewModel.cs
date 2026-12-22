@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
@@ -1625,7 +1624,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal IReadOnlyList<string> SuggestedUsernames => SuggestedFor(DraftUsername);
 
     /// <summary>Edit's username box's filter, by the same rule as <see cref="SuggestedUsernames"/>.</summary>
-    internal AutoCompleteFilterPredicate<object?> UsernameFilter => UsernameSuggestions.Filter(SuggestedFor);
+    internal Func<string, IReadOnlyList<string>> SuggestUsernames => SuggestedFor;
 
     private IReadOnlyList<string> SuggestedFor(string typed) => IsEditing && typed != _editOpenedWith.Username ? _usernames.Matching(typed) : [];
 

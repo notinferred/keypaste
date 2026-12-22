@@ -1,7 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.Desktop.Controls"
-        xmlns:search="using:Keypaste.Desktop.Views.Search">
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
 
   <!--
     Search (DESIGN DX-008, DX-009, DX-037; app 7 and app additions A13 to A15; Views/Search): the title bar's field, the menu under it,
@@ -20,7 +19,7 @@
   -->
 
   <!-- The bar: the field, 30 high, and the 4 round it its focus ring takes. -->
-  <Style Selector="search|SearchBarView">
+  <Style Selector="Panel.search-bar">
     <Setter Property="Height" Value="{DynamicResource KpSearchBarHeight}" />
   </Style>
   <Style Selector="Panel.search-bar > ctl|SearchField">

@@ -1,3 +1,4 @@
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop.GlobalShortcuts;
@@ -44,7 +45,7 @@ internal sealed class SearchShortcut : IDisposable
         _system = system;
         _preferences = preferences;
         _search = search;
-        _mac = mac ?? OperatingSystem.IsMacOS();
+        _mac = mac ?? DrawnSystem.IsMac;
         _system.Pressed += OnPressed;
         _preferences.Changed += OnPreferencesChanged;
         Apply();

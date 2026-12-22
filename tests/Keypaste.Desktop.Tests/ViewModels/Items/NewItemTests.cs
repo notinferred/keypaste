@@ -536,7 +536,7 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Equal(8, form.SuggestedUsernames.Count);
         Assert.Contains("8 usernames", form.SuggestedUsernamesSpoken, StringComparison.Ordinal);
-        Assert.Equal(8, form.UsedUsernames.Count(username => form.UsernameFilter("example", username)));
+        Assert.Equal(8, form.SuggestUsernames("example").Count);
 
         form.Dispose();
 

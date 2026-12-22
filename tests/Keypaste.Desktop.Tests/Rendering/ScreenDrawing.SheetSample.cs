@@ -7,6 +7,7 @@ using Keypaste.Core;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -155,7 +156,7 @@ internal static partial class ScreenDrawing
         // What the form holds, as its rows read.
         if (sample.Table("Expires") is { } expires)
         {
-            share.Ttl = SharingViewModel.TtlOptions.First(option => (string?)SharingViewModel.TtlInWords.Convert(option, typeof(string), null, CultureInfo.InvariantCulture) == expires);
+            share.Ttl = SharingViewModel.TtlOptions.First(option => UseText.ShareLifetime(option) == expires);
         }
 
         if (sample.Table("Views") is { } views)

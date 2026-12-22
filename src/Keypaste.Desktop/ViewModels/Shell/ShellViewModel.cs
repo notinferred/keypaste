@@ -638,7 +638,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Find's first chord on the search field, in the platform's own spelling.</summary>
-    public static string SearchShortcut => OperatingSystem.IsMacOS() ? "⌘F" : "Ctrl F";
+    public static string SearchShortcut => ShortcutText.Chord("F");
 
     /// <summary>What the toast band is saying.</summary>
     internal ToastStack Toasts { get; }
