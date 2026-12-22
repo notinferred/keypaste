@@ -35,9 +35,11 @@ internal sealed partial class RuleChoice : ObservableObject, IMenuChoice
 
     public string Label => Words;
 
+    public string Spoken => Words;
+
     /// <summary>What the menu says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Label))]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(Spoken))]
     internal partial string Words { get; set; } = string.Empty;
 
     /// <summary>Whether it holds now.</summary>
