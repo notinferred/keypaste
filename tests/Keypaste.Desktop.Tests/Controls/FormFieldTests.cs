@@ -5,6 +5,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
@@ -51,6 +52,91 @@ public sealed class FormFieldTests
         Assert.Equal(id == "field-error", field.Classes.Contains(":error"));
         AssertLine(field, line);
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(nameof(TextBox))]
+    [InlineData(nameof(AutoCompleteBox))]
+    [InlineData(nameof(NumericUpDown))]
+    public Task A_placeholder_is_dim_at_rest_under_the_pointer_and_with_the_keyboard(string kind) => HeadlessSession.On(() =>
+    {
+        const string words = "Example";
+        Control field = kind switch
+        {
+            nameof(TextBox) => new TextBox { PlaceholderText = words },
+            nameof(AutoCompleteBox) => new AutoCompleteBox { PlaceholderText = words },
+            nameof(NumericUpDown) => new NumericUpDown { PlaceholderText = words },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        var window = Show(field);
+        AssertDim("at rest");
+        WindowInput.Hover(window, field);
+        AssertDim("under the pointer");
+        WindowInput.Leave(window);
+        field.GetVisualDescendants().OfType<TextBox>().Append(field as TextBox).First(box => box is not null)!.Focus(NavigationMethod.Tab);
+        AssertDim("with the keyboard");
+        window.Close();
+
+        void AssertDim(string state)
+        {
+            WindowInput.Drain();
+            var placeholder = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == words && text.IsEffectivelyVisible);
+            var colour = Assert.IsAssignableFrom<ISolidColorBrush>(placeholder.Foreground).Color;
+            Assert.True(((ISolidColorBrush)Brush("KpDim")).Color == colour, $"{kind}'s placeholder is {colour} {state}");
+            Assert.Equal(1, placeholder.Opacity);
+        }
+    });
+
+    [Theory]
+    [InlineData(nameof(TextBox))]
+    [InlineData(nameof(MaskedInput))]
+    [InlineData(nameof(ComboBox))]
+    [InlineData("fw-row")]
+    public Task An_edit_or_error_line_draws_a_pixel_above_the_hairlines_place_and_moves_nothing(string kind) => HeadlessSession.On(() =>
+    {
+        Control field = kind switch
+        {
+            nameof(TextBox) => new TextBox { Text = "example", Classes = { "field" } },
+            nameof(MaskedInput) => new MaskedInput { Classes = { "field" } },
+            nameof(ComboBox) => new ComboBox { ItemsSource = new[] { "One" }, SelectedIndex = 0, Classes = { "field" } },
+            _ => new Border { Classes = { "fw-row" }, Child = new Grid { Children = { new TextBlock { Text = "example", VerticalAlignment = VerticalAlignment.Center } } } },
+        };
+        var window = Show(field);
+        var next = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Next");
+        var words = field.GetVisualDescendants().OfType<Control>().First(part => part is TextPresenter or SecretEditor or TextBlock);
+        var rest = (LineFoot(), Place(words), Place(next));
+        Assert.Equal(34, rest.Item1);
+
+        if (field.Focusable)
+        {
+            field.Focus(NavigationMethod.Pointer);
+            WindowInput.Drain();
+            Assert.Equal((33, rest.Item2, rest.Item3), (LineFoot(), Place(words), Place(next)));
+        }
+
+        field.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        WindowInput.Drain();
+        Assert.Equal((33, rest.Item2, rest.Item3), (LineFoot(), Place(words), Place(next)));
+
+        if (field is MaskedInput secret)
+        {
+            next.Focus();
+            secret.Editor!.Focus(NavigationMethod.Tab);
+            WindowInput.Drain();
+            Assert.Equal((33, rest.Item2, rest.Item3), (LineFoot(), Place(words), Place(next)));
+            var cue = field.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "ErrorFocus");
+            Assert.Equal(31, cue.TranslatePoint(new Point(0, cue.Bounds.Height), window)!.Value.Y - 8);
+        }
+
+        window.Close();
+
+        Rect Place(Control part) => new(part.TranslatePoint(default, window)!.Value, part.Bounds.Size);
+
+        double LineFoot()
+        {
+            var line = field as Border ?? field.GetVisualDescendants().OfType<Border>().Single(part => part.Name is "PART_BorderElement" or "Frame" or "Background");
+            return line.TranslatePoint(new Point(0, line.Bounds.Height), window)!.Value.Y - 8;
+        }
     });
 
     [Fact]
@@ -158,6 +244,7 @@ public sealed class FormFieldTests
         Assert.True(stage.IsFocused);
         Assert.Equal(30, stage.Bounds.Height);
         var line = stage.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
+        Assert.Equal(30, line.Bounds.Bottom);
         stage.Text = "dev";
         shell.Settle();
         Assert.True(project.HasStageRenameProblem);

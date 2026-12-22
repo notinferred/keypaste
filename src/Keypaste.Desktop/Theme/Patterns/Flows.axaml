@@ -134,13 +134,17 @@
   </Style>
   <!-- A row that reads as a field: what is chosen, and its action at the end, over the same hairline; refused, danger-line, as the password's field. -->
   <Style Selector="Border.fw-row">
-    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
   <Style Selector="Border.fw-row:error">
+    <Setter Property="Margin" Value="{StaticResource KpFormLineRise}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
+  <Style Selector="Border.fw-row:error > Grid">
+    <Setter Property="Margin" Value="{StaticResource KpFormLineOutset}" />
+  </Style>
   <Style Selector="Border.fw-row > Grid">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFlowRowGap}" />
   </Style>
   <Style Selector="Border.fw-row ctl|KpIcon.kind">

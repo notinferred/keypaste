@@ -82,6 +82,21 @@ public sealed class TypingLookTests
         Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, 6, bounds.Height - 8) >= 8, "an empty field draws no caret");
     });
 
+    [Theory]
+    [InlineData("TextBox.field")]
+    [InlineData("MaskedInput.field")]
+    public Task A_caret_is_one_pixel_wide(string field) => HeadlessSession.On(() =>
+    {
+        var input = Field(field);
+        var window = Show(input);
+        var bounds = Bounds(input, window);
+        var middle = bounds.Y + (bounds.Height / 2);
+        var rest = Pixels.Capture(window);
+        input.Focus(NavigationMethod.Pointer);
+        WindowInput.Drain();
+        Assert.Equal(1, Pixels.Capture(window).Differs(rest, bounds.X - 2, middle, 12, 1));
+    });
+
     [Fact]
     public Task A_field_at_rest_draws_one_hairline_and_no_ring() => HeadlessSession.On(() =>
     {
@@ -420,6 +435,14 @@ public sealed class TypingLookTests
             Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
             return new Pixels(bytes, buffer.RowBytes, bitmap.PixelSize);
         }
+
+        /// <summary>How many pixels of the area another frame draws in another colour.</summary>
+        internal int Differs(Pixels other, int x, int y, int width, int height) => (
+            from row in Enumerable.Range(y, height)
+            from column in Enumerable.Range(x, width)
+            let at = (row * _stride) + (column * 4)
+            where !_bgra.AsSpan(at, 3).SequenceEqual(other._bgra.AsSpan(at, 3))
+            select at).Count();
 
         /// <summary>How many pixels of the area are within a few levels of <paramref name="colour"/>.</summary>
         internal int Counts(Color colour, int x, int y, int width, int height)

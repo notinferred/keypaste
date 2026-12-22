@@ -42,7 +42,7 @@
     <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Panel>
+        <Panel Name="Lines">
           <Border Name="ErrorFocus" IsHitTestVisible="False" />
           <Border Name="Frame"
                   Background="{DynamicResource TextControlBackground}"

@@ -480,6 +480,19 @@
                    ComboBox.field:error /template/ Border#Background">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
+  <!-- Either line rises a pixel from the hairline's place, and the field's size and content stay as they were. -->
+  <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement, TextBox.field:error /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
+                   NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
+                   ComboBox.field:focus /template/ Border#Background, ComboBox.field:dropdownopen /template/ Border#Background,
+                   ComboBox.field:error /template/ Border#Background,
+                   ctl|MaskedInput.field:focus-within /template/ Panel#Lines, ctl|MaskedInput.field:error /template/ Panel#Lines">
+    <Setter Property="Margin" Value="{StaticResource KpFormLineRise}" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.field:focus-within /template/ Border#Frame > Grid, ctl|MaskedInput.field:error /template/ Border#Frame > Grid">
+    <Setter Property="Margin" Value="{StaticResource KpFormLineOutset}" />
+  </Style>
 
   <!-- The error stays red on the frame. A keyboard edit draws its own line just above it. -->
   <Style Selector="ctl|MaskedInput.field:error:keyboard-edit /template/ Border#ErrorFocus">

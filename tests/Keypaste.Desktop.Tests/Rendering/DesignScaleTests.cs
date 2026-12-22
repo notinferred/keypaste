@@ -86,6 +86,7 @@ public sealed partial class DesignScaleTests
         ["KpCellOutdent"] = "A value cell's inset is taken back where its words line up with words outside a cell.",
         ["KpChangedDotMargin"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
+        ["KpFormLineOutset"] = "A form field's content keeps its room and place while its line rises a pixel.",
         ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
         ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",
         ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and foot, the room its 20px target needs.",

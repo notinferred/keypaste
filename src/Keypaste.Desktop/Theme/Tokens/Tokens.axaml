@@ -583,6 +583,9 @@
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
   <Thickness x:Key="KpFieldFocusAboveError">0,0,0,2</Thickness>
+  <!-- A form field's edit or danger line sits a pixel above where its hairline was, and its content keeps the room and place it had. -->
+  <Thickness x:Key="KpFormLineRise">0,0,0,1</Thickness>
+  <Thickness x:Key="KpFormLineOutset">0,0,0,-1</Thickness>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
   <!-- A field that draws its own edge, one drawn bare in a value's cell, a secret's editor and a read-only value's box. -->
   <x:Double x:Key="KpInputHeight">32</x:Double>
