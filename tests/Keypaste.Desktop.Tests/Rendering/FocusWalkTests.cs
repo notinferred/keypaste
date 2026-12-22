@@ -12,6 +12,43 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "UI")]
 public sealed class FocusWalkTests
 {
+    [Fact]
+    public Task A_refused_password_keeps_its_error_and_shows_where_Tab_landed() => HeadlessSession.On(() =>
+    {
+        var before = new Button { Content = "Before" };
+        var field = new MaskedInput { Classes = { "field" } };
+        AutomationProperties.SetName(field, "Password");
+        field.SetValue(DataValidationErrors.HasErrorsProperty, true);
+        var window = new Window { Width = 360, Height = 180, Content = new StackPanel { Spacing = 12, Children = { before, field } } };
+        window.Show();
+        try
+        {
+            Assert.True(before.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            var frame = field.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Frame");
+            Assert.Equal(frame.FindResource(field.ActualThemeVariant, "KpDangerLine"), frame.BoxShadow);
+            Assert.DoesNotContain(StateChecks.Walk(window), line => line.EndsWith("draws no focus", StringComparison.Ordinal));
+            var cue = field.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "ErrorFocus");
+            Assert.True(before.Focus(NavigationMethod.Pointer));
+            Assert.True(field.Editor!.Focus(NavigationMethod.Tab));
+            WindowInput.Drain();
+            Assert.Equal(frame.FindResource(field.ActualThemeVariant, "KpDangerLine"), frame.BoxShadow);
+            Assert.Equal(frame.FindResource(field.ActualThemeVariant, "KpEditLine"), cue.BoxShadow);
+
+            Assert.True(before.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            Assert.Equal(default, cue.BoxShadow);
+            Assert.True(field.Editor.Focus(NavigationMethod.Pointer));
+            WindowInput.Drain();
+            Assert.Equal(default, cue.BoxShadow);
+            Assert.Equal(frame.FindResource(field.ActualThemeVariant, "KpDangerLine"), frame.BoxShadow);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

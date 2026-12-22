@@ -466,6 +466,7 @@
   <x:Double x:Key="KpCheckboxSize">14</x:Double>
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
+  <Thickness x:Key="KpFieldFocusAboveError">0,0,0,3</Thickness>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
   <!-- The unlock card's window: the card's 380 and its 24 px shadow band each side, as every card's; its requests 10 under its 20 px head row,
        where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->

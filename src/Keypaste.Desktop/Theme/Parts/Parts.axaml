@@ -30,6 +30,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
+          <Border Name="ErrorFocus" IsHitTestVisible="False" />
           <Border Name="Frame"
                   Background="{DynamicResource TextControlBackground}"
                   BorderBrush="{DynamicResource KpBorderControl}"

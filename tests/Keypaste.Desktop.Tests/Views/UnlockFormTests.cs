@@ -186,6 +186,12 @@ public sealed class UnlockFormTests
         await model.UnlockAsync();
         WindowInput.Drain();
         Assert.Equal("Wrong password or key file.", live.Text);
+        var password = window.GetVisualDescendants().OfType<MaskedInput>().Single(control => control.Name == "Password");
+        Assert.True(password.Editor!.IsFocused);
+        var frame = password.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Frame");
+        var cue = password.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "ErrorFocus");
+        Assert.Equal(password.FindResource(password.ActualThemeVariant, "KpDangerLine"), frame.BoxShadow);
+        Assert.Equal(password.FindResource(password.ActualThemeVariant, "KpEditLine"), cue.BoxShadow);
 
         await model.StartCreateAsync();
         WindowInput.Drain();

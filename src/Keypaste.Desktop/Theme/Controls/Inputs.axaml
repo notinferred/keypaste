@@ -436,6 +436,11 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
 
+  <!-- The error stays red on the frame. A keyboard edit draws its own line just above it. -->
+  <Style Selector="ctl|MaskedInput.field:error:keyboard-edit /template/ Border#ErrorFocus">
+    <Setter Property="Margin" Value="{StaticResource KpFieldFocusAboveError}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
   <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
