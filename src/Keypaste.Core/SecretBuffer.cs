@@ -113,6 +113,24 @@ public sealed class SecretBuffer : IDisposable
         _buffer[--_length] = '\0';
     }
 
+    /// <summary>Removes a range in one move and clears every position it frees.</summary>
+    /// <param name="index">The start of the range.</param>
+    /// <param name="count">How many characters to remove.</param>
+    /// <exception cref="ObjectDisposedException">The buffer has been disposed.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The range is outside the value.</exception>
+    public void RemoveRange(int index, int count)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, _length);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, _length - index);
+
+        _buffer.AsSpan(index + count, _length - index - count).CopyTo(_buffer.AsSpan(index));
+        _length -= count;
+        _buffer.AsSpan(_length, count).Clear();
+    }
+
     /// <summary>Removes the last character, if any.</summary>
     /// <exception cref="ObjectDisposedException">The buffer has been disposed.</exception>
     public void Backspace()

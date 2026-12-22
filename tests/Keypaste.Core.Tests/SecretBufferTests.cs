@@ -100,6 +100,36 @@ public sealed class SecretBufferTests
         Assert.True(buffer.IsZeroed);
     }
 
+    [Fact]
+    public void RemovingARangeMovesTheSuffixAndClearsTheFreedStorage()
+    {
+        using var buffer = new SecretBuffer();
+        buffer.Append("abdropsuffix");
+        var storage = buffer.Value;
+
+        buffer.RemoveRange(2, 4);
+        Assert.True(buffer.Value.SequenceEqual("absuffix"));
+        Assert.False(storage[buffer.Length..].ContainsAnyExcept('\0'));
+        buffer.RemoveRange(buffer.Length, 0);
+        Assert.True(buffer.Value.SequenceEqual("absuffix"));
+        buffer.RemoveRange(0, buffer.Length);
+        Assert.True(buffer.IsZeroed);
+    }
+
+    [Fact]
+    public void AnInvalidRangeLeavesTheBufferUntouched()
+    {
+        using var buffer = new SecretBuffer();
+        buffer.Append("kept");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveRange(-1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveRange(5, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveRange(3, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveRange(3, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveRange(3, int.MaxValue));
+        Assert.True(buffer.Value.SequenceEqual("kept"));
+    }
+
     /// <summary>An insert that fills the array grows it as an append does, zeroing the array it leaves.</summary>
     [Fact]
     public void InsertGrowsPastTheInitialCapacity()
@@ -147,6 +177,7 @@ public sealed class SecretBufferTests
         buffer.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => buffer.Append('a'));
+        Assert.Throws<ObjectDisposedException>(() => buffer.RemoveRange(0, 0));
         Assert.Throws<ObjectDisposedException>(buffer.Backspace);
         Assert.Throws<ObjectDisposedException>(buffer.Clear);
     }
