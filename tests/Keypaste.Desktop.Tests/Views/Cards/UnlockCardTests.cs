@@ -12,7 +12,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
 

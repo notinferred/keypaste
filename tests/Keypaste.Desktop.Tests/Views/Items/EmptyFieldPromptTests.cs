@@ -527,7 +527,7 @@ public sealed class EmptyFieldPromptTests
         Assert.Equal(0, shell.Clipboard.SetCount);
     }
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         vault.CreateEntry(new VaultEntry { Title = "Sample", Kind = ItemKind.Login },
             [new FieldWrite("Alias", "", Protect: false, Type: FieldType.Text),

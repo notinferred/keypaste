@@ -106,7 +106,7 @@ internal sealed partial class EntryDetailViewModel
 
     private bool CanAddUser => Server is not null && _connection is not null;
 
-    private void ReadServer(Core.Vault vault)
+    private void ReadServer(Vault vault)
     {
         string Plain(string field) => Fields.FirstOrDefault(row => row.Name == field && row.ShowsInClear)?.Value?.Trim() ?? string.Empty;
 
@@ -274,7 +274,7 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>Writes one other user's new host and port in the same save as the edit, each field keeping its protection; one it lacks is added plain, as its template writes it.</summary>
-    private static void WriteOtherUser(Core.Vault vault, EntryName name, List<(string Field, string Value)> values)
+    private static void WriteOtherUser(Vault vault, EntryName name, List<(string Field, string Value)> values)
     {
         if (values.Count == 0)
         {

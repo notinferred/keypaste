@@ -657,7 +657,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>Says when a toast's Undo, which runs after the sheet may have closed, could not put things back.</summary>
     internal Action<string>? UndoRefused { get; init; }
 
-    private async Task UndoAsync(AppVaultSession session, Func<Core.Vault, bool> undo)
+    private async Task UndoAsync(AppVaultSession session, Func<Vault, bool> undo)
     {
         var write = await session.WriteAsync(undo, changed => changed).ConfigureAwait(true);
         var refused = write.Outcome == WriteOutcome.NothingToSave

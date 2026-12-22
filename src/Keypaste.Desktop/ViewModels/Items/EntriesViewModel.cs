@@ -208,7 +208,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private bool IsSelected(EntryRow row) => row.Is(_selection) && SameVault(row, _selectionVault);
 
     /// <summary>Each item's tags by its group and title, which its kind reads.</summary>
-    internal static Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> TagsByName(Core.Vault vault)
+    internal static Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> TagsByName(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
@@ -282,7 +282,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The search box.</summary>
     /// <remarks>
     /// <para>
-    /// <b>The matching happens in <see cref="Core.Vault.Search"/>, not here.</b> A query covers titles, group
+    /// <b>The matching happens in <see cref="Vault.Search"/>, not here.</b> A query covers titles, group
     /// paths, usernames, URLs and the entry's own tags, and core returns names, a
     /// <see cref="MatchedFields"/> and the tags matched, so the rule for what a query may reach is
     /// core's alone.
@@ -1361,7 +1361,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 : $"Deleted {name}.");
     }
 
-    private static bool PutBack(Core.Vault vault, RecycledEntryId recycled) =>
+    private static bool PutBack(Vault vault, RecycledEntryId recycled) =>
         vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot;
 
     /// <summary>Reverses the last delete, rename or duplicate through its inverse write.</summary>
@@ -1556,5 +1556,5 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Core.Vault, bool> Reverse, Action? Show = null, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action? Show = null, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false);
 }

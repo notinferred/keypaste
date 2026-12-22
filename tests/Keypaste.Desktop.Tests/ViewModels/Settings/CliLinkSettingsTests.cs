@@ -4,7 +4,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Views;
+using Keypaste.Desktop.Tests.Views.Shell;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views.Settings;
 using Xunit;

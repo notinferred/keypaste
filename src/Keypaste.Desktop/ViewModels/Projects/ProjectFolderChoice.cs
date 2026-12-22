@@ -16,19 +16,19 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
     internal CancellationToken Waiting { get; init; }
 
     // Before the first seal a project may have no ID. Bind the choice to its actual members through each save.
-    private IReadOnlyList<(string Stage, string? Item)> MembersIn(Core.Vault vault) =>
+    private IReadOnlyList<(string Stage, string? Item)> MembersIn(Vault vault) =>
         ProjectCatalog.Read(vault).Find(Project) is { } listing
             ? [.. listing.Environments.SelectMany(stage => stage.Members.Select(item => (stage.Name, vault.EntryUuid(item))))]
             : [];
 
-    internal bool Matches(Core.Vault vault) =>
+    internal bool Matches(Vault vault) =>
         !Waiting.IsCancellationRequested && string.Equals(ProjectRecords.Find(vault, Project)?.Id, RecordId, StringComparison.Ordinal)
         && Members.SequenceEqual(MembersIn(vault));
 
-    internal ProjectFolderChoice AfterEdit(Core.Vault vault) =>
+    internal ProjectFolderChoice AfterEdit(Vault vault) =>
         this with { RecordId = ProjectRecords.Find(vault, Project)?.Id, Members = MembersIn(vault) };
 
-    internal static ProjectFolderChoice? Choose(string picked, string project, Core.Vault vault, FolderAllowances folders, out string? problem)
+    internal static ProjectFolderChoice? Choose(string picked, string project, Vault vault, FolderAllowances folders, out string? problem)
     {
         problem = Strings.FolderLinkChanged;
         try
@@ -130,7 +130,7 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
         !Waiting.IsCancellationRequested && SamePath() && Directory.GetCreationTimeUtc(Folder) == Created
         && (converted || IsFree()) && folders.Of(Folder) is null && folders.Ignored is null;
 
-    internal static bool Verified(DiscoveredEnvFile reference, Core.Vault vault, string recordId, out VerifiedEnvFile? verified, string? expected = null)
+    internal static bool Verified(DiscoveredEnvFile reference, Vault vault, string recordId, out VerifiedEnvFile? verified, string? expected = null)
     {
         verified = null;
 

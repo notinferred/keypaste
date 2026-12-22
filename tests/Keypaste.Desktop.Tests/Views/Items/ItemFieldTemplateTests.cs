@@ -428,7 +428,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Null(Assert.IsType<BuiltInField>(row.DataContext).RevealSource);
     }
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         vault.CreateEntry(
             new VaultEntry { Title = "Second", Kind = ItemKind.Login, Username = "second", Password = _changed },

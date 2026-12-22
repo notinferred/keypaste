@@ -1,7 +1,7 @@
 <views:PromptWindow xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
-                    xmlns:vaultvm="using:Keypaste.Desktop.ViewModels.Vault"
+                    xmlns:vaultvm="using:Keypaste.Desktop.ViewModels.Vaults"
                     xmlns:views="using:Keypaste.Desktop.Views.Cards"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:res="using:Keypaste.Desktop.Resources"

@@ -21,7 +21,7 @@ public sealed class ItemListDrawnTests
 {
     private const string _weak = "hunter2";
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "forum", Username = "me", Password = _weak, Url = "https://forum.example.com" });
         vault.AddEntry(new VaultEntry { Title = "forum (old)", Username = "old me", Password = "Zr8$wq1Np0aE-long-enough", Url = "https://www.example.com" });

@@ -13,7 +13,7 @@ internal sealed class VaultSection
     private readonly Func<string?> _heldPath;
 
     // Weak, so a count never keeps a locked vault's copy alive.
-    private WeakReference<Core.Vault>? _counted;
+    private WeakReference<Vault>? _counted;
 
     /// <param name="session">The vault's session.</param>
     /// <param name="heldPath">The file the open vaults know the session for while it is locked, or null.</param>
@@ -116,7 +116,7 @@ internal sealed class VaultSection
             var items = Core.SmartGroups.ItemsOf(vault);
             var now = Session.Clock.GetLocalNow();
             SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
-            _counted = new WeakReference<Core.Vault>(vault);
+            _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)
         {

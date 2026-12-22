@@ -3,7 +3,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Vault;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

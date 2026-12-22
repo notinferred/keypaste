@@ -174,7 +174,7 @@ public sealed class ItemReminderRecommendationsTests : IDisposable
         Assert.Equal(_stripe, entries.Selected?.Name);
     }
 
-    private static void Add(Core.Vault vault, EntryName name, string url, ItemKind kind)
+    private static void Add(Vault vault, EntryName name, string url, ItemKind kind)
     {
         vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Password = _secret + name.Title, Url = url });
         vault.SetKind(name, kind);

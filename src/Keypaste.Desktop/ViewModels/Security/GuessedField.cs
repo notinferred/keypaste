@@ -17,7 +17,7 @@ internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Fi
     /// <param name="entries">Its live entries.</param>
     /// <param name="rules">This computer's rules for it.</param>
     /// <returns>The fields.</returns>
-    internal static IReadOnlyList<GuessedField> Scan(Core.Vault vault, IReadOnlyList<VaultEntry> entries, AgentRules rules)
+    internal static IReadOnlyList<GuessedField> Scan(Vault vault, IReadOnlyList<VaultEntry> entries, AgentRules rules)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(entries);

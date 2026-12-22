@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </para>
 /// <para>
 /// <b>History is read when somebody asks for it, not when they select an entry.</b>
-/// <see cref="Core.Vault.ReadHistory"/> answers with every revision's fields, so each reading
+/// <see cref="Vault.ReadHistory"/> answers with every revision's fields, so each reading
 /// materialises every superseded password as a string the runtime will not let anyone wipe
 /// (THREATS.md T-18). Core's API has no narrower shape, so the cost is paid on the toggle and on
 /// each reveal rather than on every click in the list.
@@ -125,7 +125,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// Whether to say the entry has never been changed.
     /// </summary>
     /// <remarks>
-    /// Only after a reading that succeeded. <see cref="Core.Vault.ReadHistory"/> tells an entry with no
+    /// Only after a reading that succeeded. <see cref="Vault.ReadHistory"/> tells an entry with no
     /// history apart from an entry that is not there, and a refused reading must not read as
     /// "nothing here".
     /// </remarks>
@@ -368,7 +368,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// Restores the revision unless its project tags differ from the item's, which a restore puts back, and the person
     /// has not confirmed what that does with the item carrying the tags it carries now.
     /// </summary>
-    private RestoreAttempt TryRestore(Core.Vault vault, EntryName name, EntryRevisionRow row, RestoreQuestion? confirmed)
+    private RestoreAttempt TryRestore(Vault vault, EntryName name, EntryRevisionRow row, RestoreQuestion? confirmed)
     {
         try
         {

@@ -20,7 +20,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
-using Keypaste.Desktop.Views.Vault;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Sheets;

@@ -24,12 +24,12 @@ public sealed class SearchByTheListTests
     private static readonly RawInputModifiers _command =
         OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
-    private static void SeedWithAPassword(Core.Vault vault)
+    private static void SeedWithAPassword(Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = "a password", GroupPath = "servers" });
     }
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", GroupPath = "servers" });
         vault.AddEntry(new VaultEntry { Title = "spare", GroupPath = "other" });

@@ -258,7 +258,7 @@ public sealed class ItemFieldFocusTests
     private static CopyableValue NoteCell(RenderedShell shell) =>
         Assert.Single(ItemEditTests.FieldRowOf(shell, "Instructions").GetVisualDescendants().OfType<CopyableValue>());
 
-    private static void Seed(Core.Vault vault) =>
+    private static void Seed(Vault vault) =>
         vault.CreateEntry(new VaultEntry { Title = "Sample" },
             [new FieldWrite("Region", "true", Protect: false, Type: FieldType.Text),
              new FieldWrite("Instructions", _lines, Type: FieldType.Note)], []);

@@ -1129,7 +1129,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         // A title or place core refuses is the title's own problem, said under it.
-        if (!Core.Vault.IsCreatable(new EntryName(SaveInGroup, title), out var refused))
+        if (!Vault.IsCreatable(new EntryName(SaveInGroup, title), out var refused))
         {
             _titleRefusal = refused;
             OnPropertyChanged(nameof(TitleProblem));

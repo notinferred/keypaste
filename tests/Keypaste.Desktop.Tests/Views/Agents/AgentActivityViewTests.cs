@@ -9,7 +9,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.Views.Agents;
 using Xunit;

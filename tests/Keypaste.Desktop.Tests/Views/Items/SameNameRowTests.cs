@@ -83,7 +83,7 @@ public sealed class SameNameRowTests
         Assert.Equal(row.Bounds.Height / 2, middle, 0.5);
     });
 
-    private static void Seed(Core.Vault vault)
+    private static void Seed(Vault vault)
     {
         vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alice@example.test", GroupPath = "services" });
         vault.AddEntry(new VaultEntry { Title = "Mail", Username = "bob@example.test", GroupPath = "services" });

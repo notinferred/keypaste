@@ -761,7 +761,7 @@ public sealed class SameNameItemsTests : IDisposable
         return vault.ReadHistory(Named(vault, username))!;
     }
 
-    private static EntryName Named(Core.Vault vault, string username)
+    private static EntryName Named(Vault vault, string username)
     {
         var entry = vault.ReadEntries().Single(candidate => candidate.Username == username);
         return new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid };

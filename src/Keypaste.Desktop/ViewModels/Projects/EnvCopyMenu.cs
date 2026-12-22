@@ -314,7 +314,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     }
 
     /// <summary>Records this computer's Yes for the folder a <c>.env.keypaste</c> was exported into, since the person made it here.</summary>
-    private void AllowFolder(Core.Vault vault, string target, string text)
+    private void AllowFolder(Vault vault, string target, string text)
     {
         if (!string.Equals(Path.GetFileName(target), EnvReferenceFile.FileName, StringComparison.Ordinal)
             || _session.FoldersOf(vault) is not { } folders

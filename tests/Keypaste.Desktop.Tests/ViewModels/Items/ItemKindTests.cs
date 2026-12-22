@@ -56,7 +56,7 @@ public sealed class ItemKindTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private static void Database(Core.Vault vault, EntryName name, string user, string host, string access, IReadOnlyList<string> tags) =>
+    private static void Database(Vault vault, EntryName name, string user, string host, string access, IReadOnlyList<string> tags) =>
         vault.CreateEntry(
             new VaultEntry { Title = name.Title, GroupPath = string.Empty, Username = user, Password = "pw-" + user, Kind = ItemKind.Database },
             [

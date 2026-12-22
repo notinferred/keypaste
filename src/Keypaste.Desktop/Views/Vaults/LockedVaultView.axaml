@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Vaults"
+             xmlns:vault="using:Keypaste.Desktop.Views.Vaults"
+             x:Class="Keypaste.Desktop.Views.Vaults.LockedVaultView"
+             x:DataType="vm:LockedVaultViewModel"
+             Background="Transparent">
+
+  <!-- A locked vault while another stays open: the unlock form in the list's room, asking only for that vault. -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <vault:UnlockForm Name="LockedVaultForm"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      DataContext="{Binding Unlock}" />
+  </ScrollViewer>
+
+</UserControl>

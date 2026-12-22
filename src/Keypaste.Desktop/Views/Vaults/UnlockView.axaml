@@ -1,0 +1,81 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Vaults"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+             xmlns:vault="using:Keypaste.Desktop.Views.Vaults"
+             x:Class="Keypaste.Desktop.Views.Vaults.UnlockView"
+             x:DataType="vm:UnlockViewModel">
+
+  <!-- The lock and the vault screen as one full-window vault screen: the combined logo, a centred 400 px column, and the foot's quiet links
+       (DESIGN, Lock screen and full-window flows; app additions A01 to A04). -->
+  <Panel DragDrop.AllowDrop="True">
+    <ctl:VaultScreen ctl:ToastClearance.Foot="{Binding #CaptureNotices.Bounds.Height}">
+      <ScrollViewer Name="FormScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <!-- Keep the form centred in the viewport when a warning adds scroll room under it. -->
+        <Border MinHeight="{Binding #FormScroller.Bounds.Height}">
+          <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <vault:FirstRunView Name="FirstRun" DataContext="{Binding FirstRun}" IsVisible="{Binding $parent[vault:UnlockView].((vm:UnlockViewModel)DataContext).ShowsFirstRunStep, FallbackValue=False}" />
+
+            <vault:UnlockForm Name="Form" Classes="full-window">
+              <vault:UnlockForm.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!ShowsFirstRunStep" />
+                  <Binding Path="!ShowsNoVault" />
+                </MultiBinding>
+              </vault:UnlockForm.IsVisible>
+            </vault:UnlockForm>
+
+            <!-- No vault chosen outside the vault screen, as when the chosen one is missing: what happened, and what to do about it. -->
+            <StackPanel Name="NoVault" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding ShowsNoVault}">
+              <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.ChooseAVaultToUnlock}" />
+              <TextBlock Classes="fw-help error" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasLooseError}" />
+              <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasMissing}">
+                <Button Name="ForgetMissing" Classes="ghost" Content="{x:Static res:Strings.RemoveFromList}" Command="{Binding ForgetMissingCommand}" />
+                <Button Name="LocateMissing" Grid.Column="2" Content="{x:Static res:Strings.LocateEllipsis}" Command="{Binding LocateMissingCommand}" />
+              </Grid>
+            </StackPanel>
+          </Panel>
+        </Border>
+      </ScrollViewer>
+
+      <!-- The foot: another vault, from those this computer opened or a file, a new vault and the selected vault's backups; on the vault
+           screen, Open a file… where the form isn't opening one already, and the terms of use, agreed to only at an online service's first use. -->
+      <ctl:VaultScreen.Foot>
+        <StackPanel Name="LockFoot" Classes="fw-links">
+          <Button Name="OpenAnotherVault" Classes="link" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="Top" />
+            </Button.Flyout>
+          </Button>
+          <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
+          <Button Name="CreateAVaultFoot" Classes="link" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
+          <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
+          <Button Name="RestoreBackupFoot" Classes="link" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+          <Button Name="OpenAFile" Classes="link" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
+          <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
+          <Button Name="ReadTerms" Classes="link" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
+        </StackPanel>
+      </ctl:VaultScreen.Foot>
+    </ctl:VaultScreen>
+
+    <!-- Keep the warning above the links without letting its width affect their position. -->
+    <StackPanel Classes="notices" Margin="{DynamicResource KpVaultFootMargin}">
+      <StackPanel Name="CaptureNotices" Classes="toast-list" Margin="{x:Static shell:WindowChrome.NoticeMargin}">
+        <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" />
+        <shell:UpdateResultView DataContext="{Binding $parent[shell:MainWindow].Updates}" />
+      </StackPanel>
+      <Border Height="{Binding #LockFoot.Bounds.Height}" IsHitTestVisible="False" />
+    </StackPanel>
+    <ctl:DropCue Name="Cue" Classes="window" />
+
+    <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
+    <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <sheets:ComputerRemovalDialog Classes="over-lock" DataContext="{Binding Removal}" />
+    </Panel>
+  </Panel>
+
+</UserControl>
