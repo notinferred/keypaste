@@ -305,6 +305,37 @@ public sealed class VaultSavedStateTests : IDisposable
     }
 
     [Fact]
+    public void Copying_a_draft_fills_from_the_item_without_following_a_reference_back_to_the_draft()
+    {
+        using var vault = Seeded();
+        Assert.True(vault.SetFields(_token,
+        [
+            new FieldWrite("API_KEY", "old"),
+            new FieldWrite("INDIRECT", "{S:API_KEY}"),
+            new FieldWrite("PASSWORD_ALIAS", "{PASSWORD}"),
+        ]));
+        Assert.Equal("v1:old", vault.FillPlaceholders(_token, "{PASSWORD}:{S:INDIRECT}")!.Value);
+        Assert.Equal("v1", vault.FillDraftPlaceholders(_token, "API_KEY", "{PASSWORD}")!.Value);
+        Assert.Equal("old", vault.FillDraftPlaceholders(_token, "Password", "{S:INDIRECT}")!.Value);
+        Assert.Equal("{PASSWORD}", vault.FillDraftPlaceholders(_token, "Password", @"\{PASSWORD\}")!.Value);
+        Assert.Throws<ArgumentException>(() => vault.FillDraftPlaceholders(_token, string.Empty, "draft"));
+
+        Refuses("Password", "{password}");
+        Refuses("Password", "{S:Password}");
+        Refuses("Password", "{S:PASSWORD_ALIAS}");
+        Refuses("API_KEY", "{S:API_KEY}");
+        Refuses("API_KEY", "{S:INDIRECT}");
+
+        void Refuses(string field, string reference)
+        {
+            var result = vault.FillDraftPlaceholders(_token, field, "prefix" + reference + "suffix")!;
+            Assert.Null(result.Value);
+            Assert.Empty(result.Parts);
+            Assert.EndsWith("leads back to itself", result.Refusal, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void A_revision_fills_in_its_password_from_its_own_fields()
     {
         using var vault = Seeded();

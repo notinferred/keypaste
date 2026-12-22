@@ -96,13 +96,14 @@ public static class KeePassPlaceholders
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
+    /// <param name="draftField">The field being edited, if any. A reference back to it is a loop.</param>
     /// <returns>The filled value and what was filled in, or the refusal.</returns>
-    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields)
+    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields, string? draftField = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
-        var filling = new Filling(fields);
+        var filling = new Filling(fields, draftField);
 
         return filling.Text(value, 1) is { } filled
             ? PlaceholderFill.Filled(filled.Text, filling.Parts)
@@ -417,10 +418,11 @@ public static class KeePassPlaceholders
     }
 
     /// <summary>One value's filling: each field filled in once, whatever fans out to it, and the first refusal.</summary>
-    private sealed class Filling(Func<PlaceholderFields> read)
+    private sealed class Filling(Func<PlaceholderFields> read, string? draftField)
     {
         private readonly Dictionary<string, FilledText> _filled = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+        // A draft replaces its field. Following a reference back to it must never release the previous value.
+        private readonly HashSet<string> _open = draftField is null ? new(StringComparer.Ordinal) : new(StringComparer.Ordinal) { draftField };
         private readonly List<string> _parts = [];
         private PlaceholderFields? _fields;
 
