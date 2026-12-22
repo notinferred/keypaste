@@ -1,4 +1,3 @@
-using Keypaste.Core;
 
 namespace Keypaste.Desktop.ViewModels.Security;
 
@@ -14,12 +13,6 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <param name="Key">What finds it again after a check, within its vault.</param>
 internal sealed record FindingRow(RecommendationsViewModel Owner, string Kind, string Title, string Icon, object Page, string Key)
 {
-    /// <summary>A row headed by one item carries its icon. A group or other finding keeps its own symbol.</summary>
-    internal FindingRow(RecommendationsViewModel owner, string kind, string title, FindingIcon item, object page, string key)
-        : this(owner, kind, title, item.Kind, page, key) => StoredIcon = item.Stored;
-
-    internal StoredIcon? StoredIcon { get; }
-
     /// <summary>Whether its title is a machine name, such as a key's, drawn in the monospace.</summary>
     internal bool IsMachineName { get; init; }
 

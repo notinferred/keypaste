@@ -31,7 +31,7 @@ internal sealed class GuessedFieldRow : IOpensItem
     internal string Field { get; }
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal FindingIcon Icon { get; }
+    internal string Icon { get; }
 
     /// <summary>The guessed type and who gets the field without asking, such as <c>Guessed text · every agent gets it without asking</c>.</summary>
     internal string Detail => $"Guessed {FieldTypes.Word(Finding.Type)} · {Who} {(Finding.Agents is [_] ? "gets" : "get")} it without asking";

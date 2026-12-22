@@ -1293,8 +1293,7 @@ internal static partial class ScreenDrawing
                 var item = sample.Item;
                 var open = row == openRow;
                 var title = Title(row);
-                // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names; another row with a
-                // stored icon is a site's login.
+                // The open row drawn with a site's icon in place of its kind's is of the kind its header names; another row drawn so is a site's login.
                 var kind = open && row.Icon is null && KindNamed(item?.Sub) is { } headed ? headed
                     : row.Stored && row.Icon is null ? EntryKind.Login
                     : KindOf(row.Icon);
@@ -1453,22 +1452,8 @@ internal static partial class ScreenDrawing
             return at;
         }
 
-        // The items drawn with a stored icon, each given one of the drawings' neutral marks in the order they first show, as another KeePass app stores it.
-        List<string> storedIcons = [.. rows.Where(row => row.Stored).Select(Title).Concat(sample.Item is { Stored: true } header ? [header.Title] : []).Distinct(StringComparer.Ordinal)];
-
         ForeignEdit.InFile(path, _master, database =>
         {
-            foreach (var (title, index) in storedIcons.Select((title, index) => (title, index)))
-            {
-                KeePassLib.PwCustomIcon icon = new(new KeePassLib.PwUuid(true), StoredMarks.Png(index));
-                database.CustomIcons.Add(icon);
-
-                foreach (var entry in database.RootGroup.GetEntries(true).Where(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title))
-                {
-                    entry.CustomIconUuid = icon.Uuid;
-                }
-            }
-
             foreach (var (title, folder) in intoFolder)
             {
                 var moved = database.RootGroup.Entries.First(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == title);

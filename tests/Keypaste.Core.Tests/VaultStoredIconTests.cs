@@ -1,63 +1,220 @@
+using System.Security.Cryptography;
+using System.Text;
 using KeePassLib;
+using Keypaste.Core.Import;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The icon a vault stores for an item, as another KeePass app writes it: read as the file holds it, shared by the items that show it,
-/// and none for an item whose icon the file lacks or one in keypaste's own groups.
+/// The icons another KeePass app stores in a vault stay in the file byte for byte, with their names and dates and on the items, folders
+/// and earlier revisions that show them, whatever keypaste does to the vault. keypaste never opens one, so a stored icon need not be a picture.
 /// </summary>
+/// <remarks>Every icon is read back from the saved file through KeePassLib, as another KeePass app reads it.</remarks>
 [Trait("Level", "Integration")]
 public sealed class VaultStoredIconTests : IDisposable
 {
     private const string _master = "correct horse battery staple";
 
+    private static readonly EntryName _site = new("Work", "northwind.dev");
+    private static readonly EntryName _sharing = new(string.Empty, "fabrikam.com");
+    private static readonly EntryName _plain = new(string.Empty, "Home router");
+    private static readonly DateTime _seeded = new(2026, 7, 26, 14, 0, 0, DateTimeKind.Utc);
+
+    private static readonly Stored _picture = new("site", new PwUuid(true), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3], new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc));
+    private static readonly Stored _earlier = new(string.Empty, new PwUuid(true), Encoding.UTF8.GetBytes("<svg>not a picture KeePass writes</svg>"), null);
+    private static readonly Stored _folder = new("a large one", new PwUuid(true), RandomNumberGenerator.GetBytes(400 * 1024), null);
+    private static readonly Stored _unused = new("on nothing", new PwUuid(true), [0], null);
+
+    private readonly ManualClock _clock = new(new DateTimeOffset(_seeded.AddHours(1)));
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-stored-icon-tests-").FullName;
+
+    private string VaultPath => Path.Combine(_directory, "icons.kdbx");
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void Each_item_with_a_stored_icon_reads_its_bytes_and_items_sharing_one_share_it()
+    public void Editing_and_saving_keeps_every_icon_and_what_shows_it()
     {
-        var path = Path.Combine(_directory, "icons.kdbx");
+        Seed();
 
-        using (var vault = ClaimedVault.Create(path, _master))
+        using (var vault = Open())
         {
-            foreach (var title in new[] { "northwind.dev", "fabrikam.com", "Home router", "missing icon" })
-            {
-                vault.AddEntry(new VaultEntry { Title = title, Password = "pw", Kind = ItemKind.Login });
-            }
-
-            vault.AddEntry(new VaultEntry { Title = "token", GroupPath = ReservedGroups.Tokens, Password = "pw" });
+            Assert.True(vault.UpdateEntry(_site, new VaultEntry { Title = _site.Title, GroupPath = _site.GroupPath, Username = "sam", Password = "changed", Kind = ItemKind.Card }));
+            Assert.Equal(OrganizeOutcome.Renamed, vault.RenameEntry(_sharing, "contoso.com", out _));
+            vault.AddEntry(new VaultEntry { Title = "added", Password = "pw", Kind = ItemKind.Login });
             vault.Save();
         }
 
-        byte[] picture = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
-        var iconId = new PwUuid(true);
-        ForeignEdit.InFile(path, _master, database =>
-        {
-            database.CustomIcons.Add(new PwCustomIcon(iconId, picture));
+        AssertAllHeld();
+        AssertShown(_site.Title, _picture);
+        AssertShown("contoso.com", _picture);
+        AssertShown(_plain.Title, null);
+        AssertShown("added", null);
+        Assert.Contains(_earlier.Id, Read(database => Entry(database, _site.Title).History.Select(revision => revision.CustomIconUuid).ToList()));
+        Assert.Equal(_folder.Id, Read(database => Entry(database, _site.Title).ParentGroup.CustomIconUuid));
+    }
 
-            foreach (var entry in database.RootGroup.GetEntries(true))
-            {
-                entry.CustomIconUuid = entry.Strings.ReadSafe(PwDefs.TitleField) switch
-                {
-                    "Home router" => PwUuid.Zero,
-                    "missing icon" => new PwUuid(true),
-                    _ => iconId,
-                };
-            }
+    [Fact]
+    public void Moving_copying_deleting_and_restoring_keeps_every_icon_and_what_shows_it()
+    {
+        Seed();
+
+        using (var vault = Open())
+        {
+            Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "Elsewhere", out _));
+            Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(_sharing, "Elsewhere", out _));
+            Assert.Equal(GroupOutcome.Moved, vault.MoveGroup("Work", "Elsewhere", out var moved));
+            EntryName site = new(moved, _site.Title);
+            Assert.Equal(OrganizeOutcome.Copied, vault.CloneEntry(site, out var copy, out _));
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(site, out var recycled));
+            vault.Save();
+
+            AssertAllHeld();
+            AssertShown(_site.Title, _picture);
+            AssertShown(copy!.Title, _picture);
+
+            Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(recycled));
+            vault.Save();
+        }
+
+        AssertAllHeld();
+        AssertShown(_site.Title, _picture);
+        AssertShown(_sharing.Title, _picture);
+        Assert.Equal((_folder.Id, "Elsewhere"), Read(database => (Entry(database, _site.Title).ParentGroup.CustomIconUuid, Entry(database, _site.Title).ParentGroup.ParentGroup.Name)));
+    }
+
+    /// <summary>The other program stores an icon of its own meanwhile, on an item this copy didn't change.</summary>
+    [Fact]
+    public void A_merge_keeps_the_files_icons_and_one_another_program_added()
+    {
+        Seed();
+        Stored added = new("theirs", new PwUuid(true), RandomNumberGenerator.GetBytes(64), _seeded);
+        using var open = Open();
+        Assert.True(open.UpdateEntry(new VaultEntry { Title = _site.Title, GroupPath = _site.GroupPath, Username = "sam", Password = "mine" }));
+        ForeignEdit.InFile(VaultPath, _master, database => database.CustomIcons.Add(added.Icon()));
+        ForeignEdit.Apply(VaultPath, _master, _plain.Title, _seeded.AddHours(2), entry => entry.CustomIconUuid = added.Id);
+
+        var merged = open.MergeAnotherSave();
+        using var copy = merged.Copy;
+
+        Assert.Equal((VaultMergeSaveOutcome.Saved, string.Empty), (merged.Outcome, merged.Reason));
+        AssertAllHeld(added);
+        AssertShown(_site.Title, _picture);
+        AssertShown(_plain.Title, added);
+        Assert.Equal("mine", Read(database => Entry(database, _site.Title).Strings.ReadSafe(PwDefs.PasswordField)));
+    }
+
+    /// <summary>The other program deleted an item this copy changed since, and its icon with it, so the merge keeps the item and brings the icon back.</summary>
+    [Fact]
+    public void A_merge_brings_back_the_icon_of_an_item_only_the_open_copy_holds()
+    {
+        Seed();
+        using var open = Open();
+        Assert.True(open.UpdateEntry(new VaultEntry { Title = _site.Title, GroupPath = _site.GroupPath, Username = "sam", Password = "mine" }));
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            var site = Entry(database, _site.Title);
+            site.ParentGroup.Entries.Remove(site);
+            database.DeletedObjects.Add(new PwDeletedObject(site.Uuid, _seeded.AddMinutes(30)));
+            Entry(database, _sharing.Title).CustomIconUuid = PwUuid.Zero;
+            database.CustomIcons.RemoveAll(icon => icon.Uuid.Equals(_picture.Id) || icon.Uuid.Equals(_earlier.Id));
         });
 
-        using (var vault = ClaimedVault.Open(path, _master))
-        {
-            var uuids = vault.ReadEntries(includeReserved: true).ToDictionary(entry => entry.Title, entry => entry.Uuid!);
-            var icons = vault.ReadStoredIcons();
+        var merged = open.MergeAnotherSave();
+        using var copy = merged.Copy;
 
-            Assert.Equal(new[] { uuids["northwind.dev"], uuids["fabrikam.com"] }.Order(StringComparer.Ordinal), icons.Keys.Order(StringComparer.Ordinal));
-            Assert.Same(icons[uuids["northwind.dev"]], icons[uuids["fabrikam.com"]]);
-            Assert.Equal(iconId.ToHexString(), icons[uuids["northwind.dev"]].Id);
-            Assert.Equal(picture, icons[uuids["northwind.dev"]].Data.ToArray());
+        Assert.Equal((VaultMergeSaveOutcome.Saved, string.Empty), (merged.Outcome, merged.Reason));
+        AssertAllHeld();
+        AssertShown(_site.Title, _picture);
+    }
+
+    /// <summary>An import takes the icons its items, folders and revisions show, and leaves the target's own as they were.</summary>
+    [Fact]
+    public void An_import_brings_each_icon_its_items_show_and_keeps_the_targets_own()
+    {
+        Seed();
+        var target = Path.Combine(_directory, "target.kdbx");
+        Stored own = new("own", new PwUuid(true), RandomNumberGenerator.GetBytes(64), _seeded);
+
+        using (var vault = ClaimedVault.Create(target, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "kept", Password = "pw", Kind = ItemKind.Login });
+            vault.Save();
         }
+
+        ForeignEdit.InFile(target, _master, database =>
+        {
+            database.CustomIcons.Add(own.Icon());
+            Entry(database, "kept").CustomIconUuid = own.Id;
+        });
+
+        using (var vault = ClaimedVault.Open(target, _master))
+        using (var source = KdbxImport.Open(VaultPath, _master, null))
+        {
+            source.ApplyTo(vault, source.DefaultPlan(vault, null));
+            vault.Save();
+        }
+
+        AssertHeld(target, [own, _picture, _earlier, _folder]);
+        AssertShown("kept", own, target);
+        AssertShown(_site.Title, _picture, target);
+        AssertShown(_sharing.Title, _picture, target);
+        Assert.Equal(_folder.Id, ForeignEdit.Read(target, _master, database => Entry(database, _site.Title).ParentGroup.CustomIconUuid));
+        Assert.Contains(_earlier.Id, ForeignEdit.Read(target, _master, database => Entry(database, _site.Title).History.Select(revision => revision.CustomIconUuid).ToList()));
+    }
+
+    /// <summary>Two items sharing one icon, one of them with another icon in its history, a folder with its own, and an icon nothing shows.</summary>
+    private void Seed()
+    {
+        using (var vault = ClaimedVault.Create(VaultPath, _master, new ManualClock(new DateTimeOffset(_seeded))))
+        {
+            foreach (var name in new[] { _site, _sharing, _plain })
+            {
+                vault.AddEntry(new VaultEntry { Title = name.Title, GroupPath = name.GroupPath, Username = "sam", Password = "pw", Kind = ItemKind.Login });
+            }
+
+            vault.Save();
+        }
+
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            database.CustomIcons.AddRange([_picture.Icon(), _earlier.Icon(), _folder.Icon(), _unused.Icon()]);
+
+            var site = Entry(database, _site.Title);
+            site.CustomIconUuid = _earlier.Id;
+            site.CreateBackup(database);
+            site.CustomIconUuid = _picture.Id;
+            site.ParentGroup.CustomIconUuid = _folder.Id;
+            Entry(database, _sharing.Title).CustomIconUuid = _picture.Id;
+        });
+        AssertAllHeld();
+    }
+
+    private Vault Open() => ClaimedVault.Open(VaultPath, _master, _clock);
+
+    private T Read<T>(Func<PwDatabase, T> read) => ForeignEdit.Read(VaultPath, _master, read);
+
+    private void AssertAllHeld(params Stored[] added) => AssertHeld(VaultPath, [_picture, _earlier, _folder, _unused, .. added]);
+
+    private static void AssertHeld(string path, IEnumerable<Stored> expected)
+    {
+        static string Line(string name, PwUuid id, byte[] bytes, DateTime? changed) => $"{id.ToHexString()} {name} {changed:O} {bytes.Length} {Convert.ToHexString(SHA256.HashData(bytes))}";
+
+        Assert.Equal(
+            expected.Select(icon => Line(icon.Name, icon.Id, icon.Bytes, icon.Changed)).Order(StringComparer.Ordinal),
+            ForeignEdit.Read(path, _master, database => database.CustomIcons.Select(icon => Line(icon.Name, icon.Uuid, icon.ImageDataPng, icon.LastModificationTime)).Order(StringComparer.Ordinal).ToList()));
+    }
+
+    private void AssertShown(string title, Stored? icon, string? path = null) =>
+        Assert.Equal(icon?.Id ?? PwUuid.Zero, ForeignEdit.Read(path ?? VaultPath, _master, database => Entry(database, title).CustomIconUuid));
+
+    private static PwEntry Entry(PwDatabase database, string title) =>
+        database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == title);
+
+    /// <summary>An icon as the file holds it.</summary>
+    private sealed record Stored(string Name, PwUuid Id, byte[] Bytes, DateTime? Changed)
+    {
+        internal PwCustomIcon Icon() => new(Id, Bytes) { Name = Name, LastModificationTime = Changed };
     }
 }

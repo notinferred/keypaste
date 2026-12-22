@@ -305,28 +305,18 @@
     </Style>
   </ControlTheme>
 
-  <!-- Stored site icons keep their own colours. List rows show the same icon without a tile. -->
+  <!-- An item's kind on its tile. List rows show the same icon without a tile. -->
   <ControlTheme x:Key="{x:Type ctl:IconTile}" TargetType="ctl:IconTile">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
     <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
-    <Setter Property="PictureSize" Value="{DynamicResource KpIconSize}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-          <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
-            <ctl:KpIcon Name="PART_Kind" Icon="{TemplateBinding Icon}" Size="{TemplateBinding Size}" />
-            <Image Name="PART_Picture" Source="{TemplateBinding Picture}" Width="{TemplateBinding PictureSize}" Height="{TemplateBinding PictureSize}" IsVisible="False" />
-          </Panel>
+          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Size="{TemplateBinding Size}" />
         </Border>
       </ControlTemplate>
     </Setter>
-    <Style Selector="^:stored /template/ ctl|KpIcon#PART_Kind">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="^:stored /template/ Image#PART_Picture">
-      <Setter Property="IsVisible" Value="True" />
-    </Style>
     <Style Selector="^:not(.row-kind):not(.start)">
       <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
       <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
@@ -334,7 +324,6 @@
       <Setter Property="Background" Value="{DynamicResource KpSel}" />
       <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
       <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
-      <Setter Property="PictureSize" Value="{DynamicResource KpTileStoredIconSize}" />
     </Style>
     <Style Selector="^.start">
       <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />
@@ -357,9 +346,6 @@
     <Style Selector="^.warn">
       <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-    </Style>
-    <Style Selector="^:stored:not(.row-kind):not(.warn)">
-      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     </Style>
   </ControlTheme>
 

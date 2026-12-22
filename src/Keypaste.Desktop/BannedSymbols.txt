@@ -23,23 +23,23 @@ M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Core.EntryName,System.String,Syste
 T:Keypaste.Core.EntryAttachment;only the item pane's attachment files reach an attachment
 T:Keypaste.Core.AttachmentSaveOutcome;only the item pane's attachment files reach an attachment
 
-// A vault's icons are untrusted image data: StoredIconPicture alone decodes bytes from outside the app, letting only a PNG within its caps reach a decoder.
-M:Avalonia.Media.Imaging.Bitmap.#ctor(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Media.Imaging.Bitmap.#ctor(System.String);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Media.Imaging.Bitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Media.Imaging.Bitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.String);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.String);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Controls.WindowIcon.#ctor(System.IO.Stream);only StoredIconPicture decodes image bytes from outside the app
-M:Avalonia.Controls.WindowIcon.#ctor(System.String);only StoredIconPicture decodes image bytes from outside the app
-T:Avalonia.Platform.IPlatformIconLoader;only StoredIconPicture decodes image bytes from outside the app
-N:Avalonia.Skia;the app draws through Avalonia's own types, and only StoredIconPicture decodes image bytes from outside the app
-N:SkiaSharp;the app draws through Avalonia, and only StoredIconPicture decodes image bytes from outside the app
+// A picture from outside the app, such as an icon stored in a vault, is untrusted image data, and the app decodes none. AppTray and WindowBackdrop open the only pictures, both shipped in the app.
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.IO.Stream);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.String);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.IO.Stream);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.String);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.IO.Stream);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.String);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.IO.Stream);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.String);the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+T:Avalonia.Platform.IPlatformIconLoader;the app decodes no image bytes from outside itself; only AppTray and WindowBackdrop open pictures, both shipped in the app
+N:Avalonia.Skia;the app draws through Avalonia's own types and decodes no image bytes from outside itself
+N:SkiaSharp;the app draws through Avalonia and decodes no image bytes from outside itself

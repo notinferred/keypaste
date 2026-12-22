@@ -34,7 +34,7 @@ internal sealed class PasswordRow : IRecommendationRow
     /// <summary>The item's title as a sentence names it.</summary>
     internal string Entry { get; }
 
-    internal FindingIcon Icon { get; }
+    internal string Icon { get; }
 
     internal string Problem => Finding.Problem switch
     {

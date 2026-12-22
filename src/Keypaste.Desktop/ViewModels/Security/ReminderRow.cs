@@ -30,7 +30,7 @@ internal sealed class ReminderRow : IRecommendationRow
     internal string Entry { get; }
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal FindingIcon Icon { get; }
+    internal string Icon { get; }
 
     /// <summary>The row's muted second line: when it expires or was marked, or empty.</summary>
     internal string Detail => Finding.When is { } when
