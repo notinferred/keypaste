@@ -1594,7 +1594,21 @@ public sealed class Vault : IDisposable
     /// </returns>
     /// <remarks>What is shown or edited stays the stored text; only what leaves is filled in.</remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public PlaceholderFill? FillPlaceholders(EntryName name, string value)
+    public PlaceholderFill? FillPlaceholders(EntryName name, string value) => FillValue(name, value, draftField: null);
+
+    /// <summary>Fills a draft for Copy from the open item, refusing any path back to the field being edited.</summary>
+    /// <param name="name">The saved item.</param>
+    /// <param name="field">The field's name in the saved item, such as <c>Password</c> or <c>API_KEY</c>.</param>
+    /// <param name="value">The whole draft, before filling in placeholders.</param>
+    /// <returns>The filled value, a refusal or null if a referenced item could not be read.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public PlaceholderFill? FillDraftPlaceholders(EntryName name, string field, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(field);
+        return FillValue(name, value, field);
+    }
+
+    private PlaceholderFill? FillValue(EntryName name, string value, string? draftField)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
@@ -1604,7 +1618,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             // The person's own copy, open or terminal read: a placeholder may fill in a reference's source.
-            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true));
+            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true, draftField), draftField);
         }
     }
 
@@ -2829,11 +2843,11 @@ public sealed class Vault : IDisposable
     /// <summary>What a reference gives on a path no agent rule decides, such as browser fill or auto-type (<see cref="EnvResolution.Through"/>).</summary>
     private static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now) => EnvResolution.Through(followed, now);
 
-    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read)
+    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read, string? draftField = null)
     {
         if (KeePassPlaceholders.HoldsPlaceholder(value))
         {
-            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields) : null;
+            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields, draftField) : null;
         }
 
         // At most an escape is left to fill in, and an escape reads no field, so the item is not read.

@@ -20,7 +20,7 @@
               <Grid ColumnDefinitions="*,Auto,Auto">
                 <Border Classes="generator-preview">
                   <ScrollViewer Name="GeneratedValueBox">
-                    <ctl:GeneratedPreview Name="GeneratedValue"
+                    <ctl:SelectableReveal Name="GeneratedValue"
                                           Source="{Binding}"
                                           MaskedLength="{Binding MaskedLength}"
                                           AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"

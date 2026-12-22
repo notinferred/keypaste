@@ -33,7 +33,7 @@ public sealed class GeneratorSelectionTests
         var before = Highlight();
         Press(shell, PhysicalKey.A, command);
         Assert.True(preview.IsFocused);
-        Assert.Equal(generated.Length, Assert.IsType<GeneratedPreview>(preview).SelectionLength);
+        Assert.Equal(generated.Length, Assert.IsType<SelectableReveal>(preview).SelectionLength);
         Assert.True(Highlight() > before);
         Assert.Equal(0, shell.Clipboard.SetCount);
         AutomationSurface.AssertNothingExposes(shell.Window, generated);
@@ -70,7 +70,7 @@ public sealed class GeneratorSelectionTests
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Shell.GeneratorPopover!.Generator.UseWords = words;
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         var generated = preview.Rendered;
         Assert.True(preview.Focus(NavigationMethod.Tab));
         Assert.Equal(0, preview.SelectionLength);
@@ -146,7 +146,7 @@ public sealed class GeneratorSelectionTests
         shell.Window.FlowDirection = direction;
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         var generated = preview.Rendered;
         var frame = shell.Named<ScrollViewer>("GeneratedValueBox");
         var middle = preview.TranslatePoint(new Point(0, preview.Bounds.Height / 2), frame)!.Value.Y;
@@ -218,7 +218,7 @@ public sealed class GeneratorSelectionTests
         }
 
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.Same(shell.Named<Button>("RegenerateGenerated"), shell.Window.FocusManager!.GetFocusedElement());
         // An enabled Edit menu command takes its shortcut before the focused control sees it on macOS.
         Assert.False(select.Command!.CanExecute(null));
@@ -258,7 +258,7 @@ public sealed class GeneratorSelectionTests
         var detail = shell.OpenPane();
         detail.GeneratePasswordCommand.Execute(null);
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         var generated = preview.Rendered;
         Assert.True(preview.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
@@ -269,6 +269,18 @@ public sealed class GeneratorSelectionTests
         Assert.Null(detail.GeneratorPopover);
         Assert.Equal(0, shell.Clipboard.SetCount);
         Assert.Single(shell.Session.Unlocked!.ReadGeneratorHistory());
+
+        var editor = shell.Named<SecretEditor>("ReplacementPassword");
+        WindowInput.Click(shell.Window, editor);
+        Press(shell, PhysicalKey.End, RawInputModifiers.None);
+        Press(shell, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Assert.Equal(1, editor.SelectionLength);
+        Press(shell, PhysicalKey.C, RawInputModifiers.Meta);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Clipboard.Content == generated);
+        var record = Assert.Single(shell.Session.Unlocked.ReadGeneratorHistory());
+        using var kept = shell.Session.Unlocked.ReadGenerated(record.Id);
+        Assert.True(kept!.Value.SequenceEqual(generated));
     });
 
     [Fact]
@@ -277,7 +289,7 @@ public sealed class GeneratorSelectionTests
         using var shell = new RenderedShell("keypaste-generator-hide-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         var panel = shell.Shell.GeneratorPopover!;
         Press(shell, PhysicalKey.A, RawInputModifiers.Meta);
         Assert.True(preview.SelectionLength > 0);
@@ -327,7 +339,7 @@ public sealed class GeneratorSelectionTests
         using var shell = new RenderedShell("keypaste-generator-capture-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         IPointer? pointer = null;
         preview.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel);
         Point At(double left) => preview.TranslatePoint(new Point(left, 8), shell.Window)!.Value;
@@ -366,7 +378,7 @@ public sealed class GeneratorSelectionTests
         Press(shell, PhysicalKey.C, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Assert.True(box.IsFocused);
         Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.True(preview.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.A, RawInputModifiers.Control);
         Assert.True(preview.SelectionLength > 0);
@@ -392,7 +404,7 @@ public sealed class GeneratorSelectionTests
         Assert.Single(shell.Session.Unlocked!.ReadGeneratorHistory());
         detail.OpenGeneratorCommand.Execute(null);
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.True(preview.Rendered == generated);
         Assert.True(preview.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
@@ -412,7 +424,7 @@ public sealed class GeneratorSelectionTests
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Shell.GeneratorPopover!.Generator.Length = 256;
         shell.Settle();
-        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
         using var layout = new TextLayout(preview.Rendered, new Typeface(preview.FontFamily), preview.RenderedFontSize, preview.Foreground,
             TextAlignment.Left, TextWrapping.Wrap, maxWidth: preview.Bounds.Width);
         Assert.True(layout.TextLines.Count > 2);

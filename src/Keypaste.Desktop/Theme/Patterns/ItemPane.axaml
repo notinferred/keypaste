@@ -489,7 +489,7 @@
   <Style Selector="ctl|SheetBox.opened-note Grid.opened-note-head">
     <Setter Property="Margin" Value="{StaticResource KpOpenedNoteHeadMargin}" />
   </Style>
-  <Style Selector="ctl|SheetBox.opened-note ctl|RevealedValue">
+  <Style Selector="ctl|SheetBox.opened-note ctl|SelectableReveal">
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />

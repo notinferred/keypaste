@@ -311,6 +311,8 @@ internal sealed partial class EntryDetailViewModel
     [NotifyPropertyChangedFor(nameof(ShowsOpenedNote))]
     internal partial OpenedNote? OpenedNote { get; private set; }
 
+    partial void OnOpenedNoteChanging(OpenedNote? oldValue, OpenedNote? newValue) => oldValue?.Conceal();
+
     internal bool ShowsOpenedNote => OpenedNote is not null;
 
     /// <summary>Opens a Note's lines to read, as its row's Open does.</summary>

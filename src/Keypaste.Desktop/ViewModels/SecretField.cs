@@ -21,8 +21,8 @@ namespace Keypaste.Desktop.ViewModels;
 /// <c>SecretHygieneTests</c> reflects over every property of every view model and reads what it
 /// finds; a property returning the characters would hand them to that sweep, and one returning a
 /// <see cref="ReadOnlySpan{T}"/> would throw from it and take the sweep down with it. A method is
-/// invisible to both, and the only callers are the three <c>ConfirmAdd</c>/<c>SaveEdit</c> paths
-/// that write to the vault, and New item reading a connection string once as it is pasted.
+/// invisible to both. A caller asks explicitly for a string, for example to save a field,
+/// draw a reveal or copy the whole visible password draft.
 /// </para>
 /// <para>
 /// <b>It deliberately does not override <c>ToString</c>.</b> It is about to be the value of a
@@ -64,7 +64,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     [ObservableProperty]
     internal partial string Note { get; private set; } = string.Empty;
 
-    /// <summary>Whether the value was generated, so the next key typed or pasted replaces it whole rather than adding to it.</summary>
+    /// <summary>Whether the next edit replaces a generated value whole unless a range was selected.</summary>
     [ObservableProperty]
     internal partial bool IsGenerated { get; private set; }
 
@@ -166,7 +166,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         if (!ReplaceGenerated())
         {
-            _buffer.RemoveGraphemeAt(_buffer.Length - 1);
+            _buffer.RemoveAtSelection(_buffer.Length - 1);
         }
 
         Changed();
@@ -179,43 +179,39 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     public (int Start, int End) GraphemeAt(int index) => _buffer.GraphemeAt(index);
 
     /// <inheritdoc/>
-    public void Insert(int at, char value)
+    public void Insert(int at, char value, int selected = 0)
     {
         if (_disposed)
         {
             return;
         }
 
-        if (ReplaceGenerated())
-        {
-            at = 0;
-        }
-
-        _buffer.Insert(Math.Clamp(at, 0, _buffer.Length), value);
+        _buffer.Insert(PrepareInsertion(at, selected), value);
         Changed();
     }
 
     /// <inheritdoc/>
-    public void RemoveAt(int at)
+    public void RemoveAt(int at, int selected = 0)
     {
         if (_disposed)
         {
             return;
         }
 
-        if (!ReplaceGenerated() && at >= 0 && at < _buffer.Length)
+        ReplaceGenerated(clear: selected == 0);
+        if (at >= 0 && at < _buffer.Length)
         {
-            _buffer.RemoveGraphemeAt(at);
+            _buffer.RemoveAtSelection(at, selected);
         }
 
         Changed();
     }
 
     /// <summary>Any outstanding read belongs to the earlier edit or value.</summary>
-    internal void CancelPaste() => _pendingPaste = null;
+    public void CancelPaste() => _pendingPaste = null;
 
     /// <inheritdoc/>
-    public async Task<int> PasteAt(int at)
+    public async Task<int> PasteAt(int at, int selected = 0)
     {
         if (_disposed)
         {
@@ -238,17 +234,12 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         CancelPaste();
         Note = NoteFor(outcome);
 
-        if (outcome != PasteOutcome.Pasted)
+        if (outcome != PasteOutcome.Pasted || pasted.Length == 0)
         {
             return 0;
         }
 
-        if (ReplaceGenerated())
-        {
-            at = 0;
-        }
-
-        at = Math.Clamp(at, 0, _buffer.Length);
+        at = PrepareInsertion(at, selected);
 
         for (var i = 0; i < pasted.Length; i++)
         {
@@ -410,11 +401,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         _ => "The clipboard could not be read. Copy it again, then paste.",
     };
 
-    /// <summary>The entered characters, as the one string the vault write needs.</summary>
-    /// <remarks>
-    /// The string is unavoidable — <see cref="VaultEntry.Password"/> is one — and this is the only
-    /// place it is made. <see cref="SecretBuffer"/>'s remarks state what that costs.
-    /// </remarks>
+    /// <summary>Reads the whole current value for a caller that needs a string, such as a vault write or a draft Copy.</summary>
+    /// <remarks>The returned string cannot be wiped. See <see cref="SecretBuffer"/>.</remarks>
     internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
 
     /// <inheritdoc/>
@@ -437,15 +425,31 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         OnPropertyChanged(nameof(Note));
     }
 
-    // A generated value is replaced whole by what the person enters, never added to.
-    private bool ReplaceGenerated()
+    private int PrepareInsertion(int at, int selected)
+    {
+        ReplaceGenerated(clear: selected == 0);
+        at = Math.Clamp(at, 0, _buffer.Length);
+        if (selected > 0)
+        {
+            _buffer.RemoveRange(at, selected);
+        }
+
+        return at;
+    }
+
+    // Editing a selected range keeps the rest of the generated value, but ends its link to history.
+    private bool ReplaceGenerated(bool clear = true)
     {
         if (!IsGenerated)
         {
             return false;
         }
 
-        _buffer.Clear();
+        if (clear)
+        {
+            _buffer.Clear();
+        }
+
         IsGenerated = false;
         GeneratedValueReplaced?.Invoke(this, EventArgs.Empty);
         return true;

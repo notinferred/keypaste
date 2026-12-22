@@ -26,15 +26,16 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Each of an entry's fields whose whole value is a reference, by the name a placeholder gives it (<c>Password</c>, a custom field's own), followed.</summary>
-    private Dictionary<string, FollowedReference> FollowedOf(PwEntry entry)
+    private Dictionary<string, FollowedReference> FollowedOf(PwEntry entry, string? draftField = null)
     {
         Dictionary<string, FollowedReference> followed = new(StringComparer.Ordinal);
+        var draft = draftField is not null && Requested(draftField) is { } edited ? Visit(entry, edited) : null;
 
         foreach (var held in entry.Strings)
         {
             if (held.Value.Length > 0 && Uncached(held.Value) is var value && FieldReferences.IsReference(value) && Requested(held.Key) is { } field)
             {
-                followed[held.Key] = Follow(entry, field, value);
+                followed[held.Key] = Follow(entry, field, value, draft);
             }
         }
 
@@ -53,9 +54,14 @@ internal sealed partial class KeePassInterop
         _ => key,
     };
 
-    private FollowedReference Follow(PwEntry start, string field, string value)
+    private FollowedReference Follow(PwEntry start, string field, string value, string? draft = null)
     {
         HashSet<string> visited = new(StringComparer.Ordinal) { Visit(start, field) };
+        // References are followed before placeholders are filled, so both traversals must know about the draft.
+        if (draft is not null)
+        {
+            visited.Add(draft);
+        }
 
         for (var depth = 0; depth < FieldReferences.MaximumDepth; depth++)
         {

@@ -125,7 +125,7 @@ public sealed class EditingStandardsTests
         Assert.Equal([Resources.Strings.Cut, Resources.Strings.Copy, Resources.Strings.Paste, Resources.Strings.SelectAll], headers);
     });
 
-    /// <summary>A stored secret is edited in its drawn editor, which has no selection to take: its menu offers Cut and Copy turned off, and their chords copy nothing.</summary>
+    /// <summary>The editor can select a range under the mask, but the range cannot leave via Cut or Copy.</summary>
     [Fact]
     public Task A_hidden_fields_menu_offers_no_cut_or_copy_and_its_copy_chord_copies_nothing() => HeadlessSession.On(() =>
     {
@@ -141,10 +141,13 @@ public sealed class EditingStandardsTests
         Assert.Contains(items, item => (string?)item.Header == Resources.Strings.Paste);
 
         var before = shell.Clipboard.SetCount;
+        Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.MaskEdit(EditMasks.Menu);
         Chord(shell, PhysicalKey.A, Command);
+        Assert.Equal(5, editor.SelectionLength);
         Chord(shell, PhysicalKey.C, Command);
         Chord(shell, PhysicalKey.X, Command);
         Assert.Equal(before, shell.Clipboard.SetCount);
         Assert.Equal(5, editor.Sink.Length);
+        Assert.False(editor.ShowsValue);
     });
 }

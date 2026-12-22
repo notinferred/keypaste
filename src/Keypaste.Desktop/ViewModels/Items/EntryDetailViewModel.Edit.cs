@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <para>
 /// Each secret holds its value in its <see cref="SecretField"/> alone, loaded from the vault when Edit opens and zeroed when it closes, whether
 /// saved, cancelled or dropped by a lock; the view draws it through <c>SecretEditor</c>, which masks it whenever the window is not in front, a
-/// menu opens or the edit has sat untouched for <see cref="Mask.HideRevealedAfter"/>, and nothing writes it anywhere until Save (SECURITY law 4).
+/// menu opens or the edit has sat untouched for <see cref="Mask.HideRevealedAfter"/>. Only Save changes the item (SECURITY law 4).
 /// </para>
 /// </remarks>
 internal sealed partial class EntryDetailViewModel
@@ -307,6 +307,41 @@ internal sealed partial class EntryDetailViewModel
     /// <see cref="Mask.HideRevealedAfter"/>. The edit stays open and unsaved.
     /// </summary>
     internal bool IsEditMasked => _maskedBy != EditMasks.None;
+
+    // An edit can change a field's type. A looser choice must not give Copy to a protected setup value.
+    private ItemField? EditedPassword(SecretField? value)
+    {
+        if (_disposed || !IsEditing || IsSaving || IsEditMasked || _unlock is not { IsLive: true }
+            || !ReferenceEquals(_session.Lifetime, _unlock) || value is not { HasValue: true })
+        {
+            return null;
+        }
+
+        if (ReferenceEquals(value, NewPassword))
+        {
+            return HasPassword ? PasswordField : null;
+        }
+
+        return Fields.FirstOrDefault(row => row is { Type: FieldType.Secret, Copies: true, Editor: { Type: FieldType.Secret } editor }
+            && editor.Holds(value));
+    }
+
+    private bool CanCopyEditedPassword(SecretField? value) => EditedPassword(value) is not null;
+
+    [RelayCommand(CanExecute = nameof(CanCopyEditedPassword))]
+    private async Task CopyEditedPasswordAsync(SecretField? value)
+    {
+        if (value is null || EditedPassword(value) is not { } field)
+        {
+            return;
+        }
+
+        var name = field is EntryFieldRow custom ? custom.Name : "Password";
+        if (Filled(vault => vault.FillDraftPlaceholders(Name, name, value.Compose()), field.DisplayName, "copied") is { } password)
+        {
+            await CopyCountedAsync(() => _clipboard.CopyAsync(password, field.DisplayName, field.CopySource)).ConfigureAwait(true);
+        }
+    }
 
     // Why the open edit is masked; each way back clears only its own reason, so the window coming back doesn't show what the minute hid.
     private EditMasks _maskedBy;

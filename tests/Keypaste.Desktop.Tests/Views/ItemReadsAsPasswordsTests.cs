@@ -110,7 +110,7 @@ public sealed class ItemReadsAsPasswordsTests
     });
 
     /// <summary>
-    /// Return on the password's copy icon and Copy copy it through the clipboard that clears itself, Shift Copy the username, and a
+    /// Return on the password's copy icon copies it through the clearing clipboard, Shift Copy the username, and a
     /// value is never put on the clipboard by Space on its eye, which shows it instead.
     /// </summary>
     [Fact]
@@ -140,9 +140,128 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Equal("me", shell.Clipboard.Content);
 
         Key(shell, PhysicalKey.C, _command);
-        Copied(shell, 2, "Copy in the pane copied nothing");
-        Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+        Assert.Equal("me", shell.Clipboard.Content);
         Assert.False(cell.IsRevealed);
+        Assert.True(shell.Named<Button>("EditItem").Focus(NavigationMethod.Tab));
+        Key(shell, PhysicalKey.C, _command);
+        Copied(shell, 2, "Copy outside a field in the pane copied nothing");
+        Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
+    });
+
+    [Theory]
+    [InlineData(FieldType.Note)]
+    [InlineData(FieldType.PrivateKey)]
+    [InlineData(FieldType.OneTimeCode)]
+    public Task Copy_on_another_protected_row_never_takes_the_item_password(FieldType type) => HeadlessSession.On(() =>
+    {
+        const string label = "Protected material";
+        const string value = "protected9b71";
+        using var shell = new RenderedShell("keypaste-copy-row-", vault =>
+            Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(label, value, Type: type))));
+        shell.OpenPane();
+        var row = ItemEditTests.FieldRowOf(shell, label);
+        WindowInput.Reveal(shell.Window, row);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Key(shell, PhysicalKey.C, _command);
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        if (type == FieldType.Note)
+        {
+            var cell = Assert.Single(row.GetVisualDescendants().OfType<CopyableValue>());
+            Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
+            Key(shell, PhysicalKey.C, _command);
+            Assert.Equal(0, shell.Clipboard.SetCount);
+            Assert.True(cell.CopyButton.Focus(NavigationMethod.Tab));
+            Key(shell, PhysicalKey.Enter);
+            Assert.Equal(1, shell.Clipboard.SetCount);
+            Assert.True(shell.Clipboard.Content == value);
+            Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        }
+    });
+
+    [Theory]
+    [InlineData(RawInputModifiers.Meta)]
+    [InlineData(RawInputModifiers.Control)]
+    public Task Copy_in_generated_history_never_falls_through_to_the_item_password(RawInputModifiers command) => HeadlessSession.On(() =>
+    {
+        const string historyValue = "generated5b4c";
+        using var shell = new RenderedShell("keypaste-item-history-", vault =>
+        {
+            using var generated = new SecretBuffer();
+            generated.Append(historyValue);
+            vault.KeepGenerated(generated, vault.EntryUuid(new EntryName(string.Empty, "github")));
+        });
+        var kept = Assert.Single(shell.OpenPane().GeneratedPasswords);
+        var value = shell.Named<RevealedValue>("GeneratedPasswordValue");
+        var row = value.FindAncestorOfType<FieldRow>()!;
+        WindowInput.Reveal(shell.Window, row);
+        var eye = Assert.Single(row.GetVisualDescendants().OfType<RevealButton>());
+        Assert.True(eye.Focus(NavigationMethod.Tab));
+        Key(shell, PhysicalKey.C, command);
+        Key(shell, PhysicalKey.X, command);
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        Assert.False(value.IsRevealed);
+        Key(shell, PhysicalKey.Space);
+        Assert.True(value.IsRevealed);
+        Key(shell, PhysicalKey.C, command);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == historyValue);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Key(shell, PhysicalKey.Space);
+        Assert.False(value.IsRevealed);
+        var button = Assert.Single(row.GetVisualDescendants().OfType<Button>(), item => ReferenceEquals(item.Command, kept.CopyCommand));
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        Key(shell, PhysicalKey.Enter);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == historyValue);
+        Assert.Single(shell.Session.Unlocked!.ReadGeneratorHistory());
+    });
+
+    [Theory]
+    [InlineData("current", RawInputModifiers.Meta)]
+    [InlineData("current", RawInputModifiers.Control)]
+    [InlineData("field", RawInputModifiers.Meta)]
+    [InlineData("field", RawInputModifiers.Control)]
+    public Task A_masked_password_row_responds_to_its_Copy_button_and_ignores_the_shortcut(string surface, RawInputModifiers command) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var (value, expected) = shell.Open(surface);
+        var row = value.FindAncestorOfType<FieldRow>()!;
+        var cell = value.FindAncestorOfType<CopyableValue>()!;
+        WindowInput.Reveal(shell.Window, row);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        NoShortcut();
+        Assert.True(cell.RevealToggle!.Focus(NavigationMethod.Tab));
+        NoShortcut();
+        Assert.True(cell.CopyButton.Focus(NavigationMethod.Tab));
+        NoShortcut();
+
+        Key(shell, PhysicalKey.Enter);
+        Copied(shell, 0, "the masked row's Copy button copied nothing");
+        Assert.True(shell.Clipboard.Content == expected);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Shell.Clipboard.IsCounting);
+        Assert.True(cell.RevealToggle.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.C, command);
+        Key(shell, PhysicalKey.Space);
+        Assert.True(value.IsRevealed);
+        Key(shell, PhysicalKey.C, command);
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Key(shell, PhysicalKey.C, command);
+        Assert.Equal(2, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.Content == expected);
+
+        void NoShortcut()
+        {
+            var copy = shell.Commands.Menus.Single(group => group.Header == Resources.Strings.EditMenu)
+                .Entries.OfType<AppCommand>().Single(item => item.Header == Resources.Strings.Copy);
+            Assert.False(copy.CanRun());
+            copy.Run();
+            Key(shell, PhysicalKey.C, command);
+            Key(shell, PhysicalKey.X, command);
+            Assert.Equal(0, shell.Clipboard.SetCount);
+            Assert.False(value.IsRevealed);
+        }
     });
 
     /// <summary>The pane's right-click menu holds the item's copies, then the ⋯ menu's rows, and no editing rows.</summary>

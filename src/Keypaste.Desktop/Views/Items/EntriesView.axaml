@@ -38,6 +38,7 @@
                        AutomationProperties.Name="{Binding DisplayName}" />
               <ctl:SecretEditor x:Name="TemplateFieldValue"
                                 Classes="in-place"
+                                CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
                                 AcceptsReturn="{Binding TakesLines}"
                                 ShowsWhileInFront="True"
@@ -113,6 +114,7 @@
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <ctl:SecretEditor x:Name="EditedFieldValue"
                                 Classes="in-place"
+                                CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
                                 AcceptsReturn="{Binding TakesLines}"
                                 ShowsWhileInFront="True"
@@ -448,6 +450,7 @@
             <ctl:FieldCell x:Name="PasswordEditor" Classes="in-place" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
               <ctl:SecretEditor x:Name="ReplacementPassword"
                                 Classes="in-place"
+                                CopyValueCommand="{Binding Owner.CopyEditedPasswordCommand}"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding Owner.IsEditMasked}"
                                 Sink="{Binding Owner.NewPassword}"
@@ -1503,6 +1506,7 @@
                             DataContext="{Binding OpenedNote}" x:DataType="itemsvm:OpenedNote"
                             AutomationProperties.Name="{Binding Name}"
                             HasSingleTabStop="True"
+                            KeyDown="OnOpenedNoteKeyDown"
                             KeyboardNavigation.TabNavigation="Cycle"
                             ctl:FormKeys.Cancel="{Binding Close}">
                       <DockPanel>
@@ -1512,7 +1516,8 @@
                         </Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                           <!-- Drawn, never a text control, as every hidden value is; shown from the moment it opens. -->
-                          <ctl:RevealedValue x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True" AutomationProperties.Name="{Binding Name}" />
+                          <ctl:SelectableReveal x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True"
+                                                SelectsWords="True" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="{Binding Name}" />
                         </ScrollViewer>
                       </DockPanel>
                     </ctl:SheetBox>

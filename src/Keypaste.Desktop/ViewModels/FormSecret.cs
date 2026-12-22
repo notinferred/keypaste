@@ -16,6 +16,7 @@ namespace Keypaste.Desktop.ViewModels;
 internal sealed class FormSecret(Func<SecretBuffer> current, Action<Action> edit, Func<Action<SecretBuffer>, Task> pasteInto, Func<IRevealSource?>? reveal = null) : ICaretSink
 {
     private SecretBuffer Buffer => current();
+    private object? _pendingPaste;
 
     /// <inheritdoc/>
     public int Length => Buffer.Length;
@@ -24,33 +25,53 @@ internal sealed class FormSecret(Func<SecretBuffer> current, Action<Action> edit
     public (int Start, int End) GraphemeAt(int index) => Buffer.GraphemeAt(index);
 
     /// <inheritdoc/>
-    public void Insert(int at, char value) => edit(() => Buffer.Insert(Math.Clamp(at, 0, Buffer.Length), value));
+    public void Insert(int at, char value, int selected = 0) => Change(() =>
+    {
+        var start = Math.Clamp(at, 0, Buffer.Length);
+        Buffer.RemoveRange(start, selected);
+        Buffer.Insert(start, value);
+    });
 
     /// <inheritdoc/>
-    public void RemoveAt(int at) => edit(() =>
+    public void RemoveAt(int at, int selected = 0) => Change(() =>
     {
         if (at >= 0 && at < Buffer.Length)
         {
-            Buffer.RemoveGraphemeAt(at);
+            Buffer.RemoveAtSelection(at, selected);
         }
     });
 
     /// <inheritdoc/>
-    public async Task<int> PasteAt(int at)
+    public void CancelPaste() => _pendingPaste = null;
+
+    /// <inheritdoc/>
+    public async Task<int> PasteAt(int at, int selected = 0)
     {
         var added = 0;
+        var request = new object();
+        var buffer = Buffer;
+        var length = buffer.Length;
+        _pendingPaste = request;
 
-        await pasteInto(pasted => edit(() =>
+        await pasteInto(pasted =>
         {
-            var start = Math.Clamp(at, 0, Buffer.Length);
-
-            for (var i = 0; i < pasted.Length; i++)
+            if (!ReferenceEquals(request, _pendingPaste) || !ReferenceEquals(buffer, Buffer) || buffer.Length != length || pasted.Length == 0)
             {
-                Buffer.Insert(start + i, pasted.Value[i]);
+                return;
             }
 
-            added = pasted.Length;
-        })).ConfigureAwait(true);
+            Change(() =>
+            {
+                var start = Math.Clamp(at, 0, buffer.Length);
+                buffer.RemoveRange(start, selected);
+                for (var i = 0; i < pasted.Length; i++)
+                {
+                    buffer.Insert(start + i, pasted.Value[i]);
+                }
+
+                added = pasted.Length;
+            });
+        }).ConfigureAwait(true);
 
         return added;
     }
@@ -62,7 +83,13 @@ internal sealed class FormSecret(Func<SecretBuffer> current, Action<Action> edit
     public void Backspace() => RemoveAt(Buffer.Length - 1);
 
     /// <inheritdoc/>
-    public void Clear() => edit(() => Buffer.Clear());
+    public void Clear() => Change(() => Buffer.Clear());
+
+    private void Change(Action change)
+    {
+        CancelPaste();
+        edit(change);
+    }
 
     /// <inheritdoc/>
     public Task Paste() => PasteAt(Buffer.Length);

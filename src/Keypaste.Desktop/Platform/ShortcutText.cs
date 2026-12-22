@@ -22,8 +22,6 @@ internal static class ShortcutText
 
     public static string CopyUsername => $"{Strings.CopyUsername}, {ShiftChord("C")}";
 
-    public static string CopyPassword => $"{Strings.CopyThePassword}, {Chord("C")}";
-
     public static string CopyOneTimeCode => $"Copy the code, {Chord("T")}; the clipboard clears itself";
 
     public static string IdleLock =>

@@ -36,7 +36,7 @@ internal sealed partial class GeneratorPopover : UserControl
 
     private readonly Canvas _layer;
     private readonly SheetBox _card;
-    private readonly GeneratedPreview _preview;
+    private readonly SelectableReveal _preview;
     private readonly ScrollViewer _valueBox;
     private Rect _viewport;
     private IInputElement? _returnTo;
@@ -53,7 +53,7 @@ internal sealed partial class GeneratorPopover : UserControl
         AvaloniaXamlLoader.Load(this);
         _layer = this.FindControl<Canvas>("PopoverLayer")!;
         _card = this.FindControl<SheetBox>("GeneratorCard")!;
-        _preview = this.FindControl<GeneratedPreview>("GeneratedValue")!;
+        _preview = this.FindControl<SelectableReveal>("GeneratedValue")!;
         _valueBox = this.FindControl<ScrollViewer>("GeneratedValueBox")!;
 
         // The card takes only an open generator, never the shell's context it would inherit before one opens.

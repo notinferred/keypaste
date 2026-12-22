@@ -13,7 +13,7 @@ namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
 /// An item's history reads as its pane does: rows with the label at the left and the old value at the end, a masked one shown by its eye
-/// until Hide, copied by its copy icon or Copy through the clipboard that clears itself, and Restore one quiet action under the chosen revision.
+/// until Hide, copied by its copy icon through the clearing clipboard, and Restore one quiet action under the chosen revision.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class HistoryReadsAsPasswordsTests
@@ -84,7 +84,7 @@ public sealed class HistoryReadsAsPasswordsTests
     });
 
     [Fact]
-    public Task The_copy_icon_or_Copy_copies_the_old_password_through_the_clipboard_that_clears_itself() => HeadlessSession.On(() =>
+    public Task The_revision_copy_icon_works_through_the_mask_and_the_shortcut_while_revealed() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-history-copy-");
         shell.Open("revision");
@@ -97,10 +97,18 @@ public sealed class HistoryReadsAsPasswordsTests
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting);
 
-        // Copy with the revision's row holding the keyboard copies what the row shows, never the item's password now.
-        row.RevealToggle!.Focus(NavigationMethod.Tab);
+        Assert.True(row.RevealToggle!.Focus(NavigationMethod.Tab));
+        foreach (var modifiers in new[] { RawInputModifiers.Meta, RawInputModifiers.Control })
+        {
+            Key(shell, PhysicalKey.C, modifiers);
+            Key(shell, PhysicalKey.X, modifiers);
+        }
+
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        Key(shell, PhysicalKey.Space);
+        Assert.True(shell.Named<RevealedValue>("RevisionPassword").IsRevealed);
         Key(shell, PhysicalKey.C, _command);
-        Copied(shell, 1, "Copy on the old password copied nothing");
+        Copied(shell, 1, "Copy on the revealed revision copied nothing");
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
     });
 

@@ -98,7 +98,7 @@ internal sealed class BuiltInField : ItemField
     internal override string? CopyTip => Part switch
     {
         NewItemField.Username => Platform.ShortcutText.CopyUsername,
-        NewItemField.Password => Platform.ShortcutText.CopyPassword,
+        NewItemField.Password => Strings.CopyThePassword,
         _ => null,
     };
 
