@@ -6,7 +6,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -156,6 +155,15 @@ internal static partial class ScreenDrawing
     /// </summary>
     private static void DrawUpdates(DemoVault demo, string output)
     {
+        static Panel WithUpdateResult(SettingsViewModel settings, AppUpdates updates) => new()
+        {
+            Children =
+            {
+                new SettingsView { DataContext = settings },
+                new UpdateResultView { DataContext = updates, Margin = WindowChrome.NoticeMargin, VerticalAlignment = VerticalAlignment.Bottom },
+            },
+        };
+
         using var updater = new RenderedUpdater();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home);
         var preferences = new DesktopPreferences(demo.Home);
@@ -186,10 +194,10 @@ internal static partial class ScreenDrawing
 
         preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
         using var refusing = new RenderedUpdater { Refusal = Core.Updates.UpdateRefusal.SignatureInvalid };
-        using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action());
+        using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action()) { Web = new DrawnWebLauncher() };
         using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = refused };
         Wait(refused.CheckNowCommand.ExecuteAsync(null));
-        var failed = Show(new SettingsView { DataContext = refusedSettings });
+        var failed = Show(WithUpdateResult(refusedSettings, refused));
         failed.ShowUpdates(refused);
         failed.Height = 1900 * InterfaceZoom.Factor;
         Save(failed, output, "04n-settings-update-refused");
@@ -197,10 +205,10 @@ internal static partial class ScreenDrawing
 
         preferences.KeepUpdateRecords(null, "1.0.0");
         using var afterUpdate = new RenderedUpdater();
-        using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action());
+        using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action()) { Web = new DrawnWebLauncher() };
         using var updatedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updated };
         updated.Start();
-        var unlock = Show(new SettingsView { DataContext = updatedSettings });
+        var unlock = Show(WithUpdateResult(updatedSettings, updated));
         unlock.ShowUpdates(updated);
         unlock.Height = 1900 * InterfaceZoom.Factor;
         Save(unlock, output, "04m-updated-notice");
@@ -2984,7 +2992,7 @@ internal static partial class ScreenDrawing
         project.Copy.CancelCopyCommand.Press();
         project.SelectedProfile = "staging";
 
-        // The folder this computer allowed, holding a plain .env with names the stage lacks: the banner, then the move's review.
+        // The folder this computer allowed, holding a plain .env with names the stage lacks: the notice, then the move's review.
         var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
         File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
         session.Write(vault => Core.Projects.ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
@@ -3309,7 +3317,7 @@ internal static partial class ScreenDrawing
                 new Border { Classes = { "field" }, Width = 300, Child = Text("kp://acme-api/dev/STRIPE_SECRET_KEY", "mono secondary") }),
             Row(
                 new SheetBox { Width = 360, Content = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · stage dev", "subtitle") } } },
-                new ToastBox { Content = Row(new KpIcon { Icon = "circle-check", Size = 15, Foreground = (IBrush)Application.Current.FindResource(Application.Current.ActualThemeVariant, "KpSuccess")! }, Text("Allowed claude-code for 1 hour", "")) }),
+                new ToastBox { Classes = { "success" }, Message = "Allowed claude-code for 1 hour" }),
             icons,
         ]);
 
@@ -3615,7 +3623,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>A vault that looks lived in: logins in groups, and projects whose keys are fields of tagged entries.</summary>
-    /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it until <see cref="Finish"/>.</summary>
+    /// <summary>An in-memory updater whose download can pause at a measured percentage until <see cref="Finish"/>.</summary>
     private sealed class RenderedUpdater : IAppUpdater
     {
         private readonly TaskCompletionSource<Core.Updates.UpdateInstall> _prepared = new();
@@ -3624,17 +3632,31 @@ internal static partial class ScreenDrawing
 
         internal void Finish() => _prepared.SetResult(Core.Updates.UpdateInstall.Ready((_, _) => { }));
 
-        public Infrastructure.SemanticVersion Running => Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
+        public Infrastructure.SemanticVersion Running { get; init; } = Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
+
+        internal Core.Updates.UpdateFeed? Offer { get; init; } = new(
+            Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
+            "Quick search opens from any app, and the idle lock keeps its time across a sleep.");
+
+        internal double? Downloading { get; init; } = 0.45;
 
         public Task<Core.Updates.UpdateCheck> CheckAsync(CancellationToken ct) =>
-            Task.FromResult(new Core.Updates.UpdateCheck(true, new Core.Updates.UpdateFeed(
-                Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
-                "Quick search opens from any app, and the idle lock keeps its time across a sleep.")));
+            Task.FromResult(new Core.Updates.UpdateCheck(true, Offer, Offer ?? new Core.Updates.UpdateFeed(Running, null)));
 
         public Task<Core.Updates.UpdateInstall> PrepareAsync(Core.Updates.UpdateFeed offer, IProgress<Core.Updates.UpdateProgress>? progress, CancellationToken ct)
         {
-            progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, 0.45));
-            return Refusal is { } refusal ? Task.FromResult(Core.Updates.UpdateInstall.Refused(refusal)) : _prepared.Task;
+            if (Refusal is { } refusal)
+            {
+                return Task.FromResult(Core.Updates.UpdateInstall.Refused(refusal));
+            }
+
+            if (Downloading is not { } fraction)
+            {
+                return Task.FromResult(Core.Updates.UpdateInstall.Ready((_, _) => { }));
+            }
+
+            progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, fraction));
+            return _prepared.Task.WaitAsync(ct);
         }
 
         public void ClearStaging()

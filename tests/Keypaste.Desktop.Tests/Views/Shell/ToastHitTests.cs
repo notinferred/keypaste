@@ -34,8 +34,8 @@ public sealed class ToastHitTests
         Assert.True(toast.IsPointerOver);
 
         Assert.False(toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastOffer").IsEffectivelyVisible);
-        var close = toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name is not ("ToastOffer" or "ToastSecondOffer"));
-        Assert.Equal("Close this message", AutomationProperties.GetName(close));
+        var close = toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss");
+        Assert.Equal("Dismiss", AutomationProperties.GetName(close));
         close.Command!.Execute(null);
         RenderedShell.Drain();
 
@@ -52,7 +52,7 @@ public sealed class ToastHitTests
         say.Invoke(shell.Shell, ["Another program saved billing.kdbx, and keypaste merged it with your changes and saved.", true, true]);
         RenderedShell.Drain();
         Assert.True(shell.Named<Border>("MergeStrip").IsEffectivelyVisible);
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == "Notice" && text.IsEffectivelyVisible);
+        Assert.False(shell.Named<ToastBox>("ShellNotice").IsEffectivelyVisible);
         var dismiss = shell.Named<Button>("DismissMerge");
         Assert.Equal("Close this message", AutomationProperties.GetName(dismiss));
         dismiss.Command!.Execute(null);
@@ -62,9 +62,14 @@ public sealed class ToastHitTests
         say.Invoke(shell.Shell, ["keypaste upgraded this vault.\n14 fields got a type; check the guesses.", true, false]);
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasMergeNotice);
-        Assert.Equal("keypaste upgraded this vault.", shell.Named<TextBlock>("Notice").Text);
-        Assert.Equal("14 fields got a type; check the guesses.", shell.Named<TextBlock>("NoticeDetails").Text);
-        Assert.Equal("Close this message", AutomationProperties.GetName(shell.Named<Button>("DismissNotice")));
+        var notice = shell.Named<ToastBox>("ShellNotice");
+        Assert.True(notice.IsEffectivelyVisible);
+        Assert.Equal("keypaste upgraded this vault.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Summary").Text);
+        Assert.Equal("14 fields got a type; check the guesses.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details").Text);
+        var close = notice.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss");
+        Assert.Equal("Dismiss", AutomationProperties.GetName(close));
+        close.Command!.Execute(null);
+        Assert.False(shell.Shell.HasToastNotice);
     });
 
     [Fact]
@@ -76,7 +81,7 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
         shell.Frame();
 
-        var offer = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastOffer");
+        var offer = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastOffer" && button.IsEffectivelyVisible);
         Assert.True(offer.IsEffectivelyVisible);
         Assert.Equal("Link the keypaste command…", offer.Content);
         var hit = Hit(shell.Window, offer);
@@ -89,27 +94,41 @@ public sealed class ToastHitTests
         Assert.Empty(shell.Shell.Toasts.Shown);
     });
 
-    /// <summary>A move's toast offers Show and Undo side by side, and the second takes its own press (D.6).</summary>
     [Fact]
-    public Task A_toasts_second_offer_takes_its_own_press() => HeadlessSession.On(() =>
+    public Task A_moves_only_action_is_Undo_and_it_stays_available_with_keyboard_focus() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-toast-second-");
-        var shown = 0;
+        using var shell = new RenderedShell("keypaste-toast-move-");
         var undone = 0;
-        shell.Shell.ShowToast("Moved to Work.", ToastTone.Success, new ToastAction("Show", () => shown++), new ToastAction("Undo", () => undone++));
-        RenderedShell.Drain();
+        shell.Shell.ShowToast("Moved to Work.", ToastTone.Success, new ToastAction("Undo", () => undone++));
+        shell.Settle();
+
         shell.Frame();
+        var notice = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.DataContext is Toast);
+        var buttons = notice.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToArray();
+        Assert.Equal(2, buttons.Length);
+        var undo = buttons.Single(button => button.Content as string == "Undo");
+        var close = buttons.Single(button => button != undo);
+        Assert.Equal("Dismiss", AutomationProperties.GetName(close));
+        var frame = Assert.Single(notice.GetVisualChildren().OfType<Border>());
+        Assert.Equal(36, notice.Bounds.Height);
+        Assert.Equal(new Size(26, 26), close.Bounds.Size);
+        Assert.Equal(14, frame.Padding.Left);
+        Assert.Equal(8, notice.Bounds.Width - close.TranslatePoint(new Point(close.Bounds.Width, 0), notice)!.Value.X);
+        Assert.Equal(0, frame.BorderThickness.Left);
+        Assert.Equal(2, frame.BoxShadow.Count);
+        Assert.Equal(1, frame.BoxShadow[1].Spread);
+        var hit = Hit(shell.Window, undo);
+        Assert.True(hit is Visual visual && (visual == undo || undo.IsVisualAncestorOf(visual)), $"Undo did not take the press: {hit}");
 
-        var second = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastSecondOffer");
-        Assert.True(second.IsEffectivelyVisible);
-        Assert.Equal("Undo", second.Content);
-        var hit = Hit(shell.Window, second);
-        Assert.True(hit is Visual visual && (visual == second || second.IsVisualAncestorOf(visual)), $"Undo did not take the press: {hit}");
+        Assert.True(undo.Focus(NavigationMethod.Tab));
+        shell.Clock.Advance(TimeSpan.FromMinutes(1));
+        shell.Settle();
+        Assert.True(undo.IsFocused);
+        Assert.Single(shell.Shell.Toasts.Shown);
+        WindowInput.Tap(shell.Window, undo);
+        shell.Settle();
 
-        second.Command!.Execute(null);
-        RenderedShell.Drain();
-
-        Assert.Equal((0, 1), (shown, undone));
+        Assert.Equal(1, undone);
         Assert.Empty(shell.Shell.Toasts.Shown);
     });
 
@@ -126,6 +145,71 @@ public sealed class ToastHitTests
         var hit = Hit(shell.Window, clear);
 
         Assert.True(hit is Visual visual && (visual == clear || clear.IsVisualAncestorOf(visual)), $"Clear now did not take the press: {hit}");
+    });
+
+    [Fact]
+    public Task Leaving_the_action_and_the_pointer_restarts_the_timer() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toast-focus-");
+        shell.Shell.ShowToast("Saved.", ToastTone.Success);
+        shell.Frame();
+        var toast = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.DataContext is Toast);
+        var dismiss = toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss");
+        Assert.True(dismiss.Focus(NavigationMethod.Tab));
+        WindowInput.Hover(shell.Window, toast);
+        Assert.True(shell.Named<Button>("NewButton").Focus(NavigationMethod.Tab));
+        shell.Clock.Advance(TimeSpan.FromMinutes(1));
+        shell.Settle();
+        Assert.Single(shell.Shell.Toasts.Shown);
+        WindowInput.Hover(shell.Window, shell.Named<Control>("TitleBar"));
+        Assert.False(toast.IsPointerOver || toast.IsKeyboardFocusWithin);
+        shell.Clock.Advance(ToastStack.DurationOf("Saved."));
+        shell.Settle();
+        Assert.Empty(shell.Shell.Toasts.Shown);
+    });
+
+    [Fact]
+    public Task Dismissal_only_clears_the_live_line_if_that_notice_spoke_last() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        const string words = "Saved example.txt. The file isn't encrypted.";
+        var reports = shell.Shell.Toasts;
+        reports.SavedCopy(words, shell.Session.Identity!.Key);
+        shell.Settle();
+        reports.SavedCopy(words, shell.Session.Identity!.Key);
+        shell.Settle();
+        var live = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live"));
+        Assert.Equal(words, live.Text);
+        reports.Shown[0].CloseCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(words, live.Text);
+        Assert.Single(reports.Shown).CloseCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(string.Empty, live.Text);
+    });
+
+    [Fact]
+    public Task A_stack_of_warnings_keeps_the_first_and_last_dismissals_reachable() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toast-overflow-");
+        shell.Window.Height = 640;
+        for (var i = 0; i < 20; i++)
+        {
+            shell.Shell.Toasts.SavedCopy($"Saved copy {i}. The file isn't encrypted.", shell.Session.Identity!.Key);
+        }
+
+        shell.Settle();
+        var reports = shell.Window.GetVisualDescendants().OfType<ToastBox>().Where(box => box.DataContext is Toast).ToArray();
+        Assert.Equal(20, reports.Length);
+        foreach (var box in new[] { reports[^1], reports[0] })
+        {
+            var dismiss = box.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss");
+            Assert.True(dismiss.Focus(NavigationMethod.Tab));
+            shell.Settle();
+            shell.Frame();
+            var hit = Hit(shell.Window, dismiss);
+            Assert.True(hit is Visual visual && (visual == dismiss || dismiss.IsVisualAncestorOf(visual)), $"Dismiss at {dismiss.TranslatePoint(default, shell.Window)} is out of reach: {hit}");
+        }
     });
 
     private static IInputElement? Hit(Window window, Control control) =>

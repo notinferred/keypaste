@@ -212,7 +212,33 @@ public sealed class ProjectsJourneyTests
                 Assert.False(File.Exists(Path.Combine(fixture.Home, KeypasteHome.ProjectsFileName)));
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
-                Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));
+                var offer = Named<ToastBox>(main, "MoveBanner");
+                var import = ByCommand(main, project.Folder.BeginMoveCommand);
+                Assert.Equal("Import…", import.Content);
+                var source = Path.Combine(billingDirectory, ".env");
+                var beforeImport = File.ReadAllBytes(source);
+                Unchanged(vault, () => Press(main, import));
+                Assert.True(project.Folder.IsReviewingMove);
+                Assert.False(offer.IsEffectivelyVisible);
+                Assert.Equal("FOLDER_KEY", Assert.Single(project.Folder.MoveRows).Key);
+                Assert.DoesNotContain(_moved, AutomationNames(main));
+                Unchanged(vault, () => Press(main, ByCommand(main, project.Folder.CancelMoveCommand)));
+                Assert.True(offer.IsEffectivelyVisible);
+
+                // Dismiss the discovery, then choose the very same file from the project's menu.
+                var dismiss = ByCommand(main, project.Folder.DismissCommand);
+                Assert.Equal("Dismiss", AutomationProperties.GetName(dismiss));
+                Unchanged(vault, () => Press(main, dismiss));
+                project.Folder.Refresh(project.Folder.Stages);
+                Assert.False(offer.IsEffectivelyVisible);
+                Assert.False(project.Folder.OffersMove);
+                Assert.True(project.Folder.ChooseFileCommand.CanExecute(null));
+                picker.DotEnvPath = source;
+                Unchanged(vault, () => ChooseFromMore(main, "ProjectImportEnv"));
+                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review after dismissal");
+                Assert.Equal(PathIdentity.Canonical(billingDirectory), picker.StartedIn);
+                Assert.Equal(beforeImport, File.ReadAllBytes(source));
+                Assert.False(File.Exists(Path.Combine(billingDirectory, EnvReferenceFile.FileName)));
                 // The row's own words; its type menu and link command are objects of their own, compared by what they say.
                 Assert.Equal(
                     [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", "secret, guessed")],
@@ -277,7 +303,14 @@ public sealed class ProjectsJourneyTests
     {
         Press(window, Named<Button>(window, "ProjectMore"));
         var menu = Assert.IsAssignableFrom<MenuFlyout>(Named<Button>(window, "ProjectMore").Flyout);
-        menu.Items.OfType<MenuItem>().Single(entry => entry.Name == item).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        var entry = menu.Items.OfType<MenuItem>().Single(candidate => candidate.Name == item);
+        if (item == "ProjectImportEnv")
+        {
+            Assert.Equal("Import .env…", entry.Header);
+            Assert.True(entry.IsEffectivelyVisible && entry.IsEffectivelyEnabled);
+        }
+
+        entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         WindowInput.Drain();
     }

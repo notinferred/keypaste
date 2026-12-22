@@ -156,9 +156,16 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Contains("signed by someone other than keypaste's developer, so nothing changed", updates.Status, StringComparison.Ordinal);
         Assert.True(updates.ShowsNotice);
         Assert.Equal(updates.Status, updates.NoticeText);
-        Assert.True(updates.NoticeOffersUpdateNow);
+        Assert.False(updates.NoticeOffersUpdateNow);
         Assert.False(updates.NoticeOffersDisable);
         Assert.True(updates.UpdateCommand.CanExecute(null));
+        Assert.True(updates.ShowsResult);
+        Assert.False(updates.ShowsReadyStrip);
+        Assert.Equal("Open keypaste.com", updates.ResultAction);
+        Assert.True(updates.ResultCommand!.CanExecute(null));
+        updates.ResultCommand.Execute(null);
+        Assert.Equal("https://keypaste.com/download/", Assert.Single(_web.Opened).AbsoluteUri);
+        Assert.Equal(UpdateState.Refused, updates.State);
         Assert.Empty(_relaunched);
 
         _clock.Advance(AppUpdates.InstallAtQuitAfter);
@@ -228,7 +235,9 @@ public sealed class AppUpdatesTests : IDisposable
 
         Assert.Equal(UpdateState.Refused, updates.State);
         Assert.True(updates.OffersUpdateNow);
-        Assert.True(updates.NoticeOffersUpdateNow);
+        Assert.False(updates.NoticeOffersUpdateNow);
+        Assert.Equal(Strings.OpenKeypasteCom, updates.ResultAction);
+        Assert.True(updates.UpdateCommand.CanExecute(null));
     }
 
     [Fact]
@@ -558,6 +567,11 @@ public sealed class AppUpdatesTests : IDisposable
 
             Assert.True(updates.ShowsNotice);
             Assert.Equal("Updated to 1.0.0.", updates.NoticeText);
+            Assert.True(updates.ShowsResult);
+            Assert.False(updates.ShowsReadyStrip);
+            Assert.False(updates.ResultIsWarning);
+            Assert.Equal(Strings.WhatsNew, updates.ResultAction);
+            Assert.Same(updates.WhatsNewCommand, updates.ResultCommand);
             Assert.False(updates.NoticeOffersUpdateNow);
             Assert.Null(updates.NoticeNotes);
             Assert.Null(new DesktopPreferences(_home.Path).Current.UpdateInstalled);

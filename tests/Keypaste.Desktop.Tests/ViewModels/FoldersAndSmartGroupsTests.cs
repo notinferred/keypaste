@@ -101,9 +101,9 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.NotNull(_session.Unlocked!.Find(new EntryName(string.Empty, "github")));
     }
 
-    /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Show opens the folder it went to with it selected.</summary>
+    /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Undo restores it without changing folders.</summary>
     [Fact]
-    public void An_item_moved_out_of_the_folder_in_view_leaves_its_list_and_Show_opens_where_it_went()
+    public void An_item_moved_out_of_the_folder_in_view_leaves_its_list_and_Undo_returns_it()
     {
         using var shell = Shell();
         shell.SelectedSidebarRow = Folder(shell, "Work");
@@ -119,14 +119,16 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         var toast = Assert.Single(shell.Toasts.Shown);
         Assert.Equal("Moved to Work / AWS.", toast.Message);
 
+        Assert.Equal("Undo", toast.OfferLabel);
         toast.ActCommand.Execute(null);
+        (entries.UndoCommand.ExecutionTask ?? Task.CompletedTask).Finish();
 
-        Assert.Equal(Folder(shell, "Work / AWS"), shell.SelectedSidebarRow);
-        Assert.Equal("github", Items(shell).Selected?.Title);
+        Assert.Equal(Folder(shell, "Work"), shell.SelectedSidebarRow);
+        Assert.Contains("github", Items(shell).Rows.Select(row => row.Title));
         Assert.Empty(shell.Toasts.Shown);
     }
 
-    /// <summary>The moved items leave a list that no longer holds them at once, and a toast says where they went, with Show and Undo.</summary>
+    /// <summary>The moved items leave a list that no longer holds them at once, and a toast says where they went, with Undo.</summary>
     [Fact]
     public void Several_chosen_items_move_to_a_folder_in_one_save_and_Undo_moves_each_back()
     {
@@ -146,7 +148,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Null(entries.Notice);
         var toast = Assert.Single(shell.Toasts.Shown);
         Assert.Equal("Moved 2 items to Work / AWS.", toast.Message);
-        Assert.Equal(("Show", "Undo"), (toast.OfferLabel, toast.SecondOfferLabel));
+        Assert.Equal("Undo", toast.OfferLabel);
         Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work/AWS", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work/AWS", "gmail")));
         Assert.Equal("3", Folder(shell, "Work / AWS").Count);
@@ -155,7 +157,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal("github", entries.Selected?.Title);
         Assert.Equal("Work/AWS", entries.Selected?.GroupPath);
 
-        toast.ActSecondCommand.Execute(null);
+        toast.ActCommand.Execute(null);
         (entries.UndoCommand.ExecutionTask ?? Task.CompletedTask).Finish();
 
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work", "github")));

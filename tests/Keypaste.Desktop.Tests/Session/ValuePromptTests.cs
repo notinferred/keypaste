@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -84,12 +85,12 @@ public sealed class ValuePromptTests
             window.UpdateLayout();
             Assert.True(notice.IsEffectivelyVisible);
             Assert.True(notice.Bounds is { Width: > 0, Height: > 0 });
-            Assert.Equal(Resources.Strings.CaptureHideFailed, notice.FindControl<TextBlock>("CaptureNotice")!.Text);
+            Assert.Equal(Resources.Strings.CaptureHideFailed, notice.FindControl<ToastBox>("CaptureNotice")!.Message);
             AssertNothingFocused(window, "the notice took focus");
             Tap(window, PhysicalKey.Tab);
             Assert.True(window.FindControl<Control>("ValueInput")!.IsKeyboardFocusWithin);
 
-            notice.FindControl<Button>("DismissCaptureNotice")!.Command!.Execute(null);
+            notice.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss").Command!.Execute(null);
             WindowInput.Drain();
             Assert.False(notice.IsVisible);
             Assert.Equal(Resources.Strings.CaptureHideFailed, warning.Error);
@@ -151,7 +152,19 @@ public sealed class ValuePromptTests
             Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.True(window.FindControl<ListBox>("SaveTargets")!.IsVisible);
             Assert.EndsWith("claude-code isn't given it now; if it asks for it later, you're asked every time.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
-            prompt.ChosenSave = prompt.SaveRows[1];
+            var targets = window.FindControl<ListBox>("SaveTargets")!;
+            var chosen = Assert.IsType<ListBoxItem>(targets.ContainerFromIndex(0));
+            Assert.True(chosen.IsSelected);
+            Assert.Same(prompt.SaveRows[0], prompt.ChosenSave);
+            Assert.Equal(prompt.SaveRows[0].Spoken, Avalonia.Automation.AutomationProperties.GetName(chosen));
+            Assert.True(Assert.Single(chosen.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.True(chosen.Focus(NavigationMethod.Tab));
+            Tap(window, PhysicalKey.ArrowDown);
+            WindowInput.Drain();
+            Assert.Same(prompt.SaveRows[1], prompt.ChosenSave);
+            Assert.False(chosen.IsSelected);
+            Assert.False(Assert.Single(chosen.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.False(prompt.IsAnswered);
             Click(window, "AllowOnce");
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "sk_test_saved", 1), await asking.WaitAsync(_wait, Token));
@@ -199,7 +212,14 @@ public sealed class ValuePromptTests
             Assert.True(prompt.OnLinkStep);
             Assert.Null(prompt.ChosenLink);
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
-            prompt.ChosenLink = prompt.LinkRows[0];
+            var targets = window.FindControl<ListBox>("LinkTargets")!;
+            Assert.Equal(-1, targets.SelectedIndex);
+            var first = Assert.IsType<ListBoxItem>(targets.ContainerFromIndex(0));
+            Assert.False(Assert.Single(first.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            WindowInput.Tap(window, first);
+            Assert.Same(prompt.LinkRows[0], prompt.ChosenLink);
+            Assert.True(Assert.Single(first.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
+            Assert.False(prompt.IsAnswered);
             WindowInput.Drain();
             Assert.Contains("also brings STRIPE_WEBHOOK_SECRET", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
@@ -234,7 +254,9 @@ public sealed class ValuePromptTests
             await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "QuestionText"));
+            Assert.Equal("Run this command with a value for STRIPE_KEY?", Text(window, "QuestionText"));
+            Assert.Equal("Use once: this command gets it this time and keypaste keeps nothing.", Text(window, "ConsequenceText"));
+            Assert.StartsWith("Run npm run seed with a value for STRIPE_KEY?", Assert.IsType<ValuePromptViewModel>(window.DataContext).Opening, StringComparison.Ordinal);
             Assert.Equal("$ npm run seed", Text(window, "BoxText"));
             Assert.Equal("in ~/code/myapp", Text(window, "BoxFolderText"));
             var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");

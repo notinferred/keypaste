@@ -101,7 +101,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand))]
     internal partial FolderEnvScan? Scan { get; private set; }
 
-    /// <summary>Whether the banner offers Import…: the folder's <c>.env</c> holds plain values under names its stage lacks, and Not now was not pressed.</summary>
+    /// <summary>Whether the notice offers Import… for names the stage lacks and the person has not dismissed the offer.</summary>
     internal bool OffersMove => !_dismissed && Scan is { OffersMove: true };
 
     /// <summary>"Found a .env in this folder with 6 variables that aren't in dev yet."</summary>
@@ -109,7 +109,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ? UseText.FoundDotEnv(scan.NotInStage.Count, EnvProfileNames.Default)
         : string.Empty;
 
-    /// <summary>The banner's tooltip: the whole folder.</summary>
+    /// <summary>The notice's tooltip: the whole folder.</summary>
     internal string FolderTip => Folder is { } folder ? Shown(folder) : string.Empty;
 
     /// <summary>Whether the move's review waits for an answer.</summary>
@@ -260,7 +260,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         UndoRecord = null;
     }
 
-    /// <summary>Not now: hides the banner until the project is opened again.</summary>
+    /// <summary>Hides the notice until the project is opened again. The project's menu still offers import.</summary>
     [RelayCommand]
     private void Dismiss()
     {

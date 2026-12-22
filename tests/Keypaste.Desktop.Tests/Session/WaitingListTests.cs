@@ -356,7 +356,7 @@ public sealed class WaitingListTests
             card.UpdateLayout();
             Assert.True(warning.IsEffectivelyVisible);
             Assert.True(warning.Bounds is { Width: > 0, Height: > 0 });
-            Assert.Equal(Resources.Strings.CaptureHideFailed, warning.FindControl<TextBlock>("CaptureNotice")!.Text);
+            Assert.Equal(Resources.Strings.CaptureHideFailed, warning.FindControl<ToastBox>("CaptureNotice")!.Message);
             Assert.False(app.Main.IsVisible);
             screen.CaptureWarning.Report(null);
             WindowInput.Drain();

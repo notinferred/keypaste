@@ -537,6 +537,21 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [RelayCommand]
     private void DismissError() => Error = null;
 
+    [RelayCommand]
+    private void DismissNotice() => Notice = null;
+
+    private void ReportAttachment(string message, bool saved, AppVaultSession session)
+    {
+        if (saved && SavedCopy is { } warning)
+        {
+            warning(message, session);
+        }
+        else
+        {
+            Toast?.Invoke(message, ToastTone.Information);
+        }
+    }
+
     /// <summary>What the last deletion did, or null.</summary>
     /// <remarks>
     /// Reported after the act, from the outcome core returned, so a vault whose recycle bin was
@@ -665,6 +680,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Shows a toast, such as the vault a new item was saved in.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }
+
+    internal Action<string, AppVaultSession>? SavedCopy { get; init; }
 
     /// <summary>⌘N: the form of the kind the place holds, or a login's where it holds every kind.</summary>
     internal RelayCommand BeginAddCommand { get; }
@@ -947,7 +964,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { Clock = Clock, Tell = said => Toast?.Invoke(said, ToastTone.Information), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { Clock = Clock, Tell = (said, saved) => ReportAttachment(said, saved, session), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;

@@ -439,6 +439,23 @@ internal static partial class ScreenDrawing
         return null;
     }
 
+    // The extra username on a Trash report identifies the other login with the same title and folder.
+    private static (string Title, string Username)? DeletedNamesake(DrawnSample sample)
+    {
+        if (sample.Toast is { Icon: "other", Words: var words } && sample.Item is { Title: var title }
+            && OpenFolder(sample).Length > 0 && words.StartsWith(title + " (", StringComparison.Ordinal)
+            && words.EndsWith(") moved to Trash", StringComparison.Ordinal))
+        {
+            var username = words[(title.Length + 2)..^") moved to Trash".Length];
+            if (username.Length > 0 && username != Username(sample.Fields))
+            {
+                return (title, username);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Does what leaves the toast a sample draws after an event: moves the named item to Trash, deletes the named field of the open item, or
     /// copies the named field; each item or field the toast names is put in the vault first, since the sample lists what remains.
@@ -458,7 +475,7 @@ internal static partial class ScreenDrawing
             act = (shell, entries) =>
             {
                 var open = entries.Selected;
-                entries.Selected = entries.Rows.First(row => row.Title == title);
+                entries.Selected = entries.Rows.Single(row => row.DisplayName == title);
                 Wait(entries.DeleteCommand.PressAsync());
 
                 if (entries.ConfirmDeleteCommand.CanExecute(null))
@@ -466,7 +483,7 @@ internal static partial class ScreenDrawing
                     Wait(entries.ConfirmDeleteCommand.PressAsync());
                 }
 
-                entries.Selected = entries.Rows.First(row => row.Title == open!.Title);
+                entries.Selected = entries.Rows.Single(row => row.Uuid == open!.Uuid);
                 return true;
             };
             return title;

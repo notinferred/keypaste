@@ -518,9 +518,9 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(1, searched);
     }
 
-    /// <summary>One toast shows at a time at the window's foot: a ready update's notice waits while a toast shows and comes back after it.</summary>
+    /// <summary>The ready strip stays in place while a toast floats above it.</summary>
     [Fact]
-    public async Task The_update_notice_gives_way_to_a_toast_and_comes_back_after_it()
+    public async Task The_update_notice_stays_in_place_with_a_toast()
     {
         using var updater = new Session.QuitIntoUpdateTests.ReadyUpdater();
         using var updates = new AppUpdates(updater, new DesktopPreferences(_fixture.Home), _clock, action => action());
@@ -532,12 +532,51 @@ public sealed class ShellViewModelTests : IDisposable
         await updates.CheckNowCommand.ExecuteAsync(null);
         Assert.True(shell.ShowsUpdateNotice);
 
+        Assert.True(told > 0);
+        var ready = told;
         shell.ShowToast("Copied the username.", ToastTone.Success);
-        Assert.False(shell.ShowsUpdateNotice);
+        Assert.Single(shell.Toasts.Shown);
+        Assert.True(shell.ShowsUpdateNotice);
 
         _clock.Advance(ToastStack.DurationOf("Copied the username."));
         Assert.True(shell.ShowsUpdateNotice);
-        Assert.True(told >= 3);
+        Assert.Empty(shell.Toasts.Shown);
+        Assert.Equal(ready, told);
+    }
+
+    [Fact]
+    public void A_queued_expiry_cannot_remove_a_report_held_and_restarted_or_run_an_old_action()
+    {
+        var queued = new Queue<Action>();
+        using var reports = new ToastStack(_clock, queued.Enqueue);
+        var invoked = false;
+        reports.Show("Moved.", ToastTone.Success, new ToastAction("Undo", () => invoked = true));
+        var toast = Assert.Single(reports.Shown);
+        _clock.Advance(ToastStack.DurationOf(toast.Message));
+        toast.Hold();
+        toast.Release();
+        queued.Dequeue()();
+        Assert.Same(toast, Assert.Single(reports.Shown));
+        _clock.Advance(ToastStack.DurationOf(toast.Message));
+        queued.Dequeue()();
+        Assert.Empty(reports.Shown);
+        toast.ActCommand.Execute(null);
+        Assert.False(invoked);
+    }
+
+    [Fact]
+    public void Lock_withdraws_only_the_owning_vault_s_saved_copy_warnings_even_when_held()
+    {
+        using var reports = new ToastStack(_clock, action => action());
+        reports.SavedCopy("First.", "first");
+        reports.SavedCopy("Second.", "second");
+        reports.IsHeld = true;
+        reports.SavedCopy("Third.", "first");
+        reports.KeepSavedCopiesFrom(["second"]);
+        reports.IsHeld = false;
+        Assert.Equal("Second.", Assert.Single(reports.Shown).Message);
+        reports.KeepSavedCopiesFrom([]);
+        Assert.Empty(reports.Shown);
     }
 
     [Fact]

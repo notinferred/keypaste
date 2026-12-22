@@ -178,10 +178,35 @@
       </Style>
     </ControlTheme>
 
+    <ControlTheme x:Key="OptionRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="{StaticResource KpCardOptionPad}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpOptionRowHeight}" />
+      <Setter Property="Height" Value="{StaticResource KpOptionRowHeight}" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="RadioRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="{StaticResource KpRadioRowPad}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
+    </ControlTheme>
+
     <ControlTheme x:Key="{x:Type ListBox}" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
       <Style Selector="^">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
+      </Style>
+      <Style Selector="^.claim-options">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource OptionRow}" />
+      </Style>
+      <Style Selector="^.claim-choices">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource RadioRow}" />
       </Style>
       <Style Selector="^.line-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource LineRow}" />

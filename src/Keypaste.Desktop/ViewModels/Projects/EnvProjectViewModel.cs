@@ -260,6 +260,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal bool HasRecordNotice => RecordNotice is not null;
 
+    [RelayCommand]
+    private void DismissRecordNotice() => RecordNotice = null;
+
     /// <summary>The project's profiles: <c>dev</c> first, protected ones last.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<EnvProfileInfo> Profiles { get; private set; } = [];
@@ -366,7 +369,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         newValue?.ConfirmRemove(true);
     }
 
-    /// <summary>Whether a form, preview or confirmation is open, or a variable ready to save, whose action then takes the accent from the folder banner's Move into keypaste.</summary>
+    /// <summary>Whether a form, preview or confirmation is open or a variable is ready to save.</summary>
     internal bool IsFormOpen => Paste.CanSaveNew || IsAnotherFormOpen;
 
     /// <summary>Whether the add row's Save takes the accent: a variable is ready to save and no other form holds it.</summary>

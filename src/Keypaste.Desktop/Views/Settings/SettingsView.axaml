@@ -391,8 +391,8 @@
                                 AutomationProperties.Name="{x:Static res:Strings.YubiKey}" />
                       <StackPanel Classes="field-stack" IsVisible="{Binding AttachHardwareKey}">
                         <StackPanel Classes="choice-row">
-                          <RadioButton Classes="cell" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot1}" IsChecked="{Binding NewSlotOne}" />
-                          <RadioButton Classes="cell" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot2}" IsChecked="{Binding NewSlotTwo}" />
+                          <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot1}" IsChecked="{Binding NewSlotOne}" />
+                          <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot2}" IsChecked="{Binding NewSlotTwo}" />
                         </StackPanel>
                         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX754e43}" />
                       </StackPanel>

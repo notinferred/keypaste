@@ -105,14 +105,14 @@
           <StackPanel IsVisible="{Binding ShowsForm}">
             <!-- What the link carries (201): the whole item, or one field chosen from its menu. -->
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatToShare}" />
-            <RadioButton x:Name="ShareWholeItem" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsWholeItem}"
+            <RadioButton x:Name="ShareWholeItem" Classes="radio-row" GroupName="ShareWhat" IsChecked="{Binding IsWholeItem}"
                          AutomationProperties.Name="{x:Static res:Strings.WholeItem}">
               <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
                 <TextBlock Text="{x:Static res:Strings.WholeItem}" />
                 <TextBlock Grid.Column="1" Classes="count" Text="{Binding WholeItemCount}" />
               </Grid>
             </RadioButton>
-            <RadioButton x:Name="ShareOneField" Classes="sheets-choice" GroupName="ShareWhat" IsChecked="{Binding IsOneField}"
+            <RadioButton x:Name="ShareOneField" Classes="radio-row" GroupName="ShareWhat" IsChecked="{Binding IsOneField}"
                          AutomationProperties.Name="{x:Static res:Strings.OneField}">
               <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
                 <TextBlock Text="{x:Static res:Strings.OneField}" />

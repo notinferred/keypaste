@@ -34,7 +34,7 @@
             WindowDecorationProperties.ElementRole="TitleBar" />
 
     <!-- The update notice in the notice strip at the unlock screen's foot, as the shell draws it at its own. -->
-    <views:UpdateNoticeView Name="UpdateNoticeHost"
+    <views:UpdateNoticeView Name="UpdateNoticeHost" DataContext="{Binding $parent[shell:MainWindow].Updates}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Bottom" />
 
@@ -45,8 +45,8 @@
           <TextBlock Name="FirstCloseTitle" Classes="dialog-title" TextWrapping="Wrap" />
           <TextBlock Name="FirstCloseLine" Classes="sheet-sub" TextWrapping="Wrap" />
           <StackPanel Classes="labelled">
-            <RadioButton Name="KeepRunning" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.KeepRunning}" />
-            <RadioButton Name="QuitWhenClosed" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.QuitWhenClosed}" />
+            <RadioButton Name="KeepRunning" GroupName="FirstClose" Classes="radio-row" Content="{x:Static res:Strings.KeepRunning}" />
+            <RadioButton Name="QuitWhenClosed" GroupName="FirstClose" Classes="radio-row" Content="{x:Static res:Strings.QuitWhenClosed}" />
           </StackPanel>
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
             <TextBlock Text="{x:Static res:Strings.FirstCloseSettingsNote}" />

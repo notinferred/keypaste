@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
@@ -84,11 +85,25 @@ public sealed class DroppedEditTests
             var shell = Current(main);
             shell.UnlockedElsewhere(second.Session);
             var buffer = Draft(shell, target.Session);
-            vaults.LockAlone(lockAnchor ? first : second);
+            var locked = lockAnchor ? first : second;
+            var remaining = lockAnchor ? second : first;
+            const string active = "Saved the other vault’s unencrypted copy.";
+            const string privatePath = "saved-copy/owner.txt";
+            shell.Toasts.SavedCopy(active, remaining.Session.Identity!.Key);
+            shell.Toasts.SavedCopy(privatePath, locked.Session.Identity!.Key);
+            Rendering.WindowInput.Drain();
+            Assert.Contains(main.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == privatePath && text.IsEffectivelyVisible && !text.Classes.Contains("live"));
+            Assert.Contains(main.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == privatePath && text.Classes.Contains("live"));
+            vaults.LockAlone(locked);
             Rendering.WindowInput.Drain();
             Assert.True(buffer.IsZeroed);
             Assert.IsType<LockedVaultViewModel>(Current(main).Content);
             var after = Current(main);
+            Assert.DoesNotContain(after.Toasts.Shown, toast => toast.Message == privatePath);
+            Assert.DoesNotContain(main.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == privatePath);
+            var stillOpen = Assert.Single(after.Toasts.Shown, toast => toast.Message == active);
+            stillOpen.CloseCommand.Press();
+            Assert.DoesNotContain(after.Toasts.Shown, toast => toast.Message == active);
             if (target.Session.IsUnlocked)
             {
                 AssertOpensOnly(after, target.Session);

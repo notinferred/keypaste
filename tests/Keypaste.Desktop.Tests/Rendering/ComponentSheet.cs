@@ -10,6 +10,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Items;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -83,6 +85,9 @@ internal static class ComponentSheet
         ("checkbox-on", 60, 32, () => new CheckBox { IsChecked = true }),
         ("radio-off", 60, 32, () => new RadioButton { IsChecked = false }),
         ("radio-on", 60, 32, () => new RadioButton { IsChecked = true }),
+        ("radio-row", 488, 54, () => new RadioButton { Tag = "stretch", Classes = { "radio-row" }, Content = "Personal", IsChecked = true }),
+        ("option-row", 364, 50, OptionRow),
+        ("progress", 276, 19, () => new ProgressBar { Tag = "stretch", Classes = { "thin" }, Value = 60 }),
 
         ("tag", 120, 36, () => Chip("Login")),
         ("tag-ok", 120, 36, () => Chip("Reaches", "ok")),
@@ -98,7 +103,7 @@ internal static class ComponentSheet
 
         ("note-warn", 420, 56, () => new Note { Classes = { "warn" }, Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
         ("note-info", 420, 56, () => new Note { Tag = "stretch", Content = Text("The vault was changed on another computer.") }),
-        ("toast", 360, 52, () => new ToastBox { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { Text("Moved to Trash"), Button("Undo", "link") } } }),
+        ("toast", 360, 52, () => new ToastBox { Message = "Moved to Trash", ActionText = "Undo" }),
         ("menu", 240, 120, () => Menu(("Rename", null), ("Move…", _pointed), (null, null), ("Move to Trash", "danger"))),
         ("sheet", 360, 120, () => new SheetBox { Tag = "stretch", Content = new StackPanel { Spacing = 6, Children = { Text("Share a copy", "dialog-title"), Text("Anyone with the link can open it once.", "subtitle") } } }),
     ];
@@ -143,6 +148,8 @@ internal static class ComponentSheet
         ["checkbox-on"] = ["DX-036"],
         ["radio-off"] = ["DX-036"],
         ["radio-on"] = ["DX-036"],
+        ["radio-row"] = ["DX-036"],
+        ["option-row"] = ["DX-027"],
         ["tag-ok"] = ["DX-050"],
         ["tag-warn"] = ["DX-049"],
         ["tag-danger"] = ["DX-048"],
@@ -166,6 +173,7 @@ internal static class ComponentSheet
         ["text-label"] = "the type scale is DESIGN's values, with no taxonomy value of its own",
         ["section-header"] = "a section's label has no taxonomy value",
         ["tag"] = "a neutral tag has no taxonomy value; the toned ones take their tone's",
+        ["progress"] = "continuous progress has no taxonomy entry",
         ["keycap"] = "a key hint has no taxonomy value",
         ["note-info"] = "an informing note has no tone value; Warning, Success and Danger have",
         ["icon-tile-quiet"] = "a quiet tile has no taxonomy value; the toned ones take their tone's",
@@ -216,11 +224,11 @@ internal static class ComponentSheet
     internal static Window Cell(Control part, int width, int height)
     {
         part.HorizontalAlignment = part is Control { Tag: "stretch" } or ListBox or TextBox ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        // The switch's hit area extends above and below the track, which stays centred in the cell.
-        part.VerticalAlignment = part is ToggleSwitch ? VerticalAlignment.Center : VerticalAlignment.Top;
+        // A standalone choice keeps its full hit area around the mark.
+        part.VerticalAlignment = part is ToggleSwitch or CheckBox or RadioButton ? VerticalAlignment.Center : VerticalAlignment.Top;
         var padding = part switch
         {
-            ToggleSwitch => new Thickness(_inset, 0),
+            ToggleSwitch or CheckBox or RadioButton => new Thickness(_inset, 0),
             // Reserving a second inset below the menu brings up scroll buttons over the last row.
             MenuFlyoutPresenter => new Thickness(_inset, _inset, _inset, 0),
             _ => new Thickness(_inset),
@@ -259,6 +267,21 @@ internal static class ComponentSheet
     }
 
     // The sidebar's place row, its count at the end, in the sidebar's list.
+    private static ListBox OptionRow()
+    {
+        var card = new ItemPickWindow();
+        var list = new ListBox
+        {
+            Classes = { "claim-options" },
+            ItemTemplate = card.FindControl<ListBox>("Candidates")!.ItemTemplate,
+            ItemsSource = new[] { new PickRow("Stripe › Secret key", "Personal", "Password", false) { Username = "Personal" } },
+            SelectedIndex = 0,
+        };
+        list.Styles.Add(new StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Theme/Patterns/Prompts.axaml") });
+        card.Close();
+        return list;
+    }
+
     private static ListBox NavRow(string text, string count, bool selected = false)
     {
         var title = Text(text);

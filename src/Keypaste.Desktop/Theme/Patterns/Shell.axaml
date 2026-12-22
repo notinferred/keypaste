@@ -13,7 +13,6 @@
       Border.side-pane        the sidebar and the rail, on the sidebar's tint with a hairline at their right
       Grid.content-column     the place in view, on the item pane's tint unless it draws its own panes (own-panes)
       StackPanel.notices      every notice at the window's foot; StackPanel.toasts the toasts just above them
-      Grid.toast-row          a notice's or a toast's icon, sentence and actions
   -->
 
   <!-- The title bar takes presses over the tints that follow the panes beneath it. -->
@@ -145,73 +144,12 @@
     <Setter Property="Spacing" Value="{StaticResource KpToastsSpacing}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
   </Style>
+  <!-- A short stack casts its shadow outside the viewport. Clip while scrolling so the foot strips remain clear. -->
+  <Style Selector="ScrollViewer.reports:not(.overflow), ScrollViewer.reports:not(.overflow) /template/ ScrollContentPresenter">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="StackPanel.toast-list">
     <Setter Property="Spacing" Value="{StaticResource KpToastListSpacing}" />
-  </Style>
-  <Style Selector="Grid.toast-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpToastRowColumnSpacing}" />
-  </Style>
-  <!-- The icon sits on the sentence's first line. -->
-  <Style Selector="Grid.toast-row > ctl|KpIcon, Grid.toast-row > Panel.toast-icon">
-    <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Margin" Value="{StaticResource KpToastIconMargin}" />
-  </Style>
-  <!-- When the clipboard clears: the clock and its words in dim, 7 apart (424). -->
-  <Style Selector="StackPanel.toast-clears">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.toast-clears > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.toast-clears > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.toast-actions">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpToastActionsSpacing}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.toast-body">
-    <Setter Property="Spacing" Value="{StaticResource KpToastBodySpacing}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.toast-body > TextBlock, StackPanel.toast-actions > TextBlock.wraps">
-    <Setter Property="MaxWidth" Value="{StaticResource KpWrapsMaxWidth}" />
-  </Style>
-  <Style Selector="Grid.toast-row.notice > StackPanel.toast-body > TextBlock">
-    <Setter Property="MaxWidth" Value="{StaticResource KpNoticeTextWidth}" />
-  </Style>
-  <Style Selector="StackPanel.toast-links">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{DynamicResource KpToastLinksSpacing}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <!-- A floating notice (DESIGN, Toast): its icon, its sentence in text2 on one line, wrapping only past a notice's width, its actions and ×, 14 apart. -->
-  <Style Selector="Grid.toast-row.floating">
-    <Setter Property="ColumnSpacing" Value="{DynamicResource KpFloatingNoticeSpacing}" />
-  </Style>
-  <Style Selector="Grid.toast-row.floating > Panel.toast-icon">
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="Grid.toast-row.floating > Panel.toast-icon > ctl|KpIcon">
-    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
-  </Style>
-  <Style Selector="Grid.toast-row.floating > Panel.toast-icon > ctl|KpIcon.info">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Grid.toast-row > TextBlock.toast-sentence">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpNoticeTextWidth}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="ctl|ToastBox ctl|HeaderRow">
-    <Setter Property="Spacing" Value="{StaticResource KpRowSpacing}" />
   </Style>
 
   <!-- A dialog the shell asks itself, on DESIGN's sheet: its parts 12 apart, the title row's mark 8 before it, a field's label 4 above it. -->

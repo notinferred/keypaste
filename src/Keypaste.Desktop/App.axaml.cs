@@ -1375,9 +1375,17 @@ internal sealed partial class App : Application, IDisposable
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
                     shell.RememberDroppedEdit(replacing: true);
+                    var copies = shell.Toasts.SavedCopies;
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
                     _shell?.ShowVaultOf(shell.Anchor);
+                    foreach (var copy in copies)
+                    {
+                        if (vaults.Unlocked.Any(vault => vault.Session.Identity?.Key == copy.VaultKey))
+                        {
+                            _shell?.Toasts.SavedCopy(copy.Message, copy.VaultKey);
+                        }
+                    }
                 }
                 else
                 {

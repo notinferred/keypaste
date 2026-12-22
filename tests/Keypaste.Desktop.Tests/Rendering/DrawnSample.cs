@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Tables">The open item's Details rows, each "name | value".</param>
 /// <param name="Menus">Each open menu's lines.</param>
 /// <param name="Search">What the search field holds.</param>
-/// <param name="Strip">The access strip's sentence.</param>
+/// <param name="Strip">The sentence in the access or ready update strip.</param>
 /// <param name="SearchFocus">Whether the search field holds the keyboard.</param>
 /// <param name="Scope">The search's scope pill, where the drawing shows one.</param>
 /// <param name="Filter">The search filter's rows by their labels, while it is open.</param>
@@ -32,6 +32,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Merged">The foot strip's sentence after a merge of another program's save.</param>
 /// <param name="Toast">A notice at the window's foot after an event: its icon, words, lines and link.</param>
 /// <param name="Cards">The request cards a page draws over the desk, where the app draws cards and no window.</param>
+/// <param name="ProgressPercent">The percentage shown by a download in progress.</param>
 internal sealed record DrawnSample(
     string? Vault,
     IReadOnlyList<DrawnPlace>? Sidebar,
@@ -57,7 +58,8 @@ internal sealed record DrawnSample(
     DrawnDrop? Drop = null,
     string? Merged = null,
     DrawnToast? Toast = null,
-    IReadOnlyList<DrawnCard>? Cards = null)
+    IReadOnlyList<DrawnCard>? Cards = null,
+    double? ProgressPercent = null)
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -148,7 +150,12 @@ internal sealed record DrawnSheet(
     string? Note = null,
     IReadOnlyList<string>? Actions = null,
     bool Busy = false,
-    string? NoteText = null);
+    string? NoteText = null,
+    IReadOnlyList<DrawnChoice>? Radios = null,
+    IReadOnlyList<DrawnChoice>? Checks = null);
+
+/// <summary>A sheet's choice as shown, which may differ from its saved setting.</summary>
+internal sealed record DrawnChoice(string Name, bool Chosen);
 
 /// <summary>A tool a Connect sheet found: its name, what was found, whether it is ticked and whether it can't be.</summary>
 internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off);

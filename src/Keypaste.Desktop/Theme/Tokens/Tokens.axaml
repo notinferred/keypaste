@@ -71,6 +71,8 @@
       <!-- Avalonia paints shadows in order. The wider shadow goes first so both the ring and its gap stay visible. -->
       <BoxShadows x:Key="KpFocus">0 0 0 4 #4B93FF, 0 0 0 2 #03060C</BoxShadows>
       <BoxShadows x:Key="KpFocusInset">inset 0 0 0 4 #03060C, inset 0 0 0 2 #4B93FF</BoxShadows>
+      <!-- The surface ring sits outside the notice so the content keeps its full inset. -->
+      <BoxShadows x:Key="KpToastShadow">0 24 60 0 #99000000, 0 0 0 1 #17FFFFFF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
       <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
@@ -282,7 +284,9 @@
   <x:Double x:Key="KpCardTableHeight">118</x:Double>
   <x:Double x:Key="KpCardTableNameMaxWidth">200</x:Double>
   <x:Double x:Key="KpCardWarningGap">6</x:Double>
-  <x:Double x:Key="KpCardOptionHeight">34</x:Double>
+  <x:Double x:Key="KpCardCommandHeight">54</x:Double>
+  <x:Double x:Key="KpCardTargetsMaxHeight">168</x:Double>
+  <Thickness x:Key="KpCardTargetsPad">0,4</Thickness>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
   <Thickness x:Key="KpCardOptionIconMargin">0,0,10,0</Thickness>
@@ -464,9 +468,20 @@
   <x:Double x:Key="KpTagHeight">20</x:Double>
   <x:Double x:Key="KpKeyHintMinWidth">18</x:Double>
   <x:Double x:Key="KpCheckboxSize">14</x:Double>
+  <x:Double x:Key="KpChoiceTargetHeight">24</x:Double>
+  <x:Double x:Key="KpChoiceDisabledOpacity">0.5</x:Double>
+  <x:Double x:Key="KpCheckboxMixedWidth">8</x:Double>
+  <x:Double x:Key="KpCheckboxMixedHeight">2</x:Double>
+  <CornerRadius x:Key="KpCheckboxRadius">4</CornerRadius>
+  <Thickness x:Key="KpCheckboxCaptionGap">9,0,0,0</Thickness>
+  <x:Double x:Key="KpRadioSelectedStroke">4</x:Double>
+  <Thickness x:Key="KpRadioCaptionGap">10,0,0,0</Thickness>
+  <Thickness x:Key="KpRadioRowPad">12,4</Thickness>
+  <!-- The rounded ends meet at half the height of the progress track. -->
+  <CornerRadius x:Key="KpProgressRadius">1.5</CornerRadius>
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
-  <Thickness x:Key="KpFieldFocusAboveError">0,0,0,3</Thickness>
+  <Thickness x:Key="KpFieldFocusAboveError">0,0,0,2</Thickness>
   <x:Double x:Key="KpFormFieldHeight">34</x:Double>
   <!-- The unlock card's window: the card's 380 and its 24 px shadow band each side, as every card's; its requests 10 under its 20 px head row,
        where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
@@ -493,7 +508,8 @@
   <Thickness x:Key="KpTypeLegendMargin">10,10,0,0</Thickness>
   <!-- A drop (ctl:DropCue): its frame 6 inside the target, its caption's icon 9 from its words, which wrap past 400. -->
   <Thickness x:Key="KpDropFrameInset">6</Thickness>
-  <x:Double x:Key="KpDropCaptionSpacing">9</x:Double>
+  <Thickness x:Key="KpDropMarkGap">0,0,9,0</Thickness>
+  <Thickness x:Key="KpDropCuePad">14,6</Thickness>
   <x:Double x:Key="KpDropCaptionWidth">400</x:Double>
   <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2. -->
   <x:Double x:Key="KpDropCaptionRoom">460</x:Double>
@@ -713,14 +729,14 @@
   <x:Double x:Key="KpToastsMaxWidth">700</x:Double>
   <x:Double x:Key="KpNoticeTextWidth">520</x:Double>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
-  <x:Double x:Key="KpToastRowColumnSpacing">8</x:Double>
-  <x:Double x:Key="KpFloatingNoticeSpacing">14</x:Double>
-  <Thickness x:Key="KpToastIconMargin">0,2,0,0</Thickness>
-  <x:Double x:Key="KpToastActionsSpacing">8</x:Double>
+  <Thickness x:Key="KpToastPad">14,5,8,5</Thickness>
+  <Thickness x:Key="KpToastMarkGap">0,0,14,0</Thickness>
+  <Thickness x:Key="KpToastGap">14,0,0,0</Thickness>
+  <Thickness x:Key="KpToastActionPad">8,0</Thickness>
+  <x:Double x:Key="KpToastButtonSize">26</x:Double>
+  <x:Double x:Key="KpToastClockSize">13</x:Double>
+  <x:Double x:Key="KpToastKeyGap">6</x:Double>
   <x:Double x:Key="KpToastBodySpacing">4</x:Double>
-  <x:Double x:Key="KpWrapsMaxWidth">320</x:Double>
-  <x:Double x:Key="KpToastLinksSpacing">16</x:Double>
-  <x:Double x:Key="KpRowSpacing">12</x:Double>
   <x:Double x:Key="KpSheetBodySpacing">12</x:Double>
   <x:Double x:Key="KpSheetTitleRowSpacing">8</x:Double>
   <x:Double x:Key="KpLabelledSpacing">4</x:Double>
@@ -977,7 +993,6 @@
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
-  <Thickness x:Key="KpSheetsOptionPad">10,0</Thickness>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>

@@ -13000,7 +13000,12 @@
       "plain": true
      }
     ],
-    "strip": "Found a .env in ~/code/keypaste-services with 2 variables that aren’t in keypaste-services yet"
+    "strip": "Claude Code has access until lock",
+    "toast": {
+     "icon": "file",
+     "words": "Found a .env in this folder with 2 variables that aren't in dev yet.",
+     "action": "Import…"
+    }
    }
   },
   {

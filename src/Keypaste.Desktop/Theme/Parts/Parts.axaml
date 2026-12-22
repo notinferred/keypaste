@@ -436,12 +436,8 @@
                  HorizontalAlignment="Left" VerticalAlignment="Top">
             <Border Name="DropFrame" Margin="{DynamicResource KpDropFrameInset}" CornerRadius="{DynamicResource KpRadiusTable}" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
           </Panel>
-          <ctl:ToastBox HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource KpDropCaptionSpacing}">
-              <ctl:KpIcon Icon="{TemplateBinding Icon}" Size="{DynamicResource KpIconSizeHover}" Foreground="{DynamicResource KpAccent}" VerticalAlignment="Center" />
-              <TextBlock Name="DropCaption" Text="{TemplateBinding Caption}" TextWrapping="Wrap" MaxWidth="{DynamicResource KpDropCaptionWidth}" VerticalAlignment="Center" />
-            </StackPanel>
-          </ctl:ToastBox>
+          <ctl:ToastBox Classes="cue" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}"
+                        Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" />
           <!-- Over a whole window, the caption stands by the pointer instead: the drop's icon, large and muted, and what dropping does in a tag. -->
           <StackPanel Name="PointerCaption" Classes="drop-pointer" Margin="{TemplateBinding PointerMargin}" IsVisible="False">
             <ctl:KpIcon Icon="{TemplateBinding Icon}" />
@@ -489,28 +485,99 @@
     </Style>
   </ControlTheme>
 
-  <!-- DESIGN's toast (ctl:ToastBox): the surface with its ring and shadow, the card radius, at least toast-height, 14 by 6 in. -->
+  <!-- The message gets the flexible column. Optional parts carry their own leading gap. -->
   <ControlTheme x:Key="{x:Type ctl:ToastBox}" TargetType="ctl:ToastBox">
-    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
     <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpToastHeight}" />
-    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpToastHeight}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="{StaticResource KpToastPad}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}"
-                Padding="{TemplateBinding Padding}"
-                BoxShadow="{StaticResource KpShadow}">
-          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}" BoxShadow="{DynamicResource KpToastShadow}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
+            <ctl:KpIcon Name="Mark" Icon="{TemplateBinding Icon}" VerticalAlignment="Center"
+                        Size="{StaticResource KpIconSizeHover}"
+                        IsVisible="{TemplateBinding Icon, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource KpToastBodySpacing}"
+                        MaxWidth="{StaticResource KpNoticeTextWidth}">
+              <TextBlock Name="Summary" Text="{TemplateBinding Message}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
+                         ctl:MachineRuns.Words="{TemplateBinding MessageWords}"
+                         ToolTip.Tip="{TemplateBinding MessageTip}" FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpText2}" />
+              <TextBlock Name="Details" Text="{TemplateBinding Details}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
+                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpText2}"
+                         IsVisible="{TemplateBinding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Name="Countdown" Orientation="Horizontal" VerticalAlignment="Center"
+                        Spacing="{StaticResource KpStatusDotGap}" Margin="{StaticResource KpToastGap}"
+                        IsVisible="{TemplateBinding Countdown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <ctl:KpIcon Icon="clock" Size="{StaticResource KpToastClockSize}" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" />
+              <TextBlock Text="{TemplateBinding Countdown}" VerticalAlignment="Center"
+                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpDim}" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Name="Action" Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource KpToastKeyGap}"
+                        Margin="{StaticResource KpToastGap}">
+              <Button Name="ToastOffer" Classes="link" Height="{StaticResource KpToastButtonSize}" Padding="{StaticResource KpToastActionPad}"
+                       Content="{TemplateBinding ActionText}" Command="{TemplateBinding ActionCommand}"
+                      VerticalAlignment="Center" ToolTip.Tip="{TemplateBinding ActionTip}" />
+              <ctl:KeyHint Name="UndoKeyHint" IsVisible="{TemplateBinding KeyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{TemplateBinding KeyText}" />
+              </ctl:KeyHint>
+            </StackPanel>
+            <Button Grid.Column="4" Name="Dismiss" Classes="icon ghost toast-close" VerticalAlignment="Center"
+                    Margin="{StaticResource KpToastGap}" Command="{TemplateBinding DismissCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
+              <ctl:KpIcon Classes="small muted" Icon="x" />
+            </Button>
+          </Grid>
         </Border>
       </ControlTemplate>
     </Setter>
+    <Style Selector="^:not(:action) /template/ StackPanel#Action">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.info">
+      <Setter Property="Icon" Value="info" />
+    </Style>
+    <Style Selector="^.success">
+      <Setter Property="Icon" Value="circle-check" />
+    </Style>
+    <Style Selector="^.danger, ^.warn">
+      <Setter Property="Icon" Value="alert-triangle" />
+    </Style>
+    <Style Selector="^.deletion">
+      <Setter Property="Icon" Value="trash" />
+    </Style>
+    <Style Selector="^ /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      <Setter Property="Margin" Value="{StaticResource KpToastMarkGap}" />
+    </Style>
+    <Style Selector="^.success /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    </Style>
+    <Style Selector="^.warn /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="^.danger /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <!-- A drag preview follows the pointer and ends with the drag. It takes no input. -->
+    <Style Selector="^.cue /template/ Button#Dismiss">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.cue /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Margin" Value="{StaticResource KpDropMarkGap}" />
+    </Style>
+    <Style Selector="^.cue /template/ TextBlock#Summary">
+      <Setter Property="MaxWidth" Value="{StaticResource KpDropCaptionWidth}" />
+    </Style>
+    <Style Selector="^.cue">
+      <Setter Property="Padding" Value="{StaticResource KpDropCuePad}" />
+    </Style>
   </ControlTheme>
 
   <!-- DESIGN's search field (ctl:SearchField, DX-037), every search box in the app: 30 high on the control fill, radius r-row, 10 in; the

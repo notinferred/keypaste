@@ -1,27 +1,29 @@
 namespace Keypaste.Desktop.ViewModels.Shell;
 
-/// <summary>One message in the corner, which times out unless the pointer is on it.</summary>
-/// <remarks>Never put a secret in it: a toast is a line of plain text on screen.</remarks>
+/// <summary>A floating report with an optional action. Timed reports pause while pointed at or focused.</summary>
+/// <remarks>Never put a secret in it. The report is plain text on screen.</remarks>
 internal sealed class Toast : IDisposable
 {
     private readonly TimeProvider _clock;
     private readonly Action<Action> _post;
     private readonly Action<Toast> _remove;
+    private readonly bool _stays;
     private ITimer? _timer;
+    private int _generation;
     private bool _held;
+    private bool _disposed;
 
-    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, ToastAction? second = null)
+    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, bool stays = false)
     {
         Message = message;
         Tone = tone;
         Offer = offer;
-        SecondOffer = second;
         _clock = clock;
         _post = post;
         _remove = remove;
+        _stays = stays;
         CloseCommand = new RelayCommand(() => _remove(this));
-        ActCommand = new RelayCommand(() => Act(Offer), () => offer is not null);
-        ActSecondCommand = new RelayCommand(() => Act(SecondOffer), () => second is not null);
+        ActCommand = new RelayCommand(Act, () => offer is not null && !_disposed);
         Restart();
     }
 
@@ -29,30 +31,15 @@ internal sealed class Toast : IDisposable
 
     internal ToastTone Tone { get; }
 
-    /// <summary>What the toast offers to do, or null for a toast that only says something.</summary>
     private ToastAction? Offer { get; }
 
     internal bool HasOffer => Offer is not null;
 
-    /// <summary>The offer's button words, or null when it offers nothing.</summary>
     internal string? OfferLabel => Offer?.Label;
 
-    /// <summary>A second thing it offers beside the first, such as a move's Undo beside its Show, or null.</summary>
-    private ToastAction? SecondOffer { get; }
+    internal (string Message, ToastTone Tone, ToastAction? Offer) Content => (Message, Tone, Offer);
 
-    internal bool HasSecondOffer => SecondOffer is not null;
-
-    /// <summary>The second offer's button words, or null when there is none.</summary>
-    internal string? SecondOfferLabel => SecondOffer?.Label;
-
-    /// <summary>What the toast says and offers, as it was shown.</summary>
-    internal (string Message, ToastTone Tone, ToastAction? Offer, ToastAction? Second) Content => (Message, Tone, Offer, SecondOffer);
-
-    /// <summary>Does what the toast offers and takes the toast away.</summary>
     internal RelayCommand ActCommand { get; }
-
-    /// <summary>Does the second thing the toast offers and takes the toast away.</summary>
-    internal RelayCommand ActSecondCommand { get; }
 
     internal bool IsSuccess => Tone == ToastTone.Success;
 
@@ -62,14 +49,12 @@ internal sealed class Toast : IDisposable
 
     internal RelayCommand CloseCommand { get; }
 
-    /// <summary>The pointer came onto it, so its time stops.</summary>
     internal void Hold()
     {
         _held = true;
         _timer?.Dispose();
     }
 
-    /// <summary>The pointer left, so it stays for its whole time again.</summary>
     internal void Release()
     {
         _held = false;
@@ -79,24 +64,32 @@ internal sealed class Toast : IDisposable
     internal void Restart()
     {
         _timer?.Dispose();
-
-        if (!_held)
+        if (!_stays && !_held && !_disposed)
         {
-            _timer = _clock.CreateTimer(_ => _post(Expire), null, ToastStack.DurationOf(Message), Timeout.InfiniteTimeSpan);
+            // A timer can have posted its callback before a hover or a repeat restarted the interval.
+            var generation = ++_generation;
+            _timer = _clock.CreateTimer(_ => _post(() => Expire(generation)), null, ToastStack.DurationOf(Message), Timeout.InfiniteTimeSpan);
         }
     }
 
-    public void Dispose() => _timer?.Dispose();
-
-    private void Act(ToastAction? offer)
+    public void Dispose()
     {
-        _remove(this);
-        offer?.Run();
+        _disposed = true;
+        _timer?.Dispose();
     }
 
-    private void Expire()
+    private void Act()
     {
-        if (!_held)
+        if (!_disposed && Offer is { } offer)
+        {
+            _remove(this);
+            offer.Run();
+        }
+    }
+
+    private void Expire(int generation)
+    {
+        if (!_disposed && !_held && generation == _generation)
         {
             _remove(this);
         }

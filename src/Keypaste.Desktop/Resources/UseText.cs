@@ -23,6 +23,12 @@ internal static class UseText
     /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
     internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
 
+    /// <summary>The field label is safe to show when its value is copied.</summary>
+    internal static string FieldCopied(string label) => string.Format(CultureInfo.CurrentCulture, Strings.ValueCopied, label);
+
+    /// <summary>Time remaining before the clipboard clears.</summary>
+    internal static string ClipboardClearsIn(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.ClearsInValueS, Count(seconds));
+
     /// <summary>The idle lock's countdown in the title bar: "Locking in 28 seconds" (A19).</summary>
     internal static string LockingIn(int seconds) =>
         seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);
@@ -692,7 +698,7 @@ internal static class UseText
     /// <summary>A waiting folder's row end: the vault it waits for.</summary>
     internal static string SealedWhenYouUnlock(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SealedWhenYouUnlockValue, vault);
 
-    /// <summary>The banner over a project whose folder holds a plain .env with names its stage lacks.</summary>
+    /// <summary>The notice over a project whose folder holds a plain .env with names its stage lacks.</summary>
     internal static string FoundDotEnv(int count, string stage) => count == 1
         ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);

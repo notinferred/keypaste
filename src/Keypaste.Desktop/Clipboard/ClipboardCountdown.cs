@@ -58,6 +58,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private long _startedStamp;
     private string _label = string.Empty;
     private string? _failure;
+    private bool _dismissed;
     private bool _disposed;
 
     internal ClipboardCountdown(
@@ -74,6 +75,11 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _post = post ?? (run => run());
         _window = window ?? ClipboardClear.DefaultWindow;
 
+        DismissCommand = new RelayCommand(() =>
+        {
+            _dismissed = true;
+            OnPropertyChanged(nameof(IsVisible));
+        });
         ClearNowCommand = new RelayCommand(() => _ = ClearNowAsync(), () => IsCounting);
     }
 
@@ -83,7 +89,14 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     internal static readonly TimeSpan PlainShownFor = TimeSpan.FromSeconds(3);
 
     /// <summary>Whether the toast should be on screen.</summary>
-    internal bool IsVisible => IsCounting || _failure is not null || _plainShown is not null;
+    internal bool IsVisible => !_dismissed && (IsCounting || _failure is not null || _plainShown is not null);
+
+    internal string? Message => Failure ?? (ShowsLabel ? Resources.UseText.FieldCopied(Label) : null);
+
+    internal string? Countdown => IsCounting ? Resources.UseText.ClipboardClearsIn(SecondsLeft) : null;
+
+    // The close button only hides feedback. Ownership and the clear timer survive.
+    internal RelayCommand DismissCommand { get; }
 
     /// <summary>Whether the toast names what was copied: for a secret while it counts down, for anything else for <see cref="PlainShownFor"/>.</summary>
     internal bool ShowsLabel => IsCounting || _plainShown is not null;
@@ -336,6 +349,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         var epoch = _epoch;
 
         _failure = null;
+        _dismissed = false;
         RaiseEverything();
 
         if (!await _clipboard.TrySetSecretAsync(secret).ConfigureAwait(true))
@@ -386,6 +400,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         var epoch = _epoch;
 
         _failure = null;
+        _dismissed = false;
         _label = label;
         RaiseEverything();
 
@@ -437,12 +452,14 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
 
         OnPropertyChanged(nameof(SecondsLeft));
+        OnPropertyChanged(nameof(Countdown));
         OnPropertyChanged(nameof(Fraction));
     }
 
     private void Fail(string message)
     {
         _failure = message;
+        _dismissed = false;
         _owns = false;
         _expected = null;
         RaiseEverything();
@@ -454,7 +471,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsVisible));
         OnPropertyChanged(nameof(ShowsLabel));
         OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(Message));
         OnPropertyChanged(nameof(SecondsLeft));
+        OnPropertyChanged(nameof(Countdown));
         OnPropertyChanged(nameof(Fraction));
         OnPropertyChanged(nameof(Failure));
         ClearNowCommand.NotifyCanExecuteChanged();

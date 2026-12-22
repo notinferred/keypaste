@@ -831,6 +831,7 @@ internal sealed partial class ShellViewModel
             Account = Account with { Vaults = sections };
         }
 
+        Toasts.KeepSavedCopiesFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
         FollowVaults();
         KeepScans();
 

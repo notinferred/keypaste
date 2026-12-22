@@ -8,14 +8,19 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views.Shell;
 
 internal sealed partial class MainWindow : Window
 {
-    /// <summary>Draws the app's updates in the notice at the window's foot while the shell, which draws its own, is not showing.</summary>
-    internal void ShowUpdates(AppUpdates updates) => this.FindControl<UpdateNoticeView>("UpdateNoticeHost")!.DataContext = updates;
+    internal static readonly StyledProperty<AppUpdates?> UpdatesProperty =
+        AvaloniaProperty.Register<MainWindow, AppUpdates?>(nameof(Updates));
+
+    internal AppUpdates? Updates => GetValue(UpdatesProperty);
+
+    internal void ShowUpdates(AppUpdates updates) => SetValue(UpdatesProperty, updates);
 
     public MainWindow()
     {
@@ -37,6 +42,12 @@ internal sealed partial class MainWindow : Window
         {
             if (change.Property == ContentControl.ContentProperty)
             {
+                // Live text belongs to the window. A lock replaces the shell underneath it.
+                if (change.OldValue is ShellView)
+                {
+                    Announcer.Clear(this);
+                }
+
                 strip.IsVisible = change.NewValue is not ShellView;
                 updateNotice.IsVisible = change.NewValue is not ShellView;
                 ShowVibrancy();

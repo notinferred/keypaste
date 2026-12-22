@@ -13,14 +13,14 @@
       <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
 
       <StackPanel Classes="sheets-options">
-        <RadioButton Name="ImportKeePass" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
+        <RadioButton Name="ImportKeePass" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
                      AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
           <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
             <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
             <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
           </Grid>
         </RadioButton>
-        <RadioButton Name="ImportExport" GroupName="ImportKind" IsChecked="{Binding IsExport}"
+        <RadioButton Name="ImportExport" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsExport}"
                      AutomationProperties.Name="{x:Static res:Strings.AnotherAppsExport}">
           <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
             <TextBlock Text="{x:Static res:Strings.AnotherAppsExport}" />

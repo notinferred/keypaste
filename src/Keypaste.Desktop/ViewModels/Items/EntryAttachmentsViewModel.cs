@@ -25,7 +25,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     private readonly EntryName _item;
     private readonly IVaultFilePicker? _picker;
     private readonly Action<string?> _report;
-    private readonly Action<string> _tell;
+    private readonly Action<string, bool> _tell;
     private readonly Action _changed;
     private bool _picking;
     private bool _disposed;
@@ -36,7 +36,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     /// <param name="report">Where a refusal goes: the screen's banner, cleared with null.</param>
     /// <param name="tell">Where what a save or an edit leaves the person to know goes: the window's floating notice.</param>
     /// <param name="changed">Called once an edit is a revision, so a history read before it is read again.</param>
-    internal EntryAttachmentsViewModel(AppVaultSession session, EntryName item, IVaultFilePicker? picker, Action<string?> report, Action<string> tell, Action changed)
+    internal EntryAttachmentsViewModel(AppVaultSession session, EntryName item, IVaultFilePicker? picker, Action<string?> report, Action<string, bool> tell, Action changed)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(item);
@@ -172,7 +172,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
             case AttachmentSaveOutcome.Saved:
 #pragma warning restore RS0030
                 var readers = OperatingSystem.IsWindows() ? "it has its folder's permissions" : "only you can read it";
-                _tell($"Saved {row.DisplayName} to {Shown(path)}. The file isn't encrypted, and {readers}. Delete it when you're done: keypaste can't take it back.");
+                _tell($"Saved {row.DisplayName} to {Shown(path)}. The file isn't encrypted, and {readers}. Delete it when you're done: keypaste can't take it back.", true);
                 break;
 
 #pragma warning disable RS0030 // What the save came to, which holds no content.
@@ -341,7 +341,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         _report(null);
         if (!kept)
         {
-            _tell(lost);
+            _tell(lost, false);
         }
     }
 

@@ -25,7 +25,7 @@
           </DockPanel>
           <TextBlock Classes="size-11 muted" Text="{Binding Also}" IsVisible="{Binding HasAlso}" TextWrapping="Wrap" />
           <!-- Link to stores a reference to the one other item's field holding the same value, so the value lives once. -->
-          <CheckBox Classes="sm" Content="{Binding LinkLabel}" IsVisible="{Binding HasLink}" IsChecked="{Binding IsLinked, Mode=OneWay}" Command="{Binding ToggleLink}" />
+          <CheckBox Content="{Binding LinkLabel}" IsVisible="{Binding HasLink}" IsChecked="{Binding IsLinked, Mode=OneWay}" Command="{Binding ToggleLink}" />
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="size-13 secondary paste-change" Classes.danger="{Binding IsRefused}" Text="{Binding Change}" TextWrapping="Wrap"
                    TextAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" />

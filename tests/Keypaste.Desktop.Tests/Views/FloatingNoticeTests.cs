@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -35,16 +36,16 @@ public sealed class FloatingNoticeTests
         shell.Shell.CaptureWarning.Report(true);
         shell.Settle();
 
-        var warning = shell.Named<TextBlock>("CaptureNotice");
+        var warning = shell.Named<ToastBox>("CaptureNotice");
         Assert.True(warning.IsEffectivelyVisible);
-        Assert.Equal(Strings.CaptureHideFailed, warning.Text);
-        Assert.Equal(warning.Text, Announcer.GetSays(warning));
-        Assert.Equal(warning.Text, settings.CaptureWarning.Error);
+        Assert.Equal(Strings.CaptureHideFailed, warning.Message);
+        Assert.Equal(warning.Message, Announcer.GetSays(warning));
+        Assert.Equal(warning.Message, settings.CaptureWarning.Error);
         Assert.Equal("A save failed.", Assert.Single(shell.Shell.Toasts.Shown).Message);
         Assert.True(Placed(shell, "ToastStack").Bottom <= Placed(shell, "Notices").Top);
         Assert.Equal(before, Placed(shell, "ContentArea"));
 
-        shell.Named<Button>("DismissCaptureNotice").Command!.Execute(null);
+        warning.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss").Command!.Execute(null);
         shell.Settle();
         Assert.False(warning.IsEffectivelyVisible);
         Assert.Equal(Strings.CaptureHideFailed, settings.CaptureWarning.Error);
@@ -67,7 +68,7 @@ public sealed class FloatingNoticeTests
 
         form.CaptureWarning.Report(true);
         shell.Settle();
-        var notice = shell.Named<TextBlock>("CaptureNotice");
+        var notice = shell.Named<ToastBox>("CaptureNotice");
         Assert.True(notice.IsEffectivelyVisible);
         Assert.Equal(Strings.CaptureHideFailed, Announcer.GetSays(notice));
         Assert.True(notice.TranslatePoint(default, links)!.Value.Y + notice.Bounds.Height <= 0);
@@ -79,6 +80,87 @@ public sealed class FloatingNoticeTests
         Assert.False(notice.IsEffectivelyVisible);
         Assert.Equal(0, ToastClearance.GetFoot(scroller));
         Assert.Equal(before, (BoundsOf(links), BoundsOf(fields), BoundsOf(scroller)));
+    });
+
+    [Fact]
+    public Task An_update_result_on_unlock_leaves_a_capture_warning_and_the_links_reachable() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var preferences = new DesktopPreferences(Path.GetDirectoryName(shell.Session.VaultPath!)!);
+        preferences.KeepUpdateRecords(null, "1.0.0");
+        using var updater = new Session.QuitIntoUpdateTests.ReadyUpdater();
+        using var updates = new AppUpdates(updater, preferences, shell.Clock, action => action());
+        shell.Window.ShowUpdates(updates);
+        updates.Start();
+        shell.PressLock();
+        shell.Settle();
+        var form = Assert.IsType<UnlockViewModel>(shell.Window.GetVisualDescendants().OfType<UnlockView>().Single().DataContext);
+        form.CaptureWarning.Report(true);
+        shell.Settle();
+
+        var update = shell.Named<ToastBox>("UpdateResult");
+        var capture = shell.Named<ToastBox>("CaptureNotice");
+        var links = shell.Named<StackPanel>("LockFoot");
+        Assert.Equal("Updated to 1.0.0.", update.Message);
+        Assert.True(update.IsEffectivelyVisible && capture.IsEffectivelyVisible);
+        Assert.True(capture.TranslatePoint(default, update)!.Value.Y + capture.Bounds.Height <= 0);
+        Assert.True(update.TranslatePoint(default, links)!.Value.Y + update.Bounds.Height <= 0);
+        WindowInput.Tap(shell.Window, update.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss"));
+        shell.Settle();
+        Assert.False(update.IsEffectivelyVisible);
+        Assert.True(capture.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_saved_copy_warning_survives_time_a_sheet_and_other_reports_until_dismissal_or_lock() => HeadlessSession.On(async () =>
+    {
+        var picker = new FakeVaultFilePicker();
+        using var shell = new RenderedShell("keypaste-notice-save-", vault =>
+        {
+            using var content = new MemoryStream([1, 2, 3]);
+            Assert.True(vault.AddAttachment(new EntryName(string.Empty, "github"), "example.txt", content, out _));
+        }, picker: picker);
+        var row = Assert.Single(shell.OpenPane().Attachments.Rows);
+        var directory = Path.GetDirectoryName(shell.Session.VaultPath!)!;
+        picker.AttachmentDestination = Path.Combine(directory, "example.txt");
+        await row.SaveCommand.PressAsync();
+        shell.Settle();
+
+        var reports = shell.Shell.Toasts;
+        var warning = Assert.Single(reports.Shown);
+        Assert.Equal(ToastTone.Warning, warning.Tone);
+        Assert.Contains("The file isn't encrypted", warning.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(picker.AttachmentDestination));
+        shell.Clock.Advance(TimeSpan.FromMinutes(1));
+        reports.IsHeld = true;
+        Assert.Empty(reports.Shown);
+        shell.Shell.ShowToast("Another report.", ToastTone.Information);
+        shell.Clock.Advance(TimeSpan.FromMinutes(1));
+        reports.IsHeld = false;
+        shell.Settle();
+
+        Assert.Equal(2, reports.Shown.Count);
+        Assert.Same(warning, reports.Shown[0]);
+        shell.Clock.Advance(TimeSpan.FromMinutes(1));
+        shell.Settle();
+        Assert.Same(warning, Assert.Single(reports.Shown));
+        var toast = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.DataContext == warning);
+        Assert.True(toast.IsEffectivelyVisible);
+        Assert.Equal(warning.Message, Announcer.GetSays(toast));
+        var close = Assert.Single(toast.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible);
+        WindowInput.Tap(shell.Window, close);
+        shell.Settle();
+        Assert.Empty(reports.Shown);
+        Assert.True(File.Exists(picker.AttachmentDestination));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("example.txt", StringComparison.Ordinal) == true && text.Classes.Contains("live"));
+
+        picker.AttachmentDestination = Path.Combine(directory, "second.txt");
+        await row.SaveCommand.PressAsync();
+        Assert.Single(reports.Shown);
+        shell.PressLock();
+        shell.Settle();
+        Assert.Empty(reports.Shown);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("example.txt", StringComparison.Ordinal) == true);
     });
 
     [Fact]

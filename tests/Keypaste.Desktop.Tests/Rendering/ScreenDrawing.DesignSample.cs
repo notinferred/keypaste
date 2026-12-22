@@ -32,7 +32,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 /// <remarks>
 /// A state is drawn only when everything its drawing shows is in its sample and the seeder can give it: the main window on All items
-/// with one listed item open. Every other listed state is missing, with the reason, and never stands in another frame.
+/// with one listed item open or a completed import. Every other listed state is missing, with the reason, and never stands in another frame.
 /// </remarks>
 internal static partial class ScreenDrawing
 {
@@ -57,6 +57,7 @@ internal static partial class ScreenDrawing
         "final-2026-12-13/screens/403-search-no-results.html",
         "final-2026-12-13/screens/410-narrow-1100.html",
         "final-2026-12-13/screens/209-generator.html",
+        "final-2026-12-13/screens/212-update-ready.html",
         "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
         "app-additions-2026-12-17/screens/A17-generator-history.html",
         "app-additions-2026-12-17/screens/A18-new-item-suggestions.html",
@@ -103,7 +104,6 @@ internal static partial class ScreenDrawing
         ["1101b-add-field-row"] = "the field being added isn't in the sample, which lists it as a stored field",
         ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
-        ["A11-same-name--moved-to-trash"] = "the Trash toast comes from a delete, which the sample doesn't record",
         ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
     };
@@ -237,7 +237,7 @@ internal static partial class ScreenDrawing
             return beyond;
         }
 
-        if (sample?.List?.Rows is not { Count: > 0 } rows || sample.Item is not { } item)
+        if (sample?.List?.Rows is not { Count: > 0 } rows || (sample.Item is null && !ImportCompleted(sample)))
         {
             return "its sample has no list or open item to seed";
         }
@@ -249,7 +249,7 @@ internal static partial class ScreenDrawing
 
         var adding = NewItemOf(sample) is not null;
 
-        if (!adding && !rows.Any(row => row.Selected || Title(row) == item.Title))
+        if (!adding && sample.Item is { } item && !rows.Any(row => row.Selected || Title(row) == item.Title))
         {
             return "its open item isn't in the list, as a new item's isn't";
         }
@@ -421,6 +421,10 @@ internal static partial class ScreenDrawing
     // A row's second line as the username that tells it from another of its name, unless it gives why a search found it.
     private static string? UsernameOf(DrawnRow row) => FoundByTag(row) is null ? row.Sub : null;
 
+    private static bool ImportCompleted(DrawnSample sample) =>
+        sample.Toast is { Icon: "check", Action: null } done && done.Words.StartsWith("Imported ", StringComparison.Ordinal)
+        && sample.List?.Rows?.Any(row => row.Selected) == false && sample.Fields is null && sample.Tables is null && sample.Sheet is null;
+
     // The row of the open item: the one drawn selected, or the first with its title.
     private static DrawnRow OpenRow(DrawnSample sample) =>
         sample.List!.Rows!.FirstOrDefault(row => row.Selected) ?? sample.List.Rows!.First(row => Title(row) == sample.Item!.Title);
@@ -446,7 +450,7 @@ internal static partial class ScreenDrawing
     // Access marks and requests identify the item by its full path in the seeded vault.
     private static string EntryPath(DrawnSample sample, DrawnRow row)
     {
-        var group = SectionGroup(sample, row) ?? (row == OpenRow(sample) ? OpenFolder(sample) : string.Empty);
+        var group = SectionGroup(sample, row) ?? (sample.Item is not null && row == OpenRow(sample) ? OpenFolder(sample) : string.Empty);
         return group.Length > 0 ? group + "/" + Title(row) : Title(row);
     }
 
@@ -489,7 +493,11 @@ internal static partial class ScreenDrawing
 
                 if (sample.Toast!.Words.StartsWith(named + " moved", StringComparison.Ordinal))
                 {
-                    vault.CreateEntry(new VaultEntry { Title = named, GroupPath = folder }, [], []);
+                    // A same-name login is already beside its namesake, as another app can leave it.
+                    if (DeletedNamesake(sample) is null)
+                    {
+                        vault.CreateEntry(new VaultEntry { Title = named, GroupPath = folder }, [], []);
+                    }
                 }
                 else
                 {
@@ -529,7 +537,8 @@ internal static partial class ScreenDrawing
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
             var picker = SheetOf(sample) is SeededSheet.KeePassImport ? new FakeVaultFilePicker() : null;
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares };
+            using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
             var listed = sample.List!.Rows!;
             var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && !listed[0].Agent;
@@ -557,12 +566,15 @@ internal static partial class ScreenDrawing
                 entries.BeginAddOfKindCommand.Execute(template);
                 FillNewItem(entries.NewItem!, sample, clipboard);
             }
-            else
+            else if (sample.Item is not null)
             {
                 var chosen = OpenRow(sample);
                 // Of rows that share its title, the one at its place among them, as the list keeps the sample's order.
                 var sameTitled = sample.List!.Rows!.Where(row => Title(row) == Title(chosen)).ToList();
-                entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (UsernameOf(chosen) is not { } named || row.Username == named)).ElementAt(UsernameOf(chosen) is null ? sameTitled.IndexOf(chosen) : 0);
+                // A namesake awaiting deletion is not the login the drawing still shows open.
+                var username = UsernameOf(chosen) ?? (DeletedNamesake(sample) is null ? null : Username(sample.Fields));
+                entries.Selected = entries.Rows.Where(row => row.Title == Title(chosen) && (username is null || row.Username == username))
+                    .ElementAt(username is null ? sameTitled.IndexOf(chosen) : 0);
             }
 
             // A grouped list: by folder, its folded sections folded.
@@ -576,7 +588,7 @@ internal static partial class ScreenDrawing
                 }
             }
 
-            if (sample.Strip is { } sentence)
+            if (sample.Strip is { } sentence && updates is null)
             {
                 SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
                 SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
@@ -1015,7 +1027,7 @@ internal static partial class ScreenDrawing
                 unshown = $"its toast \"{other.Words}\" comes from an action the seeder doesn't do";
                 return false;
             case { Icon: "agent" }:
-                unshown = "the app says an agent no longer sees an item only in the toast of the move that caused it, with Show and Undo";
+                unshown = "the access change belongs to a move or folder rename report, but the sample names neither change";
                 return false;
         }
 
@@ -1202,7 +1214,7 @@ internal static partial class ScreenDrawing
     {
         var rows = sample.List!.Rows!.ToList();
         var changed = clock.GetUtcNow() - Ago(sample.Table("Changed"));
-        var open = OpenRow(sample);
+        var open = sample.Item is null ? null : OpenRow(sample);
 
         // When each marked row was last used in the sample's order, so the agent's use keeps the list where the drawing has it.
         // The open item's releases are the Agents row's own where Details draws one.
@@ -1210,7 +1222,7 @@ internal static partial class ScreenDrawing
         List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent && !(counted && row == open)).Select(row => (row, changed.AddMinutes(-rows.IndexOf(row)).AddSeconds(30)))];
 
         // "Claude Code · 25 minutes ago · 2 times": that many releases, the last that long ago.
-        if (sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && (times == "once" ? 1 : Count(times.Split(' ')[0])) is { } count)
+        if (open is not null && sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && (times == "once" ? 1 : Count(times.Split(' ')[0])) is { } count)
         {
             releases.AddRange(Enumerable.Range(0, count).Select(i => (open, clock.GetUtcNow() - Ago(ago) - TimeSpan.FromMinutes(i))));
         }
@@ -1274,23 +1286,23 @@ internal static partial class ScreenDrawing
                 Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, folder.Place, out _));
             }
 
-            var openRow = rows.Count > 0 && NewItemOf(sample) is null ? OpenRow(sample) : null;
+            var openRow = rows.Count > 0 && sample.Item is not null && NewItemOf(sample) is null ? OpenRow(sample) : null;
 
             foreach (var row in rows)
             {
-                var item = sample.Item!;
+                var item = sample.Item;
                 var open = row == openRow;
                 var title = Title(row);
                 // The open row drawn with no kind icon, as a site's stored icon draws it, is of the kind its header names; another row with a
                 // stored icon is a site's login.
-                var kind = open && row.Icon is null && KindNamed(item.Sub) is { } headed ? headed
+                var kind = open && row.Icon is null && KindNamed(item?.Sub) is { } headed ? headed
                     : row.Stored && row.Icon is null ? EntryKind.Login
                     : KindOf(row.Icon);
                 // A row with the open item's title and no second line is in its folder too, so nothing tells them apart.
                 var groupPath = SectionGroup(sample, row)
-                    ?? (open || (row.Sub is null && title == item.Title) ? itemFolder : DrawnFolder(sample, title, folders));
+                    ?? (open || (row.Sub is null && title == item?.Title) ? itemFolder : DrawnFolder(sample, title, folders));
 
-                order.Add(ItemKey(title, open || (row.Sub is null && title == item.Title) ? Username(sample.Fields) : UsernameOf(row)));
+                order.Add(ItemKey(title, open || (row.Sub is null && title == item?.Title) ? Username(sample.Fields) : UsernameOf(row)));
 
                 if (kind == EntryKind.Project)
                 {
@@ -1329,7 +1341,7 @@ internal static partial class ScreenDrawing
                 else
                 {
                     // A row with the open item's title and no second line holds what the open item holds, so nothing tells them apart.
-                    var username = row.Sub is null ? (title == item.Title ? Username(sample.Fields) : null) : UsernameOf(row);
+                    var username = row.Sub is null ? (title == item?.Title ? Username(sample.Fields) : null) : UsernameOf(row);
                     var entry = open ? OpenEntry(title, kind, groupPath, sample) : ListedEntry(title, username, kind, order.Count);
 
                     // A row a search found by its tag carries that tag.
@@ -1364,6 +1376,12 @@ internal static partial class ScreenDrawing
                     }
                 }
 
+            }
+
+            if (DeletedNamesake(sample) is { } login)
+            {
+                vault.CreateEntry(new VaultEntry { Title = login.Title, Username = login.Username }, [], []);
+                intoFolder.Add((login.Title, itemFolder));
             }
 
             // A folded section draws none of its rows, so its folder holds an item of its own, which the fold hides.

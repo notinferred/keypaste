@@ -577,7 +577,7 @@
 
             <!-- Changing a connected tool's vaults (A52): All vaults, read each time the tool starts keypaste, or Only these with the vaults to tick. -->
             <StackPanel Name="ConnectVaults" Classes="section" IsVisible="{Binding ChangesReach}">
-              <RadioButton Name="ReachAllVaults" Classes="size-13" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
+              <RadioButton Name="ReachAllVaults" Classes="radio-row" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
                            AutomationProperties.Name="{x:Static res:Strings.AllVaults}" AutomationProperties.HelpText="{x:Static res:Strings.IncludingVaultsYouAddLater}">
                 <StackPanel>
                   <TextBlock Text="{x:Static res:Strings.AllVaults}" />
@@ -585,7 +585,7 @@
                 </StackPanel>
               </RadioButton>
               <TextBlock Name="AllVaultsUnavailable" Classes="caption" TextWrapping="Wrap" Text="{Binding AllVaultsUnavailable}" IsVisible="{Binding !OffersAllVaults}" />
-              <RadioButton Name="ReachOnlyThese" Classes="size-13" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
+              <RadioButton Name="ReachOnlyThese" Classes="radio-row" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
               <ItemsControl Name="ReachVaults" Classes="choice-indent" ItemsSource="{Binding Vaults}" IsVisible="{Binding ReachesOnlyThese}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="agentsvm:ConnectVault">
