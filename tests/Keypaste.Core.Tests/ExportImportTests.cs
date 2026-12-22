@@ -282,7 +282,7 @@ public sealed class ExportImportTests : IDisposable
         var groups = _vault.ReadGroupPaths(includeReserved: true);
         var saved = File.ReadAllBytes(_vaultPath);
 
-        var refused = Assert.Throws<VaultException>(() => source.Commit(_vault, plan, vault => vault.Save()));
+        var refused = Assert.Throws<ImportRefusedException>(() => source.Commit(_vault, plan, vault => vault.Save()));
 
         Assert.Equal("Nothing was imported: the vault changed since the preview. Preview the import again.", refused.Message);
         Assert.Null(_vault.Find(new EntryName("imported", "Bank")));
@@ -302,7 +302,7 @@ public sealed class ExportImportTests : IDisposable
         var plan = source.Plan(_vault, into);
 
         Assert.Equal(refusal, plan.Refusal);
-        var refused = Assert.Throws<VaultException>(() => source.Commit(_vault, plan, vault => vault.Save()));
+        var refused = Assert.Throws<ImportRefusedException>(() => source.Commit(_vault, plan, vault => vault.Save()));
         Assert.Equal($"Nothing was imported: {refusal}.", refused.Message);
         AssertNothingImported(groups);
     }

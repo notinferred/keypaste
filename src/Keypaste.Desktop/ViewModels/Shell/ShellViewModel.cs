@@ -487,7 +487,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The titlebar's status line: whether the file holds what is open.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
     internal partial string VaultSaveWords { get; private set; } = string.Empty;
 
     /// <summary>The colour of the titlebar's dot.</summary>
@@ -502,7 +501,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal bool VaultStatusDanger => VaultStatusTone == StatusTone.Danger;
 
     /// <summary>Whether the title bar says the vault file's state: while it doesn't hold what is open, and once another program's save was taken in.</summary>
-    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || VaultSaveWords.StartsWith("updated ", StringComparison.Ordinal);
+    internal bool ShowsVaultStatus => VaultStatusTone != StatusTone.Ok || TookInAnotherSave;
+
+    /// <summary>Whether the file holds what is open after another program's save was taken in.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsVaultStatus))]
+    internal partial bool TookInAnotherSave { get; private set; }
 
     /// <summary>The titlebar's tooltip: when the file was saved, and where it is.</summary>
     [ObservableProperty]
@@ -2000,6 +2004,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             VaultSaveWords = string.Empty;
             VaultStatusDetail = string.Empty;
             VaultStatusTone = StatusTone.Ok;
+            TookInAnotherSave = false;
             VaultChanged = null;
             return;
         }
@@ -2036,6 +2041,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             VaultSaveStatus.ChangedOnDisk => ("changed on disk", StatusTone.Danger),
             _ => ("file unreadable", StatusTone.Danger),
         };
+
+        TookInAnotherSave = state.Status == VaultSaveStatus.Saved && _updatedAt.ContainsKey(session);
 
         VaultStatusDetail = (state.Status, _updatedAt.TryGetValue(session, out var at) ? at : (DateTimeOffset?)null, state.SavedAt) switch
         {

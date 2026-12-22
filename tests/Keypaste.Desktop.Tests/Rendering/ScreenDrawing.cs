@@ -670,8 +670,10 @@ internal static partial class ScreenDrawing
         Words("merging", StatusTone.Pending);
         Save(window, output, "61-title-merging");
 
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), true);
         Words("updated 14:02", StatusTone.Ok);
         Save(window, output, "61-title-updated");
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), false);
 
         Words("file unreadable", StatusTone.Danger);
         Save(window, output, "61-title-file-unreadable");

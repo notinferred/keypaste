@@ -896,7 +896,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return new EnvProfileCell(
                 profile,
                 state,
-                known?.Problem,
+                known?.Problems ?? [],
                 known?.SameValueAs ?? [],
                 variable,
                 new RelayCommand(() => Act(key, profile, state)))

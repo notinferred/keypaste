@@ -16,10 +16,15 @@ public enum EnvCellState
 /// <summary>One key in one profile. Holds no value.</summary>
 /// <param name="Profile">The profile.</param>
 /// <param name="State">What the profile holds for the key.</param>
-/// <param name="Problem">Why it is unusable, in <see cref="EnvResolution"/>'s words, or null.</param>
 /// <param name="SameValueAs">The other profiles holding an identical value, for a set key.</param>
-public sealed record EnvCell(string Profile, EnvCellState State, string? Problem, IReadOnlyList<string> SameValueAs)
+public sealed record EnvCell(string Profile, EnvCellState State, IReadOnlyList<string> SameValueAs)
 {
+    /// <summary>Everything that makes it unusable, in the order found; empty otherwise.</summary>
+    public IReadOnlyList<EnvProblem> Problems { get; init; } = [];
+
+    /// <summary>Why it is unusable, in <see cref="EnvResolution"/>'s words, or null.</summary>
+    public string? Problem => Problems.Count == 0 ? null : string.Join("; ", Problems.Select(problem => problem.Reason));
+
     /// <summary>The entries the key is released from in this profile; more than one is a clash nobody picked between.</summary>
     public IReadOnlyList<EntryName> Sources { get; init; } = [];
 
@@ -90,7 +95,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
 
         var held = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var holders = new Dictionary<(string Profile, string Key), List<EntryName>>();
-        var problems = new Dictionary<(string Profile, string Key), string>();
+        var problems = new Dictionary<(string Profile, string Key), IReadOnlyList<EnvProblem>>();
         var several = new Dictionary<(string Profile, string Key), (IReadOnlyList<EnvHolder> Holders, bool Picked)>();
 
         foreach (var profile in profiles)
@@ -123,7 +128,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
 
             foreach (var problem in resolved.Problems.GroupBy(problem => problem.Key, StringComparer.Ordinal))
             {
-                problems[(profile.Name, problem.Key)] = string.Join("; ", problem.Select(p => p.Reason));
+                problems[(profile.Name, problem.Key)] = [.. problem];
             }
 
             held[profile.Name] = values;
@@ -142,7 +147,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
         {
             if (!held[profile].TryGetValue(key, out var value))
             {
-                return new EnvCell(profile, EnvCellState.Missing, null, []);
+                return new EnvCell(profile, EnvCellState.Missing, []);
             }
 
             var sources = holders[(profile, key)];
@@ -150,7 +155,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
 
             if (problems.TryGetValue((profile, key), out var problem))
             {
-                return new EnvCell(profile, EnvCellState.Unusable, problem, []) { Sources = sources, Holders = holding };
+                return new EnvCell(profile, EnvCellState.Unusable, []) { Problems = problem, Sources = sources, Holders = holding };
             }
 
             var same = profiles
@@ -161,7 +166,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
                 .Select(other => other.Name)
                 .ToList();
 
-            return new EnvCell(profile, EnvCellState.Set, null, same) { Sources = sources, Holders = holding, Picked = picked };
+            return new EnvCell(profile, EnvCellState.Set, same) { Sources = sources, Holders = holding, Picked = picked };
         }
     }
 

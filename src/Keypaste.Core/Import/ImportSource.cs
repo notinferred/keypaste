@@ -229,7 +229,7 @@ public sealed class ImportSource : IDisposable
     /// <param name="target">The vault imported into.</param>
     /// <param name="plan">The plan, as the person confirmed it.</param>
     /// <returns>What was copied.</returns>
-    /// <exception cref="VaultException"><see cref="Check"/> finds a problem that blocks; nothing was copied.</exception>
+    /// <exception cref="ImportRefusedException"><see cref="Check"/> finds a problem that blocks; nothing was copied.</exception>
     public ImportResult ApplyTo(Vault target, ImportPlan plan)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -238,7 +238,7 @@ public sealed class ImportSource : IDisposable
 
         if (Check(target, plan).FirstOrDefault(problem => problem.Blocks) is { } blocked)
         {
-            throw new VaultException($"Nothing was imported: {blocked.Message}.");
+            throw new ImportRefusedException($"Nothing was imported: {blocked.Message}.");
         }
 
         return target.Import(
@@ -252,7 +252,8 @@ public sealed class ImportSource : IDisposable
     /// <param name="plan">The plan, as the person confirmed it.</param>
     /// <param name="save">Writes the vault, as the caller saves; when it throws, everything this copied is taken back out of the open vault.</param>
     /// <returns>What was copied.</returns>
-    /// <exception cref="VaultException"><see cref="Check"/> finds a problem that blocks, or copying failed. Nothing was imported.</exception>
+    /// <exception cref="ImportRefusedException"><see cref="Check"/> finds a problem that blocks.</exception>
+    /// <exception cref="VaultException">Copying failed. Nothing was imported.</exception>
     /// <exception cref="Exception">Whatever <paramref name="save"/> threw, once everything was taken back.</exception>
     public ImportResult Commit(Vault target, ImportPlan plan, Action<Vault> save)
     {

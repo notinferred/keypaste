@@ -28,7 +28,7 @@ internal sealed class EnvironmentRow
         RequiresApproval = environment.ApprovalRequired == true;
         IsUnusable = environment.Problems.Count > 0;
         Status = IsUnusable
-            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem.Reason)}"))
+            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem)}"))
             : environment.ApprovalRequired switch
             {
                 true => "approval required",

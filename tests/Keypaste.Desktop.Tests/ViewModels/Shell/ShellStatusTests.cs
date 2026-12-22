@@ -1,3 +1,4 @@
+using System.Reflection;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -685,6 +686,7 @@ public sealed class ShellStatusTests
         await MergedByThePoll(shell, clock);
 
         Assert.StartsWith("updated ", shell.VaultSaveWords, StringComparison.Ordinal);
+        Assert.True(shell.ShowsVaultStatus);
         Assert.Equal(conflict, shell.Notice);
 
         SaveElsewhere(fixture, "LATEST");
@@ -743,6 +745,27 @@ public sealed class ShellStatusTests
 
         Assert.False(shell.HasVaultChanged);
         Assert.NotNull(session.Unlocked!.Find("env/app/OTHER"));
+    }
+
+    /// <summary>The title bar shows the status because another program's save was taken in, not because of how the status reads.</summary>
+    [Fact]
+    public async Task TheStatus_IsShownForAMergedSave_WhateverItsWords()
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = Opened(fixture, clock);
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
+        var words = typeof(ShellViewModel).GetProperty(nameof(ShellViewModel.VaultSaveWords), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        Assert.False(shell.ShowsVaultStatus);
+        words.SetValue(shell, "updated by nobody");
+        Assert.False(shell.ShowsVaultStatus);
+
+        SaveElsewhere(fixture, "ELSEWHERE");
+        await MergedByThePoll(shell, clock);
+        words.SetValue(shell, "said some other way");
+
+        Assert.True(shell.ShowsVaultStatus);
     }
 
     /// <summary>An item open for editing when the poll merges another program's save is left as typed, and its save writes into the merged copy.</summary>

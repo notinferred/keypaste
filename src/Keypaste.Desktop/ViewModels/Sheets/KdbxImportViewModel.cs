@@ -600,7 +600,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
                 default:
                     var reason = DisplayTextSanitizer.Sanitize(write.Reason!).Text;
                     Check();
-                    Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+                    Message = UseText.ImportNotDone(reason, refused: write.Refusal is ImportRefusedException);
                     return;
             }
         }

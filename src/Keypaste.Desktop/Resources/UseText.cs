@@ -995,6 +995,10 @@ internal static class UseText
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
 
+    /// <summary>Why an import did nothing: a refused one's reason already says that nothing was imported, a failed copy's or save's doesn't.</summary>
+    internal static string ImportNotDone(string reason, bool refused) =>
+        refused ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+
     /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
     internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);
 

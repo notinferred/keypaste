@@ -8,14 +8,14 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// </summary>
 /// <param name="Profile">The stage.</param>
 /// <param name="State">Set, missing or unusable, from <see cref="EnvMatrix"/>.</param>
-/// <param name="Problem">Why an unusable value cannot be used, or null.</param>
+/// <param name="Problems">Everything that stops an unusable value being used, in the order found.</param>
 /// <param name="SameValueAs">The other stages holding the same value.</param>
 /// <param name="Variable">The selected stage's row for this variable, or null in any other stage.</param>
 /// <param name="Act">Selects the stage, and on a missing variable opens the add form for it.</param>
 internal sealed record EnvProfileCell(
     string Profile,
     EnvCellState State,
-    string? Problem,
+    IReadOnlyList<EnvProblem> Problems,
     IReadOnlyList<string> SameValueAs,
     EnvVariableRow? Variable,
     RelayCommand Act)
@@ -36,7 +36,7 @@ internal sealed record EnvProfileCell(
     internal bool Picked { get; init; }
 
     /// <summary>Whether items hold it with different values and nobody picked one yet.</summary>
-    internal bool Clashes => Holders.Count > 1 && State == EnvCellState.Unusable && Problem?.StartsWith(EnvResolution.OnSeveralItems, StringComparison.Ordinal) == true;
+    internal bool Clashes => Holders.Count > 1 && State == EnvCellState.Unusable && Problems is [{ Kind: EnvProblemKind.OnSeveralItems }, ..];
 
     /// <summary>Where the value lives: its item, and the other stages that item serves.</summary>
     internal string FullSourceNote => Sources.Count == 0
@@ -60,25 +60,25 @@ internal sealed record EnvProfileCell(
     };
 
     /// <summary>The first thing wrong with an unusable value, short enough for a cell; the tip has the rest.</summary>
-    private string ShortProblem => Shorten(Problem?.Split("; ")[0]);
+    private string ShortProblem => Shorten(Problems.Count > 0 ? Problems[0] : null);
 
-    /// <summary>One of <see cref="EnvResolution"/>'s reasons, short enough for a cell or a line.</summary>
-    /// <param name="reason">The reason, or null when none was given.</param>
-    /// <returns>A word or two for the common reasons, the sanitized reason otherwise.</returns>
-    internal static string Shorten(string? reason) => reason switch
+    /// <summary>One of <see cref="EnvResolution"/>'s problems, short enough for a cell or a line.</summary>
+    /// <param name="problem">The problem, or null when none was given.</param>
+    /// <returns>A word or two for the common kinds, the sanitized reason otherwise.</returns>
+    internal static string Shorten(EnvProblem? problem) => problem switch
     {
-        null or "" => "unusable",
-        _ when reason.StartsWith("expired", StringComparison.Ordinal) => "expired",
-        _ when reason.StartsWith("holds the KeePass placeholder", StringComparison.Ordinal) => "placeholder",
-        _ when reason.StartsWith(EnvResolution.OnSeveralItems, StringComparison.Ordinal) => "on two items",
-        _ => DisplayTextSanitizer.Sanitize(reason).Text,
+        null or { Reason: "" } => "unusable",
+        { Kind: EnvProblemKind.Expired } => "expired",
+        { Kind: EnvProblemKind.Placeholder } => "placeholder",
+        { Kind: EnvProblemKind.OnSeveralItems } => "on two items",
+        _ => DisplayTextSanitizer.Sanitize(problem.Reason).Text,
     };
 
     /// <summary>What hovering the value explains; names stages and rules, never a value.</summary>
     internal string? Tip => State switch
     {
         EnvCellState.Missing => $"Not set in {Profile}. Click to add it.",
-        EnvCellState.Unusable => DisplayTextSanitizer.Sanitize($"keypaste run refuses this value: {Problem}.{From}").Text,
+        EnvCellState.Unusable => DisplayTextSanitizer.Sanitize($"keypaste run refuses this value: {string.Join("; ", Problems.Select(problem => problem.Reason))}.{From}").Text,
         _ when SameValueAs.Count > 0 => $"The {Profile} value is the same as in {string.Join(" and ", SameValueAs)}.{From}",
         _ => Sources.Count > 0 ? From.TrimStart() : null,
     };

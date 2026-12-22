@@ -1,5 +1,7 @@
 using Keypaste.Core;
+using Keypaste.Core.Import;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Xunit;
@@ -207,6 +209,33 @@ public sealed class ExportImportViewModelTests : IDisposable
         _session.Lock(VaultLockReason.Manual);
         using var reopened = ClaimedVault.Open(_vault.Path_, TempVault.Password);
         Assert.Equal("bw-pw-github", reopened.Find(new EntryName("imported/Work", "GitHub (2)"))!.Password);
+    }
+
+    /// <summary>A refused import's reason already says nothing was imported, so the sheet adds nothing to it.</summary>
+    [Fact]
+    public async Task A_refused_import_says_why_once()
+    {
+        using var import = NewImport();
+        await import.ReadAsync();
+        import.Into = "imported";
+        Assert.Equal("imported/Work/GitHub (2)", import.Rows[0].Lands);
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = _held.GroupPath, Title = "GitHub (2)", Password = "x" });
+
+        import.ConfirmCommand.Press();
+
+        Assert.Equal("Nothing was imported: the vault changed since the preview. Preview the import again.", import.Message);
+    }
+
+    /// <summary>What was thrown decides whether the sheet says that nothing was imported, never how its message reads.</summary>
+    [Fact]
+    public void The_refusals_type_decides_what_the_sheet_adds_and_its_words_do_not()
+    {
+        var refused = _session.WriteWhole<int>((_, _) => throw new ImportRefusedException("The plan is old."));
+        var failed = _session.WriteWhole<int>((_, _) => throw new VaultException("Nothing was imported, as a refusal starts."));
+
+        Assert.Equal((WriteOutcome.Failed, "The plan is old."), (refused.Outcome, refused.Reason));
+        Assert.Equal("The plan is old.", UseText.ImportNotDone(refused.Reason!, refused.Refusal is ImportRefusedException));
+        Assert.EndsWith(" Nothing was imported. Correct that, then choose the file again.", UseText.ImportNotDone(failed.Reason!, failed.Refusal is ImportRefusedException), StringComparison.Ordinal);
     }
 
     /// <summary>The save is the commit's own, so a save another program's write refuses takes every item back out of the open vault.</summary>
