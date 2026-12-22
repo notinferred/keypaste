@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -61,7 +62,7 @@ internal class RevealedValue : Control
 
     /// <summary>The size to draw at: a masked value stays at 14px or larger.</summary>
     internal static readonly StyledProperty<double> FontSizeProperty =
-        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize), 14d);
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize));
 
     /// <summary>Optional type size for the revealed text, leaving the mask at its own size.</summary>
     internal static readonly StyledProperty<double?> ShownFontSizeProperty =
@@ -117,8 +118,7 @@ internal class RevealedValue : Control
     /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
     internal const int MaskDots = Presentation.Mask.StoredDots;
 
-    private const double _revealInset = 6;
-    private const double _revealEdge = 16;
+    private static double RevealInset => Token.Of<double>("KpRevealInset");
 
     private string? _shown;
     private IRevealSource? _reading;
@@ -361,7 +361,7 @@ internal class RevealedValue : Control
 
         var text = Layout();
 
-        var wraps = (HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width) - ShownEndInset;
+        var wraps = (HugsShownValue ? availableSize.Width - (2 * RevealInset) : availableSize.Width) - ShownEndInset;
 
         if (_shown is not null && WrapsShownValue && wraps is > 0 and < double.PositiveInfinity && text.Width > wraps)
         {
@@ -421,7 +421,7 @@ internal class RevealedValue : Control
         var room = Room(bounds.Width) - ShownEndInset;
         var end = bounds.Width - ShownEndInset;
 
-        var wraps = HugsShownValue ? end - (2 * _revealInset) : end;
+        var wraps = HugsShownValue ? end - (2 * RevealInset) : end;
 
         if (WrapsShownValue)
         {
@@ -439,20 +439,21 @@ internal class RevealedValue : Control
 
         // A face as wide as the value stays inside the cell, so the value ends its inset short of where the dots end.
         var drawn = text.WidthIncludingTrailingWhitespace;
-        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * _revealInset)));
+        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * RevealInset)));
         var start = !KeepsToEnd || HasMirrorTransform ? 0
-            : HugsShownValue ? EndOffset(end - _revealInset, hugged)
+            : HugsShownValue ? EndOffset(end - RevealInset, hugged)
             : EndOffset(end, drawn);
-        var width = Math.Max(end, Math.Min(room, drawn + _revealInset));
+        var width = Math.Max(end, Math.Min(room, drawn + RevealInset));
+        var over = Token.Of<double>("KpRevealOverhang");
         var face = HugsShownValue
-            ? new Rect(start - _revealInset, -2, hugged + (2 * _revealInset), bounds.Height + 4)
-            : new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);
+            ? new Rect(start - RevealInset, -over, hugged + (2 * RevealInset), bounds.Height + (2 * over))
+            : new Rect(-RevealInset, -over, width + RevealInset, bounds.Height + (2 * over));
 
         using (context.PushClip(face))
         {
             if (RevealBackground is { } background)
             {
-                context.DrawRectangle(background, null, face, 4, 4);
+                context.DrawRectangle(background, null, new RoundedRect(face, Token.Of<CornerRadius>("KpRevealRadius")));
             }
 
             context.DrawText(text, new Point(start, 0));
@@ -572,7 +573,7 @@ internal class RevealedValue : Control
             return Math.Max(0, own);
         }
 
-        return Math.Max(own, clip.Bounds.Width - origin.X - _revealEdge - KeepsClear);
+        return Math.Max(own, clip.Bounds.Width - origin.X - Token.Of<double>("KpRevealEdge") - KeepsClear);
     }
 
     /// <summary>
@@ -685,7 +686,7 @@ internal class RevealedValue : Control
             }
 
             var text = cell.Layout();
-            text.MaxTextWidth = Math.Min(480, double.IsInfinity(availableSize.Width) ? 480 : availableSize.Width);
+            text.MaxTextWidth = Math.Min(Token.Of<double>("KpRevealTipWidth"), availableSize.Width);
             return new Size(text.WidthIncludingTrailingWhitespace, text.Height);
         }
 

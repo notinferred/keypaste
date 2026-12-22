@@ -367,6 +367,7 @@
   <ControlTheme x:Key="{x:Type ctl:KpIcon}" TargetType="ctl:KpIcon">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource KpIconStroke}" />
     <Style Selector="^.small">
       <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
     </Style>

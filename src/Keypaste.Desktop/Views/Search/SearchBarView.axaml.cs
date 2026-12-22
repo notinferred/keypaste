@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
@@ -31,13 +32,13 @@ internal sealed partial class SearchBarView : UserControl
     private static readonly SplineEasing _leaving = new(0.3, 0, 1, 1);
 
     /// <summary>How far under the field the menu and the filter hang, as the drawings hang them (A13, A14).</summary>
-    internal const double MenuGap = 3;
+    internal static double MenuGap => Token.Of<double>("KpSearchMenuGap");
 
     /// <summary>How far the menu and the filter reach past the field at each side, as the drawings hang them (A13, A14).</summary>
-    internal const double MenuReach = 2;
+    internal static double MenuReach => Token.Of<double>("KpSearchMenuReach");
 
     /// <summary>How far the bar is drawn inside this control on every side, the room its focus ring takes.</summary>
-    private const double _ringRoom = 4;
+    private static double RingRoom => Token.Of<Thickness>("KpSearchRingRoom").Left;
 
     private readonly SearchField _field;
     private readonly Popup _popup;
@@ -88,7 +89,7 @@ internal sealed partial class SearchBarView : UserControl
 
 
     /// <summary>The bar's full width, in use.</summary>
-    private double FullWidth => Math.Max(0, Bounds.Width - (2 * _ringRoom));
+    private double FullWidth => Math.Max(0, Bounds.Width - (2 * RingRoom));
 
     /// <summary>
     /// A press anywhere in the window outside the bar and what it opened ends the search's hold on the keyboard, so its dropdown closes
@@ -109,12 +110,12 @@ internal sealed partial class SearchBarView : UserControl
     /// </summary>
     private void FitTo()
     {
-        this.FindControl<TextBlock>("ScopeLabel")!.MaxWidth = Math.Max(24, (FullWidth / 3) - 30);
+        this.FindControl<TextBlock>("ScopeLabel")!.MaxWidth = Math.Max(Token.Of<double>("KpSearchScopeLeastWidth"), (FullWidth / 3) - Token.Of<double>("KpSearchScopeSides"));
 
         foreach (var popup in new[] { _popup, _filterPopup })
         {
-            popup.HorizontalOffset = MenuReach - _ringRoom;
-            popup.VerticalOffset = MenuGap - _ringRoom;
+            popup.HorizontalOffset = MenuReach - RingRoom;
+            popup.VerticalOffset = MenuGap - RingRoom;
         }
 
         _popup.Width = Math.Max(0, FullWidth + (2 * MenuReach));
@@ -141,7 +142,7 @@ internal sealed partial class SearchBarView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is { } window && this.TranslatePoint(new Point(0, Bounds.Height), window) is { } barFoot)
         {
-            this.FindControl<Border>("FilterPanel")!.MaxHeight = Math.Max(160, window.Bounds.Height - barFoot.Y - 24);
+            this.FindControl<Border>("FilterPanel")!.MaxHeight = Math.Max(Token.Of<double>("KpSearchFilterLeastHeight"), window.Bounds.Height - barFoot.Y - Token.Of<double>("KpSearchFilterFootRoom"));
         }
     }
 
@@ -254,7 +255,7 @@ internal sealed partial class SearchBarView : UserControl
             _dropdown.Transitions = null;
             _slide.Transitions = null;
             _dropdown.Opacity = 0;
-            _slide.Y = ReducedMotion.IsAsked ? 0 : -4;
+            _slide.Y = ReducedMotion.IsAsked ? 0 : -Token.Of<double>("KpEnterRise");
             _popup.IsOpen = true;
             _dropdown.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = _enter, Easing = _entering }];
             _slide.Transitions = [new DoubleTransition { Property = TranslateTransform.YProperty, Duration = _enter, Easing = _entering }];

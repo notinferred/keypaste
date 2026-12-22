@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -13,11 +15,8 @@ internal sealed class SkeletonRows : StackPanel
     internal static readonly StyledProperty<int> RowsProperty =
         AvaloniaProperty.Register<SkeletonRows, int>(nameof(Rows), 12);
 
-    private static readonly double[] _widths = [110, 140, 175, 125, 80, 50, 155, 100, 130, 85, 105, 60];
-
     public SkeletonRows()
     {
-        Margin = new Thickness(18, 0, 12, 0);
         IsHitTestVisible = false;
         Fill();
     }
@@ -43,21 +42,21 @@ internal sealed class SkeletonRows : StackPanel
 
     private void Fill()
     {
+        var widths = Token.Of<AvaloniaList<double>>("KpSkeletonNameWidths");
         Children.Clear();
 
         for (var row = 0; row < Rows; row++)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Height = 30 };
-            line.Children.Add(Bar(14, 14));
-            line.Children.Add(Bar(_widths[row % _widths.Length], 10));
-            Children.Add(line);
+            Children.Add(new StackPanel
+            {
+                Classes = { "skeleton-row" },
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    new Border { Classes = { "skeleton", "tile" } },
+                    new Border { Classes = { "skeleton" }, Width = widths[row % widths.Count] },
+                },
+            });
         }
-    }
-
-    private static Border Bar(double width, double height)
-    {
-        var bar = new Border { Width = width, Height = height, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
-        bar.Classes.Add("skeleton");
-        return bar;
     }
 }

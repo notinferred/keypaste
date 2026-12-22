@@ -231,8 +231,22 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
   </Style>
 
-  <!-- A loading row's bar (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <!-- A loading row's bars (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <Style Selector="ctl|SkeletonRows">
+    <Setter Property="Margin" Value="{StaticResource KpSkeletonMargin}" />
+  </Style>
+  <Style Selector="StackPanel.skeleton-row">
+    <Setter Property="Height" Value="{StaticResource KpSkeletonRowHeight}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSkeletonRowGap}" />
+  </Style>
   <Style Selector="Border.skeleton">
     <Setter Property="Background" Value="{DynamicResource KpSkeleton}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonHeight}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpSkeletonRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.skeleton.tile">
+    <Setter Property="Width" Value="{StaticResource KpSkeletonTileSize}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonTileSize}" />
   </Style>
 </Styles>

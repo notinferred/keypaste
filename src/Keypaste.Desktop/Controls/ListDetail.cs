@@ -18,11 +18,11 @@ internal sealed class ListDetail : Panel
 {
     /// <summary>The list's width beside the detail; Items' list is wider, as Mail's is.</summary>
     internal static readonly StyledProperty<double> ListWidthProperty =
-        AvaloniaProperty.Register<ListDetail, double>(nameof(ListWidth), 262);
+        AvaloniaProperty.Register<ListDetail, double>(nameof(ListWidth));
 
     /// <summary>The least the detail keeps beside the list, its title and actions still readable.</summary>
     internal static readonly StyledProperty<double> DetailLeastProperty =
-        AvaloniaProperty.Register<ListDetail, double>(nameof(DetailLeast), 420);
+        AvaloniaProperty.Register<ListDetail, double>(nameof(DetailLeast));
 
     internal static readonly StyledProperty<bool> ShowsListProperty =
         AvaloniaProperty.Register<ListDetail, bool>(nameof(ShowsList), defaultValue: true);

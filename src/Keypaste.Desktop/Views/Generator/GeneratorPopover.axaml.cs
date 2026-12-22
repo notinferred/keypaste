@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.Views.Generator;
@@ -25,9 +26,6 @@ namespace Keypaste.Desktop.Views.Generator;
 /// </remarks>
 internal sealed partial class GeneratorPopover : UserControl
 {
-    private const double _gap = 6;
-    private const double _edge = 8;
-    private const double _rise = 4;
 
     private static readonly TimeSpan _enter = TimeSpan.FromMilliseconds(150);
     private static readonly TimeSpan _leave = TimeSpan.FromMilliseconds(100);
@@ -201,7 +199,7 @@ internal sealed partial class GeneratorPopover : UserControl
     {
         _card.Transitions = null;
         _card.Opacity = 0;
-        _card.RenderTransform = ReducedMotion.IsAsked ? null : TransformOperations.Parse(FormattableString.Invariant($"translateY({-_rise}px)"));
+        _card.RenderTransform = ReducedMotion.IsAsked ? null : TransformOperations.Parse(FormattableString.Invariant($"translateY({-Token.Of<double>("KpEnterRise")}px)"));
         _card.Transitions = Moving(_enter, _enterEasing);
         _card.Opacity = 1;
 
@@ -256,10 +254,12 @@ internal sealed partial class GeneratorPopover : UserControl
             return;
         }
 
+        var gap = Token.Of<double>("KpGeneratorPopoverGap");
+        var edge = Token.Of<double>("KpGeneratorPopoverEdge");
         var bounds = new Rect(_layer.Bounds.Size);
         var view = _viewport.Width > 0 ? bounds.Intersect(_viewport) : bounds;
-        _card.MaxWidth = Math.Max(0, view.Width - (2 * _edge));
-        _card.MaxHeight = Math.Max(0, view.Height - (2 * _edge));
+        _card.MaxWidth = Math.Max(0, view.Width - (2 * edge));
+        _card.MaxHeight = Math.Max(0, view.Height - (2 * edge));
         var size = _card.Bounds.Size;
         var anchor = AnchorBounds();
         double left;
@@ -268,18 +268,18 @@ internal sealed partial class GeneratorPopover : UserControl
         if (anchor is { } at)
         {
             left = at.Right - size.Width;
-            OpensDownward = at.Bottom + _gap + size.Height <= view.Bottom - _edge || at.Top - _gap - size.Height < view.Top + _edge;
-            top = OpensDownward ? at.Bottom + _gap : at.Top - _gap - size.Height;
+            OpensDownward = at.Bottom + gap + size.Height <= view.Bottom - edge || at.Top - gap - size.Height < view.Top + edge;
+            top = OpensDownward ? at.Bottom + gap : at.Top - gap - size.Height;
         }
         else
         {
             OpensDownward = true;
             left = view.Center.X - (size.Width / 2);
-            top = view.Top + 56;
+            top = view.Top + Token.Of<double>("KpGeneratorPopoverTop");
         }
 
-        Canvas.SetLeft(_card, Math.Clamp(left, view.Left + _edge, Math.Max(view.Left + _edge, view.Right - size.Width - _edge)));
-        Canvas.SetTop(_card, Math.Clamp(top, view.Top + _edge, Math.Max(view.Top + _edge, view.Bottom - size.Height - _edge)));
+        Canvas.SetLeft(_card, Math.Clamp(left, view.Left + edge, Math.Max(view.Left + edge, view.Right - size.Width - edge)));
+        Canvas.SetTop(_card, Math.Clamp(top, view.Top + edge, Math.Max(view.Top + edge, view.Bottom - size.Height - edge)));
     }
 
     // The control that opened it, or the field row it sits in, or for Generate password… from a menu, the title bar's New it came from.

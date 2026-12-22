@@ -10,7 +10,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 /// <remarks>
 /// The compiler takes any number, and a frame off by a pixel or two reads as fine, so the numbers drift unless something reads them. A token is checked by the
-/// value it holds wherever a view, theme or pattern reads it; a binding is checked in C#'s literals.
+/// value it holds; ThemeLiteralsTests keeps numbers out of everything else.
 /// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class DesignScaleTests
@@ -80,37 +80,28 @@ public sealed partial class DesignScaleTests
 
     private static readonly HashSet<string> _spacingProperties = ["Margin", "Padding", "Spacing", "RowSpacing", "ColumnSpacing", "ItemSpacing", "LineSpacing"];
 
-    /// <summary>Every negative margin there is, and the room it gives back. Anything else moves the element rather than joining this list.</summary>
+    /// <summary>Every token that holds a negative margin, and the room it gives back. Anything else moves the element rather than joining this list.</summary>
     private static readonly Dictionary<string, string> _negativeMargins = new()
     {
-        ["ShellView -2"] = "A fold's 20 by 20 target in the tree's 16 column keeps the row's height.",
-        ["ShellView -4,0,2,0"] = "A vault's fold sits in the row's start padding, so its title lines up with the places' icons.",
-        ["ShellView 2,0,-6,0"] = "The Groups row's fold sits in the row's end padding, under the counts above it.",
-        ["LogView 12,-4,-6,-4"] = "Copy, 24 tall, keeps the verdict's line height and sits in the card's padding.",
-        ["EnvSetsView -6,-4"] = "A value's press face stands out from its text, so the text lines up with its column's head.",
-        ["KdbxImportView -8,0,0,0"] = "A destination is text until hovered, and its field's face stands out from that text.",
-        ["LogView 0,0,-12,0"] = "A result may run into the row's end padding before it trims.",
-        ["ShareDialogView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
-        ["ReceiveShareView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
-        ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
-        ["NewItemSheet -20,0"] = "New item's foot rule runs through the sheet's padding to its edges.",
-        ["MigrationSummaryWindow -20,0"] = "The migration summary's foot rule runs through the card's padding to its edges.",
-        ["NewItemSheet -4"] = "A template tile's focus ring is drawn 4px outside the tile.",
-        ["Controls -2"] = "A masked field's focus glow is a ring drawn 2px outside it.",
-        ["UnlockForm -4"] = "The unlock form's pills' and Touch ID's focus rings are drawn 4px outside them.",
-        ["Groups -10,0,0,0"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
-        ["SearchBarView -4"] = "The search's focus ring is drawn 4px outside the bar, a 2px gap and a 2px ring.",
-        ["Flows -2,0,0,0"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
-        ["Parts 4,0,-8,0"] = "A masked field's eye sits in the field's end padding, 4px in from its edge, so the dots keep their room.",
+        ["KpCellOutdent"] = "A value cell's inset is taken back where its words line up with words outside a cell.",
+        ["KpChangedDotMargin"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
+        ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
+        ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
+        ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",
+        ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and foot, the room its 20px target needs.",
+        ["KpSheetsScrollOutset"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
+        ["KpUseKeyChevronMargin"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
     };
 
-    /// <summary>Every radius off the list there is: a focus ring drawn outside a rounded surface follows its corners, so its radius is the surface's plus the ring's offset.</summary>
-    private static readonly Dictionary<string, string> _focusRingRadii = new()
+    /// <summary>Every token an icon's size reads off the scale, and the icon it sizes.</summary>
+    private static readonly Dictionary<string, string> _iconSizesOffTheScale = new()
     {
-        ["NewItemSheet.axaml: <Border> 16"] = "A template tile's ring, 4px outside its 12 radius.",
-        ["UnlockForm.axaml: <Border> 18"] = "A pill's ring on the unlock form, 4px outside its 14 radius.",
-        ["UnlockForm.axaml: <Border> 16"] = "The ring of Touch ID at the password's end and of the 24px pills under Unlock, 4px outside their 12 radius.",
-        ["SearchBarView.axaml: <Setter> 18"] = "The search's ring, 4px outside its 14 radius.",
+        ["KpCommandCopyIcon"] = "Copy beside a project's command is 13.",
+        ["KpDropPointerIconSize"] = "The pointer drawn over a drop is 28.",
+        ["KpGeneratorValueIconSize"] = "The actions beside the generator's value are 15.",
+        ["KpSearchScopeChevronSize"] = "The search scope's chevron is 11.",
+        ["KpTileIconSize"] = "An item's icon on its tile is 18, as the design's sizes list it.",
+        ["KpToastClockSize"] = "A toast's clock is 13.",
     };
 
     /// <summary>Every type size off the table there is, by where it is read.</summary>
@@ -134,21 +125,13 @@ public sealed partial class DesignScaleTests
 
     [Fact]
     public void A_negative_margin_is_one_the_list_names() =>
-        Assert.Empty(
-            from file in Files()
-            from element in XDocument.Load(file).Descendants()
-            from value in Values(element, ["Margin"], _ => false)
-            where value.Contains('-', StringComparison.Ordinal) && !value.StartsWith('{')
-            let site = $"{Path.GetFileNameWithoutExtension(file)} {value}"
-            where !_negativeMargins.ContainsKey(site)
-            select site);
+        Assert.Equal(_negativeMargins.Keys, XDocument.Load(TokensFile()).Descendants()
+            .Where(element => element.Name.LocalName == "Thickness" && element.Value.Contains('-', StringComparison.Ordinal))
+            .Select(Key).Order(StringComparer.Ordinal));
 
     [Fact]
     public void Radii_are_on_the_list() =>
-        Assert.Empty(
-            from site in Offenders(["CornerRadius", "RadiusX", "RadiusY"], _radii, element => element.Name.LocalName == "CornerRadius")
-            where !_focusRingRadii.ContainsKey(site)
-            select site);
+        Assert.Empty(Offenders(["CornerRadius", "RadiusX", "RadiusY"], _radii, element => element.Name.LocalName == "CornerRadius"));
 
     [Fact]
     public void Type_sizes_are_on_the_table() =>
@@ -176,14 +159,7 @@ public sealed partial class DesignScaleTests
     public void Icons_are_the_five_sizes()
     {
         Assert.DoesNotContain(_tokens, token => token.Key.StartsWith("KpIconSize", StringComparison.Ordinal) && !Number(token.Value).All(_icons.Contains));
-        Assert.Empty(
-            from file in Files()
-            from element in XDocument.Load(file).Descendants()
-            let size = element.Name.LocalName == "KpIcon"
-                ? (string?)element.Attribute("Size")
-                : element.Name.LocalName == "Setter" && (string?)element.Attribute("Property") == "Size" ? (string?)element.Attribute("Value") : null
-            where size is not null && !Number(size).All(_icons.Contains)
-            select $"{Path.GetFileName(file)}: {element}");
+        Assert.Equal(_iconSizesOffTheScale.Keys, Offenders(["Size"], _icons, _ => false).Select(site => Token().Match(site[site.IndexOf('{', StringComparison.Ordinal)..]).Groups["key"].Value).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -231,13 +207,12 @@ public sealed partial class DesignScaleTests
         Assert.True(ClassSize("caption") <= ClassSize("label"));
 
     [Fact]
-    public void An_icon_is_20_only_on_the_rail_in_a_tile_or_as_an_empty_marks()
+    public void An_icon_is_20_only_on_the_rail_or_in_a_tile()
     {
         Assert.Empty(
             from file in Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml", SearchOption.AllDirectories)
-            from icon in XDocument.Load(file).Descendants().Where(element => element.Name.LocalName == "KpIcon" && (string?)element.Attribute("Size") == "20")
+            from icon in XDocument.Load(file).Descendants().Where(element => element.Name.LocalName == "KpIcon" && Resolved((string?)element.Attribute("Size") ?? string.Empty) == "20")
             where !icon.Ancestors().Any(ancestor => (string?)ancestor.Attribute("Name") == "Rail" || ((string?)ancestor.Attribute("Classes"))?.Contains("tile", StringComparison.Ordinal) == true)
-                && !(Path.GetFileName(file) is "TrashView.axaml" or "LogView.axaml" or "EntriesView.axaml")
             select $"{Path.GetFileName(file)}: {icon}");
     }
 
@@ -257,39 +232,6 @@ public sealed partial class DesignScaleTests
         var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml"));
         Assert.Equal("16", tokens.Descendants().Single(element => (string?)element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml")) == "KpIconSize").Value);
     }
-
-    [Fact]
-    public void A_literal_in_csharp_is_on_its_list()
-    {
-        Assert.Empty(
-            from file in Sources()
-            from match in LiteralSpacing().Matches(File.ReadAllText(file))
-            where !match.Groups["values"].Value.Split(',').Select(part => part.Trim()).Where(IsLiteral).Select(part => double.Parse(part.TrimEnd('d'), CultureInfo.InvariantCulture)).All(_spacing.Contains)
-            select $"{Path.GetFileName(file)}: {match.Value}");
-
-        Assert.Empty(
-            from file in Sources()
-            from match in LiteralRadius().Matches(File.ReadAllText(file))
-            where !_radii.Contains(double.Parse(match.Groups["value"].Value, CultureInfo.InvariantCulture))
-            select $"{Path.GetFileName(file)}: {match.Value}");
-
-        Assert.Empty(
-            from file in Sources()
-            from match in LiteralIcon().Matches(File.ReadAllText(file))
-            where !_icons.Contains(double.Parse(match.Groups["value"].Value, CultureInfo.InvariantCulture))
-            select $"{Path.GetFileName(file)}: {match.Value}");
-    }
-
-    [GeneratedRegex(@"new Thickness\((?<values>[^()]*)\)|\bSpacing = (?<values>\d+)")]
-    private static partial Regex LiteralSpacing();
-
-    [GeneratedRegex(@"new CornerRadius\((?<value>\d+(?:\.\d+)?)\)")]
-    private static partial Regex LiteralRadius();
-
-    [GeneratedRegex(@"new\(\) \{ Size = (?<value>\d+)|new KpIcon \{[^}]*\bSize = (?<value>\d+)")]
-    private static partial Regex LiteralIcon();
-
-    private static bool IsLiteral(string part) => part.Length > 0 && char.IsAsciiDigit(part[0]) && part.TrimEnd('d').All(character => char.IsAsciiDigit(character) || character == '.');
 
     private static double ClassSize(string name) =>
         (from style in XDocument.Load(Path.Combine(App(), "Theme", "Patterns", "Typography.axaml")).Descendants().Where(element => element.Name.LocalName == "Style")
@@ -323,9 +265,13 @@ public sealed partial class DesignScaleTests
         }
     }
 
-    private static readonly Dictionary<string, string> _tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml")).Descendants()
+    private static readonly Dictionary<string, string> _tokens = XDocument.Load(TokensFile()).Descendants()
         .Where(element => element.Name.LocalName is "Double" or "Thickness" or "CornerRadius" && element.Attributes().Any())
-        .ToDictionary(element => element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value, element => element.Value);
+        .ToDictionary(Key, element => element.Value);
+
+    private static string TokensFile() => Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml");
+
+    private static string Key(XElement resource) => resource.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value;
 
     [GeneratedRegex(@"^\{(Static|Dynamic)Resource (?<key>Kp\w+)\}$")]
     private static partial Regex Token();
@@ -377,7 +323,4 @@ public sealed partial class DesignScaleTests
 
     private static IEnumerable<string> Files() =>
         Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(Path.Combine(App(), "Theme"), "*.axaml", SearchOption.AllDirectories));
-
-    private static IEnumerable<string> Sources() =>
-        Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.cs", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(Path.Combine(App(), "Controls"), "*.cs", SearchOption.AllDirectories));
 }

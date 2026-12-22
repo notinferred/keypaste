@@ -267,8 +267,8 @@ The desktop app's look is built in layers, each depending only on the ones below
 **Held by tests** (`Level=Rules`):
 
 - `UiLayersTests`: a raw colour appears only in the palette (`Primitives.axaml`, `ServiceIcons.axaml`), and `Tokens.axaml` and `Fluent.axaml` write one only in a shadow; only those two read the palette's keys; and a style or a `ControlTheme`, in markup or in C#, is written only in `Theme/`.
-- `ThemeLiteralsTests`: every colour, font, size, space, line and opacity in `Views/`, `Theme/Controls/`, `Theme/Parts/` and `Theme/Patterns/` is a token. What holds no design value is written where it is used: nothing (`0`, `Transparent`) and a size left to the layout (`Auto`, a star share, `NaN`, `Infinity`).
-- `DesignScaleTests`: the type sizes, spacing, radii and icon sizes the app reads, a token by the value it holds, are on the design's scales.
+- `ThemeLiteralsTests`: every colour, font, size, space, line and opacity in `Views/`, `Theme/Controls/`, `Theme/Parts/` and `Theme/Patterns/`, and in the app's C#, is a token. What holds no design value is written where it is used: nothing (`0`, `Transparent`) and a size left to the layout (`Auto`, a star share, `NaN`, `Infinity`). In C# it finds a number, weight or colour given to a design property, and a length kept in a field; a size worked out as the app runs isn't a literal.
+- `DesignScaleTests`: the type sizes, spacing, radii and icon sizes the app reads, a token by the value it holds, are on the design's scales, and each token off them, or holding a negative margin, is named with its reason.
 - `FolderLayoutTests`: Theme holds only its layer folders; `Views/`, `ViewModels/` and their tests hold the same feature folders, each an agreed feature, and no file outside them; each namespace in the app and its tests matches its folder; and a file in a feature folder holds one type named as the file.
 - `ComponentTaxonomyTests`: each part of the component sheet names the design taxonomy's values (DX IDs) it draws, or why it has none yet.
 
@@ -290,7 +290,7 @@ The desktop app's look is built in layers, each depending only on the ones below
 
 **Adding a part or a variant.**
 
-- A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme or view. Reuse a token only where it means the same, and name a new one for what it is for, not for its number.
+- A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme, a view or C#, which reads it with `Token.Of`. Reuse a token only where it means the same, and name a new one for what it is for, not for its number.
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
 - A list beside a detail pane uses a `ListDetail`. `ShellView` sizes its list and the labelled sidebar together as the window narrows. `ListDetail` decides when the detail takes the list's place.

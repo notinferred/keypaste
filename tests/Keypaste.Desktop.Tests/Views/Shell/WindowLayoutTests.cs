@@ -26,7 +26,7 @@ namespace Keypaste.Desktop.Tests.Views.Shell;
 [Trait("Level", "UI")]
 public sealed class WindowLayoutTests
 {
-    private static readonly Size _minimum = new(WindowChrome.MinimumWidth, WindowChrome.MinimumHeight);
+    private static readonly Size _minimum = new(720, 520);
     private static readonly ScreenArea _main = new(new PixelRect(0, 25, 1440, 875), 1);
     private static readonly ScreenArea _left = new(new PixelRect(-1920, 0, 1920, 1040), 1);
 
@@ -175,7 +175,7 @@ public sealed class WindowLayoutTests
     });
 
     [Theory]
-    [InlineData(1280, WindowChrome.SidebarWidth, WindowChrome.ListWidth)]
+    [InlineData(1280, 244, 320)]
     [InlineData(1190, 226, 276)]
     [InlineData(1100, 208, 232)]
     public Task The_labelled_sidebar_and_list_leave_the_item_its_room(int width, double sidebarWidth, double listWidth) => HeadlessSession.On(() =>

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -26,7 +27,7 @@ namespace Keypaste.Desktop.Views.Cards;
 internal abstract class PromptWindow : Window
 {
     /// <summary>The transparent band around the card that its shadow is drawn in.</summary>
-    private const double _shadowMargin = 24;
+    private static Thickness ShadowRoom => Token.Of<Thickness>("KpCardShadowRoom");
 
     /// <summary>What a style selects a prompt by, since every window's style key is <see cref="Window"/>.</summary>
     internal const string Class = "prompt-window";
@@ -201,7 +202,7 @@ internal abstract class PromptWindow : Window
     {
         if (Content is Control card)
         {
-            card.Width = Width - (2 * _shadowMargin);
+            card.Width = Width - ShadowRoom.Left - ShadowRoom.Right;
             Width = double.NaN;
             SizeToContent = SizeToContent.WidthAndHeight;
             Content = null;
@@ -218,7 +219,7 @@ internal abstract class PromptWindow : Window
             {
                 DataContext = warning,
                 // A card at the bottom edge can place its shadow band outside the working area.
-                Margin = new Thickness(0, 0, 0, _shadowMargin),
+                Margin = new Thickness(0, 0, 0, ShadowRoom.Bottom),
             });
         }
     }

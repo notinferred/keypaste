@@ -154,7 +154,7 @@ public sealed class PromptQueueTests
 
     /// <summary>A card's edge sits 8 px in from the right, under the menu bar or above the tray, or centred under the Mac's icon and kept on screen; its window carries a 24 px shadow band.</summary>
     [Fact]
-    public void A_card_sits_at_the_top_right_under_the_icon_or_at_the_bottom_right_above_the_tray()
+    public Task A_card_sits_at_the_top_right_under_the_icon_or_at_the_bottom_right_above_the_tray() => HeadlessSession.On(() =>
     {
         var area = new PixelRect(0, 25, 1600, 975);
         var card = new PixelSize(428, 348);
@@ -164,7 +164,7 @@ public sealed class PromptQueueTests
         Assert.Equal(new PixelPoint(1186, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1390, 0, 20, 24)));
         Assert.Equal(new PixelPoint(1188, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1580, 0, 20, 24)));
         Assert.Equal(new PixelPoint(2376, 50), CardPlacement.At(new PixelRect(0, 50, 3200, 1950), new PixelSize(856, 696), 2, atBottom: false));
-    }
+    });
 
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
 

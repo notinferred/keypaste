@@ -214,7 +214,7 @@
   </Style>
   <Style Selector="ToggleButton.generator-disclosure > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpGeneratorDisclosureSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpDisclosureIconGap}" />
   </Style>
   <Style Selector="ToggleButton.generator-disclosure > StackPanel > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpGeneratorDisclosureIconSize}" />
