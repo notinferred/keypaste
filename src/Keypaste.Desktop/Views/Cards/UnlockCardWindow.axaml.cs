@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.Views.Cards;
@@ -24,9 +25,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>How long after it takes focus the card takes no key, as every prompt card waits (THREATS.md T-2, T-11).</summary>
     internal static readonly TimeSpan ArmingDelay = TimeSpan.FromSeconds(1);
 
-    // How far the card's edge sits from the screen's edges, and the shadow band the window draws around it.
-    private const double _screenGap = 8;
-    private const double _shadowBand = 24;
     private const string _arming = "arming";
 
     private readonly TimeProvider _clock;
@@ -86,14 +84,14 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>Which corner the card goes to: the one where each system puts keypaste's icon, the menu bar's or top bar's at the top right, the tray's at the bottom right.</summary>
     internal static CardCorner CornerFor(bool windows) => windows ? CardCorner.BottomRight : CardCorner.TopRight;
 
-    /// <summary>Where the window goes so the card's edge sits <c>8</c> px in from the side of <paramref name="area"/> and from the tray's edge at <paramref name="corner"/>; at the top the shadow band stays below the menu bar, which macOS keeps windows under.</summary>
+    /// <summary>Where the window goes so the card's edge sits a gap in from the side of <paramref name="area"/> and from the tray's edge at <paramref name="corner"/>; at the top the shadow band stays below the menu bar, which macOS keeps windows under.</summary>
     /// <param name="area">The screen's working area, in its pixels.</param>
     /// <param name="size">The window's size, shadow band included, in the screen's pixels.</param>
     /// <param name="scaling">The screen's pixels per device-independent pixel.</param>
     /// <param name="corner">The corner to sit in.</param>
     internal static PixelPoint PositionIn(PixelRect area, PixelSize size, double scaling, CardCorner corner)
     {
-        var inset = (int)Math.Round((_shadowBand - _screenGap) * scaling);
+        var inset = CardPlacement.Overhang(scaling);
         var x = area.Right - size.Width + inset;
         var y = corner == CardCorner.BottomRight ? area.Bottom - size.Height + inset : area.Y;
         return new PixelPoint(Math.Max(area.X, x), Math.Max(area.Y, y));

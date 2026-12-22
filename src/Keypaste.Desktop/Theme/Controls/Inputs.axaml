@@ -23,7 +23,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
         <Setter Property="ContextFlyout" Value="{StaticResource KpTextMenu}" />
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
       </Style>
       <Style Selector="^:focus /template/ Border#PART_BorderElement">
@@ -32,7 +32,7 @@
       <Style Selector="^.mono">
         <Setter Property="FlowDirection" Value="LeftToRight" />
         <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
       </Style>
       <!-- An item's title edited in place, as its header draws it: words semibold, a machine name in the monospace, medium. -->
       <Style Selector="^.item-title">
@@ -53,10 +53,10 @@
       <Style Selector="^.mono">
         <Setter Property="FlowDirection" Value="LeftToRight" />
         <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
       </Style>
       <Style Selector="^.mono /template/ TextBox">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
       </Style>
     </ControlTheme>
 
@@ -169,15 +169,15 @@
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
         <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
       </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type NumericUpDown}" TargetType="NumericUpDown" BasedOn="{StaticResource {x:Type NumericUpDown}}">
       <!-- A stepper sizes to its number, with room for three digits so it holds still as the number changes. -->
       <Style Selector="^ /template/ TextBox#PART_TextBox">
-        <Setter Property="MinWidth" Value="56" />
+        <Setter Property="MinWidth" Value="{StaticResource KpStepperMinWidth}" />
       </Style>
     </ControlTheme>
 
@@ -220,7 +220,7 @@
         <Setter Property="IsVisible" Value="False" />
       </Style>
       <Style Selector="^:disabled">
-        <Setter Property="Opacity" Value="{DynamicResource KpChoiceDisabledOpacity}" />
+        <Setter Property="Opacity" Value="{DynamicResource KpDisabledOpacity}" />
       </Style>
     </ControlTheme>
 
@@ -279,18 +279,18 @@
         <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
       </Style>
       <Style Selector="^:disabled">
-        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
       </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
       <!-- The kit's slider (.gen .sl): a 3px track, the accent up to a 13px white thumb. A horizontal slider whose track and thumb sit inside the 32px the control keeps, with no validation adorner, whose clip cut the track by the 1px it overshoots; the Track takes the Slider's range and value as Fluent's does, and its track pieces are not rounded, which pushed the last one a pixel past the clip at 150% and 200%; :horizontal matches Fluent's own template selector, which a plain Slider selector does not outrank. -->
       <Style Selector="^:horizontal">
-        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="MinHeight" Value="{StaticResource KpSliderHeight}" />
         <Setter Property="Template">
           <ControlTemplate>
             <Panel>
-              <Track Name="PART_Track" Orientation="Horizontal" Height="20" VerticalAlignment="Center"
+              <Track Name="PART_Track" Orientation="Horizontal" Height="{StaticResource KpSliderTargetHeight}" VerticalAlignment="Center"
                      Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
                      Value="{TemplateBinding Value, Mode=TwoWay}" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
                 <Track.DecreaseButton>
@@ -299,10 +299,10 @@
                 <Track.IncreaseButton>
                   <RepeatButton Name="PART_IncreaseButton" Classes="slider-track" Background="{DynamicResource SliderTrackFill}" />
                 </Track.IncreaseButton>
-                <Thumb Name="thumb" Width="13" Height="13">
+                <Thumb Name="thumb" Width="{StaticResource KpSliderThumbSize}" Height="{StaticResource KpSliderThumbSize}">
                   <Thumb.Template>
                     <ControlTemplate>
-                      <Border Name="ThumbBorder" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent" Background="{DynamicResource SliderThumbBackground}" />
+                      <Border Name="ThumbBorder" CornerRadius="{StaticResource KpSliderThumbRadius}" BorderThickness="{StaticResource KpSliderThumbBorderThickness}" BorderBrush="Transparent" Background="{DynamicResource SliderThumbBackground}" />
                     </ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
@@ -312,7 +312,7 @@
         </Setter>
       </Style>
       <Style Selector="^:disabled">
-        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
       </Style>
     </ControlTheme>
 
@@ -365,22 +365,22 @@
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
       <Style Selector="^:not(.segment):disabled">
-        <Setter Property="Opacity" Value="{DynamicResource KpChoiceDisabledOpacity}" />
+        <Setter Property="Opacity" Value="{DynamicResource KpDisabledOpacity}" />
       </Style>
       <Style Selector="^.segment">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="{StaticResource KpSegmentedFontSize}" />
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
         <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="12,2" />
+        <Setter Property="Padding" Value="{StaticResource KpSegmentPadding}" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Template">
           <ControlTemplate>
             <Border Name="Pill"
                     Background="{TemplateBinding Background}"
                     BorderBrush="Transparent"
-                    BorderThickness="2"
-                    CornerRadius="12"
+                    BorderThickness="{StaticResource KpSegmentBorderThickness}"
+                    CornerRadius="{StaticResource KpSegmentedCornerRadius}"
                     Padding="{TemplateBinding Padding}">
               <ContentPresenter Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -397,13 +397,13 @@
       <Style Selector="^.segment:checked">
         <Setter Property="Background" Value="{DynamicResource KpBgRaised}" />
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
       </Style>
       <Style Selector="^.segment:focus-visible /template/ Border#Pill">
         <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
       </Style>
       <Style Selector="^.segment:disabled">
-        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
       </Style>
     </ControlTheme>
 
@@ -529,8 +529,8 @@
     <Setter Property="IsTabStop" Value="False" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="Transparent" Height="20">
-          <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center" Background="{TemplateBinding Background}" />
+        <Border Background="Transparent" Height="{StaticResource KpSliderTargetHeight}">
+          <Border Height="{StaticResource KpSliderTrackHeight}" CornerRadius="{StaticResource KpSliderTrackRadius}" VerticalAlignment="Center" Background="{TemplateBinding Background}" />
         </Border>
       </ControlTemplate>
     </Setter>
@@ -550,26 +550,26 @@
   <Style Selector="Border.segmented">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpDim}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    <Setter Property="Padding" Value="2" />
+    <Setter Property="Padding" Value="{StaticResource KpSegmentedInset}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
 
   <Style Selector="ToggleButton.segment">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="{StaticResource KpSegmentedFontSize}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="12,2" />
+    <Setter Property="Padding" Value="{StaticResource KpSegmentPadding}" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="Pill"
                 Background="{TemplateBinding Background}"
                 BorderBrush="Transparent"
-                BorderThickness="2"
-                CornerRadius="12"
+                BorderThickness="{StaticResource KpSegmentBorderThickness}"
+                CornerRadius="{StaticResource KpSegmentedCornerRadius}"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -586,13 +586,13 @@
   <Style Selector="ToggleButton.segment:checked">
     <Setter Property="Background" Value="{DynamicResource KpBgRaised}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
   </Style>
   <Style Selector="ToggleButton.segment:focus-visible /template/ Border#Pill">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
   </Style>
   <Style Selector="ToggleButton.segment:disabled">
-    <Setter Property="Opacity" Value="0.5" />
+    <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
   </Style>
 
   <!-- Time running out, such as the clipboard's, is quiet: the time in words beside it says it. -->

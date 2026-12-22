@@ -128,7 +128,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string DetailTitle => SelectedRows.Count > 1 ? UseText.Items(SelectedRows.Count) : _selected?.DisplayTitle ?? string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
-    internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
+    internal IReadOnlyList<SortChoice> SortChoices => [.. Table.SortChoices.Select(choice => choice with { Command = SortByCommand })];
 
     internal string SortName => SortChoices.FirstOrDefault(choice => choice.IsChosen) is { } current
         ? $"{Strings.SortThisList}, {current.Spoken}"

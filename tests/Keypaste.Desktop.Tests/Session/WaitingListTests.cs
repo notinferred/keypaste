@@ -648,7 +648,7 @@ public sealed class WaitingListTests
     [InlineData(false, 1.0, 1608, 0)]
     [InlineData(true, 1.0, 1608, 796)]
     [InlineData(true, 2.0, 1296, 512)]
-    public void The_card_sits_8_px_in_from_the_icons_corner_under_the_menu_bar_or_above_the_tray(bool windows, double scaling, int x, int y)
+    public Task The_card_sits_8_px_in_from_the_icons_corner_under_the_menu_bar_or_above_the_tray(bool windows, double scaling, int x, int y) => HeadlessSession.On(() =>
     {
         // A 1920 × 1080 working area from the top left, and a window of 328 × 300 at scale 1, its 24 px shadow band included.
         var size = new Avalonia.PixelSize((int)(328 * scaling), (int)(300 * scaling));
@@ -656,7 +656,7 @@ public sealed class WaitingListTests
         var at = UnlockCardWindow.PositionIn(new Avalonia.PixelRect(0, 0, 1920, 1080), size, scaling, UnlockCardWindow.CornerFor(windows));
 
         Assert.Equal(new Avalonia.PixelPoint(x, y), at);
-    }
+    });
 
     private static Task WithList(Func<WaitingList, WaitingToUnlock, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>

@@ -7,7 +7,7 @@
                     x:DataType="vm:ShellApprovalViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a terminal is asking for a project's values"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"

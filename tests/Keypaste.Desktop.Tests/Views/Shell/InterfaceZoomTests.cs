@@ -116,22 +116,22 @@ public sealed class InterfaceZoomTests
     [Theory]
     [InlineData(1, 720, 520)]
     [InlineData(2, 1440, 1040)]
-    public void The_minimum_window_scales_on_a_screen_that_holds_it(double zoom, double width, double height)
+    public Task The_minimum_window_scales_on_a_screen_that_holds_it(double zoom, double width, double height) => HeadlessSession.On(() =>
     {
         var large = new ScreenArea(new PixelRect(0, 0, 2560, 1400), 1);
 
         Assert.Equal(new Size(width, height), WindowPlacement.Minimum(zoom, large));
-    }
+    });
 
     [Fact]
-    public void The_minimum_window_never_passes_the_working_area_so_every_zoom_stays_open_on_a_small_screen()
+    public Task The_minimum_window_never_passes_the_working_area_so_every_zoom_stays_open_on_a_small_screen() => HeadlessSession.On(() =>
     {
         Assert.Equal(new Size(720, 480), WindowPlacement.Minimum(1, _laptopAtWindows150));
 
         var atLargest = WindowPlacement.Minimum(2, _laptopAtWindows150);
         Assert.Equal(1366 / 1.5, atLargest.Width, 3);
         Assert.Equal(480, atLargest.Height);
-    }
+    });
 
     [Fact]
     public Task Zooming_grows_a_window_it_left_too_small_and_zooming_back_shrinks_nothing() => HeadlessSession.On(() =>

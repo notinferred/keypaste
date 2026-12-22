@@ -53,6 +53,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         AsksLabel = UseText.WhenAsks(Shown);
         ChooseCommand = new RelayCommand<SettingChoice>(choice => Choose(choice!), choice => choice is not null && HasRules);
         ChooseRuleCommand = new RelayCommand<RuleChoice>(choice => Choose(choice!), choice => choice is not null && HasRules);
+        AskChoices = [.. new AccessRule?[] { null, AccessRule.Ask, AccessRule.Block }.Select(rule => new RuleChoice(null, rule, command: ChooseRuleCommand))];
         ConfirmAllowCommand = new RelayCommand(ConfirmAllow);
         CancelAllowCommand = new RelayCommand(() => Confirming = null);
         RemoveCommand = new RelayCommand<RememberedRow>(row => Remove(row!), row => row is not null && HasRules);
@@ -77,7 +78,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     /// <summary>The When it asks menu: the default, marked, Ask every time and Block, the one that holds checked.</summary>
-    internal IReadOnlyList<RuleChoice> AskChoices { get; } = [new(null, null), new(null, AccessRule.Ask), new(null, AccessRule.Block)];
+    internal IReadOnlyList<RuleChoice> AskChoices { get; }
 
     /// <summary>What the When it asks button says: the entry that holds, every type's own Allow, or Varies by type.</summary>
     [ObservableProperty]
@@ -284,7 +285,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         if (Kinds.Count != held.Count)
         {
-            Kinds = [.. held.Select(kind => new KindRule(kind.Category, Capitalized(kind.Category.Shown)))];
+            Kinds = [.. held.Select(kind => new KindRule(kind.Category, Capitalized(kind.Category.Shown), ChooseRuleCommand))];
         }
 
         foreach (var (kind, row) in held.Zip(Kinds))
@@ -318,7 +319,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     /// <summary>A saved rule's row: where it holds, its answer in the prompt's words, and a menu of the others and Forget.</summary>
-    private static SavedRuleRow Saved(TypeRule rule)
+    private SavedRuleRow Saved(TypeRule rule)
     {
         var before = rule.Type is { } type ? UseText.TypeIn(Capitalized(type.Shown)) : Strings.In;
         var project = EntryNameSanitizer.Sanitize(rule.Project!).Text;
@@ -328,8 +329,8 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             project,
             SavedWords(rule.Rule),
             [
-                .. new[] { AccessRule.Allow, AccessRule.Ask, AccessRule.Block }.Select(answer => new RuleChoice(rule.Type, answer, rule) { Words = SavedWords(answer), IsChosen = answer == rule.Rule }),
-                new RuleChoice(rule.Type, null, rule) { Words = Strings.ForgetThisRule },
+                .. new[] { AccessRule.Allow, AccessRule.Ask, AccessRule.Block }.Select(answer => new RuleChoice(rule.Type, answer, rule, ChooseRuleCommand) { Words = SavedWords(answer), IsChosen = answer == rule.Rule }),
+                new RuleChoice(rule.Type, null, rule, ChooseRuleCommand) { Words = Strings.ForgetThisRule },
             ]);
     }
 

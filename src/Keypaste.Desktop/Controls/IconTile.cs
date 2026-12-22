@@ -25,11 +25,11 @@ internal sealed class IconTile : TemplatedControl
 
     /// <summary>The drawn edge length of the kind's icon, in pixels.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
-        AvaloniaProperty.Register<IconTile, double>(nameof(Size), 16d);
+        AvaloniaProperty.Register<IconTile, double>(nameof(Size));
 
     /// <summary>The drawn edge length of the stored icon, in pixels, set apart from <see cref="Size"/> so showing it never decodes it twice.</summary>
     internal static readonly StyledProperty<double> PictureSizeProperty =
-        AvaloniaProperty.Register<IconTile, double>(nameof(PictureSize), 16d);
+        AvaloniaProperty.Register<IconTile, double>(nameof(PictureSize));
 
     /// <summary>The stored icon as decoded, or null while the kind's icon shows.</summary>
     internal static readonly DirectProperty<IconTile, Bitmap?> PictureProperty =

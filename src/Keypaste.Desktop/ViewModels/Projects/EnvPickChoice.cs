@@ -1,3 +1,5 @@
+using System.Windows.Input;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -5,8 +7,12 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="Title">The item's title.</param>
 /// <param name="Origin">Where its value came from, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</param>
 /// <param name="Pick">Picks it.</param>
-internal sealed record EnvPickChoice(string Title, string Origin, IRelayCommand Pick)
+internal sealed record EnvPickChoice(string Title, string Origin, IRelayCommand Pick) : IMenuChoice
 {
+    string IMenuChoice.Label => Shown;
+
+    ICommand IMenuChoice.Command => Pick;
+
     /// <summary>What the menu shows: the title, and the origin beside it where there is one.</summary>
     internal string Shown => Origin.Length > 0 ? $"{Title} · {Origin}" : Title;
 }

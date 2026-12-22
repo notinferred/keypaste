@@ -7,7 +7,7 @@
                     x:DataType="vm:EnvApprovalViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a run is asking for a project's values"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -32,29 +32,29 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel Classes="claim-title-line">
+            <ctl:KpIcon Classes="claim-muted" Icon="layers" />
+            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" />
           </StackPanel>
         </StackPanel>
 
-        <Border Classes="claim-block" Height="128">
+        <Border Classes="claim-block" Height="{StaticResource KpCardRunBlockHeight}">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource KpCardBlockGap}">
               <TextBlock Name="ScrubbedText" Classes="claim-muted size-13" Text="{Binding Scrubbed}" TextWrapping="Wrap"
                          IsVisible="{Binding Scrubbed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
                 <TextBlock Classes="mono" Text="$" Foreground="{DynamicResource KpMuted}" />
                 <TextBlock Grid.Column="1" Name="CommandText" Classes="mono" Text="{Binding Command}" TextWrapping="Wrap" />
               </Grid>
-              <StackPanel Spacing="6">
+              <StackPanel Spacing="{StaticResource KpCardFieldGap}">
                 <TextBlock Classes="claim-line size-13" Text="It can read:" />
                 <ItemsControl Name="KeysList" ItemsSource="{Binding Keys}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                      <WrapPanel ItemSpacing="{StaticResource KpCardChipGap}" LineSpacing="{StaticResource KpCardChipGap}" />
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
@@ -69,9 +69,9 @@
                 <TextBlock Name="FileLinesText" Classes="mono" Text="{Binding FileLines}" TextWrapping="Wrap"
                            IsVisible="{Binding FileLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
-              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="6">
-                <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="14" VerticalAlignment="Top" />
-                <TextBlock Grid.Column="1" Name="DirectoryText" Classes="mono" Text="{Binding Directory}" MaxWidth="240" TextWrapping="Wrap" Foreground="{DynamicResource KpMuted}" />
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource KpCardIconGap}">
+                <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="{StaticResource KpIconSizeCard}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Name="DirectoryText" Classes="mono" Text="{Binding Directory}" MaxWidth="{StaticResource KpCardFolderMaxWidth}" TextWrapping="Wrap" Foreground="{DynamicResource KpMuted}" />
                 <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="&#x00B7;" VerticalAlignment="Top" />
                 <TextBlock Grid.Column="3" Name="ProfileText" Classes="claim-agent size-13" Text="{Binding Profile}" VerticalAlignment="Top" />
               </Grid>
@@ -80,9 +80,9 @@
         </Border>
 
         <!-- Two lines whatever the command's length, so a long one never moves the buttons (T-2). -->
-        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" Height="36" MaxLines="2" TextTrimming="CharacterEllipsis" />
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
+        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" Height="{StaticResource KpCardTwoLinesHeight}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
           <TextBlock Grid.Column="1" Name="WarningText" Classes="claim-line size-13" Text="{Binding Warning}" />
         </Grid>
 

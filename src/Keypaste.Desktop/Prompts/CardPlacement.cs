@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Prompts;
 
@@ -17,10 +18,6 @@ namespace Keypaste.Desktop.Prompts;
 /// </remarks>
 internal static class CardPlacement
 {
-    // The transparent band around a card that its shadow is drawn in, and the gap left between the card's edge and the screen's.
-    private const double _shadowBand = 24;
-    private const double _screenGap = 8;
-
     /// <summary>The corner of the work area a card sits in on this system.</summary>
     internal static bool AtBottom => OperatingSystem.IsWindows();
 
@@ -31,12 +28,16 @@ internal static class CardPlacement
     /// </summary>
     internal static PixelPoint At(PixelRect area, PixelSize size, double scaling, bool atBottom, PixelRect? icon = null)
     {
-        var inset = (int)Math.Round((_shadowBand - _screenGap) * scaling);
+        var inset = Overhang(scaling);
         var rightmost = area.Right - size.Width + inset;
         var x = icon is { } under ? Math.Clamp(under.X + (under.Width / 2) - (size.Width / 2), area.X - inset, Math.Max(area.X - inset, rightmost)) : rightmost;
         var y = atBottom ? area.Bottom - size.Height + inset : area.Y;
         return new PixelPoint(x, Math.Max(area.Y, y));
     }
+
+    /// <summary>How far a card's window passes the edge it sits at, in pixels: its shadow band, less the gap kept between the card and the screen's edge.</summary>
+    internal static int Overhang(double scaling) =>
+        (int)Math.Round((Token.Of<Thickness>("KpCardShadowRoom").Left - Token.Of<double>("KpCardScreenGap")) * scaling);
 
     /// <summary>Moves <paramref name="window"/> to where a card opens on this system, on the screen that shows the tray.</summary>
     internal static void Place(Window window)

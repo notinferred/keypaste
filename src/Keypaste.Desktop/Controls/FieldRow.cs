@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -23,7 +24,7 @@ namespace Keypaste.Desktop.Controls;
 internal sealed class FieldRow : ContentControl
 {
     /// <summary>The width under which an adaptive row's label goes above its field: the label's column, a field's least width and its actions.</summary>
-    internal const double NarrowBelow = 380;
+    internal static double NarrowBelow => Token.Of<double>("KpFieldRowNarrowBelow");
 
     /// <summary>What the row holds, in words: a label, never a value.</summary>
     internal static readonly StyledProperty<string?> LabelProperty =
@@ -83,8 +84,9 @@ internal sealed class FieldRow : ContentControl
         set => SetValue(AgentMarkWordsProperty, value);
     }
 
-    internal const double LeastLabelWidth = 80;
-    internal const double MostLabelWidth = 260;
+    internal static double LeastLabelWidth => Token.Of<double>("KpNameColumnLeast");
+
+    internal static double MostLabelWidth => Token.Of<double>("KpNameColumnMost");
 
     /// <summary>Count the gap and the cell's own inset inside the name column so the value's text starts at its edge.</summary>
     internal static readonly StyledProperty<bool> AlignCellProperty =

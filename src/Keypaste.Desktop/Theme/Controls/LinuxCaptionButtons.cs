@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Styling;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Theme.Controls;
 
@@ -12,13 +13,10 @@ namespace Keypaste.Desktop.Theme.Controls;
 internal static class LinuxCaptionButtons
 {
     /// <summary>The circle's size.</summary>
-    internal const double Size = 22;
+    internal static double Size => Token.Of<double>("KpCaptionCircleSize");
 
     /// <summary>The room between two circles, and after the last.</summary>
-    internal const double Gap = 8;
-
-    /// <summary>The spacing the theme's row of buttons keeps between them, which each circle's margin makes up to <see cref="Gap"/>.</summary>
-    private const double _themeSpacing = 2;
+    internal static double Gap => Token.Of<double>("KpCaptionCircleGap");
 
     /// <summary>Each caption button as a circle, centred in the bar's height.</summary>
     /// <remarks>Applied on Linux only: Windows keeps its full-height buttons, and macOS draws its own traffic lights.</remarks>
@@ -31,7 +29,7 @@ internal static class LinuxCaptionButtons
                 new Setter(Layoutable.HeightProperty, Size),
                 new Setter(Layoutable.MinHeightProperty, 0d),
                 new Setter(Layoutable.MinWidthProperty, 0d),
-                new Setter(Layoutable.MarginProperty, new Thickness(0, 0, Gap - _themeSpacing, 0)),
+                new Setter(Layoutable.MarginProperty, Token.Of<Thickness>("KpCaptionCircleMargin")),
                 new Setter(Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
                 new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(Size / 2)),
                 new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("KpFillControl")),

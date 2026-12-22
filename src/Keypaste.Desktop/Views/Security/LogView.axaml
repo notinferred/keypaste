@@ -6,15 +6,6 @@
              x:Class="Keypaste.Desktop.Views.Security.LogView"
              x:DataType="securityvm:LogViewModel">
 
-  <UserControl.Resources>
-    <!-- Each menu's choices, the one in force checked. -->
-    <ControlTheme x:Key="LogChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="securityvm:LogChoice">
-      <Setter Property="Header" Value="{Binding Label}" />
-      <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
-      <Setter Property="Command" Value="{Binding ChooseCommand}" />
-    </ControlTheme>
-  </UserControl.Resources>
-
   <!-- DESIGN 211 and A40: whether the history holds, Check history's verdict, three menus, then one sentence a row under hairlines,
        with no box round them and no column heads. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -79,7 +70,7 @@
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
             </StackPanel>
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
             </Button.Flyout>
           </Button>
           <Button Name="LogItem" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Item.Label}">
@@ -88,7 +79,7 @@
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
             </StackPanel>
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
             </Button.Flyout>
           </Button>
           <Button Name="LogEvents" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Event.Label}">
@@ -97,7 +88,7 @@
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
             </StackPanel>
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
             </Button.Flyout>
           </Button>
         </WrapPanel>

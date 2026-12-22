@@ -127,7 +127,7 @@
     <Setter Property="RadiusY" Value="{StaticResource KpSheetsDashedRadius}" />
     <Setter Property="Stroke" Value="{DynamicResource KpLine}" />
     <Setter Property="StrokeThickness" Value="{StaticResource KpSheetsDashedStroke}" />
-    <Setter Property="StrokeDashArray" Value="4,3" />
+    <Setter Property="StrokeDashArray" Value="{StaticResource KpSheetsDashes}" />
   </Style>
   <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file.done">
     <Setter Property="BorderThickness" Value="0" />

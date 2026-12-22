@@ -32,16 +32,7 @@
             <ctl:KpIcon Icon="chevron-down" />
           </StackPanel>
           <Button.Flyout>
-            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}">
-              <ctl:ButtonMenu.ItemContainerTheme>
-                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="vm:SearchScopeChoice">
-                  <Setter Property="Header" Value="{Binding Label}" />
-                  <Setter Property="InputGesture" Value="{x:Null}" />
-                  <Setter Property="Command" Value="{Binding Command}" />
-                  <Setter Property="CommandParameter" Value="{Binding Scope}" />
-                </ControlTheme>
-              </ctl:ButtonMenu.ItemContainerTheme>
-            </ctl:ButtonMenu>
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
           </Button.Flyout>
         </Button>
       </ctl:SearchField.InnerLeftContent>

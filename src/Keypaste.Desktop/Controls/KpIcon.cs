@@ -31,11 +31,11 @@ internal sealed class KpIcon : Control
 
     /// <summary>The drawn edge length in pixels: 14 in fields, 16 in lists, 20 in the sidebar.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
-        AvaloniaProperty.Register<KpIcon, double>(nameof(Size), 16d);
+        AvaloniaProperty.Register<KpIcon, double>(nameof(Size));
 
     /// <summary>The stroke in grid units, scaled with the icon: the library's 1.6 is about 1.07 px at 16 px.</summary>
     internal static readonly StyledProperty<double> StrokeThicknessProperty =
-        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness), 1.6d);
+        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness));
 
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<KpIcon>();

@@ -7,7 +7,7 @@
                     x:DataType="vm:PairingViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a browser asks to pair"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -32,19 +32,19 @@
 
         <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
 
-        <Border Classes="claim-block" Padding="20,12">
-          <StackPanel Spacing="8" HorizontalAlignment="Center">
-            <TextBlock Name="CodeText" Classes="size-20" Text="{Binding Code}" FontFamily="{DynamicResource KpMono}" FontWeight="SemiBold" LineHeight="32"
-                       LetterSpacing="4" Foreground="{DynamicResource KpInk}" HorizontalAlignment="Center"
+        <Border Classes="claim-block" Padding="{StaticResource KpPairingCodePad}">
+          <StackPanel Spacing="{StaticResource KpPairingCodeGap}" HorizontalAlignment="Center">
+            <TextBlock Name="CodeText" Classes="size-20" Text="{Binding Code}" FontFamily="{DynamicResource KpMono}" FontWeight="{StaticResource KpWeightStrong}" LineHeight="{StaticResource KpPairingCodeLineHeight}"
+                       LetterSpacing="{StaticResource KpLetterSpacingPairingCode}" Foreground="{DynamicResource KpInk}" HorizontalAlignment="Center"
                        AutomationProperties.Name="{Binding Code, StringFormat='Code {0}'}" />
             <TextBlock Name="CheckText" Classes="claim-line size-13" Text="{Binding Check}" HorizontalAlignment="Center" TextAlignment="Center" />
           </StackPanel>
         </Border>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Classes="label" Text="Name" />
           <TextBox Name="NameBox" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="Name of this pairing" />
-          <TextBlock Name="NameProblemText" Height="18" Classes="size-13" Foreground="{DynamicResource KpDanger}"
+          <TextBlock Name="NameProblemText" Height="{StaticResource KpCardNoteHeight}" Classes="size-13" Foreground="{DynamicResource KpDanger}"
                      ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 

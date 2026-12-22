@@ -17,7 +17,7 @@ namespace Keypaste.Desktop.Controls;
 internal sealed class HeaderRow : Panel
 {
     internal static readonly StyledProperty<double> SpacingProperty =
-        AvaloniaProperty.Register<HeaderRow, double>(nameof(Spacing), 16d);
+        AvaloniaProperty.Register<HeaderRow, double>(nameof(Spacing));
 
     static HeaderRow() => AffectsMeasure<HeaderRow>(SpacingProperty);
 

@@ -193,7 +193,7 @@
   </Style>
   <Style Selector=":is(TextBlock).access-name">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Grid.access-row">
@@ -307,7 +307,7 @@
   </Style>
   <Style Selector="Border.step-number > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -400,7 +400,7 @@
     <Setter Property="Padding" Value="{StaticResource KpShareRowPad}" />
     <Setter Property="MinHeight" Value="{StaticResource KpShareRowHeight}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineBottom}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>
   <Style Selector="Grid.share-cells">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
@@ -415,7 +415,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpShareLinesGap}" />
   </Style>
   <Style Selector="TextBlock.status">
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.status.ok">

@@ -7,7 +7,7 @@
                     x:DataType="vm:FrameTrustViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a browser asks to allow a sign-in frame"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -33,7 +33,7 @@
         <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
 
         <Border Classes="claim-block">
-          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource KpCardFrameFactGap}" RowSpacing="{StaticResource KpCardFrameFactRowGap}">
             <TextBlock Classes="fact" Text="Sign-in from" />
             <TextBlock Grid.Column="1" Name="FrameText" Classes="mono" Text="{Binding Frame}" TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Row="1" Classes="fact" Text="Shown on" />

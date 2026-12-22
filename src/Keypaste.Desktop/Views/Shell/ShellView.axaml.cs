@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Search;
@@ -136,12 +137,12 @@ internal sealed partial class ShellView : UserControl
 
         var split = this.FindControl<Border>("ContentArea")!.FindDescendantOfType<ListDetail>();
         var rail = _shell is { ShowsRail: true };
-        var full = SizeToken("KpNarrowShrink");
+        var full = Token.Of<double>("KpNarrowShrink");
         var amount = !rail && split is { ShowsList: true } && _width >= WindowChrome.RailBelow && _width < full
             ? (full - _width) / (full - WindowChrome.RailBelow)
             : 0;
-        var sidebar = Between(WindowChrome.SidebarWidth, SizeToken("KpSideMinWidth"), amount);
-        var list = Between(WindowChrome.ListWidth, SizeToken("KpListMinWidth"), amount);
+        var sidebar = Between(WindowChrome.SidebarWidth, Token.Of<double>("KpSideMinWidth"), amount);
+        var list = Between(WindowChrome.ListWidth, Token.Of<double>("KpListMinWidth"), amount);
         var column = rail ? WindowChrome.RailWidth : sidebar;
         this.FindControl<Grid>("BodyColumns")!.ColumnDefinitions[0].Width = new GridLength(column);
         if (split is not null)
@@ -161,8 +162,6 @@ internal sealed partial class ShellView : UserControl
 
     private static double Between(double full, double narrow, double amount) => full + ((narrow - full) * amount);
 
-    private double SizeToken(string name) => (double)this.FindResource(name)!;
-
     // The full sidebar and the rail use the theme's own measures. Only this sidebar's horizontal space changes.
     private void SpaceSidebar(double amount)
     {
@@ -173,9 +172,9 @@ internal sealed partial class ShellView : UserControl
 
         _sidebarTightening = amount;
         var resources = this.FindControl<Border>("Sidebar")!.Resources;
-        var padding = SizeToken("KpNarrowSidePadding");
-        var gap = SizeToken("KpNarrowSideGap");
-        Size("KpSidePaneMargin", SizeToken("KpNarrowSideInset"));
+        var padding = Token.Of<double>("KpNarrowSidePadding");
+        var gap = Token.Of<double>("KpNarrowSideGap");
+        Size("KpSidePaneMargin", Token.Of<double>("KpNarrowSideInset"));
         Size("KpVaultHeadingPadding", padding);
         Size("KpSidebarRowPadding", padding);
         Size("KpSidebarRowSectionPadding", padding);
@@ -662,7 +661,7 @@ internal sealed partial class ShellView : UserControl
     /// <remarks>Nothing in view moves: a notice or toast covers the content's foot and pushes nothing down (F.130).</remarks>
     private void PlaceNotices()
     {
-        const double gap = 8;
+        var gap = Token.Of<double>("KpToastListSpacing");
         var notices = this.FindControl<StackPanel>("Notices")!;
         var toasts = this.FindControl<StackPanel>("ToastStack")!;
         var foot = WindowChrome.NoticeMargin;
@@ -686,8 +685,9 @@ internal sealed partial class ShellView : UserControl
         var actions = this.FindControl<StackPanel>("TitleActions")!.Bounds.Width;
         var end = this.FindControl<StackPanel>("TitleEnd")!;
         var search = this.FindControl<SearchBarView>("SearchBar")!;
-        var leading = title.Margin.Left + (WindowChrome.ActionsAtStart ? actions : 0) + 12;
-        var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + (WindowChrome.ActionsAtEnd ? actions : 0) + 12;
+        var room = Token.Of<double>("KpSearchSideGap");
+        var leading = title.Margin.Left + (WindowChrome.ActionsAtStart ? actions : 0) + room;
+        var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + (WindowChrome.ActionsAtEnd ? actions : 0) + room;
         var side = Math.Max(leading, trailing);
 
         // At its width at the window's centre where both ends leave room; else in the room between them, as wide as it has.

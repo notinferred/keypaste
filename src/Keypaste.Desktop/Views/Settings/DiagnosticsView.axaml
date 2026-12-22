@@ -106,13 +106,13 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="settingsvm:CrashReportRow">
-          <Border Classes="backdrop" Padding="24" IsVisible="{Binding IsViewing}">
+          <Border Classes="backdrop" IsVisible="{Binding IsViewing}">
             <!-- Undrawn, built from DESIGN's sheet. -->
             <ctl:SheetBox Classes="sheet"
                     ctl:FormKeys.Cancel="{Binding CloseViewCommand}" ctl:ShowInView.OnShow="True">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="0,0,0,12" Text="{Binding Title}" />
-                <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+                <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="{StaticResource KpReportTitleMargin}" Text="{Binding Title}" />
+                <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="{StaticResource KpReportFootMargin}">
                   <StackPanel Grid.Column="1">
                     <Button Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
                   </StackPanel>

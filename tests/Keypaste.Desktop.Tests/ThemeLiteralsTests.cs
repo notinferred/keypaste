@@ -1,86 +1,141 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
 
 /// <summary>
-/// A view sets no colour, font, size or spacing of its own: each comes from the theme, so one part looks the same on every screen.
+/// Every colour, font, size, space, line and opacity the app draws has a name in the token files, so a value is changed once and says what it is for:
+/// a view, a control's theme, a part's theme, a pattern and the app's C# read tokens and write none of these themselves.
 /// </summary>
 /// <remarks>
-/// <c>theme-literals-baseline.txt</c> lists the literal values views held when the rule began, by file and property; a view may
-/// hold no more than its line allows, and a line that allows more than the view holds must come down, so the list only shrinks
-/// as screens move their values into Theme. Transparent and zero are no design value and stay allowed.
+/// What holds no design value is written where it is used, by one rule: nothing (<c>0</c>, <c>Transparent</c>), and a size left to the layout
+/// (<c>Auto</c>, a star share, <c>NaN</c>, <c>Infinity</c>). An amount beside one of these, as in <c>0,4</c>, is a design value.
+/// In C# a size worked out as the app runs isn't a value written down; the numbers it is worked out from are; an opacity of 1 is a control drawn whole.
 /// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class ThemeLiteralsTests
 {
-    private const string _baseline = "theme-literals-baseline.txt";
+    private static readonly HashSet<string> _properties =
+    [
+        "Foreground", "Background", "Fill", "Stroke", "Color",
+        "FontFamily", "FontSize", "FontWeight", "FontStyle", "LetterSpacing", "LineHeight",
+        "Margin", "Padding", "Spacing", "RowSpacing", "ColumnSpacing", "ItemSpacing", "LineSpacing",
+        "Width", "Height", "MinWidth", "MinHeight", "MaxWidth", "MaxHeight", "Size", "ColumnDefinitions", "RowDefinitions",
+        "BorderThickness", "StrokeThickness", "StrokeDashArray", "CornerRadius", "RadiusX", "RadiusY", "BoxShadow", "Opacity",
+    ];
 
-    /// <summary>A view's attribute that sets a colour, a font, a size (an icon's too), spacing, a line or opacity to a literal rather than a theme resource or binding.</summary>
-    [GeneratedRegex(@"\s(Foreground|Background|BorderBrush|Fill|Stroke|FontSize|FontWeight|FontFamily|LetterSpacing|LineHeight|Padding|Margin|CornerRadius|Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Spacing|RowSpacing|ColumnSpacing|ItemSpacing|LineSpacing|BoxShadow|BorderThickness|Opacity|StrokeThickness|Size)=""(?!\{)(?!Transparent"")(?!0"")(?!0,0,0,0"")([^""]*)""")]
-    private static partial Regex Literal();
-
-    [Fact]
-    public void Views_hold_no_more_literal_values_than_the_baseline_allows()
-    {
-        var root = RepoRoot();
-        var now = Counts(root);
-        var allowed = File.ReadAllLines(Path.Combine(root, "tests", "Keypaste.Desktop.Tests", _baseline))
-            .Where(line => line.Length > 0 && !line.StartsWith('#'))
-            .Select(line => line.Split(' '))
-            .ToDictionary(parts => (parts[0], parts[1]), parts => int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture));
-
-        var over = now.Where(count => count.Value > allowed.GetValueOrDefault(count.Key)).Select(count => $"{count.Key.Item1} {count.Key.Item2}: {count.Value}, allowed {allowed.GetValueOrDefault(count.Key)}");
-        var under = allowed.Where(line => now.GetValueOrDefault(line.Key) < line.Value).Select(line => $"{line.Key.Item1} {line.Key.Item2} {now.GetValueOrDefault(line.Key)}");
-
-        Assert.True(!over.Any(), "views that set values the theme owns; use or add a Theme style or resource:\n" + string.Join('\n', over));
-        Assert.True(!under.Any(), $"lower these lines of {_baseline} to what the views hold now:\n" + string.Join('\n', under));
-    }
+    [GeneratedRegex(@"^(0+(\.0+)?|Transparent|Auto|[\d.]*\*|NaN|Infinity)$")]
+    private static partial Regex NoDesignValue();
 
     [Fact]
-    public void A_literal_colour_or_size_is_found_and_a_resource_is_not()
+    public void Views_themes_and_patterns_hold_no_literal_values()
     {
-        var found = Literal().Matches("""<Border Background="#FF0000" Padding="12,8" Margin="0" Width="{DynamicResource KpSize}" Foreground="Transparent">""");
-        Assert.Equal(["Background", "Padding"], found.Select(match => match.Groups[1].Value));
-    }
+        var desktop = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
+        string[] layers = ["Views", "Theme/Controls", "Theme/Parts", "Theme/Patterns"];
+        var files = layers.ToDictionary(layer => layer, layer => Directory.GetFiles(Path.Combine(desktop, layer), "*.axaml", SearchOption.AllDirectories));
+        Assert.All(files, layer => Assert.NotEmpty(layer.Value));
 
-    // A pattern's setter giving a property the same literal value a view's attribute would.
-    [GeneratedRegex(@"<Setter Property=""(Foreground|Background|BorderBrush|Fill|Stroke|FontSize|FontWeight|FontFamily|LetterSpacing|LineHeight|Padding|Margin|CornerRadius|Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Spacing|RowSpacing|ColumnSpacing|ItemSpacing|LineSpacing|BoxShadow|BorderThickness|Opacity|StrokeThickness|Size)"" Value=""(?!\{)(?!Transparent"")(?!0"")(?!0,0,0,0"")([^""]*)""")]
-    private static partial Regex SetterLiteral();
-
-    // The pattern files whose sizes and spacing are all tokens; a file joins once it holds no literal, and never leaves.
-    private static readonly string[] _tokenizedPatterns = ["Flows.axaml", "Projects.axaml", "Sheets.axaml"];
-
-    /// <summary>
-    /// A pattern file that sizes its parts only through the semantic tokens (ARCHITECTURE, Desktop UI) keeps doing so: a literal colour, size or
-    /// spacing in one of its setters fails, as in a view.
-    /// </summary>
-    [Fact]
-    public void Tokenized_patterns_hold_no_literal_values()
-    {
-        var patterns = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Theme", "Patterns");
-        var found = _tokenizedPatterns
-            .SelectMany(file => SetterLiteral().Matches(File.ReadAllText(Path.Combine(patterns, file))).Select(match => $"{file}: {match.Groups[1].Value}={match.Groups[2].Value}"))
+        var found = files.SelectMany(layer => layer.Value)
+            .SelectMany(file => Literals(XDocument.Load(file)).Select(literal => $"{Path.GetRelativePath(desktop, file)}: {literal}"))
             .ToList();
 
-        Assert.True(found.Count == 0, "pattern setters that hold a value a token should; add a Kp token in Tokens.axaml:\n" + string.Join('\n', found));
+        Assert.True(found.Count == 0, "values that need a name; use the token that means the same or add one to Tokens.axaml:\n" + string.Join('\n', found));
     }
+
+    [Theory]
+    [InlineData("""<Border Background="#FF0000" Padding="12,8" />""", "Background=#FF0000", "Padding=12,8")]
+    [InlineData("""<StackPanel TextElement.FontSize="13" Margin="0,4" />""", "FontSize=13", "Margin=0,4")]
+    [InlineData("""<Setter Property="Margin" Value="14,8" />""", "Margin=14,8")]
+    [InlineData("""<Setter Property="TextElement.FontSize" Value="13" />""", "FontSize=13")]
+    [InlineData("""<Setter Property="BorderBrush" Value="Red" />""", "BorderBrush=Red")]
+    [InlineData("""<Setter Property="Height"><Setter.Value>32</Setter.Value></Setter>""", "Height=32")]
+    [InlineData("""<Border><Border.Padding>12</Border.Padding></Border>""", "Padding=12")]
+    [InlineData("""<Grid ColumnDefinitions="16,*" />""", "ColumnDefinitions=16,*")]
+    [InlineData("""<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="150" /></Grid.ColumnDefinitions></Grid>""", "Width=150")]
+    public void A_literal_value_is_found(string markup, params string[] literals) => Assert.Equal(literals, Literals(XDocument.Parse(markup)));
+
+    [Theory]
+    [InlineData("""<Border Padding="{StaticResource KpPad}" Background="Transparent" Margin="0" BorderThickness="0,0,0,0" />""")]
+    [InlineData("""<Setter Property="Opacity" Value="0" />""")]
+    [InlineData("""<Setter Property="MaxWidth" Value="Infinity" />""")]
+    [InlineData("""<Setter Property="Grid.Column" Value="1" />""")]
+    [InlineData("""<Grid ColumnDefinitions="Auto,1.5*,*" RowDefinitions="Auto, *"><Grid.RowDefinitions /></Grid>""")]
+    public void A_token_nothing_and_a_size_left_to_the_layout_are_not(string markup) => Assert.Empty(Literals(XDocument.Parse(markup)));
 
     [Fact]
-    public void A_patterns_literal_setter_is_found_and_a_token_or_a_state_is_not()
+    public void The_app_s_code_holds_no_literal_values()
     {
-        var found = SetterLiteral().Matches("""<Setter Property="Margin" Value="14,8" /><Setter Property="Opacity" Value="0" /><Setter Property="Spacing" Value="{DynamicResource KpGap}" />""");
-        Assert.Equal(["Margin"], found.Select(match => match.Groups[1].Value));
+        var desktop = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
+        var files = Directory.GetFiles(desktop, "*.cs", SearchOption.AllDirectories).Where(file => !Path.GetRelativePath(desktop, file).StartsWith("obj", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(files);
+
+        var found = files.SelectMany(file => CodeLiterals(File.ReadAllText(file)).Select(literal => $"{Path.GetRelativePath(desktop, file)}: {literal}")).ToList();
+
+        Assert.True(found.Count == 0, "values that need a name; set the token in a style, or read it with Token.Of:\n" + string.Join('\n', found));
     }
 
-    private static Dictionary<(string File, string Property), int> Counts(string root)
+    [Theory]
+    [InlineData("new StackPanel { Spacing = 12, Height = 30.5 }", "Spacing = 12", "Height = 30.5")]
+    [InlineData("new Setter(Layoutable.WidthProperty, 22d)", "WidthProperty, 22")]
+    [InlineData("card.Margin = new Thickness(0, 0, 0, 24);", "new Thickness(0, 0, 0, 24)")]
+    [InlineData("card.Margin = new(-4, 0);", "Margin = new(-4, 0)")]
+    [InlineData("CornerRadius = new CornerRadius(4)", "new CornerRadius(4)")]
+    [InlineData("new Run(found) { FontWeight = FontWeight.SemiBold }", "FontWeight = FontWeight.SemiBold")]
+    [InlineData("Foreground = Brushes.White", "Brushes.White")]
+    [InlineData("""new SolidColorBrush(Color.Parse("#fff"))""", "new SolidColorBrush(", "Color.Parse(")]
+    [InlineData("private const double _shadowBand = 24;", "double _shadowBand = 24")]
+    [InlineData("internal static double MenuGap => 3;", "double MenuGap => 3")]
+    [InlineData("AvaloniaProperty.Register<KpIcon, double>(nameof(Size), 16d);", "double>(nameof(Size), 16")]
+    public void A_literal_value_in_code_is_found(string code, params string[] literals) => Assert.Equal(literals, CodeLiterals(code));
+
+    [Theory]
+    [InlineData("""card.Width = Token.Of<double>("KpCardWidth");""")]
+    [InlineData("card.Margin = new Thickness(0, 0, shown.X, 0);")]
+    [InlineData("search.Width = double.NaN; card.Opacity = 0; card.Opacity = 1; Background = Brushes.Transparent;")]
+    [InlineData("new GridLength(1, GridUnitType.Star)")]
+    [InlineData("if (bounds.Width == 12 || rows is { Height: 3 }) { }")]
+    [InlineData("internal const int MaskWidth = 12;")]
+    public void A_token_nothing_and_a_size_worked_out_in_code_are_not(string code) => Assert.Empty(CodeLiterals(code));
+
+    private const string _amount = @"-?(?!0+(?:\.0+)?[df]?\b)\d+(?:\.\d+)?";
+
+    private const string _amounts = @"\((?!\d+, GridUnitType\.Star)(?:[^()]*,)?\s*" + _amount + @"[df]?\s*(?:,[^()]*)?\)";
+
+    // A number given to a design property; a measure built of numbers; a weight or a colour by name; a length named for what it measures; a property's default.
+    [GeneratedRegex(
+        @"\b(?:Margin|Padding|(?:Row|Column|Item|Line|Letter)?Spacing|(?:Min|Max)?(?:Width|Height)|LineHeight|(?:Font|Picture)?Size|(?:Border|Stroke)Thickness|CornerRadius|Radius[XY]|Opacity(?!(?:Property,| =) 1\b))(?:Property,| =) " + _amount
+        + @"|\bnew (?:Thickness|CornerRadius|GridLength)" + _amounts
+        + @"|\b(?:Margin|Padding|BorderThickness|CornerRadius)(?:Property,| =) new" + _amounts
+        + @"|\bFontWeight(?:Property,| =) FontWeight\.\w+"
+        + @"|\b(?:Brushes|Colors)\.(?!Transparent\b)\w+|\bnew SolidColorBrush\(|\bColor\.(?:Parse|From\w+)\("
+        + @"|\bdouble \w*(?i:margin|padding|pad|spacing|gap|inset|edge|band|room|reach|rise|radius|width|height|size|least|most|below) =>? " + _amount
+        + @"|\bdouble>\(nameof\(\w+\), " + _amount)]
+    private static partial Regex CodeLiteral();
+
+    private static IEnumerable<string> CodeLiterals(string code) => CodeLiteral().Matches(code).Select(match => match.Value);
+
+    /// <summary>Each design property the document gives a value of its own, on an element, in a setter or as a property element.</summary>
+    private static IEnumerable<string> Literals(XDocument document) =>
+        from element in document.Descendants()
+        from pair in Values(element)
+        let property = pair.Property[(pair.Property.LastIndexOf('.') + 1)..]
+        where _properties.Contains(property) || property.EndsWith("Brush", StringComparison.Ordinal)
+        where !pair.Value.StartsWith('{') && !pair.Value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).All(part => NoDesignValue().IsMatch(part))
+        select $"{property}={pair.Value}";
+
+    private static IEnumerable<(string Property, string Value)> Values(XElement element)
     {
-        var views = Path.Combine(root, "src", "Keypaste.Desktop", "Views");
-        return Directory.EnumerateFiles(views, "*.axaml", SearchOption.AllDirectories)
-            .SelectMany(file => Literal().Matches(File.ReadAllText(file)).Select(match => (File: Path.GetRelativePath(views, file).Replace('\\', '/'), Property: match.Groups[1].Value)))
-            .GroupBy(literal => literal)
-            .ToDictionary(group => group.Key, group => group.Count());
+        if (element.Name.LocalName == "Setter")
+        {
+            return [((string?)element.Attribute("Property") ?? string.Empty, (string?)element.Attribute("Value") ?? OwnText(element.Elements().FirstOrDefault(child => child.Name.LocalName == "Setter.Value")))];
+        }
+
+        var attributes = element.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration).Select(attribute => (attribute.Name.LocalName, attribute.Value));
+        return element.Name.LocalName.Contains('.', StringComparison.Ordinal) ? attributes.Append((element.Name.LocalName, OwnText(element))) : attributes;
     }
+
+    private static string OwnText(XElement? element) => string.Concat(element?.Nodes().OfType<XText>().Select(text => text.Value) ?? []).Trim();
 
     private static string RepoRoot()
     {

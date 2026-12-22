@@ -101,7 +101,7 @@
     <Setter Property="Margin" Value="{StaticResource KpSearchActionMargin}" />
   </Style>
   <Style Selector="Grid.menu-actions:pointerover > Button.icon, Grid.menu-actions > Button.icon.active">
-    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
   </Style>
 
   <!-- The filter: 16 in, its rows a label and a control, its foot under a line. -->
@@ -152,7 +152,7 @@
     <Setter Property="Margin" Value="{DynamicResource KpSearchFilterFootMargin}" />
     <Setter Property="Padding" Value="{DynamicResource KpSearchFilterFootPadding}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="Border.filter-foot > Grid">
     <Setter Property="ColumnSpacing" Value="{DynamicResource KpSearchFilterFootSpacing}" />

@@ -160,6 +160,23 @@ public sealed class AgentRulesMenuTests
     });
 
     [Fact]
+    public Task A_menu_opened_again_speaks_the_default_it_now_shows() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        Open(agents);
+        PerKind(agents).IsExpanded = true;
+        agents.Settle();
+        Assert.Equal(["Ask every time (default)", "Ask every time", "Allow without asking", "Block"], Spoken(agents, Menu(agents, "Notes")));
+
+        Change(agents, "every agent", rules => rules.Allowing(FieldType.Note));
+        agents.Model.Selected!.Settings!.Refresh();
+        agents.Settle();
+
+        Assert.Equal(["Allow without asking (default)", "Ask every time", "Allow without asking", "Block"], Words(agents, Menu(agents, "Notes")));
+        Assert.Equal(["Allow without asking (default)", "Ask every time", "Allow without asking", "Block"], Spoken(agents, Menu(agents, "Notes")));
+    });
+
+    [Fact]
     public Task Clicking_another_agent_closes_the_menu_and_the_next_menu_targets_that_agent() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
@@ -272,6 +289,10 @@ public sealed class AgentRulesMenuTests
 
     private static List<string> Words(AgentsFirstLevelTests.Agents agents, Button menu) =>
         WithEntries(agents, menu, entries => entries.Select(entry => (string)entry.Header!).ToList());
+
+    /// <summary>What a screen reader says for each entry.</summary>
+    private static List<string?> Spoken(AgentsFirstLevelTests.Agents agents, Button menu) =>
+        WithEntries(agents, menu, entries => entries.Select(Avalonia.Automation.AutomationProperties.GetName).ToList());
 
     private static string ConfirmationText(AgentsFirstLevelTests.Agents agents)
     {

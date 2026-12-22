@@ -34,7 +34,7 @@
   <Style Selector="Border.generator-value">
     <Setter Property="Padding" Value="{StaticResource KpGeneratorValuePadding}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>
   <Style Selector="Border.generator-value > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorValueSpacing}" />
@@ -214,7 +214,7 @@
   </Style>
   <Style Selector="ToggleButton.generator-disclosure > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpGeneratorDisclosureSpacing}" />
+    <Setter Property="Spacing" Value="{StaticResource KpDisclosureIconGap}" />
   </Style>
   <Style Selector="ToggleButton.generator-disclosure > StackPanel > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpGeneratorDisclosureIconSize}" />
@@ -271,7 +271,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="ContentPresenter:nth-child(n+2) > Border.generator-history-row">
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="Border.generator-history-row:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />

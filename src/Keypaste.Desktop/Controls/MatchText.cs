@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Media;
 using Keypaste.Core;
 
 namespace Keypaste.Desktop.Controls;
@@ -86,7 +85,9 @@ internal sealed class MatchText : TextBlock
     {
         if (Bolds)
         {
-            return new Run(found) { FontWeight = FontWeight.SemiBold };
+            var bold = new Run(found);
+            bold.Bind(TextElement.FontWeightProperty, this.GetResourceObservable("KpWeightStrong"));
+            return bold;
         }
 
         // The mark's letters alone, so a marked line is as wide as the same line unmarked, as the drawings set it.

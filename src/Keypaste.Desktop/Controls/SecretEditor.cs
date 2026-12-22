@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -55,7 +56,7 @@ internal sealed class SecretEditor : Control
         AvaloniaProperty.Register<SecretEditor, FontFamily>(nameof(FontFamily), FontFamily.Default);
 
     internal static readonly StyledProperty<double> FontSizeProperty =
-        AvaloniaProperty.Register<SecretEditor, double>(nameof(FontSize), 14d);
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(FontSize));
 
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(Foreground));
@@ -114,7 +115,7 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> MaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(Masked));
 
-    private const double _caretWidth = 1.5;
+    private static double CaretWidth => Token.Of<double>("KpCaretWidth");
 
     private int _anchor;
     private int _caret;
@@ -915,7 +916,7 @@ internal sealed class SecretEditor : Control
         var at = Math.Min(Caret, length);
         var x = line is null ? DotWidth(at, step) : line.HitTestTextPosition(at).Left;
         var width = line?.WidthIncludingTrailingWhitespace ?? DotWidth(length, step);
-        _horizontalOffset = Scroll(_horizontalOffset, x, x + _caretWidth, width + _caretWidth, Bounds.Width);
+        _horizontalOffset = Scroll(_horizontalOffset, x, x + CaretWidth, width + CaretWidth, Bounds.Width);
         return (x, _horizontalOffset);
     }
 
@@ -967,9 +968,9 @@ internal sealed class SecretEditor : Control
         public override void Render(DrawingContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            if (this.GetVisualParent() is SecretEditor { DrawsCaret: true } editor)
+            if (this.GetVisualParent() is SecretEditor { DrawsCaret: true } editor && (editor.CaretBrush ?? editor.Foreground) is { } brush)
             {
-                context.FillRectangle(editor.CaretBrush ?? editor.Foreground ?? Brushes.White, editor._caretBounds);
+                context.FillRectangle(brush, editor._caretBounds);
             }
         }
     }
@@ -1043,7 +1044,7 @@ internal sealed class SecretEditor : Control
             }
 
             var caretHeight = double.IsNaN(CaretHeight) ? lineHeight : Math.Min(CaretHeight, lineHeight);
-            _caretBounds = new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), _caretWidth, caretHeight);
+            _caretBounds = new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), CaretWidth, caretHeight);
         }
     }
 
@@ -1062,7 +1063,7 @@ internal sealed class SecretEditor : Control
 
             text.Draw(context, new Point(0, offset));
 
-            _caretBounds = new Rect(caret.Left, offset + caret.Top, _caretWidth, caret.Height);
+            _caretBounds = new Rect(caret.Left, offset + caret.Top, CaretWidth, caret.Height);
         }
     }
 
@@ -1070,7 +1071,7 @@ internal sealed class SecretEditor : Control
 
     // The value's lines wrapped to the editor's width, in its face, leaving room for the caret at a line's end.
     private TextLayout Lines(string shown, double width) =>
-        new(shown, new Typeface(FontFamily), FontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, width - _caretWidth));
+        new(shown, new Typeface(FontFamily), FontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, width - CaretWidth));
 
     private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>
         new(

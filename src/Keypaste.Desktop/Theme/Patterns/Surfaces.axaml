@@ -10,13 +10,12 @@
       backdrop          the modal scrim behind a dialog
       field             a read-only value in a field-shaped box (a kp:// reference)
       terminal          a command or file preview; stays dark in the light theme
-      table             a bordered, clipped table; rows inside use table-head / table-row
       dot               6px status dot: add ok, warn, danger, info or idle; waiting adds the halo
   -->
 
   <Style Selector="Grid.sheet-foot">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetFooterGap}" />
-    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetFootMargin}" />
   </Style>
   <Style Selector="Grid.sheet-foot > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
@@ -38,27 +37,27 @@
   </Style>
   <Style Selector="Border.boxed-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
-    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Padding" Value="{StaticResource KpBoxedRowPad}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="Border.boxed-row.next">
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
   <Style Selector="TextBlock.field-problem">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="0,2,0,4" />
+    <Setter Property="Margin" Value="{StaticResource KpProblemLineMargin}" />
   </Style>
 
   <!-- DESIGN's notice strip: strip-height, the sidebar's ground, a hairline above, meta text; warn and danger tint the words and icon. -->
   <Style Selector="Border.strip">
     <Setter Property="MinHeight" Value="{StaticResource KpStripHeight}" />
-    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="Padding" Value="{StaticResource KpStripPad}" />
     <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
   <Style Selector="Border.strip > Grid > TextBlock, Border.strip > Grid > StackPanel > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
@@ -89,12 +88,12 @@
     </Setter>
   </Style>
   <Style Selector="ctl|ToastBox#ClipboardToast[IsVisible=True]">
-    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
   </Style>
 
   <Style Selector="Border.backdrop">
     <Setter Property="Background" Value="{DynamicResource KpScrim}" />
-    <Setter Property="Padding" Value="24" />
+    <Setter Property="Padding" Value="{StaticResource KpBackdropPad}" />
   </Style>
   <Style Selector="Panel.backdrop">
     <Setter Property="Background" Value="{DynamicResource KpScrim}" />
@@ -103,47 +102,23 @@
   <Style Selector="Border.field">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="{StaticResource KpFieldPadding}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpReadOnlyFieldHeight}" />
   </Style>
 
   <Style Selector="Border.terminal">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.terminal TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-
-  <Style Selector="Border.table">
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-  <Style Selector="Border.table-head">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="Padding" Value="16,8" />
-  </Style>
-  <!-- A table's top head takes its card's curve, or its fill runs through the card's line at the corners. -->
-  <Style Selector="Border.table-head.top, Border.table ItemsControl > ContentPresenter:nth-child(1) Border.table-head">
-    <Setter Property="CornerRadius" Value="10,10,0,0" />
-  </Style>
-  <Style Selector="Border.table-row">
-    <Setter Property="Padding" Value="16,12" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.table-row:pointerover">
-    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
   </Style>
 
   <!-- Keep the whole round target inside its host so the edge also takes a press. -->
@@ -180,9 +155,9 @@
   </Style>
 
   <Style Selector="Border.dot">
-    <Setter Property="Width" Value="6" />
-    <Setter Property="Height" Value="6" />
-    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Width" Value="{StaticResource KpStatusDotSize}" />
+    <Setter Property="Height" Value="{StaticResource KpStatusDotSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpStatusDotRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -203,8 +178,8 @@
   </Style>
   <!-- An item that needs attention, in the accent as Mail's unread dot is: a state mark, never a filled button. -->
   <Style Selector="Border.dot.attention">
-    <Setter Property="Width" Value="8" />
-    <Setter Property="Height" Value="8" />
+    <Setter Property="Width" Value="{StaticResource KpAttentionDotSize}" />
+    <Setter Property="Height" Value="{StaticResource KpAttentionDotSize}" />
     <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
   </Style>
   <Style Selector="Border.dot.waiting">
@@ -215,7 +190,7 @@
   <Style Selector="Border.dot.stopped">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
-    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpStoppedDotBorderThickness}" />
   </Style>
   <Style Selector="Border.dot.refusing">
     <Setter Property="CornerRadius" Value="0" />
@@ -248,16 +223,30 @@
   <Style Selector="TextBlock.place-title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="TextBlock.place-title.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
   </Style>
 
-  <!-- A loading row's bar (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <!-- A loading row's bars (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <Style Selector="ctl|SkeletonRows">
+    <Setter Property="Margin" Value="{StaticResource KpSkeletonMargin}" />
+  </Style>
+  <Style Selector="StackPanel.skeleton-row">
+    <Setter Property="Height" Value="{StaticResource KpSkeletonRowHeight}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSkeletonRowGap}" />
+  </Style>
   <Style Selector="Border.skeleton">
     <Setter Property="Background" Value="{DynamicResource KpSkeleton}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonHeight}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpSkeletonRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.skeleton.tile">
+    <Setter Property="Width" Value="{StaticResource KpSkeletonTileSize}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonTileSize}" />
   </Style>
 </Styles>

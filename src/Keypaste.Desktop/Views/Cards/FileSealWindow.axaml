@@ -7,7 +7,7 @@
                     x:DataType="vm:FileSealViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a folder's .env.keypaste changed"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -18,18 +18,6 @@
 
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
-    <Style Selector="Border.diff-line.removed">
-      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-    </Style>
-    <Style Selector="Border.diff-line.added">
-      <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
-    </Style>
-    <Style Selector="Border.diff-line.added TextBlock.sign">
-      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-    </Style>
-    <Style Selector="Border.diff-line.removed TextBlock.sign">
-      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-    </Style>
   </Window.Styles>
 
   <!-- A claim card for a folder's file whose seal fails or is missing. The comparison with the copy last verified here sits in a
@@ -42,25 +30,29 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-            <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="14" VerticalAlignment="Center" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+            <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="{StaticResource KpIconSizeCard}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Name="SubText" Classes="claim-muted size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
               <Run Classes="claim-name" Text="{Binding Folder}" /><Run Text="{Binding SubLine}" />
             </TextBlock>
           </Grid>
         </StackPanel>
 
-        <Border Classes="claim-block" Height="156" Padding="0,8">
+        <Border Classes="claim-block" Height="{StaticResource KpCardDiffHeight}" Padding="{StaticResource KpCardDiffPad}">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
               <ItemsControl Name="DiffLines" ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:FileSealLineViewModel">
-                    <Border Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Padding="12,2">
+                    <Border Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
                       <!-- The eye and the tag follow the line's text, and move under it only when the text fills the row. -->
-                      <Grid ColumnDefinitions="16,*">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="{StaticResource KpDiffSignColumn}" />
+                          <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Classes="sign mono size-12" Text="{Binding Sign}" />
                         <WrapPanel Grid.Column="1">
                           <TextBlock Classes="mono size-12" Text="{Binding Text}" TextWrapping="Wrap" />
@@ -76,10 +68,14 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Name="MoreText" Classes="claim-muted mono size-12" Margin="24,2,12,2" Text="{Binding MoreLines}"
+              <TextBlock Name="MoreText" Classes="claim-muted mono size-12" Margin="{StaticResource KpDiffMoreMargin}" Text="{Binding MoreLines}"
                          IsVisible="{Binding MoreLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Border Padding="12,2" IsVisible="{Binding ShowsSealLine}">
-                <Grid ColumnDefinitions="16,*">
+              <Border Classes="diff-line" IsVisible="{Binding ShowsSealLine}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource KpDiffSignColumn}" />
+                    <ColumnDefinition />
+                  </Grid.ColumnDefinitions>
                   <TextBlock Classes="mono size-12" Text=" " />
                   <WrapPanel Grid.Column="1">
                     <TextBlock Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
@@ -91,8 +87,8 @@
           </ScrollViewer>
         </Border>
 
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasAddedLiteral}">
-          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}" IsVisible="{Binding HasAddedLiteral}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
           <TextBlock Grid.Column="1" Name="LiteralWarningText" Classes="claim-line size-13" Text="{Binding LiteralWarning}" />
         </Grid>
         <TextBlock Name="RewrittenText" Classes="claim-line size-13" Text="{Binding Rewritten}" TextWrapping="Wrap"
