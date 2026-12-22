@@ -8,7 +8,7 @@
                     x:DataType="vm:LoginChoiceViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="{x:Static res:Strings.LoginChoiceWindowTitle}"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -32,7 +32,7 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
           <TextBlock Name="ExplainedText" Classes="claim-line size-13" Text="{Binding Explained}" TextWrapping="Wrap" />
         </StackPanel>

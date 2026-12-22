@@ -9,8 +9,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// Every spacing, radius, type size and icon size written in the app is on the design system's type, shape or icon scales.
 /// </summary>
 /// <remarks>
-/// The compiler takes any number, and a frame off by a pixel or two reads as fine, so the numbers drift unless something reads them. A binding or a resource
-/// is checked where it is defined, in the AXAML or in C#'s literals.
+/// The compiler takes any number, and a frame off by a pixel or two reads as fine, so the numbers drift unless something reads them. A token is checked by the
+/// value it holds wherever a view, theme or pattern reads it; a binding is checked in C#'s literals.
 /// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class DesignScaleTests
@@ -113,6 +113,12 @@ public sealed partial class DesignScaleTests
         ["SearchBarView.axaml: <Setter> 18"] = "The search's ring, 4px outside its 14 radius.",
     };
 
+    /// <summary>Every type size off the table there is, by where it is read.</summary>
+    private static readonly Dictionary<string, string> _typeSizesOffTheTable = new()
+    {
+        ["Prompts.axaml: <Setter> {StaticResource KpFontSizeCardHead}"] = "A request card's head is 13.5, which the table doesn't list.",
+    };
+
     /// <summary>Doubles that are not on any of the design system's lists because Fluent's own control defines what they mean.</summary>
     private static readonly Dictionary<string, string> _chromeSizes = new()
     {
@@ -146,7 +152,7 @@ public sealed partial class DesignScaleTests
 
     [Fact]
     public void Type_sizes_are_on_the_table() =>
-        Assert.Empty(Offenders(["FontSize"], _typeSizes, _ => false));
+        Assert.Equal(_typeSizesOffTheTable.Keys, Offenders(["FontSize"], _typeSizes, _ => false));
 
     [Fact]
     public void A_double_resource_is_on_its_list() =>
@@ -161,16 +167,15 @@ public sealed partial class DesignScaleTests
             select $"{Path.GetFileName(file)}: {key} {element.Value}");
 
     [Fact]
-    public void The_tokens_hold_the_design_sizes()
-    {
-        var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml")).Descendants().Where(element => element.Name.LocalName == "Double")
-            .ToDictionary(element => element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value, element => double.Parse(element.Value, CultureInfo.InvariantCulture));
-
-        Assert.All(_designSizes, size => Assert.True(tokens.TryGetValue(size.Key, out var held) && held == size.Value, $"{size.Key} is {(tokens.TryGetValue(size.Key, out var was) ? was.ToString(CultureInfo.InvariantCulture) : "missing")}, not {size.Value}"));
-    }
+    public void The_tokens_hold_the_design_sizes() =>
+        Assert.All(_designSizes, size => Assert.True(
+            _tokens.TryGetValue(size.Key, out var held) && double.Parse(held, CultureInfo.InvariantCulture) == size.Value,
+            $"{size.Key} is {_tokens.GetValueOrDefault(size.Key, "missing")}, not {size.Value}"));
 
     [Fact]
-    public void Icons_are_the_five_sizes() =>
+    public void Icons_are_the_five_sizes()
+    {
+        Assert.DoesNotContain(_tokens, token => token.Key.StartsWith("KpIconSize", StringComparison.Ordinal) && !Number(token.Value).All(_icons.Contains));
         Assert.Empty(
             from file in Files()
             from element in XDocument.Load(file).Descendants()
@@ -179,6 +184,7 @@ public sealed partial class DesignScaleTests
                 : element.Name.LocalName == "Setter" && (string?)element.Attribute("Property") == "Size" ? (string?)element.Attribute("Value") : null
             where size is not null && !Number(size).All(_icons.Contains)
             select $"{Path.GetFileName(file)}: {element}");
+    }
 
     [Fact]
     public void A_view_sets_a_size_through_a_class() =>
@@ -208,7 +214,7 @@ public sealed partial class DesignScaleTests
             where element.Name.LocalName is "TextBlock" or "SelectableTextBlock"
             where SizeClasses(element).Contains(12)
             where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
-            where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["prompt-call", "prompt-list", "terminal"]))
+            where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["terminal"]))
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 
     [Fact]
@@ -290,13 +296,13 @@ public sealed partial class DesignScaleTests
          where (string?)style.Attribute("Selector") == $":is(TextBlock).{name}"
          from setter in style.Elements()
          where (string?)setter.Attribute("Property") == "FontSize"
-         select double.Parse((string)setter.Attribute("Value")!, CultureInfo.InvariantCulture)).Single();
+         select double.Parse(Resolved((string)setter.Attribute("Value")!), CultureInfo.InvariantCulture)).Single();
 
     private static IEnumerable<string> Offenders(HashSet<string> properties, HashSet<double> allowed, Func<XElement, bool> isResource) =>
         from file in Files()
         from element in XDocument.Load(file).Descendants()
         from value in Values(element, properties, isResource)
-        where !Number(value).All(allowed.Contains)
+        where !Number(Resolved(value)).All(allowed.Contains)
         select $"{Path.GetFileName(file)}: <{element.Name.LocalName}> {value}";
 
     private static IEnumerable<string> Values(XElement element, HashSet<string> properties, Func<XElement, bool> isResource)
@@ -316,6 +322,16 @@ public sealed partial class DesignScaleTests
             yield return attribute.Value;
         }
     }
+
+    private static readonly Dictionary<string, string> _tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml")).Descendants()
+        .Where(element => element.Name.LocalName is "Double" or "Thickness" or "CornerRadius" && element.Attributes().Any())
+        .ToDictionary(element => element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value, element => element.Value);
+
+    [GeneratedRegex(@"^\{(Static|Dynamic)Resource (?<key>Kp\w+)\}$")]
+    private static partial Regex Token();
+
+    /// <summary>What a token holds, or the value itself where it is no token.</summary>
+    private static string Resolved(string value) => Token().Match(value) is { Success: true } token && _tokens.TryGetValue(token.Groups["key"].Value, out var held) ? held : value;
 
     /// <summary>The property's name without its owner: <c>TextElement.FontSize</c> is a size as <c>FontSize</c> is.</summary>
     private static string Unowned(string property) => property[(property.LastIndexOf('.') + 1)..];

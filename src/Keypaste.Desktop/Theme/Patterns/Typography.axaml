@@ -10,44 +10,38 @@
     <Setter Property="Background" Value="{DynamicResource KpWindow}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="FontSize" Value="13" />
-  </Style>
-
-  <Style Selector=":is(TextBlock).display">
-    <Setter Property="FontSize" Value="54" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-1.08" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
 
   <Style Selector=":is(TextBlock).h1">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
-    <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-0.2" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- What a list shows, "All items" or a group, and New item's title: under an item's title at 20, which outranks it. -->
   <Style Selector=":is(TextBlock).list-title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
-    <Setter Property="FontSize" Value="15" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeHeading}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- A dialog's, a card's or an inline form's heading: "Always allowed", "Rename or move". -->
   <Style Selector=":is(TextBlock).dialog-title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
-    <Setter Property="FontSize" Value="16" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- What the window says to a screen reader, drawn nowhere: Announcer changes it. -->
   <Style Selector="TextBlock.live">
     <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
-    <Setter Property="Width" Value="1" />
-    <Setter Property="Height" Value="1" />
+    <Setter Property="Width" Value="{StaticResource KpUnseenSize}" />
+    <Setter Property="Height" Value="{StaticResource KpUnseenSize}" />
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -55,28 +49,28 @@
   </Style>
 
   <Style Selector=":is(TextBlock).body">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- The line under a screen's h1. -->
   <Style Selector=":is(TextBlock).subtitle">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- Body text's line height wherever a sentence wraps at the size alone. -->
   <Style Selector=":is(TextBlock).size-13[TextWrapping=Wrap]">
-    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
   </Style>
 
   <!-- A field's label. -->
   <Style Selector=":is(TextBlock).label">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
@@ -89,24 +83,24 @@
 
   <!-- A form's heading that names its one field is that field's label, in the heading's face. -->
   <Style Selector=":is(TextBlock).dialog-title.label">
-    <Setter Property="FontSize" Value="15" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeHeading}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- A helper line under a field: its label's size at a lighter weight, so it never reads above its label. -->
   <Style Selector=":is(TextBlock).caption">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="16" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- Table header and sidebar section label: 11/600, +0.04em, muted, written in capitals. -->
   <Style Selector=":is(TextBlock).th">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.44" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeFine}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTableHead}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
@@ -145,9 +139,9 @@
        A variable's key is machine text and stays mono. -->
   <Style Selector=":is(TextBlock).title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
-    <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-0.2" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
   </Style>
 
   <Style Selector=":is(TextBlock).primary">
@@ -172,7 +166,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
   </Style>
   <Style Selector=":is(TextBlock).strong">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
   </Style>
 
   <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium. -->

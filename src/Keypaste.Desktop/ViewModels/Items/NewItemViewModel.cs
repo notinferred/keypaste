@@ -546,7 +546,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private void FieldsChanged()
     {
-        FieldOptions = [.. _allOptions.Where(option => option.Field is NewItemField.CustomField or NewItemField.ProtectedField || !Has(option.Field))];
+        FieldOptions = [.. _allOptions.Where(option => option.Field is NewItemField.CustomField or NewItemField.ProtectedField || !Has(option.Field)).Select(option => option with { Command = AddFieldCommand })];
 
         foreach (var name in _fieldProperties)
         {

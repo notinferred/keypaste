@@ -8,7 +8,7 @@
                     x:DataType="vm:SuppliedValueViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: an agent hands over a value"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -31,18 +31,18 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="FactsText" Classes="claim-muted size-13" Text="{Binding Facts}" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel Classes="claim-title-line">
+            <ctl:KpIcon Classes="claim-muted" Icon="layers" />
+            <TextBlock Name="FactsText" Classes="claim-muted size-13 facts" Text="{Binding Facts}" />
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Name="ValueLabelText" Classes="label size-13" Text="{Binding ValueLabel}" />
           <ctl:TagChip Classes="outline supplied-value">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpCardInputGap}">
               <ctl:RevealedValue x:Name="RevealedText" DataContext="{Binding Revealed}" x:DataType="vm:PromptValueReveal"
                                  Source="{Binding}" MaskedLength="{Binding MaskedLength}"
                                  FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
@@ -53,7 +53,7 @@
           </ctl:TagChip>
         </StackPanel>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Classes="label size-13" Text="{x:Static res:Strings.WhereItIsSaved}" />
           <ComboBox Name="TargetPicker" Classes="field" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Chosen}"
                     IsEnabled="{Binding OffersChoice}" AutomationProperties.Name="{x:Static res:Strings.WhereItIsSaved}" />
@@ -63,8 +63,8 @@
           <TextBlock Classes="size-13" Text="{Binding ReplaceLine}" TextWrapping="Wrap" />
         </CheckBox>
 
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
           <TextBlock Grid.Column="1" Name="WarningText" Classes="claim-line size-13" Text="{Binding Warning}" TextWrapping="Wrap" />
         </Grid>
 

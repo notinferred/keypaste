@@ -77,7 +77,7 @@
     <Setter Property="VerticalContentAlignment" Value="Top" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
   </Style>
   <Style Selector="Button.vault-heading > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />

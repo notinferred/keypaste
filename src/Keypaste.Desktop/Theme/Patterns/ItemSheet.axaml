@@ -10,8 +10,8 @@
 
   <!-- A suggesting box set bare inside an input cell, as TextBox.bare is. -->
   <Style Selector="AutoCompleteBox.bare /template/ TextBox#PART_TextBox, ctl|UsernameBox.bare /template/ TextBox#PART_TextBox">
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpBareInputPadding}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -19,37 +19,13 @@
                    ctl|UsernameBox.bare /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <!-- A date keeps its own picker's edge, at the cell's height. -->
   <Style Selector="CalendarDatePicker.in-cell">
-    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
   </Style>
 
-  <!-- The title as the item heads its pane, in the same cell, size and place as read: a value's cell round heading text, centred, sized to the title; its size is its class, size-20. -->
-  <Style Selector="Border.title-cell">
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Padding" Value="8,2" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-  </Style>
-  <Style Selector="ctl|FieldRow.title-row">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="ctl|FieldRow.title-row /template/ Grid#Columns">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="ColumnSpacing" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow.title-row /template/ TextBlock#Label">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="ctl|FieldRow.title-row /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Grid.Column" Value="0" />
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="Grid.ColumnSpan" Value="3" />
-  </Style>
   <!-- A card's last row that adds one, such as Add field: its button where the label starts, across the label's column and the value's. -->
   <Style Selector="ctl|FieldRow.add-row /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />

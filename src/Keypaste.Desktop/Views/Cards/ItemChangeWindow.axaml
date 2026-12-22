@@ -7,7 +7,7 @@
                     x:DataType="vm:ItemChangeViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: an agent asks to change an item"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -29,11 +29,11 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="key" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ItemText" Classes="claim-muted size-13" Text="{Binding Item}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel Classes="claim-title-line">
+            <ctl:KpIcon Classes="claim-muted" Icon="key" />
+            <TextBlock Name="ItemText" Classes="claim-muted size-13" Text="{Binding Item}" />
           </StackPanel>
         </StackPanel>
 

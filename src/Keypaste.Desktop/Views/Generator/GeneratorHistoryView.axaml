@@ -23,7 +23,12 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GeneratedPasswordRow">
               <Border Classes="generator-history-row action-row">
-                <Grid ColumnDefinitions="150,*,Auto">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource KpGeneratorHistoryValueColumn}" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
                   <ctl:RevealedValue Name="HistoryValue"
                                      Source="{Binding}"
                                      MaskedLength="{Binding MaskedLength}"

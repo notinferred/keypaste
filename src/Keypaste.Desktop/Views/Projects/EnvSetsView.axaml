@@ -685,14 +685,7 @@
                                       <TextBlock Name="PickNote" Classes="size-11 muted" Text="{Binding PickNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                       <Button Name="ChangePick" Classes="link size-11" Content="{x:Static res:Strings.PickedForStage}" VerticalAlignment="Center">
                                         <Button.Flyout>
-                                          <MenuFlyout ItemsSource="{Binding Holders}">
-                                            <MenuFlyout.ItemContainerTheme>
-                                              <ControlTheme TargetType="MenuItem" x:DataType="vm:EnvPickChoice" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                <Setter Property="Header" Value="{Binding Shown}" />
-                                                <Setter Property="Command" Value="{Binding Pick}" />
-                                              </ControlTheme>
-                                            </MenuFlyout.ItemContainerTheme>
-                                          </MenuFlyout>
+                                          <MenuFlyout ItemsSource="{Binding Holders}" ItemContainerTheme="{StaticResource CommandItem}" />
                                         </Button.Flyout>
                                       </Button>
                                     </StackPanel>

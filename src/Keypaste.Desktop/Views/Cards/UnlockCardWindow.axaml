@@ -9,7 +9,7 @@
                     x:DataType="vaultvm:UnlockViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="{x:Static res:Strings.UnlockCardTitle}"
-                    Width="{DynamicResource KpUnlockCardWidth}"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     ShowInTaskbar="False"

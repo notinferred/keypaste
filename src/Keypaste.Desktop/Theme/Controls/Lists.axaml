@@ -49,7 +49,7 @@
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
 
       <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -231,7 +231,7 @@
       </Style>
       <Style Selector="^.segmented">
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-        <Setter Property="Padding" Value="{DynamicResource KpItemRowSegmentedPadding}" />
+        <Setter Property="Padding" Value="{DynamicResource KpSegmentedInset}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemsPanel">
@@ -314,7 +314,7 @@
 
   <Style Selector="ListBox.segmented > ListBoxItem">
     <Setter Property="FontSize" Value="{DynamicResource KpSegmentedFontSize}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Padding" Value="{DynamicResource KpSegmentedPadding}" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Margin" Value="0" />
@@ -322,7 +322,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ListBox.segmented > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="none" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.segmented > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">

@@ -22,7 +22,7 @@
   <!-- A stored secret edited in place: drawn in the monospace with its caret, its digits and symbols tinted as a revealed value's are, and one dot per character while masked. -->
   <ControlTheme x:Key="{x:Type ctl:SecretEditor}" TargetType="ctl:SecretEditor">
     <Setter Property="Focusable" Value="True" />
-    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="MinHeight" Value="{StaticResource KpSecretEditorHeight}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
@@ -35,7 +35,7 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
-    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
     <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
@@ -46,7 +46,7 @@
           <Border Name="Frame"
                   Background="{DynamicResource TextControlBackground}"
                   BorderBrush="{DynamicResource KpBorderControl}"
-                  BorderThickness="1"
+                  BorderThickness="{StaticResource KpHairline}"
                   CornerRadius="{DynamicResource KpRadiusSmall}"
                   Padding="{TemplateBinding Padding}">
             <Grid ColumnDefinitions="*,Auto">
@@ -76,8 +76,8 @@
               <ctl:RevealButton Name="PART_Eye"
                                 Grid.Column="1"
                                 Classes="icon ghost sm"
-                                Width="24"
-                                Height="24"
+                                Width="{StaticResource KpEyeTarget}"
+                                Height="{StaticResource KpEyeTarget}"
                                 Margin="{DynamicResource KpEyeOutset}"
                                 VerticalAlignment="Center" />
             </Grid>
@@ -98,7 +98,7 @@
     </Style>
 
     <Style Selector="^:disabled /template/ Border#Frame">
-      <Setter Property="Opacity" Value="0.5" />
+      <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
     </Style>
     <!-- While the editor has the keyboard, it draws the revealed glyphs with the caret and selection. -->
     <Style Selector="^:revealed /template/ ctl|SecretEditor#PART_Editor">
@@ -110,7 +110,7 @@
 
     <!-- Bare inside an input cell, which draws its edge, ground and padding (Groups.axaml, FieldCell.input). -->
     <Style Selector="^.bare">
-      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
       <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="^.bare /template/ Border#Frame">
@@ -118,7 +118,7 @@
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="^.bare:focus-within /template/ Border#Frame">
-      <Setter Property="BoxShadow" Value="none" />
+      <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
     </Style>
   </ControlTheme>
 
@@ -190,7 +190,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid RowDefinitions="Auto,*" Background="{TemplateBinding Background}">
-          <Border Height="{DynamicResource KpBarHeight}" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,0,1" />
+          <Border Height="{DynamicResource KpBarHeight}" BorderBrush="{DynamicResource KpLine}" BorderThickness="{StaticResource KpHairlineUnder}" />
           <ctl:BrandLockup Grid.Row="1"
                            Margin="{DynamicResource KpVaultMarkMargin}"
                            VerticalAlignment="Top"
@@ -383,14 +383,14 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Spacing="12">
+        <StackPanel Spacing="{StaticResource KpDisclosureGap}">
           <ToggleButton Name="PART_ExpanderHeader"
                         Classes="disclosure"
                         HorizontalAlignment="Left"
                         IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
                         AutomationProperties.Name="{Binding $parent[Expander].(AutomationProperties.Name)}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <ctl:KpIcon Name="Chevron" Icon="chevron-right" Size="14" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpDisclosureIconGap}">
+              <ctl:KpIcon Name="Chevron" Classes="small" Icon="chevron-right" />
               <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
@@ -414,7 +414,7 @@
     <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
@@ -440,7 +440,7 @@
       <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="Margin" Value="0,60,0,0" />
+      <Setter Property="Margin" Value="{StaticResource KpSheetDrop}" />
     </Style>
   </ControlTheme>
 
@@ -496,7 +496,7 @@
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
       <Setter Property="Background" Value="{DynamicResource KpSurface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="^.window /template/ StackPanel#PointerCaption > Border > TextBlock">
@@ -730,7 +730,7 @@
       <Setter Property="Margin" Value="{DynamicResource KpSearchPlaceholderMargin}" />
     </Style>
     <Style Selector="^:keyboard /template/ Border#PART_Ring">
-      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
     </Style>
   </ControlTheme>
 
@@ -738,9 +738,9 @@
   <ControlTheme x:Key="{x:Type ctl:KeyHint}" TargetType="ctl:KeyHint">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
-    <Setter Property="Padding" Value="4,0" />
-    <Setter Property="MinWidth" Value="18" />
-    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="{StaticResource KpKeyHintPadding}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpKeyHintMinWidth}" />
+    <Setter Property="Height" Value="{StaticResource KpKeyHintHeight}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -990,10 +990,10 @@
       </ControlTemplate>
     </Setter>
     <Style Selector="^:faint:not(:revealed)">
-      <Setter Property="Opacity" Value="0.35" />
+      <Setter Property="Opacity" Value="{StaticResource KpFaintActionsOpacity}" />
     </Style>
     <Style Selector="^:revealed, ^.persistent">
-      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
     </Style>
     <Style Selector="^:not(:keys) /template/ TextBlock#EditHint, ^:tight /template/ TextBlock#EditHint">
       <Setter Property="IsVisible" Value="False" />

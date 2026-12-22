@@ -8,17 +8,6 @@
              x:Class="Keypaste.Desktop.Views.Agents.AgentActivityView"
              x:DataType="agentsvm:AgentActivityViewModel">
 
-  <UserControl.Resources>
-    <!-- An entry of a When it asks menu, checked where it holds; a choice is only ever this command, never a selection the view sets. -->
-    <ControlTheme x:Key="RuleChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="agentsvm:RuleChoice">
-      <Setter Property="Header" Value="{Binding Words}" />
-      <Setter Property="AutomationProperties.Name" Value="{Binding Words}" />
-      <Setter Property="Command" Value="{Binding $parent[agents:AgentActivityView].((agentsvm:AgentActivityViewModel)DataContext).Selected.Settings.ChooseRuleCommand, FallbackValue={x:Null}}" />
-      <Setter Property="CommandParameter" Value="{Binding}" />
-    </ControlTheme>
-  </UserControl.Resources>
-
-
   <Panel>
   <Grid>
 
@@ -360,7 +349,7 @@
                                   <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                                 </StackPanel>
                                 <Button.Flyout>
-                                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding AskChoices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding AskChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
                                 </Button.Flyout>
                               </Button>
                             </ctl:FieldRow.Actions>
@@ -392,7 +381,7 @@
                                             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                                           </StackPanel>
                                           <Button.Flyout>
-                                            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
                                           </Button.Flyout>
                                         </Button>
                                       </ctl:FieldRow.Actions>
@@ -430,7 +419,7 @@
                                         <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                                       </StackPanel>
                                       <Button.Flyout>
-                                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
                                       </Button.Flyout>
                                     </Button>
                                   </ctl:FieldRow.Actions>

@@ -31,15 +31,8 @@
               <ctl:KpIcon Classes="small" Icon="ellipsis" />
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                  <MenuItem Header="{x:Static res:Strings.FieldType}" ItemsSource="{Binding TypeMenu}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+                  <MenuItem Header="{x:Static res:Strings.FieldType}" ItemsSource="{Binding TypeMenu}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
                     <MenuItem.Icon><ctl:KpIcon Icon="sliders" /></MenuItem.Icon>
-                    <MenuItem.ItemContainerTheme>
-                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="itemsvm:FieldTypeMenuItem">
-                        <Setter Property="Header" Value="{Binding Label}" />
-                        <Setter Property="Command" Value="{Binding Command}" />
-                        <Setter Property="CommandParameter" Value="{Binding Choice}" />
-                      </ControlTheme>
-                    </MenuItem.ItemContainerTheme>
                   </MenuItem>
                   <Separator />
                   <MenuItem Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
@@ -83,20 +76,7 @@
           <Button x:Name="NewItemTile" Classes="change-kind" ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
             <ctl:IconTile Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" />
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
-                <ctl:ButtonMenu.ItemContainerTheme>
-                  <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:NewItemKindOption">
-                    <Setter Property="Header" Value="{Binding Label}" />
-                    <Setter Property="Command" Value="{Binding Command}" />
-                    <Setter Property="CommandParameter" Value="{Binding Template}" />
-                    <Setter Property="Icon">
-                      <Template>
-                        <ctl:KpIcon Classes="small" Icon="{Binding Icon}" />
-                      </Template>
-                    </Setter>
-                  </ControlTheme>
-                </ctl:ButtonMenu.ItemContainerTheme>
-              </ctl:ButtonMenu>
+              <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}" ItemContainerTheme="{StaticResource IconCommandItem}" />
             </Button.Flyout>
           </Button>
           <StackPanel Grid.Column="1" Classes="item-heading">
@@ -361,20 +341,7 @@
                         <TextBlock Text="{x:Static res:Strings.AddField}" />
                       </StackPanel>
                       <Button.Flyout>
-                        <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding FieldOptions}">
-                          <ctl:ButtonMenu.ItemContainerTheme>
-                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="itemsvm:NewItemFieldOption">
-                              <Setter Property="Header" Value="{Binding Label}" />
-                              <Setter Property="Command" Value="{Binding $parent[ctl:FieldRow].((itemsvm:NewItemViewModel)DataContext).AddFieldCommand}" />
-                              <Setter Property="CommandParameter" Value="{Binding Field}" />
-                              <Setter Property="Icon">
-                                <Template>
-                                  <ctl:KpIcon Classes="small" Icon="{Binding Icon}" />
-                                </Template>
-                              </Setter>
-                            </ControlTheme>
-                          </ctl:ButtonMenu.ItemContainerTheme>
-                        </ctl:ButtonMenu>
+                        <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding FieldOptions}" ItemContainerTheme="{StaticResource IconCommandItem}" />
                       </Button.Flyout>
                     </Button>
                   </ctl:FieldRow>

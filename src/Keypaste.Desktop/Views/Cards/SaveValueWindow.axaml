@@ -9,7 +9,7 @@
                     x:DataType="vm:SaveValueViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: an agent asks you to save a value"
-                    Width="428"
+                    Width="{StaticResource KpCardWindowWidth}"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -31,25 +31,25 @@
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <StackPanel Spacing="4">
+        <StackPanel Classes="claim-title">
           <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
-            <ctl:KpIcon Classes="claim-muted" Icon="key" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ItemText" Classes="claim-muted size-13" Text="{Binding Item}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel Classes="claim-title-line">
+            <ctl:KpIcon Classes="claim-muted" Icon="key" />
+            <TextBlock Name="ItemText" Classes="claim-muted size-13" Text="{Binding Item}" />
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Classes="label" Text="New value" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpCardInputGap}">
             <ctl:MaskedInput x:Name="ValueInput" Classes="field" Grid.Column="0"
                              DataContext="{Binding Value}" x:DataType="presentation:SecretField"
                              Sink="{Binding}" MaskedLength="{Binding MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}" />
             <Button Grid.Column="1" Name="Generate" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpButtonIconGap}">
                 <TextBlock Text="Generate" VerticalAlignment="Center" />
-                <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
+                <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
               </StackPanel>
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
@@ -59,11 +59,11 @@
               </Button.Flyout>
             </Button>
           </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpCardIconGap}">
+            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="{StaticResource KpIconSizeCard}" VerticalAlignment="Center" />
             <TextBlock Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="presentation:SecretField" Text="{Binding Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Name="ValueNote" Height="{StaticResource KpCardNoteHeight}" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="presentation:SecretField" Text="{Binding Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
           <StackPanel >
@@ -82,7 +82,7 @@
           </Border>
           </StackPanel>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Name="PlacementText" Classes="claim-line size-13" Text="{Binding Placement}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           <CheckBox Name="ConfirmReplace" IsVisible="{Binding Replaces}" IsChecked="{Binding ConfirmsReplace}"
                     Content="Replace the value it holds" />

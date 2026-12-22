@@ -7,16 +7,9 @@ namespace Keypaste.Desktop.Tests;
 /// The desktop UI's layers each depend only on the ones below (ARCHITECTURE, Desktop UI): colours are written once, in the token
 /// files; a ControlTheme lives in Theme; and a view lays out parts and binds rather than styling them.
 /// </summary>
-/// <remarks>
-/// <c>ui-layers-baseline.txt</c> lists the style blocks and ControlThemes views held when the rule began (the ControlThemes are
-/// menu item containers bound to a view's own choices); a view may hold no more than its line allows,
-/// and a line that allows more than the view holds must come down, so the list only shrinks as styles move into Theme.
-/// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class UiLayersTests
 {
-    private const string _baseline = "ui-layers-baseline.txt";
-
     // The raw colours: the design's palette and the brands' own colours.
     private static readonly string[] _paletteFiles = ["Primitives.axaml", "ServiceIcons.axaml"];
 
@@ -26,10 +19,10 @@ public sealed partial class UiLayersTests
     [GeneratedRegex("#[0-9A-Fa-f]{6,8}\\b")]
     private static partial Regex ColourLiteral();
 
-    [GeneratedRegex("<Style\\s")]
+    [GeneratedRegex("<Style\\s|\\bnew Style\\b")]
     private static partial Regex StyleBlock();
 
-    [GeneratedRegex("<ControlTheme\\s")]
+    [GeneratedRegex("<ControlTheme\\s|\\bnew ControlTheme\\b")]
     private static partial Regex ControlTheme();
 
     [GeneratedRegex("<Color x:Key=\"([^\"]+)\"")]
@@ -63,46 +56,27 @@ public sealed partial class UiLayersTests
         Assert.Empty(readers);
     }
 
+    /// <summary>A style or a ControlTheme, in markup or in C#, belongs in Theme, where every screen that shows the part finds it.</summary>
     [Fact]
-    public void ControlThemes_outside_Theme_live_only_in_views_and_only_as_the_baseline_allows()
+    public void Styles_and_ControlThemes_are_written_only_in_Theme()
     {
         var desktop = Desktop();
-        var elsewhere = Directory.EnumerateFiles(desktop, "*.axaml", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(desktop, file).Replace('\\', '/'))
-            .Where(file => !file.StartsWith("Theme/", StringComparison.Ordinal) && !file.StartsWith("Views/", StringComparison.Ordinal)
-                && ControlTheme().IsMatch(File.ReadAllText(Path.Combine(desktop, file))));
-        Assert.Empty(elsewhere);
-        HoldToBaseline("ControlTheme", ControlTheme());
+        var found = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal))
+            .Select(file => (File: Path.GetRelativePath(desktop, file).Replace('\\', '/'), Text: File.ReadAllText(file)))
+            .Where(file => !file.File.StartsWith("Theme/", StringComparison.Ordinal) && !file.File.StartsWith("obj/", StringComparison.Ordinal))
+            .Where(file => StyleBlock().IsMatch(file.Text) || ControlTheme().IsMatch(file.Text))
+            .Select(file => file.File);
+        Assert.Empty(found);
     }
 
-    /// <summary>A view's styles, which belong in Theme's ControlThemes and classes.</summary>
     [Fact]
-    public void Views_declare_no_more_styles_than_the_baseline_allows() => HoldToBaseline("Style", StyleBlock());
-
-    // Each view's count of what the pattern finds may not pass its baseline line, and a line above what the view holds must come down.
-    private static void HoldToBaseline(string kind, Regex pattern)
+    public void A_colour_literal_a_style_block_and_a_control_theme_are_found()
     {
-        var views = Path.Combine(Desktop(), "Views");
-        var now = Directory.EnumerateFiles(views, "*.axaml", SearchOption.AllDirectories)
-            .Select(file => (File: Path.GetRelativePath(views, file).Replace('\\', '/'), Count: pattern.Count(File.ReadAllText(file))))
-            .Where(view => view.Count > 0)
-            .ToDictionary(view => view.File, view => view.Count);
-        var allowed = File.ReadAllLines(Path.Combine(Root(), "tests", "Keypaste.Desktop.Tests", _baseline))
-            .Where(line => line.Length > 0 && !line.StartsWith('#'))
-            .Select(line => line.Split(' '))
-            .Where(parts => parts[1] == kind)
-            .ToDictionary(parts => parts[0], parts => int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture));
-
-        var over = now.Where(view => view.Value > allowed.GetValueOrDefault(view.Key)).Select(view => $"{view.Key} {kind}: {view.Value}, allowed {allowed.GetValueOrDefault(view.Key)}");
-        var under = allowed.Where(line => now.GetValueOrDefault(line.Key) < line.Value).Select(line => $"{line.Key} {kind} {now.GetValueOrDefault(line.Key)}");
-
-        Assert.True(!over.Any(), $"views that declare a {kind}; move it into Theme:\n" + string.Join('\n', over));
-        Assert.True(!under.Any(), $"lower these lines of {_baseline} to what the views hold now:\n" + string.Join('\n', under));
+        Assert.Equal(1, ColourLiteral().Count("""<Setter Value="#4B93FF" />"""));
+        Assert.Equal(2, StyleBlock().Count("""<Window.Styles><Style Selector="Button"><StyleInclude /> new Style(x => x)"""));
+        Assert.Equal(2, ControlTheme().Count("""<ControlTheme TargetType="Button"> new ControlTheme(typeof(Button))"""));
     }
-
-    [Fact]
-    public void A_colour_literal_and_a_style_block_are_found() =>
-        Assert.Equal((1, 1), (ColourLiteral().Count("""<Setter Value="#4B93FF" />"""), StyleBlock().Count("""<Style Selector="Button">""")));
 
     private static string Desktop() => Path.Combine(Root(), "src", "Keypaste.Desktop");
 

@@ -1,7 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:res="using:Keypaste.Desktop.Resources"
-        xmlns:ctl="using:Keypaste.Desktop.Controls">
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:presentation="using:Keypaste.Desktop.Presentation">
 
   <!-- Keep Fluent's menu navigation, gesture labels, submenus and scrolling. Its items margin sets the menu inset in Fluent.axaml. -->
   <Styles.Resources>
@@ -113,6 +114,37 @@
       <Setter Property="Icon">
         <Template>
           <ctl:KpIcon Icon="{ReflectionBinding Icon}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+
+    <!-- The rows of a menu built from a list (IMenuChoice): a command by its words, or with its icon; one choice of several, the held one checked; a sort, with its direction's arrow. -->
+    <ControlTheme x:Key="CommandItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="Header" Value="{Binding Label}" />
+      <Setter Property="Command" Value="{Binding Command}" />
+      <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+    </ControlTheme>
+    <ControlTheme x:Key="IconCommandItem" TargetType="MenuItem" BasedOn="{StaticResource CommandItem}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Classes="small" Icon="{Binding Icon}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="ChoiceCommandItem" TargetType="MenuItem" BasedOn="{StaticResource LabelChoiceItem}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="Header" Value="{Binding Label}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+      <Setter Property="Command" Value="{Binding Command}" />
+      <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+    </ControlTheme>
+    <ControlTheme x:Key="SortChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="Header" Value="{Binding Label}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+      <Setter Property="Command" Value="{Binding Command}" />
+      <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Classes="small" Icon="{Binding Icon}" />
         </Template>
       </Setter>
     </ControlTheme>

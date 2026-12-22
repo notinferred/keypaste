@@ -19,17 +19,16 @@
                              the keyboard; input draws the control edge round the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
       ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
       ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
-      StackPanel.edit-actions  an Edit row's actions before its input, in a column the form shares under Grid.IsSharedSizeScope so its inputs line up
       ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
   -->
 
   <Style Selector="StackPanel.sections">
-    <Setter Property="Spacing" Value="20" />
-    <Setter Property="MaxWidth" Value="640" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionsGap}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpSectionsMaxWidth}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="StackPanel.section">
-    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionLinesGap}" />
   </Style>
 
   <Style Selector="Border.group">
@@ -39,7 +38,7 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Border.group.padded">
-    <Setter Property="Padding" Value="14,12" />
+    <Setter Property="Padding" Value="{StaticResource KpGroupPad}" />
   </Style>
 
   <!-- An inset adorner stays inside the viewport and leaves the edit and error lines on the field. -->
@@ -60,7 +59,7 @@
   <!-- Every field's label, one style everywhere: the body size, regular, in the secondary text. -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- A row named by a control, such as a custom field's name being typed, keeps its value where the label's row keeps it. -->
@@ -71,7 +70,7 @@
     <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="ctl|FieldRow.changed /template/ TextBlock#Label">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
   </Style>
   <Style Selector="ctl|FieldRow:resizable /template/ Border#LabelGrip">
     <Setter Property="IsVisible" Value="True" />
@@ -91,7 +90,7 @@
   </Style>
   <Style Selector="ctl|FieldRow.stacked /template/ DockPanel#LabelLine, ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
     <Setter Property="Grid.ColumnSpan" Value="3" />
-    <Setter Property="Margin" Value="0,0,0,6" />
+    <Setter Property="Margin" Value="{StaticResource KpStackedLabelMargin}" />
   </Style>
   <!-- An agent was released the field within the recent window: the agent mark 8 after its label, as the list marks an item (DESIGN, Agent mark). -->
   <Style Selector="ctl|FieldRow:agent /template/ Border#AgentMark">
@@ -115,12 +114,6 @@
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
-  <!-- An Edit row's actions, before its input in a column every row of the form shares, so the inputs line up whatever actions each has. -->
-  <Style Selector="StackPanel.edit-actions">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="8" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
@@ -129,7 +122,7 @@
   </Style>
   <Style Selector="ctl|FieldRow.top-label /template/ TextBlock#Label">
     <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Margin" Value="0,2,0,0" />
+    <Setter Property="Margin" Value="{StaticResource KpTopLabelMargin}" />
   </Style>
 
   <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
@@ -157,12 +150,12 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
-    <Setter Property="Opacity" Value="0.5" />
+    <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
   </Style>
   <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
   <Style Selector="TextBox.bare">
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpBareInputPadding}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -171,7 +164,7 @@
                    TextBox.bare:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="none" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
 
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
@@ -193,9 +186,9 @@
   <!-- A field's value: 13/400 in the primary text from the cell's start; a hidden one in the monospace at 14, masked, shown and typed alike, its digits and
        symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="TextAlignment" Value="Left" />
@@ -326,7 +319,7 @@
   </Style>
   <Style Selector=":is(TextBlock).cell">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
