@@ -416,10 +416,9 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
-  <!-- Suggestions fill the draft. Only the adjacent Add action commits it. -->
+  <!-- Suggestions fill the draft. Return adds it. -->
   <Style Selector="ctl|TagEditor > AutoCompleteBox">
     <Setter Property="FilterMode" Value="ContainsOrdinal" />
-    <Setter Property="PlaceholderText" Value="env:billing:prod" />
   </Style>
   <Style Selector="ctl|TagEditor > AutoCompleteBox /template/ TextBox#PART_TextBox">
     <Setter Property="AutomationProperties.LabeledBy" Value="{Binding $parent[AutoCompleteBox].(AutomationProperties.LabeledBy)}" />

@@ -1170,7 +1170,8 @@ act_project_run() {
     return 1
   fi
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
-  attempt add-tag drive invoke id:EditAddTag || return 1
+  attempt tag-focus drive click id:EditTag || return 1
+  attempt add-tag drive key Return || return 1
   attempt save-asks drive invoke id:SaveEdit || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1

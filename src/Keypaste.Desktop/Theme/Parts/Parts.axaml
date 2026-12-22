@@ -781,9 +781,6 @@
       <Setter Property="MinHeight" Value="{StaticResource KpItemTagHeight}" />
       <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     </Style>
-    <Style Selector="^.removable">
-      <Setter Property="Padding" Value="{DynamicResource KpRemovableTagPadding}" />
-    </Style>
     <!-- A state that stands apart from its row, such as Dismissed: no fill, a ring in the surface's line, the ink. -->
     <Style Selector="^.outline">
       <Setter Property="Background" Value="Transparent" />
@@ -824,7 +821,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <ControlTemplate>
-        <WrapPanel ItemSpacing="{StaticResource KpTableLabelGap}" LineSpacing="{StaticResource KpTableLabelGap}">
+        <WrapPanel Margin="{StaticResource KpTagEditorInset}" ItemSpacing="{StaticResource KpTableLabelGap}" LineSpacing="{StaticResource KpTableLabelGap}">
           <ItemsControl Name="DraftTags" Classes="tags" ItemsSource="{TemplateBinding Tags}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="presentation:EntryTagChip">
@@ -846,17 +843,10 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpSheetFooterGap}" ctl:FormKeys.Confirm="{TemplateBinding AddCommand}">
-            <ctl:FieldCell Classes="in-place no-slot">
-              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
-            </ctl:FieldCell>
-            <Button Name="EditAddTag" Grid.Column="1" Classes="ghost sm" Command="{TemplateBinding AddCommand}"
-                    Classes.icon="{TemplateBinding ShowAddLabel, Converter={x:Static BoolConverters.Not}}"
-                    ToolTip.Tip="{x:Static res:Strings.AddTag}" AutomationProperties.Name="{x:Static res:Strings.AddTag}">
-              <Panel>
-                <ctl:KpIcon Classes="small" Icon="plus" IsVisible="{TemplateBinding ShowAddLabel, Converter={x:Static BoolConverters.Not}}" />
-                <TextBlock Text="{x:Static res:Strings.AddTag}" IsVisible="{TemplateBinding ShowAddLabel}" />
-              </Panel>
-            </Button>
+            <ContentPresenter Name="PART_ContentPresenter" MinWidth="{StaticResource KpTagInputMinWidth}" MinHeight="{StaticResource KpValueCellHeight}" VerticalContentAlignment="Center"
+                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <Button Name="EditAddTag" Grid.Column="1" Classes="ghost sm" Command="{TemplateBinding AddCommand}" IsVisible="{TemplateBinding ShowAddLabel}"
+                    Content="{x:Static res:Strings.AddTag}" ToolTip.Tip="{x:Static res:Strings.AddTag}" />
           </Grid>
         </WrapPanel>
       </ControlTemplate>
