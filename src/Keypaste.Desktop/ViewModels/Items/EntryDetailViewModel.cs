@@ -638,7 +638,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether a field's origin is shown.</summary>
     internal bool ShowsOrigins => Origins.Count > 0;
 
-    /// <summary>A tag being typed, added on Add tag.</summary>
+    /// <summary>A tag being typed, added on Return or Save.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddTagCommand))]
     internal partial string DraftTag { get; set; } = string.Empty;

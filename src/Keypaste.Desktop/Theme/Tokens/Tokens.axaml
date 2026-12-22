@@ -235,7 +235,7 @@
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
   <Thickness x:Key="KpDiffTagMargin">6,0,0,0</Thickness>
-  <!-- The full remove target occupies six of the seven pixels after a tag's words. -->
+  <!-- A tag's Remove target is round: half its 24 height. -->
   <CornerRadius x:Key="KpTagRemoveRadius">12</CornerRadius>
   <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
   <x:Double x:Key="KpTagSpacing">4</x:Double>

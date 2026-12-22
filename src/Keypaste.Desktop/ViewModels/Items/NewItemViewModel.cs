@@ -1314,6 +1314,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             field.Dispose();
         }
 
+        DraftTag = string.Empty;
+        Tags = [];
         _vaultTags = [];
         OnPropertyChanged(nameof(TagSuggestions));
         _usernames = new UsernameSuggestions(null);
