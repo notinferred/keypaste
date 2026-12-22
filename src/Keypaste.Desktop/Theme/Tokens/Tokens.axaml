@@ -797,9 +797,9 @@
   <x:Double x:Key="KpSelectMenuWidth">412</x:Double>
   <x:Double x:Key="KpMenuRowGap">9</x:Double>
   <Thickness x:Key="KpMenuDetailMargin">9,0,0,0</Thickness>
-  <!-- A full-window field's caret, 14 high on its line, as the kit draws it. -->
-  <x:Double x:Key="KpCaretHeight">14</x:Double>
-  <x:Double x:Key="KpCaretWidth">1.5</x:Double>
+  <!-- A secret field's caret, the size the platform draws in a text field at the body size. -->
+  <x:Double x:Key="KpCaretHeight">16</x:Double>
+  <x:Double x:Key="KpCaretWidth">1</x:Double>
   <!-- A shown value's face: how far it passes the value's sides, and its top and foot; its corners; the least it keeps from the edge of what clips it; and the widest its tooltip gets before it wraps. -->
   <x:Double x:Key="KpRevealInset">6</x:Double>
   <x:Double x:Key="KpRevealOverhang">2</x:Double>

@@ -29,6 +29,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
     <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />

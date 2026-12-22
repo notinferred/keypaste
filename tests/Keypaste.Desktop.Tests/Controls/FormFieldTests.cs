@@ -54,14 +54,17 @@ public sealed class FormFieldTests
     });
 
     [Fact]
-    public Task A_secret_field_draws_its_placeholder_as_a_text_field_does() => HeadlessSession.On(() =>
+    public Task A_secret_field_draws_its_placeholder_and_caret_as_a_text_field_does() => HeadlessSession.On(() =>
     {
         foreach (var secret in new[] { new MaskedInput { Classes = { "field" } }, new MaskedInput { Classes = { "bare" } } })
         {
-            var window = new Window { Content = new StackPanel { Children = { secret } } };
+            var text = new TextBox { Classes = { "field" }, Text = "example" };
+            var window = new Window { Content = new StackPanel { Children = { text, secret } } };
             window.Show();
             WindowInput.Drain();
             Assert.Equal(Brush("KpDim"), secret.Editor!.PlaceholderBrush);
+            var line = text.GetVisualDescendants().OfType<TextPresenter>().Single().TextLayout.TextLines[0];
+            Assert.Equal(line.Height, secret.Editor.CaretHeight, 0.5);
             window.Close();
         }
     });

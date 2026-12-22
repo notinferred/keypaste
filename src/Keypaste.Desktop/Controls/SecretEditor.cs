@@ -970,7 +970,9 @@ internal sealed class SecretEditor : Control
             ArgumentNullException.ThrowIfNull(context);
             if (this.GetVisualParent() is SecretEditor { DrawsCaret: true } editor && (editor.CaretBrush ?? editor.Foreground) is { } brush)
             {
-                context.FillRectangle(brush, editor._caretBounds);
+                // On whole pixels, as the platform's own caret is, since a caret a pixel wide would smear between two.
+                var caret = editor._caretBounds;
+                context.FillRectangle(brush, caret.WithX(Math.Floor(caret.X)).WithY(Math.Floor(caret.Y)));
             }
         }
     }

@@ -489,7 +489,6 @@
   <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
   </Style>
   <!-- The eye ends flush with the field while its full target stays inside. -->
   <Style Selector="ctl|MaskedInput.field /template/ Button#PART_Eye">
