@@ -1,10 +1,13 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
@@ -346,6 +349,298 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(dialog.RegenerateCommand.CanExecute(null));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_next_launch_remembers_the_last_valid_options_without_keeping_the_preview(bool cancelFirst) => HeadlessSession.On(() =>
+    {
+        using var vault = new TempVault();
+        using var session = Unlocked(vault);
+        string preview;
+        using (var first = NewShell())
+        {
+            first.OpenGeneratorCommand.Execute(null);
+            var popover = first.GeneratorPopover!;
+            var choices = popover.Generator;
+            choices.Length = 44;
+            choices.Uppercase = false;
+            choices.MinimumDigits = 2;
+            choices.UseWords = true;
+            choices.WordCount = 9;
+            choices.Capitalize = true;
+            choices.AddNumber = true;
+            preview = popover.Reveal()!;
+            choices.Separator = string.Empty;
+            Assert.NotNull(choices.Error);
+            if (cancelFirst)
+            {
+                popover.CancelCommand.Execute(null);
+                Assert.True(popover.Value.IsZeroed);
+            }
+        }
+
+        Assert.Empty(session.Unlocked!.ReadGeneratorHistory());
+        using var second = NewShell();
+        second.OpenGeneratorCommand.Execute(null);
+        var restored = second.GeneratorPopover!.Generator;
+        Assert.True(restored.UseWords);
+        Assert.Equal(9, restored.WordCount);
+        Assert.True(restored.Capitalize);
+        Assert.True(restored.AddNumber);
+        Assert.Null(restored.Error);
+        Assert.True(preview != second.GeneratorPopover.Reveal());
+        restored.UseWords = false;
+        Assert.Equal(44, restored.Length);
+        Assert.False(restored.Uppercase);
+        Assert.Equal(2, restored.MinimumDigits);
+        Assert.Null(restored.Error);
+        var file = File.ReadAllText(Keypaste.Core.Home.KeypasteHome.SettingsPath(vault.Home));
+        Assert.DoesNotContain(preview, file, StringComparison.Ordinal);
+
+        ShellViewModel NewShell() => new(session, vault.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+    });
+
+    [Fact]
+    public Task A_devices_choices_reach_all_generators_without_overwriting_a_database_rule_or_the_original_form() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-options-");
+        var stale = shell.Shell.Preferences.Current;
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var first = shell.Shell.GeneratorPopover!;
+        first.Generator.Length = 44;
+        first.Generator.SymbolSet = "~!~#@!";
+        first.Generator.LeaveOut = "zZ1!ü zZ";
+        first.Generator.MinimumDigits = 2;
+        first.Generator.UseWords = true;
+        first.Generator.Separator = "\\";
+        first.Generator.WordCount = 9;
+        first.Generator.AddNumber = true;
+        first.CancelCommand.Execute(null);
+        shell.Settle();
+
+        Assert.True(shell.Shell.Preferences.Update(stale with { IdleTimeoutSeconds = 600 }));
+        var file = Keypaste.Core.Home.KeypasteHome.SettingsPath(shell.Home);
+        var settings = Keypaste.Core.Settings.AppSettings.Load(file);
+        var options = Assert.IsType<Keypaste.Core.Settings.GeneratorOptions>(settings.Generator);
+        Assert.Equal(600, settings.IdleTimeoutSeconds);
+        Assert.Equal("!#@~", options.Password.SymbolSet);
+        Assert.Equal("!1Zz", options.Password.Excluded);
+        Assert.Equal('\\', options.Passphrase.Separator);
+        Assert.True(options.UseWords);
+
+        var items = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
+        var database = NewItemForm.Open(items, template: ItemTemplate.Database);
+        database.OpenGeneratorCommand.Execute(null);
+        var safe = database.GeneratorPopover!;
+        Assert.Equal(44, safe.Generator.Length);
+        Assert.False(safe.Generator.Symbols);
+        Assert.False(safe.Generator.UseWords);
+        Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
+        safe.CancelCommand.Execute(null);
+        Assert.False(database.Password.HasValue);
+        Assert.Equal(options, shell.Shell.Preferences.Current.Generator);
+        items.CancelAddCommand.Execute(null);
+
+        var item = NewItemForm.Open(items);
+        item.OpenGeneratorCommand.Execute(null);
+        var chosen = item.GeneratorPopover!;
+        Assert.True(chosen.Generator.UseWords);
+        Assert.Equal(9, chosen.Generator.WordCount);
+        Assert.Equal("\\", chosen.Generator.Separator);
+        Assert.True(chosen.Generator.AddNumber);
+        chosen.Generator.WordCount = 10;
+        chosen.CancelCommand.Execute(null);
+        Assert.False(item.Password.HasValue);
+        items.CancelAddCommand.Execute(null);
+        var project = shell.OpenProject();
+        project.BeginReplace(project.Variables[0]);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        var replacement = project.ReplacementGenerator!;
+        Assert.True(replacement.Generator.UseWords);
+        Assert.Equal(10, replacement.Generator.WordCount);
+        replacement.CancelCommand.Execute(null);
+        Assert.False(project.ReplacementValue.HasValue);
+        Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
+    });
+
+    [Fact]
+    public Task A_symbols_only_device_choice_cannot_leave_a_new_database_without_an_alphabet() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-symbols-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var standalone = shell.Shell.GeneratorPopover!;
+        standalone.Generator.Uppercase = false;
+        standalone.Generator.Lowercase = false;
+        standalone.Generator.Digits = false;
+        standalone.CancelCommand.Execute(null);
+        var items = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
+        var database = NewItemForm.Open(items, template: ItemTemplate.Database);
+        database.OpenGeneratorCommand.Execute(null);
+        var safe = database.GeneratorPopover!;
+        Assert.Null(safe.Generator.Error);
+        Assert.False(safe.Generator.Symbols);
+        Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
+        safe.CancelCommand.Execute(null);
+        Assert.Equal(PasswordAlphabet.Symbols, shell.Shell.Preferences.Current.Generator!.Password.Alphabet);
+    });
+
+    [Fact]
+    public Task Existing_database_password_keeps_its_database_defaults() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-db-");
+        var detail = shell.OpenPane();
+        detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Database));
+        shell.Settle();
+        SetDeviceDefaults(shell);
+        detail = shell.OpenPane();
+        Assert.Equal(EntryKind.Database, detail.Kind);
+        Assert.False(detail.Generator.Symbols);
+        Assert.Null(shell.Session.Unlocked!.ReadGeneratorSettings(new EntryName(string.Empty, "github")));
+        detail.GeneratePasswordCommand.Execute(null);
+        shell.Settle();
+        var popover = detail.NewPasswordGenerator!;
+        Assert.Equal(43, popover.Generator.Length);
+        Assert.False(popover.Generator.Symbols);
+        Assert.All(popover.Reveal()!, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
+        popover.CancelCommand.Execute(null);
+        Assert.Equal("@", shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
+    });
+
+    [Fact]
+    public Task A_project_replacement_prefers_the_items_saved_recipe() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-project-");
+        var project = shell.OpenProject();
+        var row = project.Variables[0];
+        project.BeginReplace(row);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        project.ReplacementGenerator!.Generator.Length = 32;
+        project.ReplacementGenerator!.UseCommand.Press();
+        project.ConfirmReplaceCommand.Press();
+        shell.Settle();
+        SetDeviceDefaults(shell);
+        project = shell.OpenProject();
+        row = project.Variables[0];
+        Assert.Equal(32, shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.Entry)?.Characters.Length);
+        project.BeginReplace(row);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        var saved = project.ReplacementGenerator!;
+        Assert.Equal(32, saved.Generator.Length);
+        saved.CancelCommand.Execute(null);
+        Assert.Equal(43, shell.Shell.Preferences.Current.Generator!.Password.Length);
+
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        var changed = project.ReplacementGenerator!;
+        changed.Generator.Length = 36;
+        var chosen = changed.Reveal();
+        changed.UseCommand.Press();
+        SetDeviceDefaults(shell);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        var reopened = project.ReplacementGenerator!;
+        Assert.Equal(36, reopened.Generator.Length);
+        Assert.True(chosen == reopened.Reveal());
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_items_own_recipe_leaves_its_other_mode_at_device_settings(bool words) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-other-");
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        var original = detail.NewPasswordGenerator!;
+        original.Generator.UseWords = words;
+        if (words)
+        {
+            original.Generator.WordCount = 8;
+        }
+        else
+        {
+            original.Generator.Length = 32;
+        }
+
+        original.UseCommand.Press();
+        detail.SaveCommand.Press();
+        shell.Settle();
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var standalone = shell.Shell.GeneratorPopover!;
+        standalone.Generator.UseWords = false;
+        standalone.Generator.Length = 43;
+        standalone.Generator.UseWords = true;
+        standalone.Generator.WordCount = 9;
+        standalone.Generator.UseWords = !words;
+        standalone.CancelCommand.Execute(null);
+        shell.Settle();
+        var device = shell.Shell.Preferences.Current.Generator!;
+        Assert.Equal(9, device.Passphrase.WordCount);
+        Assert.Equal(43, device.Password.Length);
+        detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        Assert.Equal(words, popover.Generator.UseWords);
+        Assert.Equal(words ? 8 : 32, words ? popover.Generator.WordCount : popover.Generator.Length);
+        popover.Generator.UseWords = !words;
+        Assert.Equal(words ? 43 : 9, words ? popover.Generator.Length : popover.Generator.WordCount);
+    });
+
+    private static void SetDeviceDefaults(RenderedShell shell)
+    {
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var standalone = shell.Shell.GeneratorPopover!;
+        standalone.Generator.Length = 43;
+        standalone.Generator.SymbolSet = "@";
+        standalone.CancelCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(43, shell.Shell.Preferences.Current.Generator!.Password.Length);
+    }
+
+    [Fact]
+    public Task Opening_an_items_own_settings_never_changes_the_device_default() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-item-options-");
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        var first = detail.NewPasswordGenerator!;
+        first.Generator.Length = 37;
+        first.UseCommand.Press();
+        detail.SaveCommand.Press();
+        shell.Settle();
+
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var standalone = shell.Shell.GeneratorPopover!;
+        Assert.Equal(37, standalone.Generator.Length);
+        standalone.Generator.Length = 28;
+        standalone.CancelCommand.Execute(null);
+        shell.Settle();
+
+        var current = shell.OpenPane();
+        current.GeneratePasswordCommand.Execute(null);
+        var remembered = current.NewPasswordGenerator!;
+        Assert.Equal(37, remembered.Generator.Length);
+        remembered.Generator.IsAdvancedOpen = true;
+        remembered.RegenerateCommand.Execute(null);
+        remembered.CancelCommand.Execute(null);
+        Assert.Equal(28, shell.Shell.Preferences.Current.Generator!.Password.Length);
+        Assert.Equal(37, shell.Session.Unlocked!.ReadGeneratorSettings(new EntryName(string.Empty, "github"))!.Value.Characters.Length);
+    });
+
+    [Fact]
+    public Task An_unreadable_preferences_file_survives_a_generator_change_which_still_holds_this_run() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-unreadable-");
+        var file = Keypaste.Core.Home.KeypasteHome.SettingsPath(shell.Home);
+        const string unfinished = "[[settings]]\nidle_timeout_seconds =";
+        File.WriteAllText(file, unfinished);
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        var generator = shell.Shell.GeneratorPopover!;
+        generator.Generator.Length = 41;
+        generator.CancelCommand.Execute(null);
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        Assert.Equal(41, shell.Shell.GeneratorPopover!.Generator.Length);
+        Assert.Equal(unfinished, File.ReadAllText(file));
+    });
+
     [Fact]
     public Task Generate_password_copies_through_the_countdown() => HeadlessSession.On(async () =>
     {
@@ -433,9 +728,11 @@ public sealed class GeneratorPopoverTests : IDisposable
         popover.UseCommand.Press();
 
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
+        var kept = Assert.Single(context.Vault.ReadGeneratorHistory());
 
         detail.SaveCommand.Press();
 
+        Assert.Equal(kept.Id, Assert.Single(context.Vault.ReadGeneratorHistory()).Id);
         var remembered = context.Vault.ReadGeneratorSettings(_checking)!.Value;
         Assert.Equal(SecretRecipeKind.Words, remembered.Kind);
         Assert.Equal(8, remembered.Words.WordCount);
@@ -578,6 +875,38 @@ public sealed class GeneratorPopoverTests : IDisposable
     }
 
     [Fact]
+    public async Task A_direct_generation_needs_a_successful_keep_and_a_forgotten_one_needs_another()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.EditCommand.Press();
+        detail.GenerateIntoCommand.Execute(detail.NewPassword);
+        Assert.True(detail.NewPassword.IsGenerated);
+        Assert.Empty(context.Vault.ReadGeneratorHistory());
+
+        await OpenAndCopy();
+        var first = Assert.Single(context.Vault.ReadGeneratorHistory());
+        await OpenAndCopy();
+        Assert.Equal(first.Id, Assert.Single(context.Vault.ReadGeneratorHistory()).Id);
+
+        context.Vault.ForgetGenerated(first.Id);
+        await OpenAndCopy();
+        Assert.NotEqual(first.Id, Assert.Single(context.Vault.ReadGeneratorHistory()).Id);
+        detail.GenerateIntoCommand.Execute(detail.NewPassword);
+        await OpenAndCopy();
+        Assert.Equal(2, context.Vault.ReadGeneratorHistory().Count);
+
+        async Task OpenAndCopy()
+        {
+            detail.OpenGeneratorCommand.Execute(null);
+            var popover = detail.NewPasswordGenerator!;
+            await popover.CopyCommand.ExecuteAsync(null);
+            Assert.Null(popover.KeepProblem);
+            popover.CancelCommand.Execute(null);
+        }
+    }
+
+    [Fact]
     public async Task A_value_the_history_could_not_keep_is_neither_copied_nor_used_and_the_popover_says_why()
     {
         var clipboard = new FakeClipboard();
@@ -620,6 +949,61 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.Equal(2, keeps);
         Assert.NotNull(clipboard.Content);
+    }
+
+    [Theory]
+    [InlineData("hidden")]
+    [InlineData("shown-again")]
+    [InlineData("regenerated")]
+    [InlineData("closed")]
+    [InlineData("refused")]
+    public async Task Copy_stops_if_its_reveal_ends_or_saving_fails(string change)
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var saves = 0;
+        using var panel = new GeneratorPopoverViewModel(countdown, _ =>
+        {
+            saves++;
+            return keeping.Task;
+        }, () => { });
+        Assert.NotNull(panel.Reveal());
+        var copying = panel.CopyCommand.ExecuteAsync(null);
+        Assert.Equal(1, saves);
+        Assert.False(copying.IsCompleted);
+        Assert.Null(clipboard.Content);
+
+        switch (change)
+        {
+            case "hidden":
+                panel.Conceal();
+                break;
+            case "shown-again":
+                panel.Conceal();
+                Assert.NotNull(panel.Reveal());
+                break;
+            case "regenerated":
+                panel.RegenerateCommand.Execute(null);
+                Assert.NotNull(panel.Reveal());
+                break;
+            case "closed":
+                panel.Dispose();
+                break;
+            case "refused":
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(change));
+        }
+
+        keeping.SetResult(change == "refused" ? "The vault is locked." : null);
+        await copying;
+        Assert.Null(clipboard.Content);
+        Assert.Equal(0, clipboard.SetCount);
+        if (change == "refused")
+        {
+            Assert.Equal("The vault is locked.", panel.KeepProblem);
+        }
     }
 
     /// <summary>Use pressed while Copy's keep is still saving waits for that keep rather than keeping the value a second time (D.6).</summary>
@@ -671,6 +1055,114 @@ public sealed class GeneratorPopoverTests : IDisposable
         var pinRow = Assert.Single(detail.GeneratedPasswords, row => row.Field == "PIN");
         Assert.False(pinRow.Uses);
         Assert.Contains("PIN", pinRow.Caption, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Reopening_one_generated_password_in_two_destinations_keeps_it_once_in_each_vault(bool copyAgainInFirst) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-vaults-", secondVault: "acme");
+        var entries = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
+        var form = NewItemForm.Open(entries, "New account");
+        var first = form.SaveIn;
+        var second = Assert.Single(form.Places, place => !ReferenceEquals(place.Session, first.Session));
+        form.OpenGeneratorCommand.Execute(null);
+        var chosen = form.GeneratorPopover!.Reveal()!;
+        form.GeneratorPopover.UseCommand.Press();
+        shell.Settle();
+        var original = Assert.Single(first.Session.Unlocked!.ReadGeneratorHistory());
+        form.SaveIn = second;
+        CopyInThisVault();
+        var other = Assert.Single(second.Session.Unlocked!.ReadGeneratorHistory());
+        using var inSecond = second.Session.Unlocked.ReadGenerated(other.Id);
+        Assert.True(inSecond!.Value.SequenceEqual(chosen));
+        form.SaveIn = first;
+        if (copyAgainInFirst)
+        {
+            CopyInThisVault();
+        }
+
+        Assert.Equal(original.Id, Assert.Single(first.Session.Unlocked!.ReadGeneratorHistory()).Id);
+        Assert.Single(second.Session.Unlocked.ReadGeneratorHistory());
+        entries.ConfirmAddCommand.Press();
+        shell.Settle();
+        Assert.False(entries.IsAdding);
+        var vault = first.Session.Unlocked!;
+        var name = new EntryName(string.Empty, "New account");
+        Assert.True(vault.Find(name)!.Password == chosen);
+        var item = Assert.Single(vault.ReadGeneratorHistory());
+        Assert.Equal(vault.EntryUuid(name), item.ItemUuid);
+        using var inFirst = vault.ReadGenerated(item.Id);
+        Assert.True(inFirst!.Value.SequenceEqual(chosen));
+        Assert.Equal(other.Id, Assert.Single(second.Session.Unlocked!.ReadGeneratorHistory()).Id);
+
+        void CopyInThisVault()
+        {
+            form.OpenGeneratorCommand.Execute(null);
+            shell.Settle();
+            var reopened = form.GeneratorPopover!;
+            Assert.True(reopened.Reveal() == chosen);
+            CopyWhole(shell, chosen);
+            Assert.Null(reopened.KeepProblem);
+            reopened.CancelCommand.Execute(null);
+            shell.Settle();
+        }
+    });
+
+    [Fact]
+    public Task Saving_a_new_item_after_copying_an_alternative_preserves_both_values() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-alternative-");
+        var entries = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
+        var form = NewItemForm.Open(entries, "New account");
+        var vault = form.SaveIn.Session.Unlocked!;
+        form.OpenGeneratorCommand.Execute(null);
+        var chosen = form.GeneratorPopover!.Reveal()!;
+        form.GeneratorPopover.UseCommand.Press();
+        shell.Settle();
+        var original = Assert.Single(vault.ReadGeneratorHistory());
+        form.OpenGeneratorCommand.Execute(null);
+        var changed = form.GeneratorPopover!;
+        changed.Generator.Length = 48;
+        shell.Settle();
+        var alternative = changed.Reveal()!;
+        Assert.NotEqual(chosen.Length, alternative.Length);
+        CopyWhole(shell, alternative);
+        changed.CancelCommand.Execute(null);
+        shell.Settle();
+        var other = Assert.Single(vault.ReadGeneratorHistory(), entry => entry.Id != original.Id);
+        using var before = vault.ReadGenerated(other.Id);
+        Assert.True(before!.Value.SequenceEqual(alternative));
+        entries.ConfirmAddCommand.Press();
+        shell.Settle();
+        Assert.False(entries.IsAdding);
+        var name = new EntryName(string.Empty, "New account");
+        Assert.True(vault.Find(name)!.Password == chosen);
+        Assert.Equal(2, vault.ReadGeneratorHistory().Count);
+        var linked = Assert.Single(vault.ReadGeneratorHistory(), entry => entry.ItemUuid == vault.EntryUuid(name));
+        using var saved = vault.ReadGenerated(linked.Id);
+        Assert.True(saved!.Value.SequenceEqual(chosen));
+        var unlinked = Assert.Single(vault.ReadGeneratorHistory(), entry => entry.ItemUuid is null);
+        Assert.Equal(other.Id, unlinked.Id);
+        using var copied = vault.ReadGenerated(unlinked.Id);
+        Assert.True(copied!.Value.SequenceEqual(alternative));
+    });
+
+    private static void CopyWhole(RenderedShell shell, string value)
+    {
+        var preview = shell.Named<GeneratedPreview>("GeneratedValue");
+        Assert.True(preview.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.A, RawInputModifiers.Control);
+        shell.Settle();
+        Assert.Equal(value.Length, preview.SelectionLength);
+        var count = shell.Clipboard.SetCount;
+        shell.Window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control);
+        shell.Settle();
+        Assert.Equal(count + 1, shell.Clipboard.SetCount);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret && shell.Clipboard.Content == value);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ namespace Keypaste.Desktop.Controls;
 /// TextBlock publishes a secret over AT-SPI as the automation <em>name</em> rather than through a
 /// value pattern. That is a different property on the same bus, and T-22's original wording, which
 /// reasons entirely about <c>IValueProvider</c>, does not cover it. <c>SelectableTextBlock</c> is
-/// worse again: it adds a selection and a clipboard path nobody asked for.
+/// worse again, with a clipboard path outside the app's clearing clipboard.
 /// </para>
 /// <para>
 /// <b>The value is not a styled property.</b> A <c>StyledProperty&lt;string&gt;</c> would put it in
@@ -46,7 +46,7 @@ namespace Keypaste.Desktop.Controls;
 /// remote-desktop session and a shoulder all still see it, and SECURITY.md says so.
 /// </para>
 /// </remarks>
-internal sealed class RevealedValue : Control
+internal class RevealedValue : Control
 {
     /// <summary>How many characters the hidden value has. All this control knows at rest.</summary>
     internal static readonly StyledProperty<int> MaskedLengthProperty =
@@ -271,9 +271,7 @@ internal sealed class RevealedValue : Control
     /// What is on screen: the value while shown, otherwise dots.
     /// </summary>
     /// <remarks>
-    /// The only read path this control has, and it exists so a test can assert what is drawn rather
-    /// than assert that a method was called. <c>internal</c>, so it is reachable through
-    /// <c>InternalsVisibleTo</c> and by nothing else.
+    /// The generator uses the drawn text for hit testing while visible. This is never a bindable property.
     /// </remarks>
     internal string Rendered => _shown ?? (MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
 
@@ -622,6 +620,12 @@ internal sealed class RevealedValue : Control
 
         if (drawn is null && _shown is { } shown)
         {
+            // Default trimming can collapse an unbroken line before a newline to a single ellipsis.
+            if (WrapsShownValue)
+            {
+                text.Trimming = TextTrimming.None;
+            }
+
             Colour(text, shown, DigitBrush, SymbolBrush);
         }
 

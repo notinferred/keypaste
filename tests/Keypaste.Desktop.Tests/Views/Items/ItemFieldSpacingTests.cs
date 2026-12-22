@@ -1,11 +1,16 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Views;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -14,12 +19,12 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class ItemFieldSpacingTests
 {
-    private static RenderedShell Open()
+    private static RenderedShell Open(string body = "Sample lines")
     {
         var shell = new RenderedShell("keypaste-field-spacing-", vault => vault.CreateEntry(
             new VaultEntry { Title = "Sample", Username = "user", Kind = ItemKind.Login },
             [new FieldWrite("Region", "West", Protect: false, Type: FieldType.Text),
-             new FieldWrite("Runbook", "Sample lines", Type: FieldType.Note)], []));
+             new FieldWrite("Runbook", body, Type: FieldType.Note)], []));
         shell.Window.Width = 1280;
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(item => item.Title == "Sample");
@@ -106,6 +111,61 @@ public sealed class ItemFieldSpacingTests
         lines.EndReveal();
         Assert.False(lines.IsRevealed);
         Assert.Equal(lines.FontSize, lines.RenderedFontSize);
-        Assert.True(lines.RenderedFontSize >= 14);
+        Assert.Equal(14, lines.RenderedFontSize);
+    });
+
+    [Theory]
+    [InlineData(1280, 100)]
+    [InlineData(1440, 200)]
+    public Task An_unbroken_middle_line_wraps_inside_the_open_notes_scroll_area(int width, int zoom) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            const string marker = "test-only-first-line";
+            var body = marker + "\n" + new string('X', 2800) + "\nlast line";
+            using var shell = Open(body);
+            shell.Window.Width = width;
+            shell.Settle();
+            var row = ItemEditTests.FieldRowOf(shell, "Runbook");
+            var cell = row.GetVisualDescendants().OfType<CopyableValue>().Single();
+            var mask = Assert.IsType<RevealedValue>(cell.Content);
+            Assert.Null(mask.Source);
+            Assert.Equal(14, mask.RenderedFontSize);
+            Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
+            WindowInput.Enter(shell.Window);
+            shell.Settle();
+
+            var sheet = shell.Named<SheetBox>("OpenedNote");
+            var lines = shell.Named<RevealedValue>("OpenedNoteText");
+            var scroll = lines.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
+            Assert.True(lines.IsRevealed && lines.Rendered == body);
+            Assert.True(lines.ClipToBounds && lines.WrapsShownValue && !lines.IsCut);
+            Assert.True(scroll.Viewport.Height > 0 && scroll.Extent.Height > scroll.Viewport.Height,
+                $"Viewport {scroll.Viewport}, extent {scroll.Extent}, lines {lines.Bounds}");
+            Assert.InRange(scroll.Extent.Width, 1, scroll.Viewport.Width + 1);
+            using var wrapped = new TextLayout(body, new Typeface(lines.FontFamily), lines.RenderedFontSize, lines.Foreground,
+                TextAlignment.Left, TextWrapping.Wrap, maxWidth: lines.Bounds.Width);
+            Assert.Equal(wrapped.Height, scroll.Extent.Height, 1.0);
+            var start = lines.TranslatePoint(default, sheet)!.Value.X;
+            Assert.True(start > 0);
+            Assert.Equal(start, sheet.Bounds.Width - lines.Bounds.Width - start, 2.0);
+            scroll.ScrollToEnd();
+            shell.Settle();
+            Assert.Equal(scroll.Extent.Height, scroll.Offset.Y + scroll.Viewport.Height, 1.0);
+            Assert.False(mask.IsRevealed);
+            AutomationSurface.AssertNothingExposes(sheet, marker);
+
+            WindowInput.Escape(shell.Window);
+            shell.Settle();
+            Assert.Null(RevealedValue.Shown);
+            Assert.True(cell.OpenButton.IsFocused);
+            Assert.Equal(0, shell.Clipboard.SetCount);
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
     });
 }

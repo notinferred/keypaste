@@ -107,6 +107,12 @@ internal sealed partial class EntriesView : UserControl
                     return;
                 }
 
+                // Generate can open Edit and the generator together. The popover already has the keyboard.
+                if (_detail.HasGeneratorPopover)
+                {
+                    return;
+                }
+
                 // Add tag hides the menu button before focus returns to it, so the menu names the row that takes the keyboard.
                 if (_detail.EditStartsAt == ViewModels.NewItemField.Tags)
                 {

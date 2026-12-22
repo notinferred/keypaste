@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -370,6 +371,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Copies a card's run command, plainly and with no countdown.</summary>
     internal RelayCommand<string> CopyRunCommandCommand { get; }
 
+    internal DesktopPreferences? GeneratorPreferences { get; init; }
+
     /// <summary>Whether another open vault has a project of this name, which a copied run command then names its vault for.</summary>
     internal Func<string, bool> ProjectElsewhere { get; init; } = static _ => false;
 
@@ -535,6 +538,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 RefreshProjects,
                 FolderGit)
             {
+                GeneratorPreferences = GeneratorPreferences,
                 ProjectElsewhere = ProjectElsewhere,
                 RunCommandCopied = RunCommandCopied,
                 ShellHookNeedsLink = ShellHookNeedsLink,

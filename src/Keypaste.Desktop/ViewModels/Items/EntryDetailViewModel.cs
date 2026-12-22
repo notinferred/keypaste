@@ -5,6 +5,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -884,6 +885,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return null;
     }
 
+    internal DesktopPreferences? GeneratorPreferences { get; init; }
+
     /// <summary>What a value generated in the pane's forms is made of.</summary>
     internal GeneratorViewModel Generator { get; } = new();
 
@@ -966,14 +969,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         CloseGenerator();
 
-        // The item's generator starts where it was last used, until a Use in this edit moves it on.
-        if (!_usedInEdit && ReadGeneratorSettings() is { } remembered)
-        {
-            _generatedInto = null;
-            Generator.TakeRecipe(remembered);
-        }
-
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value), value => UseGenerated(field, value), CloseGenerator);
+        // A generated value still in this edit keeps its own settings until replaced.
+        var saved = field.IsGenerated ? null : _usedInEdit ? Generator.Recipe : ReadGeneratorSettings();
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
+            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database);
     }
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.

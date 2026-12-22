@@ -34,28 +34,39 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
     /// <param name="value">The value.</param>
     /// <param name="itemUuid">The item it was generated for, or null.</param>
     /// <param name="field">The item's custom field it was generated for, or null for its password.</param>
+    /// <remarks>Copy the value before the save leaves this thread, since closing the popover clears it.</remarks>
     internal static async Task<string?> KeepAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null)
-    {
-        var kept = await KeepWithIdAsync(session, value, itemUuid, field).ConfigureAwait(true);
-        return kept.Problem;
-    }
-
-    /// <summary>Keeps <paramref name="value"/> as <see cref="KeepAsync"/> does, giving back the kept value's ID too.</summary>
-    /// <remarks>The value is copied before the save leaves this thread, so closing the popover meanwhile clears nothing the save reads.</remarks>
-    internal static async Task<(string? Problem, string? Id)> KeepWithIdAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(value);
 
         if (!value.HasValue)
         {
-            return (null, null);
+            return Strings.GeneratedValueNotKept;
+        }
+
+        // A form can reopen a kept value after a history deletion or a change of destination vault.
+        var historyIds = value.GeneratedHistoryIds;
+        if (historyIds is { Count: > 0 })
+        {
+            using var read = session.Read();
+            if (read.Vault?.ReadGeneratorHistory().Any(row =>
+                historyIds.Contains(row.Id) && row.ItemUuid == itemUuid && row.Field == field) == true)
+            {
+                return null;
+            }
         }
 
         using SecretBuffer copy = new();
         copy.Append(value.Compose());
         var kept = await session.WriteAsync(vault => vault.KeepGenerated(copy, itemUuid, field), _ => true).ConfigureAwait(true);
-        return kept.Outcome == WriteOutcome.Saved ? (null, kept.Value) : (kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept, null);
+        if (kept.Outcome != WriteOutcome.Saved || kept.Value is not { } id)
+        {
+            return kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept;
+        }
+
+        historyIds?.Add(id);
+        return null;
     }
 
     /// <summary>One item's kept values, newest first.</summary>

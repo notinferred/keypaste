@@ -210,7 +210,7 @@
   <Style Selector="ctl|SecretEditor">
     <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
   </Style>
-  <Style Selector="ctl|RevealedValue">
+  <Style Selector=":is(ctl|RevealedValue)">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />

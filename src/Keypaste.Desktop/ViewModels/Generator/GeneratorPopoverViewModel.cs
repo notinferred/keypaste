@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using Keypaste.Core;
+using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -20,6 +23,8 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // The bar is full at this many bits, which a default 20-character password clears.
     private const double _fullBarBits = 128;
 
+    private readonly DesktopPreferences? _preferences;
+    private GeneratorOptions? _lastValid;
     private readonly ClipboardCountdown _clipboard;
     private readonly Action _close;
     private readonly GeneratorViewModel? _choices;
@@ -33,6 +38,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // Counts the values shown, so a keep that ends after the value changed neither marks nor lets out the new one.
     private int _shown;
 
+    // A copy started while visible expires if the value is hidden before the history save finishes.
+    private object? _reveal;
+
     // The keep under way for the value shown, or null.
     private Task<bool>? _keeping;
 
@@ -40,7 +48,8 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <param name="clipboard">The clipboard that clears itself.</param>
     /// <param name="keep">Keeps a value in the generator history, and says what stopped it, or null once kept.</param>
     /// <param name="close">Closes the popover.</param>
-    internal GeneratorPopoverViewModel(ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, Action close)
+    /// <param name="preferences">This device's generator options.</param>
+    internal GeneratorPopoverViewModel(ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, Action close, DesktopPreferences? preferences = null)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(keep);
@@ -49,9 +58,15 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         _clipboard = clipboard;
         _keep = keep;
         _close = close;
+        _preferences = preferences;
         Generator = new GeneratorViewModel();
+        if (preferences?.Current.Generator is { } options)
+        {
+            Generator.TakeOptions(options);
+        }
+
         Value = new SecretField(clipboard);
-        Generator.PropertyChanged += (_, _) => Regenerate();
+        Generator.PropertyChanged += OnOptionsChanged;
         Regenerate();
     }
 
@@ -62,13 +77,19 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <param name="keep">Keeps a value used or copied in the generator history, and says what stopped it, or null once kept.</param>
     /// <param name="use">Puts the value in the form's field.</param>
     /// <param name="close">Closes the popover.</param>
+    /// <param name="preferences">This device's generator options.</param>
+    /// <param name="saved">The item's own settings, which replace the device's choices in just that mode.</param>
+    /// <param name="database">Whether a new password must start without URL punctuation.</param>
     internal GeneratorPopoverViewModel(
         ClipboardCountdown clipboard,
         GeneratorViewModel choices,
         SecretField target,
         Func<SecretField, Task<string?>> keep,
         Action<SecretField> use,
-        Action close)
+        Action close,
+        DesktopPreferences? preferences = null,
+        SecretRecipe? saved = null,
+        bool database = false)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(choices);
@@ -83,10 +104,35 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         _choices = choices;
         _use = use;
         Target = target;
+        _preferences = preferences;
         Generator = new GeneratorViewModel();
-        Generator.TakeChoicesFrom(choices);
+        if (!target.IsGenerated && preferences?.Current.Generator is { } options)
+        {
+            Generator.TakeOptions(options);
+        }
+        else
+        {
+            Generator.TakeChoicesFrom(choices);
+        }
+
+        if (!target.IsGenerated && saved is { } recipe)
+        {
+            Generator.TakeRecipe(recipe);
+        }
+        else if (!target.IsGenerated && database)
+        {
+            Generator.UseWords = false;
+            Generator.LeaveOutSymbolsForDatabase();
+            // A symbols-only device recipe leaves no alphabet once the database rule applies.
+            if (Generator.Recipe is null)
+            {
+                Generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default));
+                Generator.LeaveOutSymbolsForDatabase();
+            }
+        }
+
         Value = new SecretField(clipboard);
-        Generator.PropertyChanged += (_, _) => Regenerate();
+        Generator.PropertyChanged += OnOptionsChanged;
 
         if (target is { IsGenerated: true, HasValue: true })
         {
@@ -153,12 +199,19 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     public int MaskedLength => Value.MaskedLength;
 
     /// <inheritdoc/>
-    public string? Reveal() => _disposed || !Value.HasValue ? null : Value.Compose();
+    public string? Reveal()
+    {
+        if (_disposed || !Value.HasValue)
+        {
+            return null;
+        }
+
+        _reveal ??= new object();
+        return Value.Compose();
+    }
 
     /// <inheritdoc/>
-    public void Conceal()
-    {
-    }
+    public void Conceal() => _reveal = null;
 
     public void Dispose()
     {
@@ -168,8 +221,30 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         }
 
         _disposed = true;
+        Generator.PropertyChanged -= OnOptionsChanged;
+        Conceal();
         Value.Dispose();
         StrengthBits = null;
+        if (_lastValid is { } options)
+        {
+            _preferences?.KeepGenerator(options);
+        }
+    }
+
+    private void OnOptionsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Each actual setting invalidates Error once. Opening Advanced leaves the value and the device defaults alone.
+        if (e.PropertyName != nameof(GeneratorViewModel.Error))
+        {
+            return;
+        }
+
+        if (_preferences is not null && Generator.Recipe is { } recipe)
+        {
+            _lastValid = (_lastValid ?? _preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
+        }
+
+        Regenerate();
     }
 
     // Settings the generator refuses leave nothing to hand over, so no value made with earlier ones stays usable.
@@ -197,6 +272,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
     private void ValueMoved()
     {
+        Conceal();
         _kept = false;
         _keeping = null;
         _shown++;
@@ -249,7 +325,10 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task CopyAsync()
     {
-        if (_disposed || !Value.HasValue || !await KeepAsync().ConfigureAwait(true))
+        var reveal = _reveal;
+        var shown = _shown;
+        if (_disposed || !Value.HasValue || !await KeepAsync().ConfigureAwait(true) ||
+            _disposed || shown != _shown || (reveal is not null && !ReferenceEquals(reveal, _reveal)))
         {
             return;
         }
