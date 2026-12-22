@@ -29,7 +29,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Import as variables:** `keypaste project import --from-item <item>` imports the `.env` an item's notes or `.env` attachment hold into a project.
 - **Intel Macs:** The app and the `keypaste` command now come for Intel Macs too, as a DMG and an archive of their own, signed and notarized as Apple silicon's are, and Homebrew's cask and formula install them there. They need macOS 15 or later.
 - **Windows on Arm:** The app and the `keypaste` command now come for Windows on Arm, as an MSI and a ZIP of their own, signed as x64's are, and Scoop and winget install them there. They need Windows 11.
-- **Site icons from the vault:** The item list, the open item and Findings show the same icon. A stored KeePass or KeePassXC icon keeps its own colours. An item without one shows its kind's icon. Nothing is fetched: keypaste draws only a PNG icon within a size cap, checked before it is decoded, and never larger than its place.
+- **Item icons in Findings:** A finding shows its item's icon, the same one the item list and the open item show for that kind of item. An icon another KeePass app stored for an item stays in the vault file, and keypaste doesn't show it.
 
 ### Improved
 

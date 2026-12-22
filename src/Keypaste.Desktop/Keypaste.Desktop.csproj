@@ -54,7 +54,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
-    <!-- Item icons come from the vault or the kind. Keep the generated service catalog out of the app. -->
+    <!-- An item shows its kind's icon. Keep the generated service catalog out of the app. -->
     <AvaloniaXaml Remove="Theme/Icons/ServiceIcons.axaml" />
   </ItemGroup>
 

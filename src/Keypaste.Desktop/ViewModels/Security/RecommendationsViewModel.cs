@@ -57,7 +57,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<GuessedField> _guessed = [];
     private int _expiryDays;
     private SameNameTells? _tells;
-    private IReadOnlyDictionary<string, FindingIcon> _icons = new Dictionary<string, FindingIcon>(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, EntryKind> _kinds = new Dictionary<string, EntryKind>(StringComparer.Ordinal);
     private bool _disposed;
     private int _generation;
     private ITimer? _recheck;
@@ -545,7 +545,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _reminders = [];
             _guessed = [];
             _tells = null;
-            _icons = new Dictionary<string, FindingIcon>(StringComparer.Ordinal);
+            _kinds = new Dictionary<string, EntryKind>(StringComparer.Ordinal);
             Show();
             Checking = Task.CompletedTask;
             return;
@@ -606,7 +606,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 passwords,
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
-                IconsOf(vault, entries),
+                KindsOf(entries),
                 ItemReminderCheck.NextChange(vault, now, expiryDays),
                 GuessedField.Scan(vault, entries, session.ReadAgentRules(vault)));
         }
@@ -638,7 +638,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _reminders = found.Reminders;
         _guessed = found.Guessed;
         _tells = found.Tells;
-        _icons = found.Icons;
+        _kinds = found.Kinds;
         Show();
         // Once a check has shown its findings, without holding the window for the save it may need; the check ends with it.
         _moving = MoveWeakPasswordDismissalsAsync(found.Passwords.Items);
@@ -1323,19 +1323,18 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         };
     }
 
-    internal FindingIcon IconOf(string entryUuid) => _icons.GetValueOrDefault(entryUuid);
+    internal string IconOf(string entryUuid) => EntryKinds.Icon(_kinds.GetValueOrDefault(entryUuid));
 
-    private static Dictionary<string, FindingIcon> IconsOf(Vault vault, IReadOnlyList<VaultEntry> entries)
+    private static Dictionary<string, EntryKind> KindsOf(IReadOnlyList<VaultEntry> entries)
     {
-        var stored = vault.ReadStoredIcons();
-        Dictionary<string, FindingIcon> icons = new(StringComparer.Ordinal);
+        Dictionary<string, EntryKind> kinds = new(StringComparer.Ordinal);
 
         foreach (var entry in entries)
         {
-            icons.TryAdd(entry.Uuid!, new FindingIcon(EntryKinds.Of(entry), stored.GetValueOrDefault(entry.Uuid!)));
+            kinds.TryAdd(entry.Uuid!, EntryKinds.Of(entry));
         }
 
-        return icons;
+        return kinds;
     }
 
     /// <summary>A finding's item by its title, as a sentence names it, with the tell two items of one name need to read apart.</summary>
@@ -1350,7 +1349,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         PasswordHealthReport Passwords,
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
-        IReadOnlyDictionary<string, FindingIcon> Icons,
+        IReadOnlyDictionary<string, EntryKind> Kinds,
         DateTimeOffset? NextChange,
         IReadOnlyList<GuessedField> Guessed);
 }

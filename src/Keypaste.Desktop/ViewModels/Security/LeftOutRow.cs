@@ -26,7 +26,7 @@ internal sealed class LeftOutRow
     internal string EntryPath => RecommendationsViewModel.Shown(Item.Entry);
 
     /// <summary>The tile Items draws for the item.</summary>
-    internal FindingIcon Icon { get; }
+    internal string Icon { get; }
 
     /// <summary>What a screen reader hears for Put back.</summary>
     internal string PutBackName => UseText.PutBackInChecks(Entry);

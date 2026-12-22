@@ -579,7 +579,7 @@
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:IconTile x:Name="ItemTile" Icon="{Binding KindIcon}" Stored="{Binding StoredIcon}" ToolTip.Tip="{Binding KindLabel}" />
+                  <ctl:IconTile x:Name="ItemTile" Icon="{Binding KindIcon}" ToolTip.Tip="{Binding KindLabel}" />
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->

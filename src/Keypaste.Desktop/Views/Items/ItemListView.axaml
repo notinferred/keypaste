@@ -120,7 +120,7 @@
                       <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
-                          <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" Stored="{Binding StoredIcon}" />
+                          <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
                         </Panel>
                         <!-- Measure the name with room left for both its mark and the warning at the row's end. -->
                         <DockPanel Grid.Column="1" HorizontalSpacing="{DynamicResource KpItemRowColumnSpacing}">

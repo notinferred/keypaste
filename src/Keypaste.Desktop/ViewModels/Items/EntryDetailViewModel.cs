@@ -171,8 +171,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Reference = read.Vault?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
         }
 
-        ReadStoredIcon();
-
         NewPassword = new SecretField(clipboard);
         NewNotes = new SecretField(clipboard) { TakesLines = true };
         NewNotes.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NotesChanged));
@@ -1313,16 +1311,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal string KindLabel => EntryKinds.Label(Kind);
 
-    /// <summary>The icon the vault stores for the item, which the header's tile draws in place of its kind's, or null for none.</summary>
-    [ObservableProperty]
-    internal partial StoredIcon? StoredIcon { get; private set; }
-
-    private void ReadStoredIcon()
-    {
-        using var read = _session.Read();
-        StoredIcon = _uuid is not null ? read.Vault?.ReadStoredIcons().GetValueOrDefault(_uuid) : null;
-    }
-
     /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
     internal bool IsProjectItem => Kind == EntryKind.Project;
 
@@ -1697,7 +1685,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal void ReadAgain()
     {
         Reload();
-        ReadStoredIcon();
         ReadTimes();
         History.Refresh();
     }

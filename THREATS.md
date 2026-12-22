@@ -21,7 +21,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 - **Agents' rules**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. Unreleased: they say Ask, Allow or Block for each field type, or every type, for every agent or one, in this vault or every one and in one project or every item, carry a format version of their own, and record the type this computer last saw for each field. `v0.3.0` uses a user-written `policy.toml` instead.
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
-- **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
+- **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47, T-61 and T-89 are retired.
 - **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *1.0.0* means the published 1.0.0 has it, which includes all of the desktop app. *1.0.1* means the published 1.0.1 has it. *1.0.2* means the published 1.0.2 has it. *Next extension* means keypaste 1.0.1 or 1.0.2 has its side, which takes effect only with the browser extension's next store version. *Unreleased* means only the source on `main` after 1.0.2 has it, headed for the next release. *Planned surface* means no release has it; the entry is written ahead of the surface. [RELEASE](docs/RELEASE.md) defines the states. An entry states what is true of the build, marking in place only what no release has yet (Unreleased, Next extension); its Status line says which release has each part, and [CHANGELOG](CHANGELOG.md) records what changed in each release.
 
 ## Assets
@@ -45,7 +45,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Adversary | What it can do | Threats |
 |---|---|---|
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65, T-79, T-83, T-85 |
-| Anyone who can write the vault | Plant titles, fields, tags, values and icons through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43, T-89 |
+| Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36, T-73 |
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69, T-81, T-82 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
@@ -668,16 +668,6 @@ A variable two items in a stage hold with different values is not refused outrig
 **Limit.** Letters newer than the Unicode version .NET carries can fold differently, so the app and the CLI can disagree on such a name.
 
 **Status.** 1.0.0.
-
-### T-89 — A stored icon is untrusted image data from the vault file
-
-**Threat.** A crafted icon in a shared or imported vault reaches an image decoder in the process that holds the unlocked vault.
-
-**Mitigation.** keypaste never fetches site icons. It accepts only PNGs up to 256 KiB and 256 × 256 pixels, checks the header and strips unrelated chunks before decoding with Skia’s bundled libpng. It draws the icon within its tile beside the item name.
-
-**Limit.** Fixing a flaw in the bundled decoder requires a keypaste update. A stored icon can imitate another site. A login’s website appears in its own field in the item pane.
-
-**Status.** Unreleased.
 
 ## The vault and its key factors
 

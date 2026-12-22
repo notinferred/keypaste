@@ -81,7 +81,7 @@ public sealed class UnlockScreenDrawnTests
 
         var tile = Named<IconTile>(window, "LockTile");
         Assert.Same(tile, Assert.Single(window.GetVisualDescendants().OfType<IconTile>(), icon => icon.IsEffectivelyVisible));
-        Assert.Null(tile.Picture);
+        Assert.Empty(tile.GetVisualDescendants().OfType<Image>());
         Assert.Contains("plain", tile.Classes);
         Assert.Contains(tile.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "lock");
         Assert.Equal(Path.GetFileNameWithoutExtension(fixture.Path_), Named<TextBlock>(window, "UnlockHeading").Text);

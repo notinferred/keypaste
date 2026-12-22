@@ -144,7 +144,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         LastUsedTicks = use.State == EntryUseState.InUse ? long.MaxValue : use.LastUsed?.UtcTicks;
     }
 
-    /// <summary>Rows are the same row when they are the same item of the same kind and icon, show the same fields and are found for the same reason; their use is not identity.</summary>
+    /// <summary>Rows are the same row when they are the same item of the same kind, show the same fields and are found for the same reason; their use is not identity.</summary>
     /// <param name="other">The other row.</param>
     /// <returns>Whether they are equal.</returns>
     public bool Equals(EntryRow? other) =>
@@ -156,7 +156,6 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(Username, other.Username, StringComparison.Ordinal)
         && string.Equals(Url, other.Url, StringComparison.Ordinal)
         && Kind == other.Kind
-        && SameIcon(StoredIcon, other.StoredIcon)
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
         && Fields == other.Fields
         && SearchScore == other.SearchScore
@@ -398,15 +397,6 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>The icon the row draws for its kind.</summary>
     internal string Icon => EntryKinds.Icon(Kind);
-
-    /// <summary>The icon the vault stores for the item, which the row draws in place of its kind's, or null for none.</summary>
-    internal StoredIcon? StoredIcon { get; init; }
-
-    // A read after a merge holds the same icons in new arrays, so an icon is the same by its ID and bytes.
-    private static bool SameIcon(StoredIcon? one, StoredIcon? other) =>
-        one is null || other is null
-            ? one is null && other is null
-            : string.Equals(one.Id, other.Id, StringComparison.Ordinal) && one.Data.Span.SequenceEqual(other.Data.Span);
 
     /// <summary>The kind column: login, note and so on.</summary>
     internal string KindLabel => EntryKinds.Label(Kind);

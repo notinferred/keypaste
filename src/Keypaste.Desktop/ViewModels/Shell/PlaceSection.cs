@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
@@ -38,8 +37,6 @@ internal sealed class PlaceSection(Func<string> name, string icon, DestinationKi
     internal bool IsMuted => Finding?.IsDismissed == true;
 
     internal string Icon => icon;
-
-    internal StoredIcon? StoredIcon => Finding?.StoredIcon;
 
     internal DestinationKind Screen => screen;
 

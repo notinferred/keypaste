@@ -137,28 +137,6 @@ internal sealed partial class KeePassInterop
         return times;
     }
 
-    /// <summary>The custom icon of each live entry outside keypaste's own groups whose icon the file holds, by its UUID as hex; no field is read.</summary>
-    internal IReadOnlyDictionary<string, StoredIcon> ReadStoredIcons()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        Dictionary<string, StoredIcon> icons = new(StringComparer.Ordinal);
-
-        if (_database.CustomIcons.Count > 0)
-        {
-            Dictionary<PwUuid, StoredIcon> held = [];
-
-            foreach (PwCustomIcon icon in _database.CustomIcons)
-            {
-                held.TryAdd(icon.Uuid, new StoredIcon(icon.Uuid.ToHexString(), icon.ImageDataPng));
-            }
-
-            CollectStoredIcons(_database.RootGroup, string.Empty, held, icons, Bin());
-        }
-
-        return icons;
-    }
-
     /// <summary>When a person last used each live entry outside keypaste's own groups and how often, by its UUID as hex, for each <see cref="IsUsed"/>; no field is read.</summary>
     internal IReadOnlyDictionary<string, PersonUse> ReadUses()
     {
@@ -319,30 +297,6 @@ internal sealed partial class KeePassInterop
             if (!ReferenceEquals(child, bin))
             {
                 CollectModifiedTimes(child, ChildPath(groupPath, child.Name), times, bin);
-            }
-        }
-    }
-
-    private static void CollectStoredIcons(PwGroup group, string groupPath, Dictionary<PwUuid, StoredIcon> held, Dictionary<string, StoredIcon> icons, PwGroup? bin)
-    {
-        if (ReservedGroups.IsReserved(groupPath))
-        {
-            return;
-        }
-
-        foreach (PwEntry entry in group.Entries)
-        {
-            if (!entry.CustomIconUuid.IsZero && held.TryGetValue(entry.CustomIconUuid, out var icon))
-            {
-                icons[entry.Uuid.ToHexString()] = icon;
-            }
-        }
-
-        foreach (PwGroup child in group.Groups)
-        {
-            if (!ReferenceEquals(child, bin))
-            {
-                CollectStoredIcons(child, ChildPath(groupPath, child.Name), held, icons, bin);
             }
         }
     }
