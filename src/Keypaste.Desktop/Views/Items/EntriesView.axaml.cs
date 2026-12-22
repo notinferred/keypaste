@@ -64,6 +64,16 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
+        if (e is { Key: Key.Space, KeyModifiers: KeyModifiers.None } && source is FieldRow row
+            && row.DataContext is ItemField { HasCode: false } or EmptyTemplateRow
+            && RowClick.GetCommand(row) is { } ask && ask.CanExecute(null))
+        {
+            e.Handled = true;
+            ask.Execute(null);
+            RowKeys.WaitForRelease(row, Key.Space);
+            return;
+        }
+
         var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
         var run = (e.Key, e.KeyModifiers, detail.IsEditing) switch
         {
@@ -88,11 +98,11 @@ internal sealed partial class EntriesView : UserControl
     /// Edit opened: the keyboard goes to the editor of the row that held it, or to the first row's, its caret at the value's end with
     /// nothing selected, so a key adds to the value rather than replacing it.
     /// </summary>
-    private void FocusEditFrom(FieldRow? from) =>
+    private void FocusEditFrom(EntryDetailViewModel detail, FieldRow? from) =>
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (_detail is not { IsEditing: true } || this.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(found => found.Name == "ItemColumn") is not { } column)
+                if (_detail != detail || !detail.IsEditing || this.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(found => found.Name == "ItemColumn") is not { } column)
                 {
                     return;
                 }
@@ -387,6 +397,7 @@ internal sealed partial class EntriesView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        DismissEmptyEdit();
         RevealedValue.HidingAll -= MaskEdit;
         _popups?.Dispose();
         _popups = null;
@@ -406,7 +417,11 @@ internal sealed partial class EntriesView : UserControl
     private IDisposable? _popups;
 
     // A menu the app draws itself, such as the macOS menu bar's, says so through RevealedValue.
-    private void MaskEdit() => _detail?.MaskEdit(EditMasks.Menu);
+    private void MaskEdit()
+    {
+        DismissEmptyEdit();
+        _detail?.MaskEdit(EditMasks.Menu);
+    }
 
     // Any menu that opens in this window masks: a button's or a chip's flyout, a context menu, a text box's own menu, a dropdown's list.
     // A suggestion list under an input being typed in is the input's, not a menu, and a tooltip says nothing.
@@ -415,14 +430,18 @@ internal sealed partial class EntriesView : UserControl
         if (change.NewValue is true && _window is { } window && IsMenu(popup)
             && TopLevel.GetTopLevel((Visual?)popup.PlacementTarget ?? popup) == window)
         {
-            _detail?.MaskEdit(EditMasks.Menu);
+            MaskEdit();
         }
     }
 
     private static bool IsMenu(Popup popup) =>
         popup.Child is MenuBase or FlyoutPresenter || popup.TemplatedParent is ComboBox;
 
-    private void OnWindowDeactivated(object? sender, EventArgs e) => _detail?.MaskEdit(EditMasks.Window);
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        DismissEmptyEdit();
+        _detail?.MaskEdit(EditMasks.Window);
+    }
 
     private void OnWindowActivated(object? sender, EventArgs e) => _detail?.WindowBack();
 
@@ -431,6 +450,7 @@ internal sealed partial class EntriesView : UserControl
         if ((change.Property == Window.WindowStateProperty && change.NewValue is WindowState.Minimized)
             || (change.Property == IsVisibleProperty && change.NewValue is false))
         {
+            DismissEmptyEdit();
             _detail?.MaskEdit(EditMasks.Window);
         }
     }
@@ -464,8 +484,10 @@ internal sealed partial class EntriesView : UserControl
 
     private void WatchDetail()
     {
+        DismissEmptyEdit();
         if (_detail is not null)
         {
+            _detail.EmptyFieldClicked -= ShowEmptyEdit;
             _detail.FieldRebuilt -= FocusField;
             _detail.EditedFieldAdded -= FocusEditedFieldName;
             _detail.EditedFieldMoved -= FocusMovedField;
@@ -476,6 +498,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (_detail is not null)
         {
+            _detail.EmptyFieldClicked += ShowEmptyEdit;
             _detail.FieldRebuilt += FocusField;
             _detail.EditedFieldAdded += FocusEditedFieldName;
             _detail.EditedFieldMoved += FocusMovedField;
@@ -541,6 +564,11 @@ internal sealed partial class EntriesView : UserControl
             FadeInResults();
         }
 
+        if (e.PropertyName == nameof(EntriesViewModel.IsAdding))
+        {
+            DismissEmptyEdit();
+        }
+
         // A new list of rows clears the ListBox's selection, and its binding re-reads Selected inside that change, where the value is lost and then counts as already published.
         if (e.PropertyName == nameof(EntriesViewModel.Selected) && !ReferenceEquals(_rows.SelectedItem, _entries?.Selected))
         {
@@ -573,10 +601,15 @@ internal sealed partial class EntriesView : UserControl
 
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(EntryDetailViewModel.IsEditing) or nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields))
+        {
+            DismissEmptyEdit();
+        }
+
         if (e.PropertyName == nameof(EntryDetailViewModel.IsEditing) && _detail is { IsEditing: true })
         {
             var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
-            FocusEditFrom(focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
+            FocusEditFrom(_detail, focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
         // The popup sits in the pane's template, a name scope of its own.

@@ -27,6 +27,14 @@ internal sealed partial class KeePassInterop
         return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
     }
 
+    /// <summary>KeePass keeps the empty flag even on protected strings. Omitted standard fields read as empty.</summary>
+    internal bool IsFieldEmpty(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && (found.Entry.Strings.Get(field)?.IsEmpty ?? PwDefs.IsStandardField(field));
+    }
+
     /// <summary>One custom field's value, or null when there is no such entry or no such field.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal string? ReadCustomField(EntryName name, string field)

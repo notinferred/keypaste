@@ -61,7 +61,14 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal bool HasCode => Code is not null;
 
-    internal IAsyncRelayCommand? CopyCodeCommand => Code?.CopyCommand;
+    private RelayCommand? _offerEdit;
+
+    /// <summary>The key of an editable value that might be empty. Only the vault can answer for hidden values.</summary>
+    internal abstract string? FieldToCheck { get; }
+
+    internal ICommand? RowCommand => Code is { } code ? code.CopyCommand
+        : FieldToCheck is null ? null
+        : _offerEdit ??= Owner.OfferEditFor(this);
 
     internal abstract string? CodeProblem { get; }
 

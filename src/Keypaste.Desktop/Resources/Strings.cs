@@ -390,6 +390,7 @@ public static class Strings
     public static string EditMenu => Manager.GetString("EditMenu", CultureInfo.CurrentUICulture)!;
     public static string EditSmartGroupLabel => Manager.GetString("EditSmartGroupLabel", CultureInfo.CurrentUICulture)!;
     public static string Edited => Manager.GetString("Edited", CultureInfo.CurrentUICulture)!;
+    public static string EditingShowsSecrets => Manager.GetString("EditingShowsSecrets", CultureInfo.CurrentUICulture)!;
     public static string Email => Manager.GetString("Email", CultureInfo.CurrentUICulture)!;
     public static string EmailExample => Manager.GetString("EmailExample", CultureInfo.CurrentUICulture)!;
     public static string Empty => Manager.GetString("Empty", CultureInfo.CurrentUICulture)!;

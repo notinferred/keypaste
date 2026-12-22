@@ -123,7 +123,7 @@ internal sealed partial class EntryDetailViewModel
 
             if (!names.SequenceEqual(_emptyTemplateRows.Select(row => row.Name), StringComparer.Ordinal))
             {
-                _emptyTemplateRows = [.. names.Select(name => new EmptyTemplateRow(name))];
+                _emptyTemplateRows = [.. names.Select(name => new EmptyTemplateRow(name, this))];
             }
 
             return _emptyTemplateRows;
@@ -158,6 +158,52 @@ internal sealed partial class EntryDetailViewModel
         target => LeavingFieldForm(() => OpenEdit(target)), _ => !IsEditing && !IsSaving);
 
     private RelayCommand<NewItemField?>? _edit;
+
+    /// <summary>A click can ask to edit one empty value. Only confirming the prompt opens the item and shows its secrets.</summary>
+    internal event Action<object>? EmptyFieldClicked;
+
+    internal RelayCommand OfferEditFor(object row) =>
+        new(() => EmptyFieldClicked?.Invoke(row), () => CanFill(row));
+
+    /// <summary>Check the same field again after any other draft has been dealt with, before handing it the keyboard.</summary>
+    internal void FillEmptyField(object row, Func<bool> returnToRow) => LeavingFieldForm(() =>
+    {
+        if (CanFill(row) && returnToRow())
+        {
+            OpenEdit();
+        }
+    });
+
+    private bool CanFill(object row)
+    {
+        if (_disposed || _unlock is not { IsLive: true } || IsEditing || IsSaving || History.IsOpen || IsReadOnlyVault)
+        {
+            return false;
+        }
+
+        using var read = _session.Read();
+        if (read.Vault is not { } vault || !ReferenceEquals(_session.Lifetime, _unlock))
+        {
+            return false;
+        }
+
+        try
+        {
+            return row switch
+            {
+                ItemField { FieldToCheck: { } name } field when field.Owner == this
+                    && (field is not EntryFieldRow custom || Fields.Contains(custom)) => vault.IsFieldEmpty(Name, name),
+                // A missing value is expected only for a row explicitly offered by the current template.
+                EmptyTemplateRow template when EmptyTemplateRows.Contains(template) =>
+                    vault.Fields(Name) is { } held && !held.Any(field => field.Name == template.Name),
+                _ => false,
+            };
+        }
+        catch (VaultException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The field a menu opened Edit for, or null to start in the row that had the keyboard.</summary>
     internal NewItemField? EditStartsAt { get; private set; }

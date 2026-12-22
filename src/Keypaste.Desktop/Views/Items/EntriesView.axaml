@@ -278,7 +278,7 @@
           <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
                         Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
                         Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
-                        ctl:RowClick.Command="{Binding CopyCodeCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
+                        ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
             <StackPanel Classes="field-lines">
               <StackPanel x:Name="AgentsGetLine" Classes="mark-words agents-get" IsVisible="{Binding HasAgentsGet}">
                 <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
@@ -567,7 +567,7 @@
         <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding ShowsPlaceholder}" />
 
       <!-- The item's pane (DX-026): its header, its rows on the pane, each a name in the 220 column and its value, the health line and Details.
-           The password is dots until its eye shows it, and no binding here carries it. A click selects; Edit opens every row. -->
+           The password is dots until its eye shows it, and no binding here carries it. A click selects a value. An empty field can offer Edit, which opens every row. -->
       <ContentControl x:Name="EntryPane"
                       IsVisible="{Binding !IsAdding}"
                       Content="{Binding Detail}">
@@ -869,7 +869,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:EmptyTemplateRow">
                             <Panel>
-                              <ctl:FieldRow Classes="item-field" Label="{Binding Name}" IsVisible="{Binding IsShown}"
+                              <ctl:FieldRow Classes="item-field" Label="{Binding Name}" IsVisible="{Binding IsShown}" ctl:RowClick.Command="{Binding RowCommand}"
                                             ctl:RowKeys.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditCommand, FallbackValue={x:Null}}">
                                 <ctl:FieldCell>
                                   <TextBlock Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.AddAValue}" />
@@ -1459,6 +1459,24 @@
                     <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
                       <agents:LooseningFormView DataContext="{Binding Loosening}" />
                     </ctl:SheetBox>
+                  </Popup>
+                  <Popup x:Name="EmptyEditPrompt"
+                         Placement="BottomEdgeAlignedLeft"
+                         IsLightDismissEnabled="True"
+                         ShouldUseOverlayLayer="True"
+                         Opened="OnEmptyEditOpened"
+                         Closed="OnEmptyEditClosed">
+                    <Border x:Name="EmptyEditBox" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
+                      <StackPanel Classes="form-body">
+                        <TextBlock Text="{x:Static res:Strings.EditingShowsSecrets}" TextWrapping="Wrap" />
+                        <StackPanel Classes="form-buttons end">
+                          <Button x:Name="CancelEmptyEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Click="OnCancelEmptyEdit"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.EditingShowsSecrets}" />
+                          <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.EditingShowsSecrets}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
                   </Popup>
                   <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->
                   <Popup x:Name="OpenedNotePopup"

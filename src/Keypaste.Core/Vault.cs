@@ -1302,6 +1302,24 @@ public sealed class Vault : IDisposable
         return Types.Effective(entry?.Uuid, field, FieldTypes.OfRequest(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
     }
 
+    /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The KeePass field name, standard or custom, matched exactly.</param>
+    /// <returns>False for a missing entry or custom field. A standard field omitted from the file is empty.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool IsFieldEmpty(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.IsFieldEmpty(name, field);
+        }
+    }
+
     /// <summary>One custom field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>

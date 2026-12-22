@@ -8,24 +8,30 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>A fixed field of the item. Its value and its actions stay with the item, including placeholder expansion on copy.</summary>
 internal sealed class BuiltInField : ItemField
 {
+    private readonly string? _storedName;
+
     internal BuiltInField(EntryDetailViewModel owner, NewItemField part)
         : base(owner)
     {
         Part = part;
-        Type = part switch
+        _storedName = part switch
         {
-            NewItemField.Username => FieldTypes.OfStandard("UserName"),
-            NewItemField.Password => FieldTypes.OfStandard("Password"),
-            NewItemField.Url => FieldTypes.OfStandard("URL"),
-            NewItemField.Notes => FieldTypes.OfStandard("Notes"),
-            NewItemField.OneTimeCode => FieldType.OneTimeCode,
-            _ => null,
-        } ?? throw new ArgumentOutOfRangeException(nameof(part));
+            NewItemField.Username => "UserName",
+            NewItemField.Password => "Password",
+            NewItemField.Url => "URL",
+            NewItemField.Notes => "Notes",
+            NewItemField.OneTimeCode => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(part)),
+        };
+        Type = _storedName is null ? FieldType.OneTimeCode
+            : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
         Refresh();
     }
 
     internal NewItemField Part { get; }
+
+    internal override string? FieldToCheck => ShowsPlaceholder ? _storedName : null;
 
     internal override FieldType Type { get; }
 

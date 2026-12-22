@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Controls;
 /// The keys of an item's field row: ⌘E (Ctrl+E elsewhere) opens Edit, Return copies its value as its hint says and a second Return opens Edit,
 /// ⌘R reveals it, and Delete, Backspace on a Mac, runs <see cref="DeleteProperty"/> with <see cref="PartProperty"/>.
 /// </summary>
-/// <remarks>A click never edits: it selects, as text does everywhere, and Edit is the header's button or a key.</remarks>
+/// <remarks>A click selects a value. An empty field can ask to open Edit, which still takes a separate action.</remarks>
 internal sealed class RowKeys : AvaloniaObject
 {
     public static readonly AttachedProperty<ICommand?> EditProperty =
