@@ -27,7 +27,6 @@ internal sealed class FileSealViewModel : PromptViewModel
             "One line now holds a value in the clear: anyone who reads this file or its git history sees it.",
             "{0} lines now hold a value in the clear: anyone who reads this file or its git history sees them.");
         CanSeal = prompt.CanSeal;
-        Rewritten = prompt.Rewritten ?? string.Empty;
         Since = prompt.VerifiedAt is { } at
             ? $"changed since {TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).ToString("d MMM, HH:mm", CultureInfo.InvariantCulture)}"
             : "no verified copy on this computer";
@@ -67,9 +66,6 @@ internal sealed class FileSealViewModel : PromptViewModel
 
     /// <summary>The warning about values in the clear, counted over the whole comparison.</summary>
     internal string LiteralWarning { get; }
-
-    /// <summary>For a file with no project line, what sealing rewrites, since the comparison shows it as it will be sealed; otherwise empty.</summary>
-    internal string Rewritten { get; }
 
     /// <summary>Whether every line was shown whole, so Seal again is offered; otherwise the person is sent to an editor and <c>keypaste project use</c>.</summary>
     internal bool CanSeal { get; }

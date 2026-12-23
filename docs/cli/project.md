@@ -64,13 +64,13 @@ keypaste project use acme-api
 
 Writes a sealed `.env.keypaste` in this folder naming the project, or, with one already here, seals it as it is, and allows this folder on this computer, so `keypaste run` and the shell hook here use the project without asking whether the folder may ([Allow this folder](../references.md#allow-this-folder)). Without a project it seals the file here for the project it names. A file written before 1.0.1, without a project line, gets one only when it names nothing but that project; its stage-named references become stage-free.
 
-Sealing a file that is here is your word that it is right, as Seal again in the app is. So when its seal does not hold, `use` first prints the whole file against the copy last verified on this computer, `+` for a new line and `-` for one gone, or every line as new when there is none, then each literal with its value, and asks `Seal .env.keypaste as shown? [y/N]`. Without a terminal it needs `--yes`, which answers for you and still prints all of it. A file whose seal already holds is sealed again without asking. The done line counts the literals it sealed:
+Sealing a file that is here is your word that it is right, as Seal again is when `keypaste run` asks in the app. So when its seal does not hold, `use` first prints the whole file against the copy last verified on this computer, `+` for a new line and `-` for one gone, or every line as new when there is none, then each literal with its value, and asks `Seal .env.keypaste as shown? [y/N]`. Without a terminal it needs `--yes`, which answers for you and still prints all of it. A file whose seal already holds is sealed again without asking. The done line counts the literals it sealed:
 
 ```
   ✓ sealed .env.keypaste for acme-api · this folder allowed on this computer · 1 literal in the clear
 ```
 
-It opens the vault itself, so while the app has the vault unlocked it is refused; seal the folder in the app instead.
+It opens the vault itself, so while the app has the vault unlocked it is refused. `keypaste run` in the folder then asks in the app to seal a changed file again, and Export .env.keypaste… there writes a new one; to give a file its first project line, run `keypaste lock`, then `keypaste project use <project>`.
 
 <a id="how-keypaste-reads-a-env"></a>
 

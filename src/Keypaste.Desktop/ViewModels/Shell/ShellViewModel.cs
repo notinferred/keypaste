@@ -1032,7 +1032,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                 StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
-                AskSeal = prompt => AuthorityOf(itemsVault) is { } authority ? authority.AskSealAgainAsync(prompt, CancellationToken.None) : Task.FromResult(false),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),

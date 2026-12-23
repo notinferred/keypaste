@@ -143,7 +143,7 @@ internal static class ProjectCommand
 
         if (folder.File.TryVerify(vault, out var verified, out var problem) != EnvSealCheck.Verified || verified!.ProjectIn(vault) is not { } record)
         {
-            error = $"{folder.Found.Path} cannot name the project: {problem.TrimEnd('.')}; seal it again in the keypaste app's Projects, or name a project";
+            error = $"{folder.Found.Path} cannot name the project: {problem.TrimEnd('.')}; seal it with `keypaste project use`, or name a project";
             return false;
         }
 

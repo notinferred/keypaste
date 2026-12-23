@@ -25,25 +25,6 @@ public sealed partial class SessionAuthority
     private sealed record ReleasingVault(string Name, string Key, string UnlockId);
 
     /// <summary>
-    /// Shows a folder's changed or unsealed file to the person, as the app's Seal again does, and answers whether they chose to seal it.
-    /// </summary>
-    /// <param name="prompt">The comparison; one the person could not be shown whole is never sealed, whatever they answer.</param>
-    /// <param name="cancellationToken">Withdraws the question.</param>
-    /// <returns>Whether the person chose Seal or Seal again.</returns>
-    public async ValueTask<bool> AskSealAgainAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        if (_environments is not { } environments)
-        {
-            return false;
-        }
-
-        var answer = await environments.Gate.AskAsync(string.Join('\0', "seal", prompt.Folder, Guid.NewGuid().ToString("N")), prompt, cancellationToken).ConfigureAwait(false);
-        return answer.Releases() && prompt.CanSeal;
-    }
-
-    /// <summary>
     /// Verifies a folder's file from the exact bytes the requester read and, when it is the folder's first use here, asks the person
     /// to allow it. A seal that fails or is missing shows the file against the copy last verified here, and only the person's Seal
     /// again seals it, after checking the folder still holds those bytes; nothing in an unverified file is used.

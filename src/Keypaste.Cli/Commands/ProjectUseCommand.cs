@@ -30,8 +30,8 @@ internal static class ProjectUseCommand
         $"link this folder to a project with a sealed {EnvReferenceFile.FileName}\n\n"
             + $"writes a {EnvReferenceFile.FileName} here that names the project and is sealed with its seal key, or seals the one here "
             + "as it is, and remembers on this computer that this folder uses that project. `keypaste run` and the shell hook in this "
-            + "folder then load the stage you choose, dev unless `keypaste stage` or --stage picks another. it opens the vault here, so "
-            + "while the keypaste app has it unlocked, seal the folder in the app instead.\n\n"
+            + "folder then load the stage you choose, dev unless `keypaste stage` or --stage picks another. it opens the vault here, so it is "
+            + "refused while the keypaste app has it unlocked: `keypaste run` then asks in the app to seal a changed file again.\n\n"
             + "a file here whose seal does not hold is printed against the copy last verified on this computer, every literal with its "
             + "value, and sealed only when you answer y; --yes answers for you and still prints it.",
         Execute)

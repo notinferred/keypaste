@@ -493,15 +493,6 @@
                                        Text="{Binding Setup.Link.Instructions, FallbackValue={x:Null}}" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <!-- The folder's sealed file on this computer, and Seal or Seal again at the person's click. -->
-                <ctl:Note x:Name="SealLine" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
-                    <ctl:KpIcon Classes="muted small" Icon="folder" />
-                    <TextBlock Grid.Column="1" Name="SealState" Text="{Binding Seal.FileState}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Name="SealFile" Classes="link" Content="{Binding Seal.SealLabel}" Command="{Binding Seal.SealCommand}" IsVisible="{Binding Seal.OffersSeal}" />
-                  </Grid>
-                </ctl:Note>
-
                 <!-- The folders this computer allowed to use the project, each with Remove, and Rotate seal key's confirmation. -->
                 <StackPanel Name="AllowedFolders" Classes="folder-list" IsVisible="{Binding Seal.HasAllowedFolders}">
                   <TextBlock Classes="caption" Text="{x:Static res:Strings.FoldersAllowedHere}" />

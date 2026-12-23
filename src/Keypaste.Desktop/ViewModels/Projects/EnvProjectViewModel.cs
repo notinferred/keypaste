@@ -134,7 +134,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Folder.PropertyChanged += OnFolderChanged;
         Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Folder, picker, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
-        Seal = new ProjectSealViewModel(session, name, () => Folder.ReferencePath, report, _announce, () => AskSeal);
+        Seal = new ProjectSealViewModel(session, name, report, _announce);
         Seal.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Seal.AllowedFolders))
@@ -1055,9 +1055,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>Told the environment and a stage's old name once the stage is renamed, so a terminal allowed to load it asks again.</summary>
     internal Action<string, string>? StageRenamed { get; init; }
-
-    /// <summary>Shows a folder's file against its verified copy in the app's seal window and answers whether the person sealed; null while the app answers nothing.</summary>
-    internal Func<Core.Approval.FileSealPrompt, Task<bool>>? AskSeal { get; init; }
 
     /// <summary>The stage whose name is being edited in place, or null.</summary>
     [ObservableProperty]

@@ -92,10 +92,6 @@ internal sealed class AppAuthority : IDisposable
     /// <inheritdoc cref="SessionHost.EndShellGrants"/>
     internal int EndShellGrants(string project, string stage) => _host.EndShellGrants(project, stage);
 
-    /// <inheritdoc cref="SessionHost.AskSealAgainAsync"/>
-    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-        _host.AskSealAgainAsync(prompt, cancellationToken);
-
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>
     /// Reading it is not activity. A session past its idle deadline reads as locked and locks, as an
