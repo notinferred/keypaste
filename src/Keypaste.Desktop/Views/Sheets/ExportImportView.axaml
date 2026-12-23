@@ -69,16 +69,16 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border Classes="boxed-row" IsVisible="{Binding HasHeld}">
-                  <Grid Classes="sheets-counts" ColumnDefinitions="*,Auto,Auto">
-                    <TextBlock Text="{x:Static res:Strings.AlreadyInYourVault}" />
-                    <TextBlock Grid.Column="1" Classes="amount" Text="{Binding HeldText}" />
-                    <ComboBox x:Name="ExportHeld"
-                              Grid.Column="2"
-                              Classes="quiet"
-                              ItemsSource="{Binding HeldChoices}"
-                              SelectedItem="{Binding HeldChoice}"
-                              AutomationProperties.Name="{x:Static res:Strings.AlreadyInYourVault}" />
-                  </Grid>
+                  <ctl:FieldRow Classes="sheets-held" Label="{x:Static res:Strings.AlreadyInYourVault}">
+                    <TextBlock Classes="amount" Text="{Binding HeldText}" />
+                    <ctl:FieldRow.Actions>
+                      <ComboBox x:Name="ExportHeld"
+                                Classes="quiet"
+                                ItemsSource="{Binding HeldChoices}"
+                                SelectedItem="{Binding HeldChoice}"
+                                AutomationProperties.Name="{x:Static res:Strings.AlreadyInYourVault}" />
+                    </ctl:FieldRow.Actions>
+                  </ctl:FieldRow>
                 </Border>
               </StackPanel>
             </ctl:BoxedTable>

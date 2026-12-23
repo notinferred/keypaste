@@ -1020,8 +1020,12 @@
           </ctl:WholeLines>
         </Panel>
         <!-- Converting deletes the file for good, so what it does stays beside its button and never scrolls away from it. -->
-        <TextBlock Grid.Row="4" Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
-                   IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
+        <StackPanel Grid.Row="4">
+          <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
+                     IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
+          <TextBlock Name="ConvertLosses" Classes="review-note next more" Text="{Binding Folder.ConvertLosses, FallbackValue={x:Null}}"
+                     IsVisible="{Binding Folder.HasConvertLosses, FallbackValue=False}" />
+        </StackPanel>
         <!-- Cancel first, as every sheet here; at a large zoom the convert choice wraps under the others. -->
         <Grid Grid.Row="5" Classes="sheet-foot sheets-foot">
           <WrapPanel>

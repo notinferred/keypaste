@@ -79,6 +79,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal bool CanConvert => _adoption is { Refusal: null } && (Setup?.Pending is null || _links is not null);
 
+    /// <summary>What converting loses for good, counted beside its button and never shown; empty when nothing or while it can't convert.</summary>
+    internal string ConvertLosses => CanConvert && _adoption is { } adoption
+        ? UseText.ConversionLoses(adoption.CommentLines, adoption.Rows.Count(row => row.Notes.Contains(DotEnvNoteKind.InlineCommentRemoved)))
+        : string.Empty;
+
+    internal bool HasConvertLosses => ConvertLosses.Length > 0;
+
     /// <summary>The project's folder on this computer: the first this computer allowed to use it, or null with none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ReferencePath))]
@@ -528,7 +535,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         MoveNotes = notes;
-        OnPropertyChanged(nameof(CanConvert));
+        TellConvertChanged();
         ConfirmMoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -729,12 +736,19 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         NewReviewStageProblem = null;
     }
 
+    private void TellConvertChanged()
+    {
+        OnPropertyChanged(nameof(CanConvert));
+        OnPropertyChanged(nameof(HasConvertLosses));
+        OnPropertyChanged(nameof(ConvertLosses));
+    }
+
     private void ClearPlan()
     {
         _adoption?.Forget();
         _adoption = null;
         _links = null;
-        OnPropertyChanged(nameof(CanConvert));
+        TellConvertChanged();
         MoveRows = [];
         MoveNotes = [];
         GitWarning = string.Empty;

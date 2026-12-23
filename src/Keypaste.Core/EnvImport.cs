@@ -277,7 +277,7 @@ public static class EnvImport
             write = store.PlanEach(project, stage, Linked(kept.Where(variable => !choices.LeftOut.Contains(variable.Key)), links), types, out _);
         }
 
-        return new EnvPastePlan(rows, document.Notes, write, write.Refusal);
+        return new EnvPastePlan(rows, document.Notes, write, write.Refusal) { CommentLines = document.CommentLines };
     }
 
     private static EnvPasteChange Pasted(EnvWriteChange change) => change switch

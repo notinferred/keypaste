@@ -95,6 +95,9 @@ public sealed class EnvPastePlan
     /// <summary>What the reader interpreted in the paste, such as a removed inline comment.</summary>
     public IReadOnlyList<DotEnvNote> Notes { get; }
 
+    /// <summary>How many of the paste's lines hold only a comment, which no save keeps.</summary>
+    public int CommentLines { get; init; }
+
     /// <summary>
     /// The write of every row neither refused nor left out, which <see cref="EnvStore.TryApply"/> applies whole; refused with
     /// <see cref="Refusal"/> when nothing can be saved.

@@ -107,6 +107,17 @@ public sealed class FolderAdoptionTests : IDisposable
     }
 
     [Fact]
+    public void The_review_counts_the_comment_lines_a_deleted_file_loses()
+    {
+        File.WriteAllText(_folder.File_(".env"), "# one\nA=1\n# B=2\n");
+        var adoption = Prepare();
+
+        Assert.Equal(2, adoption.CommentLines);
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "A" } });
+        Assert.Equal(2, adoption.CommentLines);
+    }
+
+    [Fact]
     public void Outside_git_there_is_no_gitignore_step_and_dotenv_is_kept_unless_asked()
     {
         File.WriteAllText(_folder.File_(".env"), _dotenv);
@@ -281,7 +292,6 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal("api-secret", _vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"), StringComparer.Ordinal);
     }
 
-    /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
     [Fact]
     public void Each_line_carries_what_the_reader_changed_in_its_value()
     {
@@ -296,6 +306,7 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Empty(rows["QUOTED"]);
     }
 
+    /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
     [Fact]
     public void A_file_from_anywhere_imports_and_is_kept_byte_for_byte()
     {

@@ -637,6 +637,20 @@ internal static class UseText
 
     internal static string MoveIgnoresFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MoveIgnoresFileValue, file);
 
+    /// <summary>What converting loses for good: "Conversion doesn’t keep 3 comment lines or the text after ' #' in 1 value."; empty when nothing.</summary>
+    internal static string ConversionLoses(int commentLines, int cutValues)
+    {
+        var comments = commentLines == 0 ? null : Plural(commentLines, Strings.CommentLinesOne, Strings.CommentLines);
+        var cut = cutValues == 0 ? null : Plural(cutValues, Strings.TextCutFromValuesOne, Strings.TextCutFromValues);
+
+        return (comments, cut) switch
+        {
+            (null, null) => string.Empty,
+            ({ }, { }) => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, string.Format(CultureInfo.CurrentCulture, Strings.ValueOrValue, comments, cut)),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, comments ?? cut),
+        };
+    }
+
     internal static string DeleteSourceWarning(string file, string? repository)
     {
         var warning = string.Format(CultureInfo.CurrentCulture, Strings.DeleteSourceWarningValue, file);

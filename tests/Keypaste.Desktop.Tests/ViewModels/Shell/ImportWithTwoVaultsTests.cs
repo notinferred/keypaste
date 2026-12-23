@@ -6,13 +6,14 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Shell;
 
-/// <summary>With two vaults open, an import goes into the vault its sheet names, whatever the file's kind, and ends when that vault locks.</summary>
+/// <summary>With two vaults open, an import goes into the vault its sheet names, whatever the file's kind, an export copies the one its sheet names, and either ends when that vault locks.</summary>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
 public sealed class ImportWithTwoVaultsTests
@@ -142,7 +143,96 @@ public sealed class ImportWithTwoVaultsTests
         return Task.CompletedTask;
     });
 
-    private static Task WithAcmeInView(Func<RenderedShell, OpenVault, FakeVaultFilePicker, Task> check) => HeadlessSession.On(async () =>
+    /// <summary>The sheet's name, its count and the copy it writes are one vault's, whichever vault Settings was on.</summary>
+    [Theory]
+    [InlineData("items")]
+    [InlineData("settings on the other vault before")]
+    [InlineData("settings on the other vault now")]
+    public Task An_export_copies_the_vault_its_sheet_names(string from) => WithAcmeInView(async (shell, acme, picker) =>
+    {
+        if (from != "items")
+        {
+            shell.Show<SettingsViewModel>(Navigation.DestinationKind.Settings).ShowVault!(new VaultChoice("vault", shell.Session));
+            shell.Settle();
+        }
+
+        if (from == "settings on the other vault before")
+        {
+            shell.Show<EntriesViewModel>(Navigation.DestinationKind.Entries);
+        }
+
+        var held = Names(acme.Session);
+        Assert.NotEqual(Names(shell.Session).Count, held.Count);
+        picker.ExportPath = Path.Combine(shell.Home, "copy.kdbx");
+
+        shell.Shell.ExportCommand.Press();
+        var sheet = shell.Shell.ExportSheet!;
+        Assert.Equal(("Export acme vault", $"{held.Count} items"), (sheet.Title, sheet.Sub));
+        sheet.ExportCommand.Press();
+        await Assert.IsType<SettingsViewModel>(shell.Shell.Content).ExportCommand.ExecutionTask!;
+
+        Assert.StartsWith("acme-copy-", picker.SuggestedExportName, StringComparison.Ordinal);
+        using var copy = ClaimedVault.Open(picker.ExportPath, RenderedShell.Master);
+        Assert.Equal(held, NamesOf(copy));
+    });
+
+    [Fact]
+    public Task Locking_the_vault_an_export_names_closes_its_sheet_and_copies_no_other() => WithAcmeInView((shell, acme, picker) =>
+    {
+        picker.ExportPath = Path.Combine(shell.Home, "copy.kdbx");
+        shell.Shell.ExportCommand.Press();
+        var sheet = shell.Shell.ExportSheet!;
+
+        shell.Shell.Vaults!.LockAlone(acme);
+        shell.Settle();
+        Assert.Null(shell.Shell.ExportSheet);
+
+        sheet.ExportCommand.Press();
+        shell.Settle();
+        Assert.Equal(0, picker.ExportCalls);
+        Assert.False(File.Exists(picker.ExportPath));
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Back returns to the sheet of the vault the export was for, which offers only that vault's projects, whichever project is open.</summary>
+    [Fact]
+    public Task Back_offers_no_project_of_the_other_vault() => WithAcmeInView(async (shell, acme, picker) =>
+    {
+        await ContinueWith(shell, picker, Source(shell, "csv"), "Items come into the acme vault.");
+        await shell.Shell.ExportImport!.ReadAsync();
+        shell.Shell.ShowVaultOf(shell.Session);
+        ProjectVariables.Set(shell.Session.Unlocked!, "only-here", "KEY", "1");
+        shell.Show<EnvSetsViewModel>(Navigation.DestinationKind.EnvSets).OpenCommand.Press("only-here");
+        shell.Settle();
+        Assert.Equal("only-here", ((EnvSetsViewModel)shell.Shell.Content!).OpenProject?.Name);
+
+        shell.Shell.ExportImport.BackCommand.Press();
+
+        var sheet = shell.Shell.ImportSheet!;
+        Assert.Equal("Items come into the acme vault.", sheet.Sub);
+        sheet.IsDotEnv = true;
+        Assert.Equal(["billing", "shop"], sheet.Projects);
+        Assert.Null(sheet.Project);
+    });
+
+    [Fact]
+    public Task Import_as_variables_with_no_project_starts_one_in_the_items_vault() => WithAcmeInView((shell, acme, _) =>
+    {
+        var items = shell.Show<EntriesViewModel>(Navigation.DestinationKind.Entries);
+        shell.Shell.ShowVaultOf(shell.Session);
+        shell.Settle();
+
+        items.ImportAsVariables!(new EntryName(string.Empty, "notes"), acme.Session);
+        shell.Settle();
+
+        Assert.Equal("acme", shell.Shell.VaultTitle);
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        Assert.True(projects.IsAdding);
+        Assert.Contains("acme", projects.NewProjectLine, StringComparison.Ordinal);
+        return Task.CompletedTask;
+    }, withProjects: false);
+
+    private static Task WithAcmeInView(Func<RenderedShell, OpenVault, FakeVaultFilePicker, Task> check, bool withProjects = true) => HeadlessSession.On(async () =>
     {
         var picker = new FakeVaultFilePicker();
         using var shell = new RenderedShell("keypaste-two-vaults-", secondVault: "acme", picker: picker);
@@ -150,8 +240,12 @@ public sealed class ImportWithTwoVaultsTests
         var write = await acme.Session.WriteAsync(
             vault =>
             {
-                ProjectVariables.Set(vault, "billing", "SHARED", "acme-kept");
-                ProjectVariables.Set(vault, "shop", "SHARED", "acme-kept");
+                if (withProjects)
+                {
+                    ProjectVariables.Set(vault, "billing", "SHARED", "acme-kept");
+                    ProjectVariables.Set(vault, "shop", "SHARED", "acme-kept");
+                }
+
                 vault.AddEntry(new VaultEntry { Title = "notes", Notes = "FROM_NOTES=sample\n" });
                 return true;
             },
@@ -229,7 +323,10 @@ public sealed class ImportWithTwoVaultsTests
     }
 
     private static List<string> Names(AppVaultSession session) =>
-        session.Read(vault => vault.ReadEntries().Select(entry => $"{entry.GroupPath}/{entry.Title}").Order(StringComparer.Ordinal).ToList(), []);
+        session.Read(NamesOf, []);
+
+    private static List<string> NamesOf(Vault vault) =>
+        [.. vault.ReadEntries().Select(entry => $"{entry.GroupPath}/{entry.Title}").Order(StringComparer.Ordinal)];
 
     private static List<string> Variables(AppVaultSession session) =>
         session.Read(vault => EnvResolution.List(vault, "billing", "dev").Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal).ToList(), []);

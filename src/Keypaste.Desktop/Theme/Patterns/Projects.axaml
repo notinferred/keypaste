@@ -39,7 +39,7 @@
                                         TextBlock.review-status what saving does, CheckBox.review-link the link under it, TextBlock.review-reading
                                         what reading the file changed in the value, under the name to the line's end, 8 over the next
       TextBlock.review-note             a sentence under the lines, 12 under what is over it; next what converting does, in the ink, under
-                                        what scrolls
+                                        what scrolls; more another sentence right under that one
       ctl:Note.review-warning           what must be read before importing, 14 under the lines, its icon 14 in the tone and its words in the second ink
       Panel.no-variables                 a stage with no variable, 420 high; StackPanel.empty-links its two links, a dot between them
       ctl:HeaderRow.project-head        Items in each stage's title and Done, 12 apart
@@ -325,6 +325,9 @@
   </Style>
   <Style Selector="TextBlock.review-note.next">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="TextBlock.review-note.more">
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="ctl|Note.review-warning">
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />

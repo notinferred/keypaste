@@ -240,6 +240,8 @@ public static class Strings
     public static string CloseVault => Manager.GetString("CloseVault", CultureInfo.CurrentUICulture)!;
     public static string CloseWindow => Manager.GetString("CloseWindow", CultureInfo.CurrentUICulture)!;
     public static string ClosingTheWindowKeepsKeypasteRunning => Manager.GetString("ClosingTheWindowKeepsKeypasteRunning", CultureInfo.CurrentUICulture)!;
+    public static string CommentLines => Manager.GetString("CommentLines", CultureInfo.CurrentUICulture)!;
+    public static string CommentLinesOne => Manager.GetString("CommentLinesOne", CultureInfo.CurrentUICulture)!;
     public static string ConditionRule => Manager.GetString("ConditionRule", CultureInfo.CurrentUICulture)!;
     public static string ConditionValue => Manager.GetString("ConditionValue", CultureInfo.CurrentUICulture)!;
     public static string ConfigurationCopied => Manager.GetString("ConfigurationCopied", CultureInfo.CurrentUICulture)!;
@@ -261,6 +263,7 @@ public static class Strings
     public static string ConnectionString => Manager.GetString("ConnectionString", CultureInfo.CurrentUICulture)!;
     public static string ConnectionStringNotRead => Manager.GetString("ConnectionStringNotRead", CultureInfo.CurrentUICulture)!;
     public static string Continue => Manager.GetString("Continue", CultureInfo.CurrentUICulture)!;
+    public static string ConversionDoesntKeepValue => Manager.GetString("ConversionDoesntKeepValue", CultureInfo.CurrentUICulture)!;
     public static string ConversionLinksFolderValue => Manager.GetString("ConversionLinksFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ConversionStoppedValue => Manager.GetString("ConversionStoppedValue", CultureInfo.CurrentUICulture)!;
     public static string ConvertCaption => Manager.GetString("ConvertCaption", CultureInfo.CurrentUICulture)!;
@@ -1293,6 +1296,8 @@ public static class Strings
     public static string TermWithOneValue => Manager.GetString("TermWithOneValue", CultureInfo.CurrentUICulture)!;
     public static string TerminalWaitsValue => Manager.GetString("TerminalWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string TermsOfUse => Manager.GetString("TermsOfUse", CultureInfo.CurrentUICulture)!;
+    public static string TextCutFromValues => Manager.GetString("TextCutFromValues", CultureInfo.CurrentUICulture)!;
+    public static string TextCutFromValuesOne => Manager.GetString("TextCutFromValuesOne", CultureInfo.CurrentUICulture)!;
     public static string TextSize => Manager.GetString("TextSize", CultureInfo.CurrentUICulture)!;
     public static string TextSizeDefault => Manager.GetString("TextSizeDefault", CultureInfo.CurrentUICulture)!;
     public static string ThatCouldntBeCopiedTryAgain => Manager.GetString("ThatCouldntBeCopiedTryAgain", CultureInfo.CurrentUICulture)!;
@@ -1472,6 +1477,7 @@ public static class Strings
     public static string ValueMergedFromAnotherProgram => Manager.GetString("ValueMergedFromAnotherProgram", CultureInfo.CurrentUICulture)!;
     public static string ValueMinutes => Manager.GetString("ValueMinutes", CultureInfo.CurrentUICulture)!;
     public static string ValueMovedToTrash => Manager.GetString("ValueMovedToTrash", CultureInfo.CurrentUICulture)!;
+    public static string ValueOrValue => Manager.GetString("ValueOrValue", CultureInfo.CurrentUICulture)!;
     public static string ValueProtected => Manager.GetString("ValueProtected", CultureInfo.CurrentUICulture)!;
     public static string ValueResults => Manager.GetString("ValueResults", CultureInfo.CurrentUICulture)!;
     public static string ValueUsersOnThisServer => Manager.GetString("ValueUsersOnThisServer", CultureInfo.CurrentUICulture)!;

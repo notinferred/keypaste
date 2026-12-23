@@ -117,6 +117,9 @@ public sealed class FolderAdoption
     /// <summary>Each name and what moving does to it in the stage: new, replaces or unchanged, and which other stages change too.</summary>
     public IReadOnlyList<EnvPasteRow> Rows { get; private set; } = [];
 
+    /// <summary>How many of the file's lines hold only a comment, which deleting the file loses.</summary>
+    public int CommentLines { get; private init; }
+
     /// <summary>Whether <c>.env.keypaste</c> is written; false when the same file is already there.</summary>
     public bool WritesReferenceFile { get; private init; }
 
@@ -234,6 +237,7 @@ public sealed class FolderAdoption
         {
             _conflict = conflict,
             Rows = plan.Rows,
+            CommentLines = plan.CommentLines,
             ExistingReference = reviewed,
             WritesReferenceFile = conflict is null && reviewed is null,
             Repository = dotenvState.Repository,

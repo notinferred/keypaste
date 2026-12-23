@@ -143,16 +143,19 @@ public sealed class EnvReviewTests
             shell.Settle();
 
             var caption = shell.Named<TextBlock>("ConvertCaption");
+            var losses = shell.Named<TextBlock>("ConvertLosses");
             var convert = shell.Named<Button>("ConfirmMove");
             Assert.EndsWith("You can’t undo this.", caption.Text, StringComparison.Ordinal);
             Assert.True(convert.IsEffectivelyEnabled);
             Assert.True(caption.IsEffectivelyVisible);
             Assert.Null(caption.FindAncestorOfType<ScrollViewer>()?.FindAncestorOfType<SheetBox>());
-            var (said, button, sheet) = (In(shell, caption), In(shell, convert), In(shell, convert.FindAncestorOfType<SheetBox>()!));
+            Assert.True(losses.IsEffectivelyVisible);
+            Assert.Null(losses.FindAncestorOfType<ScrollViewer>()?.FindAncestorOfType<SheetBox>());
+            var (said, button, sheet) = (In(shell, caption).Union(In(shell, losses)), In(shell, convert), In(shell, convert.FindAncestorOfType<SheetBox>()!));
             var window = new Rect(shell.Window.ClientSize);
-            Assert.True(window.Contains(said) && sheet.Contains(said), $"the sentence is at {said} in a sheet at {sheet} and a window of {window}");
+            Assert.True(window.Contains(said) && sheet.Contains(said), $"the sentences are at {said} in a sheet at {sheet} and a window of {window}");
             Assert.True(window.Contains(button) && sheet.Contains(button), $"the button is at {button} in a sheet at {sheet} and a window of {window}");
-            Assert.True(said.Bottom <= button.Top, $"the sentence ends at {said.Bottom}, under the button's top at {button.Top}");
+            Assert.True(said.Bottom <= button.Top, $"the sentences end at {said.Bottom}, under the button's top at {button.Top}");
 
             Ticks(shell)[0].Command!.Execute(null);
             shell.Settle();
@@ -163,7 +166,56 @@ public sealed class EnvReviewTests
         {
             InterfaceZoom.Set(100);
         }
-    }, string.Join('\n', Enumerable.Range(0, 20).Select(at => $"NAME_{at}={_imported}")));
+    }, "# one\n# two\n" + string.Join('\n', Enumerable.Range(0, 20).Select(at => $"NAME_{at}={_imported}")) + "\nLAST=abc #def\n");
+
+    /// <summary>A comment, or a value's text read as one, is gone for good once the file is deleted, so the review counts them and never shows what one says.</summary>
+    [Theory]
+    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n  # OLD_KEY=SENTINEL-NOTE\n#\n", "Conversion doesn’t keep 3 comment lines.")]
+    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n", "Conversion doesn’t keep 1 comment line.")]
+    [InlineData("NEW_KEY=1 # SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 1 value.")]
+    [InlineData("NEW_KEY=1 # SENTINEL-NOTE\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 2 values.")]
+    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n#\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep 2 comment lines or the text after ' #' in 1 value.")]
+    [InlineData("NEW_KEY=${HOME}\n", null)]
+    [InlineData("\nNEW_KEY=1\n", null)]
+    public Task Converting_a_file_says_how_much_of_it_is_lost(string text, string? said) => WithReview((shell, _, _, _) =>
+    {
+        var losses = shell.Named<TextBlock>("ConvertLosses");
+        Assert.True(shell.Named<TextBlock>("ConvertCaption").IsEffectivelyVisible);
+        Assert.Equal(said is not null, losses.IsEffectivelyVisible);
+        AutomationSurface.AssertNothingExposes(shell.Window, "SENTINEL-NOTE");
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), block => block.Text?.Contains("SENTINEL-NOTE", StringComparison.Ordinal) == true);
+
+        if (said is not null)
+        {
+            Assert.Equal(said, losses.Text);
+        }
+
+        Ticks(shell)[0].Command!.Execute(null);
+        shell.Settle();
+        Assert.False(losses.IsEffectivelyVisible, "a file that can only be kept says what conversion loses");
+    }, text);
+
+    /// <summary>The lines end between two of them: a line shows with its whole first line or not at all, its type's chip and hairline included.</summary>
+    [Theory]
+    [InlineData(1280, 800, "NAME_{0}=value")]
+    [InlineData(1280, 800, "NAME_{0}=value #cut")]
+    [InlineData(720, 520, "NAME_{0}=value")]
+    [InlineData(720, 520, "NAME_{0}=value #cut")]
+    [InlineData(720, 520, "A_LONG_VARIABLE_NAME_THAT_TAKES_MORE_THAN_ONE_LINE_IN_THE_SMALLEST_WINDOW_{0}=value")]
+    public Task Nothing_of_the_next_line_shows_under_the_last(int width, int height, string line) => WithReview((shell, _, _, _) =>
+    {
+        shell.Window.Width = width;
+        shell.Window.Height = height;
+        shell.Settle();
+
+        var rows = shell.Named<ItemsControl>("MoveRows");
+        var room = In(shell, rows.FindAncestorOfType<ScrollViewer>()!);
+        var showing = rows.GetRealizedContainers().Where(row => In(shell, row).Top < room.Bottom - 0.5).ToList();
+        Assert.InRange(showing.Count, 1, 19);
+        var last = showing[^1].GetVisualDescendants().OfType<Control>().Where(part => part.IsEffectivelyVisible && part is CheckBox or Button).ToList();
+        Assert.NotEmpty(last);
+        Assert.All(last, part => Assert.True(In(shell, part).Bottom <= room.Bottom + 0.5, $"{part} ends at {In(shell, part).Bottom}, past the lines' end at {room.Bottom}"));
+    }, string.Join('\n', Enumerable.Range(0, 20).Select(at => line.Replace("{0}", $"{at}", StringComparison.Ordinal))));
 
     [Fact]
     public Task Escape_closes_the_review_and_changes_nothing() => WithReview((shell, project, source, unchanged) =>

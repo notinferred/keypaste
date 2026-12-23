@@ -1156,6 +1156,7 @@
     <x:Double>3</x:Double>
   </collections:AvaloniaList>
   <x:Double x:Key="KpSheetsCountsGap">20</x:Double>
+  <Thickness x:Key="KpSheetsHeldChoiceMargin">20,0,0,0</Thickness>
   <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>

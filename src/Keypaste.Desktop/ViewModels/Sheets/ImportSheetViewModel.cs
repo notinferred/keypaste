@@ -38,7 +38,7 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
 
     /// <param name="vault">The vault the items come into, by name.</param>
     /// <param name="projects">The vault's projects, by name.</param>
-    /// <param name="project">The project in view, or null.</param>
+    /// <param name="project">The project in view, or null; chosen only when it is one of <paramref name="projects"/>, since a vault that has none of that name would get a new one.</param>
     /// <param name="pick">The system's file pickers, each answering null when cancelled.</param>
     /// <param name="open">Opens the chosen file in what imports it.</param>
     /// <param name="close">Closes the sheet.</param>
@@ -46,7 +46,7 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
     {
         Sub = UseText.ItemsComeInto(vault);
         Projects = projects;
-        Project = projects.Count == 1 ? projects[0] : project;
+        Project = projects.Count == 1 ? projects[0] : projects.FirstOrDefault(offered => offered == project);
         _pick = pick;
         _open = open;
         _close = close;

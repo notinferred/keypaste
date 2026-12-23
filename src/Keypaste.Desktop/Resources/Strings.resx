@@ -876,6 +876,12 @@
   <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
   <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
   <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review. You can’t undo this.</value></data>
+  <data name="ConversionDoesntKeepValue" xml:space="preserve"><value>Conversion doesn’t keep {0}.</value></data>
+  <data name="ValueOrValue" xml:space="preserve"><value>{0} or {1}</value></data>
+  <data name="CommentLinesOne" xml:space="preserve"><value>{0} comment line</value></data>
+  <data name="CommentLines" xml:space="preserve"><value>{0} comment lines</value></data>
+  <data name="TextCutFromValuesOne" xml:space="preserve"><value>the text after ' #' in {0} value</value></data>
+  <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
   <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
   <data name="ReadingKeptLiteral" xml:space="preserve"><value>$NAME and ${NAME} are stored as written, not filled in.</value></data>
   <data name="StatusThenReading" xml:space="preserve"><value>{0}. {1}</value></data>
