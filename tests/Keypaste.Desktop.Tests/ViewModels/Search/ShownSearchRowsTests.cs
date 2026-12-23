@@ -96,6 +96,32 @@ public sealed class ShownSearchRowsTests : IDisposable
         }
     }
 
+    /// <summary>A name found inside another, or inside the sentence's own words, takes its marks at its own place.</summary>
+    [Fact]
+    public void Each_name_is_marked_at_its_own_place_when_one_holds_another()
+    {
+        const string query = "reg";
+        EntryRow Row(MatchedFields fields, params MatchMarks[] marks) =>
+            new("Router", string.Empty, fields) { Uuid = "00", Marks = marks, Tags = [.. marks.Select(mark => mark.Tag).OfType<string>()] };
+
+        static MatchMarks Found(MatchedFields field, string name, string? tag = null) =>
+            new(field, [new TextSpan(name.IndexOf(query, StringComparison.OrdinalIgnoreCase), query.Length)]) { Label = tag is null ? name : null, Tag = tag };
+
+        AssertMarks(Row(MatchedFields.FieldName, Found(MatchedFields.FieldName, "Region code"), Found(MatchedFields.FieldName, "Region")), "fields Region code, Region", [7, 20]);
+        AssertMarks(Row(MatchedFields.FieldName, Found(MatchedFields.FieldName, "My Region"), Found(MatchedFields.FieldName, "Region")), "fields My Region, Region", [10, 18]);
+        AssertMarks(
+            Row(MatchedFields.Tag | MatchedFields.FieldName, Found(MatchedFields.Tag, "old region", "old region"), Found(MatchedFields.FieldName, "region")),
+            "tag old region, field region",
+            [8, 22]);
+
+        static void AssertMarks(EntryRow row, string says, int[] starts)
+        {
+            Assert.Equal(says, row.SecondLine);
+            Assert.Equal(starts, row.SecondLineMarks.Select(span => span.Start));
+            Assert.All(row.SecondLineMarks, span => Assert.Equal(query, says.Substring(span.Start, span.Length), ignoreCase: true));
+        }
+    }
+
     /// <summary>Notes give the row their label alone, whenever search may read them.</summary>
     [Fact]
     public void Notes_are_named_and_never_quoted()

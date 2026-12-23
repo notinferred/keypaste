@@ -65,6 +65,35 @@ public sealed class ShownSearchBarTests
         }
     });
 
+    /// <summary>Return in the dropdown can copy the first item's password, so it is the one the list puts first by what it is found by.</summary>
+    [Fact]
+    public Task An_item_found_by_names_alone_comes_before_one_partly_found_inside_in_the_suggestions_and_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-order-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "Vase", GroupPath = "Museum", Password = "c" });
+            vault.AddEntry(new VaultEntry { Title = "North", Password = "a" });
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "North"), [new FieldWrite("Region", "seu-1", Protect: false, FieldType.Text)]));
+            vault.AddEntry(new VaultEntry { Title = "Zeta", Url = "https://example.test/north/seu", Password = "b" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        shell.Named<TextBox>("TitleSearch").Focus(NavigationMethod.Pointer);
+
+        bar.Text = "north seu";
+        RenderedShell.Drain();
+        Assert.Equal(["Zeta", "North"], Items(bar).Select(row => row.Text));
+        var (names, inside) = (Items(bar)[0].Item!, Items(bar)[1].Item!);
+        Assert.True(inside.IsFoundInside && inside.SearchScore > names.SearchScore, "the case no longer sets the score against the order");
+
+        // The folder whose name holds the word being typed scores below North and still comes before it.
+        Assert.Equal(["Museum", "Zeta", "North"], bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind is SuggestionKind.Item or SuggestionKind.Folder).Select(row => row.Text));
+
+        bar.Run("north seu");
+        RenderedShell.Drain();
+        Assert.Equal(["Zeta", "North"], entries.Rows.Select(row => row.Title));
+    });
+
     [Fact]
     public Task Every_open_vault_is_searched_by_what_its_items_show() => HeadlessSession.On(() =>
     {

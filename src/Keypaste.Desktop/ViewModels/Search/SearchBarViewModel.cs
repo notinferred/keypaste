@@ -479,15 +479,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// What typing suggests, best fit first: the items the whole text finds, by Core's score, and the folders, smart groups, tags and websites
     /// whose names hold the word being typed, scored by the same matcher as an item's title, since the name is what each of them is called;
     /// a word typed after <c>folder:</c>, <c>tag:</c> or <c>site:</c> suggests only that kind. A place ranks before an item it ties with,
-    /// since it holds several.
+    /// since it holds several, and an item with a word found only inside it comes after all of them, as it does in the list.
     /// </summary>
     private IEnumerable<SearchSuggestion> Suggested(string typed)
     {
-        List<(SearchSuggestion Row, int Score, int Order)> ranked = [];
+        List<(SearchSuggestion Row, bool Inside, int Score, int Order)> ranked = [];
         var (_, term, word) = SearchQuery.Typing(Text);
         var words = SearchText.OfWords(word);
 
-        void Rank(SearchSuggestion row, int score, int order) => ranked.Add((row, score, order));
+        void Rank(SearchSuggestion row, int score, int order) => ranked.Add((row, row.Item is { IsFoundInside: true }, score, order));
 
         SearchHit? Fit(string name) => words.IsBlank ? null : SearchMatcher.Match(words, [new SearchName(SearchField.Title, name)]);
 
@@ -535,7 +535,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             }
         }
 
-        return ranked.OrderByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
+        return ranked.OrderBy(row => row.Inside).ThenByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
     }
 
     /// <summary>An item as a suggestion while typing: its title with what matched, and on its second line its username, why else it matched and where it is.</summary>
@@ -574,8 +574,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         // A project's stage tag is no reason to name: its project already says where the item is.
         if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None).ToList() is { Count: > 0 } named)
         {
-            var tags = UseText.MatchedTags(named.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-            Add(tags, item.LabelMarksIn(tags));
+            var tags = item.TagsFound(named);
+            Add(tags.Text, tags.Marks);
         }
 
         if (item.Fields.HasFlag(MatchedFields.Url) && !item.Fields.HasFlag(MatchedFields.Title) && !item.Fields.HasFlag(MatchedFields.Username))
@@ -583,7 +583,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Add(item.Site, []);
         }
 
-        Add(item.FoundInside, item.LabelMarksIn(item.FoundInside));
+        Add(item.FoundInside.Text, item.FoundInside.Marks);
 
         if (item.FolderReason.Length > 0)
         {
@@ -620,9 +620,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             .ThenByDescending(item => item.IsFavorite)
             .Take(_topItems);
 
-    /// <summary>The best match by Core's search score first, then by the person's last copy from it.</summary>
+    /// <summary>Items found by names alone before those with a word found only inside them, each by Core's search score, then by the person's last copy from it.</summary>
     internal static IEnumerable<EntryRow> Ranked(IEnumerable<EntryRow> items) =>
-        items.OrderByDescending(item => item.SearchScore)
+        items.OrderBy(item => item.IsFoundInside)
+            .ThenByDescending(item => item.SearchScore)
             .ThenByDescending(item => item.CopiedTicks ?? long.MinValue)
             .ThenByDescending(item => item.CopyCount);
 

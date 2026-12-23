@@ -34,6 +34,7 @@ internal sealed partial class KeePassInterop
         ];
     }
 
+    /// <summary>One field with everything <see cref="FieldTypes.StartsHidden"/> reads of it, an item's own notes included, so the item's page and search are given the same.</summary>
     private static EntryField FieldOf(PwEntry entry, LayoutField field) =>
         new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed };
 
@@ -57,7 +58,7 @@ internal sealed partial class KeePassInterop
     private static LayoutField Referring(PwEntry entry, string name, bool guessed)
     {
         var held = entry.Strings.Get(name)!;
-        var value = held.ReadString();
+        var value = Uncached(held);
 
         return FieldReferences.IsReference(value)
             ? new LayoutField(name, FieldType.Reference, guessed)

@@ -193,8 +193,13 @@ public static class FieldTypes
     /// <summary>Whether a field's value is masked until the person shows it: the one rule for a field, which reads it as the item's page draws it.</summary>
     /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/>.</param>
     /// <param name="kind">The item's kind.</param>
-    /// <returns><see langword="true"/> when it starts hidden.</returns>
-    public static bool StartsHidden(EntryField field, ItemKind kind) => Of(DrawnAs(field, kind)).StartsHidden;
+    /// <returns><see langword="true"/> for a field the file protects or the item marks hidden, whatever its type, and otherwise what its type says.</returns>
+    public static bool StartsHidden(EntryField field, ItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        return field.IsProtected || field.IsMarkedHidden || Of(DrawnAs(field, kind)).StartsHidden;
+    }
 
     /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>
     /// <param name="field">The field, as <see cref="StartsHidden"/> takes it.</param>

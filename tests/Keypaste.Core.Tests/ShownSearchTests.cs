@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
@@ -92,6 +93,64 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Equal(Hidden(_router, "Memo", ItemKind.None) ? 0 : 1, vault.SearchShown("SENTINEL-memo").Count);
         Assert.Equal(Hidden(me, KindFieldNames.Address, ItemKind.Identity) ? 0 : 1, vault.SearchShown("SENTINEL-address").Count);
         Assert.Equal(FieldTypes.Of(FieldType.Note).StartsHidden, Hidden(me, KindFieldNames.Address, ItemKind.Identity));
+    }
+
+    /// <summary>The answer is written here and not taken from the rule, so it stands when a note's type starts shown.</summary>
+    [Fact]
+    public void A_protected_note_is_never_found_a_custom_one_or_the_items_own()
+    {
+        using (var vault = Seeded())
+        {
+            Assert.True(vault.SetFields(_router, [new FieldWrite("Kept", "SENTINEL-kept", Protect: true, FieldType.Note)]));
+            vault.Save();
+        }
+
+        ForeignEdit.ProtectNotes(VaultPath, _master);
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Assert.Single(reopened.SearchShown("Kept"));
+        Assert.Contains(PwDefs.NotesField, ProtectedIn(reopened).Keys);
+
+        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-notes", "router SENTINEL-kept", "router SENTINEL-notes" })
+        {
+            Assert.Empty(reopened.SearchShown(hidden));
+            Assert.Empty(SavedSearchFinds(reopened, hidden));
+        }
+    }
+
+    /// <summary>KeePassLib keeps the plaintext of a protected string once it is read as text, for as long as the vault is open.</summary>
+    [Fact]
+    public void A_search_leaves_no_protected_value_readable_in_memory()
+    {
+        using (var vault = Seeded())
+        {
+        }
+
+        // Another app put a protected secret where keypaste kept a reference, which has to be read to tell that it is one no longer.
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry =>
+            entry.Strings.Set("Linked", new ProtectedString(true, "SENTINEL-put-by-another-app")));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Assert.Single(reopened.SearchShown("eu-west"));
+        Assert.Empty(reopened.SearchShown("SENTINEL-put"));
+
+        var held = ProtectedIn(reopened);
+        Assert.Contains("Linked", held.Keys);
+        Assert.All(held, field => Assert.Null(Private(field.Value, "m_strPlainText")));
+    }
+
+    private static Dictionary<string, ProtectedString> ProtectedIn(Vault vault)
+    {
+        var database = Assert.IsType<PwDatabase>(Private(Private(vault, "_interop")!, "_database"));
+        var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == _router.Title);
+        return entry.Strings.Where(field => field.Value.IsProtected).ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal);
+    }
+
+    private static object? Private(object holder, string field)
+    {
+        var found = holder.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(found);
+        return found.GetValue(holder);
     }
 
     /// <summary>A plain type holds only for the value keypaste typed: another app may since have put a secret there, so the page masks it and search drops it.</summary>
@@ -204,7 +263,7 @@ public sealed class ShownSearchTests : IDisposable
                 new FieldWrite("Serial", "SENTINEL-protected-text", Protect: true, FieldType.Text),
                 new FieldWrite("Model", "SENTINEL-untyped", Protect: false),
                 new FieldWrite("Manual", "SENTINEL-file", Protect: false, FieldType.File),
-                new FieldWrite("Memo", "SENTINEL-memo", Protect: true, FieldType.Note),
+                new FieldWrite("Memo", "SENTINEL-memo", Protect: false, FieldType.Note),
             ],
             [],
             "otpauth://totp/SENTINEL-issuer:admin?secret=JBSWY3DPEHPK3PXP&issuer=SENTINEL-issuer");

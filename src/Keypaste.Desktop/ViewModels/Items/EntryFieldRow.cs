@@ -54,7 +54,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsTypeGuessed = field.IsTypeGuessed;
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
-        ShowsInClear = FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown && Type != FieldType.Checkbox;
+        ShowsInClear = FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown && Type != FieldType.Checkbox && !FieldTypes.StartsHidden(field, owner.Layout.Kind);
         Value = ShowsInClear || Type == FieldType.Checkbox ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         switch (Type)
