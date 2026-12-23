@@ -88,7 +88,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>The project's folder on this computer: the first this computer allowed to use it, or null with none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ReferencePath))]
     internal partial string? Folder { get; private set; }
 
     /// <summary>The stages a file can be brought into.</summary>
@@ -185,9 +184,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal AsyncRelayCommand ConfirmMoveCommand { get; }
 
     internal RelayCommand CancelMoveCommand { get; }
-
-    /// <summary>The folder's own <c>.env.keypaste</c>, which a rename can point at the new name, or null with no folder.</summary>
-    internal string? ReferencePath => Folder is { } folder ? Path.Combine(folder, EnvReferenceFile.FileName) : null;
 
     /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
     internal static string ShownPath(string path) => Shown(HomeFolder.Shorten(path));

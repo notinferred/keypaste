@@ -181,22 +181,25 @@ internal sealed partial class EnvProjectViewModel
         CloseKeyForms();
         CloseEntryForms();
         List<string> tags = [];
+        var loosens = false;
         var shown = EntryNameSanitizer.Sanitize(stage).Text;
 
         if (await RetagAsync(
             vault =>
             {
+                var held = vault.Tags(item) ?? [];
                 tags =
                 [
-                    .. (vault.Tags(item) ?? []).Where(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } read
+                    .. held.Where(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } read
                         && string.Equals(read.Project, Name, StringComparison.Ordinal)
                         && string.Equals(read.Environment, stage, StringComparison.Ordinal)),
                 ];
+                loosens = EnvProfileNames.LosesProtection(held, tags);
                 return tags.Count > 0 && vault.RemoveTags(item, tags);
             },
             $"{EntryName.Shown(item)} is no longer in {shown}, so nothing was written. Check the list, then try again.").ConfigureAwait(true))
         {
-            Offer(UseText.TookOut(TitleOf(item), shown), item, tags, PutBack);
+            Offer(loosens ? UseText.TookOutOfProtection(TitleOf(item), shown) : UseText.TookOut(TitleOf(item), shown), item, tags, PutBack);
         }
 
         bool PutBack(Vault vault, IReadOnlyList<string> held)

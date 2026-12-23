@@ -14,8 +14,8 @@ internal sealed record ProjectConnections
 
     internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
 
-    /// <summary>Told a project and the stage renamed or removed, by its old name, or null once the whole project is deleted, so the approver ends terminals' grants to load it.</summary>
-    internal Action<string, string?>? EndTerminalGrants { get; init; }
+    /// <summary>Terminals' grants to load a project's stage, or any of it for null, found while it still has the name they were given under; running the result ends them once it is renamed or gone.</summary>
+    internal Func<string, string?, Action>? TerminalGrantsOf { get; init; }
 
     /// <summary>Says an outcome in the window's toast with a button that takes it back; none says it without one.</summary>
     internal Action<string, ToastAction>? OfferUndo { get; init; }

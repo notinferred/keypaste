@@ -88,6 +88,7 @@ public static class Strings
     public static string AgentsGetWhatXGives => Manager.GetString("AgentsGetWhatXGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsHaveAccessUntilLockValue => Manager.GetString("AgentsHaveAccessUntilLockValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsHaveAccessUntilLockValueOne => Manager.GetString("AgentsHaveAccessUntilLockValueOne", CultureInfo.CurrentUICulture)!;
+    public static string AgentsMayNotHaveToAsk => Manager.GetString("AgentsMayNotHaveToAsk", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeAnItemsHostFieldAndWhichItemsItReferences => Manager.GetString("AgentsSeeAnItemsHostFieldAndWhichItemsItReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeHostsAndReferences => Manager.GetString("AgentsSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsWithTheSameNameShareRules => Manager.GetString("AgentsWithTheSameNameShareRules", CultureInfo.CurrentUICulture)!;
@@ -351,6 +352,7 @@ public static class Strings
     public static string DeleteItemsForeverQuestion => Manager.GetString("DeleteItemsForeverQuestion", CultureInfo.CurrentUICulture)!;
     public static string DeleteItemsForeverQuestionOne => Manager.GetString("DeleteItemsForeverQuestionOne", CultureInfo.CurrentUICulture)!;
     public static string DeleteItemsForeverValue => Manager.GetString("DeleteItemsForeverValue", CultureInfo.CurrentUICulture)!;
+    public static string DeleteProjectErasingStatement => Manager.GetString("DeleteProjectErasingStatement", CultureInfo.CurrentUICulture)!;
     public static string DeleteProjectLabel => Manager.GetString("DeleteProjectLabel", CultureInfo.CurrentUICulture)!;
     public static string DeleteProjectStatement => Manager.GetString("DeleteProjectStatement", CultureInfo.CurrentUICulture)!;
     public static string DeleteProjectValue => Manager.GetString("DeleteProjectValue", CultureInfo.CurrentUICulture)!;
@@ -1443,6 +1445,7 @@ public static class Strings
     public static string TitleContains => Manager.GetString("TitleContains", CultureInfo.CurrentUICulture)!;
     public static string Today => Manager.GetString("Today", CultureInfo.CurrentUICulture)!;
     public static string TokenResult => Manager.GetString("TokenResult", CultureInfo.CurrentUICulture)!;
+    public static string TookOutOfProtectionValue => Manager.GetString("TookOutOfProtectionValue", CultureInfo.CurrentUICulture)!;
     public static string TookOutValue => Manager.GetString("TookOutValue", CultureInfo.CurrentUICulture)!;
     public static string TopResults => Manager.GetString("TopResults", CultureInfo.CurrentUICulture)!;
     public static string TouchYourKey => Manager.GetString("TouchYourKey", CultureInfo.CurrentUICulture)!;

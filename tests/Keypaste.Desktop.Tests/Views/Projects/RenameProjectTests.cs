@@ -128,6 +128,46 @@ public sealed class RenameProjectTests
         Assert.Equal("STRIPE_KEY=kp://billing/dev/STRIPE_KEY\n", File.ReadAllText(file));
     });
 
+    /// <summary>Every folder linked to the project follows its new name, and one whose file can't be written is named while the rest follow.</summary>
+    [Fact]
+    public Task Every_linked_folder_follows_and_one_that_cant_is_named() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-folders-");
+        var first = Linked(shell, "one");
+        var second = Linked(shell, "two");
+        var third = Linked(shell, "three");
+        using var held = new ReadOnlyFile(second);
+        Retype(shell, Begin(shell), "payments");
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+
+        Assert.Equal("payments", OpenIn(shell)?.Name);
+        Assert.Equal("STRIPE_KEY=kp://payments/dev/STRIPE_KEY\n", File.ReadAllText(first));
+        Assert.Equal("STRIPE_KEY=kp://payments/dev/STRIPE_KEY\n", File.ReadAllText(third));
+        var error = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error;
+        Assert.Contains(Path.Combine("two", EnvReferenceFile.FileName), error, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.Combine("one", EnvReferenceFile.FileName), error, StringComparison.Ordinal);
+    });
+
+    /// <summary>A stage's new name reaches every linked folder too.</summary>
+    [Fact]
+    public Task Every_linked_folder_follows_a_renamed_stage() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-stage-folders-", vault => ProjectVariables.Set(vault, "billing", "staging", "STRIPE_KEY", "value"));
+        var files = new[] { Linked(shell, "one", "staging"), Linked(shell, "two", "staging"), Linked(shell, "three", "staging") };
+        using var held = new ReadOnlyFile(files[2]);
+        var project = shell.OpenProject();
+        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
+        project.StageRenameTo = "qa";
+
+        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.All(files[..2], file => Assert.Equal("STRIPE_KEY=kp://billing/qa/STRIPE_KEY\n", File.ReadAllText(file)));
+        Assert.Contains(Path.Combine("three", EnvReferenceFile.FileName), Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error, StringComparison.Ordinal);
+    });
+
     [Fact]
     public Task Only_the_vault_in_views_project_is_renamed() => ImportWithTwoVaultsTests.WithAcmeInView((shell, acme, _) =>
     {
@@ -160,15 +200,29 @@ public sealed class RenameProjectTests
         WindowInput.Type(shell.Window, name);
     }
 
-    // The folder this computer allowed for the project, whose file names it.
-    private static string Linked(RenderedShell shell)
+    // A folder this computer allowed for the project, whose file names it.
+    private static string Linked(RenderedShell shell, string name = "work", string stage = "dev")
     {
-        var folder = Directory.CreateDirectory(Path.Combine(shell.Home, "work")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(shell.Home, name)).FullName;
         shell.Session.Write(vault => ProjectSealKey.Ensure(vault, "billing").Changed, changed => changed);
         using var read = shell.Session.Read();
         Assert.True(shell.Session.FoldersOf(read.Vault!)!.TryAllow(folder, ProjectRecords.Find(read.Vault!, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out var problem), problem);
         var file = Path.Combine(folder, EnvReferenceFile.FileName);
-        File.WriteAllText(file, "STRIPE_KEY=kp://billing/dev/STRIPE_KEY\n");
+        File.WriteAllText(file, $"STRIPE_KEY=kp://billing/{stage}/STRIPE_KEY\n");
         return file;
+    }
+
+    /// <summary>A file that can't be written until this is disposed, so the fixture can clear its folder.</summary>
+    private sealed class ReadOnlyFile : IDisposable
+    {
+        private readonly string _file;
+
+        internal ReadOnlyFile(string file)
+        {
+            _file = file;
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+        }
+
+        public void Dispose() => File.SetAttributes(_file, FileAttributes.Normal);
     }
 }

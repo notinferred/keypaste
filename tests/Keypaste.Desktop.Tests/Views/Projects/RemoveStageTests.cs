@@ -36,7 +36,7 @@ public sealed class RemoveStageTests
         Assert.Equal("Remove the prod stage?", project.Removal!.Question);
         Assert.Equal("Removes prod and moves the values typed in it to Trash.", project.Removal.Statement);
         Assert.Equal(
-            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("C_KEY", "typed in prod · to Trash"), ("and 1 more", string.Empty), ("1 linked value", "its item stays")],
+            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("C_KEY", "typed in prod · to Trash"), ("and 1 more", string.Empty), ("1 linked value", "its item stays"), ("Stripe", "agents may no longer have to ask")],
             project.Removal.Rows.Select(row => (row.Name, row.Amount)));
 
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
@@ -47,6 +47,26 @@ public sealed class RemoveStageTests
         Assert.Equal(4, shell.Session.Read(vault => vault.ReadRecycled().Count, 0));
         Assert.Empty(shell.Session.Read(vault => vault.Tags(_stripe) ?? [], ["unread"]));
         Assert.Equal(["dev"], Stages(shell.Session));
+    });
+
+    /// <summary>An item another protected stage still holds, or a stage that protected nothing, says nothing about agents.</summary>
+    [Fact]
+    public Task Nothing_is_said_of_agents_while_the_item_stays_protected() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-stage-protected-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.AddTag(_stripe, "env:shop:prod"));
+            Assert.True(vault.AddTag(_stripe, "env:billing:qa"));
+        });
+        var project = shell.OpenProject();
+
+        foreach (var stage in (string[])["prod", "qa"])
+        {
+            project.Columns.Single(column => column.Name == stage).Remove!.Execute(null);
+            Assert.DoesNotContain(project.Removal!.Rows, row => row.Amount.Contains("agents", StringComparison.Ordinal));
+            project.CancelRemovalCommand.Press();
+        }
     });
 
     [Fact]

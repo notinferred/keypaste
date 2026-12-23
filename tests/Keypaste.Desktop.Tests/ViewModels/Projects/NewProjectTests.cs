@@ -359,22 +359,22 @@ public sealed class NewProjectTests : IDisposable
         var preferences = new DesktopPreferences(_fixture.Home);
         var git = new NoMatches();
         Action copied = () => { };
-        Action<string, string?> renamed = (_, _) => { };
+        Func<string, string?, Action> grants = (_, _) => () => { };
 
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
         {
             GeneratorPreferences = preferences,
             RunCommandCopied = copied,
             ShellHookNeedsLink = () => true,
-            EndTerminalGrants = renamed,
+            TerminalGrantsOf = grants,
             FolderGit = git,
         });
 
         var project = screen.OpenProject!;
         Assert.Equal("acme-api", project.Name);
         Assert.Equal(
-            (renamed, copied, preferences, true, git),
-            (project.EndTerminalGrants, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
+            (grants, copied, preferences, true, git),
+            (project.TerminalGrantsOf, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
     }
 
     [Fact]

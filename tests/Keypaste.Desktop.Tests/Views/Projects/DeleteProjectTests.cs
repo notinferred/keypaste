@@ -34,6 +34,38 @@ public sealed class DeleteProjectTests
         Assert.Empty(Links(shell));
     });
 
+    /// <summary>A vault that keeps no Trash loses the typed values for good, so the sheet says so.</summary>
+    [Fact]
+    public Task Without_a_Trash_the_sheet_says_the_values_are_erased() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-erases-", vault => vault.SetRecyclesDeletedEntries(false));
+        var project = shell.OpenProject();
+
+        project.BeginDeleteCommand.Press();
+
+        Assert.Equal("Removes the project and everything listed, and erases the values typed in it. The items its values come from stay.", project.Removal!.Statement);
+    });
+
+    /// <summary>An item that leaves its last protected stage with the project is named, since agents then need not ask for it live.</summary>
+    [Fact]
+    public Task The_sheet_names_an_item_that_loses_its_protection() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-loosens-", vault =>
+        {
+            foreach (var (title, tags) in ((string, string[])[])[("Postgres", ["env:billing:prod"]), ("Resend", ["env:billing", "env:billing:prod"]), ("Stripe", ["env:billing:prod", "env:shop:prod"]), ("Sentry", ["env:billing"])])
+            {
+                var item = new EntryName("services", title);
+                vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
+                Assert.All(tags, tag => Assert.True(vault.AddTag(item, tag)));
+            }
+        });
+        var project = shell.OpenProject();
+
+        project.BeginDeleteCommand.Press();
+
+        Assert.Equal(("Postgres and Resend", "agents may no longer have to ask"), project.Removal!.Rows.Select(row => (row.Name, row.Amount)).Last());
+    });
+
     [Fact]
     public Task A_failed_save_deletes_nothing_and_keeps_the_link() => HeadlessSession.On(async () =>
     {

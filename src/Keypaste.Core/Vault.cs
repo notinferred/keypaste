@@ -2718,7 +2718,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The items each live item references by UUID, by the referencing item's own UUID; no value leaves the read.</summary>
+    /// <summary>The items each live item references, by UUID, by name or by a text that could find them, by the referencing item's own UUID; no value leaves the read.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadReferences()
     {
         lock (_state)

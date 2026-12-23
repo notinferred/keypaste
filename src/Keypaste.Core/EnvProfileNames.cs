@@ -93,4 +93,11 @@ public static class EnvProfileNames
 
         return tags.Any(tag => ProjectTag.Read(tag).Protects);
     }
+
+    /// <summary>Whether taking <paramref name="removed"/> off an entry leaves it in no protected environment, so its own rules decide whether an agent is asked about.</summary>
+    /// <param name="tags">The entry's own tags.</param>
+    /// <param name="removed">Those taken off it.</param>
+    /// <returns><see langword="true"/> when a tag protects it now and none that stays does.</returns>
+    public static bool LosesProtection(IReadOnlyList<string> tags, IReadOnlyList<string> removed) =>
+        RequiresLiveApproval(tags) && !RequiresLiveApproval(tags.Except(removed, StringComparer.Ordinal));
 }

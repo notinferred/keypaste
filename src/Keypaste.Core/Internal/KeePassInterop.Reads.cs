@@ -376,22 +376,26 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The items each live item's fields reference by UUID, by the item's own UUID; items referencing none are left out.</summary>
+    /// <summary>The items each live item's fields reference, by the item's own UUID, those a KeePass app could find by a reference's text included; items referencing none are left out.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadReferences()
     {
         Dictionary<string, IReadOnlyList<string>> held = new(StringComparer.OrdinalIgnoreCase);
+        List<PwEntry> live = [];
         Collect(_database.RootGroup, Bin());
+
+        foreach (var entry in live)
+        {
+            if (ReferencesOf(entry).Union(ItemReferencesOf(entry), StringComparer.OrdinalIgnoreCase).Union(TextReferencesOf(entry, live), StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } references)
+            {
+                held[entry.Uuid.ToHexString()] = references;
+            }
+        }
+
         return held;
 
         void Collect(PwGroup group, PwGroup? bin)
         {
-            foreach (PwEntry entry in group.Entries)
-            {
-                if (ReferencesOf(entry).Union(ItemReferencesOf(entry), StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } references)
-                {
-                    held[entry.Uuid.ToHexString()] = references;
-                }
-            }
+            live.AddRange(group.Entries);
 
             foreach (PwGroup child in group.Groups)
             {
@@ -428,6 +432,68 @@ internal sealed partial class KeePassInterop
         }
 
         return uuids;
+    }
+
+    /// <summary>The other items a KeePass app could find by the text of an entry's references, each value read and cleared in place, never kept.</summary>
+    private static List<string> TextReferencesOf(PwEntry entry, List<PwEntry> live)
+    {
+        List<string> uuids = [];
+
+        foreach (var field in entry.Strings)
+        {
+            char[] chars = field.Value.ReadChars();
+
+            try
+            {
+                foreach (var (searched, text) in FieldReferences.TextSearches(chars))
+                {
+                    uuids.AddRange(live.Where(other => !ReferenceEquals(other, entry) && MayFind(other, searched, chars.AsSpan(text))).Select(other => other.Uuid.ToHexString()));
+                }
+            }
+            finally
+            {
+                Array.Clear(chars);
+            }
+        }
+
+        return uuids;
+    }
+
+    private static bool MayFind(PwEntry entry, char searched, ReadOnlySpan<char> text)
+    {
+        foreach (var field in entry.Strings)
+        {
+            var isSearched = searched switch
+            {
+                'T' or 't' => field.Key == PwDefs.TitleField,
+                'U' or 'u' => field.Key == PwDefs.UserNameField,
+                'P' or 'p' => field.Key == PwDefs.PasswordField,
+                'A' or 'a' => field.Key == PwDefs.UrlField,
+                'N' or 'n' => field.Key == PwDefs.NotesField,
+                _ => !PwDefs.IsStandardField(field.Key),
+            };
+
+            if (!isSearched)
+            {
+                continue;
+            }
+
+            char[] held = field.Value.ReadChars();
+
+            try
+            {
+                if (FieldReferences.MayFind(held, text))
+                {
+                    return true;
+                }
+            }
+            finally
+            {
+                Array.Clear(held);
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The other items an entry's fields reference by UUID, each value read and cleared in place, never kept.</summary>

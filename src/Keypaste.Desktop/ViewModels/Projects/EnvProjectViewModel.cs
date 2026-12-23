@@ -965,9 +965,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand CancelRenameCommand { get; }
 
-    /// <summary>How many lines of the folder's reference file a rename changes, and the file as it then reads, sealed again when it was sealed; none while locked.</summary>
-    private (int Count, string Text) PlanReferences(Func<Vault, (int Count, string Text)> plan) => _session.Read(plan, (0, string.Empty));
-
     private ProjectRename? _rename;
     private string _renameTo = string.Empty;
 
@@ -1017,6 +1014,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        var folders = LinkedFolders();
+        var endGrants = TerminalGrantsOf?.Invoke(Name, null);
         string? stopped = null;
         var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
@@ -1027,19 +1026,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var problems = new List<string>();
-
-        if (Folder.ReferencePath is { } path
-            && PlanReferences(vault => (ProjectReferenceRename.Plan(vault, path, Name, rename.Renamed, out var planned), planned)) is { Count: > 0 } renamedFile
-            && !ProjectReferenceRename.TryWrite(path, renamedFile.Text, out var error))
-        {
-            problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
-        }
-
+        endGrants?.Invoke();
+        var problem = FollowInFolders(folders, (Vault vault, string path, out string text, out string why) => ProjectReferenceRename.Plan(vault, path, Name, rename.Renamed, out text, out why));
         IsRenaming = false;
-        _report(problems.Count > 0 ? string.Join(" ", problems) : null);
         _announce(UseText.RenamedEnvironment(DisplayName, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
         Renamed?.Invoke(rename.Renamed);
+
+        // Opening the project under its new name clears what was said before.
+        _report(problem);
     }
 
     private void CancelRename()

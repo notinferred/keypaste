@@ -125,6 +125,8 @@ internal sealed partial class EnvProjectViewModel
         }
 
         Loosening = null;
+        var folders = LinkedFolders();
+        var endGrants = TerminalGrantsOf?.Invoke(Name, rename.Stage);
         string? stopped = null;
         var write = await _session.WriteOrTakeBackAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
 
@@ -136,16 +138,8 @@ internal sealed partial class EnvProjectViewModel
             return;
         }
 
-        string? problem = null;
-
-        if (Folder.ReferencePath is { } path
-            && PlanReferences(vault => (ProjectReferenceRename.PlanStage(vault, path, Name, rename.Stage, rename.Renamed, out var planned), planned)) is { Count: > 0 } stageFile
-            && !ProjectReferenceRename.TryWrite(path, stageFile.Text, out var error))
-        {
-            problem = $"{path} was not updated: {error.TrimEnd('.')}.";
-        }
-
-        EndTerminalGrants?.Invoke(Name, rename.Stage);
+        endGrants?.Invoke();
+        var problem = FollowInFolders(folders, (Vault vault, string path, out string text, out string why) => ProjectReferenceRename.PlanStage(vault, path, Name, rename.Stage, rename.Renamed, out text, out why));
         RenamingStage = null;
         _stageRename = null;
         ReloadWithProjects();

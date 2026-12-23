@@ -1,8 +1,8 @@
 namespace Keypaste.Core;
 
 /// <summary>
-/// What adding or removing project tags on one entry does, shown to the person before it is written
-///: the environment it reaches, the fields that join or leave it and, for each field that joins
+/// What adding or removing project tags on one entry does, shown to the person before it is written:
+/// the environment it reaches, the fields that join or leave it and, for each field that joins
 /// holding a KeePass placeholder, what the placeholder fills in, never a value.
 /// </summary>
 /// <param name="Entry">The entry.</param>

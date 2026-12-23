@@ -113,7 +113,24 @@ public sealed record EnvSettled(string Key, EnvHolder Chosen, IReadOnlyList<EnvH
 /// <param name="Key">The variable's name as the child gets it.</param>
 /// <param name="Entry">The entry holding its value.</param>
 /// <param name="Field">The custom field holding it, named as the key.</param>
-public sealed record EnvSource(string Key, EntryName Entry, string Field);
+public sealed record EnvSource(string Key, EntryName Entry, string Field)
+{
+    /// <summary>The entry's UUID as hex, which tells it from another made later under its name; null for a source named without a vault.</summary>
+    /// <remarks>Two sources read alike whatever their items, as two <see cref="EntryName"/>s do; <see cref="EnvPreview.SameAs"/> compares this.</remarks>
+    internal string? Item { get; init; }
+
+    /// <summary>Whether the two read alike: one variable, from one field of an entry of one name.</summary>
+    /// <param name="other">The other source.</param>
+    /// <returns>Whether their keys, entry names and fields are the same.</returns>
+    public bool Equals(EnvSource? other) =>
+        other is not null
+        && string.Equals(Key, other.Key, StringComparison.Ordinal)
+        && Entry == other.Entry
+        && string.Equals(Field, other.Field, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Key, Entry, Field);
+}
 
 /// <summary>What a person is asked about before a set is released: names, never values.</summary>
 /// <param name="Project">The project.</param>
@@ -129,7 +146,7 @@ public sealed record EnvPreview(string Project, IReadOnlyList<string> Keys)
     /// <summary>Whether an entry of the set belongs to a protected environment by any of its own tags, so its release is asked live with Allow once only.</summary>
     public bool RequiresLiveApproval { get; init; }
 
-    /// <summary>Whether another preview names the same keys, from the same entries, under the same protection.</summary>
+    /// <summary>Whether another preview names the same keys, from the same entries, under the same protection; an entry made later under the same name is another.</summary>
     /// <param name="other">The other preview.</param>
     /// <returns><see langword="true"/> when a person's answer to one covers the other.</returns>
     public bool SameAs(EnvPreview other)
@@ -138,6 +155,7 @@ public sealed record EnvPreview(string Project, IReadOnlyList<string> Keys)
 
         return Keys.SequenceEqual(other.Keys, StringComparer.Ordinal)
             && Sources.SequenceEqual(other.Sources)
+            && Sources.Select(source => source.Item).SequenceEqual(other.Sources.Select(source => source.Item), StringComparer.OrdinalIgnoreCase)
             && RequiresLiveApproval == other.RequiresLiveApproval;
     }
 }
@@ -367,7 +385,7 @@ internal sealed record EnvMember(string Key, string Value, EnvEntry Entry, strin
     public long Size { get; init; }
 
     /// <summary>Where it lives, without its value.</summary>
-    public EnvSource Source => new(Key, Entry.Name, Field);
+    public EnvSource Source => new(Key, Entry.Name, Field) { Item = Entry.Uuid };
 
     /// <summary>Its key only, so a log line or a debugger never shows its value.</summary>
     /// <returns>The key.</returns>

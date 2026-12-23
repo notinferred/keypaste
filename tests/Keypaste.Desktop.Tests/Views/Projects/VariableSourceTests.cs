@@ -80,6 +80,44 @@ public sealed class VariableSourceTests
         Assert.Contains("env:billing", reopened.Tags(_resend)!);
     });
 
+    /// <summary>Taken out of its last protected stage, an item says what that changes for agents, and Undo protects it again.</summary>
+    [Fact]
+    public Task Taken_out_of_its_last_protected_stage_the_toast_says_what_agents_may_do() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-take-out-protected-", SeedWithoutClash);
+        var project = shell.OpenProject();
+        project.SelectedProfile = "prod";
+
+        await TakeOut(project);
+        shell.Settle();
+
+        Assert.False(EnvProfileNames.RequiresLiveApproval(Tags(shell.Session)));
+        var toast = shell.Shell.Toasts.Shown.Single(shown => shown.Message == "Took Resend out of prod. Agents may no longer have to ask for it.");
+        toast.ActCommand.Execute(null);
+        await shell.Session.WritingAsync(() => true);
+        shell.Settle();
+
+        Assert.True(EnvProfileNames.RequiresLiveApproval(Tags(shell.Session)));
+    });
+
+    /// <summary>An item another protected stage still holds is asked about as before, so the toast says nothing of agents.</summary>
+    [Fact]
+    public Task Still_protected_elsewhere_the_toast_says_nothing_of_agents() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-take-out-still-", vault =>
+        {
+            SeedWithoutClash(vault);
+            Assert.True(vault.AddTag(_resend, "env:shop:prod"));
+        });
+        var project = shell.OpenProject();
+        project.SelectedProfile = "prod";
+
+        await TakeOut(project);
+        shell.Settle();
+
+        Assert.Contains(shell.Shell.Toasts.Shown, shown => shown.Message == "Took Resend out of prod. The item and its fields stay.");
+    });
+
     [Fact]
     public Task Undo_after_the_item_is_gone_says_so_and_makes_nothing() => HeadlessSession.On(async () =>
     {
@@ -158,6 +196,12 @@ public sealed class VariableSourceTests
     }
 
     private static List<string> Tags(AppVaultSession session) => session.Read(vault => vault.Tags(_resend)?.ToList() ?? [], []);
+
+    private static void SeedWithoutClash(Vault vault)
+    {
+        Seed(vault);
+        Assert.True(vault.RemoveTags(_backup, ["env:billing:prod"]));
+    }
 
     private static void Seed(Vault vault)
     {

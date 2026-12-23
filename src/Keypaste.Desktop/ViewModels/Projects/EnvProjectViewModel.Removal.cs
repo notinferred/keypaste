@@ -12,8 +12,8 @@ internal sealed partial class EnvProjectViewModel
     // As many of a stage's own variables as its sheet names before it counts the rest.
     private const int _mostNamed = 3;
 
-    /// <summary>Told the project and the stage renamed or removed, by its old name, or null once the project is deleted, so a terminal allowed to load it asks again.</summary>
-    internal Action<string, string?>? EndTerminalGrants { get; init; }
+    /// <inheritdoc cref="ProjectConnections.TerminalGrantsOf"/>
+    internal Func<string, string?, Action>? TerminalGrantsOf { get; init; }
 
     /// <summary>What the sheet asks, or null while none waits for an answer.</summary>
     [ObservableProperty]
@@ -42,10 +42,11 @@ internal sealed partial class EnvProjectViewModel
         var deletion = ProjectDeletion.Preview(vault, Name);
         Removal = new ProjectRemoval(
             UseText.DeleteEnvironment(DisplayName),
-            Strings.DeleteProjectStatement,
+            deletion.Recycles || deletion.ToTrash.Count == 0 ? Strings.DeleteProjectStatement : Strings.DeleteProjectErasingStatement,
             [
                 new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
                 .. Seal.AllowedFolders.Select(folder => new ProjectRemovalRow("folder", folder.Shown, Strings.LinkedFolder)),
+                .. Unprotected(deletion.Loosened),
             ],
             UseText.DeleteNamed(DisplayName),
             () => DeleteAsync(deletion));
@@ -99,10 +100,15 @@ internal sealed partial class EnvProjectViewModel
                 .. named.Select(key => new ProjectRemovalRow("key", key, fate)),
                 .. typed.Count > named.Count ? [new ProjectRemovalRow("key", UseText.AndMore(typed.Count - named.Count), string.Empty) { IsName = false }] : Array.Empty<ProjectRemovalRow>(),
                 .. linked > 0 ? [new ProjectRemovalRow("link", UseText.LinkedValues(linked), linked == 1 ? Strings.ItsItemStays : Strings.TheirItemsStay) { IsName = false }] : Array.Empty<ProjectRemovalRow>(),
+                .. Unprotected(removal.Loosened),
             ],
             UseText.RemoveNamed(shown),
             () => RemoveStageAsync(removal));
     }
+
+    /// <summary>The row for items left in no protected stage, or none.</summary>
+    private static IEnumerable<ProjectRemovalRow> Unprotected(IReadOnlyList<EntryName> loosened) =>
+        loosened.Count == 0 ? [] : [new ProjectRemovalRow("lock-open", UseText.FirstNames([.. loosened.Select(TitleOf)]), Strings.AgentsMayNotHaveToAsk) { IsName = false }];
 
     [RelayCommand(CanExecute = nameof(IsConfirmingRemoval))]
     private async Task ConfirmRemovalAsync()
@@ -127,12 +133,14 @@ internal sealed partial class EnvProjectViewModel
 
     private async Task DeleteAsync(ProjectDeletion deletion)
     {
+        var endGrants = TerminalGrantsOf?.Invoke(Name, null);
+
         if ((deletion.ToTrash.Count > 0 || deletion.ToUntag.Count > 0) && !await RemovedAsync(deletion.TryApply, "delete it again").ConfigureAwait(true))
         {
             return;
         }
 
-        EndTerminalGrants?.Invoke(Name, null);
+        endGrants?.Invoke();
         _report(Seal.RemoveAll());
         _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
         Deleted?.Invoke();
@@ -140,12 +148,14 @@ internal sealed partial class EnvProjectViewModel
 
     private async Task RemoveStageAsync(StageRemoval removal)
     {
+        var endGrants = TerminalGrantsOf?.Invoke(Name, removal.Stage);
+
         if (!await RemovedAsync(removal.TryApply, "remove it again").ConfigureAwait(true))
         {
             return;
         }
 
-        EndTerminalGrants?.Invoke(Name, removal.Stage);
+        endGrants?.Invoke();
         ReloadWithProjects();
 
         if (string.Equals(SelectedProfile, removal.Stage, StringComparison.Ordinal))

@@ -744,6 +744,9 @@ internal static class UseText
     /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
     internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
 
+    /// <summary>The same once no protected stage holds the item: whether an agent still has to ask is then its rules' to say, an answer kept with Always allow included.</summary>
+    internal static string TookOutOfProtection(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutOfProtectionValue, item, stage);
+
     /// <summary>"Tag an item from your vault into dev", over the search that adds one.</summary>
     internal static string TagAnItemInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TagAnItemIntoValue, stage);
 
@@ -768,8 +771,8 @@ internal static class UseText
     /// <summary>"Rename to release".</summary>
     internal static string RenameToName(string name) => string.Format(CultureInfo.CurrentCulture, Strings.RenameToName, name);
 
-    // Three names, then how many more, so a sentence about many stays one sentence.
-    private static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
+    /// <summary>"Postgres and Resend", or three names and how many more, so what is said of many stays one sentence.</summary>
+    internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
         ? Listed(names)
         : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
 

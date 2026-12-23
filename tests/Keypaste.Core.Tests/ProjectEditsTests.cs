@@ -13,6 +13,7 @@ public sealed class ProjectEditsTests : IDisposable
 {
     private static readonly EntryName _stripe = new("services", "Stripe");
     private static readonly EntryName _shared = new("env/acme", "shared");
+    private static readonly EntryName _outside = new("work", "Outside");
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-project-edits-").FullName;
     private readonly Vault _vault;
@@ -30,6 +31,13 @@ public sealed class ProjectEditsTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = _shared.GroupPath, Title = _shared.Title });
         Assert.True(_vault.AddTag(_shared, "env:acme"));
         Assert.True(_vault.AddTag(_shared, "env:other"));
+    }
+
+    /// <summary>An item in no project whose field holds <paramref name="value"/>.</summary>
+    private void Refer(string value)
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = _outside.GroupPath, Title = _outside.Title });
+        Assert.True(_vault.SetFields(_outside, [new FieldWrite("KEY", value)]));
     }
 
     public void Dispose()
@@ -212,6 +220,101 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(root, followed?.Source);
     }
 
+    [Fact]
+    public void An_own_item_referenced_from_outside_stays_when_its_project_is_deleted()
+    {
+        var held = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == ProjectVariables.Home("acme", "prod"));
+        Refer(FieldReferences.To(held, "API_KEY"));
+
+        var deletion = ProjectDeletion.Preview(_vault, "acme");
+        Assert.Equal([ProjectVariables.Home("acme", "dev")], deletion.ToTrash);
+        Assert.True(deletion.TryApply(_vault, out var problem), problem);
+
+        Assert.Null(_vault.FollowReference(_outside, "KEY")?.Refusal);
+        Assert.Empty(_vault.Tags(held)!);
+        Assert.DoesNotContain(ProjectCatalog.Read(_vault).Projects, project => project.Name == "acme");
+    }
+
+    /// <summary>A reference that finds its item by text is one keypaste does not follow, and KeePass apps do.</summary>
+    [Theory]
+    [InlineData("{REF:P@T:Signing root}")]
+    [InlineData("{ref:p@t:signing}")]
+    [InlineData("Bearer {REF:P@T:\"root\"} and more")]
+    [InlineData("{REF:P@U:deploy-bot}")]
+    [InlineData("{REF:P@O:held-elsewhere}")]
+    public void An_own_item_a_reference_finds_by_its_text_stays(string reference)
+    {
+        var own = new EntryName(EnvConvention.GroupPath("acme"), "Signing root");
+        _vault.AddEntry(new VaultEntry { GroupPath = own.GroupPath, Title = own.Title, Username = "deploy-bot", Password = "p" });
+        Assert.True(_vault.SetFields(own, [new FieldWrite("NOTE", "held-elsewhere")]));
+        Assert.True(_vault.AddTag(own, "env:acme:prod"));
+
+        Assert.Contains(own, StageRemoval.Preview(_vault, "acme", "prod").ToTrash);
+        Refer(reference);
+
+        Assert.DoesNotContain(own, StageRemoval.Preview(_vault, "acme", "prod").ToTrash);
+        Assert.DoesNotContain(own, ProjectDeletion.Preview(_vault, "acme").ToTrash);
+    }
+
+    [Theory]
+    [InlineData("{REF:P@T:Some other}")]
+    [InlineData("{REF:P@U:Signing root}")]
+    [InlineData("Signing root")]
+    public void Text_that_finds_no_own_item_keeps_none(string value)
+    {
+        Refer(value);
+
+        Assert.Contains(ProjectVariables.Home("acme", "prod"), StageRemoval.Preview(_vault, "acme", "prod").ToTrash);
+    }
+
+    /// <summary>An item kept for its reference is still there, untagged, and a new project of the name leaves it alone.</summary>
+    [Fact]
+    public void A_new_project_of_the_deleted_name_never_writes_into_an_item_that_stayed()
+    {
+        var held = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == ProjectVariables.Home("acme", "dev"));
+        Refer(FieldReferences.To(held, "API_KEY"));
+        Assert.True(ProjectDeletion.Preview(_vault, "acme").TryApply(_vault, out var problem), problem);
+
+        Assert.Null(new EnvStore(_vault).Set("acme", "dev", "API_KEY", "new").Refusal);
+
+        Assert.Equal("dev-key", _vault.ReadField(held, "API_KEY"));
+        Assert.Equal("new", EnvResolution.List(_vault, "acme", "dev").Variables.Single().Value);
+    }
+
+    /// <summary>An item leaves protection when the edit takes its last protecting tag, and only then.</summary>
+    [Fact]
+    public void Items_left_in_no_protected_stage_are_named()
+    {
+        Assert.Equal([_stripe], StageRemoval.Preview(_vault, "acme", "prod").Loosened);
+        Assert.Equal([_stripe], ProjectDeletion.Preview(_vault, "acme").Loosened);
+
+        var shown = StageRemoval.Preview(_vault, "acme", "prod");
+        Assert.True(_vault.AddTag(_stripe, "env:other:prod"));
+
+        Assert.Empty(StageRemoval.Preview(_vault, "acme", "prod").Loosened);
+        Assert.Empty(ProjectDeletion.Preview(_vault, "acme").Loosened);
+        Assert.False(shown.TryApply(_vault, out _));
+    }
+
+    /// <summary>Two own items of one name, only one of them referenced: that one stays untagged and the other goes.</summary>
+    [Fact]
+    public void Of_two_own_items_of_one_name_only_the_referenced_one_stays()
+    {
+        var home = ProjectVariables.Home("acme", "prod");
+        var kept = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == home);
+        _vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
+        _vault.Save();
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index));
+        var twin = index!.Select(item => item.Listing.Name).Single(entry => entry == home && entry.Uuid != kept.Uuid);
+        Assert.True(_vault.AddTag(twin, "env:acme:prod"));
+        Refer(FieldReferences.To(kept, "API_KEY"));
+
+        var removal = StageRemoval.Preview(_vault, "acme", "prod");
+
+        Assert.Equal([twin.Uuid], removal.ToTrash.Select(entry => entry.Uuid));
+        Assert.Contains(kept.Uuid, removal.ToUntag.Select(member => member.Entry.Uuid));
+    }
+
     [Theory]
     [InlineData("dev", "dev can't be removed")]
     [InlineData("qa", "no item is in acme/qa")]
@@ -242,14 +345,28 @@ public sealed class ProjectEditsTests : IDisposable
         var file = Path.Combine(_directory, EnvReferenceFile.FileName);
         File.WriteAllText(file, "# kept\nAPI_KEY=kp://acme/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://acme/prod/API_KEY\"\nPLAIN=value\n");
 
-        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
+        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
         Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
         Assert.Equal("# kept\nAPI_KEY=kp://billing/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://billing/prod/API_KEY\"\nPLAIN=value\n", File.ReadAllText(file));
 
         File.WriteAllText(file, "API_KEY=kp://billing/prod/API_KEY\nOTHER=kp://billing/dev/OTHER\n");
-        Assert.Equal(1, ProjectReferenceRename.PlanStage(_vault, file, "billing", "prod", "qa", out var staged));
+        Assert.Equal(1, ProjectReferenceRename.PlanStage(_vault, file, "billing", "prod", "qa", out var staged, out _));
         Assert.Equal("API_KEY=kp://billing/qa/API_KEY\nOTHER=kp://billing/dev/OTHER\n", staged);
 
+    }
+
+    [Fact]
+    public void A_file_that_cant_be_read_says_why_and_a_missing_one_is_nothing_to_rename()
+    {
+        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
+
+        Assert.Equal(0, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out _, out var problem));
+        Assert.Empty(problem);
+
+        File.WriteAllBytes(file, [0x41, 0x3D, 0xC3, 0x28]);
+        Assert.Equal(0, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out problem));
+        Assert.Empty(text);
+        Assert.NotEmpty(problem);
     }
 
     [Fact]
@@ -261,7 +378,7 @@ public sealed class ProjectEditsTests : IDisposable
         File.WriteAllText(file, SealedEnvFile.Write(ProjectSealKey.Current(_vault, made.Record!)!.Key, ProjectSealKey.Current(_vault, made.Record!)!.Id, "acme", made.Record!.Id, ["KEY=kp://acme/API_KEY"]));
 
         Assert.True(ProjectRename.Preview(_vault, "acme", "billing").TryApply(_vault, out var problem), problem);
-        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
+        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
         Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
 
         Assert.StartsWith($"[billing id={made.Record.Id}]\nKEY=kp://billing/API_KEY\n# keypaste-seal: 1 ", File.ReadAllText(file), StringComparison.Ordinal);
@@ -277,7 +394,7 @@ public sealed class ProjectEditsTests : IDisposable
         _vault.Save();
         File.WriteAllText(file, made.Text!.Replace("\n#", "\nEXTRA=kp://acme/API_KEY\n#", StringComparison.Ordinal));
 
-        Assert.Equal(1, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
+        Assert.Equal(1, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
 
         Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(text), out var sealedFile, out _));
         Assert.Equal(EnvSealCheck.Broken, sealedFile!.TryVerify(_vault, out _, out _));

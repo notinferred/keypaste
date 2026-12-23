@@ -1615,6 +1615,7 @@
   <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="DeleteProjectStatement" xml:space="preserve"><value>Removes the project and everything listed. The items its values come from stay.</value></data>
+  <data name="DeleteProjectErasingStatement" xml:space="preserve"><value>Removes the project and everything listed, and erases the values typed in it. The items its values come from stay.</value></data>
   <data name="NewProjectInValue" xml:space="preserve"><value>New project in {0}</value></data>
   <data name="ReadingFolderValue" xml:space="preserve"><value>Reading {0}…</value></data>
   <data name="ProjectExistsValue" xml:space="preserve"><value>{0} already exists.</value></data>
@@ -1687,10 +1688,12 @@
   <data name="LinkedValuesOne" xml:space="preserve"><value>{0} linked value</value></data>
   <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
+  <data name="AgentsMayNotHaveToAsk" xml:space="preserve"><value>agents may no longer have to ask</value></data>
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
   <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
+  <data name="TookOutOfProtectionValue" xml:space="preserve"><value>Took {0} out of {1}. Agents may no longer have to ask for it.</value></data>
   <data name="CouldNotUndoTagsValue" xml:space="preserve"><value>{0} changed since, so nothing was undone.</value></data>
   <data name="TagAnItemIntoValue" xml:space="preserve"><value>Tag an item from your vault into {0}</value></data>
   <data name="InStagesValue" xml:space="preserve"><value>in {0}</value></data>

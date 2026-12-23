@@ -1177,7 +1177,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     GeneratorPreferences = Preferences,
                     RunCommandCopied = OfferCliLink,
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                    EndTerminalGrants = (project, stage) => EndShellGrants(itemsVault, project, stage),
+                    TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
                     OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
                 }),
