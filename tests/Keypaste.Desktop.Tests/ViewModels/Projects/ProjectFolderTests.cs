@@ -637,8 +637,8 @@ public sealed class ProjectFolderTests : IDisposable
         _session.Unlocked!.Save();
         AllowFolder();
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_KEY=kp://acme-api/prod/API_KEY\n");
-        List<(string Project, string Stage)> ended = [];
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { StageRenamed = (project, stage) => ended.Add((project, stage)) });
+        List<(string Project, string? Stage)> ended = [];
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { EndTerminalGrants = (project, stage) => ended.Add((project, stage)) });
         screen.OpenCommand.Press("acme-api");
         var project = screen.OpenProject!;
         var prod = project.Columns.Single(column => column.Name == "prod");

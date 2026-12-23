@@ -391,7 +391,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 GeneratorPreferences = _connections.GeneratorPreferences,
                 RunCommandCopied = _connections.RunCommandCopied,
                 ShellHookNeedsLink = _connections.ShellHookNeedsLink,
-                StageRenamed = _connections.StageRenamed,
+                EndTerminalGrants = _connections.EndTerminalGrants,
                 AskDiscard = _connections.AskDiscard,
                 Renamed = renamed =>
                 {

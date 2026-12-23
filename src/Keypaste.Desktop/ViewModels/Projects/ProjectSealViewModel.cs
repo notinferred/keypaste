@@ -168,6 +168,27 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Removes every folder's link to the project, as deleting it does.</summary>
+    /// <returns>Why one was left, or null.</returns>
+    internal string? RemoveAll()
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault || _session.FoldersOf(vault) is not { } folders || ProjectRecords.Find(vault, Project) is not { } record)
+        {
+            return null;
+        }
+
+        string? left = null;
+
+        foreach (var allow in folders.All().Where(allow => Names(vault, allow, record)))
+        {
+            left = folders.TryRemove(allow, out var problem) ? left : problem;
+        }
+
+        return left;
+    }
+
     /// <summary>Whether an allow names this project, by any of its records' IDs.</summary>
     private static bool Names(Vault vault, FolderAllowance allow, ProjectRecord record) =>
         ProjectRecords.FindById(vault, allow.ProjectId) is { } named && string.Equals(named.Id, record.Id, StringComparison.Ordinal);

@@ -1061,8 +1061,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand CancelRenameCommand { get; }
 
-    /// <summary>Told the environment and a stage's old name once the stage is renamed, so a terminal allowed to load it asks again.</summary>
-    internal Action<string, string>? StageRenamed { get; init; }
+    /// <summary>Told the project and the stage renamed or removed, by its old name, or null once the project is deleted, so a terminal allowed to load it asks again.</summary>
+    internal Action<string, string?>? EndTerminalGrants { get; init; }
 
     /// <summary>The stage whose name is being edited in place, or null.</summary>
     [ObservableProperty]
@@ -1196,7 +1196,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
         }
 
-        StageRenamed?.Invoke(Name, rename.Stage);
+        EndTerminalGrants?.Invoke(Name, rename.Stage);
         RenamingStage = null;
         _stageRename = null;
         ReloadWithProjects();
@@ -1231,11 +1231,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The question Delete… asks, naming the environment.</summary>
     internal string DeleteQuestion => UseText.DeleteEnvironment(DisplayName);
 
-    /// <summary>What Delete project… lists as going (422a): the stages with how many there are and the variables, then the linked folder.</summary>
+    /// <summary>What Delete project… lists as going (422a): the stages with how many there are and the variables, then each linked folder.</summary>
     internal IReadOnlyList<ProjectDeleteRow> DeleteRows =>
     [
         new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
-        .. Folder.Folder is not null ? [new ProjectDeleteRow("folder", Folder.FolderTip, Strings.LinkedFolder)] : Array.Empty<ProjectDeleteRow>(),
+        .. Seal.AllowedFolders.Select(folder => new ProjectDeleteRow("folder", folder.Shown, Strings.LinkedFolder)),
     ];
 
     /// <summary>Delete's button, naming the project it deletes.</summary>
@@ -1364,7 +1364,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             }
         }
 
-        _report(null);
+        EndTerminalGrants?.Invoke(Name, null);
+        _report(Seal.RemoveAll());
         _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
         Deleted?.Invoke();
     }

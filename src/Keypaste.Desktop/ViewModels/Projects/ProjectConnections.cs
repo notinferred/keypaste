@@ -13,8 +13,8 @@ internal sealed record ProjectConnections
 
     internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
 
-    /// <summary>Told a project and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
-    internal Action<string, string>? StageRenamed { get; init; }
+    /// <summary>Told a project and the stage renamed or removed, by its old name, or null once the whole project is deleted, so the approver ends terminals' grants to load it.</summary>
+    internal Action<string, string?>? EndTerminalGrants { get; init; }
 
     /// <summary>How the window asks "Discard …?" before something loses what was typed: the draft, what discards it, then what keeps it; none to lose it unasked.</summary>
     internal Action<string, Action, Action?>? AskDiscard { get; init; }

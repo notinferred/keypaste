@@ -359,14 +359,14 @@ public sealed class NewProjectTests : IDisposable
         var preferences = new DesktopPreferences(_fixture.Home);
         var git = new NoMatches();
         Action copied = () => { };
-        Action<string, string> renamed = (_, _) => { };
+        Action<string, string?> renamed = (_, _) => { };
 
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
         {
             GeneratorPreferences = preferences,
             RunCommandCopied = copied,
             ShellHookNeedsLink = () => true,
-            StageRenamed = renamed,
+            EndTerminalGrants = renamed,
             FolderGit = git,
         });
 
@@ -374,7 +374,7 @@ public sealed class NewProjectTests : IDisposable
         Assert.Equal("acme-api", project.Name);
         Assert.Equal(
             (renamed, copied, preferences, true, git),
-            (project.StageRenamed, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
+            (project.EndTerminalGrants, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
     }
 
     [Fact]

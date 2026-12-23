@@ -345,7 +345,38 @@ public sealed class OpenVaultsTests : IDisposable
 
     /// <summary>A terminal attached to one vault holds its grant there for a folder whose project is in the other: renaming the stage in the other ends it.</summary>
     [Fact]
-    public async Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds()
+    public Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
+        project.StageRenameTo = "qa";
+        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        Assert.Equal("qa", project.SelectedProfile);
+    });
+
+    /// <summary>Deleting the project ends it too, whichever stage the terminal loaded.</summary>
+    [Fact]
+    public Task Deleting_a_project_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.BeginDeleteCommand.Press();
+        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        Assert.Empty(_acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
+    });
+
+    /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>
+    [Fact]
+    public Task A_delete_whose_save_fails_leaves_the_grant() => EndsTheGrantAsync(
+        async project =>
+        {
+            project.BeginDeleteCommand.Press();
+            var held = File.ReadAllBytes(AcmePath);
+            File.WriteAllText(AcmePath, "not a vault");
+            await project.ConfirmDeleteCommand.ExecuteAsync(null);
+            File.WriteAllBytes(AcmePath, held);
+            Assert.Equal(["acme-api"], _acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
+        },
+        ends: false);
+
+    private async Task EndsTheGrantAsync(Func<EnvProjectViewModel, Task> change, bool ends = true)
     {
         UnlockBoth();
         _peer = DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
@@ -365,12 +396,9 @@ public sealed class OpenVaultsTests : IDisposable
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
         ShowIn(shell, "acme", ItemPlace.Environments);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        await change(project);
 
-        Assert.Equal("qa", project.SelectedProfile);
-        Assert.False((await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
+        Assert.Equal(!ends, (await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
     }
 
     [Fact]

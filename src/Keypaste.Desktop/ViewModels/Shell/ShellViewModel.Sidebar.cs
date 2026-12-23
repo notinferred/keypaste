@@ -561,20 +561,20 @@ internal sealed partial class ShellViewModel
     private AppAuthority? AuthorityOf(AppVaultSession session) =>
         OpenOf(session)?.Authority ?? (ReferenceEquals(session, _session) ? Authority : null);
 
-    /// <summary>Ends terminals' grants to load a stage just renamed, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
+    /// <summary>Ends terminals' grants to load a stage just renamed or removed, or any of a project just deleted, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
     /// <param name="vault">The vault the stage is in.</param>
     /// <param name="project">The project.</param>
-    /// <param name="stage">The stage's old name.</param>
-    private void EndShellGrants(AppVaultSession vault, string project, string stage)
+    /// <param name="stage">The stage's old name, or null for every stage.</param>
+    private void EndShellGrants(AppVaultSession vault, string project, string? stage)
     {
-        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } renamed)
+        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } gone)
         {
             return;
         }
 
         foreach (var authority in Vaults?.All.Select(open => open.Authority) ?? (Authority is { } only ? [only] : []))
         {
-            authority.EndShellGrants(renamed);
+            authority.EndShellGrants(gone);
         }
     }
 

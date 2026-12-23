@@ -816,7 +816,7 @@
 
   <!-- Delete project… asks first, as a sheet over the window (422a): the stages and variables that go, then the linked folder; Cancel first and
        holding the keyboard, and Delete never answers Return. -->
-  <ctl:WindowSheet Name="DeleteSheet" IsOpen="{Binding OpenProject.IsConfirmingDelete, FallbackValue=False}">
+  <ctl:WindowSheet Name="DeleteSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsConfirmingDelete, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
       <StackPanel Name="DeleteQuestion" Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
                   ctl:FormKeys.Cancel="{Binding CancelDeleteCommand, FallbackValue={x:Null}}">

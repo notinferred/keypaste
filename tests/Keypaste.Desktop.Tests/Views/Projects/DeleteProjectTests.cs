@@ -1,0 +1,94 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Projects;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Projects;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+/// <summary>Delete project… asks in a sheet that lists what goes, and does all of it or nothing.</summary>
+[Collection(nameof(ScreenDrawing))]
+[Trait("Level", "UI")]
+public sealed class DeleteProjectTests
+{
+    [Fact]
+    public Task The_sheet_lists_the_linked_folder_and_deleting_unlinks_it() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-link-");
+        Link(shell);
+        var project = shell.OpenProject();
+
+        project.BeginDeleteCommand.Press();
+        shell.Settle();
+
+        Assert.True(shell.Named<Button>("CancelDelete").IsFocused);
+        Assert.Equal(["dev", "work"], project.DeleteRows.Select(row => Path.GetFileName(row.Name)));
+        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Empty(Names(shell.Session));
+        Assert.Empty(Links(shell));
+    });
+
+    [Fact]
+    public Task A_failed_save_deletes_nothing_and_keeps_the_link() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-fails-");
+        Link(shell);
+        var project = shell.OpenProject();
+        project.BeginDeleteCommand.Press();
+        File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+
+        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(["billing"], Names(shell.Session));
+        Assert.Equal(RenderedShell.EnvValue, shell.Session.Read(vault => EnvResolution.List(vault, "billing", "dev").Variables.Single().Value, null));
+        Assert.Single(Links(shell));
+        Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
+    });
+
+    [Fact]
+    public Task Locking_the_vault_midway_closes_the_sheet_and_deletes_nothing() => ImportWithTwoVaultsTests.WithAcmeInView((shell, acme, _) =>
+    {
+        shell.OpenProject().BeginDeleteCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Named<Button>("ConfirmDelete").IsEffectivelyVisible);
+
+        shell.Shell.Vaults!.LockAlone(acme);
+        shell.Shell.CountWhenAVaultChanged();
+        shell.Settle();
+
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ConfirmDelete" && button.IsEffectivelyVisible);
+        Assert.Equal(["billing"], Names(shell.Session));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Only_the_vault_in_views_project_goes() => ImportWithTwoVaultsTests.WithAcmeInView(async (shell, acme, _) =>
+    {
+        var project = shell.OpenProject();
+        project.BeginDeleteCommand.Press();
+        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(["shop"], Names(acme.Session));
+        Assert.Equal(["billing"], Names(shell.Session));
+    });
+
+    private static IReadOnlyList<string> Names(AppVaultSession session) => session.Read(vault => ProjectCatalog.Read(vault).Names, []);
+
+    private static IReadOnlyList<FolderAllowance> Links(RenderedShell shell) => shell.Session.Read(vault => shell.Session.FoldersOf(vault)!.All(), []);
+
+    private static void Link(RenderedShell shell)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(shell.Home, "work")).FullName;
+        shell.Session.Write(vault => ProjectSealKey.Ensure(vault, "billing").Changed, changed => changed);
+        using var read = shell.Session.Read();
+        Assert.True(shell.Session.FoldersOf(read.Vault!)!.TryAllow(folder, ProjectRecords.Find(read.Vault!, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out var problem), problem);
+    }
+}
