@@ -462,47 +462,4 @@
   <Style Selector="Border.terms-foot > Grid.sheet-foot">
     <Setter Property="Margin" Value="0" />
   </Style>
-
-  <Style Selector="StackPanel.migration-group">
-    <Setter Property="Margin" Value="{StaticResource KpMigrationGroupMargin}" />
-  </Style>
-  <Style Selector="TextBlock.migration-label">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Border.migration-row">
-    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpMigrationRowPadding}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(n+2) > Border.migration-row">
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
-  </Style>
-  <Style Selector="ctl|KpIcon.migration-mark">
-    <Setter Property="Margin" Value="{StaticResource KpMigrationMarkMargin}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="ItemsControl.migration-sealed ctl|KpIcon.migration-mark">
-    <Setter Property="IsVisible" Value="True" />
-    <Setter Property="Icon" Value="check" />
-    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-  </Style>
-  <Style Selector="ItemsControl.migration-stage ctl|KpIcon.migration-mark">
-    <Setter Property="IsVisible" Value="True" />
-    <Setter Property="Icon" Value="alert-triangle" />
-    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
-  </Style>
-  <Style Selector="Grid.migration-details">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpMigrationColumnGap}" />
-    <Setter Property="RowSpacing" Value="{StaticResource KpMigrationHelperGap}" />
-  </Style>
-  <Style Selector="TextBlock.migration-end">
-    <Setter Property="TextAlignment" Value="Right" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
 </Styles>

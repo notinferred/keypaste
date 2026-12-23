@@ -1168,19 +1168,6 @@
   <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
   <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key? The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
   <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
-  <data name="ProjectFoldersNowLinkByASealedFile" xml:space="preserve"><value>Project folders now link by a sealed file</value></data>
-  <data name="MovedProjectFoldersValue" xml:space="preserve"><value>keypaste 1.0.1 moved {0}'s project folders from this computer's list into each folder's .env.keypaste.</value></data>
-  <data name="SealedAndAllowedValue" xml:space="preserve"><value>Sealed and allowed · {0}</value></data>
-  <data name="NowLoadsDevValue" xml:space="preserve"><value>Now loads dev · {0}</value></data>
-  <data name="LeftAloneValue" xml:space="preserve"><value>Left alone · {0}</value></data>
-  <data name="WaitingValue" xml:space="preserve"><value>Waiting · {0}</value></data>
-  <data name="ItLoadedStageValue" xml:space="preserve"><value>It loaded {0}. In that folder, keypaste stage {0} picks it again.</value></data>
-  <data name="SealedWhenYouUnlockValue" xml:space="preserve"><value>vault {0} · sealed when you unlock it</value></data>
-  <data name="HeaderAdded" xml:space="preserve"><value>header added</value></data>
-  <data name="StageNamedReferencesFollowTheStage" xml:space="preserve"><value>its references follow the stage chosen</value></data>
-  <data name="DidntLoadOnEntry" xml:space="preserve"><value>didn't load on its own</value></data>
-  <data name="OldListStaysUntilNextRelease" xml:space="preserve"><value>The old list stays as projects.json.1.0.0 until the next release.</value></data>
-  <data name="OpenProjects" xml:space="preserve"><value>Open Projects</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
   <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>

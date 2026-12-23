@@ -42,7 +42,7 @@ internal abstract class SheetWindow : PromptWindow
         ScalingChanged += (_, _) => frame.CheckScreen();
     }
 
-    // A long document or migration result scrolls at the chosen zoom, which the number of rows must never reduce.
+    // A long document scrolls at the chosen zoom, which its length must never reduce.
     private sealed class SheetFrame : LayoutTransformControl
     {
         private readonly SheetWindow _window;

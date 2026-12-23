@@ -432,7 +432,6 @@ public sealed class DoctorVerbTests : IDisposable
 
         File.WriteAllText(KeypasteHome.SharedAgentsPath(Home), "this is not toml\n");
         File.WriteAllText(KeypasteHome.RecentPath(Home), "[[vault]]\n");
-        File.WriteAllText(KeypasteHome.ProjectsPath(Home), "{}");
         File.WriteAllText(KeypasteHome.RecommendationsPath(Home), "[]");
         File.WriteAllText(KeypasteHome.PolicyPath(Home), "[[agent]]\n");
 

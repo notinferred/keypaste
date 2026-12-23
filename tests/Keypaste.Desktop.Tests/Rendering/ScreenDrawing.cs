@@ -37,7 +37,6 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.Tests.ViewModels.Items;
-using Keypaste.Desktop.Tests.ViewModels.Sheets;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -2181,7 +2180,6 @@ internal static partial class ScreenDrawing
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
         DrawWindow(new AboutWindow(), output, "00d-about-window");
-        DrawWindow(new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { }), output, "91b6-migration-summary");
 
         var run = new RunPrompt
         {

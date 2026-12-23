@@ -1276,9 +1276,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return entries;
     }
 
-    /// <summary>Projects, on the vault in view: where the migration summary's Open Projects goes.</summary>
-    internal void OpenProjects() => Leave(() => MoveTo(Destinations.Of(DestinationKind.EnvSets)));
-
     /// <summary>Shows Agents with one agent's settings open on its row.</summary>
     /// <param name="agent">The agent's name.</param>
     internal void OpenAgentSettings(string agent) => Leave(() =>

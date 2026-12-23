@@ -1,6 +1,5 @@
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Home;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
@@ -65,7 +64,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         Assert.Equal(_folder, folder.Folder);
         Assert.Equal(Path.Combine(_folder, EnvReferenceFile.FileName), folder.ReferencePath);
-        Assert.False(File.Exists(KeypasteHome.ProjectsPath(_fixture.Home)));
+        Assert.False(File.Exists(Path.Combine(_fixture.Home, "projects.json")));
     }
 
     [Fact]

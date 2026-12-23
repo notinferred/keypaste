@@ -1,25 +1,22 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core;
-using Keypaste.Core.Home;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.ViewModels.Sheets;
-using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.ClosingTheMainWindowTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// A home release 1.0.0 left, with folders linked in projects.json, unlocked in the app: each folder of that vault holds a sealed
-/// <c>.env.keypaste</c> and this computer's Yes, the migration summary shows once, and the emptied list is kept as projects.json.1.0.0.
+/// A home release 1.0.0 left, with folders linked in projects.json, unlocked in the app: the list and the folders' files stay as 1.0.0
+/// wrote them, no folder is allowed, and no window opens.
 /// The published 1.0.0 binaries making that home are exercise-desktop-upgrade.sh's, on CI; here the home is written as 1.0.0 wrote it.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class UpgradeFromOneZeroZeroTests
 {
     [Fact]
-    public Task A_1_0_0_home_with_linked_folders_unlocks_into_sealed_files_and_one_summary() =>
+    public Task A_1_0_0_home_with_linked_folders_unlocks_with_its_list_and_files_untouched_and_no_folder_allowed() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -46,8 +43,7 @@ public sealed class UpgradeFromOneZeroZeroTests
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             var home = app.Authority!.Session.Home;
-            var projects = KeypasteHome.ProjectsPath(home);
-            var kept = ProjectsJsonMigration.KeptPath(home);
+            var projects = Path.Combine(home, "projects.json");
 
             try
             {
@@ -63,43 +59,32 @@ public sealed class UpgradeFromOneZeroZeroTests
                     }
                     """);
 
-                Unlock(app, vault);
-                await Until(() => lifetime.Windows.Any(window => window is MigrationSummaryWindow));
+                var code = Path.GetDirectoryName(plain)!;
+                var before = Snapshot(code, projects);
 
-                var window = lifetime.Windows.OfType<MigrationSummaryWindow>().Single();
-                var summary = Assert.IsType<MigrationSummaryViewModel>(window.DataContext);
-                Assert.Equal(2, summary.Sealed.Count);
-                Assert.Equal("It loaded staging. In that folder, keypaste stage staging picks it again.", Assert.Single(summary.NowDev).Helper);
-                Assert.Equal("its file names project legacy-old", Assert.Single(summary.Left).End);
-                Assert.True(summary.HasKeptNote);
-
-                foreach (var folder in new[] { plain, referenced, staging })
+                // Twice, since work started by the first unlock may still be running when it returns.
+                for (var unlock = 0; unlock < 2; unlock++)
                 {
-                    var lines = File.ReadAllLines(Path.Combine(folder, EnvReferenceFile.FileName));
-                    Assert.StartsWith("[myapp id=", lines[0], StringComparison.Ordinal);
-                    Assert.StartsWith("# keypaste-seal: 1 ", lines[^1], StringComparison.Ordinal);
-                    Assert.True(app.Authority.Session.Read(open => app.Authority.Session.FoldersOf(open)!.Of(folder) is not null, false));
+                    Unlock(app, vault);
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+                    Assert.DoesNotContain(lifetime.Windows, window => window is not MainWindow);
+                    Assert.Equal(before, Snapshot(code, projects));
+                    Assert.Equal([projects], Directory.EnumerateFiles(home, "projects.json*"));
+                    Assert.All([plain, referenced, staging, legacy], folder =>
+                        Assert.True(app.Authority.Session.Read(open => app.Authority.Session.FoldersOf(open)!.Of(folder) is null, false)));
+                    app.Authority.Session.Lock(Keypaste.Desktop.Session.VaultLockReason.Manual);
+                    await Until(() => !app.Authority.Session.IsUnlocked);
                 }
-
-                Assert.Equal("DB=kp://legacy-old/dev/DATABASE_URL\n", File.ReadAllText(Path.Combine(legacy, EnvReferenceFile.FileName)));
-                Assert.False(File.Exists(projects));
-                Assert.Contains("\"command\": \"npm start\"", File.ReadAllText(kept), StringComparison.Ordinal);
-
-                window.Close();
-
-                // The next unlock finds nothing to move and says nothing.
-                app.Authority.Session.Lock(Keypaste.Desktop.Session.VaultLockReason.Manual);
-                await Until(() => !app.Authority.Session.IsUnlocked);
-                Unlock(app, vault);
-                await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
-                Assert.DoesNotContain(lifetime.Windows, open => open is MigrationSummaryWindow);
             }
             finally
             {
                 File.Delete(projects);
-                File.Delete(kept);
             }
         });
+
+    private static string[] Snapshot(string code, string projects) =>
+        [.. Directory.EnumerateFileSystemEntries(code, "*", SearchOption.AllDirectories).Append(projects).Order(StringComparer.Ordinal)
+            .Select(path => File.Exists(path) ? $"{path} {Convert.ToHexString(File.ReadAllBytes(path))}" : path)];
 
     private static string Folder(TempVault fixture, string name) =>
         PathIdentity.Canonical(Directory.CreateDirectory(Path.Combine(fixture.Home, "code", name)).FullName);
