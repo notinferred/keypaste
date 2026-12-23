@@ -11,8 +11,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// New item starts from a template, a preset of fields any of which can be added or removed, saves in any open vault and a folder of
-/// its groups, and makes the item whole in one write with no history item; a refusal writes nothing and keeps the form open.
+/// New item starts from a template, a preset of fields to which others can be added, saves in the vault in view and the folder its
+/// list shows, and makes the item whole in one write with no history item; a refusal writes nothing and keeps the form open.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class NewItemTests : IDisposable
@@ -550,7 +550,6 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsConnectionString),
             nameof(NewItemViewModel.ShowsConnectionStringHelp),
             nameof(NewItemViewModel.ShowsNotes),
-            nameof(NewItemViewModel.HasPresetRows),
             nameof(NewItemViewModel.FieldOptions),
             nameof(NewItemViewModel.HasFieldOptions),
             nameof(NewItemViewModel.PresetCustomFields),
@@ -651,7 +650,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([new EntryField("Cardholder name", false, false)], Reopened(new EntryName(string.Empty, "card")).Fields);
     }
 
-    /// <summary>With several vaults open the form names the vault in view, which the item is saved in; the other's file is not written.</summary>
+    /// <summary>With several vaults open the form names the one in view, which the item is saved in.</summary>
     [Fact]
     public void With_several_vaults_open_a_new_item_names_the_vault_in_view_and_is_saved_there()
     {

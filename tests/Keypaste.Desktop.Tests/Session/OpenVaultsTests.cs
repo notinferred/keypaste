@@ -574,6 +574,41 @@ public sealed class OpenVaultsTests : IDisposable
         static bool Holds(OpenVault vault, string title) => vault.Session.Unlocked!.Find(new EntryName(string.Empty, title)) is not null;
     }
 
+    /// <summary>Favorites and Shared with me list every open vault, so a lock of the vault in view leaves them open, and a new item goes to another, which New's menu names.</summary>
+    [Theory]
+    [InlineData(nameof(ItemPlace.Favorites))]
+    [InlineData(nameof(ItemPlace.Shared))]
+    public void Once_the_vault_in_view_locks_News_menu_names_the_vault_the_item_goes_to(string place)
+    {
+        var workPath = Path.Combine(_fixture.Home, "work.kdbx");
+        using (var work = ClaimedVault.Create(workPath, TempVault.Password))
+        {
+            work.CreateEntry(new VaultEntry { Title = "received", Password = "work-secret-8Kp3" }, [], [Core.Online.ShareReceipt.SharedTag], null);
+            work.Save();
+        }
+
+        UnlockBoth();
+        var third = _vaults.Add();
+        Unlock(third.Session, workPath);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "acme", ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(Enum.Parse<ItemPlace>(place));
+        Assert.Equal("New in acme", shell.NewItemHeading);
+
+        _vaults.LockAlone(_acme);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True(shell.AddsToOneOfSeveralVaults);
+        var heading = shell.NewItemHeading;
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.NewItem!.Title = "added";
+        items.ConfirmAddCommand.Press();
+
+        var holder = Assert.Single(shell.Account.Vaults, vault => vault.Session.Unlocked?.Find(new EntryName(string.Empty, "added")) is not null);
+        Assert.Equal($"New in {holder.Title}", heading);
+    }
+
     /// <summary>An edit of one vault counts its places again, and a vault locked or unlocked since its count is counted with it.</summary>
     [Fact]
     public void An_edit_counts_its_vaults_places_and_a_vault_locked_or_unlocked_since_its_count()

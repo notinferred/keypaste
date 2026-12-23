@@ -156,7 +156,6 @@ public static class Strings
     public static string BrowsersOnThisComputer => Manager.GetString("BrowsersOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string BrowsersThatCanFillLoginsFromThisVault => Manager.GetString("BrowsersThatCanFillLoginsFromThisVault", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromTheFields => Manager.GetString("BuiltFromTheFields", CultureInfo.CurrentUICulture)!;
-    public static string BuiltFromValue => Manager.GetString("BuiltFromValue", CultureInfo.CurrentUICulture)!;
     public static string ByteCount => Manager.GetString("ByteCount", CultureInfo.CurrentUICulture)!;
     public static string ByteCountOne => Manager.GetString("ByteCountOne", CultureInfo.CurrentUICulture)!;
     public static string CanBeShown => Manager.GetString("CanBeShown", CultureInfo.CurrentUICulture)!;
@@ -1153,6 +1152,7 @@ public static class Strings
     public static string SetupPromptForToolValue => Manager.GetString("SetupPromptForToolValue", CultureInfo.CurrentUICulture)!;
     public static string SetupPromptHelp => Manager.GetString("SetupPromptHelp", CultureInfo.CurrentUICulture)!;
     public static string SetupPromptText => Manager.GetString("SetupPromptText", CultureInfo.CurrentUICulture)!;
+    public static string SeveralRestoredWithoutFolder => Manager.GetString("SeveralRestoredWithoutFolder", CultureInfo.CurrentUICulture)!;
     public static string Share => Manager.GetString("Share", CultureInfo.CurrentUICulture)!;
     public static string ShareAddedItemValueToValue => Manager.GetString("ShareAddedItemValueToValue", CultureInfo.CurrentUICulture)!;
     public static string ShareAddedItemValueToValueSkipped => Manager.GetString("ShareAddedItemValueToValueSkipped", CultureInfo.CurrentUICulture)!;

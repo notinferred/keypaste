@@ -61,6 +61,7 @@
   <data name="CloseThisMessage" xml:space="preserve"><value>Close this message</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close window</value></data>
   <data name="RestoredWithoutFolderValue" xml:space="preserve"><value>{0} is back in {1} because its folder is gone.</value></data>
+  <data name="SeveralRestoredWithoutFolder" xml:space="preserve"><value>{0} items are back in {1} because their folders are gone.</value></data>
   <data name="ConfirmNewMasterPassword" xml:space="preserve"><value>Confirm new master password</value></data>
   <data name="ConfirmRemovingThePairingValue" xml:space="preserve"><value>Confirm removing the pairing {0}</value></data>
   <data name="CopyIntoValue" xml:space="preserve"><value>Copy into {0}</value></data>
@@ -1053,7 +1054,6 @@
   <data name="FieldTypeOfValue" xml:space="preserve"><value>Type of {0}</value></data>
   <data name="MoveValueUp" xml:space="preserve"><value>Move {0} up</value></data>
   <data name="MoveValueDown" xml:space="preserve"><value>Move {0} down</value></data>
-  <data name="BuiltFromValue" xml:space="preserve"><value>Built from {0}</value></data>
   <data name="FieldNoLongerProtected" xml:space="preserve"><value>This field will no longer be protected.</value></data>
   <data name="LoginChoiceWindowTitle" xml:space="preserve"><value>keypaste: which login gets the new password</value></data>
   <data name="SiteChangedAPasswordValue" xml:space="preserve"><value>{0} changed a password. Pick the login it belongs to; its old password moves to History.</value></data>

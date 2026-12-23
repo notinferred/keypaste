@@ -1276,7 +1276,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private EntriesViewModel Entries()
     {
         var unlocked = UnlockedSections;
-        var home = _itemsVault.IsLocked && unlocked.Count > 0 ? unlocked[0] : _itemsVault;
+        var home = VaultForItems;
         var spans = _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
@@ -1687,7 +1687,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    /// <summary>Import .env, from Items' "+" menu: into the first project; with none, create one first.</summary>
+    /// <summary>Import .env…, in the File menu: into the first project; with none, create one first.</summary>
     [RelayCommand]
     private void ImportEnv()
     {

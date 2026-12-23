@@ -481,10 +481,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the tags row shows: a tag other than a project's.</summary>
     internal bool HasChipTags => ChipTags.Count > 0;
 
-    /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
+    /// <summary>What leaving would lose: the first form here holding what was typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
     internal string? UnsavedDraft =>
-        IsSaving && (!IsEditing || SaveCommand.IsRunning) ? null : EditDraft() ?? SetTotpDraft()
-        ?? (DraftTag.Trim().Length > 0 ? "this tag" : null);
+        IsSaving && (!IsEditing || SaveCommand.IsRunning) ? null : EditDraft() ?? SetTotpDraft();
 
     internal Func<string?> EditDraft => () =>
     {

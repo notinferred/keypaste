@@ -393,7 +393,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private static readonly string[] _fieldProperties =
     [
         nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
-        nameof(ShowsNotes), nameof(HasPresetRows),
+        nameof(ShowsNotes),
         nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
     ];
 
@@ -407,9 +407,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         new(NewItemField.CustomField, "Custom field", "plus"),
         new(NewItemField.ProtectedField, "Protected field", "shield-check"),
     ];
-
-    /// <summary>Whether any standard field is in the form, whose rows show under the title.</summary>
-    internal bool HasPresetRows => _hasKey || _hasHost || _hasEngine || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || ShowsNotes || CustomFields.Any(custom => custom.IsPreset);
 
     /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a database's Port.</summary>
     internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset && !custom.Trails)];
@@ -694,37 +691,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     partial void OnUsernameChanged(string value) => RefreshDatabaseUrl();
 
     /// <summary>
-    /// Shows in the DATABASE_URL row what Save writes there: placeholders that fill in from the item's own fields when the URL leaves
+    /// Gives the DATABASE_URL field what Save writes there: placeholders that fill in from the item's own fields when the URL leaves
     /// keypaste, for each part the form holds.
     /// </summary>
     private void RefreshDatabaseUrl()
     {
         if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } field && DatabaseUrl() is { } url)
         {
-            field.ShowBuilt(url, BuiltFrom());
+            field.Value = url;
         }
-    }
-
-    /// <summary>What the DATABASE_URL is built from, in the form's own labels, so the preview reads as words rather than placeholders.</summary>
-    private string BuiltFrom()
-    {
-        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.ComposeValue().Trim().Length > 0);
-
-        List<string> parts = [HostField];
-        parts.AddRange(new[] { PortField, DatabaseField, DatabaseEngines.SslModeField, OptionsField }.Where(Holds));
-
-        if (_hasUsername && Username.Trim().Length > 0)
-        {
-            parts.Add(Strings.User);
-        }
-
-        if (_hasPassword && (Password.HasValue || _generatePassword))
-        {
-            parts.Add(Strings.Password);
-        }
-
-        var said = parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} and {parts[^1]}";
-        return UseText.BuiltFrom(said);
     }
 
     /// <summary>The DATABASE_URL Save writes, or null while there is no engine to give it a scheme.</summary>
