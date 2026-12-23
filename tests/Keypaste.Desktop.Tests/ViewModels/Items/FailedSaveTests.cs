@@ -1,9 +1,12 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -257,6 +260,207 @@ public sealed class FailedSaveTests : IDisposable
         Assert.False(_session.HasUnsaved);
         Assert.Equal(WriteOutcome.Saved, _session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "later", GroupPath = "elsewhere" }); return true; }, added => added).Outcome);
         Assert.Equal(before, Shape());
+    }
+
+    /// <summary>A form left while it saves comes back, as it was typed, when the save fails, and its Save then works.</summary>
+    [Theory]
+    [InlineData("new", "another item")]
+    [InlineData("new", "another page")]
+    [InlineData("edit", "another item")]
+    [InlineData("edit", "another page")]
+    public async Task A_form_left_while_it_saves_comes_back_when_the_save_fails(string kind, string leftFor)
+    {
+        AddOther();
+        using var shell = Shell();
+        var form = Fill(shell, kind);
+        var restore = Break();
+
+        await SaveAndLeaveAsync(shell, form, leftFor);
+
+        var entries = shell.EntriesInView!;
+        Assert.Same(form, entries.OpenForm);
+        AssertHoldsWhatWasTyped(form);
+        Assert.True(kind == "new" ? shell.Toasts.Shown.Count == 1 : entries.HasError);
+
+        restore();
+        await SaveAsync(entries);
+
+        Assert.Null(entries.OpenForm);
+        AssertWritten(kind);
+    }
+
+    /// <summary>What the person went on to type is not covered or discarded: the failure is said, and the form waits for theirs to close.</summary>
+    [Theory]
+    [InlineData("new")]
+    [InlineData("edit")]
+    public async Task A_form_whose_save_failed_waits_for_the_one_typed_since(string kind)
+    {
+        AddOther();
+        using var shell = Shell();
+        var form = Fill(shell, kind);
+        var restore = Break();
+        NewItemViewModel? since = null;
+
+        await SaveAndLeaveAsync(shell, form, "another item", () => since = NewItemForm.Open(shell.EntriesInView!, "since"));
+
+        Assert.Same(since, shell.EntriesInView!.OpenForm);
+        Assert.Equal("since", since!.Title);
+        Assert.Single(shell.Toasts.Shown);
+
+        shell.EntriesInView.CancelAddCommand.Press();
+        _ticks.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Same(form, shell.EntriesInView!.OpenForm);
+        AssertHoldsWhatWasTyped(form);
+        restore();
+        await SaveAsync(shell.EntriesInView);
+        AssertWritten(kind);
+    }
+
+    /// <summary>A form left while it saves closes once the save lands, and what was typed since stays on the screen.</summary>
+    [Theory]
+    [InlineData("new")]
+    [InlineData("edit")]
+    public async Task A_form_left_while_it_saves_closes_once_the_save_lands(string kind)
+    {
+        AddOther();
+        using var shell = Shell();
+        var form = Fill(shell, kind);
+        NewItemViewModel? since = null;
+
+        await SaveAndLeaveAsync(shell, form, "another item", () => since = NewItemForm.Open(shell.EntriesInView!, "since"));
+
+        Assert.Same(since, shell.EntriesInView!.OpenForm);
+        Assert.Equal("since", since!.Title);
+        Assert.True(PasswordOf(form).IsZeroed);
+        AssertWritten(kind);
+    }
+
+    /// <summary>A form kept until its save answers holds nothing once its vault locks or the window closes, however the save ends.</summary>
+    [Theory]
+    [InlineData("new", true)]
+    [InlineData("edit", true)]
+    [InlineData("new", false)]
+    [InlineData("edit", false)]
+    public async Task A_form_left_while_it_saves_holds_nothing_after_the_lock_or_the_quit(string kind, bool locks)
+    {
+        AddOther();
+        using var shell = Shell();
+        var form = Fill(shell, kind);
+        Break();
+
+        await SaveAndLeaveAsync(shell, form, "another page", () =>
+        {
+            Assert.False(PasswordOf(form).IsZeroed);
+
+            if (locks)
+            {
+                _session.Lock(VaultLockReason.Manual);
+                shell.RememberDroppedEdit();
+            }
+
+            shell.Dispose();
+            Assert.True(PasswordOf(form).IsZeroed);
+        });
+
+        Assert.True(PasswordOf(form).IsZeroed);
+        Assert.Equal(locks ? [_session.Identity?.Key ?? KeyOf()] : [], shell.DroppedEdits.Keys);
+        Assert.All(shell.DroppedEdits.Values, dropped => Assert.False(dropped.Saved));
+    }
+
+    private readonly ManualClock _ticks = new(AppClock.Start);
+
+    private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _ticks);
+
+    private string KeyOf()
+    {
+        Unlock();
+        return _session.Identity!.Key;
+    }
+
+    // Another program's item, so this unlock has kept no copy yet and its first save can still fail to.
+    private void AddOther()
+    {
+        _session.Lock(VaultLockReason.Manual);
+
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            vault.AddEntry(new VaultEntry { Title = "other" });
+            vault.Save();
+        }
+
+        if (Directory.Exists(Backups))
+        {
+            Directory.Delete(Backups, recursive: true);
+        }
+
+        Unlock();
+    }
+
+    private static SecretField PasswordOf(IItemForm form) => form is NewItemViewModel adding ? adding.Password : ((EntryDetailViewModel)form).NewPassword;
+
+    private static IItemForm Fill(ShellViewModel shell, string kind)
+    {
+        var entries = shell.EntriesInView!;
+
+        if (kind == "new")
+        {
+            var form = NewItemForm.Open(entries, "gitlab");
+            form.Username = "typed-user";
+            form.Password.Clear();
+            form.Password.Type('p');
+            return form;
+        }
+
+        entries.Selected = entries.Rows.Single(row => row.Title == "example");
+        var pane = entries.Detail!;
+        pane.EditCommand.Press();
+        pane.DraftUsername = "typed-user";
+        pane.NewPassword.Clear();
+        pane.NewPassword.Type('p');
+        return pane;
+    }
+
+    private static void AssertHoldsWhatWasTyped(IItemForm form)
+    {
+        Assert.NotNull(form.UnsavedChanges);
+        Assert.Equal("typed-user", form is NewItemViewModel adding ? adding.Username : ((EntryDetailViewModel)form).DraftUsername);
+        Assert.Equal("p", PasswordOf(form).Compose());
+    }
+
+    private void AssertWritten(string kind)
+    {
+        var titles = OnDisk().Select(entry => entry.Title).Order(StringComparer.Ordinal);
+        Assert.Equal(kind == "new" ? ["example", "gitlab", "other"] : ["example", "other"], titles);
+        var written = OnDisk().Single(entry => entry.Title == (kind == "new" ? "gitlab" : "example"));
+        Assert.Equal(("typed-user", "p"), (written.Username, written.Password));
+    }
+
+    private static Task SaveAsync(EntriesViewModel entries) =>
+        entries.IsAdding ? entries.ConfirmAddCommand.ExecuteAsync(null) : entries.Detail!.SaveCommand.ExecuteAsync(null);
+
+    // Another write holds the queue, so the save is still waiting when the form is left.
+    private async Task SaveAndLeaveAsync(ShellViewModel shell, IItemForm form, string leftFor, Action? thenDo = null)
+    {
+        using var release = new ManualResetEventSlim();
+        var holding = _session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+        var saving = SaveAsync(shell.EntriesInView!);
+        Assert.True(form.IsWriting);
+
+        if (leftFor == "another item")
+        {
+            shell.EntriesInView!.Selected = shell.EntriesInView.Rows.Single(row => row.Title == "other");
+        }
+        else
+        {
+            shell.Current = Destinations.Of(DestinationKind.Settings);
+        }
+
+        Assert.NotSame(form, shell.EntriesInView?.OpenForm);
+        thenDo?.Invoke();
+        release.Set();
+        await holding;
+        await saving;
     }
 
     // One line for each item outside the folder the unrelated save writes to: its own values, its tags, its attachments, its revisions and whether it is left out.

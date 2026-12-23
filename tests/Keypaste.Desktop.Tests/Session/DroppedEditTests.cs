@@ -60,7 +60,6 @@ public sealed class DroppedEditTests
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    [InlineData(false, true)]
     public Task A_partial_lock_reports_a_lost_draft_only_in_its_original_vault(bool editAnchor, bool lockAnchor) =>
         HeadlessSession.On(async () =>
         {
@@ -105,12 +104,6 @@ public sealed class DroppedEditTests
             var stillOpen = Assert.Single(after.Toasts.Shown, toast => toast.Message == active);
             stillOpen.CloseCommand.Press();
             Assert.DoesNotContain(after.Toasts.Shown, toast => toast.Message == active);
-            if (target.Session.IsUnlocked)
-            {
-                AssertOpensOnly(after, target.Session);
-                return;
-            }
-
             Assert.DoesNotContain(after.Toasts.Shown, IsNotice);
             var form = Assert.IsType<LockedVaultViewModel>(after.Content).Unlock;
             await TypeAndUnlockAsync(form);
@@ -311,50 +304,151 @@ public sealed class DroppedEditTests
             Assert.Equal("p", saved.Find(new EntryName(string.Empty, "typed-title"))?.Password);
         });
 
-    /// <summary>A quit asks before it loses what is typed in New item, and does not ask about an empty form; Discard quits.</summary>
+    /// <summary>An item of another open vault, in Edit when the window's own vault locks, moves to the window built after it, as typed.</summary>
     [Theory]
-    [InlineData("typed-title", true)]
-    [InlineData("", false)]
-    public Task Quit_asks_before_it_loses_a_new_item(string title, bool asks) =>
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_edit_of_another_vaults_item_outlives_the_lock_of_the_windows_own(bool onFavorites) =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
+            using var other = new TempVault();
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            var quits = 0;
-            lifetime.ShutdownRequested += (_, e) =>
-            {
-                quits++;
-                e.Cancel = true;
-            };
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
             main.Show();
             await UnlockAsync(main, fixture.Path_);
-            var shell = Current(main);
-            var form = Tests.ViewModels.Items.NewItemForm.Open(shell.EntriesInView!, title);
+            var vaults = app.Vaults!;
+            var first = vaults.InView;
+            var second = vaults.Add(other.Path_);
+            var example = new EntryName(string.Empty, "example");
 
-            if (!asks)
+            using (var master = TempVault.Secret(TempVault.Password))
             {
-                Assert.False(shell.AsksBeforeDroppingNewItem(() => Assert.Fail("an empty form asked")));
-                return;
+                Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other.Path_, master.Value));
             }
 
-            app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+            Assert.Equal(WriteOutcome.Saved, second.Session.Write(vault => vault.AddTag(example, Core.Favorites.Tag), added => added).Outcome);
+            var before = Current(main);
+            before.UnlockedElsewhere(second.Session);
+
+            if (onFavorites)
+            {
+                before.SelectedSidebarRow = before.Place(ItemPlace.Favorites);
+                before.EntriesInView!.Selected = before.EntriesInView.Rows.Single(row => ReferenceEquals(row.Vault, second.Session));
+                before.EntriesInView.Detail!.EditCommand.Press();
+            }
+            else
+            {
+                Draft(before, second.Session);
+            }
+
+            var pane = before.EntriesInView!.Detail!;
+            pane.DraftUsername = "typed-user";
+            pane.NewPassword.Clear();
+            pane.NewPassword.Type('p');
             Rendering.WindowInput.Drain();
-            Assert.Equal("Discard this new item?", shell.DiscardPrompt);
-            Assert.Equal(0, quits);
 
-            shell.KeepDraftCommand.Press();
-            Assert.Equal((title, 0), (form.Title, quits));
-            Assert.Same(form, shell.EntriesInView!.NewItem);
+            vaults.LockAlone(first);
+            Rendering.WindowInput.Drain();
 
-            var left = false;
-            Assert.True(shell.AsksBeforeDroppingNewItem(() => left = true));
-            Assert.False(left);
-            shell.ConfirmDiscardCommand.Press();
-            Assert.True(left);
+            var after = Current(main);
+            Assert.NotSame(before, after);
+            var entries = after.EntriesInView;
+            Assert.NotNull(entries);
+            Assert.Same(pane, entries.Detail);
+            Assert.Equal((true, "typed-user", 1), (pane.IsEditing, pane.DraftUsername, pane.NewPassword.Length));
+            Assert.Same(second.Session, after.VaultInView.Session);
+            Assert.DoesNotContain(after.Toasts.Shown, IsNotice);
+
+            pane.SaveCommand.Press();
+            Rendering.WindowInput.Drain();
+            Assert.False(pane.IsEditing);
+            Assert.Null(entries.Error);
+
+            // Its copies go through the new window's clipboard, since the old one's is closed.
+            pane.CopyPasswordCommand.Press();
+            Rendering.WindowInput.Drain();
+            Assert.Equal(1, after.Clipboard.CopyRequests);
+            using var saved = ClaimedVault.Open(other.Path_, TempVault.Password);
+            Assert.Equal(("typed-user", "p"), (saved.Find(example)!.Username, saved.Find(example)!.Password));
+        });
+
+    /// <summary>A quit asks before it loses what is typed in New item or an item's Edit, and asks nothing where nothing was typed.</summary>
+    [Theory]
+    [InlineData("new", true)]
+    [InlineData("new", false)]
+    [InlineData("edit", true)]
+    [InlineData("edit", false)]
+    public Task Quit_asks_before_it_loses_what_a_form_holds(string kind, bool typed) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(Core.Settings.AppSettings.Default with { StayInTray = false, CloseAsked = true });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            var entries = shell.EntriesInView!;
+            SecretField notes;
+
+            if (kind == "new")
+            {
+                notes = Tests.ViewModels.Items.NewItemForm.Open(entries).Password;
+            }
+            else
+            {
+                entries.Selected = entries.Rows.Single();
+                entries.Detail!.EditCommand.Press();
+                notes = entries.Detail.NewNotes;
+            }
+
+            if (typed)
+            {
+                notes.Clear();
+                notes.Type('x');
+            }
+
+            Rendering.WindowInput.Drain();
+            var quit = app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste);
+
+            if (typed)
+            {
+                var question = kind == "new" ? "Discard this new item?" : "Discard your changes to this item?";
+                quit.Run();
+                Rendering.WindowInput.Drain();
+                Assert.Equal(question, shell.DiscardPrompt);
+                shell.KeepDraftCommand.Press();
+                Assert.Equal((false, 1), (shell.HasDiscardPrompt, notes.Length));
+
+                // Closing the window quits here, so it asks the same.
+                main.Close();
+                Rendering.WindowInput.Drain();
+                Assert.True(main.IsVisible);
+                Assert.Equal(question, shell.DiscardPrompt);
+                shell.KeepDraftCommand.Press();
+                Assert.Same(shell, Current(main));
+
+                quit.Run();
+                Rendering.WindowInput.Drain();
+                shell.ConfirmDiscardCommand.Press();
+            }
+            else
+            {
+                quit.Run();
+            }
+
+            Rendering.WindowInput.Drain();
+            Assert.Null(shell.DiscardPrompt);
+            await ClosingTheMainWindowTests.Until(() => app.Vaults is null);
+            Assert.True(notes.IsZeroed);
         });
 
     private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;

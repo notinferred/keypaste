@@ -23,7 +23,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <see cref="HostField"/>, since KeePass has no standard field for one. A pasted connection string fills the fields and is
 /// kept whole too, as a Secret, since it is what the person had.
 /// </remarks>
-internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
+internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 {
     /// <summary>The custom field a database's or a server's host is kept in.</summary>
     internal const string HostField = IndexedEntry.HostField;
@@ -777,11 +777,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             ? "this new item"
             : null;
 
-    /// <summary>The unlock the form was opened under has ended, so the vault it was for is locked or was opened again since.</summary>
-    internal bool IsLockedOut => _unlock is not { IsLive: true };
+    /// <inheritdoc/>
+    public bool IsLockedOut => _unlock is not { IsLive: true };
 
-    /// <summary>What closing this form now loses, as the notice after the unlock tells it, a save still under way included until it lands; null while it would lose nothing.</summary>
-    internal DroppedEdit? DraftIfClosed => _saving ?? (UnsavedDraft is not null ? _identity : null);
+    /// <inheritdoc/>
+    public DroppedEdit? DraftIfClosed => _saving ?? (UnsavedDraft is not null ? _identity : null);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken))]
@@ -878,18 +878,33 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Shows the item a save made, on the screen the form is on when it lands.</summary>
     internal Action<EntryName>? Created { get; set; }
 
-    /// <summary>Whether the lock of another vault keeps the form: its own is still the one it was opened under, and something would be lost or is being saved.</summary>
-    internal bool OutlivesAnotherVaultsLock => !IsLockedOut && (IsSaving || UnsavedDraft is not null);
+    /// <inheritdoc/>
+    public AppVaultSession SavesIn => _vault;
 
-    /// <summary>The vault the form saves in.</summary>
-    internal AppVaultSession SavesIn => _vault;
+    /// <inheritdoc/>
+    public string? UnsavedChanges => UnsavedDraft;
 
-    /// <summary>Follows the form to a shell built after its own, whose clipboard and notices it uses from then on.</summary>
+    /// <inheritdoc/>
+    public bool IsWriting => IsSaving;
+
+    // Set while the form waits off the screen for its save.
+    private Action<bool>? _saveEnded;
+
+    /// <inheritdoc/>
+    public void WaitOffScreen(Action<string, ToastTone> say, Action<bool> saveEnded)
+    {
+        CloseGenerator();
+        Toast = say;
+        _saveEnded = saveEnded;
+    }
+
+    /// <summary>Follows the form to the screen that shows it now, whose clipboard and notices it uses from then on.</summary>
     internal void MoveTo(ClipboardCountdown clipboard, Action<string, ToastTone>? toast)
     {
         CloseGenerator();
         _clipboard = clipboard;
         Toast = toast;
+        _saveEnded = null;
     }
 
     /// <summary>Whether the item is being written, while the form takes no more typing.</summary>
@@ -1072,10 +1087,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             _saving = null;
         }
 
+        _saveEnded?.Invoke(saved);
+
         if (write.Problem("add this again") is { } problem)
         {
             // A title another item in the place already has is the title's own problem, said under it; any other failure is a report.
-            if (!_closed && write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
+            if (!_closed && _saveEnded is null && write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
             {
                 _titleRefusal = problem;
                 OnPropertyChanged(nameof(TitleProblem));
@@ -1116,6 +1133,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _closed = true;
+        _saveEnded = null;
         _saveFailed = false;
         CloseGenerator();
         Password.Dispose();

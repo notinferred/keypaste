@@ -832,7 +832,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // Closing the window quits unless the app stays in the tray, so it asks about a received share and a new item as Quit does.
+        // Closing the window quits unless the app stays in the tray, so it asks about a received share, a new item and an edit as Quit does.
         if (_preferences?.StaysInTray != true)
         {
             e.Cancel = AskedBeforeQuitting(QuitNow);
@@ -944,7 +944,7 @@ internal sealed partial class App : Application, IDisposable
         _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
     }
 
-    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item not saved, is asked about first, in the window.</summary>
+    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item or an edit not saved, is asked about first, in the window.</summary>
     private void Quit()
     {
         if (AskedBeforeQuitting(QuitNow))
@@ -1121,21 +1121,21 @@ internal sealed partial class App : Application, IDisposable
         return true;
     }
 
-    // A share first, whose question ends in leaving; a new item typed in the window behind it is then asked about in turn.
+    // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
     private bool AskedBeforeQuitting(Action then, Action? stayed = null) =>
-        AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingNewItem(then, stayed);
+        AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingForm(then, stayed);
 
     private void AskThenQuit(Action then, Action? stayed)
     {
-        if (!AskedBeforeDroppingNewItem(then, stayed))
+        if (!AskedBeforeDroppingForm(then, stayed))
         {
             then();
         }
     }
 
-    private bool AskedBeforeDroppingNewItem(Action then, Action? stayed)
+    private bool AskedBeforeDroppingForm(Action then, Action? stayed)
     {
-        if (_shell?.AsksBeforeDroppingNewItem(then, stayed) != true)
+        if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
         {
             return false;
         }
@@ -1337,7 +1337,7 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(e);
 
-        // A quit the system asked for, such as the Dock's, asks about a received share and a new item as Quit does; the person's Quit already asked.
+        // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
         if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
         {
             e.Cancel = true;
@@ -1431,17 +1431,15 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
-                    var typed = shell.HandOverNewItem();
-                    shell.RememberDroppedEdit(replacing: true);
+                    var handed = shell.HandOver();
+                    shell.RememberDroppedEdit();
                     var copies = shell.Toasts.SavedCopies;
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
 
-                    if (typed is not null)
-                    {
-                        _shell?.TakeOver(typed);
-                    }
-                    else
+                    _shell?.TakeOver(handed);
+
+                    if (handed.Form is null)
                     {
                         _shell?.ShowVaultOf(shell.Anchor);
                     }
@@ -1570,7 +1568,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _shell?.RememberDroppedEdit(replacing: reason is not null);
+        _shell?.RememberDroppedEdit();
         _shell?.Dispose();
         _shell = null;
 

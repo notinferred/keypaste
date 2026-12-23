@@ -553,7 +553,7 @@ internal sealed class AppCommands : IShellMenus
     }
 
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, CanAskRemoval: true } shell ? shell : null;
+        _host.Shell() is { IsCovered: false } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 

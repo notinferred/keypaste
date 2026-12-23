@@ -886,13 +886,14 @@ internal sealed partial class ShellViewModel
 
         var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
 
-        // A New item form with something typed stays through another vault's lock, unlock or opening; only the list beside it is read again.
-        var typing = EntriesInView is { NewItem: { OutlivesAnotherVaultsLock: true } form } ? form.SavesIn : null;
-        RememberDroppedEdit(replacing: contentLocked && typing is null);
+        // A New item form or an Edit with something typed stays through another vault's lock, unlock or opening; only the list beside it is read again.
+        var typing = EntriesInView is { OpenForm: { OutlivesAnotherVaultsLock: true } form } listed ? (Items: listed, Form: form) : default;
+        RememberDroppedEdit();
 
-        if (typing is not null)
+        // The list keeps its own vault while that is open, and otherwise goes on from the vault being typed for.
+        if (typing.Items is { } items)
         {
-            _itemsVault = SectionOf(typing);
+            _itemsVault = SectionOf(items.Home.IsUnlocked ? items.Home : typing.Form.SavesIn);
         }
 
         if (_itemsVault.IsLocked)
@@ -911,11 +912,16 @@ internal sealed partial class ShellViewModel
         {
             MoveTo(Destinations.Of(DestinationKind.Entries));
         }
-        else if (stale && typing is not null)
+        else if (stale && typing.Items is { Home.IsUnlocked: true } shown)
         {
-            EntriesInView!.ListBeside(OthersUnlocked(_itemsVault));
-            EntriesInView.ListSubtitle = ListSubtitle();
+            shown.ListBeside(OthersUnlocked(_itemsVault));
+            shown.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
+        }
+        else if (stale && typing.Items?.HandOver() is { } handed)
+        {
+            Show(_current);
+            TakeOver(handed);
         }
         else if (stale)
         {
