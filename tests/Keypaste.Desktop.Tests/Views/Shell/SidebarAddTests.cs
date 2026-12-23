@@ -153,18 +153,17 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task Over_Projects_New_starts_a_project_and_offers_Import_env() => HeadlessSession.On(() =>
+    public Task Over_Projects_New_starts_a_project() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-projects-");
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
 
         var (menu, _) = shell.OpenMenu(_newName);
         var visible = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
-        Assert.Contains(visible, row => row.Name == "ImportEnv");
         Assert.Contains(visible, row => row.Name == "NewProject" && row.InputGesture is not null);
-        Menus.Choose(menu, Menus.Item(menu, "ImportEnv"));
+        Menus.Choose(menu, Menus.Item(menu, "NewProject"));
         RenderedShell.Drain();
-        Assert.True(projects.IsAdding, "Import .env… should open the new project's form, which imports once it is created");
+        Assert.True(projects.IsAdding, "Project… should open the new project's form");
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
@@ -176,14 +175,6 @@ public sealed class SidebarAddTests
         Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding, "⌘N over Projects should open the new project's form");
         Assert.Same(projects, shell.Shell.Content);
         projects.CancelAddCommand.Execute(null);
-        RenderedShell.Drain();
-
-        // Back on All items, the menu offers no Import .env….
-        shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        (menu, _) = shell.OpenMenu(_newName);
-        Assert.DoesNotContain(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "ImportEnv");
-        Assert.Contains(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "Generate");
-        menu.Hide();
         RenderedShell.Drain();
     });
 

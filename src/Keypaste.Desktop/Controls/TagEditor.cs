@@ -7,7 +7,7 @@ using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>Removable tags and the input whose Return adds one. Each form owns its draft, suggestions and cancel action.</summary>
+/// <summary>Removable tags and the input whose Return adds one. The item's Edit owns the draft, suggestions and cancel action.</summary>
 internal sealed class TagEditor : ContentControl
 {
     internal static readonly StyledProperty<IReadOnlyList<EntryTagChip>?> TagsProperty =
@@ -15,9 +15,6 @@ internal sealed class TagEditor : ContentControl
 
     internal static readonly StyledProperty<ICommand?> AddCommandProperty =
         AvaloniaProperty.Register<TagEditor, ICommand?>(nameof(AddCommand));
-
-    internal static readonly StyledProperty<bool> ShowAddLabelProperty =
-        AvaloniaProperty.Register<TagEditor, bool>(nameof(ShowAddLabel));
 
     static TagEditor() => KeyDownEvent.AddClassHandler<TagEditor>((editor, e) => editor.AddOnReturn(e), RoutingStrategies.Tunnel);
 
@@ -31,12 +28,6 @@ internal sealed class TagEditor : ContentControl
     {
         get => GetValue(AddCommandProperty);
         set => SetValue(AddCommandProperty, value);
-    }
-
-    internal bool ShowAddLabel
-    {
-        get => GetValue(ShowAddLabelProperty);
-        set => SetValue(ShowAddLabelProperty, value);
     }
 
     // An open list of suggestions would take Return to close itself, and the tag would not be added.

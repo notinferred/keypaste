@@ -55,7 +55,6 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     {
         ItemTemplate.Login => [NewItemField.Username, NewItemField.Password, NewItemField.Url, NewItemField.OneTimeCode, NewItemField.Notes],
         ItemTemplate.ApiKey => [NewItemField.Url],
-        ItemTemplate.Project => [NewItemField.Tags],
         ItemTemplate.Note => [NewItemField.Notes],
         ItemTemplate.Server or ItemTemplate.Database => [NewItemField.Username, NewItemField.Password],
         ItemTemplate.Wifi or ItemTemplate.Password => [NewItemField.Password],
@@ -99,7 +98,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         [
             new(DatabaseEngines.SslModeField, false, "require"), new(NewItemViewModel.OptionsField, true, StartsInForm: false),
             new(DatabaseEngines.UrlField, true, IsBuilt: true), new(NewItemViewModel.ConnectionStringField, true, StartsInForm: false),
-            new(NewItemViewModel.AccessField, false, IsMultiline: true),
+            new(NewItemViewModel.AccessField, false, StartsInForm: false, IsMultiline: true),
         ],
         _ => [],
     };

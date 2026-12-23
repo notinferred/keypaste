@@ -9,12 +9,11 @@
       Border.new-item            the pane, on the item pane's ground
       Button.change-kind         the header tile opens the kind menu
       FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
-      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
+      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
       ComboBox.field-pick        a quiet choice at the start of the value cell
       Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
-      Grid.save-in               Save in, with another vault open: its label and the vault
   -->
 
   <Style Selector="Border.new-item">
@@ -88,27 +87,12 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
 
-  <!-- A row's buttons at its end: the × and, for the password, Generate. -->
-  <Style Selector="StackPanel.row-actions">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <!-- Generate in the password's row: quiet, 26 high, the wand before its word. -->
   <Style Selector="Button.row-action">
     <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />
     <Setter Property="MinHeight" Value="0" />
   </Style>
 
-  <!-- Save in, with another vault open: its label and choice, 8 apart. -->
-  <Style Selector="Grid.save-in">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetFooterGap}" />
-  </Style>
-  <Style Selector="Grid.save-in > TextBlock">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.save-in > ComboBox">
-    <Setter Property="MaxWidth" Value="{StaticResource KpSaveInWidth}" />
-  </Style>
   <Style Selector="StackPanel.icon-label > ctl|KpIcon, StackPanel.icon-label > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>

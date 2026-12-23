@@ -686,8 +686,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Opens the form of the template it is given.</summary>
     internal RelayCommand<ItemTemplate> BeginAddOfKindCommand { get; }
 
-    /// <summary>The open vaults a new item can be saved in, the one in view first; the shell gives them, and alone the vault in view is the one.</summary>
-    internal Func<IReadOnlyList<SaveInChoice>>? SaveInPlaces { get; init; }
+    /// <summary>Whether several vaults are open, so a new item names the one it goes to; the shell says, and alone there is no other.</summary>
+    internal Func<bool>? AddsToOneOfSeveralVaults { get; init; }
 
     /// <summary>Asks for confirmation. It does not delete.</summary>
     internal AsyncRelayCommand DeleteCommand { get; }
@@ -1197,9 +1197,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>What an item's Import as variables does: previews its <c>.env</c> text in a project of the vault it is in; null offers nothing.</summary>
     internal Action<EntryName, AppVaultSession>? ImportAsVariables { get; init; }
 
-    /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
-    internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
-
     /// <summary>Opens New item in the vault in view, as the template's form.</summary>
     private void Open(ItemTemplate template)
     {
@@ -1211,19 +1208,13 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         Notice = null;
         Error = null;
-        NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
+        NewItem = new NewItemViewModel(_session, _clipboard, template)
         {
             GeneratorPreferences = GeneratorPreferences,
             Toast = Toast,
+            VaultName = AddsToOneOfSeveralVaults?.Invoke() == true ? VaultTitle : null,
             Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,
         };
-    }
-
-    private IReadOnlyList<SaveInChoice> SaveInChoices()
-    {
-        var places = SaveInPlaces?.Invoke() ?? [];
-        var inView = places.FirstOrDefault(place => ReferenceEquals(place.Session, _session)) ?? new SaveInChoice(_session, AccountSection.LocalTitle, VaultTitle);
-        return [inView, .. places.Where(place => !ReferenceEquals(place.Session, _session) && place.Session.IsUnlocked)];
     }
 
     /// <summary>The form's Cancel: closes it, and puts the browser back in front of a form the browser asked for.</summary>
@@ -1252,23 +1243,17 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var savedIn = form.SaveIn;
         var handBack = form.HandBack;
-
-        if (form.Template is { } made)
-        {
-            KindMade?.Invoke(made, savedIn.Session);
-        }
 
         NewItem = null;
         Error = null;
         Reload();
-        Selected = Rows.FirstOrDefault(row => row.Name == name && SameVault(row, savedIn.Session));
+        Selected = Rows.FirstOrDefault(row => row.Name == name && SameVault(row, _session));
 
-        // An item saved in a vault this list leaves out, or of a kind its place does not list, is not in view to select.
+        // An item of a kind its place does not list is not in view to select.
         if (Selected is null)
         {
-            Toast?.Invoke($"Saved {EntryNameSanitizer.Sanitize(name.Title).Text} in {savedIn.Vault}.", ToastTone.Success);
+            Toast?.Invoke($"Saved {EntryNameSanitizer.Sanitize(name.Title).Text} in {VaultTitle}.", ToastTone.Success);
         }
 
         ShowHeldChange();

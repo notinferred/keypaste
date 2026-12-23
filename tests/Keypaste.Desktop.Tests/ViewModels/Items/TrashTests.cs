@@ -107,7 +107,6 @@ public sealed class TrashTests : IDisposable
 
         Assert.Equal("production", row.DisplayTitle, StringComparer.Ordinal);
         Assert.Equal("servers", row.Where, StringComparer.Ordinal);
-        Assert.True(row.CameFromALiveGroup);
         Assert.Contains("from servers", row.Summary, StringComparison.Ordinal);
     }
 
@@ -121,8 +120,8 @@ public sealed class TrashTests : IDisposable
 
         using var trash = new TrashViewModel(context.Session);
         var row = Assert.Single(trash.Rows);
-        Assert.False(row.CameFromALiveGroup);
-        Assert.Contains("comes back in No folder", row.Origin, StringComparison.Ordinal);
+        Assert.Null(row.OriginalGroupPath);
+        Assert.Equal("from a group that is gone", row.Origin);
         Assert.Contains(row.Origin, row.ToString(), StringComparison.Ordinal);
         trash.Selected = row;
         trash.RestoreCommand.Press();
@@ -132,7 +131,6 @@ public sealed class TrashTests : IDisposable
         Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(new EntryName(string.Empty, "production")), outcome => outcome == DeletionOutcome.Recycled).Outcome);
         using var again = new TrashViewModel(context.Session);
         var outside = Assert.Single(again.Rows);
-        Assert.True(outside.CameFromALiveGroup);
         Assert.Equal("No folder", outside.Where);
         Assert.Equal("from No folder", outside.Origin);
     }
@@ -770,6 +768,34 @@ public sealed class TrashTests : IDisposable
         using var reopened = ClaimedVault.Open(_vaultPath, _master);
         Assert.NotNull(reopened.Find("servers/production"));
         Assert.Equal(2, reopened.ReadEntries().Count(entry => entry.GroupPath == "servers" && entry.Title == "staging"));
+    }
+
+    /// <summary>Restoring several says which went to No folder because their folder is gone, as restoring one does.</summary>
+    [Theory]
+    [InlineData(2, 0, "2 items are back in No folder because their folders are gone.")]
+    [InlineData(1, 1, "1 item is back. lost0 is back in No folder because its folder is gone.")]
+    [InlineData(2, 2, "2 items are back. 2 items are back in No folder because their folders are gone.")]
+    public void Restoring_several_says_which_went_to_no_folder(int lost, int kept, string notice)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
+
+        foreach (var path in Enumerable.Range(0, lost).Select(index => $"gone/lost{index}").Concat(Enumerable.Range(0, kept).Select(index => $"servers/kept{index}")))
+        {
+            Add(context, path);
+            Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(EntryName.Parse(path)), outcome => outcome == DeletionOutcome.Recycled).Outcome);
+        }
+
+        Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.DeleteGroup("gone"), outcome => outcome == GroupOutcome.Recycled).Outcome);
+
+        using var trash = new TrashViewModel(context.Session);
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+        trash.Selected = trash.Rows[0];
+        trash.RestoreCommand.Press();
+
+        Assert.Equal(notice, trash.Notice);
+        Assert.Null(trash.Error);
+        Assert.True(trash.IsEmpty);
+        Assert.Equal(lost, context.Session.Unlocked!.ReadEntries().Count(entry => entry.GroupPath.Length == 0 && entry.Title.StartsWith("lost", StringComparison.Ordinal)));
     }
 
     /// <summary>A key removed on the env card leaves its entry, whose history keeps it, and puts nothing in the bin.</summary>

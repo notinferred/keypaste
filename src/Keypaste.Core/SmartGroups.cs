@@ -146,16 +146,6 @@ public static class SmartGroups
         return new SmartGroup(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture), name.Trim(), conditions);
     }
 
-    /// <summary>The group a tag makes in one click: named by the tag, listing every item carrying it.</summary>
-    /// <param name="tag">The tag.</param>
-    /// <returns>The group.</returns>
-    public static SmartGroup ForTag(string tag)
-    {
-        ArgumentNullException.ThrowIfNull(tag);
-
-        return New(tag, [new SmartCondition(SmartRule.TagIs, tag)]);
-    }
-
     /// <summary>Whether keypaste will save this group.</summary>
     /// <param name="group">The group.</param>
     /// <param name="error">What is wrong with it, or empty.</param>

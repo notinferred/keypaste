@@ -120,11 +120,7 @@
               <ctl:BoxedTable IsVisible="{Binding !HasSeveralSelected}">
                 <ctl:GroupedRows>
                   <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WasIn}">
-                    <StackPanel Spacing="{StaticResource KpFieldLinesSpacing}" VerticalAlignment="Center">
-                      <TextBlock Classes="size-13" Text="{Binding Selected.Where}" TextWrapping="Wrap" />
-                      <TextBlock Classes="secondary size-13" Text="{x:Static res:UseText.ComesBackWithoutFolder}" TextWrapping="Wrap"
-                                 IsVisible="{Binding !Selected.CameFromALiveGroup}" />
-                    </StackPanel>
+                    <TextBlock Classes="size-13" Text="{Binding Selected.Where}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   </ctl:FieldRow>
                   <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Deleted}">
                     <TextBlock Classes="size-13" Text="{Binding Selected.When}" VerticalAlignment="Center" />

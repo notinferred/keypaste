@@ -206,17 +206,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(Date), nameof(IsChecked))]
     internal partial string Value { get; set; } = string.Empty;
 
-    /// <summary>What a built value's row shows of it: the fields it is built from, in words.</summary>
-    [ObservableProperty]
-    internal partial string Preview { get; private set; } = string.Empty;
-
-    /// <summary>Fills a value the form builds: <paramref name="value"/> as Save writes it, and <paramref name="preview"/> as its row shows it.</summary>
-    internal void ShowBuilt(string value, string preview)
-    {
-        Value = value;
-        Preview = preview;
-    }
-
     /// <summary>Fills its value as a pasted connection string or server does, masked when it is protected.</summary>
     internal void Fill(string value)
     {
@@ -274,6 +263,5 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         Secret.Dispose();
         Name = string.Empty;
         Value = string.Empty;
-        Preview = string.Empty;
     }
 }

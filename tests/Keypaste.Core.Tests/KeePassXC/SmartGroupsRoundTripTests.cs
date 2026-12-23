@@ -10,7 +10,7 @@ public sealed class SmartGroupsRoundTripTests
     public void KeePassXC_keeps_keypastes_smart_groups_through_its_own_save()
     {
         using var file = new KeePassXcVault();
-        SmartGroup[] groups = [SmartGroups.ForTag("work"), SmartGroups.New("Expiring", [new(SmartRule.ExpiresWithin, "30")])];
+        SmartGroup[] groups = [SmartGroups.New("work", [new(SmartRule.TagIs, "work")]), SmartGroups.New("Expiring", [new(SmartRule.ExpiresWithin, "30")])];
 
         using (var vault = file.Create())
         {

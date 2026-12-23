@@ -1799,8 +1799,8 @@ public sealed class VaultMergeTests : IDisposable
     public void SmartGroupsEachCopyAdded_AreBothKept()
     {
         Seed("stripe");
-        var mine = SmartGroups.ForTag("mine");
-        var theirs = SmartGroups.ForTag("theirs");
+        var mine = SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")]);
+        var theirs = SmartGroups.New("theirs", [new(SmartRule.TagIs, "theirs")]);
         using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.WriteSmartGroups([mine]);
         WriteSmartGroupsInFile(theirs);
@@ -1817,11 +1817,11 @@ public sealed class VaultMergeTests : IDisposable
     [InlineData(true)]
     public void ASmartGroupOneCopyDeleted_IsGone_UnlessTheOtherEditedIt(bool fileEdits)
     {
-        var shared = SmartGroups.ForTag("work");
+        var shared = SmartGroups.New("work", [new(SmartRule.TagIs, "work")]);
         SeedWithSmartGroups(shared);
         using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.WriteSmartGroups([]);
-        WriteSmartGroupsInFile(fileEdits ? [shared with { Name = "Work, renamed" }] : [shared, SmartGroups.ForTag("other")]);
+        WriteSmartGroupsInFile(fileEdits ? [shared with { Name = "Work, renamed" }] : [shared, SmartGroups.New("other", [new(SmartRule.TagIs, "other")])]);
 
         using var merged = MergeKeeping(open, out _);
 
@@ -1834,7 +1834,7 @@ public sealed class VaultMergeTests : IDisposable
     [InlineData(true)]
     public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther(bool mineIsLater)
     {
-        var shared = SmartGroups.ForTag("work");
+        var shared = SmartGroups.New("work", [new(SmartRule.TagIs, "work")]);
         SeedWithSmartGroups(shared);
         var earlier = new ManualClock();
         var later = new ManualClock(earlier.GetUtcNow().AddMinutes(1));

@@ -172,9 +172,6 @@ internal static class UseText
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
-    /// <summary>What a built value is built from, the fields named in words.</summary>
-    internal static string BuiltFrom(string fields) => string.Format(CultureInfo.CurrentCulture, Strings.BuiltFromValue, fields);
-
     /// <summary>The setup prompt for one AI tool, naming its id.</summary>
     internal static string SetupPromptFor(string clientId) => string.Format(CultureInfo.CurrentCulture, Strings.SetupPromptForToolValue, clientId);
 
@@ -970,9 +967,10 @@ internal static class UseText
     internal static string FolderLinkStatus(string folder, bool linked) =>
         string.Format(CultureInfo.CurrentCulture, linked ? Strings.FolderLinkedValue : Strings.FolderNotLinkedValue, folder);
 
-    public static string ComesBackWithoutFolder => string.Format(CultureInfo.CurrentCulture, Strings.ComesBackInValue, Strings.NoFolder);
-
-    internal static string RestoredWithoutFolder(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoredWithoutFolderValue, title, Strings.NoFolder);
+    /// <summary>What Trash says of restored items whose folder is gone: one by its title, several by their count.</summary>
+    internal static string RestoredWithoutFolder(IReadOnlyList<string> titles) => titles is [var title]
+        ? string.Format(CultureInfo.CurrentCulture, Strings.RestoredWithoutFolderValue, title, Strings.NoFolder)
+        : string.Format(CultureInfo.CurrentCulture, Strings.SeveralRestoredWithoutFolder, Count(titles.Count), Strings.NoFolder);
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>
     internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);

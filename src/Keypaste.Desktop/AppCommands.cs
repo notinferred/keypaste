@@ -106,7 +106,6 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
     private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _tagMenu;
     private readonly IReadOnlyList<AppMenuEntry> _noteKeyMenu;
     private readonly IReadOnlyList<AppMenuEntry> _lostTagMenu;
     private readonly IReadOnlyList<AppMenuEntry> _weakPasswordMenu;
@@ -369,7 +368,6 @@ internal sealed class AppCommands : IShellMenus
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
         var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
         var showWholeLog = Routed(Strings.ShowAll, () => Log() is { OffersShowAll: true } log ? log : null, log => log.ShowWholeLogCommand);
-        var removeTag = Routed(Strings.RemoveTag, () => Items() is not null ? Target<EntryTagChip>() : null, chip => chip.RemoveCommand) with { Icon = "minus", IsDestructive = true, Says = () => Target<EntryTagChip>()?.RemoveLabel ?? Strings.RemoveTag };
         var moveNoteKey = Routed(Strings.MoveToFields, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.MoveCommand) with { Icon = "folder-input" };
         var moveNoteKeyToStage = Routed(Strings.MoveToStage, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.AskMoveToStageCommand) with { Icon = "box" };
         var restoreLostTag = Routed(Strings.RestoreTag, () => Recommendations() is not null && Target<LostTagRow>() is { NeedsReview: true } row ? row : null, row => row.RestoreCommand) with { Icon = "tag" };
@@ -429,15 +427,6 @@ internal sealed class AppCommands : IShellMenus
         _memberMenu = [removeMember];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
-        var tagSmartGroup = new AppCommand(
-            Strings.MakeASmartGroup,
-            [],
-            () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
-            () => ForgetIn(shell => shell.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag)))
-        {
-            Icon = "search",
-        };
-        _tagMenu = [tagSmartGroup, _line, removeTag];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
         _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];
         _weakPasswordMenu = [openFindingItem, _line, dismissFinding, reviewFindingAgain];
@@ -451,7 +440,7 @@ internal sealed class AppCommands : IShellMenus
         [
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
-            addField, addAttachment, removeTag,
+            addField, addAttachment,
             Folder(Strings.Field, copyField, generateField, typeAndRules, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
@@ -775,7 +764,7 @@ internal sealed class AppCommands : IShellMenus
     internal static bool HasContextMenu(object? row) =>
         row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
-            or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
+            or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
     /// <summary>
     /// The context menu of a row, made the menus' target first: an item, a Trash row and a revision are chosen, while the rest, which choosing would open or cannot be chosen, are its commands' target
@@ -820,8 +809,6 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_agentMenu, row);
             case EntryFieldRow when Items() is not null:
                 return Bound(_fieldMenu, row);
-            case EntryTagChip when Items() is not null:
-                return Bound(_tagMenu, row);
             case RecommendationRow when Recommendations() is not null:
                 return Bound(_noteKeyMenu, row);
             case LostTagRow when Recommendations() is not null:

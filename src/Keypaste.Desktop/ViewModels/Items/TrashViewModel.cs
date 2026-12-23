@@ -246,8 +246,8 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     private async Task RestoreSeveralAsync(IReadOnlyList<TrashRow> rows)
     {
         var write = await _session.WriteAsync(
-            vault => rows.Where(row => vault.RestoreRecycled(row.Id) is not (RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot)).ToList(),
-            left => left.Count < rows.Count).ConfigureAwait(true);
+            vault => rows.ToLookup(row => vault.RestoreRecycled(row.Id)),
+            restored => restored.Contains(RestoreOutcome.Restored) || restored.Contains(RestoreOutcome.RestoredToRoot)).ConfigureAwait(true);
 
         if (write.Problem("restore these again") is { } problem)
         {
@@ -255,11 +255,29 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var left = write.Value ?? [];
-        var back = rows.Count - left.Count;
+        List<TrashRow> back = [];
+        List<TrashRow> withoutFolder = [];
+        List<TrashRow> left = [];
+
+        foreach (var restored in write.Value ?? Enumerable.Empty<IGrouping<RestoreOutcome, TrashRow>>())
+        {
+            (restored.Key switch { RestoreOutcome.Restored => back, RestoreOutcome.RestoredToRoot => withoutFolder, _ => left }).AddRange(restored);
+        }
+
+        List<string> said = [];
+
+        if (back.Count > 0)
+        {
+            said.Add(UseText.ItemsAreBack(back.Count));
+        }
+
+        if (withoutFolder.Count > 0)
+        {
+            said.Add(UseText.RestoredWithoutFolder([.. withoutFolder.Select(row => row.DisplayTitle)]));
+        }
 
         Report(
-            back == 0 ? null : UseText.ItemsAreBack(back),
+            said.Count == 0 ? null : string.Join(' ', said),
             left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayTitle))}. Restore each one alone to see why.");
         SelectedRows.Clear();
         Load();
@@ -379,7 +397,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 break;
 
             case RestoreOutcome.RestoredToRoot:
-                Report(UseText.RestoredWithoutFolder(row.DisplayTitle), null);
+                Report(UseText.RestoredWithoutFolder([row.DisplayTitle]), null);
                 break;
 
             case RestoreOutcome.DestinationOccupied:

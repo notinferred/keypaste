@@ -11,8 +11,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// New item starts from a template, a preset of fields any of which can be added or removed, saves in any open vault and a folder of
-/// its groups, and makes the item whole in one write with no history item; a refusal writes nothing and keeps the form open.
+/// New item starts from a template, a preset of fields to which others can be added, saves in the vault in view and the folder its
+/// list shows, and makes the item whole in one write with no history item; a refusal writes nothing and keeps the form open.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class NewItemTests : IDisposable
@@ -71,24 +71,6 @@ public sealed class NewItemTests : IDisposable
         Assert.Empty(Reopened(new EntryName(string.Empty, "gitlab")).Entry.GroupPath);
     }
 
-    /// <summary>The tag box offers every tag the vault's items carry, less a tag already added.</summary>
-    [Fact]
-    public void The_tag_box_offers_every_tag_in_the_vault_less_those_added()
-    {
-        Assert.True(_session.Unlocked!.AddTag(new EntryName("Work", "github"), "env:billing:prod"));
-        Assert.True(_session.Unlocked.AddTag(new EntryName("Work", "github"), "work"));
-        Assert.True(_session.Unlocked.AddTag(new EntryName("Work/Archive", "old"), "env:billing"));
-        var form = NewItemForm.Open(_entries, "gitlab");
-
-        Assert.Equal(["env:billing", "env:billing:prod", "work"], form.TagSuggestions);
-
-        form.DraftTag = form.TagSuggestions[1];
-        form.AddTagCommand.Press();
-
-        Assert.Equal(["env:billing:prod"], form.Tags.Select(chip => chip.Tag));
-        Assert.Equal(["env:billing", "work"], form.TagSuggestions);
-    }
-
     [Fact]
     public void A_login_is_its_username_password_and_web_address()
     {
@@ -99,8 +81,6 @@ public sealed class NewItemTests : IDisposable
         form.Username = "me";
         form.Url = "https://gitlab.com";
         form.Notes = "the work account";
-        form.DraftTag = "work";
-        form.AddTagCommand.Press();
         _entries.ConfirmAddCommand.Press();
 
         Assert.False(_entries.IsAdding);
@@ -108,7 +88,7 @@ public sealed class NewItemTests : IDisposable
         var item = Reopened(new EntryName(string.Empty, "gitlab"));
         Assert.Equal(("me", "https://gitlab.com", "the work account"), (item.Entry.Username, item.Entry.Url, item.Entry.Notes));
         Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
-        Assert.Equal(["work"], item.Tags);
+        Assert.Empty(item.Tags);
         Assert.Empty(item.Fields);
         Assert.Equal(0, item.Revisions);
     }
@@ -119,15 +99,12 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "OpenAI", ItemTemplate.ApiKey);
         form.KeyName = "OPENAI_API_KEY";
         Type(form.KeyValue, "sk-proj-n4");
-        form.DraftTag = "env:acme";
-        form.AddTagCommand.Press();
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "OpenAI"));
         Assert.Equal([new EntryField("OPENAI_API_KEY", true, false)], item.Fields);
         Assert.Equal("sk-proj-n4", item.Read("OPENAI_API_KEY"));
         Assert.Equal((string.Empty, string.Empty), (item.Entry.Username, item.Entry.Password));
-        Assert.Equal(["env:acme"], item.Tags);
         Assert.Equal(0, item.Revisions);
     }
 
@@ -167,8 +144,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("PostgreSQL", form.Engine?.Name);
         Assert.False(form.ShowsOneTimeCode);
         Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
-        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField, NewItemViewModel.AccessField], form.TrailCustomFields.Select(field => field.Name));
-        Assert.True(form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).IsMultiline);
+        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField], form.TrailCustomFields.Select(field => field.Name));
 
         form.GenerateCommand.Execute(null);
         form.Host = "db.acme.internal";
@@ -181,34 +157,46 @@ public sealed class NewItemTests : IDisposable
 
         form.Engine = DatabaseEngines.Named("PostgreSQL");
         form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value = "5432";
-        form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).Value = "read/write on billing\nno DDL";
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "billing db"));
         Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
         Assert.True(item.Entry.Password.All(char.IsAsciiLetterOrDigit), "a database's generated password is URL-safe");
         Assert.Equal("PostgreSQL", item.Read(DatabaseEngines.EngineField));
-        Assert.Equal("read/write on billing\nno DDL", item.Read(NewItemViewModel.AccessField));
+        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.AccessField);
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", item.Read(DatabaseEngines.UrlField));
         Assert.Contains(new EntryField(DatabaseEngines.UrlField, true, false), item.Fields);
         Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
         Assert.Equal(
             $"postgresql://app_rw:{item.Entry.Password}@db.acme.internal:5432/billing",
             _session.Unlocked!.FillPlaceholders(new EntryName(string.Empty, "billing db"), item.Read(DatabaseEngines.UrlField))!.Value);
+
+        // What its user may do is written in the saved item's Edit.
+        var saved = _entries.Detail!;
+        saved.EditCommand.Press();
+        var access = saved.EditedTrailFields.Single(row => row.Name == NewItemViewModel.AccessField);
+        Type(access.Value, "read/write on billing");
+        saved.SaveCommand.Press();
+        Assert.Equal("read/write on billing", Reopened(new EntryName(string.Empty, "billing db")).Read(NewItemViewModel.AccessField));
     }
 
     [Fact]
-    public void A_database_url_can_be_removed_and_is_written_only_with_a_host()
+    public void A_database_url_is_written_only_with_a_host()
     {
         var form = NewItemForm.Open(_entries, "no host", ItemTemplate.Database);
         _entries.ConfirmAddCommand.Press();
         Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no host")).Fields, field => field.Name == DatabaseEngines.UrlField);
 
-        form = NewItemForm.Open(_entries, "no url", ItemTemplate.Database);
+        form = NewItemForm.Open(_entries, "with host", ItemTemplate.Database);
         form.Host = "db.acme.internal";
-        form.TrailCustomFields.Single(field => field.IsBuilt).RemoveCommand.Press();
         _entries.ConfirmAddCommand.Press();
-        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no url")).Fields, field => field.Name == DatabaseEngines.UrlField);
+        Assert.Contains(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
+
+        // One not wanted is deleted from the saved item.
+        var saved = _entries.Detail!;
+        saved.BeginRemoveField(saved.Fields.Single(field => field.Name == DatabaseEngines.UrlField));
+        saved.ConfirmRemoveFieldCommand.Press();
+        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
     }
 
     [Fact]
@@ -301,18 +289,14 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public async Task A_pasted_connection_string_brings_back_the_rows_it_fills()
+    public async Task A_pasted_connection_string_adds_a_row_for_its_options()
     {
         var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
-        form.RemoveHostCommand.Execute(null);
-        form.RemoveEngineCommand.Execute(null);
-        form.RemoveFieldCommand.Execute(NewItemField.Username);
-        form.PresetCustomFields[0].RemoveCommand.Execute(null);
+        Assert.DoesNotContain(form.TrailCustomFields, field => field.Name == NewItemViewModel.OptionsField);
 
         _clipboard.Plant("Server=tcp:sql.example.com,1433;Database=orders;User Id=sa;Password=pw;Encrypt=True");
         await form.ConnectionString.Paste();
 
-        Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword && form.ShowsEngine);
         Assert.Equal(("sql.example.com", "sa", "SQL Server"), (form.Host, form.Username, form.Engine?.Name));
         Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
         Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.ComposeValue())));
@@ -340,15 +324,16 @@ public sealed class NewItemTests : IDisposable
         // A login starts with its username, password, website, one-time code and notes (final 1105).
         Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && form.ShowsNotes);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field is NewItemField.Username or NewItemField.Password or NewItemField.Url or NewItemField.Notes);
-        Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Tags);
-
-        form.RemoveFieldCommand.Execute(NewItemField.Url);
-        form.AddFieldCommand.Execute(NewItemField.Tags);
-
-        Assert.False(form.ShowsUrl);
-        Assert.True(form.ShowsTags);
-        Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Url);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.Tags);
+        _entries.CancelAddCommand.Press();
+
+        var note = NewItemForm.Open(_entries, template: ItemTemplate.Note);
+
+        Assert.False(note.ShowsUrl);
+        Assert.Contains(note.FieldOptions, option => option.Field == NewItemField.Url);
+        note.AddFieldCommand.Execute(NewItemField.Url);
+        Assert.True(note.ShowsUrl);
+        Assert.DoesNotContain(note.FieldOptions, option => option.Field == NewItemField.Url);
     }
 
     [Fact]
@@ -550,10 +535,8 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries);
         var raised = new List<string>();
         form.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
-        var asked = 0;
-        form.AddTagCommand.CanExecuteChanged += (_, _) => asked++;
 
-        form.AddFieldCommand.Execute(NewItemField.Tags);
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
 
         string[] shown =
         [
@@ -567,9 +550,6 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsConnectionString),
             nameof(NewItemViewModel.ShowsConnectionStringHelp),
             nameof(NewItemViewModel.ShowsNotes),
-            nameof(NewItemViewModel.ShowsTags),
-            nameof(NewItemViewModel.FillsInBrowser),
-            nameof(NewItemViewModel.HasPresetRows),
             nameof(NewItemViewModel.FieldOptions),
             nameof(NewItemViewModel.HasFieldOptions),
             nameof(NewItemViewModel.PresetCustomFields),
@@ -577,13 +557,6 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.AddedCustomFields),
         ];
         Assert.Equal(shown.Order(StringComparer.Ordinal), raised.Order(StringComparer.Ordinal));
-
-        form.DraftTag = "a,b";
-        form.AddTagCommand.Press();
-
-        Assert.Equal(1, asked);
-        Assert.Contains(nameof(NewItemViewModel.HasTagProblem), raised);
-        Assert.True(form.HasTagProblem);
     }
 
     // New item opens as the kind it was asked for, with no grid of kinds first (310): untitled, holding no draft, offering no Passkey kind.
@@ -644,10 +617,6 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries, "mine", Enum.Parse<ItemTemplate>(template));
 
-        Assert.Equal([tag], form.Tags.Select(chip => chip.Tag));
-        Assert.False(form.ShowsTags);
-        Assert.Empty(form.ShownTags);
-
         // An identity starts with no protected field, so the person adds one.
         if (!form.PresetCustomFields.Any(custom => custom.Name == field))
         {
@@ -667,14 +636,13 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_presets_field_is_removable_and_one_left_empty_is_neither_written_nor_a_draft()
+    public void A_presets_field_left_empty_is_neither_written_nor_a_draft()
     {
         var form = NewItemForm.Open(_entries, "card", ItemTemplate.Card);
 
         Assert.Equal(["Cardholder name", "Number", "Expiration date", "Security code"], form.CustomFields.Select(custom => custom.Name));
         Assert.True(form.CustomFields.Single(custom => custom.Name == "Number").IsProtected);
 
-        form.CustomFields.Single(custom => custom.Name == "Expiration date").RemoveCommand.Press();
         form.CustomFields.Single(custom => custom.Name == "Cardholder name").Value = "M Okafor";
         Assert.NotNull(form.UnsavedDraft);
         _entries.ConfirmAddCommand.Press();
@@ -682,72 +650,28 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([new EntryField("Cardholder name", false, false)], Reopened(new EntryName(string.Empty, "card")).Fields);
     }
 
-    [Theory]
-    [InlineData("Login", true)]
-    [InlineData("ApiKey", false)]
-    [InlineData("Server", false)]
-    public void Any_item_with_a_username_password_and_website_says_it_fills_in_the_browser(string template, bool fills)
-    {
-        var form = NewItemForm.Open(_entries, template: Enum.Parse<ItemTemplate>(template));
-
-        Assert.Equal(fills, form.FillsInBrowser);
-
-        foreach (var field in new[] { NewItemField.Username, NewItemField.Password, NewItemField.Url }.Where(field => form.FieldOptions.Any(option => option.Field == field)))
-        {
-            form.AddFieldCommand.Execute(field);
-        }
-
-        Assert.True(form.FillsInBrowser);
-
-        form.RemoveFieldCommand.Execute(NewItemField.Url);
-
-        Assert.False(form.FillsInBrowser);
-    }
-
+    /// <summary>With several vaults open the form names the one in view, which the item is saved in.</summary>
     [Fact]
-    public void Save_in_lists_every_open_vault_and_another_takes_the_item_and_its_groups()
+    public void With_several_vaults_open_a_new_item_names_the_vault_in_view_and_is_saved_there()
     {
-        var otherPath = Path.Combine(_directory, "work.kdbx");
-
-        using (var vault = ClaimedVault.Create(otherPath, _master))
-        {
-            vault.AddEntry(new VaultEntry { Title = "aws", GroupPath = "Cloud", Password = "a" });
-            vault.Save();
-        }
-
-        using var other = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using (var master = TempVault.Secret(_master))
-        {
-            Assert.Equal(UnlockOutcome.Opened, other.TryUnlock(otherPath, master.Value));
-        }
-
         var toasts = new List<string>();
         using var entries = new EntriesViewModel(_session, _countdown)
         {
             VaultTitle = "vault",
-            SaveInPlaces = () => [new SaveInChoice(other, "On this Mac", "work"), new SaveInChoice(_session, "On this Mac", "vault")],
+            AddsToOneOfSeveralVaults = () => true,
             Toast = (text, _) => toasts.Add(text),
+            Place = ItemPlace.Cards,
         };
-        var before = File.ReadAllBytes(_vaultPath);
         var form = NewItemForm.Open(entries);
 
-        Assert.Equal(["On this Mac › vault", "On this Mac › work"], form.Places.Select(place => place.Label));
-        Assert.Same(_session, form.SaveIn.Session);
-
         Assert.Equal("vault › No folder", form.LocationLine);
-        var changed = false;
-        form.PropertyChanged += (_, args) => changed |= args.PropertyName == nameof(form.LocationLine);
-        form.SaveIn = form.Places[1];
-        Assert.True(changed);
-        Assert.Equal("work › No folder", form.LocationLine);
         form.Title = "gcp";
         entries.ConfirmAddCommand.Press();
 
+        // Cards does not list a login, so the notice says where it went.
         Assert.False(entries.IsAdding);
-        Assert.Equal(["Saved gcp in work."], toasts);
-        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
-        using var reopened = ClaimedVault.Open(otherPath, _master);
-        Assert.Equal(ItemKind.Login, reopened.Find(new EntryName(string.Empty, "gcp"))?.Kind);
+        Assert.Equal(["Saved gcp in vault."], toasts);
+        Assert.Equal(ItemKind.Login, Reopened(new EntryName(string.Empty, "gcp")).Entry.Kind);
     }
 
     [Fact]
@@ -818,20 +742,13 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_one_time_code_is_a_field_any_kind_can_add_and_removing_it_clears_what_was_typed()
+    public void A_one_time_code_is_a_field_any_kind_can_add()
     {
         var form = NewItemForm.Open(_entries, "recovery", ItemTemplate.Note);
         Assert.False(form.ShowsOneTimeCode);
 
         form.AddFieldCommand.Execute(NewItemField.OneTimeCode);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.OneTimeCode);
-        Type(form.OneTimeCode, "gezd gnbv gy3t qojq");
-        form.RemoveFieldCommand.Execute(NewItemField.OneTimeCode);
-
-        Assert.False(form.ShowsOneTimeCode);
-        Assert.False(form.OneTimeCode.HasValue);
-
-        form.AddFieldCommand.Execute(NewItemField.OneTimeCode);
         Type(form.OneTimeCode, "gezd gnbv gy3t qojq gezd gnbv gy3t qojq");
         _entries.ConfirmAddCommand.Press();
 
@@ -976,7 +893,6 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "visa", ItemTemplate.Card);
         form.GenerateCommand.Execute(null);
         form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Fill("4111111111111111");
-        Assert.Contains(form.Tags, chip => chip.Tag == ItemKinds.CardTag);
 
         form.SwitchTemplateCommand.Execute(ItemTemplate.Login);
 
@@ -984,7 +900,6 @@ public sealed class NewItemTests : IDisposable
         Assert.True(number.TakesSecret);
         Assert.Equal(string.Empty, number.Value);
         Assert.Equal(16, number.Secret.MaskedLength);
-        Assert.DoesNotContain(form.Tags, chip => chip.Tag == ItemKinds.CardTag);
         Assert.True(form.Password.IsGenerated && form.GeneratePassword);
 
         form.SwitchTemplateCommand.Execute(ItemTemplate.Wifi);
@@ -993,6 +908,11 @@ public sealed class NewItemTests : IDisposable
         Assert.False(form.GeneratePassword);
         Assert.False(form.ShowsUsername);
         Assert.Equal(16, form.AddedCustomFields.Single(field => field.Name == KindFieldNames.Number).Secret.MaskedLength);
+
+        // The tag written is the kind's it ends as, and no other's.
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Identity);
+        _entries.ConfirmAddCommand.Press();
+        Assert.Equal([ItemKinds.IdentityTag], Reopened(new EntryName(string.Empty, "visa")).Tags);
     }
 
     private Item Reopened(EntryName name)

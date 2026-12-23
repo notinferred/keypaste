@@ -46,7 +46,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
             return Strings.GeneratedValueNotKept;
         }
 
-        // A form can reopen a kept value after a history deletion or a change of destination vault.
+        // A form can reopen a kept value after its history was deleted.
         var historyIds = value.GeneratedHistoryIds;
         if (historyIds is { Count: > 0 })
         {

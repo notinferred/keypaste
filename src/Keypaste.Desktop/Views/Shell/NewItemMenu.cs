@@ -12,17 +12,14 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.Views.Shell;
 
 /// <summary>
-/// The title bar's New menu (final 310): the common kinds and the kinds made last in the vault, then Project…, Folder…, Import… and Generate
-/// password, with Import .env… on Projects and, with several vaults unlocked, a heading naming the vault it adds to; opening 4 px under New,
-/// raised on a shadow, pointed at the shell as it opens. The other templates are in File › New item by kind.
+/// The title bar's New menu (final 310): the common kinds, then Project…, Folder…, Import… and Generate password, with several vaults unlocked
+/// under a heading naming the vault it adds to; opening 4 px under New, raised on a shadow, pointed at the shell as it opens. The other templates
+/// are in File › New item by kind.
 /// </summary>
 internal static class NewItemMenu
 {
     public static readonly AttachedProperty<bool> OffersTemplatesProperty =
         AvaloniaProperty.RegisterAttached<MenuFlyout, bool>("OffersTemplates", typeof(NewItemMenu));
-
-    // Slots for the kinds made last, filled as the menu opens: rows added while a flyout opens are never drawn.
-    private const int _kindsMadeLast = 2;
 
     static NewItemMenu() =>
         OffersTemplatesProperty.Changed.AddClassHandler<MenuFlyout>((menu, change) =>
@@ -58,18 +55,14 @@ internal static class NewItemMenu
 
         foreach (var kind in TemplateChoice.Common)
         {
-            menu.Items.Add(Row(kind));
-        }
-
-        for (var slot = 0; slot < _kindsMadeLast; slot++)
-        {
-            menu.Items.Add(new MenuItem { Name = "KindMadeLast", IsVisible = false });
+            var row = new MenuItem { Name = "CommonKind", Header = kind.Label, Icon = new KpIcon { Icon = kind.Icon }, CommandParameter = kind.Template };
+            AutomationProperties.SetName(row, kind.Label);
+            menu.Items.Add(row);
         }
 
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewMenuProject, Icon = new KpIcon { Icon = "box" } });
         menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewMenuFolder, Icon = new KpIcon { Icon = "folder" } });
-        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input" }, IsVisible = false });
         menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.NewMenuImport, Icon = new KpIcon { Icon = "download" } });
         menu.Items.Add(new MenuItem
         {
@@ -80,22 +73,7 @@ internal static class NewItemMenu
         });
     }
 
-    private static MenuItem Row(TemplateChoice kind)
-    {
-        var row = new MenuItem { Name = "CommonKind" };
-        Show(row, kind);
-        return row;
-    }
-
-    private static void Show(MenuItem row, TemplateChoice kind)
-    {
-        row.Header = kind.Label;
-        row.Icon = new KpIcon { Icon = kind.Icon };
-        row.CommandParameter = kind.Template;
-        AutomationProperties.SetName(row, kind.Label);
-    }
-
-    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, the kinds made last there, ⌘N on the kind it makes, and the commands; on Projects, Import .env… too.</summary>
+    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, ⌘N on the row it makes, and the commands.</summary>
     private static void Point(MenuFlyout menu)
     {
         if (menu.Target?.DataContext is not ShellViewModel shell)
@@ -105,9 +83,6 @@ internal static class NewItemMenu
 
         Popover.Place(menu, (double)menu.Target.FindResource("KpNewMenuGap")!);
         var here = shell.KindHere.Template;
-        // A place's own kind that isn't a common one leads the kinds made last, so the row ⌘N makes is in the menu.
-        var madeLast = new Queue<TemplateChoice>(
-            (TemplateChoice.Common.Any(kind => kind.Template == here) ? [] : new[] { shell.KindHere }).Concat(shell.KindsMadeLast.Where(kind => kind.Template != here)));
         var onProjects = shell.NewStartsProject;
 
         foreach (var item in menu.Items.OfType<MenuItem>())
@@ -117,10 +92,6 @@ internal static class NewItemMenu
                 case "NewItemHeading":
                     item.Header = shell.NewItemHeading;
                     item.IsVisible = shell.AddsToOneOfSeveralVaults;
-                    break;
-                case "ImportEnv":
-                    item.IsVisible = onProjects;
-                    item.Command = shell.ProjectsInView?.BeginImportCommand;
                     break;
                 case "NewProject":
                     item.Command = shell.NewProjectCommand;
@@ -135,16 +106,6 @@ internal static class NewItemMenu
                 case "Generate":
                     item.Command = shell.OpenGeneratorCommand;
                     break;
-                case "CommonKind":
-                    goto default;
-                case "KindMadeLast":
-                    item.IsVisible = madeLast.TryDequeue(out var kind);
-                    if (kind is not null)
-                    {
-                        Show(item, kind);
-                    }
-
-                    goto default;
                 default:
                     item.Command = shell.NewItemOfKindCommand;
                     item.InputGesture = !onProjects && Equals(item.CommandParameter, here) ? new KeyGesture(Key.N, Command) : null;

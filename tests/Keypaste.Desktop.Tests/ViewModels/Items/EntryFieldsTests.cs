@@ -237,9 +237,7 @@ public sealed class EntryFieldsTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
-        detail.DraftTag = "env:billing:staging";
-        detail.AddTagCommand.Press();
-        detail.ConfirmTagChangeCommand.Press();
+        SaveTag(detail, "env:billing:staging");
         var before = File.ReadAllBytes(_vaultPath);
 
         detail.EditCommand.Press();
@@ -348,6 +346,17 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
 
+    // Adds a tag as a person does: Edit, the tag, Save, and Save again once Save has named what a project tag reaches.
+    private static void SaveTag(EntryDetailViewModel detail, string tag)
+    {
+        detail.EditCommand.Press();
+        detail.DraftTag = tag;
+        detail.SaveCommand.Press();
+        Assert.True(detail.IsConfirmingSave);
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsEditing);
+    }
+
     [Fact]
     public void Tags_are_chips_a_project_tag_shows_its_environment_and_protection_and_each_change_is_a_revision()
     {
@@ -355,12 +364,8 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var revisions = Revisions();
 
-        detail.DraftTag = "env:billing:prod";
-        detail.AddTagCommand.Press();
-        detail.ConfirmTagChangeCommand.Press();
-        detail.DraftTag = "env:billing:Prod";
-        detail.AddTagCommand.Press();
-        detail.ConfirmTagChangeCommand.Press();
+        SaveTag(detail, "env:billing:prod");
+        SaveTag(detail, "env:billing:Prod");
 
         var project = detail.Tags.Single(chip => chip.Tag == "env:billing:prod");
         Assert.Equal(("billing · prod", true, true), (project.Display, project.IsProject, project.IsProtected));
@@ -371,8 +376,11 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.False(plain.IsProtected);
         Assert.Null(plain.Tip);
 
-        project.RemoveCommand.Press();
-        detail.ConfirmTagChangeCommand.Press();
+        Assert.Null(project.RemoveCommand);
+        detail.EditCommand.Press();
+        detail.DraftTags.Single(chip => chip.Tag == "env:billing:prod").RemoveCommand!.Press();
+        detail.SaveCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Equal(["env:billing:Prod", "finance"], Tags().Order(StringComparer.Ordinal));
         Assert.Equal(revisions + 3, Revisions());
@@ -386,43 +394,45 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var before = File.ReadAllBytes(_vaultPath);
 
+        detail.EditCommand.Press();
         detail.DraftTag = "env:billing:staging";
         detail.AddTagCommand.Press();
+        detail.SaveCommand.Press();
 
-        Assert.True(detail.IsConfirmingTagChange);
+        Assert.True(detail.IsConfirmingSave);
         Assert.Equal(
             ["env:billing:staging puts Banking/Checking in billing/staging.", "Joining billing/staging: PIN."],
-            detail.TagChangeLines);
-        Assert.Equal("Add tag", detail.TagChangeAction);
+            detail.SaveLines);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.CancelTagChangeCommand.Press();
-        Assert.False(detail.IsConfirmingTagChange);
+        detail.CancelCommand.Press();
+        Assert.False(detail.IsConfirmingSave);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
         Assert.DoesNotContain("env:billing:staging", Tags());
 
-        detail.AddTagCommand.Press();
-        detail.ConfirmTagChangeCommand.Press();
+        SaveTag(detail, "env:billing:staging");
         Assert.Contains("env:billing:staging", Tags());
         Assert.Empty(detail.DraftTag);
 
         before = File.ReadAllBytes(_vaultPath);
-        detail.Tags.Single(chip => chip.Tag == "env:billing:staging").RemoveCommand.Press();
+        detail.EditCommand.Press();
+        detail.DraftTags.Single(chip => chip.Tag == "env:billing:staging").RemoveCommand!.Press();
+        detail.SaveCommand.Press();
         Assert.Equal(
             ["Removing env:billing:staging takes Banking/Checking out of billing/staging.", "Leaving billing/staging: PIN."],
-            detail.TagChangeLines);
-        Assert.Equal("Remove tag", detail.TagChangeAction);
-        detail.CancelTagChangeCommand.Press();
+            detail.SaveLines);
+        detail.CancelCommand.Press();
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
+        detail.EditCommand.Press();
         detail.DraftTag = "work";
-        detail.AddTagCommand.Press();
-        Assert.False(detail.IsConfirmingTagChange);
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsConfirmingSave);
         Assert.Contains("work", Tags());
     }
 
     /// <summary>
-    /// The pane's project tag confirmation names each variable joining whose value holds a KeePass placeholder by keyword,
+    /// Edit's Save, asked to add a project tag, names each variable joining whose value holds a KeePass placeholder by keyword,
     /// since it fills in from the item wherever the variable leaves, and never the value.
     /// </summary>
     [Fact]
@@ -437,18 +447,19 @@ public sealed class EntryFieldsTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
 
+        detail.EditCommand.Press();
         detail.DraftTag = "env:billing:staging";
-        detail.AddTagCommand.Press();
+        detail.SaveCommand.Press();
 
-        Assert.True(detail.IsConfirmingTagChange);
+        Assert.True(detail.IsConfirmingSave);
         Assert.Equal(
             [
                 "env:billing:staging puts Banking/Checking in billing/staging.",
                 "Joining billing/staging: API_URL, PIN.",
                 "API_URL fills in {USERNAME} and {S:PIN} from Banking/Checking when it leaves.",
             ],
-            detail.TagChangeLines);
-        Assert.DoesNotContain(detail.TagChangeLines, line => line.Contains(_secret, StringComparison.Ordinal) || line.Contains("4321", StringComparison.Ordinal));
+            detail.SaveLines);
+        Assert.DoesNotContain(detail.SaveLines, line => line.Contains(_secret, StringComparison.Ordinal) || line.Contains("4321", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -458,13 +469,17 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var before = File.ReadAllBytes(_vaultPath);
 
+        detail.EditCommand.Press();
         detail.DraftTag = "a,b";
         detail.AddTagCommand.Press();
         Assert.NotNull(context.Entries.Error);
+        Assert.DoesNotContain(detail.DraftTags, chip => chip.Tag == "a,b");
 
         detail.DraftTag = "finance";
         detail.AddTagCommand.Press();
-        Assert.Contains("already has that tag", context.Entries.Error, StringComparison.Ordinal);
+        Assert.Single(detail.DraftTags, chip => chip.Tag == "finance");
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsEditing);
 
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }

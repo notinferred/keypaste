@@ -558,34 +558,24 @@ internal sealed partial class ShellViewModel
         ShowPlace(_itemsVault, ItemPlace.All);
     }
 
-    /// <summary>One of New's templates: its form, saving in the vault in view.</summary>
+    /// <summary>
+    /// The vault the items screen is on, which New adds to: the vault in view, or the first open one where a place listing every open vault
+    /// outlasts that vault's lock.
+    /// </summary>
+    private VaultSection VaultForItems => _allAccounts && _itemsVault.IsLocked && UnlockedSections is [var open, ..] ? open : _itemsVault;
+
+    /// <summary>One of New's templates: its form, saving in the vault its menu names.</summary>
     [RelayCommand]
     private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
 
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
-    internal string NewItemHeading => $"New in {_itemsVault.Title}";
+    internal string NewItemHeading => $"New in {VaultForItems.Title}";
 
     /// <summary>Whether New adds to one of several unlocked vaults, so its menu names the one.</summary>
     internal bool AddsToOneOfSeveralVaults => UnlockedSections.Count > 1;
 
     /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
     internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.KindOrPlace) : null) ?? ItemTemplate.Login);
-
-    /// <summary>The kinds New's menu offers after its common five: the two made last in the vault in view that those leave out.</summary>
-    internal IReadOnlyList<TemplateChoice> KindsMadeLast =>
-        [.. Preferences.Current.KindsUsedIn(_itemsVault.VaultPath)
-            .Select(name => Enum.TryParse<ItemTemplate>(name, out var kind) && Enum.IsDefined(kind) ? TemplateChoice.Of(kind) : null)
-            .OfType<TemplateChoice>()
-            .Where(kind => TemplateChoice.All.Contains(kind) && !TemplateChoice.Common.Contains(kind))
-            .Take(2)];
-
-    private void KeepKindMade(ItemTemplate kind, AppVaultSession vault)
-    {
-        if (vault.VaultPath is { } path)
-        {
-            Preferences.KeepKindUsed(path, kind.ToString());
-        }
-    }
 
     private EntriesViewModel? OnItemsPlace()
     {

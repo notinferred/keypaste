@@ -363,24 +363,6 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void ForgetAFailure(ShellViewModel shell) => shell.Forget(Task.FromException(new InvalidOperationException(_forgottenFailure)));
 
-    // On the window's thread, as clicks are: with no thread to return to, both clicks' saves would end on the thread pool at once.
-    [Fact]
-    public Task A_tag_becomes_a_smart_group_in_one_click_and_a_second_click_shows_the_same_one() => HeadlessSession.On(() =>
-    {
-        using var shell = Shell();
-
-        // The second click comes before the first one's save lands.
-        var first = shell.MakeSmartGroupOfTagAsync(_session, "work");
-        var second = shell.MakeSmartGroupOfTagAsync(_session, "work");
-        first.Finish();
-        second.Finish();
-
-        var group = Assert.Single(_session.Unlocked!.ReadSmartGroups());
-        Assert.Equal("work", group.Name);
-        Assert.Equal("tag", shell.SavedSearches.Single().Icon);
-        Assert.Equal(["github"], Items(shell).Rows.Select(row => row.Title));
-    });
-
     [Fact]
     public void An_imported_Favorite_tag_counts_as_a_favorite_and_the_star_takes_it_off()
     {

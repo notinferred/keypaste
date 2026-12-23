@@ -179,40 +179,29 @@ public sealed class TagEditorTests
     });
 
     [Fact]
-    public Task New_item_names_a_project_and_keeps_duplicate_and_malformed_tags_distinct() => HeadlessSession.On(() =>
+    public Task Edit_adds_a_tag_once_and_flags_a_malformed_one() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-new-tag-editor-");
+        using var shell = new RenderedShell("keypaste-malformed-tag-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        items.BeginAddCommand.Execute(null);
-        var form = items.NewItem!;
-        form.AddFieldCommand.Execute(NewItemField.Tags);
+        items.Selected = items.Rows.Single(row => row.Title == "github");
+        var item = items.Detail!;
+        item.EditCommand.Execute(null);
         shell.Settle();
-        var input = shell.Named<AutoCompleteBox>("NewItemTag");
+        var input = shell.Named<AutoCompleteBox>("EditTag");
         var editor = input.FindAncestorOfType<TagEditor>()!;
-        var text = Input(input);
-        var add = editor.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EditAddTag");
-        Assert.DoesNotContain("icon", add.Classes);
-        Assert.Contains(add.GetVisualDescendants().OfType<TextBlock>(), word => word.Text == Strings.AddTag && word.IsEffectivelyVisible);
-        Assert.Equal(Strings.Tags, AutomationProperties.GetName(text));
-        Assert.Equal(AutoCompleteFilterMode.ContainsOrdinal, input.FilterMode);
-        Assert.True(text.Focus(NavigationMethod.Tab));
+        Assert.True(Input(input).Focus(NavigationMethod.Tab));
         WindowInput.Type(shell.Window, "env:billing:prod");
         WindowInput.Enter(shell.Window);
-        Assert.Equal("env:billing:prod", Assert.Single(form.ShownTags).Tag);
-        Assert.True(input.IsKeyboardFocusWithin);
         var project = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>());
-        Assert.Contains(project.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "billing · prod");
         Assert.Equal("env:billing:prod", ToolTip.GetTip(project));
-        Assert.Equal("billing · prod, protected", AutomationProperties.GetName(project));
 
         WindowInput.Type(shell.Window, "env:billing:prod");
         WindowInput.Enter(shell.Window);
-        Assert.Single(form.ShownTags);
-        Assert.True(shell.Named<TextBlock>("NewItemTagProblem").IsEffectivelyVisible);
-        form.DraftTag = "env:";
-        shell.Settle();
-        Assert.False(shell.Named<TextBlock>("NewItemTagProblem").IsEffectivelyVisible);
+        Assert.Equal("env:billing:prod", Assert.Single(item.DraftTags).Tag);
+
+        WindowInput.Type(shell.Window, "env:");
         WindowInput.Enter(shell.Window);
+        shell.Settle();
         var broken = Assert.Single(editor.GetVisualDescendants().OfType<TagChip>(), chip => chip.Classes.Contains("warn"));
         Assert.Contains("malformed", AutomationProperties.GetName(broken), StringComparison.Ordinal);
         Assert.Contains("puts this item in no project", Assert.IsType<string>(ToolTip.GetTip(broken)), StringComparison.Ordinal);
@@ -221,8 +210,7 @@ public sealed class TagEditorTests
         shell.Hover(broken);
         Assert.Equal(1, remove.FindAncestorOfType<HoverActions>()!.Opacity);
         shell.Tap(remove);
-        Assert.Equal("env:billing:prod", Assert.Single(form.ShownTags).Tag);
-        Assert.True(form.ShowsTags);
+        Assert.Equal("env:billing:prod", Assert.Single(item.DraftTags).Tag);
     });
 
     private static TextBox Input(AutoCompleteBox input) => input.GetVisualDescendants().OfType<TextBox>().First();

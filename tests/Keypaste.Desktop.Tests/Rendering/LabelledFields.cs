@@ -85,7 +85,7 @@ internal static class LabelledFields
         && (ReferenceEquals(Avalonia.Automation.AutomationProperties.GetLabeledBy(field), label)
             || (label.Text is { Length: > 0 } words && string.Equals(Avalonia.Automation.AutomationProperties.GetName(field), words, StringComparison.Ordinal)));
 
-    // A row of grouped rows, or a pop-up row such as Save in, puts its label before its field on the same line: left of it, or right of it under right to left.
+    // A row of grouped rows puts its label before its field on the same line: left of it, or right of it under right to left.
     // An item's row may put the field's own buttons between them, as it reads label, actions, field, and an Edit row the room it keeps for them.
     private static bool IsBeside(TextBlock label, Control field, Rect fieldBounds, TopLevel window)
     {

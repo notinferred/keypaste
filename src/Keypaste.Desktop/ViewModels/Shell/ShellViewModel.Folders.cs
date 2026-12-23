@@ -296,35 +296,6 @@ internal sealed partial class ShellViewModel
         ShowToast($"Deleted the saved search {EntryNameSanitizer.Sanitize(group.Name).Text}. Its items are where they were.", ToastTone.Success);
     }
 
-    /// <summary>
-    /// A tag's Make a smart group, from a tag chip or the tag picker: one click makes a group listing every item carrying it, in the vault of the item
-    /// the tag is on, or shows the one that already does.
-    /// </summary>
-    internal async Task MakeSmartGroupOfTagAsync(AppVaultSession session, string tag)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(tag);
-
-        var vault = SectionOf(session);
-        var group = SmartGroups.ForTag(tag);
-        SmartGroup? existing = null;
-
-        // Checked where it is written, so a second click before the first save lands shows the group it made.
-        var problem = await WriteSmartGroupsAsync(vault, groups =>
-        {
-            existing = groups.FirstOrDefault(kept => kept.Conditions is [{ Rule: SmartRule.TagIs } only] && string.Equals(only.Value, tag, StringComparison.OrdinalIgnoreCase));
-            return existing is null ? [.. groups, group] : null;
-        }).ConfigureAwait(true);
-
-        if (problem is not null)
-        {
-            ShowToast(problem, ToastTone.Warning);
-            return;
-        }
-
-        ShowSmartGroup(vault, existing ?? group);
-    }
-
     /// <summary>Replaces a vault's smart groups through Core and saves, unless <paramref name="change"/> answers null for no change; the problem to show, or null.</summary>
     private async Task<string?> WriteSmartGroupsAsync(VaultSection vault, Func<IReadOnlyList<SmartGroup>, IReadOnlyList<SmartGroup>?> change)
     {

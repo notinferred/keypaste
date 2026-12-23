@@ -95,7 +95,6 @@ internal sealed class DesktopPreferences
             TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
             Window = Current.Window,
             Generator = Current.Generator,
-            KindsUsed = Current.KindsUsed,
             UpdateFound = Current.UpdateFound,
             UpdateInstalled = Current.UpdateInstalled,
         };
@@ -126,11 +125,6 @@ internal sealed class DesktopPreferences
             Record(settings => settings with { Window = window });
         }
     }
-
-    /// <summary>Keeps that New item made an item of <paramref name="kind"/> in <paramref name="vault"/>, for its menu's kinds used last.</summary>
-    /// <param name="vault">The vault's full path.</param>
-    /// <param name="kind">The kind, as the app names it.</param>
-    internal void KeepKindUsed(string vault, string kind) => Record(settings => settings.WithKindUsed(vault, kind));
 
     /// <summary>Keeps the release a check found and when this computer first found it, and the version an update installed; the updater's own records.</summary>
     /// <param name="found">The release found, or null once none is offered.</param>
