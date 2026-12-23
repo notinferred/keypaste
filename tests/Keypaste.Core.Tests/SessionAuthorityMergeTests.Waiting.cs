@@ -227,6 +227,25 @@ public sealed partial class SessionAuthorityMergeTests
         }
     }
 
+    /// <summary>Another program's save that lands once a request is being decided sends it back to the line, and refuses and records nothing.</summary>
+    [Fact]
+    public async Task ASaveLandingWhileARequestIsDecided_HoldsIt_ThenItIsDecidedAgain()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        _settings.NextRead = () => InFile(database => Edit(database, _github, _theirs));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        Assert.Empty(_log.Lines());
+        owner.Authority.Merge(_vault, Swap, _surface);
+        var reply = await pending.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditDecision.Granted, _theirs), (reply!.Decision, reply.Value));
+        Assert.Equal(("granted", "allowed"), Decided(Assert.Single(_log.Lines())));
+    }
+
     /// <summary>Requests that arrive as the vault is reloaded are given the reloaded value, whichever comes first, and never the one before it.</summary>
     [Fact]
     public async Task RequestsArrivingDuringAReload_AreGivenOnlyTheReloadedValue()
