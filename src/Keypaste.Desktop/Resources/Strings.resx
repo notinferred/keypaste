@@ -821,7 +821,7 @@
   <data name="CopyTheValue" xml:space="preserve"><value>Copy value</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
+  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
