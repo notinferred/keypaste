@@ -323,6 +323,7 @@ public sealed class AgentActivityViewTests
         Assert.True(byHand.IsEffectivelyVisible);
         var name = sheet.GetVisualDescendants().OfType<TextBox>().Single(box => box is { Name: "ConnectName", IsEffectivelyVisible: true });
         Assert.Equal("zed", name.Text);
+        Assert.True(name.IsFocused, $"the keyboard is on {agents.Window.FocusManager?.GetFocusedElement()}");
         Assert.Equal(34, name.Bounds.Height);
         name.Text = "bad/name";
         agents.Settle();
@@ -359,6 +360,143 @@ public sealed class AgentActivityViewTests
         agents.Settle();
         Assert.False(agents.Model.HasSheet);
         Assert.True(opener.IsFocused);
+    });
+
+    /// <summary>Tab goes round the sheet, both ways, and never reaches a control hidden behind it.</summary>
+    [Fact]
+    public Task Tab_stays_in_the_Connect_sheet() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        agents.Model.StartConnectCommand.Execute(null);
+        agents.Settle();
+        var sheet = Sheet(agents);
+
+        foreach (var modifiers in new[] { Avalonia.Input.RawInputModifiers.None, Avalonia.Input.RawInputModifiers.Shift })
+        {
+            HashSet<Control> reached = [];
+
+            for (var press = 0; press < 12; press++)
+            {
+                agents.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Tab, modifiers);
+                agents.Window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Tab, modifiers);
+                agents.Settle();
+                Assert.True(sheet.IsKeyboardFocusWithin, $"Tab {press + 1} ({modifiers}) left the sheet for {agents.Window.FocusManager?.GetFocusedElement()}");
+                reached.Add((Control)agents.Window.FocusManager!.GetFocusedElement()!);
+            }
+
+            Assert.Contains(On<Button>(sheet, "CancelConnect").Single(), reached);
+        }
+    });
+
+    /// <summary>
+    /// The button pressed goes as its work ends, so the keyboard goes to Done, or to Cancel where a plan waits again, its ring drawn, and Escape
+    /// still closes the sheet; a person who moved it meanwhile keeps it where they put it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task Once_connecting_ends_the_keyboard_is_on_Done(bool refused, bool moved) => HeadlessSession.On(async () =>
+    {
+        FakeTools? tools = null;
+        using var hold = new ManualResetEventSlim();
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(finds: found => tools = found.ClaudeCode(connected: false).Cursor(connected: false));
+        tools!.Runner.HoldChanges = hold;
+        tools.Runner.Refuses = refused ? "claude mcp add" : null;
+        agents.Model.StartConnectCommand.Execute(null);
+        agents.Settle();
+        var sheet = Sheet(agents);
+        var tick = On<CheckBox>(sheet, "ConnectFoundTool").Single(box => box.Content is "Claude Code");
+        tick.Command!.Execute(tick.CommandParameter);
+        await agents.Model.Opening;
+        agents.Settle();
+
+        On<Button>(sheet, "RunConnection").Single().Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Enter(agents.Window);
+        agents.Settle();
+        Assert.True(agents.Model.Tools!.IsRunning);
+        var kept = On<Expander>(sheet, string.Empty).SelectMany(each => each.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()).First(each => each.IsEffectivelyVisible && each.Focusable);
+
+        if (moved)
+        {
+            Assert.True(kept.Focus(Avalonia.Input.NavigationMethod.Tab));
+        }
+
+        hold.Set();
+        await Eventually.HoldsAsync(() => { agents.Settle(); return agents.Model.Tools is { IsBusy: false }; }, TimeSpan.FromSeconds(10), "connecting never ended");
+        agents.Settle();
+
+        var done = On<Button>(sheet, "CloseSheet").Single();
+        var focused = agents.Window.FocusManager!.GetFocusedElement() as Control;
+
+        if (moved)
+        {
+            Assert.Same(kept, focused);
+            return;
+        }
+
+        Assert.Same(done, focused);
+        Assert.Contains(":focus-visible", done.Classes);
+
+        if (refused)
+        {
+            tools.Runner.Refuses = null;
+            On<Button>(sheet, "ConnectAgain").Single().Focus(Avalonia.Input.NavigationMethod.Tab);
+            WindowInput.Enter(agents.Window);
+            await Eventually.HoldsAsync(() => { agents.Settle(); return agents.Model.Tools is { HasWaiting: true }; }, TimeSpan.FromSeconds(10), "no plan came back");
+            Assert.Same(On<Button>(sheet, "CancelConnect").Single(), agents.Window.FocusManager!.GetFocusedElement());
+        }
+
+        WindowInput.Escape(agents.Window);
+        agents.Settle();
+        Assert.False(agents.Model.HasSheet);
+    });
+
+    /// <summary>
+    /// A ticked tool whose command doesn't start leaves nothing to connect: Cancel and a Connect that is off, until another tool is ticked beside
+    /// it, or it is ticked again and starts. Nothing was connected, so nothing says Done or Connect again.
+    /// </summary>
+    [Fact]
+    public Task A_tool_that_does_not_start_leaves_Connect_off() => HeadlessSession.On(async () =>
+    {
+        FakeTools? tools = null;
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(finds: found => tools = found.ClaudeCode(connected: false).Cursor(connected: false));
+        tools!.Runner.DoesNotStart = "claude";
+        agents.Model.StartConnectCommand.Execute(null);
+        agents.Settle();
+        var sheet = Sheet(agents);
+
+        await TickAsync("Claude Code");
+        Assert.Contains("doesn't start", On<TextBlock>(sheet, "ConnectFailure").Single().Text, StringComparison.Ordinal);
+        AssertFoot("Connect Claude Code", enabled: false);
+
+        await TickAsync("Cursor");
+        AssertFoot("Connect Cursor", enabled: true);
+
+        await TickAsync("Cursor");
+        AssertFoot("Connect Claude Code", enabled: false);
+
+        tools.Runner.DoesNotStart = null;
+        await TickAsync("Claude Code");
+        await TickAsync("Claude Code");
+        AssertFoot("Connect Claude Code", enabled: true);
+
+        async Task TickAsync(string tool)
+        {
+            var box = On<CheckBox>(sheet, "ConnectFoundTool").Single(box => box.Content as string == tool);
+            box.Command!.Execute(box.CommandParameter);
+            await agents.Model.Opening;
+            agents.Settle();
+        }
+
+        void AssertFoot(string connect, bool enabled)
+        {
+            Assert.Single(On<Button>(sheet, "CancelConnect"));
+            var run = Assert.Single(On<Button>(sheet, "RunConnection"));
+            Assert.Equal((connect, enabled), (AutomationProperties.GetName(run), run.IsEffectivelyEnabled));
+            Assert.Empty(On<Button>(sheet, "CloseSheet"));
+            Assert.Empty(On<Button>(sheet, "ConnectAgain"));
+        }
     });
 
     /// <summary>

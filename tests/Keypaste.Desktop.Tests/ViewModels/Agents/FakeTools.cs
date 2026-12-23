@@ -131,6 +131,9 @@ internal sealed class FakeTools
         /// <summary>The start of each command its tool refuses, or none.</summary>
         internal string? Refuses { get; set; }
 
+        /// <summary>The one command that is there but does not start, or none.</summary>
+        internal string? DoesNotStart { get; set; }
+
         internal IReadOnlyList<string> Calls
         {
             get
@@ -151,6 +154,11 @@ internal sealed class FakeTools
             lock (_calls)
             {
                 _calls.Add(command);
+            }
+
+            if (DoesNotStart is { } broken && Path.GetFileNameWithoutExtension(fileName) == broken)
+            {
+                return new ProcessResult(ToolFound: false, ExitCode: -1, string.Empty, string.Empty);
             }
 
             if (arguments is not ["--version"])

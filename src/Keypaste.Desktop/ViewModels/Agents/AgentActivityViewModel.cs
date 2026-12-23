@@ -318,10 +318,10 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     internal bool ConnectsSeveral => Tools is { IsSeveral: true };
 
     /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
-    internal bool ShowsDone => Connection is { Removes: true } || (Connection is not { ChangesReach: true } && Tools is not { IsReady: true } && !AwaitsTick);
+    internal bool ShowsDone => Connection is { Removes: true } || (Connection is not { ChangesReach: true } && !ShowsConnect);
 
-    /// <summary>Whether the sheet's foot has Cancel and Connect: a tool ticked waits on Connect, or none is ticked yet and Connect is off.</summary>
-    internal bool ShowsConnect => Tools is { IsReady: true } || AwaitsTick;
+    /// <summary>Whether the sheet's foot has Cancel and Connect: a tool ticked waits on Connect, or none is ticked yet or can start and Connect is off.</summary>
+    internal bool ShowsConnect => Tools is { IsReady: true } or { CannotStart: true, Reaching.Connects: true } || AwaitsTick;
 
     /// <summary>Whether Connect waits for a tool to be ticked.</summary>
     internal bool AwaitsTick => Sheet is { AwaitsTick: true };

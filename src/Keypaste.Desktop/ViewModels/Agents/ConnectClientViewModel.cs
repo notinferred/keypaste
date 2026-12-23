@@ -320,6 +320,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether connecting failed or the check found the tool can't reach keypaste, so Connect again is offered.</summary>
     internal bool HasFailure => Connects && !IsRunning && ((Registered is null && HasMessage) || (HasCheckMessage && !Reaches));
 
+    /// <summary>Whether the tool's command is gone or doesn't start, so there is nothing to connect until it does.</summary>
+    [ObservableProperty]
+    internal partial bool CannotStart { get; private set; }
+
     /// <summary>Whether the Reaches row shows: connecting, before it has run, so a choice that left no vault can be made again.</summary>
     internal bool ShowsReach => Connects && Registered is null;
 
@@ -505,6 +509,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (!detection.Found)
         {
+            CannotStart = true;
             Message = NotFound(client, detection);
             return;
         }
@@ -870,6 +875,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Drops a plan that was described but not run, so an edit can never run an old one.</summary>
     private void Forget()
     {
+        CannotStart = false;
         Pending = null;
         _pendingRegistration = null;
         ConfigPlace = string.Empty;

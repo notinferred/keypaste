@@ -71,8 +71,11 @@ internal sealed class ConnectToolsViewModel : ObservableObject, IDisposable
     /// <summary>Whether a plan or a check is running, which Done may not interrupt.</summary>
     internal bool IsBusy => _running || Parts.Any(part => part.IsBusy);
 
-    /// <summary>Whether a tool failed and none waits on Connect, so Connect again is offered.</summary>
-    internal bool HasFailure => !_running && !IsReady && Parts.Any(part => part.HasFailure);
+    /// <summary>Whether no tool ticked can start, so Connect shows and is off until another is ticked or one is ticked again and starts.</summary>
+    internal bool CannotStart => Parts.All(part => part is { CannotStart: true, SetsUpByHand: false });
+
+    /// <summary>Whether a tool failed and none waits on Connect, so Connect again is offered; a tool that never started has nothing to try again here.</summary>
+    internal bool HasFailure => !_running && !IsReady && Parts.Any(part => part.HasFailure) && !Parts.All(part => part.CannotStart);
 
     /// <summary>The action's words: Connect Cursor for one tool left to connect, Connect 2 tools for more.</summary>
     internal string ActionLabel => Ready is { Count: > 1 } ready ? UseText.ConnectTools(ready.Count) : (Ready.FirstOrDefault() ?? Parts[0]).ActionLabel;
