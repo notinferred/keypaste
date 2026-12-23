@@ -344,38 +344,25 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Undo_restores_every_byte_even_when_the_review_is_retired_during_the_edit(bool retire)
+    [Fact]
+    public void A_review_retired_during_its_edit_still_finishes_what_was_agreed()
     {
-        const string home = "0123456789abcdef0123456789abcdef";
         var path = _folder.File_(".env");
-        File.WriteAllText(path, "# original\r\nPORT=8000\r\n");
-        var before = File.ReadAllBytes(path);
+        File.WriteAllText(path, "PORT=8000\n");
         var adopted = Prepare();
         var retired = false;
         _vault.Edited += (_, _) =>
         {
-            if (retire && !retired)
-            {
-                retired = true;
-                adopted.Forget();
-            }
+            retired = true;
+            adopted.Forget();
         };
 
-        var result = adopted.Apply(Writer, deleteDotEnv: true, home, TimeProvider.System);
+        var result = adopted.Apply(Writer, deleteDotEnv: true);
 
         Assert.True(result.Succeeded, result.Problem);
-        Assert.Equal(retire, retired);
+        Assert.True(retired);
         Assert.False(File.Exists(path));
-        var record = ImportRecords.Latest(_vault, "acme", TimeProvider.System.GetUtcNow(), home);
-        Assert.NotNull(record);
-        using var undo = ImportUndo.Prepare(_vault, record, home);
-        Assert.Null(undo.Refusal);
-        var restored = undo.Apply(Writer, removeVariables: false);
-        Assert.True(restored.Succeeded, restored.Problem);
-        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal("8000", _vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
     }
 
     [Theory]

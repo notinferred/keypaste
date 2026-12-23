@@ -378,7 +378,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 RunCommandCopied = _connections.RunCommandCopied,
                 ShellHookNeedsLink = _connections.ShellHookNeedsLink,
                 StageRenamed = _connections.StageRenamed,
-                Offer = _connections.Offer,
                 AskDiscard = _connections.AskDiscard,
                 Renamed = renamed =>
                 {

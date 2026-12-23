@@ -1,6 +1,5 @@
 using Keypaste.Core.Processes;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -13,9 +12,6 @@ internal sealed record ProjectConnections
     internal Action? RunCommandCopied { get; init; }
 
     internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
-
-    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
-    internal Action<string, ToastAction>? Offer { get; init; }
 
     /// <summary>Told a project and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
     internal Action<string, string>? StageRenamed { get; init; }

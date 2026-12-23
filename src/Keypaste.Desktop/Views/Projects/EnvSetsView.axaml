@@ -247,9 +247,6 @@
                         <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Name="ProjectUndoImport" Header="{x:Static res:Strings.UndoImportLabel}" Command="{Binding Folder.BeginUndoCommand}" IsVisible="{Binding Folder.OffersUndo}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="restore" /></MenuItem.Icon>
-                        </MenuItem>
                         <MenuItem Name="ProjectRotateSealKey" Header="{x:Static res:Strings.RotateSealKeyLabel}" Command="{Binding Seal.BeginRotateCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="rotate-cw" /></MenuItem.Icon>
                         </MenuItem>
@@ -473,31 +470,6 @@
                       <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Seal.CancelRotateCommand}" />
                       <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand}" />
                     </StackPanel>
-                  </StackPanel>
-                </ctl:Card>
-
-
-                <!-- Undo import: what undoing the latest conversion does to each file, what changed since and stays, and the variables
-                     still as it wrote them, removed only when chosen; nothing is written until Undo import. -->
-                <ctl:Card Name="UndoReview" IsVisible="{Binding Folder.IsReviewingUndo}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmUndoCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelUndoCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="dialog-title" Text="{Binding Folder.UndoTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
-                    <TextBlock Classes="caption danger" Text="{Binding Folder.UndoRefusal}" IsVisible="{Binding Folder.HasUndoRefusal}" TextWrapping="Wrap"
-                               ctl:Announcer.Says="{Binding Folder.UndoRefusal}" />
-                    <ItemsControl ItemsSource="{Binding Folder.UndoNotes}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <CheckBox Name="UndoRemovesVariables" IsChecked="{Binding Folder.RemovesVariables}" IsVisible="{Binding Folder.OffersVariableRemoval}">
-                      <TextBlock Text="{Binding Folder.UndoRemovable}" TextWrapping="Wrap" />
-                    </CheckBox>
-                    <WrapPanel Classes="projects-form-wrap">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelUndoCommand}" />
-                      <Button Name="ConfirmUndo" Classes="primary" Content="{x:Static res:Strings.UndoImport}" Command="{Binding Folder.ConfirmUndoCommand}" />
-                    </WrapPanel>
                   </StackPanel>
                 </ctl:Card>
 

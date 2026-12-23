@@ -21,7 +21,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 - **Agents' rules**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. Unreleased: they say Ask, Allow or Block for each field type, or every type, for every agent or one, in this vault or every one and in one project or every item, carry a format version of their own, and record the type this computer last saw for each field. `v0.3.0` uses a user-written `policy.toml` instead.
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
-- **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47, T-61 and T-89 are retired.
+- **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47, T-61, T-74 and T-89 are retired.
 - **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *1.0.0* means the published 1.0.0 has it, which includes all of the desktop app. *1.0.1* means the published 1.0.1 has it. *1.0.2* means the published 1.0.2 has it. *Next extension* means keypaste 1.0.1 or 1.0.2 has its side, which takes effect only with the browser extension's next store version. *Unreleased* means only the source on `main` after 1.0.2 has it, headed for the next release. *Planned surface* means no release has it; the entry is written ahead of the surface. [RELEASE](docs/RELEASE.md) defines the states. An entry states what is true of the build, marking in place only what no release has yet (Unreleased, Next extension); its Status line says which release has each part, and [CHANGELOG](CHANGELOG.md) records what changed in each release.
 
 ## Assets
@@ -636,18 +636,6 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** 1.0.1, with its tests.
 
-### T-74 — The original .env kept so a conversion can be undone
-
-**Threat.** Undoing Import and convert to references needs the `.env` it removed, values included. Kept anywhere outside the vault's encryption, that copy would be a plaintext secret; kept indefinitely, it would outlive the values the person rotates since; and a record another program or computer edits could steer the undo to write or remove files elsewhere, or bring the copy back.
-
-**Mitigation.** The original bytes are kept only in the vault, as a protected string in a place of keypaste's own that lists, search, agents and browsers never show; the record beside them holds names, never a value, and nothing is written to keypaste's folder or the project's. A record is bound to the keypaste home that converted, and only that computer offers or runs the undo. It is offered for 7 days and deleted when undone, at the folder's next conversion, and once expired from memory at unlock and from the file at the next save; a record dated after now counts as expired, so a clock set back cannot keep or revive it. The undo writes only `.env`, `.env.keypaste` and `.gitignore` in the record's own folder, each resolved through links and refused outside it, and changes each only while it is as the conversion left it.
-
-**Limit.** Backups and synced copies keep a record until they roll over, and a copy of the vault opened elsewhere holds it until its own unlock or save there. Another KeePass app shows the record's place as an ordinary item. On Windows the restored `.env` gets its folder's permissions, not its original ACL.
-
-**Status.** 1.0.1, with its tests.
-
-**Protected by.** [References, not values](docs/security-features.md#references-not-values).
-
 ### T-51 — A notification is read by more than the person
 
 **Threat.** The lock screen, notification history and programs that read them see what a system notification reveals, and a late press acts on something that has gone.
@@ -880,9 +868,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. A line the person leaves out is only in the file, so the file can then be imported and kept but not converted. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and the old file is removed last, only while it holds the bytes that were read, and kept, saying so, when it changed, by the rename-then-check `project import` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env`. The `.env.keypaste` it writes is sealed and works whether git tracks it or ignores it, so an ignored one is not warned about.
 
-**Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
+**Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read. There is no undo: the values stay in the vault, and the file's comments and layout go with it. 1.0.1 and 1.0.2 kept the original protected in the vault so a conversion could be undone; such a copy is never shown or restored, and 7 days after its conversion, or if its date is ahead or can't be read, it is gone from memory at unlock and from the file at the next save. Backups and synced copies keep it until they roll over, and another KeePass app shows it as an ordinary item.
 
-**Status.** 1.0.0; the sealed file and no warning for an ignored one 1.0.1.
+**Status.** 1.0.0; the sealed file and no warning for an ignored one 1.0.1; no undo and no kept original unreleased.
 
 **Protected by.** [References, not values](docs/security-features.md#references-not-values).
 
