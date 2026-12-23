@@ -2,7 +2,7 @@ namespace Keypaste.Core;
 
 /// <summary>A project variable that is an item of its own in its project's folder, as <see cref="EnvStore"/> creates one. Names only, never a value.</summary>
 /// <param name="Name">The item, with its UUID.</param>
-/// <param name="Variable">What names it beside its stages: the variable's name, or the item's stored title when another item of that name is in the same stages.</param>
+/// <param name="Variable">What names it beside its stages: the variable's name, or the item's stored title when another item of that name has the same <see cref="Where"/>.</param>
 /// <param name="Stages">Every stage its own tags put it in, its folder's project first and each project's stages in the order a listing gives them.</param>
 /// <remarks>
 /// Such an item is reached through its project, so a list of the vault's items may leave it out. An item that only takes part in a project,
@@ -11,17 +11,17 @@ namespace Keypaste.Core;
 /// </remarks>
 public sealed record VariableItem(EntryName Name, string Variable, IReadOnlyList<ProjectMembership> Stages)
 {
-    /// <summary>The vault's variable items, each named so that no two read the same: a second item's number goes only while the stages tell the two apart.</summary>
+    /// <summary>Where the item is in short, which stands beside its name wherever one line names it.</summary>
+    public StageSummary Where { get; } = StageSummary.Of(Stages);
+
+    /// <summary>The vault's variable items, each named so that no two read the same: a second item's number goes only while what stands beside the name tells the two apart.</summary>
     /// <param name="items">Every variable item of one vault, as <see cref="Of"/> reads each.</param>
     /// <returns>The items, in the same order.</returns>
     internal static IReadOnlyList<VariableItem> ToldApart(IReadOnlyList<VariableItem> items)
     {
-        var alike = items.CountBy(Shown).Where(shown => shown.Value > 1).Select(shown => shown.Key).ToHashSet();
+        var alike = items.CountBy(item => (item.Variable, item.Where)).Where(shown => shown.Value > 1).Select(shown => shown.Key).ToHashSet();
 
-        return [.. items.Select(item => alike.Contains(Shown(item)) ? item with { Variable = item.Name.Title } : item)];
-
-        static (string Variable, string Stages) Shown(VariableItem item) =>
-            (item.Variable, string.Join('\n', item.Stages.Select(stage => stage.ToString()).Order(StringComparer.Ordinal)));
+        return [.. items.Select(item => alike.Contains((item.Variable, item.Where)) ? item with { Variable = item.Name.Title } : item)];
     }
 
     /// <summary>An item as the variable it is of its own, or null for any other item.</summary>
@@ -54,5 +54,20 @@ public sealed record VariableItem(EntryName Name, string Variable, IReadOnlyList
                     .ThenBy(project => project.Key, StringComparer.Ordinal)
                     .SelectMany(project => ProjectCatalog.InStageOrder(project, stage => stage.Environment)),
             ]);
+    }
+}
+
+/// <summary>A variable item's stages in short: the one it is in, or how many and in which project or how many projects.</summary>
+/// <param name="Stages">How many stages.</param>
+/// <param name="Projects">How many projects they are in.</param>
+/// <param name="Project">The project, or null when there are several.</param>
+/// <param name="Stage">The stage, or null when there are several.</param>
+public sealed record StageSummary(int Stages, int Projects, string? Project, string? Stage)
+{
+    internal static StageSummary Of(IReadOnlyList<ProjectMembership> stages)
+    {
+        List<string> projects = [.. stages.Select(stage => stage.Project).Distinct(StringComparer.Ordinal)];
+
+        return new StageSummary(stages.Count, projects.Count, projects is [var project] ? project : null, stages is [var only] ? only.Environment : null);
     }
 }

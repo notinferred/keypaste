@@ -597,8 +597,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The project environments the item's own tags put it in, for the Environments card.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(ShowsEnvironments), nameof(ProjectLines))]
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
+
+    /// <summary>Details' Projects row: the one stage's <see cref="EnvironmentRow"/>, or a <see cref="StageGroup"/> for each project of several stages.</summary>
+    internal IReadOnlyList<object> ProjectLines => Environments.Count < 2 ? Environments
+        : [.. Environments.GroupBy(stage => stage.Project, StringComparer.Ordinal).Select(project => new StageGroup(project.Key, [.. project]))];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
     internal bool ShowsEnvironments => Environments.Count > 0 && (IsVariable || !IsProjectItem);
@@ -1257,6 +1261,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsVariable), nameof(DisplayTitle), nameof(KindLabel), nameof(KindIcon), nameof(IsMachineTitle), nameof(Subtitle), nameof(HasLocationLine), nameof(ShowsEnvironments))]
     internal partial string? Variable { get; private set; }
+
+    /// <summary>Where a project variable is, as its row in a list says it; empty for any other item.</summary>
+    [ObservableProperty]
+    internal partial string StageLine { get; private set; } = string.Empty;
+
+    /// <summary>Opens the one stage a variable is in, or null when it is in several, which Details links.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinksStage))]
+    internal partial RelayCommand? OpenOnlyStageCommand { get; private set; }
+
+    internal bool LinksStage => OpenOnlyStageCommand is not null;
 
     /// <summary>Whether the item is a project variable of its own, whose stages stand under its title and in Details in its folder's place.</summary>
     internal bool IsVariable => Variable is not null;
@@ -1949,6 +1964,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             var variable = vault.ReadVariableItem(Name);
             var stages = (variable?.Stages ?? []).ToList();
             Variable = variable?.Variable;
+            StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where);
+            OpenOnlyStageCommand = stages is [var only] ? new RelayCommand(() => OpenStage?.Invoke(only)) : null;
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? [])
                 .Select(environment => (Read: environment, Stage: new ProjectMembership(environment.Project, environment.Environment)))
                 .OrderBy(environment => stages.IndexOf(environment.Stage))

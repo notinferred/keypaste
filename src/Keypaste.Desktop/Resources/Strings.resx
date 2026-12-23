@@ -1404,6 +1404,8 @@
   <data name="OnlyProjectVariables" xml:space="preserve"><value>This vault holds only project variables, listed in Projects</value></data>
   <data name="Variable" xml:space="preserve"><value>Variable</value></data>
   <data name="ProjectStageValue" xml:space="preserve"><value>{0} › {1}</value></data>
+  <data name="StagesInProjectValue" xml:space="preserve"><value>{0} stages in {1}</value></data>
+  <data name="StagesInProjectsValue" xml:space="preserve"><value>{0} stages in {1} projects</value></data>
   <data name="NoResultsForValue" xml:space="preserve"><value>No results for ‘{0}’</value></data>
   <data name="NoItemsInValue" xml:space="preserve"><value>No items in {0}</value></data>
   <data name="NoItemsMatchThisSavedSearch" xml:space="preserve"><value>No items match this saved search</value></data>

@@ -332,11 +332,47 @@ public sealed class ProjectVariablesTests : IDisposable
 
         Assert.Equal(["billing › dev", "billing › staging", "shop › dev"], page.Environments.Select(stage => stage.Stage));
         Assert.Equal(Strings.Variable, page.KindLabel);
-        Assert.Equal("billing › dev, staging · shop › dev", Items(shell).Selected!.BelowLine);
+        Assert.Equal(("3 stages in 2 projects", "3 stages in 2 projects", false), (Items(shell).Selected!.BelowLine, page.StageLine, page.LinksStage));
+        Assert.Equal("Move API_TOKEN (3 stages in 2 projects) to…", Items(shell).MoveTitle);
+        Assert.Equal(["billing: dev, staging", "shop: dev"], page.ProjectLines.Cast<StageGroup>().Select(Line));
 
         page.Environments[2].OpenCommand!.Execute(null);
         Assert.Equal("shop", Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject?.Name);
     }
+
+    /// <summary>A line says once at its end what is true of all its stages, and beside each stage what is true of that one alone.</summary>
+    [Fact]
+    public void A_projects_line_says_a_shared_status_once()
+    {
+        Write(_personal, vault => vault.AddTag(_token, "env:billing:staging") && vault.AddTag(_token, "env:shop:prod") && vault.AddTag(_token, "env:shop"));
+        using var shell = Shell();
+        shell.OpenEntry(_token with { Uuid = _personal.Unlocked!.EntryUuid(_token) }, _personal);
+
+        var lines = Items(shell).Detail!.ProjectLines.Cast<StageGroup>().Select(line => line.Words.OfType<StageWord>().Select(word => (word.Stage.StageName, word.ShowsStatus, word.ShowsProtected, word.EndsLine)).ToList()).ToList();
+        Assert.Equal([("dev", false, false, false), ("staging", true, false, true)], lines[0]);
+        Assert.Equal([("dev", true, false, false), ("prod", false, true, true)], lines[1]);
+    }
+
+    /// <summary>Two of a name with as many stages in one project read alike beside it, so what Move and Delete name is told apart by the title.</summary>
+    [Fact]
+    public void Move_and_Delete_name_one_item_when_two_of_a_name_are_in_as_many_stages()
+    {
+        Write(_personal, vault => vault.AddTag(_token, "env:billing:staging") && vault.AddTag(new EntryName("env/billing", "API_TOKEN (2)"), "env:billing:qa"));
+        using var shell = Shell();
+        shell.SearchBar.Run("api_token");
+        var items = Items(shell);
+        Assert.All(items.Rows, row => Assert.Equal("2 stages in billing", row.BelowLine));
+
+        foreach (var title in new[] { "API_TOKEN", "API_TOKEN (2)" })
+        {
+            items.Selected = items.Rows.Single(row => row.Title == title);
+            Assert.Equal($"Move {title} (2 stages in billing) to…", items.MoveTitle);
+            Assert.Equal($"Delete {title} (2 stages in billing) for good?", items.DeletePrompt);
+        }
+    }
+
+    private static string Line(StageGroup line) =>
+        $"{((ProjectWord)line.Words[0]).Name}: {string.Join(", ", line.Words.OfType<StageWord>().Select(word => word.Stage.StageName))}";
 
     /// <summary>A login a project uses keeps its own page, and its Projects row opens the stage too.</summary>
     [Fact]

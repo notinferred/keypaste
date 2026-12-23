@@ -372,6 +372,8 @@
   <Thickness x:Key="KpCellLabelMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpTagMarkMargin">0,0,4,0</Thickness>
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
+  <!-- Beside the separator's own spaces, so its dot stands about 6 from the stage on either side. -->
+  <Thickness x:Key="KpStageSeparatorMargin">2,0</Thickness>
   <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
   <Thickness x:Key="KpNoteUnder">0,0,0,6</Thickness>
   <!-- A paste's note under its lines, off the last line's edit line. -->

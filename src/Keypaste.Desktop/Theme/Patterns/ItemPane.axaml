@@ -6,7 +6,7 @@
     Items' item pane (Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
     Classes:
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
-      Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) for each stage it is in
+      Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) to the stage it is in, or how many it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
       ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
       Grid.health              the password's health line under the rows: its icon, words and the one way to change it
@@ -90,19 +90,12 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
-  <!-- A project variable's line: each stage's link at the line's own size and height, so the header is as tall as any other item's. -->
+  <!-- A project variable's line: its stage's link at the line's own size and height, so the header is as tall as any other item's. -->
   <Style Selector="Grid.variable-line Button.link.stage">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="MinHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Height" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Padding" Value="0" />
-  </Style>
-  <Style Selector="Grid.variable-line ContentPresenter:nth-last-child(1) TextBlock.separator">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <!-- A line that wraps ends in no separator; it keeps its room, since hiding it would lay the line out again. -->
-  <Style Selector="Grid.variable-line ContentPresenter.line-end TextBlock.separator">
-    <Setter Property="Opacity" Value="0" />
   </Style>
   <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
   <Style Selector="Button.favorite > ctl|KpIcon">
@@ -317,6 +310,26 @@
   </Style>
   <Style Selector="DockPanel.stage-line > Button.link.stage">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  </Style>
+  <!-- A project's line of several stages: its name in ink, then each stage's link, quiet marks between them. -->
+  <Style Selector="ItemsControl.stage-words TextBlock.project">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ItemsControl.stage-words TextBlock.separator">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ItemsControl.stage-words TextBlock.separator.next">
+    <Setter Property="Margin" Value="{StaticResource KpStageSeparatorMargin}" />
+  </Style>
+  <!-- A name alone on its line keeps the pitch of the lines that hold links. -->
+  <Style Selector="ItemsControl.stage-words DockPanel.project-word">
+    <Setter Property="MinHeight" Value="{StaticResource KpButtonLinkHeight}" />
+  </Style>
+  <!-- A line that wraps ends in no separator; it keeps its room, since hiding it would lay the line out again. -->
+  <Style Selector="ItemsControl.stage-words ContentPresenter.line-end TextBlock.separator.next">
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="DockPanel.stage-line > :is(Control).after">
     <Setter Property="Margin" Value="{StaticResource KpDetailsLineAfter}" />

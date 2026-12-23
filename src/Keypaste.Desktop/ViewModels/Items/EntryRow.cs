@@ -250,7 +250,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
     internal string? Variable { get; init; }
 
-    /// <summary>The stages a project variable of its own is in, such as "billing › dev, prod", drawn under its name wherever it is listed; empty for any other item.</summary>
+    /// <summary>Where a project variable of its own is, such as "billing › dev" or "3 stages in 2 projects", drawn under its name wherever it is listed; empty for any other item.</summary>
     internal string StageLine { get; init; } = string.Empty;
 
     /// <summary>Whether the item is a project variable of its own, which All items leaves to its project and to search.</summary>

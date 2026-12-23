@@ -251,6 +251,21 @@ public sealed class VariableItemTests : IDisposable
         Assert.Equal(["TOKEN", "TOKEN (2)", "TOKEN"], Shown());
     }
 
+    /// <summary>Several stages are named by how many and where, so two of a name with as many stages in one project read alike and keep their titles.</summary>
+    [Fact]
+    public void Two_of_a_name_whose_stages_read_alike_in_short_keep_their_stored_titles()
+    {
+        Set("billing", "prod", "TOKEN");
+        Assert.True(_vault.AddTag(_token, "env:billing:staging"));
+        Assert.True(_vault.AddTag(new EntryName("env/billing", "TOKEN (2)"), "env:billing:qa"));
+        Assert.Equal(["TOKEN", "TOKEN (2)"], Shown());
+        Assert.All(_vault.ReadVariableItems(), item => Assert.Equal(new StageSummary(2, 1, "billing", null), item.Where));
+
+        Assert.True(_vault.AddTag(_token, "env:shop"));
+        Assert.Equal(["TOKEN", "TOKEN"], Shown());
+        Assert.Equal(new StageSummary(3, 2, null, null), _vault.ReadVariableItem(_token)!.Where);
+    }
+
     /// <summary>An item of the same title in Trash, or one that is no variable, takes no name from a variable.</summary>
     [Fact]
     public void Only_another_live_variable_keeps_the_number()

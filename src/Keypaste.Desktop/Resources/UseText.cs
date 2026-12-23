@@ -1018,6 +1018,9 @@ internal static class UseText
     /// <summary>What joins the parts of a suggestion's second line.</summary>
     public const string DetailSeparator = " · ";
 
+    /// <summary>What stands between a project and its stages.</summary>
+    public const string StageMark = " › ";
+
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
 
@@ -1046,11 +1049,13 @@ internal static class UseText
     internal static string ProjectStage(ProjectMembership stage) =>
         string.Format(CultureInfo.CurrentCulture, Strings.ProjectStageValue, EntryNameSanitizer.Sanitize(stage.Project).Text, EntryNameSanitizer.Sanitize(stage.Environment).Text);
 
-    /// <summary>Every stage a variable is in on one line, each project named once, such as "billing › dev, prod · shop › dev".</summary>
-    internal static string ProjectStages(IEnumerable<ProjectMembership> stages) =>
-        string.Join(DetailSeparator, stages
-            .GroupBy(stage => stage.Project, StringComparer.Ordinal)
-            .Select(project => ProjectStage(project.First()) + string.Concat(project.Skip(1).Select(stage => ", " + EntryNameSanitizer.Sanitize(stage.Environment).Text))));
+    /// <summary>Where a variable is on one line, such as "billing › prod", "2 stages in billing" or "3 stages in 2 projects".</summary>
+    internal static string StageLine(StageSummary where) => where switch
+    {
+        { Project: { } project, Stage: { } stage } => ProjectStage(new ProjectMembership(project, stage)),
+        { Project: { } project } => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectValue, where.Stages, EntryNameSanitizer.Sanitize(project).Text),
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectsValue, where.Stages, where.Projects),
+    };
 
     /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
     internal static string MatchedTags(IEnumerable<string> tags)

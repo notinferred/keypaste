@@ -1257,6 +1257,8 @@ public static class Strings
     public static string StageName => Manager.GetString("StageName", CultureInfo.CurrentUICulture)!;
     public static string Stages => Manager.GetString("Stages", CultureInfo.CurrentUICulture)!;
     public static string StagesAndVariablesValue => Manager.GetString("StagesAndVariablesValue", CultureInfo.CurrentUICulture)!;
+    public static string StagesInProjectValue => Manager.GetString("StagesInProjectValue", CultureInfo.CurrentUICulture)!;
+    public static string StagesInProjectsValue => Manager.GetString("StagesInProjectsValue", CultureInfo.CurrentUICulture)!;
     public static string StagesValue => Manager.GetString("StagesValue", CultureInfo.CurrentUICulture)!;
     public static string Start => Manager.GetString("Start", CultureInfo.CurrentUICulture)!;
     public static string StartBlank => Manager.GetString("StartBlank", CultureInfo.CurrentUICulture)!;

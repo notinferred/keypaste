@@ -25,30 +25,47 @@ public sealed class ProjectVariablesDrawnTests
 
     private const string _longProject = "acme-customer-billing-and-invoicing-platform-services";
 
+    /// <summary>A variable in one stage links it under its title and in Details; one in several counts them under its title, and Details links each.</summary>
     [Theory]
-    [InlineData("VariableStages")]
-    [InlineData("EnvironmentLines")]
-    public Task Pressing_a_stage_on_a_variables_page_opens_it(string where) => HeadlessSession.On(() =>
+    [InlineData("title", 1)]
+    [InlineData("Details", 1)]
+    [InlineData("Details", 3)]
+    public Task Pressing_a_stage_on_a_variables_page_opens_it(string where, int stages) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-variables-", vault =>
         {
             OwnItem(vault);
-            Assert.True(vault.AddTag(_stripe, "env:shop:prod"));
+
+            if (stages > 1)
+            {
+                Assert.True(vault.AddTag(_stripe, "env:shop:prod"));
+                Assert.True(vault.AddTag(_stripe, "env:shop"));
+            }
         });
         shell.Shell.SearchBar.Run("stripe");
         var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
         items.Selected = Assert.Single(items.Rows);
         RenderedShell.Drain();
 
-        var stages = Stages(shell, where);
-        Assert.Equal(["billing › dev", "shop › prod"], stages.Select(AutomationProperties.GetName));
         Assert.False(shell.Named<TextBlock>("ItemSubtitle").IsEffectivelyVisible);
+        Assert.Equal(stages == 1, shell.Named<Button>("VariableStage").IsEffectivelyVisible);
+        Assert.Equal(stages > 1, shell.Named<TextBlock>("VariableStageCount").IsEffectivelyVisible);
 
-        shell.Tap(stages[1]);
+        // A screen reader hears each link with its project, though the line names the project once.
+        var links = where == "title" ? [shell.Named<Button>("VariableStage")] : Links(shell);
+        Assert.Equal(stages == 1 ? ["billing › dev"] : ["billing › dev", "shop › dev", "shop › prod"], links.Select(AutomationProperties.GetName));
+
+        if (stages > 1)
+        {
+            Assert.Equal("3 stages in 2 projects", shell.Named<TextBlock>("VariableStageCount").Text);
+            Assert.Equal(["dev", "dev", "prod"], links.Select(link => ((TextBlock)link.Content!).Text));
+        }
+
+        shell.Tap(links[^1]);
         RenderedShell.Drain();
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        Assert.Equal(("shop", "prod"), (project.Name, project.SelectedProfile));
+        Assert.Equal(stages == 1 ? ("billing", "dev") : ("shop", "prod"), (project.Name, project.SelectedProfile));
     });
 
     /// <summary>The page's title and tile stand where any other item's do, and long names give way inside the pane at each window's size.</summary>
@@ -61,7 +78,6 @@ public sealed class ProjectVariablesDrawnTests
         {
             OwnItem(vault);
             Assert.Null(new EnvStore(vault).Set(_longProject, "staging-europe-west", "LONG_KEY", RenderedShell.EnvValue).Refusal);
-            Assert.True(vault.AddTag(new EntryName("env/" + _longProject, "LONG_KEY"), "env:billing"));
         });
         shell.Window.Width = width;
         shell.Window.Height = height;
@@ -82,55 +98,72 @@ public sealed class ProjectVariablesDrawnTests
         items.Selected = Assert.Single(items.Rows);
         RenderedShell.Drain();
 
-        foreach (var where in new[] { "VariableStages", "EnvironmentLines" })
+        foreach (var (link, room) in new (Control, Control)[] { (shell.Named<Button>("VariableStage"), shell.Named<Grid>("VariableLine")), (Assert.Single(Links(shell)), shell.Named<ItemsControl>("EnvironmentLines")) })
         {
-            var room = shell.Named<ItemsControl>(where);
-            Assert.All(Stages(shell, where), stage =>
-            {
-                var from = stage.TranslatePoint(default, shell.Window)!.Value.X;
-                Assert.True(from >= 0 && from + stage.Bounds.Width <= room.TranslatePoint(new Point(room.Bounds.Width, 0), shell.Window)!.Value.X + 0.5 && from + stage.Bounds.Width <= width, $"{where}: {from} + {stage.Bounds.Width}");
-                Assert.True(stage.Bounds.Width > 20);
-            });
+            AssertInside(shell, link, room);
+            Assert.True(link.Bounds.Width > 20);
         }
     });
 
-    /// <summary>Several stages wrap under the title with no separator at a line's end, and stand in Details with a one-line row's room above and below them.</summary>
+    /// <summary>
+    /// Many stages and long names wrap in Details' Projects row, each project on its own line: every word whole and inside, no line ending in a
+    /// separator, and a one-line row's room above and below, while the header stays one line under the title.
+    /// </summary>
     [Theory]
     [InlineData(1280, 800)]
     [InlineData(720, 520)]
-    public Task Its_stages_wrap_with_no_separator_at_a_lines_end_and_keep_off_the_rows_dividers(int width, int height) => HeadlessSession.On(() =>
+    public Task Many_stages_wrap_in_Details_and_leave_the_header_as_any_other(int width, int height) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-variables-", vault =>
         {
             OwnItem(vault);
 
-            foreach (var tag in new[] { "env:billing:staging", "env:billing:prod", "env:keypaste-services", "env:keypaste-services:staging" })
+            foreach (var stage in new[] { "staging", "prod", "qa", "preview", "load-testing", "staging-europe-west", "staging-us-east" })
             {
-                Assert.True(vault.AddTag(_stripe, tag));
+                Assert.True(vault.AddTag(_stripe, "env:billing:" + stage));
             }
+
+            Assert.True(vault.AddTag(_stripe, $"env:{_longProject}-{_longProject}:staging-europe-west-1-secondary"));
         });
         shell.Window.Width = width;
         shell.Window.Height = height;
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.Selected = items.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        var title = Top(shell, "TitleCell");
+        var header = shell.Named<TextBlock>("ItemSubtitle").Bounds.Height;
+
         shell.Shell.SearchBar.Run("stripe");
-        var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
         items.Selected = Assert.Single(items.Rows);
         RenderedShell.Drain();
         DrawnFrame.AssertDrawn(shell.Window);
+        Assert.Equal((title, header), (Top(shell, "TitleCell"), shell.Named<Grid>("VariableLine").Bounds.Height));
 
-        var line = Stages(shell, "VariableStages").Select(stage => (Y: stage.TranslatePoint(default, shell.Window)!.Value.Y, Separator: stage.FindAncestorOfType<Grid>()!.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("separator")))).ToList();
-        Assert.True(line.Select(stage => stage.Y).Distinct().Count() > 1, "the stages fit one line, so nothing wrapped");
-
-        for (var at = 0; at < line.Count; at++)
+        var room = shell.Named<ItemsControl>("EnvironmentLines");
+        var words = room.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && !text.Classes.Contains("separator")).ToList();
+        Assert.All(words, word =>
         {
-            var ends = at == line.Count - 1 || line[at + 1].Y > line[at].Y;
-            Assert.Equal(!ends, line[at].Separator is { IsVisible: true, Opacity: 1 });
+            AssertInside(shell, word, room);
+            Assert.All(word.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
+        });
+        Assert.Contains(words, word => word.TextLayout.TextLines.Count > 1);
+
+        var lines = room.GetVisualDescendants().OfType<SeparatedWrapPanel>().ToList();
+        Assert.Equal(2, lines.Count);
+        var stages = lines[0].Children;
+        Assert.True(stages.Select(stage => stage.Bounds.Y).Distinct().Count() > 1, "the stages fit one line, so nothing wrapped");
+
+        for (var at = 1; at < stages.Count; at++)
+        {
+            var ends = at == stages.Count - 1 || stages[at + 1].Bounds.Y > stages[at].Bounds.Y;
+            var separator = stages[at].GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("separator"));
+            Assert.Equal(!ends, separator is { IsVisible: true, Opacity: 1 });
         }
 
         var row = shell.Named<FieldRow>("EnvironmentsCard");
-        var stages = Stages(shell, "EnvironmentLines");
-        Assert.Equal(5, stages.Count);
-        var above = stages[0].TranslatePoint(default, row)!.Value.Y;
-        var below = row.Bounds.Height - stages[^1].TranslatePoint(new Point(0, stages[^1].Bounds.Height), row)!.Value.Y;
+        var above = room.TranslatePoint(default, row)!.Value.Y;
+        var below = row.Bounds.Height - room.TranslatePoint(new Point(0, room.Bounds.Height), row)!.Value.Y;
         Assert.True(above >= 9 && below >= 9, $"{above} above and {below} below");
     });
 
@@ -327,8 +360,15 @@ public sealed class ProjectVariablesDrawnTests
         Assert.NotNull(vault.Find(_stripe));
     }
 
-    private static List<Button> Stages(RenderedShell shell, string where) =>
-        [.. shell.Named<ItemsControl>(where).GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("stage") && button.IsEffectivelyVisible)];
+    private static List<Button> Links(RenderedShell shell) =>
+        [.. shell.Named<ItemsControl>("EnvironmentLines").GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("stage") && button.IsEffectivelyVisible)];
+
+    private static void AssertInside(RenderedShell shell, Control word, Control room)
+    {
+        var from = word.TranslatePoint(default, shell.Window)!.Value.X;
+        var start = room.TranslatePoint(default, shell.Window)!.Value.X;
+        Assert.True(from >= start - 0.5 && from + word.Bounds.Width <= start + room.Bounds.Width + 0.5, $"{from} + {word.Bounds.Width} leaves {start} + {room.Bounds.Width}");
+    }
 
     private static List<MatchText> Lines(RenderedShell shell) =>
         [.. shell.Window.GetVisualDescendants().OfType<MatchText>().Where(text => text.Name == "RowTell" && text.IsEffectivelyVisible)];

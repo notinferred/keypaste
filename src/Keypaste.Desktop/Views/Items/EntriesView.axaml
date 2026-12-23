@@ -553,27 +553,14 @@
                       </ctl:FieldCell>
                     </Panel>
                     <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsVariable}" />
-                    <!-- A project variable: its kind, then each stage it is in, which opens that stage in Projects. -->
+                    <!-- A project variable: its kind, then the stage it is in, which opens it in Projects, or how many it is in, which Details lists. -->
                     <Grid x:Name="VariableLine" Classes="variable-line" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsVariable}">
                       <TextBlock Classes="item-sub" Text="{Binding KindLabel}" />
                       <TextBlock Grid.Column="1" Classes="item-sub" Text="{x:Static res:UseText.DetailSeparator}" />
-                      <ItemsControl x:Name="VariableStages" Grid.Column="2" ItemsSource="{Binding Environments}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <ctl:SeparatedWrapPanel />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="itemsvm:EnvironmentRow">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <Button Classes="link stage" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Stage}" AutomationProperties.Name="{Binding Stage}">
-                                <TextBlock Text="{Binding Stage}" TextTrimming="CharacterEllipsis" />
-                              </Button>
-                              <TextBlock Grid.Column="1" Classes="item-sub separator" Text="{x:Static res:UseText.DetailSeparator}" />
-                            </Grid>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      <Button x:Name="VariableStage" Grid.Column="2" Classes="link stage" Command="{Binding OpenOnlyStageCommand}" ToolTip.Tip="{Binding StageLine}" AutomationProperties.Name="{Binding StageLine}" IsVisible="{Binding LinksStage}">
+                        <TextBlock Text="{Binding StageLine}" TextTrimming="CharacterEllipsis" />
+                      </Button>
+                      <TextBlock x:Name="VariableStageCount" Grid.Column="2" Classes="item-sub" Text="{Binding StageLine}" ToolTip.Tip="{Binding StageLine}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !LinksStage}" />
                     </Grid>
                     <TextBlock x:Name="TitleProblem"
                                Classes="caption danger"
@@ -1312,10 +1299,11 @@
                       </ItemsControl>
                     </ctl:FieldRow>
 
-                    <!-- Each project stage the item's own tags put it in, "keypaste-services › prod", and whether the stage is protected. Names, never a value. -->
+                    <!-- Each project stage the item's own tags put it in: "keypaste-services › prod" for the only one, else a line for each project with its stages.
+                         Each stage says whether it is protected. Names, never a value. -->
                     <ctl:FieldRow x:Name="EnvironmentsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
-                      <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}">
-                        <ItemsControl.ItemTemplate>
+                      <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding ProjectLines}">
+                        <ItemsControl.DataTemplates>
                           <DataTemplate x:DataType="itemsvm:EnvironmentRow">
                             <!-- The stage, then its tag or status after it; the status keeps its room and wraps, and the stage's words give way, so a long
                                  project's name stays inside the line. -->
@@ -1332,7 +1320,34 @@
                               </Button>
                             </DockPanel>
                           </DataTemplate>
-                        </ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:StageGroup">
+                            <ItemsControl Classes="stage-words" ItemsSource="{Binding Words}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <ctl:SeparatedWrapPanel />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.DataTemplates>
+                                <DataTemplate x:DataType="itemsvm:ProjectWord">
+                                  <DockPanel Classes="project-word">
+                                    <TextBlock Classes="separator" DockPanel.Dock="Right" Text="{x:Static res:UseText.StageMark}" />
+                                    <TextBlock Classes="project" Text="{Binding Name}" TextWrapping="Wrap" />
+                                  </DockPanel>
+                                </DataTemplate>
+                                <DataTemplate x:DataType="itemsvm:StageWord">
+                                  <DockPanel Classes="stage-line">
+                                    <TextBlock Classes="separator next" DockPanel.Dock="Right" Text="{x:Static res:UseText.DetailSeparator}" IsVisible="{Binding !EndsLine}" />
+                                    <ctl:TagChip Classes="after" DockPanel.Dock="Right" Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding ShowsProtected}" />
+                                    <TextBlock Classes="muted after" DockPanel.Dock="Right" Classes.danger="{Binding Stage.IsUnusable}" Text="{Binding Stage.Status}" IsVisible="{Binding ShowsStatus}" TextWrapping="Wrap" />
+                                    <Button Classes="link stage" Command="{Binding Stage.OpenCommand}" ToolTip.Tip="{Binding Stage.Tag.Tip, FallbackValue={x:Null}}" AutomationProperties.Name="{Binding Stage.Stage}">
+                                      <TextBlock Text="{Binding Stage.StageName}" TextWrapping="Wrap" />
+                                    </Button>
+                                  </DockPanel>
+                                </DataTemplate>
+                              </ItemsControl.DataTemplates>
+                            </ItemsControl>
+                          </DataTemplate>
+                        </ItemsControl.DataTemplates>
                       </ItemsControl>
                     </ctl:FieldRow>
 
