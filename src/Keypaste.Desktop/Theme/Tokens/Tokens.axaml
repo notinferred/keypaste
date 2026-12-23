@@ -308,7 +308,6 @@
   <x:Double x:Key="KpCardNoteHeight">18</x:Double>
   <Thickness x:Key="KpCardInlineLinkMargin">0,0,4,0</Thickness>
   <!-- How long an always-allow lasts, under the line that says it. -->
-  <x:Double x:Key="KpCardLastsGap">2</x:Double>
   <!-- The agent's words: two lines of 19 and nothing more. -->
   <x:Double x:Key="KpCardReasonLineHeight">19</x:Double>
   <x:Double x:Key="KpCardQuoteHeight">38</x:Double>

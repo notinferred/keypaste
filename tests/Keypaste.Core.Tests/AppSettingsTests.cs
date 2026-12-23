@@ -482,6 +482,21 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void An_earlier_files_record_of_the_Always_allow_notice_is_read_past_and_dropped_on_the_next_save()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout = \"10m\"\n\n[[agents]]\nlasts_notice = 1\n\n[[agents]]\nnote = \"kept\"\nlasts_notice = 1\n");
+
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("lasts_notice", text, StringComparison.Ordinal);
+        Assert.Contains("[[agents]]\nnote = \"kept\"", text, StringComparison.Ordinal);
+        Assert.Equal(1, text.Split("[[agents]]").Length - 1);
+        Assert.Equal(settings, AppSettings.Load(SettingsFile));
+    }
+
+    [Fact]
     public void The_file_it_writes_contains_no_true_or_false()
     {
         AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = true });

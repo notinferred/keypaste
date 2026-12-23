@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -9,8 +8,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
 {
     private readonly bool _offersAlways;
     private readonly Keypaste.Core.Agents.AlwaysAllowLasts _lasts;
-    private readonly bool _saysLastsChanged;
-    private readonly string? _label;
     private readonly string _itemTitle;
 
     internal ApprovalViewModel(ApprovalPrompt prompt)
@@ -20,8 +17,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
         _offersAlways = prompt.OffersAlways;
         _lasts = prompt.AlwaysLasts;
-        _saysLastsChanged = prompt.SaysLastsChanged;
-        _label = prompt.Label;
         _itemTitle = prompt.ItemTitle;
         Client = prompt.Client;
         Label = prompt.Label ?? "none configured";
@@ -72,29 +67,6 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <inheritdoc/>
     internal override string AlwaysLine => AlwaysLineFor(_lasts, Agent);
-
-    /// <inheritdoc/>
-    internal override bool SaysLastsChanged => _offersAlways && _saysLastsChanged;
-
-    /// <inheritdoc/>
-    internal override string AlwaysTip => AlwaysTipFor(_lasts, Agent);
-
-    /// <summary>What pointing at the lasting answer says, for how long it lasts.</summary>
-    internal static string AlwaysTipFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts, string agent) =>
-        lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked
-            ? $"Don't ask again for {agent} and this key until the vault locks. Agents \u203a Every agent sets how long this lasts."
-            : $"Don't ask again for {agent} and this key. Change it in Agents \u203a {agent}.";
-
-    /// <inheritdoc/>
-    internal override string NoAlways => Protected || HasTypedFor ? string.Empty : NoAlwaysText(_offersAlways, _label);
-
-    /// <summary>Why a prompt offers no Always allow, or nothing when it offers one; a protected item says so on its own line.</summary>
-    internal static string NoAlwaysText(bool offersAlways, string? label) => (offersAlways, label) switch
-    {
-        (true, _) => string.Empty,
-        (false, null) => "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't keep an Always allow for it.",
-        _ => $"Always allow: not offered, because keypaste keeps at most {UseText.Count(Keypaste.Core.Agents.AgentRules.MaximumRemembered)} always allows, always blocks and picks. Remove some on an agent's page to add another.",
-    };
 
     /// <summary>What was scrubbed from the item or the reason, or nothing.</summary>
     internal static string ScrubbedText(ApprovalPrompt prompt) => (prompt.EntryWasAltered, prompt.ReasonWasAltered) switch

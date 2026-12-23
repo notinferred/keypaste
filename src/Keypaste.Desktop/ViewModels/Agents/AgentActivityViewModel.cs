@@ -395,17 +395,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <inheritdoc/>
     public string? UnsavedDraft => null;
 
-    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet; <c>*</c> opens Every agent.</summary>
-    /// <param name="agent">The agent's name, or <c>*</c>.</param>
+    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet.</summary>
+    /// <param name="agent">The agent's name.</param>
     internal void OpenSettings(string agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-
-        if (string.Equals(agent, AgentNames.Any, StringComparison.Ordinal))
-        {
-            OpenEveryAgent();
-            return;
-        }
 
         if (!AgentNames.IsNamed(agent))
         {

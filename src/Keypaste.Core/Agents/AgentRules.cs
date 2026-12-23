@@ -122,9 +122,6 @@ public sealed record AgentRules
     /// <summary>How long a new Always allow lasts; an answer already kept stays until removed whatever this says.</summary>
     public AlwaysAllowLasts AlwaysAllowLasts { get; init; }
 
-    /// <summary>Whether the rules keep an Always allow or a pick until removed, as every one an install upgraded from 1.0.0 kept.</summary>
-    public bool KeepsAnAlwaysAllow => Answers.Any(answer => answer.Rule == AccessRule.Allow) || Picks.Count > 0;
-
     /// <summary>The agents this computer knows, by name.</summary>
     /// <exception cref="ArgumentException">Two share a name, or there are more than <see cref="MaximumAgents"/>.</exception>
     public IReadOnlyList<KnownAgent> Agents

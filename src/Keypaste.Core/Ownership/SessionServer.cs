@@ -51,9 +51,6 @@ public sealed record SessionServerOptions
     /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
     public Func<IReadOnlyList<UnlockedVault>>? OtherVaults { get; init; }
 
-    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks; kept for this process alone by default.</summary>
-    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
-
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
 
@@ -174,10 +171,7 @@ public sealed class SessionServer : IDisposable
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,
-                options.Narrate)
-            {
-                LastsNotice = options.LastsNotice,
-            };
+                options.Narrate);
 
             var editor = options.WriteEdit is { } write
                 ? new SessionEditor(gate, options.UnlockedFor, write, options.Clock, options.Narrate, options.Edited)

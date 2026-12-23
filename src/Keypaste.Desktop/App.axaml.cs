@@ -203,8 +203,7 @@ internal sealed partial class App : Application, IDisposable
                     requestNotices,
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
-                    () => OpenVaults.NameShown(session),
-                    () => Dispatcher.UIThread.Post(OpenAgentSettings)),
+                    () => OpenVaults.NameShown(session)),
                 AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
                 Unexpected,
                 vaults.Turns,
@@ -510,13 +509,6 @@ internal sealed partial class App : Application, IDisposable
         _shell?.OpenSettings(SettingsSectionChoice.Browser);
     }
 
-    /// <summary>Brings the window forward on Agents › Every agent, where how long the lasting answer lasts is set.</summary>
-    private void OpenAgentSettings()
-    {
-        OpenWindow();
-        _shell?.OpenAgentSettings(Keypaste.Core.Agents.AgentNames.Any);
-    }
-
     internal void OpenWindow()
     {
         if (_window is null || _desktop is null)
@@ -636,14 +628,6 @@ internal sealed partial class App : Application, IDisposable
         {
             _unlock?.AskQuickUnlockAtOnce();
         }
-    }
-
-    /// <summary>Shows the window on Agents with one agent's settings open, as the Always allow notice asks.</summary>
-    /// <param name="agent">The agent's name.</param>
-    internal void OpenAgentSettings(string agent)
-    {
-        OpenWindow();
-        _shell?.OpenAgentSettings(agent);
     }
 
     /// <summary>

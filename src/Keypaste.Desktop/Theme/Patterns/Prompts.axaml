@@ -56,7 +56,6 @@
   <Style Selector="StackPanel.claim-body > :is(Control).claim-fact,
                    StackPanel.claim-body > :is(Control).claim-note,
                    StackPanel.claim-body > :is(Control).claim-note-slot,
-                   StackPanel.claim-body > :is(Control).claim-lasts,
                    StackPanel.claim-body > TextBlock.claim-line,
                    StackPanel.claim-body > Border.claim-says,
                    StackPanel.claim-body > ListBox.claim-options,
@@ -519,13 +518,7 @@
   <Style Selector="Panel.claim-note-slot">
     <Setter Property="Height" Value="{StaticResource KpCardHeadHeight}" />
   </Style>
-  <Style Selector="StackPanel.claim-lasts">
-    <Setter Property="Spacing" Value="{StaticResource KpCardLastsGap}" />
-  </Style>
-  <Style Selector="StackPanel.claim-lasts > Button.link">
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-  <Style Selector="StackPanel.claim-body > TextBlock.claim-line, StackPanel.claim-lasts > TextBlock.claim-line">
+  <Style Selector="StackPanel.claim-body > TextBlock.claim-line">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
   </Style>
 

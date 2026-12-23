@@ -112,9 +112,6 @@ public sealed record ApprovalPrompt
     /// <summary>How long the lasting answer lasts, which names its button: Allow until locked, or Always allow.</summary>
     public Agents.AlwaysAllowLasts AlwaysLasts { get; init; }
 
-    /// <summary>Whether the prompt says the lasting answer now lasts until the vault locks, where the setting is changed, once after an upgrade.</summary>
-    public bool SaysLastsChanged { get; init; }
-
     /// <summary>The UUID of the one item asked about, as hex, or null when the prompt is a picker or the UUID could not be read.</summary>
     public string? Item { get; init; }
 

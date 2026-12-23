@@ -50,14 +50,10 @@ internal abstract partial class PromptViewModel : ObservableObject
         AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
         DenyCommand = new RelayCommand(() => Decide(ApprovalAnswer.Denied), () => !IsAnswered);
         AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
-        OpenLastsSettingCommand = new RelayCommand(() => OpenLastsSetting?.Invoke());
         PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
         NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
         DismissCommand = new RelayCommand(() => Dismiss?.Invoke(), () => IsExpired);
     }
-
-    /// <summary>What the card says, once after an upgrade, about the lasting answer now ending at the lock.</summary>
-    internal const string LastsChangedText = "Always allow now lasts until the vault locks. Answers you kept before stay until you remove them.";
 
     /// <summary>Who is asking, as Core read it, or null for a prompt with no requester line.</summary>
     internal RequesterIdentity? Requester { get; }
@@ -130,24 +126,6 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>The lasting answer's button, always Always allow.</summary>
     internal virtual string AlwaysLabel => "Always allow";
-
-    /// <summary>Whether the card says the lasting answer now lasts until the vault locks, with the way to the setting.</summary>
-    internal virtual bool SaysLastsChanged => false;
-
-    /// <summary>The card's line about the lasting answer now ending at the lock.</summary>
-    internal string LastsChanged => SaysLastsChanged ? LastsChangedText : string.Empty;
-
-    /// <summary>Opens Agents › Every agent, where how long the lasting answer lasts is set, or null where nothing can.</summary>
-    internal Action? OpenLastsSetting { get; set; }
-
-    /// <summary>Opens Agents › Every agent from the card's line about the lasting answer.</summary>
-    internal RelayCommand OpenLastsSettingCommand { get; }
-
-    /// <summary>What pointing at Always allow says.</summary>
-    internal virtual string AlwaysTip => string.Empty;
-
-    /// <summary>Why the card offers no Always allow, for Details, or nothing when it offers one.</summary>
-    internal virtual string NoAlways => string.Empty;
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
     [ObservableProperty]

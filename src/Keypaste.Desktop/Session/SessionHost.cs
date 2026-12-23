@@ -803,7 +803,6 @@ internal sealed class SessionHost : IDisposable
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed))),
                     SaveVault = edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                     OtherVaults = otherVaults,
-                    LastsNotice = new Core.Settings.HomeLastsNotice(session.Home),
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),

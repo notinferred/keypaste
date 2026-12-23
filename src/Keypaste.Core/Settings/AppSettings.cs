@@ -721,9 +721,16 @@ public sealed record AppSettings
 
             foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
+                var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
+
+                if (kept.Count == 0 && table.Pairs.Count > 0)
+                {
+                    continue;
+                }
+
                 writer.BlankLine().Table(table.Name);
 
-                if (!TryWrite(writer, table.Pairs))
+                if (!TryWrite(writer, kept))
                 {
                     return false;
                 }
@@ -828,6 +835,9 @@ public sealed record AppSettings
     private static bool IsScreenSection(TomlTable table) => string.Equals(table.Name, ScreenSectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
+
+    private static bool IsRetiredNotice(TomlTable table, TomlPair pair) =>
+        string.Equals(table.Name, Upgrades.AppSettingsUpgrade.AgentsSectionName, StringComparison.Ordinal) && string.Equals(pair.Key, Upgrades.AppSettingsUpgrade.LastsNoticeKey, StringComparison.Ordinal);
 
     private static bool IsShortcutSection(TomlTable table) => string.Equals(table.Name, ShortcutSectionName, StringComparison.Ordinal);
 
