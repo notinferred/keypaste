@@ -378,7 +378,7 @@ first_session() {
     && act variable-name drive type "$VARIABLE" \
     && act value-focus drive focus id:NewVariableValue \
     && act variable-value drive type "$VARIABLE_VALUE" \
-    && act add-variable drive invoke id:SaveNewVariable \
+    && act add-variable drive key Return \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_variable true; else fact vault_changed_by_variable false; fi
 }

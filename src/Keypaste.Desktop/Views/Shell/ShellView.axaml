@@ -495,6 +495,7 @@
                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="Folder.OffersMove" />
                             <Binding Path="!Folder.IsReviewingMove" />
+                            <Binding Path="!Paste.IsPreviewing" />
                           </MultiBinding>
                         </ctl:ToastBox.IsVisible>
                       </ctl:ToastBox>

@@ -206,6 +206,9 @@
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Margin" Value="{StaticResource KpFieldProblemMargin}" />
   </Style>
+  <Style Selector="ContentControl.item-field-problem.help TextBlock.field-problem">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
   <!-- A machine name's value, as a variable's, in the monospace at its size, as its name is. -->
   <Style Selector="ctl|FieldRow.mono-value :is(TextBlock).value">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -441,11 +444,17 @@
   </Style>
   <!-- The type chip: 24 high, its eye or "guessed" before its words and its chevron after. -->
   <Style Selector="Button.type-chip">
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Height" Value="{StaticResource KpTypeChipHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpTypeChipPad}" />
   </Style>
   <Style Selector="Button.type-chip :is(Control).chip-lead">
     <Setter Property="Margin" Value="{StaticResource KpTypeChipLeadMargin}" />
+  </Style>
+  <Style Selector="Button.type-chip TextBlock.chip-type">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.type-chip :is(Control).chip-trail">
     <Setter Property="Margin" Value="{StaticResource KpTypeChipTrailMargin}" />

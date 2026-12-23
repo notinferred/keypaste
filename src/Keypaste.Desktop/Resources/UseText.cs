@@ -552,7 +552,7 @@ internal static class UseText
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
-    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2 · Replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
+    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2, replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
     internal static string SaveCounts(int added, int replaced) =>
         (added, replaced) switch
         {
@@ -561,6 +561,24 @@ internal static class UseText
             (_, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceCountValue, replaced),
             _ => Strings.Save,
         };
+
+    /// <summary>A paste's review: "Paste into dev".</summary>
+    internal static string PasteInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.PasteIntoValue, stage);
+
+    /// <summary>The review of an item's .env text: "Import into dev".</summary>
+    internal static string ImportInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportIntoValue, stage);
+
+    /// <summary>The review of a typed variable whose name the stage holds: "Replace in dev".</summary>
+    internal static string ReplaceIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceInValue, stage);
+
+    /// <summary>Under a review's heading: the project its stage is in, and that nothing is saved yet.</summary>
+    internal static string IntoProjectUntilAdded(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilAdded, project);
+
+    /// <summary>The same for one variable whose value is replaced.</summary>
+    internal static string IntoProjectUntilReplaced(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilReplaced, project);
+
+    /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
+    internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
 
     /// <summary>What a paste's save did, for its toast: "Saved 3 variables in dev."</summary>
     internal static string Saved(int count, string stage) => count == 1

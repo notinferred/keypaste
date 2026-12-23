@@ -173,12 +173,13 @@ public sealed class ProjectsJourneyTests
                 Unchanged(vault, () => Key(main, PhysicalKey.Enter, RawInputModifiers.None));
                 Assert.NotNull(project.Paste.NewProblem);
                 Key(main, PhysicalKey.Escape, RawInputModifiers.None);
+                Assert.True(project.Paste.HasDraft, "Escape lost what was typed without asking");
+                Press(main, Named<Button>(main, "ConfirmDiscard"));
                 Assert.False(project.Paste.HasDraft);
                 Press(main, Named<Button>(main, "AddVariable"));
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "new key=" + _typed);
                 Assert.DoesNotContain(_typed, AutomationNames(main));
-                AssertOneRevealed(main, Named<Button>(main, "SaveNewVariable"), "the add row");
                 Key(main, PhysicalKey.Enter, RawInputModifiers.None);
                 Assert.Null(screen.Error);
                 Assert.False(project.Paste.IsPreviewing);
@@ -240,8 +241,8 @@ public sealed class ProjectsJourneyTests
                 Assert.False(File.Exists(Path.Combine(billingDirectory, EnvReferenceFile.FileName)));
                 // The row's own words; its type menu and link command are objects of their own, compared by what they say.
                 Assert.Equal(
-                    [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", "secret, guessed")],
-                    project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.TypeText)));
+                    [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", (FieldType?)FieldType.Secret)],
+                    project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.Type)));
                 Assert.DoesNotContain(_moved, AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
                 Press(main, Named<Button>(main, "ConfirmMove"));

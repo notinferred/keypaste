@@ -307,6 +307,7 @@ public sealed class EnvStore(Vault vault)
                     AlsoIn = member.Entry.AlsoIn(project, environment),
                     IsOwnItem = EnvConvention.IsHomeGroup(member.Entry.GroupNames, project),
                     Type = retyped ? given : null,
+                    HeldType = member.Entry.TypeOf(member.Field),
                 });
                 continue;
             }

@@ -112,7 +112,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmAddProfileCommand = new RelayCommand(ConfirmAddProfile, () => IsAddingProfile);
         CancelAddProfileCommand = new RelayCommand(() => IsAddingProfile = false, () => IsAddingProfile);
         ShowKeysCommand = new RelayCommand(ShowKeys);
-        BeginRenameCommand = new RelayCommand(BeginRename);
+        BeginRenameCommand = new RelayCommand(() => LeaveRow(Paste.Draft(), () =>
+        {
+            Paste.Forget();
+            BeginRename();
+        }));
         BeginRenameSelectedStageCommand = new RelayCommand(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
         ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && _stageRename is not null);
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
@@ -142,14 +146,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 Setup.Refresh();
             }
         };
-        PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(IsFormOpen))
-            {
-                OnPropertyChanged(nameof(AddRowLeads));
-            }
-        };
-
         Reload();
     }
 
@@ -308,7 +304,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             {
                 BeginRenameSelectedStageCommand.NotifyCanExecuteChanged();
                 OnPropertyChanged(nameof(SelectedIsProtected));
-                Paste.Forget();
+                if (!_renamingSelected)
+                {
+                    Paste.Forget();
+                }
+
                 Revealed = null;
                 Removing = null;
                 CancelReplace();
@@ -317,6 +317,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             }
         }
     }
+
+    // A renamed stage is still the one a variable was typed for.
+    private bool _renamingSelected;
 
     /// <summary>Which variable is revealed right now, by name. Never its value.</summary>
     /// <remarks>
@@ -344,13 +347,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Whether a form, preview or confirmation is open or a variable is ready to save.</summary>
-    internal bool IsFormOpen => Paste.CanSaveNew || IsAnotherFormOpen;
-
-    /// <summary>Whether the add row's Save takes the accent: a variable is ready to save and no other form holds it.</summary>
-    internal bool AddRowLeads => Paste.CanSaveNew && !IsAnotherFormOpen;
-
-    private bool IsAnotherFormOpen =>
-        Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
+    internal bool IsFormOpen =>
+        Paste.CanSaveNew || Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
         || Folder.IsReviewingMove || Folder.IsReviewingUndo || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
@@ -484,6 +482,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (e.PropertyName is nameof(EnvPasteViewModel.IsPreviewing) or nameof(EnvPasteViewModel.CanSaveNew))
         {
             OnPropertyChanged(nameof(IsFormOpen));
+        }
+        else if (e.PropertyName == nameof(EnvPasteViewModel.ShowsAddRow))
+        {
+            OnPropertyChanged(nameof(ShowsEmptyStage));
         }
     }
 
@@ -849,7 +851,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 profile.Name,
                 profile.IsProtected,
                 string.Equals(profile.Name, SelectedProfile, StringComparison.Ordinal),
-                new RelayCommand(() => SelectedProfile = profile.Name))
+                new RelayCommand(() => LeaveStage(profile.Name, () => SelectedProfile = profile.Name)))
             {
                 ShowsDefault = _catalog?.Find(Name) is null && string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal),
                 IsRenaming = string.Equals(profile.Name, RenamingStage, StringComparison.Ordinal),
@@ -918,7 +920,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Reload();
     }
 
-    private void Act(string key, string profile, EnvCellState state)
+    private void Act(string key, string profile, EnvCellState state) =>
+        LeaveRow(string.Equals(profile, SelectedProfile, StringComparison.Ordinal) ? Paste.Draft() : Paste.Draft() ?? ReplaceDraft(), () => Set(key, profile, state));
+
+    private void Set(string key, string profile, EnvCellState state)
     {
         SelectedProfile = profile;
 
@@ -952,11 +957,41 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        IsAddingProfile = false;
-        NewProfile = string.Empty;
-        SelectedProfile = profile;
-        Paste.AskForFocus();
+        LeaveStage(profile, () =>
+        {
+            IsAddingProfile = false;
+            NewProfile = string.Empty;
+            SelectedProfile = profile;
+            Paste.AskForFocus();
+        });
     }
+
+    /// <summary>Goes to a stage, asking first when a value typed for the one shown would be lost.</summary>
+    private void LeaveStage(string profile, Action go)
+    {
+        if (string.Equals(profile, SelectedProfile, StringComparison.Ordinal))
+        {
+            go();
+            return;
+        }
+
+        LeaveRow(Paste.Draft() ?? ReplaceDraft(), go);
+    }
+
+    private void LeaveRow(string? draft, Action go)
+    {
+        if (draft is { } held && AskDiscard is { } ask)
+        {
+            // The list has already moved to the row pressed, so what is kept moves it back.
+            ask(held, go, () => OnPropertyChanged(nameof(SelectedStageRow)));
+            return;
+        }
+
+        go();
+    }
+
+    /// <summary>How this screen asks "Discard …?" before a value typed in a row is lost; the shell's, or none to lose it unasked.</summary>
+    internal Action<string, Action, Action?>? AskDiscard { get; init; }
 
     private void OnCopyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -1188,7 +1223,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         RenamingStage = null;
         _stageRename = null;
         ReloadWithProjects();
-        SelectedProfile = rename.Renamed;
+        _renamingSelected = string.Equals(SelectedProfile, rename.Stage, StringComparison.Ordinal);
+
+        // Another stage renamed leaves a variable being typed where it is.
+        if (_renamingSelected || Paste.Draft() is null)
+        {
+            SelectedProfile = rename.Renamed;
+        }
+
+        _renamingSelected = false;
         _report(problems.Count > 0 ? string.Join(" ", problems) : null);
         _announce(UseText.RenamedEnvironment(EntryNameSanitizer.Sanitize(rename.Stage).Text, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
     }

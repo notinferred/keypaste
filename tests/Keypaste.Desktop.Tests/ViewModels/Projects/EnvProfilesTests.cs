@@ -571,6 +571,7 @@ public sealed class EnvProfilesTests : IDisposable
         await EnvPasting.PreviewAsync(project, "STRIPE_KEY=another-value");
         Assert.True(project.IsFormOpen);
         project.Paste.CancelCommand.Execute(null);
+        project.Paste.CloseAddRowCommand.Execute(null);
         Assert.False(project.IsFormOpen);
     }
 

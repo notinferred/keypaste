@@ -447,11 +447,11 @@ public sealed class ProjectSetupTests
         WindowInput.Tap(window, choose);
         WindowInput.Tap(window, Named<Button>("HideProjectSetup"));
         Directory.Move(folder, folder + "-old");
-        WindowInput.Tap(window, Named<Button>("AddVariable"));
+        WindowInput.Tap(window, Named<Button>("EmptyAddVariable"));
         WindowInput.Type(window, "PORT");
-        WindowInput.Tap(window, Named<MaskedInput>("NewVariableValue"));
+        WindowInput.Tap(window, Named<SecretEditor>("NewVariableValue"));
         WindowInput.Type(window, "8080");
-        WindowInput.Tap(window, Named<Button>("SaveNewVariable"));
+        WindowInput.Enter(window);
 
         Assert.Equal(Strings.FolderLinkChanged, projects.Error);
         Assert.Empty(projects.OpenProject!.Seal.AllowedFolders);
@@ -517,12 +517,12 @@ public sealed class ProjectSetupTests
         Assert.True(Named<Button>("CancelProjectFolder").IsEffectivelyVisible);
         Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
 
-        WindowInput.Tap(window, Named<Button>("AddVariable"));
+        WindowInput.Tap(window, Named<Button>("EmptyAddVariable"));
         Assert.True(Named<TextBox>("NewVariableName").IsFocused);
         WindowInput.Type(window, "PORT");
-        WindowInput.Tap(window, Named<MaskedInput>("NewVariableValue"));
+        WindowInput.Tap(window, Named<SecretEditor>("NewVariableValue"));
         WindowInput.Type(window, "8080");
-        WindowInput.Tap(window, Named<Button>("SaveNewVariable"));
+        WindowInput.Enter(window);
         Assert.Null(projects.Error);
         Assert.True(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
         DrawnFrame.AssertDrawn(window);

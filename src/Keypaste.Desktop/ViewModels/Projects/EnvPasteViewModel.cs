@@ -23,7 +23,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <b>Planning and writing are core's.</b> A new name becomes its own item, typed as chosen or guessed (<see cref="EnvStore.Plan"/>),
 /// so no item is asked for and <c>keypaste project set</c> agrees, and is saved at once. Anything else, a value replaced, an
 /// item other stages read or a paste, is previewed first, each line with its type and, where another item holds its value, Link to;
-/// saving plans again against the vault as it is then and writes only when that plan says what the preview showed.
+/// each can be left out; saving plans again against the vault as it is then and writes only when that plan says what the preview showed.
 /// </para>
 /// </remarks>
 internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
@@ -42,14 +42,15 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     internal required ProjectSetupViewModel Setup { get; init; }
 
     private SecretBuffer? _pendingText;
+    private bool _imports;
     private (string Key, SecretBuffer Value)? _pendingVariable;
     private string _newName = string.Empty;
     private IReadOnlyList<EnvPasteRow> _shownRows = [];
     private IReadOnlyList<EnvKeyWrite> _shownKeys = [];
     private FieldType? _pendingType;
-    private readonly HashSet<string> _linked = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _unlinked = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, FieldType> _chosen = new(StringComparer.Ordinal);
+    private readonly EnvReviewChoices _choices;
+    private FieldType? _chosenType;
+    private FieldType? _guessFromPaste;
     private bool _disposed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -76,11 +77,12 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         _announce = announce;
         _saved = saved;
 
+        _choices = new EnvReviewChoices(PlanAgain);
         NewValue = new SecretField(clipboard);
+        NewValue.Pasted += (_, _) => GuessFromPaste();
         NewValue.PropertyChanged += (_, _) => DraftChanged();
 
         SaveNewCommand = new AsyncRelayCommand(SaveNewAsync, () => CanSaveNew);
-        CancelNewCommand = new RelayCommand(Forget, () => HasDraft);
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => CanSave);
         CancelCommand = new RelayCommand(Cancel, () => IsPreviewing);
         PasteCommand = new AsyncRelayCommand(PasteDotEnvAsync);
@@ -98,38 +100,37 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     /// <summary>The new variable's value, masked.</summary>
     internal SecretField NewValue { get; }
 
-    /// <summary>The types the new variable can be given, guessed from its name and value first.</summary>
-    internal static IReadOnlyList<VariableTypeChoice> TypeChoices { get; } =
-    [
-        new(null, "Guess type"),
-        .. FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => new VariableTypeChoice(type.Type, VariableTypeChoice.Named(type.Type))),
-    ];
+    /// <summary>The new variable's type chip: the type its name, or a pasted value's shape, guesses until the person chooses one.</summary>
+    /// <remarks>A typed value is not read as it is typed, since each reading would leave another copy of it in memory.</remarks>
+    internal FieldTypeChip NewType =>
+        new(
+            NewName.Length > 0 ? NewName : Strings.NewVariable,
+            _chosenType ?? GuessedType,
+            _chosenType is null,
+            new FieldTypeMenu(_chosenType ?? GuessedType, _chosenType is null, ChooseNewType, type => EnvStore.IsSettableType(type, out _)));
 
-    /// <summary>The add row's menu of <see cref="TypeChoices"/>.</summary>
-    internal IReadOnlyList<VariableTypeChoice> Types { get; } = TypeChoices;
+    private FieldType GuessedType => _guessFromPaste ?? FieldTypeGuesser.Guess(NewName, string.Empty, isProtected: false);
 
-    /// <summary>The new variable's type, or Guess type.</summary>
-    [ObservableProperty]
-    internal partial VariableTypeChoice NewType { get; set; } = TypeChoices[0];
+    /// <summary>What the row says under itself: how to add several at once, then, for a type that is hidden, that what is typed starts hidden.</summary>
+    internal string NewHelp => NewValue.HasValue && NewType.StartsHidden ? Strings.StartsHiddenOnceYouLeaveTheRow : Strings.PasteLinesToAddSeveral;
 
     /// <summary>Whether a name or a value has been entered and not saved.</summary>
     internal bool HasDraft => !_disposed && (NewName.Length > 0 || NewValue.HasValue);
+
+    internal bool ShowsNewHelp => ShowsAddRow && !HasNewProblem;
 
     /// <summary>Whether there is a name to save: one a shell can export. A name core refuses, such as a standard field's, says why on Save, never while typing.</summary>
     internal bool CanSaveNew => !_disposed && NewName.Length > 0 && EnvConvention.IsValidKey(NewName, out _);
 
     /// <summary>Why the last Save did not go in, under the row; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNewProblem))]
+    [NotifyPropertyChangedFor(nameof(HasNewProblem), nameof(ShowsNewHelp))]
     internal partial string? NewProblem { get; private set; }
 
     internal bool HasNewProblem => NewProblem is not null;
 
     /// <summary>Save: adds the variable at once, or previews a value it replaces or an item other stages read.</summary>
     internal AsyncRelayCommand SaveNewCommand { get; }
-
-    /// <summary>Cancel: forgets the name and the value.</summary>
-    internal RelayCommand CancelNewCommand { get; }
 
     /// <summary>Add variable: gives the Name the keyboard.</summary>
     internal RelayCommand FocusCommand { get; }
@@ -148,13 +149,12 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     /// <summary>Whether the add row shows: opened by Add a variable, a missing name's value or a paste into it, and while it holds a draft.</summary>
     internal bool ShowsAddRow => _addRowOpen || HasDraft;
 
-    /// <summary>Escape in the add row: forgets what it holds, as Cancel does, and folds it back to Add a variable.</summary>
+    /// <summary>Escape in the add row: forgets what it holds and folds it back to Add a variable.</summary>
     internal RelayCommand CloseAddRowCommand => _closeAddRow ??= new RelayCommand(() =>
     {
         Forget();
         ShowAddRow(false);
     });
-
 
     /// <summary>Whether a preview waits for Save or Cancel.</summary>
     [ObservableProperty]
@@ -165,6 +165,18 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial IReadOnlyList<EnvPastePreviewRow> Rows { get; private set; } = [];
 
+    /// <summary>The lines that draw <see cref="Rows"/>, which stay while a choice changes them.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<EnvReviewLine> Lines { get; private set; } = [];
+
+    /// <summary>The review's heading, naming the stage: "Paste into dev".</summary>
+    [ObservableProperty]
+    internal partial string ReviewTitle { get; private set; } = string.Empty;
+
+    /// <summary>The line under it, naming the project the stage is in and that nothing is saved yet.</summary>
+    [ObservableProperty]
+    internal partial string ReviewSub { get; private set; } = string.Empty;
+
     /// <summary>What the reader made of the paste and why nothing can be saved, under the rows; empty when there is nothing to say.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotes))]
@@ -172,7 +184,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
     internal bool HasNotes => Notes.Length > 0;
 
-    /// <summary>The preview's save button, counting what it adds and replaces, such as "Add 2 · Replace 1".</summary>
+    /// <summary>The preview's save button, counting what it adds and replaces, such as "Add 2, replace 1".</summary>
     [ObservableProperty]
     internal partial string SaveLabel { get; private set; } = string.Empty;
 
@@ -202,7 +214,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(key);
 
         Cancel();
-        NewValue.Clear();
+        ClearRow();
         SetNameAsIs(key);
         ValueFocusRequests++;
     }
@@ -219,10 +231,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         Cancel();
-        ForgetChoices();
-        NewValue.Clear();
-        SetNameAsIs(string.Empty);
-        NewType = TypeChoices[0];
+        _choices.Forget();
+        ClearRow();
         NewProblem = null;
         DraftChanged();
     }
@@ -247,6 +257,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         if (SetProperty(ref _newName, key, nameof(NewName)))
         {
             NewProblem = null;
+            NewTypeChanged();
             DraftChanged();
         }
     }
@@ -255,6 +266,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     {
         var key = NewName;
         string text;
+        FieldType? type;
         EnvWritePlan plan;
 
         // The read ends before the save, which runs off this thread and must not wait behind it.
@@ -266,7 +278,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             }
 
             text = NewValue.Compose();
-            plan = new EnvStore(vault).Plan(_project, _stage(), [new(key, text)], types: Typed(key, NewType.Type));
+            type = TypeToSave(key, text);
+            plan = new EnvStore(vault).Plan(_project, _stage(), [new(key, text)], types: Typed(key, type));
         }
 
         if (plan.Refusal is { } refused)
@@ -281,34 +294,90 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             using SecretBuffer written = new();
             written.Append(text);
 
-            if (await WriteAsync(key, written, NewType.Type, plan.Keys).ConfigureAwait(true))
+            if (await WriteAsync(key, written, type, plan.Keys).ConfigureAwait(true))
             {
-                NewValue.Clear();
-                SetNameAsIs(string.Empty);
-                NewType = TypeChoices[0];
+                ClearRow();
                 AskForFocus();
             }
 
             return;
         }
 
+        // The row keeps what was typed until the review saves it, so Cancel comes back to it.
         var value = new SecretBuffer();
         value.Append(text);
-        var type = NewType.Type;
         Cancel();
         _pendingVariable = (key, value);
         _pendingType = type;
         _shownKeys = plan.Keys;
-        Rows = [.. plan.Keys.Select(write => EnvPastePreviewRow.Of(write, _project, _stage()))];
-        Notes = string.Empty;
-        SaveLabel = UseText.SaveCounts(plan.Created.Count, plan.Updated.Count);
-        CanSave = plan.WritesAnything;
-        IsPreviewing = true;
+        ShowVariable(leftOut: false);
+        ShowReview(UseText.ReplaceIn(ShownStage(_stage())), UseText.IntoProjectUntilReplaced(EntryNameSanitizer.Sanitize(_project).Text));
+    }
+
+    /// <summary>The one row of a typed variable's review, which its tick can leave out.</summary>
+    private void ShowVariable(bool leftOut)
+    {
+        Rows =
+        [
+            .. _shownKeys.Select(write => EnvPastePreviewRow.Of(write, _project, _stage()) is { IsTicked: true } row
+                ? row with { IsTicked = !leftOut, Toggle = new RelayCommand(() => ShowVariable(!leftOut)) }
+                : EnvPastePreviewRow.Of(write, _project, _stage())),
+        ];
+        CanSave = Rows.Any(row => row.IsTicked);
+        SaveLabel = UseText.SaveCounts(0, CanSave ? 1 : 0);
+    }
+
+    /// <summary>The type a typed variable is saved as: the one chosen; null for core's guess, unless that would show in the clear what the row said starts hidden.</summary>
+    private FieldType? TypeToSave(string key, string value)
+    {
+        if (_chosenType is not null)
+        {
+            return _chosenType;
+        }
+
+        var shown = GuessedType;
+        return FieldTypes.Of(shown).StartsHidden && !FieldTypes.Of(FieldTypeGuesser.Guess(key, value, isProtected: false)).StartsHidden ? shown : null;
+    }
+
+    private void ChooseNewType(FieldType type)
+    {
+        _chosenType = type;
+        NewTypeChanged();
+    }
+
+    private void GuessFromPaste()
+    {
+        if (NewValue.HasValue)
+        {
+            _guessFromPaste = FieldTypeGuesser.Guess(NewName, NewValue.Compose(), isProtected: false);
+            NewTypeChanged();
+        }
+    }
+
+    private void NewTypeChanged()
+    {
+        OnPropertyChanged(nameof(NewType));
+        OnPropertyChanged(nameof(NewHelp));
+    }
+
+    private void ClearRow()
+    {
         NewValue.Clear();
         SetNameAsIs(string.Empty);
-        NewType = TypeChoices[0];
+        _chosenType = null;
+        _guessFromPaste = null;
+        NewTypeChanged();
+    }
+
+    private void ShowReview(string title, string sub)
+    {
+        ReviewTitle = title;
+        ReviewSub = sub;
+        IsPreviewing = true;
         _report(null);
     }
+
+    private static string ShownStage(string stage) => EntryNameSanitizer.Sanitize(stage).Text;
 
     /// <summary>The one type a variable is given, by its name, or null to guess.</summary>
     private static Dictionary<string, FieldType>? Typed(string key, FieldType? type) =>
@@ -352,7 +421,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         var text = new SecretBuffer();
         text.Append(held);
-        ForgetChoices();
+        _choices.Forget();
+        _imports = true;
         Plan(text);
     }
 
@@ -382,7 +452,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         if (pasted.IndexOfAny('=', '\n') >= 0)
         {
-            ForgetChoices();
+            _choices.Forget();
+            _imports = false;
             Plan(text);
             return;
         }
@@ -423,7 +494,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ForgetChoices();
+        _choices.Forget();
+        _imports = false;
         Plan(text);
     }
 
@@ -434,12 +506,17 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     /// <summary>Plans pasted text against the stage and shows the preview, keeping the text until Save or Cancel.</summary>
     private void Plan(SecretBuffer text)
     {
-        Cancel();
+        // The text already in review is planned again in place, after a choice on one of its lines.
+        if (!ReferenceEquals(text, _pendingText))
+        {
+            Cancel();
+        }
 
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
         {
+            Cancel();
             text.Dispose();
             _report("The vault is locked. Unlock it, then try again.");
             return;
@@ -450,116 +527,31 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         _pendingText = text;
         _shownRows = plan.Rows;
-        Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, stage) with
-        {
-            ToggleLink = row.LinkTo is null ? null : new RelayCommand(() => ToggleLink(row.Key)),
-            TypeMenu = TypeMenuFor(row),
-        })];
+        Rows = _choices.Rows(plan.Rows, _project, stage);
         var refusal = plan.Refusal is { } refused ? EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + "." : string.Empty;
         Notes = string.Join(" ", new[] { refusal, NotesOf(plan.Notes) }.Where(note => note.Length > 0));
         SaveLabel = UseText.SaveCounts(
-            plan.Rows.Count(row => row.Change == EnvPasteChange.New),
-            plan.Rows.Count(row => row.Change == EnvPasteChange.Replaces));
+            plan.Rows.Count(row => row.Change == EnvPasteChange.New && !row.IsLeftOut),
+            plan.Rows.Count(row => row.Change == EnvPasteChange.Replaces && !row.IsLeftOut));
         CanSave = plan.WritesAnything;
-        IsPreviewing = true;
-        _report(null);
+        ShowReview(
+            _imports ? UseText.ImportInto(ShownStage(stage)) : UseText.PasteInto(ShownStage(stage)),
+            UseText.IntoProjectUntilAdded(EntryNameSanitizer.Sanitize(_project).Text));
     }
 
-    /// <summary>
-    /// Plans the paste with the person's choices: Link to starts ticked on every line another item's field holds, unless the person unticked it,
-    /// and a type the person chose is written as chosen.
-    /// </summary>
+    /// <summary>Plans the text with the person's choices, Link to starting ticked on every line another item's field holds.</summary>
     private EnvPastePlan Planned(EnvStore store, string stage, ReadOnlySpan<char> text)
     {
-        var plan = EnvImport.PlanText(store, _project, stage, text, _linked, _chosen);
-        var offered = plan.Rows.Where(row => row.LinkTo is not null && !_linked.Contains(row.Key) && !_unlinked.Contains(row.Key)).Select(row => row.Key).ToList();
-
-        if (offered.Count == 0)
-        {
-            return plan;
-        }
-
-        _linked.UnionWith(offered);
-        return EnvImport.PlanText(store, _project, stage, text, _linked, _chosen);
-    }
-
-    /// <summary>
-    /// The line's type menu, on the type it is given: every type a variable can be written as, and Reference only where Link to is offered, since
-    /// a reference is made by linking; null for a line that keeps its own type or is refused for another reason than the type chosen.
-    /// </summary>
-    private FieldTypeMenu? TypeMenuFor(EnvPasteRow row)
-    {
-        var chosen = row.Type ?? (_chosen.TryGetValue(row.Key, out var picked) ? picked : null);
-
-        if (chosen is not { } type || row.Key.Length == 0)
-        {
-            return null;
-        }
-
-        var key = row.Key;
-        var linkable = row.LinkTo is not null;
-        return new FieldTypeMenu(
-            type,
-            row.TypeGuessed,
-            choice => ChooseType(key, choice),
-            offered => offered == FieldType.Reference ? linkable : EnvStore.IsSettableType(offered, out _));
-    }
-
-    /// <summary>A type chosen on a preview's line: Reference links it to the field holding its value, any other copies it as that type; the paste is planned anew.</summary>
-    private void ChooseType(string key, FieldType type)
-    {
-        if (type == FieldType.Reference)
-        {
-            _chosen.Remove(key);
-            _unlinked.Remove(key);
-            _linked.Add(key);
-        }
-        else
-        {
-            _chosen[key] = type;
-            _linked.Remove(key);
-            _unlinked.Add(key);
-        }
-
-        PlanAgain();
-    }
-
-    /// <summary>Link to, on a preview's line: links the variable to the field that holds its value, or copies it again, and plans the paste anew.</summary>
-    private void ToggleLink(string key)
-    {
-        if (_linked.Remove(key))
-        {
-            _unlinked.Add(key);
-        }
-        else
-        {
-            _unlinked.Remove(key);
-            _chosen.Remove(key);
-            _linked.Add(key);
-        }
-
-        PlanAgain();
+        var plan = EnvImport.PlanText(store, _project, stage, text, _choices.Now);
+        return _choices.LinkOffered(plan.Rows) ? EnvImport.PlanText(store, _project, stage, text, _choices.Now) : plan;
     }
 
     private void PlanAgain()
     {
-        if (_pendingText is not { } text)
+        if (_pendingText is { } text)
         {
-            return;
+            Plan(text);
         }
-
-        // Plan takes the text over and Cancel disposes the old buffer, so it goes on in a copy.
-        var copy = new SecretBuffer();
-        copy.Append(text.Value);
-        Plan(copy);
-    }
-
-    /// <summary>Forgets which lines the person linked, unlinked and typed, as a new paste does.</summary>
-    private void ForgetChoices()
-    {
-        _linked.Clear();
-        _unlinked.Clear();
-        _chosen.Clear();
     }
 
     private void Cancel()
@@ -573,6 +565,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         _shownKeys = [];
         Rows = [];
         Notes = string.Empty;
+        ReviewTitle = string.Empty;
+        ReviewSub = string.Empty;
         SaveLabel = string.Empty;
         CanSave = false;
         IsPreviewing = false;
@@ -585,6 +579,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             if (await WriteAsync(variable.Key, variable.Value, _pendingType, _shownKeys).ConfigureAwait(true))
             {
                 Cancel();
+                ClearRow();
                 AskForFocus();
             }
 
@@ -598,8 +593,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         var stage = _stage();
         var shown = _shownRows;
-        HashSet<string> linked = [.. _linked];
-        Dictionary<string, FieldType> chosen = new(_chosen, StringComparer.Ordinal);
+        var choices = _choices.Now;
         string? stopped = null;
 
         // Planned again on the vault as it is now: a key someone else added since the preview must not be replaced unseen.
@@ -608,7 +602,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             vault =>
             {
                 var store = new EnvStore(vault);
-                var plan = EnvImport.PlanText(store, _project, stage, text.Value, linked, chosen);
+                var plan = EnvImport.PlanText(store, _project, stage, text.Value, choices);
 
                 if (!plan.Rows.SequenceEqual(shown))
                 {
@@ -624,7 +618,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var saved = shown.Count(row => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces);
+        var saved = shown.Count(row => !row.IsLeftOut && row.Change is (EnvPasteChange.New or EnvPasteChange.Replaces));
         Cancel();
         _announce(UseText.Saved(saved, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
         await Setup.SavedAsync(save).ConfigureAwait(true);
@@ -731,6 +725,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         return DisplayTextSanitizer.Sanitize(string.Join(" ", notes), 2048).Text;
     }
 
+    partial void OnRowsChanged(IReadOnlyList<EnvPastePreviewRow> value) => Lines = EnvReviewLine.Showing(value, Lines);
+
     partial void OnFocusRequestsChanged(int value) => ShowAddRow(true);
 
     partial void OnValueFocusRequestsChanged(int value) => ShowAddRow(true);
@@ -741,6 +737,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         {
             _addRowOpen = open;
             OnPropertyChanged(nameof(ShowsAddRow));
+            OnPropertyChanged(nameof(ShowsNewHelp));
         }
     }
 
@@ -748,8 +745,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(HasDraft));
         OnPropertyChanged(nameof(ShowsAddRow));
+        OnPropertyChanged(nameof(ShowsNewHelp));
         OnPropertyChanged(nameof(CanSaveNew));
+        OnPropertyChanged(nameof(NewHelp));
         SaveNewCommand?.NotifyCanExecuteChanged();
-        CancelNewCommand?.NotifyCanExecuteChanged();
     }
 }
