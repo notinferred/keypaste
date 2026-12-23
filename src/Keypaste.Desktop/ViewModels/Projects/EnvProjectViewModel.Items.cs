@@ -108,9 +108,13 @@ internal sealed partial class EnvProjectViewModel
 
         CloseKeyForms();
         var members = MembersOf(stage).ToHashSet();
+
+        // Another project's own variable is reached there, not lent out from here.
+        var elsewhere = vault.ReadVariableItems().Where(variable => variable.Stages.All(held => held.Project != Name)).Select(variable => variable.Name.Uuid).ToHashSet(StringComparer.Ordinal);
         Candidates =
         [
             .. vault.ReadEntries()
+                .Where(entry => !elsewhere.Contains(entry.Uuid))
                 .DistinctBy(EntryName.Of)
                 .Where(entry => !members.Contains(EntryName.Of(entry)))
                 .Select(entry => new EnvEntryCandidate(EntryName.Of(entry), TitleOf(EntryName.Of(entry)), EntryKinds.Icon(EntryKinds.Of(entry)), UseText.InStages(Elsewhere(EntryName.Of(entry), stage))))

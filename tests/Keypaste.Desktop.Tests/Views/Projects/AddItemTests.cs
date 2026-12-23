@@ -116,6 +116,29 @@ public sealed class AddItemTests
         Assert.Equal(["env:billing", "env:billing:prod"], reopened.Tags(_resend)!.Order(StringComparer.Ordinal));
     });
 
+    /// <summary>Another project's own variable is reached there, and taking it here would share its value unseen; this project's own are offered to its other stages.</summary>
+    [Fact]
+    public Task Another_projects_own_variables_are_left_out() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-add-item-own-", vault =>
+        {
+            Seed(vault);
+            Assert.Null(new EnvStore(vault).Set("website", "dev", "SITE_KEY", "s").Refusal);
+            Assert.Null(new EnvStore(vault).Set("website", "dev", "SHARED_KEY", "s").Refusal);
+            Assert.True(vault.AddTag(new EntryName("env/website", "SHARED_KEY"), "env:billing:staging"));
+            Assert.Null(new EnvStore(vault).Set("billing", "staging", "OWN_KEY", "s").Refusal);
+        });
+        var project = shell.OpenProject();
+
+        project.BeginAddEntryToStageCommand.Press();
+
+        var offered = project.EntryCandidates.Select(candidate => candidate.Entry.Title).ToList();
+        Assert.DoesNotContain("SITE_KEY", offered);
+        Assert.Contains("SHARED_KEY", offered);
+        Assert.Contains("OWN_KEY", offered);
+        Assert.Contains("Resend", offered);
+    });
+
     private static Popup Popover(RenderedShell shell) => shell.Window.GetVisualDescendants().OfType<Popup>().Single(popup => popup.Name == "AddItemPopover");
 
     private static EnvEntryCandidate Resend(EnvProjectViewModel project) => project.EntryCandidates.Single(candidate => candidate.Entry == _resend);
