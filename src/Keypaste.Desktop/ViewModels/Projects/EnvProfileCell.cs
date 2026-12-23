@@ -9,14 +9,12 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="Profile">The stage.</param>
 /// <param name="State">Set, missing or unusable, from <see cref="EnvMatrix"/>.</param>
 /// <param name="Problems">Everything that stops an unusable value being used, in the order found.</param>
-/// <param name="SameValueAs">The other stages holding the same value.</param>
 /// <param name="Variable">The selected stage's row for this variable, or null in any other stage.</param>
 /// <param name="Act">Selects the stage, and on a missing variable opens the add form for it.</param>
 internal sealed record EnvProfileCell(
     string Profile,
     EnvCellState State,
     IReadOnlyList<EnvProblem> Problems,
-    IReadOnlyList<string> SameValueAs,
     EnvVariableRow? Variable,
     RelayCommand Act)
 {
@@ -51,11 +49,10 @@ internal sealed record EnvProfileCell(
     /// <summary>The cell in words: a stored value's mask, or that the variable is missing.</summary>
     internal string Label => IsMissing ? "missing" : Presentation.Mask.Stored;
 
-    /// <summary>What run refuses in the value, or which stages it repeats.</summary>
+    /// <summary>What run refuses in the value, or empty.</summary>
     internal string Note => State switch
     {
         EnvCellState.Unusable => ShortProblem,
-        EnvCellState.Set when SameValueAs.Count > 0 => "same as " + string.Join(", ", SameValueAs),
         _ => string.Empty,
     };
 
@@ -79,7 +76,6 @@ internal sealed record EnvProfileCell(
     {
         EnvCellState.Missing => $"Not set in {Profile}. Click to add it.",
         EnvCellState.Unusable => DisplayTextSanitizer.Sanitize($"keypaste run refuses this value: {string.Join("; ", Problems.Select(problem => problem.Reason))}.{From}").Text,
-        _ when SameValueAs.Count > 0 => $"The {Profile} value is the same as in {string.Join(" and ", SameValueAs)}.{From}",
         _ => Sources.Count > 0 ? From.TrimStart() : null,
     };
 

@@ -15,16 +15,16 @@ keypaste run dev -- npm start
 keypaste run --stage staging acme-api -- ./deploy.sh
 ```
 
-`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields, and attachments named like a variable, are the variables. With none, keypaste uses the nearest sealed `.env.keypaste` at or above this folder, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)): its project's whole stage, `dev` unless you choose another, with the file's own lines. With no terminal attached, as in a script or a CI job, keypaste doesn't assume `dev`: unless `keypaste stage` chose one, name it with `--stage`, or nothing starts. A folder with no such file names no project, so name one; a `.env.keypaste` without a project line, as 1.0.0 wrote, is refused and nothing starts: `keypaste project use <project>` seals it. The desktop app sealed the folders 1.0.0's `projects.json` linked when it first unlocked each vault after the update.
+`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields, and attachments named like a variable, are the variables. With none, keypaste uses the nearest sealed `.env.keypaste` at or above this folder, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)): its project's whole stage, `dev` unless you choose another, with the file's own lines. With no terminal attached, as in a script or a CI job, keypaste doesn't assume `dev`: unless `keypaste stage` chose one, name it with `--stage`, or nothing starts. A folder with no such file names no project, so name one; a `.env.keypaste` without a project line, as 1.0.0 wrote, is refused and nothing starts: `keypaste project use <project>` seals it, after `keypaste lock` if the app has the vault unlocked. A folder linked only in 1.0.0's `projects.json`, which keypaste no longer reads, names no project either.
 
 ## A folder's `.env.keypaste`
 
-- **The seal comes first.** A file whose seal fails or is missing is never used as it is, and nothing starts; seal it with Seal again in the app or `keypaste project use` in its folder, after reading it. A file keypaste can't read the same way every time, such as one with two project lines, is refused before anything else.
+- **The seal comes first.** A file whose seal fails or is missing is never used as it is, and nothing starts; while the app has the vault unlocked, the run shows the file there with Seal again, and otherwise `keypaste project use` in its folder seals it, after you read it. A file keypaste can't read the same way every time, such as one with two project lines, is refused before anything else.
 - **Then the folder.** The first run in a folder on this computer asks whether that folder uses that project. While the app has the vault unlocked, the app asks, Allow this folder; otherwise this terminal shows that `~/code/myapp` uses project myapp and asks `Allow this folder? [y/N]`, after the master password, and without a terminal nothing starts. A copied or moved folder asks again.
 - **Then its literals** are listed, as `keypaste run: literal NAME=value`, before anything is released, and the run goes on as every run does.
 - While the app has the vault unlocked, the run sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal and resolves from those same bytes.
 
-The desktop app starts no program itself: its Copy ▾ › Copy run command gives you this command for a terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
+The desktop app starts no program itself; this command does, in your terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
 
 ## A value the stage doesn't have
 

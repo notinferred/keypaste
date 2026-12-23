@@ -326,7 +326,7 @@ public sealed class ContextMenuTests
         // Linux's file chooser hides dotfiles until Ctrl+H, so there the menu says so under its imports.
         string[] hiddenFiles = OperatingSystem.IsLinux() ? ["Hidden files: Ctrl H"] : [];
         Assert.Equal(
-            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Copy references", "Copy run command", "Import .env…", "Import from folder…", .. hiddenFiles, "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
+            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "-", "Import .env…", "Import from folder…", .. hiddenFiles, "Paste .env", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
             menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.Command is not null).ToList();
         Assert.All(rows, row =>
@@ -336,7 +336,7 @@ public sealed class ContextMenuTests
         });
         Assert.Equal(["trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
         var commands = AppMenu.Context(shell.Commands.ContextMenu(screen.SelectedRow!)!);
-        string[] shared = ["ProjectExportEnv", "CopyReferences", "CopyRunCommand", "ProjectImportEnv", "ProjectPasteEnv", "ProjectRename", "ProjectDelete"];
+        string[] shared = ["ProjectExportEnv", "ProjectImportEnv", "ProjectPasteEnv", "ProjectRename", "ProjectDelete"];
         foreach (var name in shared)
         {
             var row = Menus.Item(menu, name);

@@ -21,7 +21,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// A run's folder <c>.env.keypaste</c> over the app's real endpoint (T-31, T-76): its first use asks Allow this folder, a copied file
 /// says where it was allowed, a changed or unsealed file shows its lines against the verified copy with literals masked and is used
-/// only after Seal again, one too long to show whole is never sealed from the window, Details' Seal again opens the same comparison,
+/// only after Seal again, one too long to show whole is never sealed from the window,
 /// and Rotate seal key seals again only the allowed folders whose files still hold the copy verified here.
 /// </summary>
 [Trait("Level", "UI")]
@@ -255,7 +255,7 @@ public sealed class DesktopFolderSealTests
             Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(plantedPath)));
             string? reported = null;
             string? announced = null;
-            var seal = new ProjectSealViewModel(app.Authority.Session, "ci", () => null, problem => reported = problem, (message, _) => announced = message, () => null);
+            var seal = new ProjectSealViewModel(app.Authority.Session, "ci", problem => reported = problem, (message, _) => announced = message);
 
             seal.BeginRotateCommand.Execute(null);
             seal.RotateCommand.Press();
@@ -274,66 +274,35 @@ public sealed class DesktopFolderSealTests
         });
 
     [Fact]
-    public Task Details_seal_again_opens_the_comparison_and_seals_only_at_the_persons_seal() =>
+    public Task Seal_again_on_an_allowed_folders_own_edit_seals_and_runs_it_and_keeps_the_folders_yes_and_loading_choice() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await StartAsync();
             var (folder, bytes) = Sealed(app, "work");
             var path = Path.Combine(folder, EnvReferenceFile.FileName);
+            var verified = Encoding.UTF8.GetString(bytes).Split("\n# keypaste-seal", StringSplitOptions.None)[0];
+            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), verified, DateTimeOffset.UnixEpoch, out _, automaticLoading: false), false));
             var edited = Encoding.UTF8.GetString(bytes).Replace("\n#", "\nLOG_LEVEL=debug\n#", StringComparison.Ordinal);
             File.WriteAllText(path, edited);
-            var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
-            seal.Refresh();
-            Assert.True(seal.OffersSeal);
 
-            var notNow = seal.SealCommand.ExecuteAsync(null);
+            var reply = AskAsync(app, folder, Encoding.UTF8.GetBytes(edited));
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
             Assert.Contains("wants to seal .env.keypaste again", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains("LOG_LEVEL=••••••••••••", DiffTexts(window));
-            await app.ArmAsync();
-            Click(window, "Deny");
-            await notNow.WaitAsync(_wait, Token);
             Assert.Equal(edited, File.ReadAllText(path));
-
-            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), string.Empty, DateTimeOffset.UnixEpoch, out _, automaticLoading: false), false));
-            var sealing = seal.SealCommand.ExecuteAsync(null);
-            window = Assert.IsType<FileSealWindow>(await app.PromptAsync(2));
             await app.ArmAsync();
             Click(window, "AllowOnce");
-            await sealing.WaitAsync(_wait, Token);
 
+            Assert.IsType<EnvApprovalWindow>(await app.PromptAsync(2));
+            await app.ArmAsync();
+            Click(app.Windows[^1], "AllowOnce");
+            var answered = await reply.WaitAsync(_wait, Token);
+
+            Assert.Equal(EnvOutcome.Resolved, answered?.Set.Outcome);
+            Assert.Contains(answered!.Set.Variables, variable => variable is { Key: "LOG_LEVEL", Value: "debug" });
             Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(path)));
             Assert.True(Allows(app, folder));
-            Assert.False(Assert.Single(seal.AllowedFolders).AutomaticLoading);
-        });
-
-    [Fact]
-    public Task Seal_on_a_file_with_no_project_line_shows_what_will_be_sealed_and_says_what_was_rewritten() =>
-        HeadlessSession.On(async () =>
-        {
-            await using var app = await StartAsync();
-            var folder = Folder(app, "earlier");
-            var path = Path.Combine(folder, EnvReferenceFile.FileName);
-            File.WriteAllText(path, "# from the old setup\nDEPLOY_KEY=kp://ci/dev/DEPLOY_KEY\nGREETING=\"hello\"\n");
-            var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
-            seal.Refresh();
-
-            var sealing = seal.SealCommand.ExecuteAsync(null);
-            var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
-
-            Assert.Equal([$"[ci id={Id(app)}]", "DEPLOY_KEY=kp://ci/DEPLOY_KEY", "GREETING=••••••••••••"], DiffTexts(window));
-            Assert.Equal(
-                "Sealing gives the file its project line, shown first, and rewrites what it seals: 1 stage-named reference made stage-free, 1 literal re-quoted, 1 comment dropped.",
-                Text(window, "RewrittenText"));
-            await app.ArmAsync();
-            Click(window, "AllowOnce");
-            await sealing.WaitAsync(_wait, Token);
-
-            Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(File.ReadAllBytes(path), out var file, out _));
-            Assert.Equal($"[ci id={Id(app)}]\nDEPLOY_KEY=kp://ci/DEPLOY_KEY\nGREETING=hello", file!.ShownText);
-            Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(path)));
+            Assert.False(Assert.Single(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.All(), [])).AutomaticLoading);
         });
 
     [Fact]

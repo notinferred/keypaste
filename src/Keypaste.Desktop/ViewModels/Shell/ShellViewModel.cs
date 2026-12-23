@@ -665,18 +665,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (Content as SettingsViewModel)?.LinkCliCommand.Execute(null);
     }
 
-    /// <summary>Whether an unlocked vault other than <paramref name="vault"/> has a project of this name.</summary>
-    private bool HasProjectElsewhere(AppVaultSession vault, string project) =>
-        UnlockedSections.Any(other => !ReferenceEquals(other.Session, vault) && HasProject(other.Session, project));
-
-    private static bool HasProject(AppVaultSession session, string project)
-    {
-        using var read = session.Read();
-
-        return read.Vault is { } open
-            && ProjectCatalog.Read(open).Find(project) is not null;
-    }
-
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
     internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
@@ -1040,12 +1028,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, ShowToast, name => OpenEntry(name, itemsVault))
             {
                 GeneratorPreferences = Preferences,
-                ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
                 ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                 StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
-                AskSeal = prompt => AuthorityOf(itemsVault) is { } authority ? authority.AskSealAgainAsync(prompt, CancellationToken.None) : Task.FromResult(false),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1289,9 +1275,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return entries;
     }
-
-    /// <summary>Projects, on the vault in view: where the migration summary's Open Projects goes.</summary>
-    internal void OpenProjects() => Leave(() => MoveTo(Destinations.Of(DestinationKind.EnvSets)));
 
     /// <summary>Shows Agents with one agent's settings open on its row.</summary>
     /// <param name="agent">The agent's name.</param>

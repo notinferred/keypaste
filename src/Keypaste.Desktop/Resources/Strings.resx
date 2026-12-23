@@ -7,7 +7,6 @@
   <data name="AddToFavorites" xml:space="preserve"><value>Add to Favorites</value></data>
   <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
-  <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste project set billing-api STRIPE_KEY, or choose New project.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
@@ -522,7 +521,6 @@
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
   <data name="ChangeTag" xml:space="preserve"><value>Change tag</value></data>
-  <data name="LearnMoreAboutProjects" xml:space="preserve"><value>Learn more about projects</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
   <data name="FromValue" xml:space="preserve"><value>From {0}</value></data>
   <data name="ValueHasNoVariablesToAddToValue" xml:space="preserve"><value>{0} has no variables to add to {1}.</value></data>
@@ -768,7 +766,6 @@
   <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
   <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>
-  <data name="CopyReferences" xml:space="preserve"><value>Copy references</value></data>
   <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
@@ -779,7 +776,6 @@
   <data name="Value" xml:space="preserve"><value>Value</value></data>
   <data name="Type" xml:space="preserve"><value>Type</value></data>
   <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
-  <data name="SameAsValue" xml:space="preserve"><value>Same as {0}</value></data>
   <data name="NoVariablesInValueYet" xml:space="preserve"><value>No variables in {0} yet. Add one above, or paste a .env anywhere in the list.</value></data>
   <data name="PasteIntoValue" xml:space="preserve"><value>Paste into {0}</value></data>
   <data name="PasteAdds" xml:space="preserve"><value>new</value></data>
@@ -1172,19 +1168,6 @@
   <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
   <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key? The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
   <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
-  <data name="ProjectFoldersNowLinkByASealedFile" xml:space="preserve"><value>Project folders now link by a sealed file</value></data>
-  <data name="MovedProjectFoldersValue" xml:space="preserve"><value>keypaste 1.0.1 moved {0}'s project folders from this computer's list into each folder's .env.keypaste.</value></data>
-  <data name="SealedAndAllowedValue" xml:space="preserve"><value>Sealed and allowed · {0}</value></data>
-  <data name="NowLoadsDevValue" xml:space="preserve"><value>Now loads dev · {0}</value></data>
-  <data name="LeftAloneValue" xml:space="preserve"><value>Left alone · {0}</value></data>
-  <data name="WaitingValue" xml:space="preserve"><value>Waiting · {0}</value></data>
-  <data name="ItLoadedStageValue" xml:space="preserve"><value>It loaded {0}. In that folder, keypaste stage {0} picks it again.</value></data>
-  <data name="SealedWhenYouUnlockValue" xml:space="preserve"><value>vault {0} · sealed when you unlock it</value></data>
-  <data name="HeaderAdded" xml:space="preserve"><value>header added</value></data>
-  <data name="StageNamedReferencesFollowTheStage" xml:space="preserve"><value>its references follow the stage chosen</value></data>
-  <data name="DidntLoadOnEntry" xml:space="preserve"><value>didn't load on its own</value></data>
-  <data name="OldListStaysUntilNextRelease" xml:space="preserve"><value>The old list stays as projects.json.1.0.0 until the next release.</value></data>
-  <data name="OpenProjects" xml:space="preserve"><value>Open Projects</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
   <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>

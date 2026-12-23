@@ -393,7 +393,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
 
         Assert.Equal(EnvOutcome.Invalid, reply.Set.Outcome);
         Assert.Contains("names no project", reply.Reason, StringComparison.Ordinal);
-        Assert.Contains("keypaste project use <project>", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("run `keypaste lock`, then `keypaste project use <project>` there", reply.Reason, StringComparison.Ordinal);
         Assert.Empty(reply.Set.Variables);
         Assert.Equal(0, _fixture.Channel.Asked);
         Assert.Empty(_fixture.Channel.SealPrompts);

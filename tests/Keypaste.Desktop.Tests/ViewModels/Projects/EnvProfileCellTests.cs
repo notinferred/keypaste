@@ -37,7 +37,7 @@ public sealed class EnvProfileCellTests
         Assert.False(Cell(new EnvProblem("KEY", "a") { Kind = EnvProblemKind.Expired }, new EnvProblem("KEY", "b") { Kind = EnvProblemKind.OnSeveralItems }).Clashes);
     }
 
-    private static EnvProfileCell Cell(params EnvProblem[] problems) => new("dev", EnvCellState.Unusable, problems, [], null, new RelayCommand(() => { }))
+    private static EnvProfileCell Cell(params EnvProblem[] problems) => new("dev", EnvCellState.Unusable, problems, null, new RelayCommand(() => { }))
     {
         Holders = [new EnvPickChoice("one", string.Empty, new AsyncRelayCommand(() => Task.CompletedTask)), new EnvPickChoice("two", string.Empty, new AsyncRelayCommand(() => Task.CompletedTask))],
     };

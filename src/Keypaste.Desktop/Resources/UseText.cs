@@ -567,9 +567,6 @@ internal static class UseText
     /// <summary>Beside Not set, the stages that hold the variable: "set in prod", "set in staging and prod".</summary>
     internal static string SetIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SetInValue, Sentence(stages));
 
-    /// <summary>"Same as staging", where a value repeats other stages'.</summary>
-    internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Sentence(stages));
-
     /// <summary>"dev, staging and prod", for two names or more.</summary>
     internal static string And(IReadOnlyList<string> names) =>
         string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);
@@ -679,24 +676,6 @@ internal static class UseText
             1 => stages[0],
             _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", stages.Take(stages.Count - 1)), stages[^1]),
         });
-
-    /// <summary>The migration summary's line under its title, naming the vault whose folders moved.</summary>
-    internal static string MovedProjectFolders(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.MovedProjectFoldersValue, vault);
-
-    /// <summary>A migration summary group's heading with its count.</summary>
-    internal static string SealedAndAllowed(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SealedAndAllowedValue, count);
-
-    internal static string NowLoadsDev(int count) => string.Format(CultureInfo.CurrentCulture, Strings.NowLoadsDevValue, count);
-
-    internal static string LeftAlone(int count) => string.Format(CultureInfo.CurrentCulture, Strings.LeftAloneValue, count);
-
-    internal static string Waiting(int count) => string.Format(CultureInfo.CurrentCulture, Strings.WaitingValue, count);
-
-    /// <summary>What a folder that loaded another stage than dev is told, with how to pick that stage again.</summary>
-    internal static string ItLoadedStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ItLoadedStageValue, stage);
-
-    /// <summary>A waiting folder's row end: the vault it waits for.</summary>
-    internal static string SealedWhenYouUnlock(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SealedWhenYouUnlockValue, vault);
 
     /// <summary>The notice over a project whose folder holds a plain .env with names its stage lacks.</summary>
     internal static string FoundDotEnv(int count, string stage) => count == 1

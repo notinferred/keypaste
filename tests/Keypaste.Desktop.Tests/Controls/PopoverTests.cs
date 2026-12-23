@@ -7,18 +7,15 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
 
-/// <summary>The surface around the real picker, its type choices, and a tip. Each keeps its own way of leaving.</summary>
+/// <summary>The surface around the real picker, and its type choices. Each keeps its own way of leaving.</summary>
 [Trait("Level", "UI")]
 public sealed class PopoverTests
 {
@@ -99,27 +96,27 @@ public sealed class PopoverTests
     });
 
     [Fact]
-    public Task The_empty_projects_tip_opens_from_the_keyboard_and_returns_to_its_link() => HeadlessSession.On(() =>
+    public Task A_popover_opens_from_the_keyboard_and_Escape_returns_to_its_button() => HeadlessSession.On(async () =>
     {
-        using var shell = new RenderedShell("keypaste-projects-tip-", vault =>
-            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(ProjectVariables.Home("billing"))));
-        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        Assert.True(projects.IsEmpty);
-        var link = shell.Window.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && AutomationProperties.GetName(button) == Strings.LearnMoreAboutProjects);
-        Assert.True(link.Focus(NavigationMethod.Tab));
+        using var shell = new RenderedShell("keypaste-popover-keys-");
+        var project = shell.OpenProject();
+        shell.Clipboard.Plant("API_TOKEN=sample\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        shell.Settle();
+        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
+        Assert.True(chip.Focus(NavigationMethod.Tab));
         WindowInput.Enter(shell.Window);
         shell.Settle();
-        var tip = Assert.IsType<Popover>(link.Flyout);
-        Assert.True(tip.IsOpen);
-        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(tip));
+        var types = Assert.IsType<Popover>(chip.Flyout);
+        Assert.True(types.IsOpen);
+        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(types));
         AssertFlyout(presenter);
-        Assert.Contains(presenter.GetVisualDescendants().OfType<TextBlock>(), text =>
-            text.IsEffectivelyVisible && text.IsFocused && text.Text == Strings.AProjectIsTheItemsInYourX4fbb7f);
+        Assert.True(Option(presenter, FieldType.Text).Focus(NavigationMethod.Tab));
         WindowInput.Escape(TopLevel.GetTopLevel(presenter)!);
         shell.Settle();
-        Assert.False(tip.IsOpen);
-        Assert.True(link.IsKeyboardFocusWithin);
+        Assert.False(types.IsOpen);
+        Assert.True(chip.IsKeyboardFocusWithin);
+        Assert.True(project.Paste.IsPreviewing);
     });
 
     [Fact]

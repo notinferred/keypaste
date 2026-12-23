@@ -5,12 +5,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
@@ -35,21 +33,17 @@ public sealed class SheetWindowTests
     }));
 
     [Fact]
-    public Task A_long_result_scrolls_without_shrinking_the_title_or_actions_at_double_zoom() => HeadlessSession.On(() =>
+    public Task A_long_text_scrolls_without_shrinking_the_title_or_actions_at_double_zoom() => HeadlessSession.On(() =>
     {
-        var summary = new MigrationSummaryViewModel(new string('a', 150), new ProjectsJsonMigrationResult(
-            [],
-            [.. Enumerable.Range(1, 40).Select(i => new LeftFolder($"/projects/{i}/" + new string('b', 80), "app", new string('c', 140), false))],
-            [],
-            Renamed: true));
+        var asking = new TermsAgreementViewModel(TermsOfUse.Carried, string.Join(' ', Enumerable.Repeat(Resources.Strings.AgreeingTurnsCrashReportsOn, 40)), () => { });
         InterfaceZoom.Set(200);
-        var window = new MigrationSummaryWindow(summary, () => { }) { OpensOn = () => new ScreenArea(new PixelRect(0, 0, 860, 480), 1) };
+        var window = new TermsAgreementWindow { DataContext = asking, OpensOn = () => new ScreenArea(new PixelRect(0, 0, 860, 480), 1) };
         window.Show();
         try
         {
             WindowInput.Drain();
             DrawnFrame.Capture(window);
-            var done = window.FindControl<Button>("MigrationDone")!;
+            var done = window.FindControl<Button>("Deny")!;
             Assert.True(done.IsFocused);
             Assert.Equal(done.Bounds.Height * 2, InWindow(done, window).Height, 1);
             Assert.True(window.Bounds.Width <= 860 && window.Bounds.Height <= 480, window.Bounds.ToString());
@@ -58,6 +52,8 @@ public sealed class SheetWindowTests
             Assert.True(scroll.Viewport.Height > 0);
             Assert.True(InWindow(scroll, window).Bottom <= InWindow(done, window).Top);
             Assert.True(InWindow(done, window).Bottom <= window.Bounds.Height);
+            Key(window, PhysicalKey.Tab);
+            Assert.True(window.FindControl<Button>("Agree")!.IsFocused);
             Key(window, PhysicalKey.Tab);
             Assert.True(scroll.IsFocused);
             Key(window, PhysicalKey.PageDown);
@@ -143,7 +139,7 @@ public sealed class SheetWindowTests
     {
         var heading = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("dialog-title"));
         Assert.Equal(1, ControlAutomationPeer.CreatePeerForElement(heading).GetHeadingLevel());
-        if (window is AboutWindow or MigrationSummaryWindow)
+        if (window is AboutWindow)
         {
             var initial = Assert.IsType<Button>(window.FocusManager!.GetFocusedElement());
             Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(initial)!.Children));
@@ -157,7 +153,6 @@ public sealed class SheetWindowTests
             AboutWindow => ["Close"],
             TermsWindow => ["Terms of use", "Close"],
             TermsAgreementWindow => ["Read the terms", "Source code", "Cancel", "Agree"],
-            MigrationSummaryWindow => ["Open Projects", "Done"],
             _ => throw new InvalidOperationException(window.Title),
         };
         Assert.Equal("order: " + string.Join(" → ", expected.Select(name => $"\"{name}\"")), Assert.Single(StateChecks.Walk(window)));
@@ -252,7 +247,6 @@ public sealed class SheetWindowTests
         yield return new AboutWindow();
         yield return new TermsWindow { DataContext = TermsOfUse.Carried };
         yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingTurnsCrashReportsOn, () => { }) };
-        yield return new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { });
     }
 
     private static Rect InWindow(Visual control, Window window) =>

@@ -134,7 +134,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Folder.PropertyChanged += OnFolderChanged;
         Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Folder, picker, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
-        Seal = new ProjectSealViewModel(session, name, () => Folder.ReferencePath, report, _announce, () => AskSeal);
+        Seal = new ProjectSealViewModel(session, name, report, _announce);
         Seal.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Seal.AllowedFolders))
@@ -153,16 +153,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Reload();
     }
 
-    /// <summary>The project's name, as the vault holds it. Addresses the set, and must stay
-    /// executable in <see cref="EnvCopyMenu.RunCommand"/>.</summary>
+    /// <summary>The project's name, as the vault holds it, which addresses the set.</summary>
     internal string Name { get; }
 
     /// <summary>The name as the card draws it.</summary>
-    /// <remarks>
-    /// <see cref="EnvCopyMenu.RunCommand"/> deliberately keeps <see cref="Name"/> instead: it is a line somebody
-    /// pastes into a shell, and a scrubbed one would not run. A project whose name needs scrubbing can
-    /// only have been tagged outside keypaste, and the card above the command shows the drawn form.
-    /// </remarks>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
 
     /// <summary>The environment's two letters for its tile.</summary>
@@ -231,19 +225,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>How many variables this project holds.</summary>
     internal int Count => Variables.Count;
 
-    /// <summary>Whether another open vault has a project of this name, which the copied run command then names its vault for.</summary>
-    internal Func<string, bool> ProjectElsewhere
-    {
-        get => Copy.ProjectElsewhere;
-        init => Copy.ProjectElsewhere = value;
-    }
-
     /// <summary>Told once the run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied
-    {
-        get => Copy.RunCommandCopied;
-        init => Copy.RunCommandCopied = value;
-    }
+    internal Action? RunCommandCopied { get; init; }
 
     /// <summary>
     /// What the project's record could not match back after an edit in another app, with what to do, or null; a reference carrying
@@ -328,7 +311,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             {
                 BeginRenameSelectedStageCommand.NotifyCanExecuteChanged();
                 OnPropertyChanged(nameof(SelectedIsProtected));
-                Copy.Changed();
                 Paste.Forget();
                 Revealed = null;
                 Removing = null;
@@ -755,7 +737,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Layout();
         ListEnvironments(vault);
         Folder.Refresh([.. Columns.Select(column => column.Name)]);
-        Copy.Refresh(referenceKeys, ids);
+        Copy.Refresh(referenceKeys);
         Seal.Refresh();
     }
 
@@ -891,7 +873,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 profile,
                 state,
                 known?.Problems ?? [],
-                known?.SameValueAs ?? [],
                 variable,
                 new RelayCommand(() => Act(key, profile, state)))
             {
@@ -1073,9 +1054,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>Told the environment and a stage's old name once the stage is renamed, so a terminal allowed to load it asks again.</summary>
     internal Action<string, string>? StageRenamed { get; init; }
-
-    /// <summary>Shows a folder's file against its verified copy in the app's seal window and answers whether the person sealed; null while the app answers nothing.</summary>
-    internal Func<Core.Approval.FileSealPrompt, Task<bool>>? AskSeal { get; init; }
 
     /// <summary>The stage whose name is being edited in place, or null.</summary>
     [ObservableProperty]

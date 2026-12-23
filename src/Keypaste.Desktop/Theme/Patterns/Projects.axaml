@@ -16,8 +16,6 @@
       StackPanel.variable-notes         what shows under a variable's name: which item answers, or where its value lives, 2 apart
       StackPanel.pick-line              which of several items answers, and the menu that changes it, 6 apart
       Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
-      DockPanel > KpIcon.projects-same-as
-                                        the link before "Same as staging", 6 from its words
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
       Grid.variable-add         the add row's labels and inputs, 14 in and 8 down, 12 apart
@@ -142,9 +140,6 @@
   <Style Selector="Button.not-set > StackPanel > TextBlock.set-elsewhere">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="DockPanel > ctl|KpIcon.projects-same-as">
-    <Setter Property="Margin" Value="{StaticResource KpSameAsIconMargin}" />
   </Style>
   <Style Selector="StackPanel.edit-in-row">
     <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />

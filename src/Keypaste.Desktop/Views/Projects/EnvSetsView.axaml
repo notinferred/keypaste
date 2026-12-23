@@ -276,13 +276,6 @@
                           <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
-                        <MenuItem Name="CopyReferences" Header="{x:Static res:Strings.CopyReferences}" Command="{Binding Copy.CopyReferencesCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="CopyRunCommand" Header="{x:Static res:Strings.CopyRunCommand}" Command="{Binding Copy.CopyRunCommandCommand}"
-                                  ToolTip.Tip="{Binding Copy.RunCommandNote}" ToolTip.ShowOnDisabled="True">
-                          <MenuItem.Icon><ctl:KpIcon Icon="terminal" /></MenuItem.Icon>
-                        </MenuItem>
                         <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Folder.ChooseFileCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="file-input" /></MenuItem.Icon>
                         </MenuItem>
@@ -400,20 +393,11 @@
 
         <ctl:EmptyState IsVisible="{Binding IsEmpty}"
                         Text="{x:Static res:Strings.NoProjectsYet}">
-          <StackPanel Classes="form-body" HorizontalAlignment="Center">
-            <!-- Wraps in a long language rather than running past the empty state's width. -->
-            <WrapPanel Classes="projects-form-wrap" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
-              <Button Classes="sm" Content="{x:Static res:Strings.NewProjectLabel}" AutomationProperties.Name="{x:Static res:Strings.NewProject}" Command="{Binding BeginAddCommand}" />
-              <Button Classes="sm" Content="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding BeginImportCommand}" />
-            </WrapPanel>
-            <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
-              <Button.Flyout>
-                <ctl:Popover Placement="Bottom">
-                  <TextBlock Classes="flyout-text" Focusable="True" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
-                </ctl:Popover>
-              </Button.Flyout>
-            </Button>
-          </StackPanel>
+          <!-- Wraps in a long language rather than running past the empty state's width. -->
+          <WrapPanel Classes="projects-form-wrap" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
+            <Button Classes="sm" Content="{x:Static res:Strings.NewProjectLabel}" AutomationProperties.Name="{x:Static res:Strings.NewProject}" Command="{Binding BeginAddCommand}" />
+            <Button Classes="sm" Content="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding BeginImportCommand}" />
+          </WrapPanel>
         </ctl:EmptyState>
 
 
@@ -499,15 +483,6 @@
                   <SelectableTextBlock Classes="caption" IsVisible="{Binding Setup.Link.HasInstructions, FallbackValue=False}"
                                        Text="{Binding Setup.Link.Instructions, FallbackValue={x:Null}}" TextWrapping="Wrap" />
                 </StackPanel>
-
-                <!-- The folder's sealed file on this computer, and Seal or Seal again at the person's click. -->
-                <ctl:Note x:Name="SealLine" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
-                    <ctl:KpIcon Classes="muted small" Icon="folder" />
-                    <TextBlock Grid.Column="1" Name="SealState" Text="{Binding Seal.FileState}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Name="SealFile" Classes="link" Content="{Binding Seal.SealLabel}" Command="{Binding Seal.SealCommand}" IsVisible="{Binding Seal.OffersSeal}" />
-                  </Grid>
-                </ctl:Note>
 
                 <!-- The folders this computer allowed to use the project, each with Remove, and Rotate seal key's confirmation. -->
                 <StackPanel Name="AllowedFolders" Classes="folder-list" IsVisible="{Binding Seal.HasAllowedFolders}">
@@ -704,21 +679,12 @@
                                                              Subject="{Binding DisplayKey}"
                                                              CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                                              AutomationProperties.AutomationId="{Binding Key, StringFormat='CopyVariable:{0}'}">
-                                            <Panel>
-                                              <!-- "Same as" stands where the dots would, and a shown value covers it. -->
-                                              <!-- Docked, not stacked, so a narrow row trims the note instead of drawing it past the value's room. -->
-                                              <DockPanel VerticalAlignment="Center" HorizontalAlignment="Left"
-                                                         IsVisible="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).IsSameAs, FallbackValue={x:False}}">
-                                                <ctl:KpIcon Classes="muted small projects-same-as" DockPanel.Dock="Left" Icon="link" />
-                                                <TextBlock Classes="muted size-13" Text="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).SameAsNote, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
-                                              </DockPanel>
-                                              <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                                              <ctl:RevealedValue Source="{Binding}"
-                                                                 MaskedLength="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).MaskedLength, FallbackValue=10}"
-                                                                 HugsShownValue="True"
-                                                                 VerticalAlignment="Center"
-                                                                 RevealBackground="{DynamicResource KpSel}" />
-                                            </Panel>
+                                            <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                                            <ctl:RevealedValue Source="{Binding}"
+                                                               MaskedLength="{x:Static pres:Mask.StoredDots}"
+                                                               HugsShownValue="True"
+                                                               VerticalAlignment="Center"
+                                                               RevealBackground="{DynamicResource KpSel}" />
                                           </ctl:CopyableValue>
                                           <!-- Edited in place, as an item's field is: a masked input on its line, empty until typed, then Generate, Cancel and Save. -->
                                           <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"

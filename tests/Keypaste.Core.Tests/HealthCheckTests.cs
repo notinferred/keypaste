@@ -330,14 +330,13 @@ public sealed class HealthCheckTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(vaultRules)!);
         File.WriteAllText(vaultRules, "this is not toml\n");
         File.WriteAllText(KeypasteHome.RecentPath(home), "[[vault]]\nthis is not a pair at all\n");
-        File.WriteAllText(KeypasteHome.ProjectsPath(home), "{");
         File.WriteAllText(KeypasteHome.RecommendationsPath(home), "[]");
         File.WriteAllText(KeypasteHome.PolicyPath(home), "[[agent]]\n");
 
         var findings = SettingsReading.Findings(SettingsReading.ReadAll(home));
         var vaultRulesName = $"agents/{Path.GetFileName(vaultRules)}";
 
-        Assert.Equal(["app.toml", "agents.toml", vaultRulesName, "recent.toml", "projects.json", "recommendations.json", "policy.toml"], findings.Select(finding => finding.Subject));
+        Assert.Equal(["app.toml", "agents.toml", vaultRulesName, "recent.toml", "recommendations.json", "policy.toml"], findings.Select(finding => finding.Subject));
         Assert.All(findings, finding => Assert.Equal(HealthArea.Settings, finding.Area));
 
         var app = Of("app.toml");
@@ -363,13 +362,6 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal("delete it; the app forgets only its list of recent vaults", recent.Fix);
 
         Assert.Equal(
-            new HealthFinding(HealthArea.Settings, "projects.json", HealthStatus.Fix, "could not be read, so its folder links can't move to sealed files")
-            {
-                Where = KeypasteHome.ProjectsPath(home),
-                Fix = "fix it, or run `keypaste project use <project>` in each folder and delete it",
-            },
-            Of("projects.json"));
-        Assert.Equal(
             new HealthFinding(HealthArea.Settings, "recommendations.json", HealthStatus.Fix, "could not be read")
             {
                 Where = KeypasteHome.RecommendationsPath(home),
@@ -381,39 +373,6 @@ public sealed class HealthCheckTests : IDisposable
             Of("policy.toml"));
 
         HealthFinding Of(string subject) => findings.Single(finding => finding.Subject == subject);
-    }
-
-    /// <summary>Doctor reports 1.0.0's folder links still waiting for their vault's unlock, and the kept file a downgrade renames back.</summary>
-    [Fact]
-    public void Doctor_names_folder_links_waiting_to_move_and_the_kept_1_0_0_list()
-    {
-        var home = KeypasteHomeDirectory;
-        Directory.CreateDirectory(home);
-        var work = Path.Combine(_root, "work.kdbx");
-        File.WriteAllText(
-            KeypasteHome.ProjectsPath(home),
-            new System.Text.Json.Nodes.JsonObject
-            {
-                ["projects"] = new System.Text.Json.Nodes.JsonArray(
-                    new System.Text.Json.Nodes.JsonObject { ["vault"] = work, ["project"] = "infra", ["directory"] = _root },
-                    new System.Text.Json.Nodes.JsonObject { ["vault"] = work, ["project"] = "api", ["directory"] = _root, ["migrated"] = "sealed" }),
-            }.ToJsonString());
-        File.WriteAllText(Projects.ProjectsJsonMigration.KeptPath(home), "{\"projects\":[]}");
-
-        var findings = SettingsReading.Findings(SettingsReading.ReadAll(home));
-
-        Assert.Equal(
-            new HealthFinding(HealthArea.Settings, "projects.json", HealthStatus.Note, "1.0.0's folder links: 1 wait for work to be unlocked in the keypaste app, which seals each folder's .env.keypaste unless that vault's move already finished, after which it never reads this file")
-            {
-                Where = KeypasteHome.ProjectsPath(home),
-            },
-            findings.Single(finding => finding.Subject == "projects.json"));
-        Assert.Equal(
-            new HealthFinding(HealthArea.Settings, "projects.json.1.0.0", HealthStatus.Note, "1.0.0's folder links, kept unused. To go back to 1.0.0, rename it to projects.json and each folder's .env.keypaste.1.0.0 back to .env.keypaste, and remove the .env.keypaste files that hold only a project line and seal; delete it once you won't go back")
-            {
-                Where = Projects.ProjectsJsonMigration.KeptPath(home),
-            },
-            findings.Single(finding => finding.Subject == "projects.json.1.0.0"));
     }
 
     [Fact]

@@ -46,9 +46,8 @@
 # macOS it is a download that stopped halfway, a half-length DMG that hdiutil must refuse to attach.
 #
 # A fixture made by a release with projects also holds 1.0.0's projects.json linking three folders: one with no
-# .env.keypaste, one whose 1.0.0 .env.keypaste names only its project, and one saved with the stage staging. The lower
-# app's first unlock, where the lower app unlocks, must give each a sealed .env.keypaste and rename projects.json to
-# projects.json.1.0.0. Its summary window is dismissed when the driver finds it, and recorded, not judged.
+# .env.keypaste, one whose 1.0.0 .env.keypaste names only its project, and one saved with the stage staging. Where the
+# lower app unlocks, it must leave that list and every file in the three folders as 1.0.0 wrote them.
 #
 # Checks, in order: install-lower, fixture, upgrade, data-after-upgrade, interrupted, downgrade-refused,
 # uninstall. A check passes only on its evidence, is unreached when its action could not be done or an
@@ -176,13 +175,13 @@ classify() {
     elif [ "$platform" = macos ] && ! { judge window && judge unlocked && judge settings && judge link-offered && judge link-made \
       && judge link-cli && judge linked && judge open-at-login && judge login-item && terminal_runs fixture "$LOWER"; }; then :
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
-    elif [ "$platform" != windows ] && [ "$(fact_of "$dir" fixture_maker)" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != sealed ]; then
-      result=contradiction; why="the lower app's first unlock left 1.0.0's project folders as: $(fact_of "$dir" projects_after_unlock)"
+    elif [ "$platform" != windows ] && [ "$(fact_of "$dir" fixture_maker)" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != untouched ]; then
+      result=contradiction; why="the lower app's first unlock changed 1.0.0's project list or folders: $(fact_of "$dir" projects_after_unlock)"
     else
       result=pass; why="$made"
       if [ "$platform" = linux ]; then why="$why; Settings linked keypaste and a new terminal runs $LOWER through it, the login shell reading $(fact_of "$dir" shell_profile)"; fi
       if [ "$platform" = macos ]; then why="$why; the runner made the link with sudo while Settings offered its switch, which then found this copy linked, Open at login was turned on, and a new terminal runs $LOWER through the link"; fi
-      if [ "$(fact_of "$dir" projects_after_unlock)" = sealed ]; then why="$why; its first unlock sealed 1.0.0's three project folders and kept projects.json as projects.json.1.0.0"; fi
+      if [ "$(fact_of "$dir" projects_after_unlock)" = untouched ]; then why="$why; its first unlock left 1.0.0's projects.json and its three project folders as they were"; fi
       if [ "$(fact_of "$dir" rehearsal)" = true ]; then why="$why; the CLI/MCP that made the data is a branch build of this commit, not a published release"; fi
     fi
   fi
@@ -418,29 +417,25 @@ linked_folders() { # linked_folders <env|project>
       '. + [{vault: $v, project: $p, directory: $d, command: "npm start"} + (if $s == "dev" then {} else {stage: $s} end)]' <<< "$entries")"
   done
   jq --argjson e "$entries" -n '{projects: $e}' > "$HOME_DIR/projects.json"
+  linked_files > "$OUT/linked-files.txt"
 }
 
-# What the lower app's first unlock made of projects.json: sealed when each folder holds a sealed .env.keypaste for its
-# project and projects.json was renamed to projects.json.1.0.0, otherwise what is not so.
-projects_moved() {
-  local link project name stage file first last said=''
-  for link in "${LINKED[@]}"; do
-    read -r project name stage <<< "$link"
-    file="$(dirname "$VAULT")/folders/$name/.env.keypaste"
-    first="$(head -n 1 "$file" 2>/dev/null | tr -d "$CR")"
-    last="$(grep -v '^[[:space:]]*$' "$file" 2>/dev/null | tail -n 1 | tr -d "$CR")"
-    if [ "${first#"[$project id="}" = "$first" ] || [ "${last#'# keypaste-seal: 1 '}" = "$last" ]; then said="$said$name holds '${first:-no file}' … '$last'; "; fi
+# 1.0.0's list, any copy of it under another name, and every file in the folders it links, each with its hash.
+linked_files() {
+  local path
+  for path in "$HOME_DIR"/projects.json*; do
+    if [ -f "$path" ]; then printf '%s  %s\n' "$(sha256_of "$path")" "$(basename "$path")"; fi
   done
-  [ ! -e "$HOME_DIR/projects.json" ] || said="${said}projects.json is still there; "
-  [ -e "$HOME_DIR/projects.json.1.0.0" ] || said="${said}no projects.json.1.0.0; "
-  printf '%s' "${said:-sealed}"
+  ( cd "$(dirname "$VAULT")" && find folders -type f | LC_ALL=C sort ) | while IFS= read -r path; do
+    printf '%s  %s\n' "$(sha256_of "$(dirname "$VAULT")/$path")" "$path"
+  done
 }
 
-# The move runs as the vault opens, so its files are waited for, then the summary it shows once is dismissed.
-await_projects_moved() {
-  for _ in $(seq 1 120); do [ -e "$HOME_DIR/projects.json.1.0.0" ] && break; sleep 0.25; done
-  act migration-done drive invoke id:MigrationDone || true
-  fact projects_after_unlock "$(projects_moved)"
+linked_changes() {
+  local differ
+  [ -s "$OUT/linked-files.txt" ] || { printf 'the list was never recorded'; return 0; }
+  differ="$(linked_files | diff "$OUT/linked-files.txt" - | tr -d "$CR" | grep '^[<>]' | tr '\n' ' ')" || true
+  printf '%s' "${differ:-untouched}"
 }
 
 # One recorded request, so ~/.keypaste holds an audit chain the transitions must not break, then the hashes
@@ -632,8 +627,9 @@ link_lower() {
   if [ "$PLATFORM" = linux ]; then act accessibility enable_accessibility || return 0; fi
   start_app "$APP" lower || true
   { act window drive window 120 && agree_and_unlock "$MASTER" \
-    && { [ "$MAKER" != current ] || await_projects_moved; } && link_from_settings "$APP" \
+    && link_from_settings "$APP" \
     && { [ "$PLATFORM" != macos ] || { act open-at-login drive toggle id:OpenAtLogin && act login-item login_item; }; }; } || true
+  if [ "$MAKER" = current ]; then fact projects_after_unlock "$(linked_changes)"; fi
   app_stop
   probe fixture
 }
@@ -1333,15 +1329,15 @@ selftest() {
   set_fact macos-no-login-item baseline 'absent  com.keypaste.app.plist'
   passing_macos macos-unlock-wrote-the-vault
   set_fact macos-unlock-wrote-the-vault unlock_changed 'upgrade-check.kdbx app.toml '
-  passing_macos macos-folders-sealed
-  set_fact macos-folders-sealed fixture_maker current
-  set_fact macos-folders-sealed projects_after_unlock sealed
-  passing_macos macos-folders-left
-  set_fact macos-folders-left fixture_maker current
-  set_fact macos-folders-left projects_after_unlock 'projects.json is still there; no projects.json.1.0.0; '
-  passing_linux linux-folders-unsealed
-  set_fact linux-folders-unsealed fixture_maker current
-  set_fact linux-folders-unsealed projects_after_unlock "plain holds 'no file' … ''; "
+  passing_macos macos-folders-untouched
+  set_fact macos-folders-untouched fixture_maker current
+  set_fact macos-folders-untouched projects_after_unlock untouched
+  passing_macos macos-list-gone
+  set_fact macos-list-gone fixture_maker current
+  set_fact macos-list-gone projects_after_unlock '< 1f2e  projects.json '
+  passing_linux linux-folder-written
+  set_fact linux-folder-written fixture_maker current
+  set_fact linux-folder-written projects_after_unlock '> 9a8b  folders/plain/.env.keypaste '
   passing_macos macos-link-unread
   set_fact macos-link-unread terminal_after_fixture absent
   passing_macos macos-upgraded-locked
@@ -1449,9 +1445,9 @@ selftest() {
   expect macos-no-login-item fixture unreached
   expect macos-no-login-item upgrade unreached
   expect macos-link-unread fixture contradiction
-  expect macos-folders-sealed fixture pass
-  expect macos-folders-left fixture contradiction
-  expect linux-folders-unsealed fixture contradiction
+  expect macos-folders-untouched fixture pass
+  expect macos-list-gone fixture contradiction
+  expect linux-folder-written fixture contradiction
   expect all-pass fixture pass
   expect macos-upgraded-locked upgrade pass
   expect macos-upgraded-locked data-after-upgrade unreached

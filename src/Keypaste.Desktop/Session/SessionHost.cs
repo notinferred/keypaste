@@ -260,11 +260,6 @@ internal sealed class SessionHost : IDisposable
     /// <returns>How many ended.</returns>
     internal int EndShellGrants(string project, string stage) => Current()?.EndShellGrants(project, stage) ?? 0;
 
-    /// <summary>Asks the person to seal a changed folder file again; false while locked.</summary>
-    /// <returns>Whether the person sealed it.</returns>
-    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-        Current() is { } hosted ? hosted.AskSealAgainAsync(prompt, cancellationToken).AsTask() : Task.FromResult(false);
-
     private Hosted? Current()
     {
         lock (_gate)
@@ -710,9 +705,6 @@ internal sealed class SessionHost : IDisposable
             _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
 
         internal int EndShellGrants(string project, string stage) => _server.Authority.EndShellGrants(project, stage);
-
-        internal ValueTask<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-            _server.Authority.AskSealAgainAsync(prompt, cancellationToken);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 

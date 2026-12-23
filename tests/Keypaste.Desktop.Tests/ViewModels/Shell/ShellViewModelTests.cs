@@ -606,9 +606,7 @@ public sealed class ShellViewModelTests : IDisposable
         var link = FakeCliLink.At(state, earlierCopy: earlierCopy);
         using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock) { CliLink = link };
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
-        var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
-
-        await projects.CopyRunCommandAsync("billing");
+        await CopyNewProjectsExampleAsync(shell);
 
         if (!offered)
         {
@@ -627,13 +625,23 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste.", Assert.Single(shell.Toasts.Shown).Message);
     }
 
+    private static async Task CopyNewProjectsExampleAsync(ShellViewModel shell)
+    {
+        var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        projects.BeginAddCommand.Execute(null);
+        projects.NewProject = "billing-api";
+        projects.StartBlankCommand.Execute(null);
+        Assert.True(projects.OpenProject!.Setup.IsVisible);
+        await projects.OpenProject!.Setup.CopyCommand.ExecuteAsync(null);
+    }
+
     [Fact]
     public async Task Copying_a_run_command_offers_no_link_where_the_platform_needs_none()
     {
         using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock);
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
 
-        await Assert.IsType<EnvSetsViewModel>(shell.Content).CopyRunCommandAsync("billing");
+        await CopyNewProjectsExampleAsync(shell);
 
         Assert.Empty(shell.Toasts.Shown);
     }

@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -209,7 +208,7 @@ public sealed class ProjectsJourneyTests
                     session.FoldersOf(open)!.TryRemove(fixture.Home, out _)
                     && session.FoldersOf(open)!.TryAllow(billingDirectory, Core.Projects.ProjectRecords.Find(open, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false));
                 project.Folder.Refresh(project.Folder.Stages);
-                Assert.False(File.Exists(Path.Combine(fixture.Home, KeypasteHome.ProjectsFileName)));
+                Assert.False(File.Exists(Path.Combine(fixture.Home, "projects.json")));
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
                 var offer = Named<ToastBox>(main, "MoveBanner");

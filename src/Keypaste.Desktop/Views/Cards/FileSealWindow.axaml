@@ -91,8 +91,6 @@
           <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
           <TextBlock Grid.Column="1" Name="LiteralWarningText" Classes="claim-line size-13" Text="{Binding LiteralWarning}" />
         </Grid>
-        <TextBlock Name="RewrittenText" Classes="claim-line size-13" Text="{Binding Rewritten}" TextWrapping="Wrap"
-                   IsVisible="{Binding Rewritten, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
 
         <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding DetailsOpen}">

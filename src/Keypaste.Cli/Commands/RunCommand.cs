@@ -235,7 +235,7 @@ internal static class RunCommand
             case EnvSealCheck.Unsealed or EnvSealCheck.Broken or EnvSealCheck.OtherKey:
                 context.Refuse(
                     $"keypaste run: {shownPath}: {problem}, so nothing in it was used and nothing was started; read it, then seal it as it is " +
-                    $"with `keypaste project use` in {OneLine(folder.Found.Folder)}, or with Seal again in the keypaste app");
+                    $"with `keypaste project use` in {OneLine(folder.Found.Folder)}, or unlock the keypaste app and run this again, which offers Seal again");
                 return (ExitCode.UsageError, null);
 
             case EnvSealCheck.Unusable:
@@ -478,7 +478,7 @@ internal static class RunCommand
                     exit = Fail(
                         context,
                         $"{OneLine(found.Path)} names no project, so nothing in it was used and nothing was started; " +
-                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, or pass {EnvFile.Name} to run it as named");
+                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, after `keypaste lock` if the app has the vault unlocked, or pass {EnvFile.Name} to run it as named");
                     return false;
             }
 
