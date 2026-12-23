@@ -369,7 +369,7 @@ Locking refuses waiting and later agent requests until you unlock. Values alread
 
 Locking a vault also ends every Always allow kept until it locks; another open vault keeps its own.
 
-Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
+Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app) and crash reports. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
 
 ### Files it keeps
 

@@ -100,26 +100,28 @@ public sealed class LightDismissTests
         Assert.False(menu.IsOpen);
     });
 
-    // A popover: Settings › This vault's Learn more about backups.
-    private static Button BackupsLearnMore(RenderedShell shell)
+    // A popover: a pasted variable's type, in Projects.
+    private static async Task<Button> PastedTypeAsync(RenderedShell shell)
     {
-        var settings = shell.Show<Keypaste.Desktop.ViewModels.Settings.SettingsViewModel>(DestinationKind.Settings);
-        settings.Section = Keypaste.Desktop.ViewModels.Settings.SettingsSectionChoice.ThisVault;
-        RenderedShell.Drain();
-        return shell.Named<Button>("LearnMoreBackups");
+        var project = shell.OpenProject();
+        shell.Clipboard.Plant("API_TOKEN=sample\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        shell.Settle();
+        var row = Assert.Single(project.Paste.Rows);
+        return shell.Window.GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.DataContext, row) && button.Classes.Contains("type-chip"));
     }
 
     [Fact]
-    public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(() =>
+    public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-activate-");
-        var learnMore = BackupsLearnMore(shell);
-        learnMore.Flyout!.ShowAt(learnMore);
+        var type = await PastedTypeAsync(shell);
+        type.Flyout!.ShowAt(type);
         RenderedShell.Drain();
 
         Activate(shell.Window);
 
-        Assert.False(Popup(learnMore.Flyout).IsOpen);
+        Assert.False(Popup(type.Flyout).IsOpen);
     });
 
     [Fact]
@@ -137,13 +139,13 @@ public sealed class LightDismissTests
     });
 
     [Fact]
-    public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(() =>
+    public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-");
-        var learnMore = BackupsLearnMore(shell);
-        learnMore.Flyout!.ShowAt(learnMore);
+        var type = await PastedTypeAsync(shell);
+        type.Flyout!.ShowAt(type);
         RenderedShell.Drain();
-        var popup = Popup(learnMore.Flyout);
+        var popup = Popup(type.Flyout);
         Assert.True(popup.IsOpen);
 
         shell.Tap(shell.Named<Border>("Sidebar").IsEffectivelyVisible ? shell.Named<Border>("Sidebar") : shell.Named<ListBox>("RailNav"));

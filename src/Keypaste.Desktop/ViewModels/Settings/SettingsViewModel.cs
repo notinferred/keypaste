@@ -7,7 +7,6 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
@@ -754,36 +753,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Writes an exact encrypted copy of the open vault where the person says.</summary>
     internal AsyncRelayCommand ExportCommand { get; }
 
-    /// <summary>Where a save keeps the file it replaces.</summary>
-    /// <remarks>
-    /// The desktop's counterpart to the line the CLI prints when it creates the directory: a
-    /// folder of encrypted vaults appearing beside somebody's file should not be a discovery.
-    /// </remarks>
-    internal string BackupsPath =>
-        _session.VaultPath is { } path ? VaultBackups.DirectoryFor(path) : "none";
-
-    /// <summary>How many copies are there, and how old the newest is. Read each time, never cached.</summary>
-    internal string BackupsSummary => _session.VaultPath is { } path
-        ? VaultBackups.List(path) switch
-        {
-            [] => Strings.NoCopiesYet,
-            [var newest, ..] all => $"{UseText.Copies(all.Count)} · latest {When(newest)}",
-        }
-        : string.Empty;
-
 #pragma warning disable CA1822
     internal string CloseHelp => Strings.ClosingTheWindowKeepsKeypasteRunning;
-
-    internal string BackupsRule =>
-        $"A save keeps the file it replaces: the first save after each unlock, no more often than every " +
-        $"fifteen minutes, keeping the last {VaultBackups.Retained}, one a day for a week and one a week for four weeks. Each copy opens with the master " +
-        "password it was made under, and none of them recovers a forgotten one.";
-
-    internal string RestoreHint =>
-        "To put one back, lock keypaste and choose Restore a backup on the unlock screen.";
-
-    /// <summary>Backups' Learn more: how many copies there are, the rule that keeps them, how one is put back and where they are.</summary>
-    internal string BackupsTip => string.Join("\n", BackupsSummary, BackupsRule, RestoreHint, BackupsPath);
 #pragma warning restore CA1822
 
     /// <summary>Where what an action here did is said: the window's floating notice.</summary>
@@ -864,9 +835,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             OnPropertyChanged(nameof(InstallUpdates));
         }
     }
-
-    private static string When(VaultBackup backup) =>
-        PersonTime.Moment(backup.TakenAt.ToLocalTime());
 
     private void ChooseAgentVault(string path)
     {

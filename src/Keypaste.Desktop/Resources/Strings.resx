@@ -546,7 +546,6 @@
   <data name="KeepActivityForHelp" xml:space="preserve"><value>How long Activity keeps what agents asked for</value></data>
   <data name="ForgetEllipsis" xml:space="preserve"><value>Forget…</value></data>
   <data name="ForgetsWhichVaultsOpenedHereNotTheVaults" xml:space="preserve"><value>Forgets which vaults opened here, not the vaults</value></data>
-  <data name="NoCopiesYet" xml:space="preserve"><value>No copies yet</value></data>
   <data name="BrowserFillIsNotAvailableHere" xml:space="preserve"><value>Browser fill isn&apos;t available, because nothing answers browsers for this vault.</value></data>
   <data name="UnpairValue" xml:space="preserve"><value>Unpair {0}?</value></data>
   <data name="UnpairEllipsis" xml:space="preserve"><value>Unpair…</value></data>
@@ -931,8 +930,6 @@
   <data name="FolderCountOne" xml:space="preserve"><value>{0} folder</value></data>
   <data name="SetCount" xml:space="preserve"><value>{0} sets</value></data>
   <data name="SetCountOne" xml:space="preserve"><value>{0} set</value></data>
-  <data name="CopyCount" xml:space="preserve"><value>{0} copies</value></data>
-  <data name="CopyCountOne" xml:space="preserve"><value>{0} copy</value></data>
   <data name="MissingValueCount" xml:space="preserve"><value>{0} missing values</value></data>
   <data name="MissingValueCountOne" xml:space="preserve"><value>{0} missing value</value></data>
   <data name="SomeValues" xml:space="preserve"><value>{0} values</value></data>
@@ -1517,7 +1514,6 @@
   <data name="BrowsersOnThisComputer" xml:space="preserve"><value>Browsers on this computer</value></data>
   <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
   <data name="AnEncryptedCopy" xml:space="preserve"><value>An encrypted copy</value></data>
-  <data name="LearnMoreAboutBackups" xml:space="preserve"><value>Learn more about backups</value></data>
   <data name="In" xml:space="preserve"><value>In</value></data>
   <data name="TypeInValue" xml:space="preserve"><value>{0} in</value></data>
   <data name="AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>

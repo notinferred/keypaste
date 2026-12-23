@@ -216,6 +216,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **The Project kind:** New item no longer offers the Project kind; a project's variables are items of their own (above).
 - **Minimize to tray:** On Windows and Linux, minimizing the window always leaves it in the taskbar, whatever you chose before; Settings › General no longer has Minimize to tray. Closing the window still keeps keypaste in the tray while Keep in tray is on.
 - **The shell hook's longer note:** Settings › General and a project's linked folders now say only which file the shell hook's line goes in and what it does. Each terminal still asks once, and a protected stage still never loads on its own.
+- **Learn more on Backups:** Settings › This vault says only that a copy is kept beside the file at each save. The copies and when each was taken are in Restore a backup on the lock screen, and the [guide](docs/help/back-up-and-restore-your-vault.md) says how long they are kept.
 - **High contrast:** The app no longer turns to a high-contrast palette when the system asks for more contrast, and Settings › General's Accessibility no longer lists Increase contrast; the app is dark only, as the design specifies.
 
 ### Fixed

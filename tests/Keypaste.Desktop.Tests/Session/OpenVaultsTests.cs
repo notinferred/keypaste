@@ -737,7 +737,7 @@ public sealed class OpenVaultsTests : IDisposable
         var acmeSettings = Assert.IsType<SettingsViewModel>(shell.Content);
         Assert.Equal("acme", acmeSettings.ShownVault?.Title);
         Assert.True(acmeSettings.ShowsThisVault);
-        Assert.Equal(VaultBackups.DirectoryFor(AcmePath), acmeSettings.BackupsPath);
+        Assert.EndsWith("acme.kdbx", acmeSettings.VaultLocation, StringComparison.Ordinal);
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
         var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);

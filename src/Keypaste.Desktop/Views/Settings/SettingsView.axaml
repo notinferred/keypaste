@@ -431,21 +431,8 @@
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
                       <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
                     </ctl:FieldRow>
-                    <!-- Where the copies are and how one is put back, in the row's tip. -->
-                    <!-- Learn more opens where the copies are, how many there are, the rule that keeps them and how one is put back, for the keyboard and a screen reader too. -->
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Backups}">
                       <TextBlock Name="BackupsSummary" Classes="cell" Text="{x:Static res:Strings.ACopyBesideTheFileAtEachSave}" />
-                      <ctl:FieldRow.Actions>
-                        <Button Name="LearnMoreBackups" Classes="ghost" Content="{x:Static res:Strings.LearnMore}"
-                                AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutBackups}"
-                                AutomationProperties.HelpText="{Binding BackupsTip}">
-                          <Button.Flyout>
-                            <ctl:Popover Placement="BottomEdgeAlignedRight">
-                              <SelectableTextBlock ctl:MachineRuns.InText="True" Name="BackupsDetails" Classes="flyout-text" Text="{Binding BackupsTip}" />
-                            </ctl:Popover>
-                          </Button.Flyout>
-                        </Button>
-                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Export}">
                       <TextBlock Classes="cell muted" Text="{x:Static res:Strings.AnEncryptedCopy}" />
