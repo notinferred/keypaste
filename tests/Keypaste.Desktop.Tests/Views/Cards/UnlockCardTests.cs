@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -206,7 +207,91 @@ public sealed class UnlockCardTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_refused_Touch_ID_leaves_the_card_with_the_keyboard_unless_the_person_moved(bool moved) => HeadlessSession.On(async () =>
+    public Task A_refused_Touch_ID_leaves_the_card_with_the_keyboard_unless_the_person_moved(bool moved) => WithTouchId(async (card, form, keyboard, prompt) =>
+    {
+        WindowInput.Deactivate(card);
+        var taken = keyboard.Taken;
+        keyboard.App = moved ? 9 : 7;
+        prompt.Answer(KeyOutcome.Cancelled);
+
+        await Eventually.HoldsAsync(() => { WindowInput.Drain(); return !form.Busy; }, TimeSpan.FromSeconds(10), "the refusal never reached the card");
+        Assert.Equal(moved ? taken : taken + 1, keyboard.Taken);
+        Assert.Equal(!moved, card.IsActive);
+        card.Close();
+    });
+
+    /// <summary>Windows Hello's window is in front as the card loses the keyboard to it, and is gone by the time the card closes.</summary>
+    [Fact]
+    public Task Windows_Hellos_own_window_is_never_the_app_to_go_back_to() => WithTouchId(async (card, form, keyboard, prompt) =>
+    {
+        keyboard.App = 55;
+        WindowInput.Deactivate(card);
+        prompt.Answer(KeyOutcome.Cancelled);
+        await Eventually.HoldsAsync(() => { WindowInput.Drain(); return !form.Busy; }, TimeSpan.FromSeconds(10), "the refusal never reached the card");
+        keyboard.App = 0;
+        card.Activate();
+        WindowInput.Drain();
+
+        card.Close();
+        Assert.Equal(7, keyboard.GivenTo);
+    });
+
+    /// <summary>A Mac can still name the app left before as the card loses the keyboard, so the app in use is read again as the card takes it back.</summary>
+    [Fact]
+    public Task The_app_in_use_is_read_again_as_the_card_takes_the_keyboard_back()
+    {
+        var keyboard = new FakeCardKeyboard { App = 7 };
+        return WithCard((card, _, _) =>
+        {
+            WindowInput.Deactivate(card);
+            keyboard.App = 9;
+            card.Activate();
+            WindowInput.Drain();
+            card.Close();
+            Assert.Equal(9, keyboard.GivenTo);
+        }, keyboard);
+    }
+
+    /// <summary>A key that types nothing, as Shift held for a capital, is typing under way too, so the second starts again from it.</summary>
+    [Theory]
+    [InlineData(Key.LeftShift)]
+    [InlineData(Key.Back)]
+    [InlineData(Key.Left)]
+    public Task A_key_that_types_nothing_starts_the_second_again(Key key) => WithCard((card, _, clock) =>
+    {
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.75);
+        Press(card, key);
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.75);
+        WindowInput.Drain();
+        AssertNotReady(card);
+
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.25);
+        WindowInput.Drain();
+        AssertReady(card);
+    });
+
+    /// <summary>A stall longer than the second leaves keys and the second's end waiting together; the keys come first, so they still count as typed too soon.</summary>
+    [Fact]
+    public Task Keys_queued_through_a_stall_come_before_the_card_is_ready() => WithCard((card, _, clock) =>
+    {
+        var ready = true;
+        clock.Advance(UnlockCardWindow.ArmingDelay);
+        Dispatcher.UIThread.Post(() =>
+        {
+            ready = card.IsArmed;
+            Press(card, Key.A);
+        }, DispatcherPriority.Input);
+        WindowInput.Drain();
+
+        Assert.False(ready, "the card was ready before the keys typed during the stall");
+        AssertNotReady(card);
+    });
+
+    private static void Press(UnlockCardWindow card, Key key) =>
+        card.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+
+    /// <summary>Runs <paramref name="test"/> on a ready card over app 7 whose Use Touch ID was pressed, the system's prompt still up.</summary>
+    private static Task WithTouchId(Func<UnlockCardWindow, UnlockViewModel, FakeCardKeyboard, HeldPrompt, Task> test) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -228,15 +313,7 @@ public sealed class UnlockCardTests
 
         WindowInput.Tap(card, card.FindControl<Button>("CardQuickUnlock")!);
         await Eventually.HoldsAsync(() => prompt.IsUp, TimeSpan.FromSeconds(10), "Touch ID asked nothing");
-        WindowInput.Deactivate(card);
-        var taken = keyboard.Taken;
-        keyboard.App = moved ? 9 : 7;
-        prompt.Answer(KeyOutcome.Cancelled);
-
-        await Eventually.HoldsAsync(() => { WindowInput.Drain(); return !form.Busy; }, TimeSpan.FromSeconds(10), "the refusal never reached the card");
-        Assert.Equal(moved ? taken : taken + 1, keyboard.Taken);
-        Assert.Equal(!moved, card.IsActive);
-        card.Close();
+        await test(card, form, keyboard, prompt);
     });
 
     /// <summary>Avalonia's own library, loaded with no window: its panel can stand in for its window, which the card relies on to take the keyboard on a Mac.</summary>

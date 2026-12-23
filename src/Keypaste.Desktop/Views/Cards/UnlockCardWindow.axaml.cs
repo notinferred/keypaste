@@ -54,7 +54,16 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         Hold(true);
         Opened += (_, _) => Place();
         Resized += (_, _) => Place();
-        Activated += (_, _) => Wait();
+        Activated += (_, _) =>
+        {
+            Wait();
+
+            // Read again, as a Mac can still name the app left before while the card loses the keyboard; keypaste's own or none tells nothing.
+            if (!_asksSystem && Keyboard.InUse() is var inUse and not 0)
+            {
+                _earlier = inUse;
+            }
+        };
         Deactivated += (_, _) =>
         {
             Disarm();
@@ -131,7 +140,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
     }
 
-    // Counted again from every key that comes too soon, so typing under way is left out to its end.
+    // Counted again from every key that comes too soon, so typing under way is left out to its end, one held up by a stall included.
     private void Wait()
     {
         if (IsArmed)
@@ -141,7 +150,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
 
         _armTimer?.Dispose();
         var wait = ++_waits;
-        _armTimer = _clock.CreateTimer(_ => UiThread.Post(() => Armed(wait)), null, ArmingDelay, Timeout.InfiniteTimeSpan);
+        _armTimer = _clock.CreateTimer(_ => UiThread.PostAfterInput(() => Armed(wait)), null, ArmingDelay, Timeout.InfiniteTimeSpan);
     }
 
     // A second counted from an earlier key or focus arms nothing.
