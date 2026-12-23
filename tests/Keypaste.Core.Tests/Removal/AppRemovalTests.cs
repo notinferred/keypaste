@@ -123,11 +123,68 @@ public sealed class AppRemovalTests : IDisposable
 
         Assert.False(Path.Exists(app.Path), "the app is still there");
         Assert.False(Directory.Exists(Home), "the home is still there");
-        var trashed = Path.Combine(Trash, AppRemoval.TrashName);
+        var trashed = Path.Combine(Trash, "keypaste settings and activity log");
         Assert.Equal("log", File.ReadAllText(Path.Combine(trashed, "audit.jsonl")));
         Assert.Equal("rules", File.ReadAllText(Path.Combine(trashed, "agents", _vault + ".toml")));
         Assert.False(Path.Exists(Path.Combine(trashed, "account.json")), "the sign-in is in the Trash");
         Assert.False(Path.Exists(Path.Combine(_directory, "pwned")) || Path.Exists("pwned"), "a path was read as code");
+    }
+
+    /// <summary>What the person keeps is never moved, so it is the same file after; the rest goes, and the sign-in and temporary files with it.</summary>
+    [Theory]
+    [InlineData(false, false, false, "keypaste settings and activity log")]
+    [InlineData(false, true, false, "keypaste activity log")]
+    [InlineData(false, false, true, "keypaste settings")]
+    [InlineData(false, true, true, null)]
+    [InlineData(true, false, false, "keypaste settings and activity log")]
+    [InlineData(true, true, false, "keypaste activity log")]
+    [InlineData(true, false, true, "keypaste settings")]
+    [InlineData(true, true, true, null)]
+    public void The_settings_and_the_log_each_stay_where_the_person_keeps_them(bool windows, bool settings, bool log, string? trashed)
+    {
+        On(windows);
+        var app = Installed();
+        var written = new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        string[] kept = [.. settings ? new[] { "agents", $"agents/{_vault}.toml", "app.toml" } : [], .. log ? ["audit.jsonl"] : Array.Empty<string>()];
+        foreach (var name in kept.Where(name => name != "agents"))
+        {
+            File.SetLastWriteTimeUtc(Path.Combine(Home, name), written);
+        }
+
+        using var helper = Start(app, 0, HomeContents.Read(Home).Keeping(settings, log));
+        Assert.True(helper.WaitForExit(60_000));
+
+        Assert.Equal(0, helper.ExitCode);
+        Assert.False(Path.Exists(app.Path));
+        Assert.Equal(kept.Length > 0, Directory.Exists(Home));
+        Assert.Equal(kept, kept.Length > 0 ? Left() : []);
+        Assert.All(kept.Where(name => name != "agents"), name => Assert.Equal(written, File.GetLastWriteTimeUtc(Path.Combine(Home, name))));
+        string[] inTrash = Directory.Exists(Trash) ? [.. Directory.EnumerateDirectories(Trash).Select(path => Path.GetFileName(path)!).Where(name => name != "keypaste.app")] : [];
+        Assert.Equal(trashed is null ? [] : [trashed], inTrash);
+
+        if (trashed is not null)
+        {
+            Assert.Equal((!settings, !log), (File.Exists(Path.Combine(Trash, trashed, "app.toml")), File.Exists(Path.Combine(Trash, trashed, "audit.jsonl"))));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_home_that_is_a_link_stays_whole_and_the_app_still_goes(bool windows)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "creating a link needs a right most Windows accounts lack");
+        On(windows);
+        var app = Installed();
+        var elsewhere = Path.Combine(_directory, "elsewhere");
+        Directory.Move(Home, elsewhere);
+        Directory.CreateSymbolicLink(Home, elsewhere);
+        var before = Left();
+
+        Assert.Equal(0, Run(app));
+
+        Assert.False(Path.Exists(app.Path), "the app is still there");
+        Assert.Equal(before, Left());
     }
 
     [Theory]
@@ -294,7 +351,7 @@ public sealed class AppRemovalTests : IDisposable
         Assert.Equal("another's", File.ReadAllText(Path.Combine(info, "keypaste app.AppImage.trashinfo")));
         var record = File.ReadAllLines(Path.Combine(info, "keypaste app.AppImage 2.trashinfo"));
         Assert.Equal(["[Trash Info]", "Path=" + string.Join('/', image.Split('/').Select(Uri.EscapeDataString)), $"DeletionDate={_now.LocalDateTime:yyyy-MM-ddTHH:mm:ss}"], record);
-        Assert.True(File.Exists(Path.Combine(Trash, AppRemoval.TrashName, "audit.jsonl")));
+        Assert.True(File.Exists(Path.Combine(Trash, "keypaste settings and activity log", "audit.jsonl")));
         Assert.False(Directory.Exists(Home));
     }
 

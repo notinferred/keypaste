@@ -42,6 +42,14 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
     /// <summary>Gets where a replacement kept what was at the terminal link's path, which its removal puts back; otherwise null.</summary>
     public string? Restores { get; init; }
 
+    /// <summary>Gets whether it is keypaste's place in another program, an AI tool or a browser.</summary>
+    public bool Connects => Kind is RemovalKind.AiTool or RemovalKind.Browser;
+
+    /// <summary>Gets each program its name joins: the browsers that share one manifest apart, everything else itself.</summary>
+    internal IReadOnlyList<string> Products => Browser is { } browser ? [browser.ToString(), .. SharesWith.Select(other => other.ToString())] : [Name];
+
+    internal IReadOnlyList<HostBrowser> SharesWith { get; init; } = [];
+
     internal McpSetupPlan? ToolPlan { get; init; }
 
     internal HostBrowser? Browser { get; init; }
@@ -68,6 +76,12 @@ public sealed record RemovalPlan(IReadOnlyList<RemovalStep> Steps, IReadOnlyList
 
     /// <summary>Gets the AI tools whose settings file keypaste copied before its first change, each with where that copy is, which stays.</summary>
     public IReadOnlyList<ToolOriginal> Originals { get; init; } = [];
+
+    /// <summary>Gets each AI tool and browser it disconnects from keypaste, by name.</summary>
+    public IReadOnlyList<string> Connected => [.. Steps.Where(step => step.Connects).SelectMany(step => step.Products)];
+
+    /// <summary>Gets what it removes of keypaste's own, such as the terminal link and Open at login.</summary>
+    public IReadOnlyList<RemovalStep> Own => [.. Steps.Where(step => !step.Connects)];
 }
 
 /// <summary>What removing one step did.</summary>
@@ -188,7 +202,7 @@ public sealed class ComputerRemoval
             {
                 named.Add(status.Browser);
                 named.UnionWith(status.SharesWith);
-                steps.Add(new RemovalStep(RemovalKind.Browser, string.Join(" and ", [status.Browser, .. status.SharesWith])) { Browser = status.Browser });
+                steps.Add(new RemovalStep(RemovalKind.Browser, string.Join(" and ", [status.Browser, .. status.SharesWith])) { Browser = status.Browser, SharesWith = status.SharesWith });
             }
         }
 

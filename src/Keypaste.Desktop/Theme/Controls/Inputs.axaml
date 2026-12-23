@@ -213,13 +213,26 @@
                 <Border Name="Mixed" Width="{StaticResource KpCheckboxMixedWidth}" Height="{StaticResource KpCheckboxMixedHeight}" Background="{DynamicResource KpOnAccent}" />
               </Panel>
             </Border>
-            <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Margin="{StaticResource KpCheckboxCaptionGap}"
+            <ContentPresenter Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                               Foreground="{TemplateBinding Foreground}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                               IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </Grid>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Margin" Value="{StaticResource KpCheckboxCaptionGap}" />
+      </Style>
+      <!-- At a table row's end the box is last, 6 after its caption. -->
+      <Style Selector="^.at-end /template/ Border#Check">
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+      </Style>
+      <Style Selector="^.at-end /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Margin" Value="{StaticResource KpCheckboxCaptionBeforeGap}" />
+      </Style>
       <Style Selector="^:unchecked /template/ Border#Check">
         <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
         <Setter Property="BorderBrush" Value="{DynamicResource KpCheckboxRing}" />

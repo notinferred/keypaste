@@ -40,7 +40,7 @@ public sealed class ComputerRemovalFoldTests
 
         using var removal = new ComputerRemovalViewModel(
             () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem(), TerminalLink = FakeCliLink.At(CliLinkState.ThisCopy) },
-            home.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }, [home.Path_], signedIn: true);
+            home.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }, [home.Path_]);
         var window = new Window { Width = 720, Height = 900, Content = new ComputerRemovalDialog { DataContext = removal } };
         window.Show();
         await removal.AskCommand.PressAsync();
@@ -55,7 +55,7 @@ public sealed class ComputerRemovalFoldTests
         Assert.False(scroller.Focusable, "a list shown whole is a Tab stop");
         var shortened = 0;
 
-        for (var height = 520; height > 300; height -= 3)
+        for (var height = 520; height > 240; height -= 3)
         {
             window.Height = height;
             WindowInput.Drain();
@@ -90,8 +90,8 @@ public sealed class ComputerRemovalFoldTests
         var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? home.Home : null, McpClientMachine.CurrentPlatform);
         using var removal = new ComputerRemovalViewModel(
             () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem(), TerminalLink = FakeCliLink.At(CliLinkState.ThisCopy) },
-            home.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }, [home.Path_], signedIn: true);
-        var window = new Window { Width = 720, Height = 360, Content = new ComputerRemovalDialog { DataContext = removal } };
+            home.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }, [home.Path_]);
+        var window = new Window { Width = 720, Height = 280, Content = new ComputerRemovalDialog { DataContext = removal } };
         window.Show();
         await removal.AskCommand.PressAsync();
         WindowInput.Drain();

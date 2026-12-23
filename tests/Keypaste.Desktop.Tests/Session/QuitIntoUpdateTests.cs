@@ -121,7 +121,7 @@ public sealed class QuitIntoUpdateTests
 
         var asked = await run.UninstallAsync();
 
-        Assert.Null(asked.Finish);
+        Assert.Equal((Resources.Strings.TheApp, Resources.Strings.RemovalRemoved), (asked.Rows[0].Text, asked.Rows[0].Value));
         var started = Assert.Single(removal.Started);
         Assert.Equal(Environment.ProcessId.ToString(CultureInfo.InvariantCulture), started[4]);
         Assert.Equal(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)), started[5]);
@@ -137,8 +137,7 @@ public sealed class QuitIntoUpdateTests
         var asked = await run.UninstallAsync();
 
         Assert.True(asked.IsUnfinished);
-        Assert.Equal(["app-window", "folder"], asked.NotRemoved.Select(row => row.Icon));
-        Assert.NotNull(asked.Finish);
+        Assert.Equal((Resources.Strings.TheApp, Resources.Strings.YouDeleteIt), (asked.NotRemoved[0].Text, asked.NotRemoved[0].Value));
         Assert.False(run.QuitAsked);
     });
 
@@ -147,7 +146,7 @@ public sealed class QuitIntoUpdateTests
     {
         using var run = await Running.StartAsync(removal: new RecordedRemoval(), notRemoved: true);
 
-        Assert.True(run.Unlock.Removal is { IsUnfinished: true, AppStayed: true });
+        Assert.True(run.Unlock.Removal is { IsUnfinished: true, NotRemoved: [{ Text: "The app" }, ..] });
     });
 
     /// <summary>

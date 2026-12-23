@@ -1184,32 +1184,38 @@
   <data name="KeypasteCouldntRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it</value></data>
   <data name="RemoveTheRestByHand" xml:space="preserve"><value>Remove the rest by hand:</value></data>
   <data name="SeeTheGuide" xml:space="preserve"><value>see the guide</value></data>
-  <data name="YourVaultFileStaysSentence" xml:space="preserve"><value>Your vault file stays.</value></data>
-  <data name="YourVaultFilesStaySentence" xml:space="preserve"><value>Your vault files stay.</value></data>
-  <data name="VaultAndItsBackupsValue" xml:space="preserve"><value>{0} and its backups</value></data>
-  <data name="YourVaultsAndTheirBackups" xml:space="preserve"><value>Your vaults and their backups</value></data>
-  <data name="YourKeypasteAccount" xml:space="preserve"><value>Your keypaste account</value></data>
-  <data name="YourSettingsAgentRulesAndActivityLog" xml:space="preserve"><value>Your settings, agent rules and activity log</value></data>
   <data name="YourComputerAsksForAnAdministratorsPassword" xml:space="preserve"><value>Your computer asks for an administrator's password.</value></data>
   <data name="ThisRemovesKeypasteForEveryone" xml:space="preserve"><value>This removes keypaste for everyone who uses this computer.</value></data>
-  <data name="TheKeypasteApp" xml:space="preserve"><value>The keypaste app</value></data>
-  <data name="ItCouldntBeRemoved" xml:space="preserve"><value>It couldn't be removed.</value></data>
-  <data name="ItStaysUntilTheRestIsRemoved" xml:space="preserve"><value>It stays until the rest is removed.</value></data>
-  <data name="OriginalSettingsOfValue" xml:space="preserve"><value>The original settings of {0}</value></data>
-  <data name="CopiedBeforeKeypastesFirstChange" xml:space="preserve"><value>Copied before keypaste's first change.</value></data>
-  <data name="NOtherFiles" xml:space="preserve"><value>{0} other files</value></data>
-  <data name="KeypasteDidntPutItThere" xml:space="preserve"><value>keypaste didn't put it there.</value></data>
-  <data name="KeypasteDidntPutThemThere" xml:space="preserve"><value>keypaste didn't put them there.</value></data>
-  <data name="AndValueMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="YourVaultAndItsBackupsStay" xml:space="preserve"><value>Your vault and its backups stay where they are.</value></data>
+  <data name="YourVaultsAndTheirBackupsStay" xml:space="preserve"><value>Your vaults and their backups stay where they are.</value></data>
+  <data name="TheAppAndItsCommand" xml:space="preserve"><value>The app and its command</value></data>
+  <data name="TheApp" xml:space="preserve"><value>The app</value></data>
+  <data name="SettingsAndAgentRules" xml:space="preserve"><value>Settings and agent rules</value></data>
+  <data name="RemovalRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="RemovalDisconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="RemovalStays" xml:space="preserve"><value>Stays</value></data>
+  <data name="RemovalStillThere" xml:space="preserve"><value>Still there</value></data>
+  <data name="RemovalStillConnected" xml:space="preserve"><value>Still connected</value></data>
+  <data name="StaysUntilTheRestIsRemoved" xml:space="preserve"><value>Stays until the rest is removed</value></data>
+  <data name="MoveToRecycleBin" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="RemovalChoiceValue" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="YouRunValue" xml:space="preserve"><value>You run {0}</value></data>
+  <data name="YouRemoveItInSettingsApps" xml:space="preserve"><value>You remove it in Settings › Apps</value></data>
+  <data name="YouDragItToTheTrash" xml:space="preserve"><value>You drag it to the Trash</value></data>
+  <data name="YouDeleteTheAppImage" xml:space="preserve"><value>You delete the AppImage</value></data>
+  <data name="YouDeleteTheFilesYouUnpacked" xml:space="preserve"><value>You delete the files you unpacked</value></data>
+  <data name="YouDeleteIt" xml:space="preserve"><value>You delete it</value></data>
+  <data name="ValueStaysBecauseValue" xml:space="preserve"><value>{0} stays: {1}.</value></data>
+  <data name="KeypasteDidntPutValueInValueSoItStays" xml:space="preserve"><value>keypaste didn't put {0} in {1}, so it stays.</value></data>
+  <data name="KeypasteDidntPutValueInValueSoTheyStay" xml:space="preserve"><value>keypaste didn't put {0} in {1}, so they stay.</value></data>
+  <data name="KeypasteDidntPutNFilesInValue" xml:space="preserve"><value>keypaste didn't put {0} files in {1}, so they stay.</value></data>
+  <data name="TheOriginalSettingsOfValueStay" xml:space="preserve"><value>The original settings of {0} stay, copied before keypaste's first change.</value></data>
   <data name="TheKeypasteCommand" xml:space="preserve"><value>The keypaste command</value></data>
   <data name="MacOSAsksForAnAdministratorsPassword" xml:space="preserve"><value>macOS asks for an administrator's password.</value></data>
-  <data name="RemovalLeftLabel" xml:space="preserve"><value>Left</value></data>
   <data name="RemoveAndQuit" xml:space="preserve"><value>Remove and quit</value></data>
-  <data name="BrowserFillInValue" xml:space="preserve"><value>Browser fill in {0}</value></data>
   <data name="TheKeypasteCommandAtValue" xml:space="preserve"><value>The keypaste command at {0}</value></data>
   <data name="UninstallKeypaste" xml:space="preserve"><value>Uninstall keypaste</value></data>
   <data name="UninstallKeypasteEllipsis" xml:space="preserve"><value>Uninstall keypaste…</value></data>
-  <data name="KeypasteInValue" xml:space="preserve"><value>keypaste in {0}</value></data>
   <data name="KeypasteLinksOpeningInKeypaste" xml:space="preserve"><value>keypaste: links opening in keypaste</value></data>
   <data name="KeypastesWindowsHelloKey" xml:space="preserve"><value>keypaste's Windows Hello key</value></data>
   <data name="KeypasteInTheApplicationsMenu" xml:space="preserve"><value>keypaste in the applications menu</value></data>
@@ -1419,8 +1425,6 @@
   <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
   <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>
   <data name="SendTheTwoSeparately" xml:space="preserve"><value>Send the two separately</value></data>
-  <data name="RemovalRemovedLabel" xml:space="preserve"><value>Removed</value></data>
-  <data name="RemovalStaysLabel" xml:space="preserve"><value>Stays</value></data>
   <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>
   <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
   <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>

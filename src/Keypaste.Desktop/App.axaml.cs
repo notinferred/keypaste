@@ -986,12 +986,11 @@ internal sealed partial class App : Application, IDisposable
             StopSettingUpBrowsers,
             StartSettingUpBrowsers,
             QuitAfterRemoval,
-            KnownVaults(home),
-            signedIn: new AccountStore(home).ReadAsIs() is not null)
+            KnownVaults(home))
         {
             App = app,
             SignOut = () => SignOutAsync(home),
-            QuitThenRemove = stayed => QuitThenRemove(app!, home, stayed, () => removal!.ShowAppStayed()),
+            QuitThenRemove = stayed => QuitThenRemove(app!, () => removal!.Taken(HomeContents.Read(home)), stayed, () => removal!.ShowAppStayed()),
         };
 
         return removal;
@@ -1014,7 +1013,7 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it.</summary>
-    private void QuitThenRemove(AppRemoval app, string home, Action stayed, Action failed)
+    private void QuitThenRemove(AppRemoval app, Func<HomeContents> taken, Action stayed, Action failed)
     {
         void Go()
         {
@@ -1022,7 +1021,7 @@ internal sealed partial class App : Application, IDisposable
 
             try
             {
-                app.Start(Environment.ProcessId, HomeContents.Read(home), TimeProvider.System.GetUtcNow());
+                app.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
             }
             catch (System.ComponentModel.Win32Exception)
             {

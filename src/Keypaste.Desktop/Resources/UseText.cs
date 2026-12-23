@@ -199,12 +199,6 @@ internal static class UseText
         ? derivation.Name
         : string.Format(CultureInfo.CurrentCulture, Strings.KeyDerivationArgon2Value, derivation.Name, derivation.Memory / (1024 * 1024), derivation.Iterations);
 
-    /// <summary>An AI tool a removal takes keypaste out of.</summary>
-    internal static string KeypasteIn(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteInValue, tool);
-
-    /// <summary>The browsers that read one manifest, whose browser fill a removal takes out.</summary>
-    internal static string BrowserFillIn(string browsers) => string.Format(CultureInfo.CurrentCulture, Strings.BrowserFillInValue, browsers);
-
     /// <summary>The terminal link a removal takes out, by its path.</summary>
     internal static string KeypasteCommandAt(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValue, path);
 
@@ -214,20 +208,32 @@ internal static class UseText
     /// <summary>Something at a place keypaste writes that keypaste did not write, or a quick unlock key it could not check, which a removal leaves, and why.</summary>
     internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
 
-    /// <summary>The one vault a removal keeps: <c>Personal and its backups</c>.</summary>
-    internal static string VaultAndItsBackups(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.VaultAndItsBackupsValue, vault);
+    /// <summary>A tick's name for a screen reader: its row, then what the tick does, as <c>Activity log: Move to Trash</c>.</summary>
+    internal static string RemovalChoice(string row, string does) => string.Format(CultureInfo.CurrentCulture, Strings.RemovalChoiceValue, row, does);
 
-    /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
-    internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
+    /// <summary>Why the whole of keypaste's folder stays.</summary>
+    internal static string FolderStays(string folder, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.ValueStaysBecauseValue, folder, reason);
+
+    /// <summary>What a removal leaves in keypaste's folder, each file by name.</summary>
+    internal static string NotKeypastes(IReadOnlyList<string> names, string folder) =>
+        string.Format(CultureInfo.CurrentCulture, names.Count == 1 ? Strings.KeypasteDidntPutValueInValueSoItStays : Strings.KeypasteDidntPutValueInValueSoTheyStay, Listed(names), folder);
 
     /// <summary>What a removal leaves in keypaste's folder when it is too much to name.</summary>
-    internal static string OtherFiles(int count) => string.Format(CultureInfo.CurrentCulture, Strings.NOtherFiles, Count(count));
+    internal static string NotKeypastesCounted(int count, string folder) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteDidntPutNFilesInValue, Count(count), folder);
 
-    /// <summary>Why a removal leaves what is in keypaste's folder.</summary>
-    internal static string KeypasteDidntPutThere(int count) => count == 1 ? Strings.KeypasteDidntPutItThere : Strings.KeypasteDidntPutThemThere;
+    /// <summary>The copies of AI tools' settings a removal leaves.</summary>
+    internal static string OriginalSettingsStay(IReadOnlyList<string> tools) => string.Format(CultureInfo.CurrentCulture, Strings.TheOriginalSettingsOfValueStay, Listed(tools));
 
-    /// <summary>The copies of AI tools' settings a removal leaves: <c>The original settings of Cursor and VS Code</c>.</summary>
-    internal static string OriginalSettingsOf(string tools) => string.Format(CultureInfo.CurrentCulture, Strings.OriginalSettingsOfValue, tools);
+    /// <summary>What the person does to remove the app where keypaste can't, in its row.</summary>
+    internal static string YouRemoveIt(InstallRoute route) => route.LastRemovalStep switch
+    {
+        LastRemovalStep.RunRemoveCommand => string.Format(CultureInfo.CurrentCulture, Strings.YouRunValue, route.RemoveCommand),
+        LastRemovalStep.WindowsSettingsApps => Strings.YouRemoveItInSettingsApps,
+        LastRemovalStep.MacTrash => Strings.YouDragItToTheTrash,
+        LastRemovalStep.DeleteAppImage => Strings.YouDeleteTheAppImage,
+        LastRemovalStep.DeleteArchiveFiles => Strings.YouDeleteTheFilesYouUnpacked,
+        _ => Strings.YouDeleteIt,
+    };
 
     /// <summary>What removes keypaste itself after a removal, the way this copy was installed.</summary>
     internal static string FinishRemoval(InstallRoute route) => route.LastRemovalStep switch

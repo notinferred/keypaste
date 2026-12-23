@@ -7,7 +7,7 @@
              x:Class="Keypaste.Desktop.Views.Sheets.ComputerRemovalDialog"
              x:DataType="vm:ComputerRemovalViewModel">
 
-  <!-- Uninstall keypaste…, over the unlock screen or the window (144, A36): the look, then the list, the removal and what is left, on the modal backdrop. -->
+  <!-- Uninstall keypaste…, over the unlock screen or the window: the look, then the list, the removal and what is left, on the modal backdrop. -->
   <Border Name="RemovalSheet" Classes="backdrop" IsVisible="{Binding IsOpen}">
     <ctl:SheetBox Name="RemovalDialog" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseCommand}">

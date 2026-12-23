@@ -6,19 +6,20 @@ Take keypaste off your computer, with everything it added, and keep your vaults.
 
 ## Uninstall from keypaste
 
-1. In keypaste, choose **Help › Uninstall keypaste…**. It lists what goes and what stays.
+1. In keypaste, choose **Help › Uninstall keypaste…**. It shows what happens to each part. To keep your settings and agent rules, or your activity log, untick its row.
 2. Choose **Remove and quit**. If you installed keypaste with apt or dnf, your computer then asks for an administrator's password.
 
 keypaste removes everything it added to your computer, then itself. This works for the Mac's disk image, Homebrew, the Windows installer, Scoop, apt, dnf and the AppImage.
 
-For the `keypaste` command alone, or without opening the app, quit keypaste, run `keypaste uninstall` in a terminal as yourself, without `sudo`, and answer `y`.
+For the `keypaste` command alone, or without opening the app, quit keypaste, run `keypaste uninstall` in a terminal as yourself, without `sudo`, and answer `y`. Add `--keep-settings` or `--keep-log` to keep that part.
 
 If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 
 ## What goes and what stays
 
 - **Removed:** keypaste in each AI tool, browser fill in each browser, Open at login, the `keypaste` command, `keypaste:` links, keypaste's Windows Hello or Touch ID keys, and the app.
-- **Moved to the Trash,** or the Recycle Bin on Windows: your settings, the agents' rules and the activity log, in one folder named "keypaste settings and activity log". Empty the Trash to delete them for good.
+- **Moved to the Trash,** or the Recycle Bin on Windows: your settings and the agents' rules, and the activity log, in one folder, unless you untick them. Empty the Trash to delete them for good.
+- **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later.
 - **Kept:** your vaults and their backups, your key files, your keypaste account, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
 
 Until you open keypaste again, an AI tool, a terminal or a browser won't start it. Remove the browser extension from your browser's extensions page.

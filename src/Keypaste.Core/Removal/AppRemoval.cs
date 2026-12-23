@@ -62,8 +62,13 @@ public sealed class AppRemoval
     internal const string AskInAWindow = "/usr/bin/pkexec";
     internal const string AskInTheTerminal = "/usr/bin/sudo";
 
-    /// <summary>What the Trash shows keypaste's files as.</summary>
-    internal const string TrashName = "keypaste settings and activity log";
+    /// <summary>What the Trash shows keypaste's files as, by which of them went there.</summary>
+    internal static string TrashName(HomeContents home) => (Takes(home, HomeEntryKind.Settings), Takes(home, HomeEntryKind.Log)) switch
+    {
+        (true, false) => "keypaste settings",
+        (false, true) => "keypaste activity log",
+        _ => "keypaste settings and activity log",
+    };
 
     private const string _apt = "/usr/bin/apt-get";
     private const string _dnf = "/usr/bin/dnf";
@@ -74,16 +79,16 @@ public sealed class AppRemoval
 
     // $1 the process to wait for or 0, $2 keypaste's home, $3 the app, $4 the tool that removes it, $5 what the tool is given,
     // $6 what reopens the app, $7 the program it reopens, $8 the Trash, $9 the app's record there; then the home's record there, the Mac's
-    // window settings and the home's entries.
+    // window settings, what the Trash shows the home's files as and the home's entries.
     private const string _begin = """
         trap '' HUP INT TERM
         cd /
         pid=$1 home=$2 app=$3 tool=$4 given=$5 reopen=$6 program=$7 trash=$8 appinfo=$9
         shift 9
-        homeinfo=$1 settings=$2
-        shift 2
+        homeinfo=$1 settings=$2 name=$3
+        shift 3
         while [ "$pid" != 0 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
-        waited() { [ -f "$home/uninstalled" ] && [ ! -L "$home" ]; }
+        waited() { [ -f "$home/uninstalled" ]; }
         waited || exit 3
 
         """;
@@ -136,8 +141,8 @@ public sealed class AppRemoval
         fi
         [ -z "$settings" ] || rm -f -- "$settings"
         [ "$#" -gt 0 ] || exit 0
-        waited || exit 3
-        moved="$home/keypaste settings and activity log"
+        waited && [ ! -L "$home" ] || exit 3
+        moved=$home/$name
         mkdir "$moved" || exit 5
         each() {
           kind=${1%%:*} rel=${1#*:}
@@ -203,6 +208,9 @@ public sealed class AppRemoval
 
     /// <summary>Gets whether other people use this computer and lose keypaste with this account.</summary>
     public bool ForEveryone { get; }
+
+    /// <summary>Gets whether the way keypaste was installed put the <c>keypaste</c> command there too, so it goes with the app.</summary>
+    public bool RemovesTheCommand => _way is not (Way.MacTrash or Way.LinuxTrash);
 
     /// <summary>Gets whether the running program must end before anything can be removed, as Windows holds a running program's file.</summary>
     public bool WaitsForTheProgram => _way is Way.WindowsInstaller or Way.Scoop;
@@ -279,7 +287,7 @@ public sealed class AppRemoval
 
         return WaitsForTheProgram
             ? new RemovalHelper(WindowsInstallerUpdate.PowerShellIn(_place.WindowsFolder), ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", WindowsScript(processId, home)])
-            : new RemovalHelper(Shell, ["-c", Script, "keypaste-uninstall", processId.ToString(CultureInfo.InvariantCulture), home.Home, _app, _tool, _given, .. Reopening, Trash, Record(_app, now), Record(Path.Combine(home.Home, TrashName), now), WindowSettings, .. home.Entries.Select(Written)]);
+            : new RemovalHelper(Shell, ["-c", Script, "keypaste-uninstall", processId.ToString(CultureInfo.InvariantCulture), home.Home, _app, _tool, _given, .. Reopening, Trash, Record(_app, now), Record(Path.Combine(home.Home, TrashName(home)), now), WindowSettings, TrashName(home), .. home.Entries.Select(Written)]);
     }
 
     private static AppRemoval? ForMac(InstallRoute route, RemovalPlace place, string bundle)
@@ -342,9 +350,11 @@ public sealed class AppRemoval
         }
     }
 
+    private static bool Takes(HomeContents home, HomeEntryKind kind) => home.Entries.Any(entry => entry.Kind == kind);
+
     private static string Written(HomeEntry entry) => entry.Kind switch
     {
-        HomeEntryKind.Trash => "trash:",
+        HomeEntryKind.Settings or HomeEntryKind.Log => "trash:",
         HomeEntryKind.Delete => "delete:",
         _ => "folder:",
     } + entry.Path;
@@ -378,9 +388,9 @@ public sealed class AppRemoval
     private string WindowsScript(int processId, HomeContents home)
     {
         static string Q(string text) => WindowsInstallerUpdate.Quoted(text);
-        string Names(HomeEntryKind kind) => "@(" + string.Join(", ", home.Entries.Where(entry => entry.Kind == kind).Select(entry => Q(entry.Path))) + ")";
+        string Names(params HomeEntryKind[] kinds) => "@(" + string.Join(", ", home.Entries.Where(entry => kinds.Contains(entry.Kind)).Select(entry => Q(entry.Path))) + ")";
 
-        var values = string.Create(CultureInfo.InvariantCulture, $"$owner = {processId}; $keep = {Q(home.Home)}; $app = {Q(_app)}; $trash = {Names(HomeEntryKind.Trash)}; $delete = {Names(HomeEntryKind.Delete)}; $folders = {Names(HomeEntryKind.Folder)}; $reopen = {(_place.Program == KeypasteProgram.App ? "$true" : "$false")}; ");
+        var values = string.Create(CultureInfo.InvariantCulture, $"$owner = {processId}; $keep = {Q(home.Home)}; $app = {Q(_app)}; $shown = {Q(TrashName(home))}; $trash = {Names(HomeEntryKind.Settings, HomeEntryKind.Log)}; $delete = {Names(HomeEntryKind.Delete)}; $folders = {Names(HomeEntryKind.Folder)}; $reopen = {(_place.Program == KeypasteProgram.App ? "$true" : "$false")}; ");
         var remove = _way == Way.WindowsInstaller
             ? $"$ended = (Start-Process -FilePath {Q(_tool)} -ArgumentList @('/x', {Q(_given)}, '/passive', '/norestart') -Wait -PassThru).ExitCode"
             : $"$ended = 0; & {Q(WindowsInstallerUpdate.PowerShellIn(_place.WindowsFolder))} -NoProfile -ExecutionPolicy Bypass -File {Q(_tool)} uninstall {Q(_given)} | Out-Null";
@@ -392,7 +402,7 @@ public sealed class AppRemoval
         [Environment]::CurrentDirectory = [IO.Path]::GetPathRoot($keep)
         Wait-Process -Id $owner -ErrorAction SilentlyContinue
         function Mine($path) { $i = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue; $i -and -not ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) }
-        function Waited { (Mine $keep) -and (Mine (Join-Path $keep 'uninstalled')) }
+        function Waited { Mine (Join-Path $keep 'uninstalled') }
         if (-not (Waited)) { exit 3 }
 
         """;
@@ -404,9 +414,9 @@ public sealed class AppRemoval
           if ($reopen) { Start-Process -FilePath $app -ArgumentList '--not-removed' } else { try { [IO.File]::Delete((Join-Path $keep 'uninstalled')) } catch { } }
           exit 4
         }
-        if ($trash.Count -eq 0) { exit 0 }
-        if (-not (Waited)) { exit 3 }
-        $moved = Join-Path $keep 'keypaste settings and activity log'
+        if ($trash.Count + $delete.Count + $folders.Count -eq 0) { exit 0 }
+        if (-not (Waited) -or -not (Mine $keep)) { exit 3 }
+        $moved = Join-Path $keep $shown
         try { New-Item -ItemType Directory -Path $moved -ErrorAction Stop | Out-Null } catch { exit 5 }
         function Takes($name) { $p = Join-Path $keep $name; (Mine (Split-Path -Parent $p)) -and (Mine $p) -and (Test-Path -LiteralPath $p -PathType Leaf) }
         $taken = @()
@@ -416,10 +426,10 @@ public sealed class AppRemoval
           [IO.Directory]::CreateDirectory((Split-Path -Parent $to)) | Out-Null
           try { [IO.File]::Move((Join-Path $keep $name), $to); $taken += $name } catch { }
         }
-        try {
+        if ($trash.Count -eq 0) { [IO.Directory]::Delete($moved) } else { try {
           Add-Type -AssemblyName Microsoft.VisualBasic
           [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($moved, 'OnlyErrorDialogs', 'SendToRecycleBin')
-        } catch { }
+        } catch { } }
         if (Test-Path -LiteralPath $moved) {
           foreach ($name in $taken) { try { [IO.File]::Move((Join-Path $moved $name), (Join-Path $keep $name)) } catch { } }
           Get-ChildItem -LiteralPath $moved -Directory | ForEach-Object { try { [IO.Directory]::Delete($_.FullName) } catch { } }

@@ -22,9 +22,9 @@ public sealed class HomeContentsTests : IDisposable
     [Fact]
     public void Everything_keypaste_writes_goes_the_settings_rules_and_log_to_the_Trash_and_the_rest_deleted()
     {
-        string[] lasting =
+        string[] settings =
         [
-            "audit.jsonl", "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "browser-hosts.toml",
+            "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "browser-hosts.toml",
             "browsers.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"folders/{_vault}.json", $"save-counts/{_vault}",
         ];
         string[] passing =
@@ -33,7 +33,7 @@ public sealed class HomeContentsTests : IDisposable
             $"sessions/{_vault}.owner", $"sessions/app-start-{_vault}", "crash-reports/running", $"crash-reports/{new string('a', 64)}.json",
             "updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg", $".app.toml.{_vault}.tmp", $"agents/.{_vault}.toml.{_vault}.tmp",
         ];
-        Write(Home, [.. lasting, .. passing, "uninstalled"]);
+        Write(Home, ["audit.jsonl", .. settings, .. passing, "uninstalled"]);
         Directory.CreateDirectory(Path.Combine(Home, "updates", "1.2.3", "work"));
 
         var contents = HomeContents.Read(Home);
@@ -41,7 +41,9 @@ public sealed class HomeContentsTests : IDisposable
         Assert.Empty(contents.Others);
         Assert.Null(contents.StaysBecause);
         Assert.True(contents.IsOwnFolder);
-        Assert.Subset(Paths(contents, HomeEntryKind.Trash), new HashSet<string>(lasting));
+        Assert.True(contents.HasSettings && contents.HasLog);
+        Assert.Equal(["audit.jsonl"], Paths(contents, HomeEntryKind.Log));
+        Assert.Subset(Paths(contents, HomeEntryKind.Settings), new HashSet<string>(settings));
         Assert.Subset(Paths(contents, HomeEntryKind.Delete), new HashSet<string>(passing));
         Assert.Equal(["agents", "crash-reports", "folders", "save-counts", "sessions", "updates", "updates/1.2.3", "updates/1.2.3/work"], Paths(contents, HomeEntryKind.Folder).Order(StringComparer.Ordinal));
 
@@ -110,6 +112,37 @@ public sealed class HomeContentsTests : IDisposable
 
         Assert.Equal("it is a link to another folder", contents.StaysBecause);
         Assert.Empty(contents.Entries);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void What_the_person_keeps_is_left_out_and_the_sign_in_and_temporary_files_go_all_the_same(bool settings, bool log)
+    {
+        Write(Home, ["audit.jsonl", "app.toml", $"agents/{_vault}.toml", "account.json", "sessions/app.lock", "mine.txt"]);
+        var read = HomeContents.Read(Home);
+
+        var contents = read.Keeping(settings, log);
+
+        Assert.Equal((!settings, !log), (Paths(contents, HomeEntryKind.Settings).IsSupersetOf(["app.toml", $"agents/{_vault}.toml"]), Paths(contents, HomeEntryKind.Log).Contains("audit.jsonl")));
+        Assert.Equal((settings, log), (Paths(contents, HomeEntryKind.Settings).Count == 0, Paths(contents, HomeEntryKind.Log).Count == 0));
+        Assert.Equal(Paths(read, HomeEntryKind.Delete), Paths(contents, HomeEntryKind.Delete));
+        Assert.Equal(Paths(read, HomeEntryKind.Folder), Paths(contents, HomeEntryKind.Folder));
+        Assert.Equal(["mine.txt"], contents.Others);
+        Assert.True(contents.HasSettings && contents.HasLog, "what is there is no longer said once it is kept");
+    }
+
+    [Fact]
+    public void A_home_with_neither_settings_nor_a_log_says_so_and_still_takes_one_written_later()
+    {
+        Write(Home, ["account.json"]);
+
+        var contents = HomeContents.Read(Home);
+
+        Assert.Equal((false, false), (contents.HasSettings, contents.HasLog));
+        Assert.Contains("audit.jsonl", Paths(contents, HomeEntryKind.Log));
     }
 
     private static HashSet<string> Paths(HomeContents contents, HomeEntryKind kind) => [.. contents.Entries.Where(entry => entry.Kind == kind).Select(entry => entry.Path)];

@@ -279,6 +279,8 @@ internal static partial class ScreenDrawing
         File.WriteAllText(program, string.Empty);
         var home = Path.Combine(demo.Home, ".keypaste");
         Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(home, KeypasteHome.SettingsFileName), string.Empty);
+        File.WriteAllText(Path.Combine(home, KeypasteHome.AuditFileName), string.Empty);
         var registryRoot = $@"Software\keypaste-tests\{Guid.NewGuid():n}";
 
         var userProfile = Environment.GetEnvironmentVariable("HOME");
@@ -292,7 +294,7 @@ internal static partial class ScreenDrawing
             hosts.TurnOn(HostBrowser.Chrome);
 
             var link = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled));
-            ComputerRemovalViewModel Removal(bool whole) => new(
+            ComputerRemovalViewModel Removal(AppRemoval? app) => new(
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
                 home,
                 new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app"), null),
@@ -300,14 +302,14 @@ internal static partial class ScreenDrawing
                 () => { },
                 () => { },
                 () => { },
-                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")],
-                signedIn: true)
+                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")])
             {
-                App = whole ? new RecordedRemoval().App() : null,
+                App = app,
             };
+            var mac = new RecordedRemoval().App();
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
-            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = () => Removal(whole: true) })
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = () => Removal(mac) })
             {
                 var window = Show(new UnlockView { DataContext = unlock });
                 unlock.AskRemoval();
@@ -316,30 +318,59 @@ internal static partial class ScreenDrawing
                 window.Close();
             }
 
-            var whole = true;
-            using var shell = new RenderedShell(computerRemoval: () => Removal(whole));
+            AppRemoval? app = mac;
+            using var shell = new RenderedShell(computerRemoval: () => Removal(app));
             shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands.AppMenu, shell.Commands.Menus));
             SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
 
-            shell.Shell.AskRemoval();
-            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            Ask(mac);
             SaveBoth("04f-uninstall-over-the-window");
+
+            var settings = shell.Shell.Removal!.Rows.First(row => row.HasChoice).Choice!;
+            settings.Goes = false;
+            SaveBoth("04q-uninstall-keeping-the-settings");
+            settings.Goes = true;
 
             Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
             SaveBoth("04g-uninstall-unfinished");
 
             shell.Shell.Removal!.CloseCommand.Execute(null);
-            whole = false;
-            shell.Shell.AskRemoval();
-            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            Ask(null);
             SaveBoth("04j-uninstall-what-is-left");
 
             shell.Shell.Removal!.CancelCommand.Execute(null);
-            whole = true;
-            shell.Shell.AskRemoval();
-            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            Ask(mac);
             shell.Shell.Removal!.ShowAppStayed();
             SaveBoth("04k-uninstall-app-stayed");
+            shell.Shell.Removal!.CloseCommand.Execute(null);
+
+            foreach (var (tool, servers) in new[] { ("vscode", "servers"), ("claude-desktop", "mcpServers") })
+            {
+                var file = McpClientCatalog.Find(tool)?.Configuration?.PathOn(machine);
+
+                if (file is not null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(file, $"{{\"{servers}\": {{\"keypaste\": {{\"command\": \"k\"}}}}}}");
+                }
+            }
+
+            foreach (var browser in new[] { HostBrowser.Brave, HostBrowser.Edge, HostBrowser.Firefox })
+            {
+                hosts.TurnOn(browser);
+            }
+
+            File.WriteAllText(McpConfigFile.BackupPath(cursor), "{}");
+            File.WriteAllText(Path.Combine(home, "Household budget and insurance papers, 2019 to 2026.xlsx"), string.Empty);
+            Ask(new RecordedRemoval().App(package: true, everyone: true));
+            SaveBoth("04r-uninstall-everything-that-can-apply");
+
+            void Ask(AppRemoval? by)
+            {
+                app = by;
+                shell.Shell.AskRemoval();
+                Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            }
 
             void SaveBoth(string name)
             {

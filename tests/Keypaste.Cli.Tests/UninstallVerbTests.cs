@@ -73,18 +73,18 @@ public sealed class UninstallVerbTests : IDisposable
 
         Assert.Equal(
             [
-                "  AI tool          keypaste in Cursor",
-                $"  browser          browser fill in {Chrome}",
-                $"  terminal link    {_link.LinkPath}",
-                "  open at login    Open at login",
-                "  links            keypaste: links opening in keypaste",
-                $"  keeps            your vaults, their backups and {Home}",
+                "  the app                   you delete the files you unpacked from keypaste's archive",
+                $"  {_link.LinkPath}, Open at login and keypaste: links opening in keypaste  removed",
+                $"  {Connected.PadRight(24)}  disconnected",
+                "  settings and agent rules  stays",
+                "",
+                "Your vaults and their backups stay where they are.",
                 "",
                 "",
                 "Delete the files you unpacked from keypaste's archive to finish.",
             ],
             Lines(_harness.Out));
-        Assert.Equal(["Remove these 5 from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
+        Assert.Equal(["Remove keypaste from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
         Assert.Contains("✓ removed keypaste in Cursor", _harness.Err, StringComparison.Ordinal);
         Assert.Contains($"✓ removed {_link.LinkPath}", _harness.Err, StringComparison.Ordinal);
 
@@ -97,31 +97,56 @@ public sealed class UninstallVerbTests : IDisposable
     }
 
     [Fact]
-    public void Where_keypaste_can_remove_itself_it_lists_its_folder_and_itself_and_removes_both()
+    public void Where_keypaste_can_remove_itself_it_shows_the_windows_rows_and_removes_itself_and_its_folder()
     {
         SetUpEverything();
         File.WriteAllText(Path.Combine(Home, "notes.txt"), "the person's");
+        File.WriteAllText(Path.Combine(Home, KeypasteHome.AuditFileName), "log");
         var removal = Removes(exitCode: 0, everyone: true);
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall"));
 
         Assert.Equal(
             [
-                $"  folder           your settings, agent rules and activity log, in {Home}",
-                "  app              keypaste itself",
-                $"  leaves           {Path.Combine(Home, "notes.txt")}: keypaste didn't put it there",
-                "  keeps            your vaults and their backups",
+                "  the app and its command   removed",
+                $"  {Connected.PadRight(24)}  disconnected",
+                $"  settings and agent rules  {Trashed}",
+                $"  activity log              {Trashed}",
                 "",
+                "Your vaults and their backups stay where they are.",
                 "This removes keypaste for everyone who uses this computer.",
+                $"{Path.Combine(Home, "notes.txt")} stays: keypaste didn't put it there.",
                 "",
                 "",
                 "keypaste is removed from this computer.",
             ],
-            Lines(_harness.Out)[5..]);
-        Assert.Equal(["Remove these 7 from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
+            Lines(_harness.Out));
+        Assert.Equal(["Remove keypaste from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
         Assert.Equal("0", Assert.Single(removal.Runs)[4]);
         Assert.Contains(Home, removal.Runs[0]);
         Assert.True(removal.MarkedBefore, "the removal ran without the mark that lets it go on");
+    }
+
+    /// <summary>Each flag leaves its part out of what the removal is given and says that it stays; the sign-in and temporary files go all the same.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Each_keep_flag_leaves_its_part_of_the_folder(bool keepSettings, bool keepLog)
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Path.Combine(Home, KeypasteHome.SettingsFileName), "settings");
+        File.WriteAllText(Path.Combine(Home, KeypasteHome.AuditFileName), "log");
+        var removal = Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run(["uninstall", .. keepSettings ? ["--keep-settings"] : Array.Empty<string>(), .. keepLog ? ["--keep-log"] : Array.Empty<string>()]));
+
+        Assert.Contains($"  settings and agent rules  {(keepSettings ? "stays" : Trashed)}", Lines(_harness.Out));
+        Assert.Contains($"  activity log              {(keepLog ? "stays" : Trashed)}", Lines(_harness.Out));
+        var given = Assert.Single(removal.Runs);
+        Assert.Equal((!keepSettings, !keepLog), (given.Contains("trash:" + KeypasteHome.SettingsFileName), given.Contains("trash:" + KeypasteHome.AuditFileName)));
+        Assert.Contains("delete:" + KeypasteHome.AccountFileName, given);
     }
 
     [Theory]
@@ -255,7 +280,7 @@ public sealed class UninstallVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall"));
 
-        Assert.Contains($"  leaves           Open at login: {_login.Place} is not an entry keypaste wrote", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains($"Open at login stays: {_login.Place} is not an entry keypaste wrote.", _harness.Out, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Equal(0, _login.Disables);
     }
@@ -408,6 +433,10 @@ public sealed class UninstallVerbTests : IDisposable
 
         Assert.Contains("browser fill is removed rather than turned off, so installing keypaste again", _harness.Out.ReplaceLineEndings(" ").Replace("  ", " ", StringComparison.Ordinal), StringComparison.Ordinal);
     }
+
+    private static string Connected => OperatingSystem.IsLinux() ? "Cursor and Chrome" : "Cursor, Chrome and Brave";
+
+    private static string Trashed => OperatingSystem.IsWindows() ? "moved to the Recycle Bin" : "moved to the Trash";
 
     private static string Chrome => OperatingSystem.IsLinux() ? "Chrome" : "Chrome and Brave";
 

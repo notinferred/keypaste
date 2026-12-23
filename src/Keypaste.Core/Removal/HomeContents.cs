@@ -10,8 +10,11 @@ namespace Keypaste.Core.Removal;
 /// <summary>What removing keypaste does with a file or folder of its own in its home.</summary>
 internal enum HomeEntryKind
 {
-    /// <summary>A lasting file, such as a setting, the agents' rules or the activity log, which goes to the Trash.</summary>
-    Trash,
+    /// <summary>The activity log, which goes to the Trash unless the person keeps it.</summary>
+    Log,
+
+    /// <summary>Another lasting file, such as a setting or an agent's rules, which goes to the Trash unless the person keeps them.</summary>
+    Settings,
 
     /// <summary>The sign-in, a lock or another file that serves only the running app, which is deleted.</summary>
     Delete,
@@ -35,9 +38,8 @@ internal sealed record HomeEntry(HomeEntryKind Kind, string Path);
 public sealed partial class HomeContents
 {
     // Every file keypaste writes at the top of its home, which a removal looks for even when it is written after the home was read.
-    private static readonly string[] _lasting =
+    private static readonly string[] _settings =
     [
-        KeypasteHome.AuditFileName,
         KeypasteHome.PolicyFileName,
         KeypasteHome.AgentsFileName,
         KeypasteHome.HomeIdFileName,
@@ -65,9 +67,9 @@ public sealed partial class HomeContents
 
     private static readonly (string Folder, HomeEntryKind Kind, Regex Name)[] _folders =
     [
-        (KeypasteHome.AgentsDirectoryName, HomeEntryKind.Trash, VaultToml()),
-        (KeypasteHome.FoldersDirectoryName, HomeEntryKind.Trash, VaultJson()),
-        (KeypasteHome.SaveCountsDirectoryName, HomeEntryKind.Trash, VaultKey()),
+        (KeypasteHome.AgentsDirectoryName, HomeEntryKind.Settings, VaultToml()),
+        (KeypasteHome.FoldersDirectoryName, HomeEntryKind.Settings, VaultJson()),
+        (KeypasteHome.SaveCountsDirectoryName, HomeEntryKind.Settings, VaultKey()),
         (KeypasteHome.CrashReportsDirectoryName, HomeEntryKind.Delete, CrashFile()),
         (VaultClaim.DirectoryName, HomeEntryKind.Delete, SessionFile()),
     ];
@@ -79,6 +81,12 @@ public sealed partial class HomeContents
         Others = others;
         StaysBecause = staysBecause;
     }
+
+    /// <summary>Gets whether any of the person's settings or their agents' rules are there; true when the home could not be read.</summary>
+    public bool HasSettings { get; private init; } = true;
+
+    /// <summary>Gets whether the activity log is there; true when the home could not be read.</summary>
+    public bool HasLog { get; private init; } = true;
 
     /// <summary>Gets keypaste's home.</summary>
     public string Home { get; }
@@ -113,7 +121,7 @@ public sealed partial class HomeContents
             return new HomeContents(home, [], [], "Windows keeps no Recycle Bin for this drive");
         }
 
-        List<HomeEntry> files = [.. _lasting.Select(name => new HomeEntry(HomeEntryKind.Trash, name)), .. _passing.Select(name => new HomeEntry(HomeEntryKind.Delete, name))];
+        List<HomeEntry> files = [new HomeEntry(HomeEntryKind.Log, KeypasteHome.AuditFileName), .. _settings.Select(name => new HomeEntry(HomeEntryKind.Settings, name)), .. _passing.Select(name => new HomeEntry(HomeEntryKind.Delete, name))];
         List<HomeEntry> folders = [];
         List<string> others = [];
 
@@ -134,8 +142,23 @@ public sealed partial class HomeContents
         }
 
         others.Sort(StringComparer.Ordinal);
-        return new HomeContents(home, [.. files.Distinct(), .. folders], others, null);
+        return new HomeContents(home, [.. files.Distinct(), .. folders], others, null)
+        {
+            HasSettings = files.Exists(file => file.Kind == HomeEntryKind.Settings && File.Exists(Path.Combine(home, file.Path))),
+            HasLog = File.Exists(Path.Combine(home, KeypasteHome.AuditFileName)),
+        };
     }
+
+    /// <summary>This home with the parts the person keeps left out of what a removal takes; the sign-in and temporary files go all the same.</summary>
+    /// <param name="settings">Whether their settings and agents' rules stay.</param>
+    /// <param name="log">Whether the activity log stays.</param>
+    /// <returns>What the removal still takes.</returns>
+    public HomeContents Keeping(bool settings, bool log) =>
+        new(Home, [.. Entries.Where(entry => !(settings && entry.Kind == HomeEntryKind.Settings) && !(log && entry.Kind == HomeEntryKind.Log))], Others, StaysBecause)
+        {
+            HasSettings = HasSettings,
+            HasLog = HasLog,
+        };
 
     private static void Sort(FileSystemInfo entry, bool own, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
     {
@@ -178,7 +201,7 @@ public sealed partial class HomeContents
         }
         else if (own && Array.IndexOf(_earlier, name) >= 0)
         {
-            files.Add(new HomeEntry(HomeEntryKind.Trash, name));
+            files.Add(new HomeEntry(HomeEntryKind.Settings, name));
         }
         else if ((own && name == ".DS_Store") || (Staged().Match(name) is { Success: true } written && IsKnown(written.Groups["name"].Value)))
         {
@@ -244,7 +267,7 @@ public sealed partial class HomeContents
     }
 
     private static bool IsKnown(string name) =>
-        Array.IndexOf(_lasting, name) >= 0 || Array.IndexOf(_passing, name) >= 0 || name == KeypasteHome.UninstalledFileName;
+        name == KeypasteHome.AuditFileName || Array.IndexOf(_settings, name) >= 0 || Array.IndexOf(_passing, name) >= 0 || name == KeypasteHome.UninstalledFileName;
 
     private static bool IsOwn(string home) => string.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(home)), KeypasteHome.DirectoryName, StringComparison.Ordinal);
 

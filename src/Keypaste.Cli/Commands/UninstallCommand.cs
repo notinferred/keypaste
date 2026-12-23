@@ -11,16 +11,22 @@ using Keypaste.Core.Removal;
 namespace Keypaste.Cli.Commands;
 
 /// <summary>
-/// <c>keypaste uninstall</c>: lists what keypaste added to this computer, then removes it on the person's word with keypaste itself
-/// and its folder, as the app's Help › Uninstall keypaste… does; where it can't remove itself, its last line says how.
+/// <c>keypaste uninstall</c>: shows the rows of the app's Help › Uninstall keypaste…, then removes keypaste on the person's word with what it
+/// added and its folder, but for the parts they keep; where it can't remove itself, its last line says how.
 /// </summary>
 /// <remarks>
-/// With <c>--yes</c> it removes only what keypaste added outside its folder: the MSI, Scoop and Homebrew's zap run it so while they
-/// remove keypaste themselves.
+/// With <c>--yes</c> it lists each thing keypaste added outside its folder and removes only those: the MSI, Scoop and Homebrew's zap run it
+/// so while they remove keypaste themselves.
 /// </remarks>
 internal static class UninstallCommand
 {
     private const string _verb = "keypaste uninstall";
+
+    // The longest row whose end the others' ends line up with.
+    private const int _rowWidth = 40;
+
+    private static readonly Option<bool> _keepSettings = new("--keep-settings") { Description = "keep your settings and agent rules in ~/.keypaste" };
+    private static readonly Option<bool> _keepLog = new("--keep-log") { Description = "keep the activity log in ~/.keypaste" };
 
     internal static CliVerb Command { get; } = new(
         "uninstall",
@@ -29,11 +35,14 @@ internal static class UninstallCommand
             + "keypaste wrote, Open at login, on Windows keypaste's Windows Hello key, on a Mac the Touch ID keys keypaste left if it quit unexpectedly, and on Linux the handler for keypaste: links and an AppImage's entry in the applications menu. anything at those places that "
             + "keypaste did not write stays. browser fill is removed rather than turned off, so installing keypaste again "
             + "sets it up again. then it removes keypaste itself and moves ~/.keypaste, with your settings, agent rules and activity log, to the Trash; where it can't, "
-            + "~/.keypaste stays and the last line says how to remove keypaste. your vaults and their backups stay. quit the keypaste app first. with --yes it "
+            + "~/.keypaste stays and the last line says how to remove keypaste. --keep-settings and --keep-log leave that part in ~/.keypaste, where it works again if you install keypaste later. "
+            + "your vaults and their backups stay. quit the keypaste app first. with --yes it "
             + "asks nothing, and keypaste itself and ~/.keypaste stay.",
         Execute)
     {
         CliOptions.Yes,
+        _keepSettings,
+        _keepLog,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -55,47 +64,28 @@ internal static class UninstallCommand
 
         using (claim)
         {
-            return Remove(context, assumeYes);
+            return Remove(context, assumeYes, new Kept(line.GetValue(_keepSettings), line.GetValue(_keepLog)));
         }
     }
 
-    private static int Remove(CliContext context, bool assumeYes)
+    /// <summary>The parts of keypaste's folder the person keeps.</summary>
+    private sealed record Kept(bool Settings, bool Log);
+
+    private static int Remove(CliContext context, bool assumeYes, Kept kept)
     {
         var removal = Removal(context);
         var plan = removal.Plan();
         var route = context.InstallRoute();
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
         var app = assumeYes ? null : context.AppRemoval(route);
-        var contents = app is null ? null : HomeContents.Read(home);
 
-        foreach (var step in plan.Steps)
+        if (assumeYes)
         {
-            Line(context, Label(step.Kind), Described(step));
-        }
-
-        foreach (var note in plan.LeftAlone)
-        {
-            Line(context, "leaves", $"{note.Name}: {DoctorCommand.Shown(note.Reason)}");
-        }
-
-        if (contents is null)
-        {
-            Line(context, "keeps", "your vaults, their backups and " + home);
+            Each(context, plan, home);
         }
         else
         {
-            Whole(context, contents);
-        }
-
-        foreach (var original in assumeYes ? [] : plan.Originals)
-        {
-            Line(context, "leaves", $"{DoctorCommand.Shown(original.Path)}: {original.Tool}'s settings, copied before keypaste's first change");
-        }
-
-        if (app is { ForEveryone: true })
-        {
-            context.Stdout.WriteLine();
-            context.Stdout.WriteLine("This removes keypaste for everyone who uses this computer.");
+            Rows(context, plan, route, app, HomeContents.Read(home), kept);
         }
 
         foreach (var unread in plan.Unchecked)
@@ -110,9 +100,7 @@ internal static class UninstallCommand
             return Finished(context, route, plan, failed: 0, nothingAdded: true);
         }
 
-        var count = plan.Steps.Count + (contents is null ? 0 : contents.StaysBecause is null ? 2 : 1);
-
-        if (!assumeYes && !Confirmed(context, count == 1 ? "Remove this from this computer? [y/N] " : $"Remove these {count} from this computer? [y/N] "))
+        if (!assumeYes && !Confirmed(context, "Remove keypaste from this computer? [y/N] "))
         {
             context.Refuse("Cancelled. Nothing was changed.");
             return ExitCode.Refused;
@@ -135,44 +123,106 @@ internal static class UninstallCommand
         context.Stdout.WriteLine();
         return app is null || failed > 0 || plan.Unchecked.Count > 0
             ? Finished(context, route, plan, failed, nothingAdded: false)
-            : RemoveItself(context, route, app, home);
+            : RemoveItself(context, route, app, home, kept);
     }
 
-    private static void Whole(CliContext context, HomeContents contents)
+    // Everything keypaste added, a line each, for the installer whose log this is.
+    private static void Each(CliContext context, RemovalPlan plan, string home)
     {
-        if (contents.StaysBecause is { } why)
+        foreach (var step in plan.Steps)
         {
-            Line(context, "leaves", $"{contents.Home}, with your settings, agent rules and activity log: {why}");
-        }
-        else
-        {
-            Line(context, "folder", $"your settings, agent rules and activity log, in {contents.Home}");
+            Line(context, Label(step.Kind), Described(step));
         }
 
-        Line(context, "app", "keypaste itself");
-
-        foreach (var other in contents.Others)
+        foreach (var note in plan.LeftAlone)
         {
-            Line(context, "leaves", $"{DoctorCommand.Shown(Path.Combine(contents.Home, other))}: keypaste didn't put it there");
+            Line(context, "leaves", $"{note.Name}: {DoctorCommand.Shown(note.Reason)}");
         }
 
-        Line(context, "keeps", "your vaults and their backups");
+        Line(context, "keeps", "your vaults, their backups and " + home);
     }
+
+    // The app's rows, then a line for each thing that applies on this computer alone.
+    private static void Rows(CliContext context, RemovalPlan plan, InstallRoute route, AppRemoval? app, HomeContents contents, Kept kept)
+    {
+        var (goes, trash) = (app is not null && contents.StaysBecause is null, OperatingSystem.IsWindows() ? "moved to the Recycle Bin" : "moved to the Trash");
+        List<(string Row, string Value)> rows = app is null
+            ? [("the app", $"you {LastStep(route)}")]
+            : [(app.RemovesTheCommand || plan.Own.Any(step => step.Kind == RemovalKind.TerminalLink) ? "the app and its command" : "the app", "removed")];
+
+        if (app is null && plan.Own.Count > 0)
+        {
+            rows.Add((Listed([.. plan.Own.Select(Described)]), "removed"));
+        }
+
+        if (plan.Connected.Count > 0)
+        {
+            rows.Add((Listed(plan.Connected), "disconnected"));
+        }
+
+        if (contents.HasSettings)
+        {
+            rows.Add(("settings and agent rules", goes && !kept.Settings ? trash : "stays"));
+        }
+
+        if (contents.HasLog)
+        {
+            rows.Add(("activity log", goes && !kept.Log ? trash : "stays"));
+        }
+
+        // A long row's end stands after it, so one never pushes every other row's across the terminal.
+        var width = rows.Select(row => row.Row.Length).Where(length => length <= _rowWidth).DefaultIfEmpty(_rowWidth).Max();
+
+        foreach (var (row, value) in rows)
+        {
+            context.Stdout.WriteLine($"  {row.PadRight(width)}  {value}");
+        }
+
+        context.Stdout.WriteLine();
+        context.Stdout.WriteLine("Your vaults and their backups stay where they are.");
+
+        if (app is { ForEveryone: true })
+        {
+            context.Stdout.WriteLine("This removes keypaste for everyone who uses this computer.");
+        }
+
+        if (app is not null && contents.StaysBecause is { } why)
+        {
+            context.Stdout.WriteLine($"{contents.Home} stays: {why}.");
+        }
+
+        foreach (var other in app is null ? [] : contents.Others)
+        {
+            context.Stdout.WriteLine($"{DoctorCommand.Shown(Path.Combine(contents.Home, other))} stays: keypaste didn't put it there.");
+        }
+
+        foreach (var original in plan.Originals)
+        {
+            context.Stdout.WriteLine($"{DoctorCommand.Shown(original.Path)} stays: {original.Tool}'s settings, copied before keypaste's first change.");
+        }
+
+        foreach (var note in plan.LeftAlone)
+        {
+            context.Stdout.WriteLine($"{note.Name} stays: {DoctorCommand.Shown(note.Reason)}.");
+        }
+    }
+
+    private static string Listed(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     // On Windows a running program's file can't be removed, so there the removal waits for this command to end.
-    private static int RemoveItself(CliContext context, InstallRoute route, AppRemoval app, string home)
+    private static int RemoveItself(CliContext context, InstallRoute route, AppRemoval app, string home, Kept kept)
     {
         UninstalledMark.Leave(home, context.Clock.GetUtcNow());
         AccountCommand.SignOutToUninstall(context);
 
         if (app.WaitsForTheProgram)
         {
-            app.Start(Environment.ProcessId, HomeContents.Read(home), context.Clock.GetUtcNow());
+            app.Start(Environment.ProcessId, HomeContents.Read(home).Keeping(kept.Settings, kept.Log), context.Clock.GetUtcNow());
             context.Stdout.WriteLine("keypaste removes itself as soon as this command ends.");
             return ExitCode.Success;
         }
 
-        var helper = app.Helper(processId: 0, HomeContents.Read(home), context.Clock.GetUtcNow());
+        var helper = app.Helper(processId: 0, HomeContents.Read(home).Keeping(kept.Settings, kept.Log), context.Clock.GetUtcNow());
 
         // No time limit: the person may still be typing the administrator's password, and a package manager stopped halfway is left broken.
         switch (context.ProcessRunner.Run(helper.FileName, helper.Arguments, null, new UTF8Encoding(false), Timeout.InfiniteTimeSpan).ExitCode)

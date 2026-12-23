@@ -35,7 +35,7 @@ If keypaste can't prepare a change to the list, the previous settings still appl
 
 If keypaste loses the list or cannot verify it, previous folder permissions no longer count. Use `keypaste run` to approve a folder again. When keypaste detects a missing or invalid list, the first approval starts a new list with automatic loading off. Further approvals can turn it on for those folders. After each approval, check **Folders allowed on this computer** in the project and switch off **Load automatically in the terminal** for each folder you want to use only with explicit commands.
 
-Uninstalling keypaste moves these files to the Trash and deletes the sign-in, crash reports, locks and downloads, then the folder itself when it is `.keypaste` and nothing else is in it. A file keypaste doesn't know stays, and so does everything where keypaste can't remove itself ([Removing keypaste](desktop.md#removing-keypaste)).
+Uninstalling keypaste moves these files to the Trash, but for the parts you keep: the activity log is `audit.jsonl`, and your settings and agent rules are every other file here that keypaste keeps between runs. It deletes the sign-in, crash reports, locks and downloads whatever you keep, then the folder itself when it is `.keypaste` and nothing is left in it. A file keypaste doesn't know stays, and so does everything where keypaste can't remove itself ([Removing keypaste](desktop.md#removing-keypaste)).
 
 Item names and agents' reasons are in the audit log, so treat the folder as sensitive. On Windows it takes its parent folder's permissions, so keep it in a folder only you can read. [Run agents safely](safe-agents.md#what-to-protect) lists which of these an agent's commands must not write.
 
