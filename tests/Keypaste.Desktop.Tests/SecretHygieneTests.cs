@@ -808,11 +808,12 @@ public sealed class SecretHygieneTests
 
     /// <summary>A closed edit's rows hold no text, no pasted line and no name typed, and the item's code goes with its pane.</summary>
     [Fact]
-    public void A_closed_edits_rows_and_the_items_code_hold_nothing()
+    public async Task A_closed_edits_rows_and_the_items_code_hold_nothing()
     {
         using var fixture = new SentinelVault();
         using var session = Unlocked(fixture);
-        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null, clipboard: clipboard);
 
         shell.Current = Destinations.Of(DestinationKind.Entries);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
@@ -835,15 +836,17 @@ public sealed class SecretHygieneTests
         region.Text = SentinelPlainFieldValue;
         detail.AddEditedFieldCommand.Press();
         var pasted = detail.EditedFields[^1];
-        pasted.Text = $"{SentinelEnvKey}={SentinelEnvValue}\nSECOND={SentinelOtherEnvValue}";
-        pasted.SettleTypeCommand.Execute(true);
-        Assert.True(pasted.OffersPastedLines);
+        clipboard.Plant($"{SentinelEnvKey}={SentinelEnvValue}\nSECOND={SentinelOtherEnvValue}");
+        await pasted.Value.PasteAt(0);
+        Assert.True(pasted.Paste.IsOffered);
+        IReadOnlyList<PastedLine> lines = [.. pasted.Paste.Lines];
 
         session.Lock(VaultLockReason.Manual);
         shell.Dispose();
 
         Assert.Equal(string.Empty, code.Code);
-        Assert.Empty(pasted.PastedLines);
+        Assert.Empty(pasted.Paste.Lines);
+        Assert.All(lines, line => Assert.Equal((0, string.Empty), (line.Value.Length, line.Name)));
 
         foreach (var text in Surface(pasted).Concat([region.Text, region.Name]))
         {

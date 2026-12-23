@@ -568,6 +568,12 @@ internal static class UseText
     /// <summary>The paste's button that makes each line a field: "Add 3 fields".</summary>
     internal static string AddFields(int count) => Plural(count, Strings.AddValueFieldsOne, Strings.AddValueFields);
 
+    /// <summary>What to do with a paste's lines before Save: "Add the 3 fields or keep them as one value first."</summary>
+    internal static string AddOrKeepFirst(int count) => Plural(count, Strings.AddOrKeepFirstOne, Strings.AddOrKeepFirst);
+
+    /// <summary>A variable's name with a place to wrap after each <c>_</c>, so one too long for its column breaks between its words.</summary>
+    internal static string NameToWrap(string name) => name.Replace("_", "_\u200B", StringComparison.Ordinal);
+
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
@@ -606,6 +612,9 @@ internal static class UseText
         DotEnvNoteKind.LiteralInterpolation => Strings.ReadingKeptLiteral,
         _ => throw new ArgumentOutOfRangeException(nameof(notes), note, "a note with no sentence"),
     }));
+
+    /// <summary>"DB_PASSWORD, API_KEY: Text after ' #' is read as a comment…": the lines a comment was cut from, then what that means.</summary>
+    internal static string ReadingLeftOutCommentIn(IReadOnlyList<string> names) => string.Format(CultureInfo.CurrentCulture, Strings.LinesReading, string.Join(", ", names), Strings.ReadingLeftOutComment);
 
     /// <summary>"new. ${...} is stored as written, not filled in.": a line's status, then what reading did to its value, as a screen reader hears them.</summary>
     internal static string StatusThen(string status, string reading) => string.Format(CultureInfo.CurrentCulture, Strings.StatusThenReading, status, reading);

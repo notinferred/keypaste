@@ -11,8 +11,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="IsRefused">Whether it is not saved.</param>
 internal sealed record EnvPastePreviewRow(string Key, string Change, string Also, bool IsRefused)
 {
-    /// <summary>The name with a place to wrap after each <c>_</c>, so one too long for its column breaks between its words.</summary>
-    internal string NameToWrap => Key.Replace("_", "_\u200B", StringComparison.Ordinal);
+    /// <summary>The name with its places to wrap.</summary>
+    internal string NameToWrap => UseText.NameToWrap(Key);
 
     /// <summary>The whole reason a refused line is refused, for its tooltip; null for any other.</summary>
     internal string? Tip { get; init; }

@@ -414,7 +414,7 @@ public sealed class EntryTotpTests : IDisposable
         detail.BeginAddFieldCommand.Press();
         var row = detail.EditedFields[^1];
         row.Name = "Backup code";
-        row.Type = FieldType.OneTimeCode;
+        row.TypeChoice = FieldTypeChoice.Of(FieldType.OneTimeCode);
 
         foreach (var c in "222 333")
         {

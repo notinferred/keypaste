@@ -227,7 +227,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (!keepsHost && host.Length > 0)
         {
-            var field = new NewItemCustomField(false, RemoveCustomField, _clipboard) { IsCarried = true, Name = HostField };
+            var field = new NewItemCustomField(false, RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true, Name = HostField };
             field.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
             field.Value = host;
             CustomFields.Add(field);
@@ -237,7 +237,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (template != ItemTemplate.Database && ConnectionString.HasValue)
         {
-            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard) { IsCarried = true, Name = ConnectionStringField };
+            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true, Name = ConnectionStringField };
             field.Secret.TakeFrom(ConnectionString);
             CustomFields.Add(field);
             carried.Add(ConnectionStringField);
@@ -249,7 +249,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         if (template != ItemTemplate.ApiKey && KeyValue.HasValue)
         {
             var name = KeyName.Trim();
-            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard) { IsCarried = true, Name = name.Length > 0 ? name : Strings.Key };
+            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true, Name = name.Length > 0 ? name : Strings.Key };
             field.Secret.TakeFrom(KeyValue);
             CustomFields.Add(field);
             carried.Add(field.Name);
@@ -302,9 +302,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             {
                 // A template's field is written with no type of its own, so a carried one is typed as a new field is, a hidden one always Secret.
                 var type = field.IsProtected ? FieldType.Secret : FieldTypeGuesser.Guess(field.Name, field.Value, isProtected: false);
-                var custom = NewItemCustomField.CarriedFrom(field, type, RemoveCustomField, _clipboard);
-                custom.ValueChanged += RefreshDatabaseUrl;
+                var custom = new NewItemCustomField(FieldTypeChoice.Masks(type), RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true };
                 CustomFields.Add(custom);
+                custom.Carry(field, type);
+                custom.ValueChanged += RefreshDatabaseUrl;
                 carried.Add(field.Name);
             }
 
@@ -438,7 +439,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private NewItemCustomField AddPreset(PresetField preset)
     {
-        var field = new NewItemCustomField(preset, trails: SelectedTemplate?.Trail.Contains(preset) == true, RemoveCustomField, _clipboard);
+        var field = new NewItemCustomField(preset, trails: SelectedTemplate?.Trail.Contains(preset) == true, RemoveCustomField, _clipboard, Secrets, AddPastedFields);
         // A protected field, such as Options, holds its value masked, and the URL is built from it too.
         field.ValueChanged += RefreshDatabaseUrl;
         CustomFields.Add(field);
@@ -459,7 +460,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private void AddField()
     {
-        CustomFields.Add(new NewItemCustomField(false, RemoveCustomField, _clipboard));
+        CustomFields.Add(new NewItemCustomField(false, RemoveCustomField, _clipboard, Secrets, AddPastedFields));
         FieldsChanged();
     }
 
@@ -515,6 +516,32 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         field?.Fill(value);
+    }
+
+    /// <summary>What times how long the values of a paste under review show.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>Runs a timer's work on the window's thread.</summary>
+    internal Action<Action> Post { get; init; } = run => run();
+
+    /// <summary>Hides and shows the values of a paste under review, the form's only ones drawn in the clear, as an item's Edit does its secrets.</summary>
+    internal ShownSecrets Secrets => _secrets ??= new ShownSecrets(Clock, run => Post(run));
+
+    private ShownSecrets? _secrets;
+
+    // Add N fields: each pasted line after the first is a field of its own, under the one it was pasted into.
+    private void AddPastedFields(NewItemCustomField pasted, IReadOnlyList<PastedLine> lines)
+    {
+        var at = CustomFields.IndexOf(pasted);
+
+        foreach (var line in lines)
+        {
+            CustomFields.Add(new NewItemCustomField(false, RemoveCustomField, _clipboard, Secrets, AddPastedFields));
+            CustomFields.Move(CustomFields.Count - 1, ++at);
+            CustomFields[at].Take(line, typing: false);
+        }
+
+        FieldsChanged();
     }
 
     private void RemoveCustomField(NewItemCustomField field)
@@ -1032,6 +1059,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OneTimeCode.Dispose();
         ConnectionString.Dispose();
 
+        _secrets?.Dispose();
+
         foreach (var field in CustomFields)
         {
             field.Dispose();
@@ -1069,7 +1098,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         foreach (var field in CustomFields.Where(field => !field.IsUntouched))
         {
-            field.SettleTypeCommand.Execute(false);
+            field.SettleTypeCommand.Execute(null);
             var name = field.Name.Trim();
 
             if (field.Refuses(taken))

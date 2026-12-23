@@ -305,10 +305,12 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Border.review-row TextBlock.review-reading">
+  <Style Selector="Border.review-row TextBlock.review-reading, StackPanel.pasted > TextBlock.review-reading">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Border.review-row TextBlock.review-reading">
     <Setter Property="Margin" Value="{StaticResource KpReviewReadingMargin}" />
   </Style>
   <Style Selector="Border.review-row CheckBox.review-link">

@@ -51,6 +51,8 @@ public static class Strings
     public static string AddItem => Manager.GetString("AddItem", CultureInfo.CurrentUICulture)!;
     public static string AddMoreOptions => Manager.GetString("AddMoreOptions", CultureInfo.CurrentUICulture)!;
     public static string AddOneTimeCode => Manager.GetString("AddOneTimeCode", CultureInfo.CurrentUICulture)!;
+    public static string AddOrKeepFirst => Manager.GetString("AddOrKeepFirst", CultureInfo.CurrentUICulture)!;
+    public static string AddOrKeepFirstOne => Manager.GetString("AddOrKeepFirstOne", CultureInfo.CurrentUICulture)!;
     public static string AddSetupKey => Manager.GetString("AddSetupKey", CultureInfo.CurrentUICulture)!;
     public static string AddStage => Manager.GetString("AddStage", CultureInfo.CurrentUICulture)!;
     public static string AddStageLabel => Manager.GetString("AddStageLabel", CultureInfo.CurrentUICulture)!;
@@ -991,6 +993,7 @@ public static class Strings
     public static string ReadTheTerms => Manager.GetString("ReadTheTerms", CultureInfo.CurrentUICulture)!;
     public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ReadingKeptLiteral => Manager.GetString("ReadingKeptLiteral", CultureInfo.CurrentUICulture)!;
+    public static string LinesReading => Manager.GetString("LinesReading", CultureInfo.CurrentUICulture)!;
     public static string ReadingLeftOutComment => Manager.GetString("ReadingLeftOutComment", CultureInfo.CurrentUICulture)!;
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
     public static string RecentSearches => Manager.GetString("RecentSearches", CultureInfo.CurrentUICulture)!;
@@ -1341,6 +1344,7 @@ public static class Strings
     public static string ThisCopyRunsFromTheDiskImage => Manager.GetString("ThisCopyRunsFromTheDiskImage", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyWasUnpackedFromAnArchive => Manager.GetString("ThisCopyWasUnpackedFromAnArchive", CultureInfo.CurrentUICulture)!;
     public static string ThisExportHasNoItems => Manager.GetString("ThisExportHasNoItems", CultureInfo.CurrentUICulture)!;
+    public static string ThisFieldKeepsOneLine => Manager.GetString("ThisFieldKeepsOneLine", CultureInfo.CurrentUICulture)!;
     public static string ThisFolder => Manager.GetString("ThisFolder", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoOneTimeCode => Manager.GetString("ThisItemHasNoOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;

@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// once, at Save. A named field's type is guessed from its name and its value until the person chooses one, so a secret starts hidden, and a
 /// guess never uncovers a value typed masked.
 /// </summary>
-internal sealed partial class NewItemCustomField : ObservableObject, ITypedField, IDisposable
+internal sealed partial class NewItemCustomField : ObservableObject, ITypedField, IPastedField, IDisposable
 {
     private readonly Action<NewItemCustomField> _remove;
 
@@ -26,7 +26,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     // Whether a value is moving to its type's input, which is no typing of its own.
     private bool _moving;
 
-    internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, string presetName = "")
+    internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, ShownSecrets secrets, Action<NewItemCustomField, IReadOnlyList<PastedLine>> addPasted, string presetName = "")
     {
         _presetProtected = isProtected;
         _remove = remove;
@@ -34,8 +34,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         Type = isProtected ? FieldType.Secret : FieldTypeGuesser.Guess(presetName, string.Empty, isProtected: false);
         _typeChosen = isProtected;
         Secret = new SecretField(clipboard);
+        Paste = new FieldPaste(this, Secret, clipboard, secrets, lines => addPasted(this, lines));
+        TakeLinesOf(Type);
         Name = presetName;
-        Secret.Pasted += (_, _) => GuessType();
         Revealed = new SecretFieldReveal(Secret);
         RemoveCommand = new RelayCommand(() => _remove(this));
         PropertyChanged += (_, e) =>
@@ -55,8 +56,8 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     }
 
     /// <summary>A row for a template's own field, where its template draws it.</summary>
-    internal NewItemCustomField(PresetField preset, bool trails, Action<NewItemCustomField> remove, ClipboardCountdown clipboard)
-        : this(preset.IsProtected, remove, clipboard, preset.Name)
+    internal NewItemCustomField(PresetField preset, bool trails, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, ShownSecrets secrets, Action<NewItemCustomField, IReadOnlyList<PastedLine>> addPasted)
+        : this(preset.IsProtected, remove, clipboard, secrets, addPasted, preset.Name)
     {
         _presetExample = preset.Example;
         Example = preset.Example;
@@ -72,17 +73,16 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal bool IsCarried { get; init; }
 
     /// <summary>
-    /// A field of the person's own, of <paramref name="type"/>, carrying a template's field the next kind does not have: its name, its type and its
-    /// value, a hidden one moved masked and never through text.
+    /// Carries a template's field the next kind does not have, as <paramref name="type"/>: its name, its type and its value, a hidden one moved
+    /// masked and never through text.
     /// </summary>
-    internal static NewItemCustomField CarriedFrom(NewItemCustomField from, FieldType type, Action<NewItemCustomField> remove, ClipboardCountdown clipboard)
+    internal void Carry(NewItemCustomField from, FieldType type)
     {
         ArgumentNullException.ThrowIfNull(from);
 
-        var carried = new NewItemCustomField(FieldTypeChoice.Masks(type), remove, clipboard) { IsCarried = true, Name = from.Name };
-        carried.TypeChoice = FieldTypeChoice.Of(type);
-        carried.Take(from);
-        return carried;
+        Name = from.Name;
+        TypeChoice = FieldTypeChoice.Of(type);
+        Take(from);
     }
 
     /// <summary>Takes <paramref name="from"/>'s value: a hidden one moved masked, a plain one as text, so a secret never lands in a plain input.</summary>
@@ -251,6 +251,11 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and that a one-time code holds its setup, and says whether the field is refused.</summary>
     internal bool Refuses(ISet<string> taken)
     {
+        if (Paste.Refuses())
+        {
+            return true;
+        }
+
         var name = Name.Trim();
 
         Problem =
@@ -277,6 +282,11 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     // A value that looks like a secret hides as it is typed, as Edit's does. Any other type waits until the value is complete.
     partial void OnValueChanged(string value)
     {
+        if (_moving)
+        {
+            return;
+        }
+
         // The plain box can write its text once more after the value moved behind the mask.
         if (!IsPreset && value.Length > 0 && TakesSecret && Secret.HasValue)
         {
@@ -284,6 +294,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
             return;
         }
 
+        Secret.Say(string.Empty);
         GuessType(typing: true);
     }
 
@@ -296,23 +307,94 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         }
     }
 
-    /// <summary>Guesses the type from a value that is complete: one pasted (true), or typed and left or saved (false).</summary>
-    internal RelayCommand<bool> SettleTypeCommand => _settleType ??= new RelayCommand<bool>(_ => GuessType());
+    /// <summary>Guesses the type from a value that is complete: one left or saved.</summary>
+    internal RelayCommand SettleTypeCommand => _settleType ??= new RelayCommand(() =>
+    {
+        if (!Paste.IsOffered)
+        {
+            GuessType();
+        }
+    });
 
-    private RelayCommand<bool>? _settleType;
+    private RelayCommand? _settleType;
+
+    /// <summary>What a paste into the field does, and its review while several lines wait.</summary>
+    internal FieldPaste Paste { get; }
+
+    /// <inheritdoc/>
+    public bool TakesEnvLines => !IsPreset && Name.Trim().Length == 0;
+
+    /// <inheritdoc/>
+    public bool FollowsValue => !IsPreset && !_typeChosen;
+
+    /// <inheritdoc/>
+    public FieldType Reads(string value) => FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
+
+    void IPastedField.GuessType() => GuessType();
+
+    /// <inheritdoc/>
+    public void Hold(string value, FieldType type)
+    {
+        _moving = true;
+        Value = string.Empty;
+        Secret.Replace(value);
+        Type = type;
+        _moving = false;
+    }
+
+    /// <inheritdoc/>
+    public void Keep(FieldType type) => TypeChoice = FieldTypeChoice.Of(type);
+
+    /// <inheritdoc/>
+    public void Take(PastedLine line, bool typing)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        var type = typing && !FieldWrite.ProtectsNew(line.Type) ? FieldType.Text : line.Type;
+        _moving = true;
+        Secret.Clear();
+        Value = string.Empty;
+        Name = line.Name;
+        _typeChosen = !line.IsTypeGuessed;
+
+        if (FieldWrite.ProtectsNew(type) || IsProtected)
+        {
+            // The value follows the type to its own input, so the one shown next holds it as it takes the keyboard.
+            Secret.TakeFrom(line.Value);
+            Type = type;
+        }
+        else
+        {
+            Type = type;
+            Value = line.Value.Compose();
+        }
+
+        _moving = false;
+        OnPropertyChanged(nameof(IsTypeGuessed));
+        OnPropertyChanged(nameof(TypeChooser));
+    }
 
     // Before the inputs hear of the type, so the one shown holds the value when it takes the keyboard.
     partial void OnTypeChanged(FieldType value)
     {
         if (Secret is not null)
         {
+            Secret.CancelPaste();
+            TakeLinesOf(value);
             MoveValue();
         }
+    }
+
+    private void TakeLinesOf(FieldType type)
+    {
+        Secret.TakesLines = type == FieldType.Note;
+        Secret.TakesSecretLines = type != FieldType.OneTimeCode;
     }
 
     // A value follows its type to the input that type is typed in, as the item pane's Add field moves it.
     private void MoveValue()
     {
+        var wasMoving = _moving;
         _moving = true;
 
         if (IsProtected && Value.Length > 0)
@@ -326,13 +408,14 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
             Secret.Clear();
         }
 
-        _moving = false;
+        _moving = wasMoving;
     }
 
     public void Dispose()
     {
         // Clearing the name and the value is no typing, so neither guesses a type.
         _moving = true;
+        Paste.Dispose();
         Secret.Dispose();
         Name = string.Empty;
         Value = string.Empty;

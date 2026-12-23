@@ -105,6 +105,7 @@
   </Style>
   <Style Selector="Border.fields:not(.empty-stage) ctl|FieldRow.item-field.editing:focus-within /template/ Border#Rule,
                    Border.fields:not(.empty-stage) ctl|FieldRow.item-field.draft:focus-within /template/ Border#Rule,
+                   Border.fields:not(.empty-stage) ctl|FieldRow.item-field.pasted-line /template/ Border#Rule,
                    Border.fields:not(.empty-stage) ctl|FieldRow.item-field.editing:error /template/ Border#Rule,
                    Border.fields:not(.empty-stage) ctl|FieldRow.item-field.draft:error /template/ Border#Rule">
     <Setter Property="IsVisible" Value="False" />
@@ -167,7 +168,8 @@
   </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,
-                   Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface">
+                   Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface,
+                   Border.fields ctl|FieldRow.item-field.pasted-line /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FieldCell.in-place /template/ Border#Cell">
@@ -217,7 +219,7 @@
   </Style>
   <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under, its dots spaced as
        every mask's (KpLetterSpacingMask). -->
-  <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue:not(#PART_Revealed)">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
   </Style>
   <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
@@ -304,16 +306,17 @@
   </Style>
 
   <!-- A note is one ink step up; amber stays for the action inside it. -->
-  <!-- A paste's review under the field it went into: each line's name, value and guessed type at the row's columns, then its note. -->
+  <!-- A paste's review in its field's place: each line the row it would become on its edit line, then its note. -->
   <Style Selector="StackPanel.pasted">
-    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+    <Setter Property="Spacing" Value="{StaticResource KpPastedNoteGap}" />
   </Style>
-  <Style Selector="Grid.pasted-line">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpHealthSpacing}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
+  <Style Selector="Border.fields ctl|FieldRow.item-field.pasted-line">
+    <Setter Property="Focusable" Value="False" />
   </Style>
-  <Style Selector="Grid.pasted-line > TextBlock">
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <!-- A long name wraps in its column, as in the review of a .env, so none is cut and the values keep their line. -->
+  <Style Selector="ctl|FieldRow.pasted-line /template/ TextBlock#Label">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewNamePad}" />
   </Style>
 
   <!-- The item's header: the pane's 36 at each side, its tile 14 from its title, its buttons 6 apart. -->
@@ -420,6 +423,12 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
+  <!-- A secret of several lines, such as a private key, in its own monospace and no taller than notes. -->
+  <Style Selector="ctl|SecretEditor.lines:not(.notes-editor)">
+    <Setter Property="MaxHeight" Value="{DynamicResource KpNotesEditorHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpNotesEditorMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
   <!-- Suggestions fill the draft. Return adds it. -->
   <Style Selector="ctl|TagEditor > AutoCompleteBox">
     <Setter Property="FilterMode" Value="ContainsOrdinal" />
@@ -434,8 +443,8 @@
   </Style>
 
   <!-- An edited custom field: its value and type chip side by side, or a linked value's line. -->
-  <Style Selector="Grid.value-and-type">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpTypeChipSpacing}" />
+  <Style Selector="ctl|ValueAndType">
+    <Setter Property="Spacing" Value="{StaticResource KpTypeChipSpacing}" />
   </Style>
   <Style Selector="StackPanel.linked-value">
     <Setter Property="Orientation" Value="Horizontal" />

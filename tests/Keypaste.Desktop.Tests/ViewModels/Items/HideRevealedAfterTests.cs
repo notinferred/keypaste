@@ -48,7 +48,7 @@ public sealed class HideRevealedAfterTests : IDisposable
         Assert.True(detail.IsEditing, "the timer closed the edit");
         Assert.Equal(_password, detail.NewPassword.Compose());
 
-        detail.EditTouched();
+        detail.EditSecrets.Touched();
         Assert.False(detail.IsEditMasked, "a touch did not show the secrets again");
         context.Clock.Advance(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
         Assert.False(detail.IsEditMasked, "a touch did not start the time again");

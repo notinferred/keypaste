@@ -16,16 +16,17 @@ internal static class SwappedSecret
     internal const string TypedInTheMiddle = "ghp_XYZ0123456789abcdefghijABCD";
 
     /// <summary>Types <paramref name="secret"/> key by key, or pastes it from the clipboard.</summary>
-    internal static async Task EnterAsync(Window window, TextBox plain, string secret, bool pasted)
+    internal static async Task EnterAsync(RenderedShell shell, TextBox plain, string secret, bool pasted)
     {
         if (pasted)
         {
-            await window.Clipboard!.SetTextAsync(secret);
+            await shell.Window.Clipboard!.SetTextAsync(secret);
+            shell.Clipboard.Plant(secret);
             plain.Paste();
         }
         else
         {
-            WindowInput.Type(window, secret);
+            WindowInput.Type(shell.Window, secret);
         }
 
         RenderedShell.Drain();

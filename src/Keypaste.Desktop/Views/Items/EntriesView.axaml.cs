@@ -127,6 +127,9 @@ internal sealed partial class EntriesView : UserControl
     private bool InItemPane(Visual source) =>
         this.FindControl<ContentControl>("EntryPane") is { } pane && source.GetSelfAndVisualAncestors().Contains(pane);
 
+    private bool InNewItem(Visual source) =>
+        this.FindControl<NewItemSheet>("NewItemPane") is { } form && source.GetSelfAndVisualAncestors().Contains(form);
+
     /// <summary>
     /// Edit opened: the keyboard goes to the editor of the row that held it, or to the first row's, its caret at the value's end with
     /// nothing selected, so a key adds to the value rather than replacing it.
@@ -460,7 +463,7 @@ internal sealed partial class EntriesView : UserControl
     private void MaskEdit()
     {
         DismissEmptyEdit();
-        _detail?.MaskEdit(EditMasks.Menu);
+        MaskShown(EditMasks.Menu);
     }
 
     // Any menu that opens in this window masks: a button's or a chip's flyout, a context menu, a text box's own menu, a dropdown's list.
@@ -480,10 +483,21 @@ internal sealed partial class EntriesView : UserControl
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
         DismissEmptyEdit();
-        _detail?.MaskEdit(EditMasks.Window);
+        MaskShown(EditMasks.Window);
     }
 
-    private void OnWindowActivated(object? sender, EventArgs e) => _detail?.WindowBack();
+    private void OnWindowActivated(object? sender, EventArgs e)
+    {
+        _detail?.EditSecrets.WindowBack();
+        _entries?.NewItem?.Secrets.WindowBack();
+    }
+
+    // An item's Edit and New item's review of a paste draw their secrets in the clear, so both hide them for the same reasons.
+    private void MaskShown(EditMasks why)
+    {
+        _detail?.EditSecrets.MaskFor(why);
+        _entries?.NewItem?.Secrets.MaskFor(why);
+    }
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
@@ -491,20 +505,22 @@ internal sealed partial class EntriesView : UserControl
             || (change.Property == IsVisibleProperty && change.NewValue is false))
         {
             DismissEmptyEdit();
-            _detail?.MaskEdit(EditMasks.Window);
+            MaskShown(EditMasks.Window);
         }
     }
 
     private void OnEditTouched(object? sender, RoutedEventArgs e)
     {
-        if (_detail?.IsEditMasked == true && e is KeyEventArgs key && SecretEditor.KeepsMask(key))
+        if (_window is not { IsActive: true } || e.Source is not Visual source)
         {
             return;
         }
 
-        if (_window is { IsActive: true } && e.Source is Visual source && InItemPane(source))
+        var touched = InItemPane(source) ? _detail?.EditSecrets : InNewItem(source) ? _entries?.NewItem?.Secrets : null;
+
+        if (touched is not null && !(touched.IsMasked && e is KeyEventArgs key && SecretEditor.KeepsMask(key)))
         {
-            _detail?.EditTouched();
+            touched.Touched();
         }
     }
 

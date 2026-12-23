@@ -248,7 +248,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 **Limits**
 
-- Screen capture and onlookers can read a revealed value [T-25]. Unreleased: Edit can expose every secret of one item at once. A capture can still include the window if Windows refuses exclusion or the capture method ignores it. The setting is unavailable on macOS, Linux and Windows before Windows 10 version 2004 [T-25].
+- Screen capture and onlookers can read a revealed value [T-25]. Unreleased: Edit can expose every secret of one item at once, and a `.env` pasted into a new field every value in it. A capture can still include the window if Windows refuses exclusion or the capture method ignores it. The setting is unavailable on macOS, Linux and Windows before Windows 10 version 2004 [T-25].
 - A closed window is not a locked vault: until a lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray [T-23].
 - Clipboard managers can ignore keypaste's markers [T-19].
 - `recent.toml` shows where vaults and key files are [T-24].

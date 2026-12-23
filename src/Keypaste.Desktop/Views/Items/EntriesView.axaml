@@ -27,7 +27,7 @@
       <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <StackPanel>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
-            <Panel>
+            <Panel ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="TemplateFieldText"
                        Classes="bare"
                        IsVisible="{Binding TakesText}"
@@ -39,7 +39,9 @@
                                 Classes="in-place"
                                 CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
+                                Classes.lines="{Binding DrawsLines}"
                                 AcceptsReturn="{Binding TakesLines}"
+                                DrawsLines="{Binding DrawsLines}"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
@@ -83,7 +85,8 @@
          and its eye and menu in the slot, the menu holding Generate, its type, Move up and down, and Remove. A hidden value not read here is kept unless typed over. -->
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
       <StackPanel>
-      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
+      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
                    Classes="bare field-name"
@@ -91,31 +94,28 @@
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
                    PlaceholderText="{x:Static res:Strings.FieldName}"
+                   ctl:FocusOn.Requests="{Binding Paste.NameRequests}"
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <StackPanel>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
-            <!-- The value keeps two thirds of a narrow cell to be typed in; the chip takes the rest, up to its own width, its words cut. -->
-            <Grid Classes="value-and-type">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{DynamicResource KpEditedValueColumn}" />
-                <ColumnDefinition Width="{DynamicResource KpTypeChipColumn}" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
-              </Grid.ColumnDefinitions>
-            <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}">
+            <ctl:ValueAndType>
+            <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
                        Classes.mono="{Binding IsMachineName}"
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       AcceptsReturn="{Binding TakesPaste}"
                        TextWrapping="Wrap"
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <ctl:SecretEditor x:Name="EditedFieldValue"
                                 Classes="in-place"
                                 CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
+                                Classes.lines="{Binding DrawsLines}"
                                 AcceptsReturn="{Binding TakesLines}"
+                                DrawsLines="{Binding DrawsLines}"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
@@ -169,8 +169,8 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <items:FieldTypeChip Grid.Column="1" />
-            </Grid>
+                <items:FieldTypeChip />
+            </ctl:ValueAndType>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">
                 <Grid.ColumnDefinitions>
@@ -207,29 +207,6 @@
               </Grid>
             </ctl:FieldCell.Actions>
           </ctl:FieldCell>
-          <!-- KEY=value lines pasted into a field with no name yet: each line as the field it would become, then Keep as one value or Add N fields
-               (A10, paste-env-lines). -->
-          <StackPanel x:Name="PastedLines" Classes="pasted" IsVisible="{Binding OffersPastedLines}">
-            <ItemsControl ItemsSource="{Binding PastedLines}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="itemsvm:PastedLine">
-                  <Grid Classes="pasted-line" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Classes="mono" Text="{Binding DisplayName}" />
-                    <TextBlock Grid.Column="1" Classes="mono value" Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
-                    <ctl:TagChip Grid.Column="2" Content="{Binding TypeName}" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ctl:Note>
-              <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto,Auto">
-                <ctl:KpIcon Classes="muted small" Icon="braces" />
-                <TextBlock Grid.Column="1" Text="{Binding PastedSummary}" ctl:Announcer.Says="{Binding PastedSummary}" />
-                <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepPasteWholeCommand}" />
-                <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddPastedLabel}" Command="{Binding AddPastedLinesCommand}" />
-              </Grid>
-            </ctl:Note>
-          </StackPanel>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
                      Classes="caption field-note"
@@ -241,7 +218,7 @@
         </StackPanel>
       </ctl:FieldRow>
       <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
-                      ctl:Announcer.Says="{Binding NameProblem}" Content="{Binding NameProblem}" />
+                      ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
       </StackPanel>
     </DataTemplate>
 

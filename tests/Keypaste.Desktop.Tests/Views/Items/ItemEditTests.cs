@@ -791,7 +791,7 @@ public sealed class ItemEditTests
         WindowInput.Type(shell.Window, "Host");
         var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added));
         WindowInput.Click(shell.Window, plain);
-        await SwappedSecret.EnterAsync(shell.Window, plain, token, pasted);
+        await SwappedSecret.EnterAsync(shell, plain, token, pasted);
 
         Assert.True(added.TakesSecret);
         Assert.True(added.Value.Holds(token), "the masked editor does not hold the token as it was entered");
@@ -846,16 +846,20 @@ public sealed class ItemEditTests
         Assert.Equal((type, true, typed), (added.Type, added.IsTypeGuessed, added.ToEdit()!.Value));
     });
 
-    /// <summary>A pasted value is complete, so its type is guessed at once.</summary>
+    /// <summary>A pasted value stays in its box, where typing can go on, and its type is guessed once the keyboard leaves it.</summary>
     [Theory]
     [InlineData("2026-12-01", FieldType.Date)]
     [InlineData("true", FieldType.Checkbox)]
     [InlineData("https://eu.example.com", FieldType.Url)]
-    public Task A_pasted_value_is_typed_at_once(string pasted, FieldType type) => HeadlessSession.On(async () =>
+    public Task A_pasted_value_is_typed_once_left(string pasted, FieldType type) => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-edit-pasted-");
         var (added, plain) = PlainField(shell, OpenGithub(shell));
-        await SwappedSecret.EnterAsync(shell.Window, plain, pasted, pasted: true);
+        await SwappedSecret.EnterAsync(shell, plain, pasted, pasted: true);
+
+        Assert.Equal(FieldType.Text, added.Type);
+        shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => ReferenceEquals(box.DataContext, added) && box.Classes.Contains("field-name")).Focus();
+        RenderedShell.Drain();
 
         Assert.Equal((type, pasted), (added.Type, added.ToEdit()!.Value));
     });
@@ -983,11 +987,10 @@ public sealed class ItemEditTests
         SwappedSecret.AssertGone(shell.Window, plain, SwappedSecret.TypedInTheMiddle);
     });
 
-    /// <summary>A value whose guessed type swaps its editor keeps the keyboard in its row: a token goes on in the masked editor, a date in the date's box.</summary>
+    /// <summary>A value whose guessed type swaps its editor keeps the keyboard in its row: a token goes on in the masked editor.</summary>
     [Theory]
     [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", true)]
     [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", false)]
-    [InlineData("2026-12-01", true)]
     public Task A_guess_that_swaps_the_editor_keeps_the_keyboard_in_the_row(string value, bool whole) => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-edit-swap-");
@@ -999,7 +1002,7 @@ public sealed class ItemEditTests
 
         if (whole)
         {
-            await SwappedSecret.EnterAsync(shell.Window, shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added)), value, pasted: true);
+            await SwappedSecret.EnterAsync(shell, shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added)), value, pasted: true);
             RenderedShell.Drain();
         }
         else
@@ -1007,16 +1010,11 @@ public sealed class ItemEditTests
             WindowInput.Type(shell.Window, value);
         }
 
-        Control editor = added.TakesDate
-            ? shell.Window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(picker => ReferenceEquals(picker.DataContext, added))
-            : shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "EditedFieldValue" && ReferenceEquals(input.DataContext, added));
+        var editor = shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "EditedFieldValue" && ReferenceEquals(input.DataContext, added));
         Assert.True(editor.IsKeyboardFocusWithin, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
 
-        if (added.TakesSecret)
-        {
-            WindowInput.Type(shell.Window, "-z");
-            Assert.True(added.Value.Holds(value + "-z"), "typing on did not go on after the token");
-        }
+        WindowInput.Type(shell.Window, "-z");
+        Assert.True(added.Value.Holds(value + "-z"), "typing on did not go on after the token");
     });
 
     /// <summary>An added field left empty ends without a save.</summary>

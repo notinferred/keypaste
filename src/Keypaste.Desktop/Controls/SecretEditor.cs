@@ -111,6 +111,10 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> AcceptsReturnProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AcceptsReturn));
 
+    /// <summary>Whether the value is drawn in its lines as notes are, though Return adds none, as a private key's is.</summary>
+    internal static readonly StyledProperty<bool> DrawsLinesProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(DrawsLines));
+
     /// <summary>Whether the value is masked whatever else holds, as an item's Edit is once a menu opened or it sat untouched.</summary>
     internal static readonly StyledProperty<bool> MaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(Masked));
@@ -131,6 +135,9 @@ internal sealed class SecretEditor : Control
     private double? _verticalCaretX;
     private bool _menuOpen;
 
+    // Whether a shown value was last drawn from its start, which it is until the keyboard is here.
+    private bool _drawnFromStart = true;
+
     // Whether this editor's value is the one being typed: it took the keyboard last in its window. A menu or the window going takes the
     // keyboard elsewhere without making another value the one typed; only another control of the window taking it does.
     private bool _typing;
@@ -144,9 +151,9 @@ internal sealed class SecretEditor : Control
         AffectsRender<SecretEditor>(
             IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, SelectionBrushProperty,
             PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
-            ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty);
+            ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty, DrawsLinesProperty);
         AffectsMeasure<SecretEditor>(
-            FontFamilyProperty, FontSizeProperty, AcceptsReturnProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
+            FontFamilyProperty, FontSizeProperty, AcceptsReturnProperty, DrawsLinesProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
     }
 
     public SecretEditor()
@@ -299,6 +306,15 @@ internal sealed class SecretEditor : Control
         set => SetValue(AcceptsReturnProperty, value);
     }
 
+    internal bool DrawsLines
+    {
+        get => GetValue(DrawsLinesProperty);
+        set => SetValue(DrawsLinesProperty, value);
+    }
+
+    // Whether the caret moves, and the value is drawn, in wrapped lines.
+    private bool InLines => AcceptsReturn || DrawsLines;
+
     internal bool Masked
     {
         get => GetValue(MaskedProperty);
@@ -445,7 +461,7 @@ internal sealed class SecretEditor : Control
         _anchor = _caret = _lengthSeen = Length;
         _trailing = false;
         _verticalCaretX = null;
-        if (AcceptsReturn)
+        if (InLines)
         {
             InvalidateMeasure();
         }
@@ -534,6 +550,7 @@ internal sealed class SecretEditor : Control
     {
         base.OnGotFocus(e);
         _menuOpen = false;
+        _drawnFromStart &= e.NavigationMethod == NavigationMethod.Pointer;
         _typing = true;
         RefreshCaret();
     }
@@ -541,6 +558,7 @@ internal sealed class SecretEditor : Control
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+        _drawnFromStart = true;
         RefreshCaret();
     }
 
@@ -596,7 +614,15 @@ internal sealed class SecretEditor : Control
 
         _menuOpen = false;
         Focus(NavigationMethod.Pointer);
-        if (e.ClickCount >= 3 || (e.ClickCount == 2 && (!AcceptsReturn || !ShowsValue)))
+
+        // The press is on the value as it was drawn without the keyboard, from its start, not scrolled to where the caret last was.
+        if (_drawnFromStart && ShowsValue)
+        {
+            _caret = 0;
+        }
+
+        _drawnFromStart = false;
+        if (e.ClickCount >= 3 || (e.ClickCount == 2 && (!InLines || !ShowsValue)))
         {
             SelectAll();
         }
@@ -651,7 +677,7 @@ internal sealed class SecretEditor : Control
     private void MoveFromPointer(PointerEventArgs e, bool extend)
     {
         var point = e.GetPosition(this);
-        if (AcceptsReturn && ShownValue() is { Length: > 0 } shown)
+        if (InLines && ShownValue() is { Length: > 0 } shown)
         {
             using var text = Lines(shown, Bounds.Width);
             var (_, offset) = WrappedCaret(text, shown.Length);
@@ -721,7 +747,7 @@ internal sealed class SecretEditor : Control
                 e.Handled = true;
                 break;
 
-            case Key.Left or Key.Right when AcceptsReturn && ShowsValue && e.KeyModifiers.HasFlag(KeyModifiers.Meta):
+            case Key.Left or Key.Right when InLines && ShowsValue && e.KeyModifiers.HasFlag(KeyModifiers.Meta):
                 MoveInLines(e.Key == Key.Left ? Key.Home : Key.End, extend);
                 e.Handled = true;
                 break;
@@ -736,7 +762,7 @@ internal sealed class SecretEditor : Control
                 e.Handled = true;
                 break;
 
-            case Key.Up or Key.Down or Key.Home or Key.End when AcceptsReturn && ShowsValue && !toEdge:
+            case Key.Up or Key.Down or Key.Home or Key.End when InLines && ShowsValue && !toEdge:
                 MoveInLines(e.Key, extend);
                 e.Handled = true;
                 break;
@@ -884,7 +910,7 @@ internal sealed class SecretEditor : Control
 
         if (line is not null)
         {
-            return Hit(line, new Point(x, 0), count);
+            return Hit(line, new Point(x, CaretLine(line, count).Center.Y), count);
         }
 
         for (var i = 1; i <= count; i++)
@@ -919,20 +945,24 @@ internal sealed class SecretEditor : Control
         var at = Math.Min(Caret, length);
         var x = line is null ? DotWidth(at, step) : line.HitTestTextPosition(at).Left;
         var width = line?.WidthIncludingTrailingWhitespace ?? DotWidth(length, step);
-        _horizontalOffset = Scroll(_horizontalOffset, x, x + CaretWidth, width + CaretWidth, Bounds.Width);
+        _horizontalOffset = StaysAtStart(line) ? 0 : Scroll(_horizontalOffset, x, x + CaretWidth, width + CaretWidth, Bounds.Width);
         return (x, _horizontalOffset);
+    }
+
+    // A shown value nobody types in keeps its start in view.
+    private bool StaysAtStart(TextLayout? shown) => shown is not null && !IsKeyboardFocusWithin;
+
+    // The line the caret is on, which a one-line editor draws alone when its value has several.
+    private Rect CaretLine(TextLayout text, int length)
+    {
+        var caret = SecretSelection.CaretBounds(text, Math.Min(Caret, length), _trailing);
+        return caret.Height > 0 ? caret : caret.WithHeight(Layout("•").Height);
     }
 
     private (Rect Caret, double Offset) WrappedCaret(TextLayout text, int length)
     {
-        var caret = SecretSelection.CaretBounds(text, Math.Min(Caret, length), _trailing);
-
-        if (caret.Height <= 0)
-        {
-            caret = caret.WithHeight(Layout("•").Height);
-        }
-
-        _verticalOffset = Scroll(_verticalOffset, caret.Top, caret.Bottom, text.Height, Bounds.Height);
+        var caret = CaretLine(text, length);
+        _verticalOffset = StaysAtStart(text) ? 0 : Scroll(_verticalOffset, caret.Top, caret.Bottom, text.Height, Bounds.Height);
         return (caret, _verticalOffset);
     }
 
@@ -950,7 +980,7 @@ internal sealed class SecretEditor : Control
         var line = Layout("•");
 
         // Lines shown take their wrapped height; masked, they take one line, as the mask draws.
-        if (AcceptsReturn && ShownValue() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
+        if (InLines && ShownValue() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
         {
             using var lines = Lines(shown, availableSize.Width);
             return new Size(0, Math.Max(line.Height, lines.Height));
@@ -963,6 +993,19 @@ internal sealed class SecretEditor : Control
     {
         _caretLayer.Arrange(new Rect(finalSize));
         return finalSize;
+    }
+
+    // The row can grow past the page's end as lines are pasted or typed, which must not take the caret out of view.
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnSizeChanged(e);
+
+        if (e.HeightChanged && IsKeyboardFocusWithin)
+        {
+            Dispatcher.UIThread.Post(this.BringIntoView, DispatcherPriority.Loaded);
+        }
     }
 
     // A blink redraws this line alone, without requesting another string from the secret buffer.
@@ -998,10 +1041,15 @@ internal sealed class SecretEditor : Control
         // The value is read for this frame alone and goes out of scope with it.
         var shown = ShownValue();
 
-        if (AcceptsReturn && shown is not null)
+        if (InLines && shown is not null)
         {
             RenderLines(context, bounds, shown);
             return;
+        }
+
+        if (!Focusable && shown?.IndexOfAny(['\r', '\n']) is >= 0 and var end)
+        {
+            shown = string.Concat(shown.AsSpan(0, end), "…");
         }
 
         var text = shown is not null ? Layout(shown) : null;
@@ -1009,6 +1057,13 @@ internal sealed class SecretEditor : Control
         if (text is not null)
         {
             RevealedValue.Colour(text, shown!, DigitBrush, SymbolBrush);
+
+            if (!Focusable)
+            {
+                text.MaxTextWidth = Math.Max(1, bounds.Width);
+                text.MaxLineCount = 1;
+                text.Trimming = TextTrimming.CharacterEllipsis;
+            }
         }
 
         // An empty field takes a dot's line height.
@@ -1016,10 +1071,12 @@ internal sealed class SecretEditor : Control
         var step = DotStep(dot);
         using var layout = shown is null ? null : SingleLine(shown);
         var (caretX, offset) = SingleLineCaret(layout, shown?.Length ?? length, step);
-        var lineHeight = text is { } line && shown!.Length > 0 ? line.Height : dot.Height;
-        var top = (bounds.Height - lineHeight) / 2;
+        var several = layout is not null && layout.TextLines.Count > 1 ? CaretLine(layout, shown!.Length) : (Rect?)null;
+        var lineHeight = several?.Height ?? (text is { } line && shown!.Length > 0 ? line.Height : dot.Height);
+        var lineTop = (bounds.Height - lineHeight) / 2;
+        var top = lineTop - (several?.Top ?? 0);
 
-        using (context.PushClip(bounds))
+        using (context.PushClip(several is null ? bounds : new Rect(0, lineTop, bounds.Width, lineHeight)))
         {
             if (HasCaret && SelectionLength > 0 && SelectionBrush is { } selection)
             {
@@ -1049,7 +1106,7 @@ internal sealed class SecretEditor : Control
             }
 
             var caretHeight = double.IsNaN(CaretHeight) ? lineHeight : Math.Min(CaretHeight, lineHeight);
-            _caretBounds = new Rect(offset + caretX, top + ((lineHeight - caretHeight) / 2), CaretWidth, caretHeight);
+            _caretBounds = new Rect(offset + caretX, lineTop + ((lineHeight - caretHeight) / 2), CaretWidth, caretHeight);
         }
     }
 

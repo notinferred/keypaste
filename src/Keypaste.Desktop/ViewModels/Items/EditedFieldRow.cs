@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// field made plain keeps its value until a new one is typed, and is shown in the clear once saved.
 /// </para>
 /// </remarks>
-internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IDisposable
+internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IPastedField, IDisposable
 {
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
@@ -32,6 +32,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
     /// <param name="remove">Removes the row.</param>
     /// <param name="generate">Opens the generator for its value.</param>
     /// <param name="move">Moves the row up (-1) or down (+1) among the person's own fields.</param>
+    /// <param name="secrets">What hides the edit's secrets together.</param>
+    /// <param name="addPasted">Gives the pasted lines after the first a field each, after this one.</param>
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
     /// <param name="text">The value of a field shown in the clear, which the row starts with; null for every other field.</param>
     /// <param name="kind">The item's kind, whose set may name the field plain.</param>
@@ -42,6 +44,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         Action<EditedFieldRow> remove,
         Action<SecretField> generate,
         Action<EditedFieldRow, int> move,
+        ShownSecrets secrets,
+        Action<EditedFieldRow, IReadOnlyList<PastedLine>> addPasted,
         PresetField? preset = null,
         string? text = null,
         ItemKind kind = ItemKind.None)
@@ -51,6 +55,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         ArgumentNullException.ThrowIfNull(remove);
         ArgumentNullException.ThrowIfNull(generate);
         ArgumentNullException.ThrowIfNull(move);
+        ArgumentNullException.ThrowIfNull(addPasted);
 
         OpenedName = field?.Name;
         Preset = preset;
@@ -66,13 +71,19 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         IsProtected = _openedProtected;
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
-        Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
-        Value.Pasted += (_, _) => GuessType();
+        Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note, TakesSecretLines = _openedType != FieldType.OneTimeCode };
+        Paste = new FieldPaste(this, Value, clipboard, secrets, lines => addPasted(this, lines));
+        Paste.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShownNameProblem));
+            OnPropertyChanged(nameof(HasNameProblem));
+        };
         Value.PropertyChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(NameProblem));
+            OnPropertyChanged(nameof(ShownNameProblem));
             OnPropertyChanged(nameof(HasNameProblem));
             OnPropertyChanged(nameof(IsChanged));
+            OnPropertyChanged(nameof(DrawsLines));
             changed();
         };
         PropertyChanged += (_, e) =>
@@ -115,7 +126,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(TakesPaste))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(DrawsLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -131,6 +142,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         {
             Value.CancelPaste();
             Value.TakesLines = newValue == FieldType.Note;
+            Value.TakesSecretLines = newValue != FieldType.OneTimeCode;
         }
 
         if (_opening || DrawsValue(oldValue) == DrawsValue(newValue))
@@ -179,27 +191,16 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         }
     }
 
-    /// <summary>Guesses the type from a value that is complete: one pasted (true), or typed and left or saved (false). A paste may also be KEY=value lines.</summary>
-    internal RelayCommand<bool> SettleTypeCommand => _settleType ??= new RelayCommand<bool>(pasted =>
+    /// <summary>Guesses the type from a value that is complete: one left or saved.</summary>
+    internal RelayCommand SettleTypeCommand => _settleType ??= new RelayCommand(() =>
     {
-        if (pasted && IsNew && IsNamed && ReadPastedLines(Text) is { } lines)
-        {
-            if (lines.Count == 1)
-            {
-                TakeLine(lines[0]);
-            }
-            else
-            {
-                PastedLines = lines;
-            }
-        }
-        else if (!OffersPastedLines && !Text.StartsWith('@', StringComparison.Ordinal))
+        if (!Paste.IsOffered && !Text.StartsWith('@', StringComparison.Ordinal))
         {
             GuessType();
         }
     });
 
-    private RelayCommand<bool>? _settleType;
+    private RelayCommand? _settleType;
 
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
     internal FieldTypeChoice TypeChoice
@@ -252,6 +253,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
+
+    /// <summary>Whether its hidden value is drawn in lines while Edit shows it: a Note's, and any other that holds several.</summary>
+    internal bool DrawsLines => TakesLines || Value.HoldsLines;
 
     internal bool TakesDate => Type == FieldType.Date;
 
@@ -316,13 +320,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
     /// <summary>The name being typed; a new field's type follows it until the person chooses one, so a name like a secret's starts hidden.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName), nameof(TypeSubject))]
+    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(DisplayName), nameof(TypeSubject))]
     internal partial string Name { get; set; }
 
     partial void OnNameChanged(string value)
     {
         LooseningConfirmed = false;
-        OnPropertyChanged(nameof(TakesPaste));
         OnPropertyChanged(nameof(IsMachineName));
 
         GuessType();
@@ -331,12 +334,17 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
     // A new field's value that looks like a secret hides as it is typed. Any other type waits until the value is complete.
     partial void OnTextChanged(string value)
     {
-        if (_opening || _takingPaste || !IsNew || !IsNamed)
+        if (_opening || _takingPaste)
         {
             return;
         }
 
-        PastedLines = OffersPastedLines ? ReadPastedLines(value) ?? [] : [];
+        Value.Say(string.Empty);
+
+        if (!IsNew || !IsNamed)
+        {
+            return;
+        }
 
         // The plain box can write its text once more after the value moved behind the mask.
         if (value.Length > 0 && TakesSecret && Value.HasValue)
@@ -351,91 +359,63 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         }
     }
 
-    /// <summary>
-    /// The <c>KEY=value</c> lines pasted into this new field while it has no name, each to become a field of its own with Add N fields, or the
-    /// whole paste kept as one value; empty while the field holds no such paste.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersPastedLines), nameof(PastedSummary), nameof(AddPastedLabel), nameof(TakesPaste))]
-    internal partial IReadOnlyList<PastedLine> PastedLines { get; private set; } = [];
+    /// <summary>What a paste into the field does, and its review while several lines wait.</summary>
+    internal FieldPaste Paste { get; }
 
-    /// <summary>Whether the paste's review shows: more than one line, which Add N fields splits.</summary>
-    internal bool OffersPastedLines => PastedLines.Count > 1;
-
-    /// <summary>"3 lines pasted".</summary>
-    internal string PastedSummary => Resources.UseText.LinesPasted(PastedLines.Count);
-
-    /// <summary>"Add 3 fields".</summary>
-    internal string AddPastedLabel => Resources.UseText.AddFields(PastedLines.Count);
-
-    /// <summary>Whether the value's box takes the lines of a paste: a Note's, and a new field's until it is named, so a pasted .env arrives whole.</summary>
-    internal bool TakesPaste => TakesLines || (IsNew && IsNamed && Name.Trim().Length == 0) || OffersPastedLines;
-
-    // Whether the person kept a paste as one value, after which it is never read as lines again.
-    private bool _keptWhole;
-
-    /// <summary>What Add N fields does: gives each pasted line after the first a field of its own and this field the first, then keeps the edit.</summary>
-    internal Func<EditedFieldRow, Task>? AddsPastedLines { get; init; }
-
-    /// <summary>Add N fields, from the paste's review.</summary>
-    internal AsyncRelayCommand AddPastedLinesCommand => _addPasted ??= new AsyncRelayCommand(() => AddsPastedLines?.Invoke(this) ?? Task.CompletedTask);
-
-    private AsyncRelayCommand? _addPasted;
-
-    /// <summary>Keep as one value, from the paste's review.</summary>
-    internal RelayCommand KeepPasteWholeCommand => _keepWhole ??= new RelayCommand(KeepPasteWhole);
-
-    private RelayCommand? _keepWhole;
-
-    /// <summary>Keep as one value: the paste stays this field's value, as a Note, for the person to name.</summary>
-    internal void KeepPasteWhole()
-    {
-        _keptWhole = true;
-        PastedLines = [];
-        TypeChoice = FieldTypeChoice.Of(FieldType.Note);
-    }
-
-    /// <summary>Takes the first pasted line as this field's name and value, after Add N fields gave the rest fields of their own.</summary>
-    internal void TakeFirstPastedLine()
-    {
-        var first = PastedLines[0];
-        PastedLines = [];
-        TakeLine(first);
-    }
-
-    // Whether a pasted line is being taken, so its name and value don't guess the type again or read the paste once more.
+    // Whether a pasted value is being put in place, so its name and value don't guess the type again.
     private bool _takingPaste;
 
-    /// <summary>Takes one pasted line as this field: its key the name, its guessed type, and its value where the type keeps it, a hidden one in the drawn editor.</summary>
-    internal void TakeLine(PastedLine line)
+    /// <inheritdoc/>
+    public bool TakesEnvLines => IsNew && IsNamed && Name.Trim().Length == 0;
+
+    /// <inheritdoc/>
+    public bool FollowsValue => IsNew && IsNamed && !_typeChosen;
+
+    /// <inheritdoc/>
+    public FieldType Reads(string value) => FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
+
+    void IPastedField.GuessType() => GuessType();
+
+    /// <inheritdoc/>
+    public void Hold(string value, FieldType type)
+    {
+        _takingPaste = true;
+        Text = string.Empty;
+        Value.Replace(value);
+        Type = type;
+        _takingPaste = false;
+    }
+
+    /// <inheritdoc/>
+    public void Keep(FieldType type) => TypeChoice = FieldTypeChoice.Of(type);
+
+    /// <inheritdoc/>
+    public void Take(PastedLine line, bool typing)
     {
         ArgumentNullException.ThrowIfNull(line);
 
+        var type = typing && !DrawsValue(line.Type) ? FieldType.Text : line.Type;
         _takingPaste = true;
+        Value.Clear();
         Text = string.Empty;
         Name = line.Name;
-        Type = line.Type;
-        _takingPaste = false;
+        _typeChosen = !line.IsTypeGuessed;
 
-        if (DrawsValue(Type))
+        if (DrawsValue(type) || DrawsValue(Type))
         {
-            Value.Replace(line.Value);
+            // The value follows the type to its own editor, so the one shown next holds it as it takes the keyboard.
+            Value.TakeFrom(line.Value);
+            Type = type;
         }
         else
         {
-            Text = line.Value;
-        }
-    }
-
-    // The KEY=value lines a paste holds, when the whole text is such lines and the field has no name yet; null otherwise.
-    private IReadOnlyList<PastedLine>? ReadPastedLines(string text)
-    {
-        if (_keptWhole || Name.Trim().Length > 0 || !text.Contains('=', StringComparison.Ordinal) || !DotEnv.TryParse(text, out var document) || document.Variables.Count == 0)
-        {
-            return null;
+            Type = type;
+            Text = line.Value.Compose();
         }
 
-        return [.. document.Variables.Select(variable => new PastedLine(variable.Key, variable.Value))];
+        _takingPaste = false;
+        OnPropertyChanged(nameof(IsTypeGuessed));
+        OnPropertyChanged(nameof(TypeChooser));
     }
 
     /// <summary>Whether the field is protected once saved.</summary>
@@ -451,7 +431,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
     /// <summary>The value of a field whose row takes text, a date or a checkbox; ignored on a masked row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
+    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
     internal partial string Text { get; set; }
 
     /// <summary>The date a date field holds, or null; written as its text in <see cref="FieldTypes.DateFormat"/>.</summary>
@@ -496,7 +476,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         : !FieldNameRules.IsWritable(name, out var error) ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".")
         : null;
 
-    internal bool HasNameProblem => NameProblem is not null;
+    /// <summary><see cref="NameProblem"/> once it is the person's to fix, which it isn't while the lines of a paste wait to name the field.</summary>
+    internal string? ShownNameProblem => Paste.IsOffered ? null : NameProblem;
+
+    internal bool HasNameProblem => ShownNameProblem is not null;
 
     /// <summary>Reject an unseen replacement or a short-lived code supplied in place of a setup key.</summary>
     internal string? ValueProblem() =>
@@ -561,11 +544,11 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
     {
         // Clearing the text and the name isn't typing, so neither guesses a type again.
         _opening = true;
+        Paste.Dispose();
         Value.Dispose();
         _openedText = _openedText is null ? null : string.Empty;
         Text = string.Empty;
         Name = string.Empty;
-        PastedLines = [];
         Linked = null;
     }
 }

@@ -84,7 +84,7 @@ public sealed class NewItemKeyboardTests
         const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
         using var shell = new RenderedShell("keypaste-new-item-leftover-");
         var (added, plain) = PlainField(shell);
-        await SwappedSecret.EnterAsync(shell.Window, plain, token, pasted);
+        await SwappedSecret.EnterAsync(shell, plain, token, pasted);
 
         Assert.Equal((FieldType.Secret, true, string.Empty), (added.Type, added.IsProtected, added.Value));
         Assert.True(added.Secret.Holds(token), "the masked input does not hold the token as it was entered");
@@ -166,11 +166,15 @@ public sealed class NewItemKeyboardTests
     [InlineData("2026-12-01", FieldType.Date)]
     [InlineData("true", FieldType.Checkbox)]
     [InlineData("https://eu.example.com", FieldType.Url)]
-    public Task A_pasted_value_is_typed_at_once(string pasted, FieldType type) => HeadlessSession.On(async () =>
+    public Task A_pasted_value_is_typed_once_left(string pasted, FieldType type) => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-new-item-pasted-");
         var (added, plain) = PlainField(shell);
-        await SwappedSecret.EnterAsync(shell.Window, plain, pasted, pasted: true);
+        await SwappedSecret.EnterAsync(shell, plain, pasted, pasted: true);
+
+        Assert.Equal(FieldType.Text, added.Type);
+        shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => ReferenceEquals(box.DataContext, added) && box.Classes.Contains("field-name")).Focus();
+        RenderedShell.Drain();
 
         Assert.Equal((type, pasted), (added.Type, added.ComposeValue()));
     });
