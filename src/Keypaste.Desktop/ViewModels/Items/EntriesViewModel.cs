@@ -1197,9 +1197,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>What an item's Import as variables does: previews its <c>.env</c> text in a project of the vault it is in; null offers nothing.</summary>
     internal Action<EntryName, AppVaultSession>? ImportAsVariables { get; init; }
 
-    /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
-    internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
-
     /// <summary>Opens New item in the vault in view, as the template's form.</summary>
     private void Open(ItemTemplate template)
     {
@@ -1254,11 +1251,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         var savedIn = form.SaveIn;
         var handBack = form.HandBack;
-
-        if (form.Template is { } made)
-        {
-            KindMade?.Invoke(made, savedIn.Session);
-        }
 
         NewItem = null;
         Error = null;

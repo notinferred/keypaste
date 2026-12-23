@@ -104,11 +104,8 @@ public sealed record AppSettings
     internal const string RetiredSearchSectionName = Upgrades.AppSettingsUpgrade.SearchSectionName;
 
     internal const string AccountVaultPathKey = "path";
-    internal const string KindsUsedSectionName = "new_item";
     internal const string QuickUnlockOffSectionName = "quick_unlock_off";
     internal const string QuickUnlockOffVaultKey = "vault";
-    internal const string KindsUsedVaultKey = "vault";
-    internal const string KindsUsedKey = "kinds";
     internal const string UpdatesSectionName = "updates";
     internal const string CheckForUpdatesKey = "check_automatically";
     internal const string InstallUpdatesKey = "install_automatically";
@@ -133,7 +130,6 @@ public sealed record AppSettings
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
     private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
-    private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
     private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
@@ -268,9 +264,6 @@ public sealed record AppSettings
     /// <summary>The version an update installed at the last quit, until the desktop app's first start on it says so; null otherwise.</summary>
     public string? UpdateInstalled { get; init; }
 
-    /// <summary>The kinds New item made last in each vault, most recent first; none until it makes one.</summary>
-    public IReadOnlyList<VaultKinds> KindsUsed { get; init; } = [];
-
     /// <summary>Whether minimizing the desktop app's window on Windows or Linux puts it in the tray rather than the taskbar; off until chosen.</summary>
     /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool MinimizeToTray { get; init; }
@@ -282,34 +275,6 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
     /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool HideFromCapture { get; init; }
-
-    /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
-    public const int VaultsKept = 8;
-
-    /// <summary>How many kinds a vault keeps in <see cref="KindsUsed"/>.</summary>
-    public const int KindsKept = 8;
-
-    /// <summary>The kinds New item made last in <paramref name="vault"/>, most recent first.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public IReadOnlyList<string> KindsUsedIn(string vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        return KindsUsed.FirstOrDefault(kept => ChosenVault.Same(kept.Vault, vault))?.Kinds ?? [];
-    }
-
-    /// <summary>
-    /// These preferences with <paramref name="kind"/> made last in <paramref name="vault"/>, keeping its <see cref="KindsKept"/> latest and the
-    /// <see cref="VaultsKept"/> vaults made in last.
-    /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> or <paramref name="kind"/> is null.</exception>
-    public AppSettings WithKindUsed(string vault, string kind)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(kind);
-
-        var kinds = KindsUsedIn(vault).Where(kept => !string.Equals(kept, kind, StringComparison.Ordinal)).Prepend(kind).Take(KindsKept).ToList();
-        return this with { KindsUsed = [.. KindsUsed.Where(kept => !ChosenVault.Same(kept.Vault, vault)).Append(new VaultKinds(vault, kinds)).TakeLast(VaultsKept)] };
-    }
 
     /// <summary>Whether the person turned Windows Hello or Touch ID off for <paramref name="vault"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
@@ -342,33 +307,6 @@ public sealed record AppSettings
         ArgumentNullException.ThrowIfNull(to);
 
         return QuickUnlockIsOff(from) ? WithQuickUnlockOff(from, false).WithQuickUnlockOff(to, true) : this;
-    }
-
-    /// <summary>These preferences without the kinds made last in <paramref name="vault"/>, as a vault forgotten leaves them.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public AppSettings WithoutKindsIn(string vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        return this with { KindsUsed = [.. KindsUsed.Where(kept => !ChosenVault.Same(kept.Vault, vault))] };
-    }
-
-    /// <summary>
-    /// These preferences with the kinds made last in <paramref name="from"/> named by <paramref name="to"/>, as a vault found elsewhere keeps them;
-    /// a vault <paramref name="to"/> already names keeps its own.
-    /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="from"/> or <paramref name="to"/> is null.</exception>
-    public AppSettings WithKindsMoved(string from, string to)
-    {
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(to);
-
-        var holdsBoth = KindsUsed.Any(kept => ChosenVault.Same(kept.Vault, to));
-        return this with
-        {
-            KindsUsed = [.. KindsUsed
-                .Where(kept => !(holdsBoth && ChosenVault.Same(kept.Vault, from)))
-                .Select(kept => ChosenVault.Same(kept.Vault, from) ? kept with { Vault = to } : kept)],
-        };
     }
 
     /// <summary>Reads the preferences.</summary>
@@ -541,23 +479,6 @@ public sealed record AppSettings
         if (off.Count > 0)
         {
             settings = settings with { QuickUnlockOff = off };
-        }
-
-        List<VaultKinds> kindsUsed = [];
-
-        foreach (var table in document.Tables.Where(IsKindsUsedSection))
-        {
-            if (TextOf(table, KindsUsedVaultKey) is { } written && ChosenVault.FullPath(written) is { } vault
-                && table.TryGet(KindsUsedKey, out var kinds) && kinds.Value.Kind == TomlValueKind.Array
-                && !kindsUsed.Exists(known => ChosenVault.Same(known.Vault, vault)))
-            {
-                kindsUsed.Add(new VaultKinds(vault, [.. kinds.Value.Items.Take(KindsKept)]));
-            }
-        }
-
-        if (kindsUsed.Count > 0)
-        {
-            settings = settings with { KindsUsed = kindsUsed };
         }
 
         return true;
@@ -808,12 +729,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
             }
 
-            foreach (var used in settings.KindsUsed.Where(used => writer.CanWrite(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment) && writer.CanWriteStrings(KindsUsedKey, used.Kinds)))
-            {
-                writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
-            }
-
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -929,7 +845,7 @@ public sealed record AppSettings
 
     private static bool IsQuickUnlockOffSection(TomlTable table) => string.Equals(table.Name, QuickUnlockOffSectionName, StringComparison.Ordinal);
 
-    private static bool IsKindsUsedSection(TomlTable table) => string.Equals(table.Name, KindsUsedSectionName, StringComparison.Ordinal);
+    private static bool IsRetiredKindsUsedSection(TomlTable table) => string.Equals(table.Name, Upgrades.AppSettingsUpgrade.KindsUsedSectionName, StringComparison.Ordinal);
 
     private static string? TextOf(TomlTable table, string key) =>
         table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Text ? pair.Value.Text : null;
@@ -986,11 +902,6 @@ public sealed record AppSettings
         TermsAgreed = table.TryGet(TermsKey, out var terms) && terms.Value.Kind == TomlValueKind.Text ? terms.Value.Text : null,
     };
 }
-
-/// <summary>The kinds New item made last in one vault, most recent first, as the app names them.</summary>
-/// <param name="Vault">The vault's full path.</param>
-/// <param name="Kinds">The kinds, most recent first.</param>
-public sealed record VaultKinds(string Vault, IReadOnlyList<string> Kinds);
 
 /// <summary>A release a check found offered, and when this computer first found it.</summary>
 /// <param name="Version">The release's version, as the feed named it.</param>

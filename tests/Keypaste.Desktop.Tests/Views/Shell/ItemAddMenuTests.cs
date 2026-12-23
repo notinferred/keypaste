@@ -18,8 +18,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Shell;
 
 /// <summary>
-/// The title bar's New is the one add control: it opens a menu of the common kinds and the kinds made last in the vault, then Project…, Folder…,
-/// Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N makes the kind the list shows, else a login.
+/// The title bar's New is the one add control: it opens a menu of the common kinds, then Project…, Folder…, Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N makes the kind the list shows, else a login.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
@@ -84,32 +83,6 @@ public sealed class ItemAddMenuTests
         Menus.Choose(menu, rows[1]);
         Assert.Equal(ItemTemplate.Password, items.NewItem!.Template);
         Assert.False(menu.IsOpen);
-    });
-
-    [Fact]
-    public Task The_menu_offers_the_kinds_made_last_in_the_vault_after_the_common_ones_and_remembers_them() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-item-add-recent-");
-        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-
-        foreach (var (kind, title) in new[] { (ItemTemplate.SshKey, "deploy"), (ItemTemplate.Wifi, "home"), (ItemTemplate.Login, "site") })
-        {
-            items.BeginAddOfKindCommand.Press(kind);
-            items.NewItem!.Title = title;
-            items.ConfirmAddCommand.Press();
-            RenderedShell.Drain();
-        }
-
-        var (menu, _) = shell.OpenMenu("NewButton");
-        var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
-
-        string[] expected = [.. TemplateChoice.Common.Select(kind => kind.Label), TemplateChoice.Of(ItemTemplate.Wifi).Label, TemplateChoice.Of(ItemTemplate.SshKey).Label, Strings.NewMenuProject, Strings.NewMenuFolder, Strings.NewMenuImport, Strings.GeneratePassword];
-        Assert.Equal(expected, rows.Select(row => row.Header));
-        Assert.Equal(expected, Menus.Rows(menu).Where(row => row.IsVisible && !row.Classes.Contains("heading")).Select(row => row.Header));
-        Assert.Equal(["Login", "Wifi", "SshKey"], shell.Shell.Preferences.Current.KindsUsedIn(shell.Session.VaultPath!).Take(3));
-
-        Menus.Choose(menu, rows[5]);
-        Assert.Equal(ItemTemplate.Wifi, items.NewItem!.Template);
     });
 
     // Each title bar on every system, since New sits at its left on Windows and Linux and at its right on macOS.
@@ -327,7 +300,7 @@ public sealed class ItemAddMenuTests
     });
 
     [Fact]
-    public Task In_a_place_of_one_kind_the_chord_and_the_menus_mark_name_its_kind() => HeadlessSession.On(() =>
+    public Task In_a_place_of_one_kind_the_chord_makes_its_kind_and_the_menu_stays_the_same() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-add-chord-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -335,8 +308,10 @@ public sealed class ItemAddMenuTests
         RenderedShell.Drain();
 
         var (menu, _) = shell.OpenMenu("NewButton");
-        var marked = menu.Items.OfType<MenuItem>().Where(row => row.InputGesture == new KeyGesture(Key.N, _command)).ToList();
-        Assert.Equal(ItemTemplate.ApiKey, Assert.Single(marked).CommandParameter);
+        Assert.Equal(TemplateChoice.Common.Select(kind => (object)kind.Template), menu.Items.OfType<MenuItem>().Select(row => row.CommandParameter).OfType<ItemTemplate>().Cast<object>());
+
+        // No row makes an API key, so none carries the chord.
+        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), row => row.InputGesture == new KeyGesture(Key.N, _command));
         menu.Hide();
         Menus.WaitOutTheExit(menu);
 
