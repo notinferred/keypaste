@@ -38,31 +38,107 @@ public sealed class AwayLockTests
     {
         using var fixture = new TempVault();
         using var running = await Running.UnlockedAsync(fixture);
-        var other = Path.Combine(fixture.Home, "other.kdbx");
-        using (var made = ClaimedVault.Create(other, TempVault.Password))
-        {
-            made.Save();
-        }
-
-        var second = running.App.Vaults!.Add(other);
-        using (var master = TempVault.Secret(TempVault.Password))
-        {
-            Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other, master.Value));
-        }
+        var second = running.AddUnlocked(fixture);
 
         await running.Shell.Clipboard.CopyAsync("SENTINEL-AWAY", "Password");
         Assert.Equal("SENTINEL-AWAY", running.Clipboard.Content);
-        List<VaultLockReason> locked = [];
-        running.App.Vaults.InView.Session.Locked += (_, why) => locked.Add(why);
-        second.Session.Locked += (_, why) => locked.Add(why);
+        System.Collections.Concurrent.ConcurrentQueue<VaultLockReason> locked = [];
+        running.App.Vaults!.InView.Session.Locked += (_, why) => locked.Enqueue(why);
+        second.Session.Locked += (_, why) => locked.Enqueue(why);
 
         running.Signal(signal);
 
+        await Eventually.HoldsAsync(() => running.Root is UnlockView && running.Clipboard.Content is null, TimeSpan.FromSeconds(10), "the lock left the shell or the copied value");
         Assert.False(running.App.Vaults.InView.Session.IsUnlocked);
         Assert.False(second.Session.IsUnlocked);
         Assert.Equal([Enum.Parse<VaultLockReason>(reason), Enum.Parse<VaultLockReason>(reason)], locked);
-        await Eventually.HoldsAsync(() => running.Root is UnlockView && running.Clipboard.Content is null, TimeSpan.FromSeconds(10), "the lock left the shell or the copied value");
     });
+
+    /// <summary>
+    /// The computer may sleep only once nothing of the vaults is left: judged at that moment, since what is still queued then is
+    /// what someone finds on waking. A counted copy leaves a use to save, and the key goes only once that save is done.
+    /// </summary>
+    [Fact]
+    public Task The_computer_sleeps_only_once_the_copy_the_key_and_the_vault_on_screen_are_gone() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        using var running = await Running.UnlockedAsync(fixture);
+        var vault = running.App.Vaults!.InView.Session.Unlocked!;
+        await running.Shell.Clipboard.CopyAsync("SENTINEL-AWAY", "Password");
+        Assert.True(running.App.Vaults.InView.Session.CountUse(new EntryName(string.Empty, "example")));
+        using var writing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        vault.WhileWriting = _ =>
+        {
+            writing.Set();
+            release.Wait(TimeSpan.FromSeconds(20));
+        };
+        (bool Shell, string? Copied, bool Key)? asleep = null;
+
+        // Ahead of anything still queued for the window, which would hide that it was.
+        var sleeping = running.System.SleepAsync(() => Dispatcher.UIThread.Invoke(
+            () => asleep = (running.Root is ShellView, running.Clipboard.Content, HoldsKey(vault)), DispatcherPriority.Send));
+        await Eventually.HoldsAsync(() => writing.IsSet, TimeSpan.FromSeconds(10), "the lock never saved the use");
+        var early = asleep;
+        release.Set();
+        await sleeping;
+
+        Assert.Null(early);
+        Assert.Equal((false, null, false), asleep);
+    });
+
+    /// <summary>
+    /// One vault still saving holds up neither the others' locks nor the computer past the system's limit; its save is never cut short,
+    /// and it locks once that save is done.
+    /// </summary>
+    [Fact]
+    public Task A_slow_save_holds_up_no_other_lock_and_reaches_the_file_before_its_vault_locks() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        using var running = await Running.UnlockedAsync(fixture);
+        var second = running.AddUnlocked(fixture);
+        var third = running.AddUnlocked(fixture);
+        var slow = running.App.Vaults!.InView.Session;
+        await running.Shell.Clipboard.CopyAsync("SENTINEL-AWAY", "Password");
+        using var writing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        slow.Unlocked!.WhileWriting = _ =>
+        {
+            writing.Set();
+            release.Wait(TimeSpan.FromSeconds(20));
+        };
+        var saving = slow.WriteAsync(vault => { vault.AddEntry(new VaultEntry { Title = "slow", Password = "x" }); return true; }, added => added);
+        await Eventually.HoldsAsync(() => writing.IsSet, TimeSpan.FromSeconds(10), "the save never started");
+        (bool Slow, bool Second, bool Third, string? Copied)? asleep = null;
+
+        var sleeping = running.System.SleepAsync(() => asleep = (slow.IsUnlocked, second.Session.IsUnlocked, third.Session.IsUnlocked, running.Clipboard.Content));
+        await Eventually.HoldsAsync(() => !second.Session.IsUnlocked && !third.Session.IsUnlocked && running.Clipboard.Content is null, TimeSpan.FromSeconds(5), "the slow save held up another vault's lock or the copied value");
+        Assert.Null(asleep);
+
+        running.System.Clock.Advance(running.System.Limit);
+        await sleeping;
+        Assert.Equal((true, false, false, null), asleep);
+
+        release.Set();
+        Assert.Equal(WriteOutcome.Saved, (await saving).Outcome);
+        await Eventually.HoldsAsync(() => !slow.IsUnlocked && running.Root is UnlockView, TimeSpan.FromSeconds(10), "the slow vault stayed open after its save");
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, slow.TryUnlock(fixture.Path_, master.Value));
+        Assert.NotNull(slow.Unlocked!.Find("slow"));
+    });
+
+    private static bool HoldsKey(Vault vault)
+    {
+        try
+        {
+            _ = vault.ReadUses();
+            return true;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+    }
 
     [Theory]
     [InlineData("sleep")]
@@ -91,7 +167,7 @@ public sealed class AwayLockTests
         Assert.Equal((signal != "sleep", signal != "screen"), (saved.LockOnSleep, saved.LockWithScreen));
 
         running.Signal(signal == "sleep" ? "screen" : "sleep");
-        Assert.False(running.App.Vaults.InView.Session.IsUnlocked);
+        await Eventually.HoldsAsync(() => !running.App.Vaults.InView.Session.IsUnlocked, TimeSpan.FromSeconds(10), "the lock left on did not lock");
     });
 
     /// <summary>
@@ -109,7 +185,7 @@ public sealed class AwayLockTests
         WindowInput.Drain();
         Assert.True(running.App.Vaults!.InView.Session.IsUnlocked);
 
-        running.Signal("sleep");
+        await running.System.SleepAsync();
         Assert.False(running.App.Vaults.InView.Session.IsUnlocked);
     });
 
@@ -247,11 +323,26 @@ public sealed class AwayLockTests
             return running;
         }
 
+        /// <summary>Another vault made in the same home, open beside the first.</summary>
+        internal OpenVault AddUnlocked(TempVault fixture)
+        {
+            var path = Path.Combine(fixture.Home, Guid.NewGuid().ToString("N") + ".kdbx");
+            using (var made = ClaimedVault.Create(path, TempVault.Password))
+            {
+                made.Save();
+            }
+
+            var place = App.Vaults!.Add(path);
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, place.Session.TryUnlock(path, master.Value));
+            return place;
+        }
+
         internal void Signal(string signal)
         {
             if (signal == "sleep")
             {
-                System.Sleep();
+                _ = System.SleepAsync();
             }
             else
             {

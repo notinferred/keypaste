@@ -347,6 +347,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Where the upgrade keeps its copy of the file, the home folder written as ~, while it asks.</summary>
     internal string UpgradeCopyFolder => UpgradeAsk is not null && _selectedPath is { } path ? Shown(HomeFolder.Shorten(VaultBackups.DirectoryFor(path))) : string.Empty;
 
+    // How many locks the session had had when the form asked.
+    private long _upgradeAskedAfter;
+
     // The vault the person said Upgrade now for, which the next unlock upgrades without asking again.
     private string? _upgradeAllowed;
 
@@ -358,6 +361,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [RelayCommand]
     internal async Task UpgradeNowAsync()
     {
+        // The password is still held for the ask, and a lock since then takes it back as it does an open vault.
+        if (_session.LocksSoFar != _upgradeAskedAfter)
+        {
+            NotNow();
+            return;
+        }
+
         var again = _upgradeAgain;
         _upgradeAgain = null;
         _upgradeAllowed = _selectedPath;
@@ -396,6 +406,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private void AskUpgrade(string path, Func<Task> again)
     {
         _upgradeAgain = again;
+        _upgradeAskedAfter = _session.LocksSoFar;
         UpgradeAsk = Core.Upgrades.UpgradeNotice.Ask(path);
     }
 
@@ -1139,7 +1150,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         var slot = HardwareKeySlot;
         var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
         _upgradeAllowed = null;
-        var outcome = await Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks)).ConfigureAwait(true);
+        var asked = _session.LocksSoFar;
+        var outcome = await Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked)).ConfigureAwait(true);
 
         CloseRestore();
         KeyfilePath = keyfile;
@@ -1235,7 +1247,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         {
             var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
             _upgradeAllowed = null;
-            var outcome = await Task.Run(() => _session.TryResume(path, asksBeforeUpgrade: asks)).ConfigureAwait(true);
+            var asked = _session.LocksSoFar;
+            var outcome = await Task.Run(() => _session.TryResume(path, asksBeforeUpgrade: asks, asked: asked)).ConfigureAwait(true);
 
             if (outcome == UnlockOutcome.NeedsUpgrade)
             {
@@ -1254,6 +1267,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             }
 
             Resumable = _session.CanResume(path);
+
+            if (outcome == UnlockOutcome.LockedMeanwhile)
+            {
+                return;
+            }
 
             // A cancel leaves the quick unlock where it stood, so the person can ask it again or choose the password.
             if (!(outcome == UnlockOutcome.QuickUnlockRefused && _session.LastQuickUnlock == QuickUnlockOutcome.Cancelled))
@@ -1373,7 +1391,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             var typed = _master.Length > 0;
             var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
             _upgradeAllowed = null;
-            var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot, asksBeforeUpgrade: asks))
+            var asked = _session.LocksSoFar;
+            var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked))
                 .ConfigureAwait(true);
 
             if (outcome == UnlockOutcome.NeedsUpgrade)
@@ -1403,6 +1422,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             {
                 Fail(HeldElsewhere());
                 ShowOwner();
+                ResetPassword();
+                return;
+            }
+
+            // The lock wins over the unlock, as over an open vault: the form is as it was before the password was typed.
+            if (outcome == UnlockOutcome.LockedMeanwhile)
+            {
                 ResetPassword();
                 return;
             }
@@ -1617,7 +1643,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             // window painting for a good fraction of a second.
             var keyfile = KeyfilePath;
             var slot = HardwareKeySlot;
-            var outcome = await Task.Run(() => _session.TryCreate(path, _new.Value, _confirm.Value, keyfile, slot))
+            var asked = _session.LocksSoFar;
+            var outcome = await Task.Run(() => _session.TryCreate(path, _new.Value, _confirm.Value, keyfile, slot, asked: asked))
                 .ConfigureAwait(true);
 
             if (outcome == VaultCreationOutcome.Created)
@@ -1626,8 +1653,17 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 ResetCreation();
                 IsCreating = false;
 
-                // A new vault starts with its password alone; Touch ID or Windows Hello keeps it at its first password unlock, as for any vault.
-                _unlocked();
+                // A lock that arrived meanwhile left the new vault locked, on its own unlock form. A new vault starts with its password alone;
+                // Touch ID or Windows Hello keeps it at its first password unlock, as for any vault.
+                if (_session.IsUnlocked)
+                {
+                    _unlocked();
+                }
+                else
+                {
+                    Offer(path, keyfile, slot);
+                }
+
                 return;
             }
 

@@ -265,7 +265,7 @@ internal sealed partial class App : Application, IDisposable
         _shortcuts = new Shortcuts(_window, _commands);
 
         _away = AwayFor?.Invoke();
-        _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAway) : null;
+        _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAwayAsync) : null;
 
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
@@ -1145,29 +1145,40 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Arms Lock on sleep and Lock when the screen locks against <paramref name="system"/>.</summary>
     /// <param name="system">What says the computer sleeps or its screen locked.</param>
     /// <param name="preferences">Where both settings are read, at each signal.</param>
-    /// <param name="lockNow">What a lock for that reason is.</param>
+    /// <param name="lockNow">What a lock for that reason is, complete once nothing of a vault is left.</param>
     /// <returns>The watch, which owns <paramref name="system"/> from here.</returns>
-    internal static AwayLock WatchAway(ISystemAway system, DesktopPreferences preferences, Action<VaultLockReason> lockNow)
+    internal static AwayLock WatchAway(ISystemAway system, DesktopPreferences preferences, Func<VaultLockReason, Task> lockNow)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(lockNow);
 
-        return new AwayLock(system, () => LockIf(preferences.LocksOnSleep, VaultLockReason.Slept), () => LockIf(preferences.LocksWithScreen, VaultLockReason.ScreenLocked));
+        return new AwayLock(system, () => LockIf(preferences.LocksOnSleep, VaultLockReason.Slept), () => _ = LockIf(preferences.LocksWithScreen, VaultLockReason.ScreenLocked));
 
-        void LockIf(bool on, VaultLockReason reason)
-        {
-            if (on)
-            {
-                lockNow(reason);
-            }
-        }
+        Task LockIf(bool on, VaultLockReason reason) => on ? lockNow(reason) : Task.CompletedTask;
     }
 
-    // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
-    private void LockWhileAway(VaultLockReason reason)
+    /// <summary>
+    /// Locks every vault as the computer sleeps or its screen locks, off the UI thread, so the clipboard and the window are given back
+    /// meanwhile whatever a vault still has to save.
+    /// </summary>
+    /// <returns>Completes once the copied value, each vault's key and the vault on screen are gone.</returns>
+    private async Task LockWhileAwayAsync(VaultLockReason reason)
     {
-        _vaults?.LockAll(reason);
+        // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
         _unlock?.CancelPendingRestore();
+
+        var clipboard = _shell?.Clipboard;
+        var locking = _vaults?.LockEachAsync(reason) ?? Task.CompletedTask;
+
+        if (clipboard is not null)
+        {
+            await Dispatcher.UIThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
+        }
+
+        await locking.ConfigureAwait(false);
+
+        // After what the locks queued for the window, and the layout it asked for.
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
     /// <summary>

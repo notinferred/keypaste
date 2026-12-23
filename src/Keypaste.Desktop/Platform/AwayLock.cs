@@ -8,14 +8,14 @@ namespace Keypaste.Desktop.Platform;
 internal sealed class AwayLock : IDisposable
 {
     private readonly ISystemAway _system;
-    private readonly Action _onSleep;
+    private readonly Func<Task> _onSleep;
     private readonly Action _onScreenLock;
 
     /// <param name="system">What says the computer sleeps or its screen locked; this disposes it.</param>
-    /// <param name="onSleep">What to do as the computer goes to sleep.</param>
+    /// <param name="onSleep">What to do as the computer goes to sleep, complete once it may.</param>
     /// <param name="onScreenLock">What to do when the screen locks.</param>
     /// <exception cref="ArgumentNullException">Any argument is null.</exception>
-    internal AwayLock(ISystemAway system, Action onSleep, Action onScreenLock)
+    internal AwayLock(ISystemAway system, Func<Task> onSleep, Action onScreenLock)
     {
         ArgumentNullException.ThrowIfNull(system);
         ArgumentNullException.ThrowIfNull(onSleep);

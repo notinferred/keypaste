@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 
 namespace Keypaste.Desktop.Platform;
 
@@ -17,6 +18,30 @@ internal static class UiThread
 
     /// <summary>Runs <paramref name="action"/> on the running app's UI thread, later.</summary>
     internal static void Post(Action action) => Application.Current?.Dispatcher.Post(action);
+
+    /// <summary>
+    /// Keeps the UI thread at its own work until <paramref name="work"/> is done or <paramref name="limit"/> passes, for a caller there that must
+    /// not return before then and whose work needs the thread.
+    /// </summary>
+    internal static void RunUntil(Task work, TimeSpan limit)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        if (work.IsCompleted || !IsCurrent)
+        {
+            return;
+        }
+
+        var frame = new DispatcherFrame();
+        _ = StopAsync();
+        Application.Current!.Dispatcher.PushFrame(frame);
+
+        async Task StopAsync()
+        {
+            await work.WaitAsync(limit).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            frame.Continue = false;
+        }
+    }
 
     /// <summary>Throws off the running app's UI thread.</summary>
     internal static void VerifyAccess() => Application.Current?.VerifyAccess();

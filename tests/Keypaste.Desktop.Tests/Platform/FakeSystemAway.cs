@@ -1,3 +1,4 @@
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Tests.Platform;
@@ -9,17 +10,25 @@ internal sealed class FakeSystemAway : ISystemAway
 
     public bool TellsScreenLock { get; set; } = true;
 
+    /// <summary>How long this computer waits for keypaste before it sleeps, on <see cref="Clock"/>.</summary>
+    internal TimeSpan Limit { get; } = TimeSpan.FromSeconds(4);
+
+    internal ManualClock Clock { get; } = new();
+
     internal bool Started { get; private set; }
 
     internal bool Disposed { get; private set; }
 
-    public event Action? Sleeping;
+    public event Func<Task>? Sleeping;
 
     public event Action? ScreenLocked;
 
     public void Start() => Started = true;
 
-    internal void Sleep() => Sleeping?.Invoke();
+    /// <summary>Puts the computer to sleep.</summary>
+    /// <param name="allowed">Told the moment keypaste lets it sleep.</param>
+    /// <returns>Completes once it has.</returns>
+    internal Task SleepAsync(Action? allowed = null) => BeforeSleep.FinishAsync(Sleeping, Limit, allowed ?? (() => { }), Clock);
 
     internal void LockScreen() => ScreenLocked?.Invoke();
 

@@ -51,7 +51,12 @@ internal sealed class VaultReads(Vault vault)
     private bool _closed;
     private ITimer? _deadline;
 
+    private readonly TaskCompletionSource _closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     internal Vault Vault => vault;
+
+    /// <summary>Completes once the copy is closed, and its key with it.</summary>
+    internal Task Closed => _closing.Task;
 
     /// <summary>Borrows the copy for a read. Call only while the session holds it, under the session's gate.</summary>
     internal VaultRead Borrow()
@@ -108,5 +113,6 @@ internal sealed class VaultReads(Vault vault)
         }
 
         vault.Dispose();
+        _closing.SetResult();
     }
 }

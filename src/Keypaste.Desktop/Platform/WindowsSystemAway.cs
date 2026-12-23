@@ -5,7 +5,8 @@ namespace Keypaste.Desktop.Platform;
 
 /// <summary>Windows's suspend notice and its session's lock notice, sent to a window of keypaste's own.</summary>
 /// <remarks>
-/// Windows gives an app about two seconds after the suspend notice and waits for no answer. It sends none before a
+/// Windows gives an app about two seconds to take the suspend notice and asks for no other answer, so the lock is waited for while the notice
+/// is being taken, with the window's own work still running. It sends none before a
 /// suspend forced by a critically low battery; the notice then comes as the computer resumes.
 /// </remarks>
 [SupportedOSPlatform("windows")]
@@ -19,19 +20,22 @@ internal sealed class WindowsSystemAway : ISystemAway
     private const uint _toAWindow = 0;
     private const uint _thisSession = 0;
 
+    /// <summary>How long taking the suspend notice waits for the lock, inside the two seconds Windows gives.</summary>
+    private static readonly TimeSpan _holdsSleepFor = TimeSpan.FromSeconds(1.5);
+
     private WindowsMessageWindow? _window;
     private IntPtr _power;
-    private bool _session;
+    private RetriedStart? _session;
     private bool _started;
 
     public bool TellsSleep => !_started || _power != IntPtr.Zero;
 
-    public bool TellsScreenLock => !_started || _session;
+    public bool TellsScreenLock => !_started || _session is { Failed: false };
 
     /// <summary>The window the notices reach, once started.</summary>
     internal IntPtr Window => _window?.Handle ?? IntPtr.Zero;
 
-    public event Action? Sleeping;
+    public event Func<Task>? Sleeping;
 
     public event Action? ScreenLocked;
 
@@ -43,7 +47,9 @@ internal sealed class WindowsSystemAway : ISystemAway
         if (_window is { Handle: var handle })
         {
             _power = RegisterSuspendResumeNotification(handle, _toAWindow);
-            _session = WTSRegisterSessionNotification(handle, _thisSession);
+
+            // At sign-in keypaste can start before the service that sends these does.
+            _session = new RetriedStart(() => WTSRegisterSessionNotification(handle, _thisSession), TimeProvider.System, UiThread.Post);
         }
     }
 
@@ -55,10 +61,16 @@ internal sealed class WindowsSystemAway : ISystemAway
             _power = IntPtr.Zero;
         }
 
-        if (_session)
+        if (_session is { } session)
         {
-            _ = WTSUnRegisterSessionNotification(Window);
-            _session = false;
+            session.Dispose();
+
+            if (session.Started)
+            {
+                _ = WTSUnRegisterSessionNotification(Window);
+            }
+
+            _session = null;
         }
 
         _window?.Dispose();
@@ -70,7 +82,12 @@ internal sealed class WindowsSystemAway : ISystemAway
         // A resume locks too, so a suspend whose notice Windows never sent still leaves the vaults locked.
         if (message == _powerBroadcast && what is _suspend or _resumeAutomatic)
         {
-            Sleeping?.Invoke();
+            var locking = Sleeping?.Invoke();
+
+            if (what == _suspend && locking is not null)
+            {
+                UiThread.RunUntil(locking, _holdsSleepFor);
+            }
         }
         else if (message == _sessionChange && what == _sessionLock)
         {

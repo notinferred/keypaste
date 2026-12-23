@@ -26,7 +26,11 @@ public sealed class WindowsSystemAwayTests
         var sleeps = 0;
         var locks = 0;
         using var away = new WindowsSystemAway();
-        away.Sleeping += () => sleeps++;
+        away.Sleeping += () =>
+        {
+            sleeps++;
+            return Task.CompletedTask;
+        };
         away.ScreenLocked += () => locks++;
         away.Start();
         Assert.Equal((true, true), (away.TellsSleep, away.TellsScreenLock));

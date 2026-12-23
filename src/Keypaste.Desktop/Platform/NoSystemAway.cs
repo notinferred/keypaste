@@ -11,7 +11,7 @@ internal sealed class NoSystemAway : ISystemAway
     {
     }
 
-    public event Action? Sleeping
+    public event Func<Task>? Sleeping
     {
         add { }
         remove { }

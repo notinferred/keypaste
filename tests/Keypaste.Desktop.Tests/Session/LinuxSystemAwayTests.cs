@@ -19,13 +19,13 @@ public sealed class LinuxSystemAwayTests
     {
         using var bus = PrivateBus.Start();
         using var login = await FakeLogin.StartAsync(bus.Address);
-        using var locking = new ManualResetEventSlim();
+        var locking = new TaskCompletionSource();
         using var away = new LinuxSystemAway(bus.Address, null, act => Task.Run(act));
         var entered = new TaskCompletionSource();
         away.Sleeping += () =>
         {
             entered.SetResult();
-            locking.Wait(_wait);
+            return locking.Task;
         };
         away.Start();
         await away.Listening.WaitAsync(_wait, Token);
@@ -37,7 +37,7 @@ public sealed class LinuxSystemAwayTests
         await entered.Task.WaitAsync(_wait, Token);
         Assert.False(released.IsCompleted, "the computer could sleep before the lock returned");
 
-        locking.Set();
+        locking.SetResult();
         await released.WaitAsync(_wait, Token);
 
         login.PrepareForSleep(false);
@@ -58,7 +58,11 @@ public sealed class LinuxSystemAwayTests
         var slept = 0;
         using var away = new LinuxSystemAway(bus.Address, bus.Address, act => act());
         away.ScreenLocked += () => Interlocked.Increment(ref heard);
-        away.Sleeping += () => Interlocked.Increment(ref slept);
+        away.Sleeping += () =>
+        {
+            Interlocked.Increment(ref slept);
+            return Task.CompletedTask;
+        };
         away.Start();
         await away.Listening.WaitAsync(_wait, Token);
 

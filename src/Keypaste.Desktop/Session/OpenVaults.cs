@@ -149,9 +149,12 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     internal OpenVault? Named(string name) =>
         Listed.FirstOrDefault(vault => PathOf(vault.Session) is { } path && string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.Ordinal));
 
-    /// <summary>Whether a lock for <paramref name="reason"/> locks every vault, as a person's lock and the app's do, rather than one vault's state.</summary>
+    /// <summary>
+    /// Whether one vault's lock for <paramref name="reason"/> locks every other after it, as a person's lock and the app's do, rather than one vault's
+    /// state. The computer's sleep and screen lock reach each vault on their own (<see cref="LockEachAsync"/>).
+    /// </summary>
     internal static bool LocksTogether(VaultLockReason reason) =>
-        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked or VaultLockReason.Shutdown;
+        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Closed or VaultLockReason.Shutdown;
 
     /// <summary>Opens a place for another vault: a locked session, with its own claim and authority on its own pipe, unlocked as the first is.</summary>
     /// <returns>The vault's place.</returns>
@@ -295,6 +298,17 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <summary>Locks every vault as <see cref="LockAll"/> does, on a thread of its own, for a lock asked on the UI thread.</summary>
     /// <returns>Completes once every vault's endpoint has stopped.</returns>
     internal Task LockAllAsync(VaultLockReason reason) => AppVaultSession.OnItsOwnThread(() => LockAll(reason));
+
+    /// <summary>Locks every vault at once, each on a thread of its own, so none waits for another that is still saving.</summary>
+    /// <param name="reason">Why: the computer's sleep or its screen lock.</param>
+    /// <returns>Completes once every vault has locked and none holds its key.</returns>
+    internal Task LockEachAsync(VaultLockReason reason) => Task.WhenAll(All.Select(vault => LockThenDropKeyAsync(vault.Session, reason)));
+
+    private static async Task LockThenDropKeyAsync(AppVaultSession session, VaultLockReason reason)
+    {
+        await session.LockAsync(reason).ConfigureAwait(false);
+        await session.KeyDropped.ConfigureAwait(false);
+    }
 
     /// <summary>Locks one vault and leaves every other as it is.</summary>
     /// <param name="vault">The vault.</param>

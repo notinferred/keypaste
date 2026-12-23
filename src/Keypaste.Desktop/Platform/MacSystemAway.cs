@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.Platform;
 
 /// <summary>macOS's sleep notice from IOKit, which waits for this app's answer, and the notice the login window posts as the screen locks.</summary>
 /// <remarks>
-/// macOS waits up to 30 seconds for the answer. Apple documents no notice for the
+/// macOS waits up to 30 seconds for the answer, which may come from any thread once the notice has been taken. Apple documents no notice for the
 /// screen lock; <c>com.apple.screenIsLocked</c> is the one macOS posts to every app that listens for it.
 /// </remarks>
 [SupportedOSPlatform("macos")]
@@ -20,6 +20,9 @@ internal sealed class MacSystemAway : ISystemAway
     private const uint _canSystemSleep = 0xE0000270;
     private const uint _systemWillSleep = 0xE0000280;
     private const uint _utf8 = 0x08000100;
+
+    /// <summary>How long the answer waits for the lock, inside the 30 seconds macOS waits for the answer.</summary>
+    internal static readonly TimeSpan HoldsSleepFor = TimeSpan.FromSeconds(20);
 
     // AppKit holds an app's distributed notices back while it is not in front, which is when a screen locks.
     private const nint _deliverImmediately = 4;
@@ -50,7 +53,7 @@ internal sealed class MacSystemAway : ISystemAway
 
     public bool TellsScreenLock => !_started || _center != IntPtr.Zero;
 
-    public event Action? Sleeping;
+    public event Func<Task>? Sleeping;
 
     public event Action? ScreenLocked;
 
@@ -95,25 +98,13 @@ internal sealed class MacSystemAway : ISystemAway
     /// <summary>What the system's power message calls for: a lock before a sleep it announces, and no objection to one it asks about.</summary>
     /// <param name="message">The message.</param>
     /// <param name="allow">Lets the computer sleep.</param>
-    internal void Answer(uint message, Action allow)
+    /// <returns>Completes once the message is answered.</returns>
+    internal Task AnswerAsync(uint message, Action allow) => message switch
     {
-        ArgumentNullException.ThrowIfNull(allow);
-
-        try
-        {
-            if (message == _systemWillSleep)
-            {
-                Sleeping?.Invoke();
-            }
-        }
-        finally
-        {
-            if (message is _systemWillSleep or _canSystemSleep)
-            {
-                allow();
-            }
-        }
-    }
+        _systemWillSleep => BeforeSleep.FinishAsync(Sleeping, HoldsSleepFor, allow),
+        _canSystemSleep => BeforeSleep.FinishAsync(null, HoldsSleepFor, allow),
+        _ => Task.CompletedTask,
+    };
 
     private IntPtr Observer => Marshal.GetFunctionPointerForDelegate(_onNotice);
 
@@ -121,7 +112,7 @@ internal sealed class MacSystemAway : ISystemAway
         Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(_coreFoundation), "kCFRunLoopCommonModes"));
 
     private void OnPower(IntPtr context, uint service, uint message, IntPtr argument) =>
-        Answer(message, () => _ = IOAllowPowerChange(_power, argument));
+        _ = AnswerAsync(message, () => _ = IOAllowPowerChange(_power, argument));
 
     private void OnNotice(IntPtr center, IntPtr observer, IntPtr name, IntPtr sender, IntPtr info) => ScreenLocked?.Invoke();
 

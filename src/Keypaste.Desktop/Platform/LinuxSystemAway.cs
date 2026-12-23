@@ -5,9 +5,9 @@ namespace Keypaste.Desktop.Platform;
 
 /// <summary>Linux's sleep notice from the login manager, held off until keypaste has locked, and the screen lock from it or from the desktop's own locker.</summary>
 /// <remarks>
-/// The login manager is systemd's or elogind's <c>org.freedesktop.login1</c>; without one Linux says nothing about sleep. GNOME and
-/// KDE tell it when their screens lock; Cinnamon, MATE and Xfce say so on the session bus themselves. A locker that tells neither, such as one
-/// started by a window manager's own shortcut, is one keypaste never hears.
+/// The login manager is systemd's or elogind's <c>org.freedesktop.login1</c>; without one Linux says nothing about sleep. It passes a screen
+/// lock on only when the desktop reports one to it, and says nothing about whether this desktop does, so <see cref="TellsScreenLock"/> can be
+/// true where no lock is ever heard. Cinnamon, MATE and Xfce say so on the session bus themselves.
 /// </remarks>
 internal sealed class LinuxSystemAway : ISystemAway
 {
@@ -17,6 +17,9 @@ internal sealed class LinuxSystemAway : ISystemAway
     private const string _session = "org.freedesktop.login1.Session";
     private const string _properties = "org.freedesktop.DBus.Properties";
     private const string _lockedHint = "LockedHint";
+    // The login manager waits 5 seconds unless a computer sets InhibitDelayMaxSec, and sleeps then whoever still holds it.
+    private static readonly TimeSpan _holdsSleepFor = TimeSpan.FromSeconds(4);
+
     private const string _why = "Locking the open vaults";
 
     private static readonly (string Service, string Path)[] _lockers =
@@ -32,7 +35,7 @@ internal sealed class LinuxSystemAway : ISystemAway
     private readonly Lock _gate = new();
     private DBusConnection? _onSystem;
     private DBusConnection? _onSession;
-    private SafeFileHandle? _hold;
+    private readonly SleepHold _hold = new();
     private bool _disposed;
 
     /// <param name="systemBus">The system bus's address, or null for none.</param>
@@ -52,7 +55,7 @@ internal sealed class LinuxSystemAway : ISystemAway
     /// <summary>Completes once both buses have answered or failed to.</summary>
     internal Task Listening { get; private set; } = Task.CompletedTask;
 
-    public event Action? Sleeping;
+    public event Func<Task>? Sleeping;
 
     public event Action? ScreenLocked;
 
@@ -63,8 +66,7 @@ internal sealed class LinuxSystemAway : ISystemAway
         lock (_gate)
         {
             _disposed = true;
-            _hold?.Dispose();
-            _hold = null;
+            _hold.Dispose();
             _onSystem?.Dispose();
             _onSession?.Dispose();
         }
@@ -156,7 +158,7 @@ internal sealed class LinuxSystemAway : ISystemAway
 
         if (signal.Value)
         {
-            _post(LockThenLetSleep);
+            _post(() => _ = _hold.LetGoAfterAsync(Sleeping, _holdsSleepFor));
         }
         else if (_onSystem is { } connection)
         {
@@ -168,39 +170,8 @@ internal sealed class LinuxSystemAway : ISystemAway
         }
     }
 
-    private void LockThenLetSleep()
-    {
-        try
-        {
-            Sleeping?.Invoke();
-        }
-        finally
-        {
-            lock (_gate)
-            {
-                _hold?.Dispose();
-                _hold = null;
-            }
-        }
-    }
-
     // Closing the handle the login manager gives is what lets the computer sleep; each wake takes another.
-    private async Task HoldSleepAsync(DBusConnection connection)
-    {
-        var hold = await InhibitAsync(connection).ConfigureAwait(false);
-
-        lock (_gate)
-        {
-            _hold?.Dispose();
-            _hold = hold;
-
-            if (_disposed)
-            {
-                _hold?.Dispose();
-                _hold = null;
-            }
-        }
-    }
+    private async Task HoldSleepAsync(DBusConnection connection) => _hold.Take(await InhibitAsync(connection).ConfigureAwait(false));
 
     private static Task<SafeFileHandle> InhibitAsync(DBusConnection connection)
     {

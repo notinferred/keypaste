@@ -11,15 +11,23 @@ public sealed class MacSystemAwayTests
     [InlineData(0xE0000280, "locked, allowed")]
     [InlineData(0xE0000270, "allowed")]
     [InlineData(0xE0000300, "")]
-    public void Sleep_waits_for_the_lock(uint message, string expected)
+    public async Task Sleep_waits_for_the_lock(uint message, string expected)
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "IOKit's power notices are macOS's.");
 #pragma warning disable CA1416 // The line above skips every other system.
         List<string> did = [];
         using var away = new MacSystemAway("com.keypaste.tests." + Guid.NewGuid().ToString("N"));
-        away.Sleeping += () => did.Add("locked");
+        var locking = new TaskCompletionSource();
+        away.Sleeping += async () =>
+        {
+            await locking.Task;
+            did.Add("locked");
+        };
 
-        away.Answer(message, () => did.Add("allowed"));
+        var answered = away.AnswerAsync(message, () => did.Add("allowed"));
+        Assert.Equal(expected.StartsWith("locked", StringComparison.Ordinal), !answered.IsCompleted);
+        locking.SetResult();
+        await answered;
 
         Assert.Equal(expected, string.Join(", ", did));
 #pragma warning restore CA1416

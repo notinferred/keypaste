@@ -222,8 +222,6 @@ public sealed class OpenVaultsTests : IDisposable
     [Theory]
     [InlineData(nameof(VaultLockReason.Manual))]
     [InlineData(nameof(VaultLockReason.Closed))]
-    [InlineData(nameof(VaultLockReason.Slept))]
-    [InlineData(nameof(VaultLockReason.ScreenLocked))]
     public void A_persons_lock_of_either_vault_locks_both(string kind)
     {
         UnlockBoth();
