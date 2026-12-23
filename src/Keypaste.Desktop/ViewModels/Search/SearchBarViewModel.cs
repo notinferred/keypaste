@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Search;
 /// </summary>
 /// <remarks>
 /// <b>Nothing here matches or copies.</b> The items come from <see cref="ISearchBarHost.Find"/>, which asks Core's
-/// <see cref="Vault.Search"/>, so a query never reads a value; folders, tags and websites are ranked by Core's <see cref="SearchMatcher"/>
+/// <see cref="Vault.SearchShown"/>, so a query never reads a hidden value; folders, tags and websites are ranked by Core's <see cref="SearchMatcher"/>
 /// over their names. A copy is the item pane's own command through the window's clearing clipboard. Recent searches are the host's, in
 /// memory for the vault in view and only once a search found something; none is written down.
 /// </remarks>
@@ -547,7 +547,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>
     /// An item's second line, such as "maya@acme.dev · tag work · in Work": its username, which tells same-named accounts apart and which
-    /// the search shortcut's promise names items by; the tags or website a search found it by; and where it is, the folder a search found
+    /// the search shortcut's promise names items by; the tags, website, field, attachment or notes a search found it by; and where it is, the folder a search found
     /// it in or its place (A13); with what matched marked.
     /// </summary>
     private (string Detail, IReadOnlyList<TextSpan> Marks) Detail(EntryRow item)
@@ -575,13 +575,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None).ToList() is { Count: > 0 } named)
         {
             var tags = UseText.MatchedTags(named.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-            Add(tags, item.TagMarksIn(tags));
+            Add(tags, item.LabelMarksIn(tags));
         }
 
         if (item.Fields.HasFlag(MatchedFields.Url) && !item.Fields.HasFlag(MatchedFields.Title) && !item.Fields.HasFlag(MatchedFields.Username))
         {
             Add(item.Site, []);
         }
+
+        Add(item.FoundInside, item.LabelMarksIn(item.FoundInside));
 
         if (item.FolderReason.Length > 0)
         {

@@ -327,7 +327,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor, draft);
+        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open, searched: true), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor, draft);
     }
 
     /// <summary>The + beside Smart groups: a new smart group in the vault in view.</summary>

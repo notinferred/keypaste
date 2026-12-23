@@ -75,7 +75,7 @@ public sealed class ListMatchTests : IDisposable
         Assert.Equal(["Bank  URL", "work/GitHub  URL"], Lines());
     }
 
-    /// <summary>The text takes the app's search terms, each narrowing the search, so a script finds what the search bar finds.</summary>
+    /// <summary>The text takes the app's search terms, each narrowing the search.</summary>
     [Fact]
     public void Search_terms_narrow_the_items_listed()
     {
@@ -88,6 +88,26 @@ public sealed class ListMatchTests : IDisposable
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.AssertExit(ExitCode.Success, Run("ls", "title:needle"));
+        Assert.Empty(Lines());
+    }
+
+    /// <summary>The app's search also finds an item by what its page shows; a terminal's output is kept and piped, so its search stays on names.</summary>
+    [Theory]
+    [InlineData("Region")]
+    [InlineData("eu-west")]
+    [InlineData("lease")]
+    [InlineData("needle-in-notes")]
+    [InlineData("API_KEY")]
+    public void A_field_a_shown_value_an_attachment_and_notes_find_nothing(string text)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.True(vault.SetFields(new EntryName("work", "GitHub"), [new FieldWrite("Region", "eu-west-1", Protect: false, FieldType.Text)]));
+            Assert.True(vault.AddAttachment(new EntryName("work", "GitHub"), "lease.pdf", new MemoryStream([1]), out _));
+            vault.Save();
+        }
+
+        _harness.AssertExit(ExitCode.Success, Run("ls", text));
         Assert.Empty(Lines());
     }
 

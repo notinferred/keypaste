@@ -125,7 +125,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal override string DisplayValue => Value switch
     {
         null => string.Empty,
-        _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture),
+        _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture),
         _ => DisplayTextSanitizer.Sanitize(Value, DisplayTextSanitizer.MaximumLength).Text,
     };
 

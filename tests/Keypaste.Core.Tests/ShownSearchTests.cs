@@ -1,0 +1,227 @@
+using System.Globalization;
+using System.Text;
+using KeePassLib;
+using KeePassLib.Security;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// What the app's search finds beyond names: an item by its fields' and attachments' names and by the values its page shows unmasked, never by one
+/// that starts hidden, since that a query found it would confirm it. The terminal's and agents' searches find none of it.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class ShownSearchTests : IDisposable
+{
+    private const string _master = "correct horse battery staple";
+
+    private static readonly EntryName _router = new("Home", "Router");
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-shown-search-").FullName;
+
+    private string VaultPath => Path.Combine(_directory, "vault.kdbx");
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Theory]
+    [InlineData("Region", MatchedFields.FieldName, "Region")]
+    [InlineData("eu-west", MatchedFields.FieldValue, "Region")]
+    [InlineData("status.example", MatchedFields.FieldValue, "Status page")]
+    [InlineData("support@", MatchedFields.FieldValue, "Support")]
+    [InlineData("2031-05", MatchedFields.FieldValue, "Warranty ends")]
+    [InlineData(null, MatchedFields.FieldValue, "Warranty ends")]
+    [InlineData("yes", MatchedFields.FieldValue, "Rented")]
+    [InlineData("Recovery codes", MatchedFields.FieldName, "Recovery codes")]
+    [InlineData("lease.pdf", MatchedFields.Attachment, "lease.pdf")]
+    public void An_item_is_found_by_what_its_page_shows_and_says_which_field_it_was(string? query, MatchedFields field, string label)
+    {
+        using var vault = Seeded();
+
+        // No query stands for the date as the page draws it, in this computer's month names. A phrase in quotes is one word.
+        query ??= new DateOnly(2031, 5, 17).ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture);
+        var match = Assert.Single(vault.SearchShown($"\"{query}\""));
+
+        Assert.Equal(_router with { Uuid = null }, match.Name with { Uuid = null });
+        Assert.Equal(field, match.Fields);
+        var mark = Assert.Single(match.Marks);
+        Assert.Equal(label, mark.Label);
+        Assert.Equal(field != MatchedFields.FieldValue, mark.Spans.Count > 0);
+    }
+
+    [Theory]
+    [InlineData("SENTINEL-password")]
+    [InlineData("SENTINEL-secret")]
+    [InlineData("SENTINEL-protected-text")]
+    [InlineData("SENTINEL-untyped")]
+    [InlineData("{REF:P@I:")]
+    [InlineData("SENTINEL-file")]
+    [InlineData("SENTINEL-issuer")]
+    [InlineData("JBSWY3DPEHPK3PXP")]
+    [InlineData("SENTINEL-content")]
+    [InlineData("KPEX_PASSKEY")]
+    [InlineData("SENTINEL-passkey")]
+    [InlineData("SENTINEL-history")]
+    [InlineData("SENTINEL-reserved")]
+    [InlineData("SENTINEL-deleted")]
+    public void An_item_is_never_found_by_what_its_page_hides(string hidden)
+    {
+        using var vault = Seeded();
+        Assert.Single(vault.SearchShown("eu-west"));
+
+        // Not whole, not begun, and not beside a word that does find the item.
+        Assert.Empty(vault.SearchShown(hidden));
+        Assert.Empty(vault.SearchShown(hidden[..^1]));
+        Assert.Empty(vault.SearchShown("Router " + hidden));
+        Assert.Empty(SavedSearchFinds(vault, hidden));
+    }
+
+    /// <summary>Notes follow the one rule that says whether a field starts hidden, so what search finds changes with it and never apart from it.</summary>
+    [Fact]
+    public void Notes_and_text_of_several_lines_are_found_only_while_the_rule_says_they_are_shown()
+    {
+        using var vault = Seeded();
+        vault.AddEntry(new VaultEntry { Title = "Me", GroupPath = "Home" });
+        var me = new EntryName("Home", "Me");
+        Assert.True(vault.SetKind(me, ItemKind.Identity));
+        Assert.True(vault.SetFields(me, [new FieldWrite(KindFieldNames.Address, "SENTINEL-address", Protect: false, FieldType.Text)]));
+
+        bool Hidden(EntryName item, string field, ItemKind kind) => FieldTypes.StartsHidden(vault.Fields(item)!.Single(held => held.Name == field), kind);
+
+        var note = new EntryField("Notes", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note };
+        Assert.Equal(FieldTypes.StartsHidden(note, ItemKind.None) ? 0 : 1, vault.SearchShown("SENTINEL-notes").Count);
+        Assert.Equal(Hidden(_router, "Memo", ItemKind.None) ? 0 : 1, vault.SearchShown("SENTINEL-memo").Count);
+        Assert.Equal(Hidden(me, KindFieldNames.Address, ItemKind.Identity) ? 0 : 1, vault.SearchShown("SENTINEL-address").Count);
+        Assert.Equal(FieldTypes.Of(FieldType.Note).StartsHidden, Hidden(me, KindFieldNames.Address, ItemKind.Identity));
+    }
+
+    /// <summary>A plain type holds only for the value keypaste typed: another app may since have put a secret there, so the page masks it and search drops it.</summary>
+    [Fact]
+    public void A_shown_value_another_app_replaced_is_no_longer_found()
+    {
+        using (var vault = Seeded())
+        {
+            Assert.Single(vault.SearchShown("eu-west"));
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, "Router", new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry =>
+            entry.Strings.Set("Region", new ProtectedString(false, "SENTINEL-put-by-another-app")));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Assert.Empty(reopened.SearchShown("SENTINEL-put"));
+        Assert.Single(reopened.SearchShown("Region"));
+    }
+
+    [Fact]
+    public void An_item_names_already_found_keeps_its_score_and_reason_and_one_found_inside_scores_below_every_name()
+    {
+        using var vault = Seeded();
+        vault.AddEntry(new VaultEntry { Title = "Region" });
+        vault.AddEntry(new VaultEntry { Title = "Path", Url = "https://example.test/x-region" });
+
+        foreach (var query in new[] { "region", "router", "home router", "r", "e", string.Empty })
+        {
+            var names = vault.Search(query);
+            var shown = vault.SearchShown(query);
+
+            foreach (var match in names)
+            {
+                var same = Assert.Single(shown, found => found.Uuid == match.Uuid);
+                Assert.Equal((match.Score, match.Fields), (same.Score, same.Fields));
+            }
+
+            var inside = shown.ExceptBy(names.Select(match => match.Uuid), match => match.Uuid).ToList();
+            Assert.All(inside, found => Assert.All(names, match => Assert.True(match.Score > found.Score, $"{query}: {found.Name.Title} ranks with {match.Name.Title}")));
+        }
+
+        Assert.Equal(["Region", "Path", "Router"], vault.SearchShown("region").OrderByDescending(match => match.Score).Select(match => match.Name.Title));
+    }
+
+    [Fact]
+    public void Words_may_be_found_some_in_names_and_some_inside_and_a_term_keeps_to_its_own_kind()
+    {
+        using var vault = Seeded();
+
+        var match = Assert.Single(vault.SearchShown("router eu-west"));
+        Assert.Equal(MatchedFields.Title | MatchedFields.FieldValue, match.Fields);
+        Assert.Empty(vault.SearchShown("title:eu-west"));
+        Assert.Empty(vault.SearchShown("router tag:other eu-west"));
+    }
+
+    [Fact]
+    public void A_saved_search_finds_what_the_search_finds()
+    {
+        using var vault = Seeded();
+
+        foreach (var query in new[] { "Region", "eu-west", "lease.pdf", "router eu-west", "nothing-holds-this" })
+        {
+            Assert.Equal(vault.SearchShown(query).Select(match => match.Uuid), SavedSearchFinds(vault, query));
+        }
+    }
+
+    /// <summary>The terminal's <c>ls</c> asks <see cref="Vault.Search"/> and an agent's <c>find_access</c> the index, and neither finds more than it did.</summary>
+    [Theory]
+    [InlineData("Region")]
+    [InlineData("eu-west")]
+    [InlineData("status.example")]
+    [InlineData("support@")]
+    [InlineData("2031-05")]
+    [InlineData("lease.pdf")]
+    [InlineData("SENTINEL-notes")]
+    [InlineData("SENTINEL-memo")]
+    public void The_terminal_and_agents_find_no_value_and_no_attachment(string query)
+    {
+        using var vault = Seeded();
+
+        Assert.Empty(vault.Search(query));
+
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(true, true, out var index));
+        var agent = AccessIndex.Find(index!, new AccessQuery { Text = query });
+
+        // An agent sees which fields it may ask for, so a field's name finds the item for it, as before.
+        Assert.Equal(query == "Region" ? 1 : 0, agent.Count);
+    }
+
+    private static IEnumerable<string> SavedSearchFinds(Vault vault, string query)
+    {
+        var group = SmartGroups.New("saved", [new SmartCondition(SmartRule.SearchFinds, query)]);
+        Assert.True(SmartGroups.Searches(group));
+        return SmartGroups.ItemsOf(vault, searched: true).Where(item => SmartGroups.Matches(group, item, DateTimeOffset.UtcNow, TimeZoneInfo.Utc)).Select(item => item.Name.Uuid!);
+    }
+
+    private Vault Seeded()
+    {
+        var vault = ClaimedVault.Create(VaultPath, _master);
+        vault.AddEntry(new VaultEntry { Title = "Old", GroupPath = "Home", Notes = "SENTINEL-deleted" });
+        vault.CreateEntry(
+            new VaultEntry { Title = _router.Title, GroupPath = _router.GroupPath, Username = "admin", Password = "SENTINEL-history", Notes = "SENTINEL-notes" },
+            [
+                new FieldWrite("Region", "eu-west-1", Protect: false, FieldType.Text),
+                new FieldWrite("Status page", "https://status.example.test", Protect: false, FieldType.Url),
+                new FieldWrite("Support", "support@example.test", Protect: false, FieldType.Email),
+                new FieldWrite("Warranty ends", "2031-05-17", Protect: false, FieldType.Date),
+                new FieldWrite("Rented", "true", Protect: false, FieldType.Checkbox),
+                new FieldWrite("Recovery codes", "SENTINEL-secret", Protect: true, FieldType.Secret),
+                new FieldWrite("Serial", "SENTINEL-protected-text", Protect: true, FieldType.Text),
+                new FieldWrite("Model", "SENTINEL-untyped", Protect: false),
+                new FieldWrite("Manual", "SENTINEL-file", Protect: false, FieldType.File),
+                new FieldWrite("Memo", "SENTINEL-memo", Protect: true, FieldType.Note),
+            ],
+            [],
+            "otpauth://totp/SENTINEL-issuer:admin?secret=JBSWY3DPEHPK3PXP&issuer=SENTINEL-issuer");
+        Assert.True(vault.AddAttachment(_router, "lease.pdf", new MemoryStream(Encoding.UTF8.GetBytes("SENTINEL-content")), out _));
+        Assert.True(vault.SetFields(_router, [new FieldWrite("Linked", "{REF:P@I:00000000000000000000000000000000}", Protect: false, FieldType.Reference)]));
+        vault.AddEntry(new VaultEntry { Title = "record", GroupPath = ReservedGroups.Tokens, Notes = "SENTINEL-reserved" });
+        vault.Save();
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("Home", "Old")));
+        vault.Save();
+        vault.Dispose();
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry =>
+        {
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "SENTINEL-password"));
+            entry.Strings.Set("KPEX_PASSKEY_USERNAME", new ProtectedString(false, "SENTINEL-passkey"));
+        });
+
+        return ClaimedVault.Open(VaultPath, _master);
+    }
+}

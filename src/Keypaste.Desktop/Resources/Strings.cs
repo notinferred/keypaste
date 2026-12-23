@@ -776,6 +776,10 @@ public static class Strings
     public static string MapGroupsIntoThisVault => Manager.GetString("MapGroupsIntoThisVault", CultureInfo.CurrentUICulture)!;
     public static string MarkedValue => Manager.GetString("MarkedValue", CultureInfo.CurrentUICulture)!;
     public static string MasterPassword => Manager.GetString("MasterPassword", CultureInfo.CurrentUICulture)!;
+    public static string MatchedAttachmentValue => Manager.GetString("MatchedAttachmentValue", CultureInfo.CurrentUICulture)!;
+    public static string MatchedAttachmentsValue => Manager.GetString("MatchedAttachmentsValue", CultureInfo.CurrentUICulture)!;
+    public static string MatchedFieldValue => Manager.GetString("MatchedFieldValue", CultureInfo.CurrentUICulture)!;
+    public static string MatchedFieldsValue => Manager.GetString("MatchedFieldsValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedTagValue => Manager.GetString("MatchedTagValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedTagsValue => Manager.GetString("MatchedTagsValue", CultureInfo.CurrentUICulture)!;
     public static string Maximize => Manager.GetString("Maximize", CultureInfo.CurrentUICulture)!;
