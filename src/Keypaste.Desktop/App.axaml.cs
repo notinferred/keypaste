@@ -470,6 +470,9 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
     internal Action? DockIconWithoutFocus { get; init; }
 
+    /// <summary>How the unlock card takes the keyboard over another app and gives it back.</summary>
+    internal ICardKeyboard CardKeyboard { get; init; } = new SystemCardKeyboard();
+
     /// <summary>The clock the app measures its waits by, Waiting to unlock and the unlock card's arming among them; a test replaces it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -1782,7 +1785,7 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>
     /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card
-    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so the master password goes
+    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard at once and keys after its second, so the master password goes
     /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
     /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of
     /// its own for the locked vault, which the shell follows once it opens. A window the person is in stays as it is.
@@ -1888,9 +1891,9 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        CloseUnlockCard();
+        var replaced = _unlockCard;
         unlock.Wake();
-        var card = new UnlockCardWindow(unlock, Clock);
+        var card = new UnlockCardWindow(unlock, Clock) { Keyboard = CardKeyboard };
         card.WatchCapture(_captureWarning);
         card.Closed += (_, _) =>
         {
@@ -1914,8 +1917,8 @@ internal sealed partial class App : Application, IDisposable
             }
         };
         _unlockCard = card;
-        card.Show();
-        card.Activate();
+        card.ShowOver(replaced);
+        replaced?.Close();
     }
 
     private void CloseUnlockCard()

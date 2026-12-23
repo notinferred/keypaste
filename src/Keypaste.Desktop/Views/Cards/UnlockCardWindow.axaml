@@ -56,7 +56,7 @@
             <TextBlock Text="{Binding QuickUnlockButtonLabel}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <StackPanel Classes="labelled">
+        <StackPanel Name="CardPasswordRow" Classes="labelled">
           <TextBlock Name="CardPasswordPrompt" Classes="label field-label" Text="{Binding CardPasswordLabel}" />
           <ctl:MaskedInput Name="Password"
                            Sink="{Binding MasterInput}"
@@ -72,7 +72,7 @@
         <TextBlock Name="CardMessage" Classes="claim-line unlock-message" Classes.error="{Binding IsError}" TextWrapping="Wrap"
                    IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                    ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
-        <Button Name="CardUnlock" Classes="answer primary unlock-wide" IsVisible="{Binding !OffersQuickUnlock}"
+        <Button Name="CardUnlock" Classes="answer primary unlock-wide awaits-more" IsVisible="{Binding !OffersQuickUnlock}"
                 Command="{Binding UnlockCommand}" AutomationProperties.Name="{x:Static res:Strings.Unlock}">
           <StackPanel Classes="face">
             <ctl:Spinner IsVisible="{Binding Busy}" />

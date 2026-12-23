@@ -1,0 +1,64 @@
+using System.Runtime.InteropServices;
+using Avalonia.Controls;
+
+namespace Keypaste.Desktop.Platform;
+
+/// <summary>
+/// The keyboard on Windows and Linux, which each asks for and may refuse. Windows gives the foreground only to a process it allows
+/// (<c>SetForegroundWindow</c>), so the window in front is read back; an X11 window manager may refuse too, but tells a window it is active
+/// only once it is, and puts back the window used before when one closes.
+/// </summary>
+internal sealed class SystemCardKeyboard : ICardKeyboard
+{
+    public void Show(Window card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        card.Show();
+        Take(card);
+    }
+
+    public void Take(Window card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        card.Activate();
+    }
+
+    public bool Holds(Window card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+
+        return card.IsActive
+            && (!OperatingSystem.IsWindows() || card.TryGetPlatformHandle() is not { HandleDescriptor: "HWND", Handle: var window } || GetForegroundWindow() == window);
+    }
+
+    public nint InUse()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return 0;
+        }
+
+        var window = GetForegroundWindow();
+        _ = GetWindowThreadProcessId(window, out var process);
+        return process == Environment.ProcessId ? 0 : window;
+    }
+
+    // Allowed, since the card in front is keypaste's; a window since closed is refused and Windows picks the next.
+    public void GiveBack(nint earlier)
+    {
+        if (OperatingSystem.IsWindows() && earlier != 0)
+        {
+            _ = SetForegroundWindow(earlier);
+        }
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hWnd);
+}

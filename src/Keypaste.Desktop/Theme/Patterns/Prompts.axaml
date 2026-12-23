@@ -646,14 +646,14 @@
   </Style>
 
   <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
-       more, as a picker's does for a pick, is greyed as any disabled button is. -->
-  <Style Selector="Border.claim.arming Button.answer:disabled /template/ ContentPresenter#PART_ContentPresenter">
+       more, as a picker's does for a pick or the unlock card's Unlock for the password, is greyed as any disabled button is. -->
+  <Style Selector="Border.claim.arming Button.answer:not(.awaits-more):disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
     <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
   </Style>
-  <Style Selector="Border.claim.arming Button.answer.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.claim.arming Button.answer.primary:not(.awaits-more):disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
   </Style>

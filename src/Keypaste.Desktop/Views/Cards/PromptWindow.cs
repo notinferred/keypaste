@@ -106,7 +106,7 @@ internal abstract class PromptWindow : Window
 
                 if (!IsActive)
                 {
-                    Activate();
+                    TakeKeyboard();
                 }
             }
         }, RoutingStrategies.Tunnel);
@@ -240,9 +240,12 @@ internal abstract class PromptWindow : Window
             WindowState = WindowState.Normal;
         }
 
-        Activate();
+        TakeKeyboard();
         StartFocus();
     }
+
+    /// <summary>Brings the window in front with the keyboard, as its platform gives it.</summary>
+    protected virtual void TakeKeyboard() => Activate();
 
     private bool AnswersRequest => DataContext is PromptViewModel;
 
@@ -271,7 +274,7 @@ internal abstract class PromptWindow : Window
         // A press on a prompt behind another window brings it forward and answers nothing, wherever it lands.
         if (!IsActive)
         {
-            Activate();
+            TakeKeyboard();
         }
 
         if (!e.Handled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && !IsOnButton(e.GetPosition(this)))
