@@ -295,6 +295,7 @@ public sealed class AgentActivityViewModelTests
         await model.Looking.WaitAsync(_connect, Token);
 
         Assert.Empty(model.Tools.Waiting);
+        Assert.Equal([claude, cursor], model.Tools.Results);
         Assert.StartsWith("Connected Claude Code to this vault.", claude.Message, StringComparison.Ordinal);
         Assert.StartsWith("Connected Cursor to this vault.", cursor.Message, StringComparison.Ordinal);
         Assert.Contains(tools.Runner.Changes, call => call.StartsWith("claude mcp add", StringComparison.Ordinal) && call.Contains("--client-label claude-code", StringComparison.Ordinal));

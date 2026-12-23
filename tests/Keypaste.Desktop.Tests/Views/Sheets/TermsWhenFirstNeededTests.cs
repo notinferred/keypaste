@@ -418,7 +418,7 @@ public sealed class TermsWhenFirstNeededTests
         Assert.All(TermsOfUse.Carried.Sections, section => Assert.Contains(section.Heading, shown));
 
         var paragraphs = terms.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.IsVisible).ToList();
-        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs), paragraphs.Select(block => block.Text));
+        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs).Select(words => words.StartsWith("- ", StringComparison.Ordinal) ? "• " + words[2..] : words), paragraphs.Select(block => block.Text));
         Key(terms, PhysicalKey.Tab);
         Assert.True(Named<Button>(terms, "OpenOnline").IsFocused);
         Key(terms, PhysicalKey.Tab);
