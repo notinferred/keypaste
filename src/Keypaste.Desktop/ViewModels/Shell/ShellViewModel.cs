@@ -1112,6 +1112,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
             Away = Away,
+            ShowFolderOf = _web is null ? null : ShowFolderOfAsync,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
@@ -2213,9 +2214,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ShowBackupAsync()
     {
-        if (UpgradeBackup is { } copy && Path.GetDirectoryName(copy) is { } folder && _web is not null)
+        if (UpgradeBackup is { } copy)
         {
-#pragma warning disable RS0030 // The backups folder the person asked to see with Show backup.
+            await ShowFolderOfAsync(copy).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Opens the folder holding <paramref name="path"/> in the file manager.</summary>
+    private async Task ShowFolderOfAsync(string path)
+    {
+        if (Path.GetDirectoryName(path) is { } folder && _web is not null)
+        {
+#pragma warning disable RS0030 // The folder of the vault or its backup, which the person asked to see.
             await _web.OpenAsync(new Uri(folder)).ConfigureAwait(true);
 #pragma warning restore RS0030
         }

@@ -1564,4 +1564,12 @@
   <data name="Revealing" xml:space="preserve"><value>Revealing</value></data>
   <data name="HideARevealedValueAfter" xml:space="preserve"><value>Hide a revealed value after</value></data>
   <data name="Clipboard" xml:space="preserve"><value>Clipboard</value></data>
+  <data name="Build" xml:space="preserve"><value>Build</value></data>
+  <data name="Legal" xml:space="preserve"><value>Legal</value></data>
+  <data name="PrivacyNotice" xml:space="preserve"><value>Privacy notice</value></data>
+  <data name="Licences" xml:space="preserve"><value>Licences</value></data>
+  <data name="LicenceNoWarranty" xml:space="preserve"><value>You may copy, change and share it under that licence, which follows whole. It comes with no warranty, to the extent the law permits.</value></data>
+  <data name="ShowInFinder" xml:space="preserve"><value>Show in Finder</value></data>
+  <data name="ShowInFileExplorer" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
 </root>

@@ -5,7 +5,9 @@ using Avalonia.Markup.Xaml;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.Views.Sheets;
 
 namespace Keypaste.Desktop.Views.Settings;
 
@@ -29,6 +31,18 @@ internal sealed partial class SettingsView : UserControl
             }
         };
         ShowZoom();
+
+        Reads("ReadTerms", () => LegalText.Terms);
+        Reads("ReadPrivacy", () => LegalText.Privacy);
+        Reads("ReadLicences", () => LegalText.Licences);
+    }
+
+    private readonly LegalTextOpener _texts = new();
+
+    private void Reads(string row, Func<LegalText> text)
+    {
+        var button = this.FindControl<Button>(row)!;
+        button.Click += (_, _) => _texts.Open(button, text());
     }
 
     /// <summary>Text size's choices: every zoom step, the first named Default; read each time a screen opens, so it shows the language in force.</summary>
@@ -52,6 +66,7 @@ internal sealed partial class SettingsView : UserControl
     {
         InterfaceZoom.Changed -= ShowZoom;
         base.OnDetachedFromVisualTree(e);
+        _texts.Close();
     }
 
     private void ShowZoom() => _textSize.SelectedItem = _textSizes.FirstOrDefault(choice => choice.Percent == InterfaceZoom.Percent);

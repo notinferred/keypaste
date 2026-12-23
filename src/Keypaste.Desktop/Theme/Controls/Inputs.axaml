@@ -114,6 +114,9 @@
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Margin" Value="{StaticResource KpQuietSelectGlyphMargin}" />
       </Style>
+      <Style Selector="^.quiet.wide /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Margin" Value="{StaticResource KpQuietSelectWideGlyphMargin}" />
+      </Style>
     </ControlTheme>
 
     <!-- A choice's row in its list, as a menu row (DX-030): menu-height, 10 in, radius r-small, in text2; pointed at, holding the keyboard or

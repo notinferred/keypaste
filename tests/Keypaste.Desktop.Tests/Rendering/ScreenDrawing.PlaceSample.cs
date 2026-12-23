@@ -184,7 +184,7 @@ internal static partial class ScreenDrawing
             using var search = SearchFromSample(directory, sample);
             using var crashes = CrashesFromSample(directory, sample);
             using var updates = UpdatesFromSample(directory, sample);
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock)
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, web: new DrawnWebLauncher())
             {
                 Crashes = crashes,
                 Updates = updates,

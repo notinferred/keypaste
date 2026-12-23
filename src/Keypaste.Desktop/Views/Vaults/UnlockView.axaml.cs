@@ -2,10 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
-using Avalonia.Threading;
-using Keypaste.Core.Terms;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Sheets;
 
@@ -16,7 +15,7 @@ internal sealed partial class UnlockView : UserControl
     private readonly FileDragData.Judged<bool> _judged = new();
     private readonly UnlockForm _form;
     private UnlockViewModel? _watched;
-    private TermsWindow? _terms;
+    private readonly LegalTextOpener _texts = new();
 
     public UnlockView()
     {
@@ -28,7 +27,7 @@ internal sealed partial class UnlockView : UserControl
         ((MenuFlyout)another.Flyout!).Opening += (menu, _) => ListOtherVaults((MenuFlyout)menu!);
 
         var terms = this.FindControl<Button>("ReadTerms")!;
-        terms.Click += (_, _) => OpenTerms(terms);
+        terms.Click += (_, _) => _texts.Open(terms, LegalText.Terms);
 
         AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -83,28 +82,11 @@ internal sealed partial class UnlockView : UserControl
         menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Keypaste.Desktop.Resources.Strings.OpenAVault, Command = model.BrowseCommand });
     }
 
-    // The terms of use over the window, to read and never to agree to: agreeing waits for an online service's first use.
-    private void OpenTerms(Button link)
-    {
-        if (_terms is not null || TopLevel.GetTopLevel(this) is not Window owner)
-        {
-            return;
-        }
-
-        _terms = new TermsWindow { DataContext = TermsOfUse.Carried };
-        _terms.Closed += (_, _) =>
-        {
-            _terms = null;
-            Dispatcher.UIThread.Post(() => link.Focus(), DispatcherPriority.Background);
-        };
-        _ = _terms.ShowDialog(owner);
-    }
-
     // A vault opening replaces this screen, and the terms' window must not stand over what comes next.
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _terms?.Close();
+        _texts.Close();
     }
 
     // A vault picked in the open panel or dropped here is opened by typing its password, so that is where focus goes.

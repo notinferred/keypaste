@@ -15,6 +15,7 @@ using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -227,7 +228,7 @@ public sealed partial class PlainWordsTests
         said.AddRange(Shown(notice, "the terms of use asked for"));
         notice.Close();
 
-        var terms = new TermsWindow { DataContext = TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         RenderedShell.Drain();
         said.AddRange(Shown(terms, "the terms of use"));

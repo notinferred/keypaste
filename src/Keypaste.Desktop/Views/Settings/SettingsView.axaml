@@ -430,6 +430,10 @@
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
                       <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ShowInFolder" Classes="ghost" IsVisible="{Binding OffersShowInFolder}"
+                                Command="{Binding ShowInFolderCommand}" Content="{Binding ShowInFolderLabel}" />
+                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Backups}">
                       <TextBlock Name="BackupsSummary" Classes="cell" Text="{x:Static res:Strings.ACopyBesideTheFileAtEachSave}" />
@@ -799,7 +803,7 @@
             <StackPanel Name="AboutSection" Classes="sections" IsVisible="{Binding ShowsAbout}">
 
               <!-- Updates: the switches, where they stand and Update now; nothing here opens over the person's work. -->
-              <StackPanel Classes="section" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Classes="section" IsVisible="{Binding ShowsThisCopy}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisCopy}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
@@ -824,7 +828,8 @@
                                       IsChecked="{Binding InstallUpdates}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}">
+                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}"
+                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
                       <StackPanel Classes="cell-lines">
                         <TextBlock Name="UpdateStatus" Classes="cell wraps"
                                    ctl:Announcer.Says="{Binding Status, FallbackValue=''}" Text="{Binding Status, FallbackValue=''}" />
@@ -848,6 +853,9 @@
                                 IsVisible="{Binding OffersUpdateNow, FallbackValue=False}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Build}" IsVisible="{Binding Build, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <SelectableTextBlock Name="BuildCommit" Classes="cell mono" Text="{Binding Build}" />
+                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>
@@ -861,6 +869,35 @@
                       <Button Name="OpenDiagnostics" Classes="ghost" Content="{x:Static res:Strings.DiagnosticsEllipsis}" Command="{Binding ShowDiagnosticsCommand}" />
                     </ctl:FieldRow.Actions>
                   </ctl:FieldRow>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Legal}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <Button Name="ReadTerms" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.TermsOfUse}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.TermsOfUse}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadPrivacy" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.PrivacyNotice}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.PrivacyNotice}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadLicences" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.Licences}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Licences}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                  </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>
             </StackPanel>

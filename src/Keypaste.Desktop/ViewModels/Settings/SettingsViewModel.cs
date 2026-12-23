@@ -205,6 +205,35 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Where the vault's file is, for This vault's Location row.</summary>
     internal string VaultLocation => _session.VaultPath is { } path ? Core.Approval.FolderAllowPrompt.ShownFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : string.Empty;
 
+    /// <summary>Opens the folder holding the file it is given; null where the shell can open none, and the row offers nothing.</summary>
+    internal Func<string, Task>? ShowFolderOf { get; init; }
+
+    internal bool OffersShowInFolder => ShowFolderOf is not null && _session.VaultPath is not null;
+
+    /// <summary>Show in Finder, in the words of the system the app runs on.</summary>
+#pragma warning disable CA1822 // A binding needs an instance's property.
+    internal string ShowInFolderLabel => DrawnSystem.Current switch
+    {
+        DesktopSystem.MacOS => Strings.ShowInFinder,
+        DesktopSystem.Windows => Strings.ShowInFileExplorer,
+        _ => Strings.ShowInFolder,
+    };
+
+    /// <summary>The commit this copy was built from, or null where the build recorded none and About leaves the row out.</summary>
+    internal string? Build => CoreInfo.Commit;
+#pragma warning restore CA1822
+
+    internal bool ShowsThisCopy => Updates is not null || Build is not null;
+
+    [RelayCommand]
+    private async Task ShowInFolderAsync()
+    {
+        if (ShowFolderOf is { } show && _session.VaultPath is { } path)
+        {
+            await show(path).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Opens Diagnostics, About's screen of its own; null where the shell composed none.</summary>
     internal Action? OpenDiagnostics { get; init; }
 

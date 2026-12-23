@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using Avalonia.Threading;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Terms;
 
 namespace Keypaste.Desktop.Views.Sheets;
 
@@ -13,7 +13,7 @@ internal sealed partial class TermsLink : UserControl
     /// <summary>keypaste's source code, which this link and the app's Help menu open.</summary>
     internal const string SourceAddress = "https://github.com/notinferred/keypaste";
 
-    private TermsWindow? _open;
+    private readonly LegalTextOpener _texts = new();
 
     public TermsLink()
     {
@@ -33,24 +33,16 @@ internal sealed partial class TermsLink : UserControl
 
     private void Open(Button link)
     {
-        if (_open is not null || DataContext is not TermsOfUse || TopLevel.GetTopLevel(this) is not Window owner)
+        if (DataContext is TermsOfUse terms)
         {
-            return;
+            _texts.Open(link, LegalText.Of(terms));
         }
-
-        _open = new TermsWindow { DataContext = DataContext };
-        _open.Closed += (_, _) =>
-        {
-            _open = null;
-            Dispatcher.UIThread.Post(() => link.Focus(), DispatcherPriority.Background);
-        };
-        _ = _open.ShowDialog(owner);
     }
 
     // A lock replaces the screen this link is on, and the modal window must not stand over the unlock screen.
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _open?.Close();
+        _texts.Close();
     }
 }

@@ -1,0 +1,41 @@
+<sheets:SheetWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    xmlns:terms="using:Keypaste.Desktop.Terms"
+                    x:Class="Keypaste.Desktop.Views.Sheets.LegalTextWindow"
+                    x:DataType="terms:LegalText"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="{Binding Name}"
+                    WindowStartupLocation="CenterOwner">
+
+  <ctl:SheetBox Classes="windowed" KeyboardNavigation.TabNavigation="Cycle">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel Classes="terms-head">
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+        <TextBlock Classes="sheets-sub" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+      </StackPanel>
+      <ScrollViewer Name="LegalText" Grid.Row="1" Classes="sheets-scroll terms" Focusable="True" AutomationProperties.Name="{Binding Name}">
+        <ItemsControl Classes="terms-blocks" Classes.long="{Binding IsLong}" ItemsSource="{Binding Blocks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="terms:LegalBlock">
+              <Panel>
+                <TextBlock Classes="terms-heading" Text="{Binding Text}" IsVisible="{Binding IsHeading}" />
+                <!-- The keyboard scrolls the document at one stop and reaches Close on the next Tab. -->
+                <SelectableTextBlock Classes="terms-text" Classes.first="{Binding FollowsHeading}" Text="{Binding Text}" IsVisible="{Binding !IsHeading}" IsTabStop="False" />
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Border Grid.Row="2" Classes="terms-foot">
+        <Grid Classes="sheet-foot">
+          <StackPanel>
+            <Button Name="Dismiss" Classes="primary" Content="{x:Static res:Strings.Close}" IsCancel="True" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </ctl:SheetBox>
+</sheets:SheetWindow>

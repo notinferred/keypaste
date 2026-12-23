@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.Views.Sheets;
@@ -85,7 +86,7 @@ public sealed class SheetWindowTests
                 Assert.True(body.Viewport.Height > 0, $"{window.Title} left no room for its text");
                 var footer = Assert.Single(window.GetVisualDescendants().OfType<Grid>(), grid => grid.Classes.Contains("sheet-foot"));
                 Assert.True(InWindow(body, window).Bottom <= InWindow(footer, window).Top);
-                if (window is TermsWindow)
+                if (window is LegalTextWindow)
                 {
                     var rule = Assert.Single(window.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("terms-foot"));
                     Assert.True(InWindow(body, window).Bottom <= InWindow(rule, window).Top);
@@ -151,7 +152,7 @@ public sealed class SheetWindowTests
         string[] expected = window switch
         {
             AboutWindow => ["Close"],
-            TermsWindow => ["Terms of use", "Close"],
+            LegalTextWindow => ["Terms of use", "Close"],
             TermsAgreementWindow => ["Read the terms", "Source code", "Cancel", "Agree"],
             _ => throw new InvalidOperationException(window.Title),
         };
@@ -162,7 +163,7 @@ public sealed class SheetWindowTests
     public Task The_reader_refits_when_zoom_or_the_working_area_changes() => HeadlessSession.On(() =>
     {
         var room = new ScreenArea(new PixelRect(0, 0, 1440, 900), 1);
-        var window = new TermsWindow { DataContext = TermsOfUse.Carried, OpensOn = () => room };
+        var window = new LegalTextWindow { DataContext = LegalText.Terms, OpensOn = () => room };
         window.Show();
         try
         {
@@ -245,7 +246,7 @@ public sealed class SheetWindowTests
     private static IEnumerable<SheetWindow> Windows()
     {
         yield return new AboutWindow();
-        yield return new TermsWindow { DataContext = TermsOfUse.Carried };
+        yield return new LegalTextWindow { DataContext = LegalText.Terms };
         yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingTurnsCrashReportsOn, () => { }) };
     }
 
