@@ -283,6 +283,20 @@ public sealed class FolderAdoptionTests : IDisposable
 
     /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
     [Fact]
+    public void Each_line_carries_what_the_reader_changed_in_its_value()
+    {
+        File.WriteAllText(_folder.File_(".env"), "CUT=kept #lost\nCALLBACK=${HOST}/back\nBOTH=${HOST} #lost\nPLAIN=value\nQUOTED=\"a #b\"\n");
+
+        var rows = Prepare().Rows.ToDictionary(row => row.Key, row => row.Notes);
+
+        Assert.Equal([DotEnvNoteKind.InlineCommentRemoved], rows["CUT"]);
+        Assert.Equal([DotEnvNoteKind.LiteralInterpolation], rows["CALLBACK"]);
+        Assert.Equal([DotEnvNoteKind.InlineCommentRemoved, DotEnvNoteKind.LiteralInterpolation], rows["BOTH"].Order());
+        Assert.Empty(rows["PLAIN"]);
+        Assert.Empty(rows["QUOTED"]);
+    }
+
+    [Fact]
     public void A_file_from_anywhere_imports_and_is_kept_byte_for_byte()
     {
         var file = _folder.File_("prod.env");

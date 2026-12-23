@@ -27,14 +27,19 @@
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
+      ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
       Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
       ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
       StackPanel.one-file               the file's table without its File row, so no hairline over Stage
-      Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, 10 under a table, a hairline over
-                                        each and under the last
-      Border.review-row                 one line, 38 high: its tick in 22, its name in 200, what saving does and its type at the end, 8 apart; quiet one
-                                        that writes nothing; TextBlock.review-status what saving does, CheckBox.review-link the link under it
-      TextBlock.review-note             a sentence under the lines, 12 under what is over it; next one that goes on from the last, in the ink, 6 under
+      Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
+                                        each and under the last, which ItemsControl.review-lines draws; from-table one that starts under a table,
+                                        where StackPanel.review-under-table puts the lines 10 under it or a new stage's name
+      Border.review-row                 one line, 38 high: its tick in 22, its name in 200 or as wide as the longest of the lines needs, wrapped past
+                                        the room it has, what saving does and its type at the end, 8 apart; quiet one that writes nothing;
+                                        TextBlock.review-status what saving does, CheckBox.review-link the link under it, TextBlock.review-reading
+                                        what reading the file changed in the value, under the name to the line's end, 8 over the next
+      TextBlock.review-note             a sentence under the lines, 12 under what is over it; next what converting does, in the ink, under
+                                        what scrolls
       ctl:Note.review-warning           what must be read before importing, 14 under the lines, its icon 14 in the tone and its words in the second ink
       Panel.no-variables                 a stage with no variable, 420 high; StackPanel.empty-links its two links, a dot between them
       ctl:HeaderRow.project-head        Items in each stage's title and Done, 12 apart
@@ -232,6 +237,9 @@
   <Style Selector="TextBlock.folder-path">
     <Setter Property="MaxWidth" Value="{StaticResource KpFolderPathMaxWidth}" />
   </Style>
+  <Style Selector="ContentControl.item-field-problem.page-end">
+    <Setter Property="Margin" Value="{StaticResource KpPageEndLineMargin}" />
+  </Style>
   <Style Selector="Grid.tag-problem">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
@@ -253,10 +261,13 @@
   <Style Selector="Panel.review-rows">
     <Setter Property="Margin" Value="{StaticResource KpReviewRowsMargin}" />
   </Style>
-  <Style Selector="Panel.review-rows.under-table">
+  <Style Selector="Panel.review-rows.from-table">
+    <Setter Property="Margin" Value="{StaticResource KpReviewRowsFromTableMargin}" />
+  </Style>
+  <Style Selector="StackPanel.review-under-table">
     <Setter Property="Margin" Value="{StaticResource KpReviewRowsUnderTableMargin}" />
   </Style>
-  <Style Selector="Panel.review-rows > ScrollViewer > StackPanel > ItemsControl:nth-child(1)">
+  <Style Selector="ItemsControl.review-lines">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>
@@ -265,13 +276,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
-  <Style Selector="Border.review-row > Grid">
+  <Style Selector="Border.review-row > ctl|ReviewGrid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
   </Style>
-  <Style Selector="Border.review-row > Grid > :is(Control)">
+  <Style Selector="Border.review-row > ctl|ReviewGrid > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- As wide as its box, so its focus ring is centred on it. -->
   <Style Selector="Border.review-row CheckBox">
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
@@ -281,7 +294,8 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewNamePad}" />
   </Style>
   <Style Selector="Border.review-row.quiet TextBlock.review-name">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
@@ -291,10 +305,15 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <Style Selector="Border.review-row TextBlock.review-reading">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewReadingMargin}" />
+  </Style>
   <Style Selector="Border.review-row CheckBox.review-link">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="Padding" Value="{StaticResource KpReviewLinkPad}" />
     <Setter Property="Margin" Value="{StaticResource KpReviewLinkMargin}" />
   </Style>
   <Style Selector="TextBlock.review-note">
@@ -306,7 +325,6 @@
   </Style>
   <Style Selector="TextBlock.review-note.next">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="Margin" Value="{StaticResource KpReviewNoteNextMargin}" />
   </Style>
   <Style Selector="ctl|Note.review-warning">
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />

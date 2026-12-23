@@ -18,6 +18,10 @@ internal sealed class FormKeys : AvaloniaObject
     public static readonly AttachedProperty<Func<string?>?> DraftProperty =
         AvaloniaProperty.RegisterAttached<FormKeys, Control, Func<string?>?>("Draft");
 
+    /// <summary>Whether Return does nothing outside the form's buttons, for one whose choice deletes something and so is made only on its own button.</summary>
+    public static readonly AttachedProperty<bool> OnlyButtonsProperty =
+        AvaloniaProperty.RegisterAttached<FormKeys, Control, bool>("OnlyButtons");
+
     /// <summary>Raised from a form whose Cancel finds a draft, for whatever holds it to ask whether to discard it; unhandled, the form cancels at once.</summary>
     public static readonly RoutedEvent<DiscardAskedEventArgs> DiscardAskedEvent =
         RoutedEvent.Register<FormKeys, DiscardAskedEventArgs>("DiscardAsked", RoutingStrategies.Bubble);
@@ -44,6 +48,10 @@ internal sealed class FormKeys : AvaloniaObject
 
     public static void SetDraft(Control control, Func<string?>? value) => control.SetValue(DraftProperty, value);
 
+    public static bool GetOnlyButtons(Control control) => control.GetValue(OnlyButtonsProperty);
+
+    public static void SetOnlyButtons(Control control, bool value) => control.SetValue(OnlyButtonsProperty, value);
+
     private static void Listen(Control form, AvaloniaPropertyChangedEventArgs change)
     {
         // Removed first because Confirm and Cancel each arrive here, and one form answers a key once.
@@ -53,15 +61,20 @@ internal sealed class FormKeys : AvaloniaObject
         form.AddHandler(InputElement.KeyDownEvent, OnReturnInChoice, RoutingStrategies.Tunnel);
     }
 
-    // A closed dropdown would take Return to open itself and a box to tick or untick itself, so each does only while the form cannot yet be confirmed.
+    // Return never ticks or unticks a box: only Space does. A closed dropdown takes Return to open itself while the form can't be confirmed.
     private static void OnReturnInChoice(object? sender, KeyEventArgs e)
     {
-        if (sender is Control form && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None
-            && e.Source is ComboBox { IsDropDownOpen: false } or CheckBox
-            && GetConfirm(form) is { } confirm && confirm.CanExecute(null))
+        if (sender is not Control form || e.Key != Key.Enter || e.Source is not (ComboBox { IsDropDownOpen: false } or CheckBox))
         {
-            confirm.Execute(null);
-            e.Handled = true;
+            return;
+        }
+
+        var confirms = e.KeyModifiers == KeyModifiers.None && GetConfirm(form)?.CanExecute(null) == true;
+        e.Handled = confirms || e.Source is CheckBox || GetOnlyButtons(form);
+
+        if (confirms)
+        {
+            GetConfirm(form)!.Execute(null);
         }
     }
 

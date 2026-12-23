@@ -8,6 +8,7 @@ using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -57,6 +58,112 @@ public sealed class EnvReviewTests
             (_imported, RenderedShell.EnvValue),
             shell.Session.Read(vault => (Held(vault, "NEW_KEY"), Held(vault, "STRIPE_KEY")), (string.Empty, string.Empty)));
     });
+
+    /// <summary>Converting deletes the file for good, so Return does it only on its own button: not as the review opens, nor on a line, which it never ticks again.</summary>
+    [Fact]
+    public Task Return_outside_the_buttons_changes_nothing_and_never_ticks_a_line() => WithReview((shell, project, source, unchanged) =>
+    {
+        Key(shell, PhysicalKey.Enter);
+        Key(shell, PhysicalKey.Enter);
+        Assert.False(shell.Named<ComboBox>("ReviewStage").IsDropDownOpen);
+        StillAsks();
+
+        Key(shell, PhysicalKey.Tab);
+        Key(shell, PhysicalKey.Enter);
+        Assert.True(Ticks(shell)[0].IsChecked);
+        StillAsks();
+
+        Key(shell, PhysicalKey.Space);
+        Assert.False(Ticks(shell)[0].IsChecked);
+
+        foreach (var modifiers in new[] { RawInputModifiers.None, RawInputModifiers.None, RawInputModifiers.Shift, RawInputModifiers.Control })
+        {
+            Key(shell, PhysicalKey.Enter, modifiers);
+            Assert.False(Ticks(shell)[0].IsChecked, "Return ticked the line left out");
+            StillAsks();
+        }
+
+        void StillAsks()
+        {
+            Assert.True(project.Folder.IsReviewingMove, "Return answered the review");
+            Assert.True(File.Exists(source));
+            unchanged();
+        }
+    });
+
+    [Fact]
+    public Task Return_on_its_own_button_converts() => WithReview((shell, project, source, _) =>
+    {
+        for (var press = 0; !shell.Named<Button>("ConfirmMove").IsFocused; press++)
+        {
+            Assert.True(press < 12, "Tab never reached Import and convert to references");
+            Key(shell, PhysicalKey.Tab);
+        }
+
+        Key(shell, PhysicalKey.Enter);
+        Eventually.Holds(() => { shell.Settle(); return !project.Folder.IsReviewingMove && !File.Exists(source); }, TimeSpan.FromSeconds(10), "the conversion never finished");
+        Assert.Equal(_imported, shell.Session.Read(vault => Held(vault, "STRIPE_KEY"), string.Empty));
+    });
+
+    /// <summary>A value cut at a comment, or holding a name keypaste doesn't fill in, is said on its line before the only full copy can go.</summary>
+    [Fact]
+    public Task A_line_says_what_the_reader_changed_in_it_and_never_the_value() => WithReview((shell, _, _, _) =>
+    {
+        var rows = shell.Named<ItemsControl>("MoveRows");
+        var cut = Said("CUT_KEY");
+        var literal = Said("LITERAL_KEY");
+        Assert.Contains(cut, text => text.Contains(" #", StringComparison.Ordinal) && text.Contains("quot", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(literal, text => text.Contains("${", StringComparison.Ordinal));
+        Assert.DoesNotContain(Said("PLAIN_KEY"), text => text.Contains('#', StringComparison.Ordinal) || text.Contains('$', StringComparison.Ordinal));
+        Assert.Contains(" #", AutomationProperties.GetHelpText(Ticks(shell).Single(tick => Named(tick) == "CUT_KEY")), StringComparison.Ordinal);
+        AutomationSurface.AssertNothingExposes(shell.Window, _imported);
+        AutomationSurface.AssertNothingExposes(shell.Window, "SENTINEL-CUT");
+        Assert.DoesNotContain(cut.Concat(literal), text => text.Contains("SENTINEL", StringComparison.Ordinal));
+
+        List<string> Said(string key) =>
+            [.. rows.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.DataContext is EnvPastePreviewRow row && row.Key == key).Select(text => text.Text ?? string.Empty)];
+    }, $"PLAIN_KEY={_imported}\nCUT_KEY={_imported} # SENTINEL-CUT\nLITERAL_KEY={_imported}${{HOME}}\n");
+
+    /// <summary>What converting deletes is said beside its button at every size and zoom, never scrolled away from it.</summary>
+    [Theory]
+    [InlineData(1280, 800, 100)]
+    [InlineData(1280, 800, 200)]
+    [InlineData(720, 520, 100)]
+    [InlineData(720, 520, 125)]
+    [InlineData(720, 520, 150)]
+    [InlineData(720, 520, 200)]
+    public Task What_converting_deletes_stays_in_view_with_its_button(int width, int height, int zoom) => WithReview((shell, project, _, _) =>
+    {
+        InterfaceZoom.Set(zoom);
+
+        try
+        {
+            shell.Window.Width = width;
+            shell.Window.Height = height;
+            shell.Settle();
+
+            var caption = shell.Named<TextBlock>("ConvertCaption");
+            var convert = shell.Named<Button>("ConfirmMove");
+            Assert.EndsWith("You can’t undo this.", caption.Text, StringComparison.Ordinal);
+            Assert.True(convert.IsEffectivelyEnabled);
+            Assert.True(caption.IsEffectivelyVisible);
+            Assert.Null(caption.FindAncestorOfType<ScrollViewer>()?.FindAncestorOfType<SheetBox>());
+            var (said, button, sheet) = (In(shell, caption), In(shell, convert), In(shell, convert.FindAncestorOfType<SheetBox>()!));
+            var window = new Rect(shell.Window.ClientSize);
+            Assert.True(window.Contains(said) && sheet.Contains(said), $"the sentence is at {said} in a sheet at {sheet} and a window of {window}");
+            Assert.True(window.Contains(button) && sheet.Contains(button), $"the button is at {button} in a sheet at {sheet} and a window of {window}");
+            Assert.True(said.Bottom <= button.Top, $"the sentence ends at {said.Bottom}, under the button's top at {button.Top}");
+
+            Ticks(shell)[0].Command!.Execute(null);
+            shell.Settle();
+            Assert.False(caption.IsEffectivelyVisible);
+            Assert.False(convert.IsEffectivelyEnabled);
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    }, string.Join('\n', Enumerable.Range(0, 20).Select(at => $"NAME_{at}={_imported}")));
 
     [Fact]
     public Task Escape_closes_the_review_and_changes_nothing() => WithReview((shell, project, source, unchanged) =>
@@ -108,14 +215,14 @@ public sealed class EnvReviewTests
         Assert.True(rows.Viewport.Height >= 100, $"the lines have {rows.Viewport.Height} to show in");
     });
 
-    private static Task WithReview(Action<RenderedShell, EnvProjectViewModel, string, Action> check) => HeadlessSession.On(() =>
+    private static Task WithReview(Action<RenderedShell, EnvProjectViewModel, string, Action> check, string? text = null) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-env-review-");
         var project = shell.OpenProject();
         var path = shell.Session.VaultPath!;
         var before = File.ReadAllBytes(path);
         var source = Path.Combine(shell.Home, FolderEnvScan.DotEnvName);
-        File.WriteAllText(source, $"STRIPE_KEY={_imported}\nNEW_KEY={_imported}\n");
+        File.WriteAllText(source, text ?? $"STRIPE_KEY={_imported}\nNEW_KEY={_imported}\n");
         project.Folder.ReviewFile(source);
         shell.Settle();
         Assert.True(project.Folder.IsReviewingMove);
@@ -130,10 +237,13 @@ public sealed class EnvReviewTests
 
     private static string Named(CheckBox tick) => ((EnvPastePreviewRow)tick.DataContext!).Key;
 
-    private static void Key(RenderedShell shell, PhysicalKey key)
+    private static Rect In(RenderedShell shell, Control control) =>
+        new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
+
+    private static void Key(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
-        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyPressQwerty(key, modifiers);
+        shell.Window.KeyReleaseQwerty(key, modifiers);
         shell.Settle();
     }
 }

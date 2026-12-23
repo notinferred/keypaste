@@ -489,7 +489,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         // A line refused for the type chosen on it says so itself.
         MoveRefusal = adoption.Rows.Count == 0 && adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
         MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
-        MoveRows = _choices.Rows(adoption.Rows, _project, adoption.Stage);
+        MoveRows = [.. _choices.Rows(adoption.Rows, _project, adoption.Stage).Zip(adoption.Rows, (shown, row) => shown with { Reading = UseText.Reading(row.Notes) })];
         GitWarning = GitWarningFor(adoption, Shown(file));
         RefreshLinkReview();
         DeleteWarning = UseText.DeleteSourceWarning(DisplayTextSanitizer.SanitizeLine(file),

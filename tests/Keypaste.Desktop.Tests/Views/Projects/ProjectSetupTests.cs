@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -241,6 +242,7 @@ public sealed class ProjectSetupTests
         {
             if (action == "Return")
             {
+                button.Focus(NavigationMethod.Tab);
                 WindowInput.Enter(window);
             }
             else
@@ -376,6 +378,11 @@ public sealed class ProjectSetupTests
         Assert.True(Named<Button>("ConfirmMove").IsEffectivelyEnabled);
         if (action == "Return")
         {
+            // Converting deletes the file, so Return in the field does nothing and on the button converts.
+            WindowInput.Enter(window);
+            Assert.True(review.IsReviewingMove);
+            Assert.True(File.Exists(source));
+            Assert.True(Named<Button>("ConfirmMove").Focus(NavigationMethod.Tab));
             WindowInput.Enter(window);
         }
         else

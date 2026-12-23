@@ -44,6 +44,32 @@ public sealed class PasteReviewTests
         Assert.True(project.Paste.IsPreviewing);
     });
 
+    /// <summary>Return saves a paste from any line, since it deletes nothing, and does nothing while every line is left out.</summary>
+    [Fact]
+    public Task Return_on_a_line_saves_and_never_ticks_it() => WithReview((shell, project, unchanged) =>
+    {
+        foreach (var key in new[] { "STRIPE_KEY", "NEW_KEY" })
+        {
+            Assert.True(Tick(shell, key).Focus(NavigationMethod.Tab));
+            Key(shell, PhysicalKey.Space);
+            Assert.False(Tick(shell, key).IsChecked);
+        }
+
+        Key(shell, PhysicalKey.Enter);
+        Assert.False(Tick(shell, "NEW_KEY").IsChecked, "Return ticked the line left out");
+        Assert.True(project.Paste.IsPreviewing);
+        unchanged();
+
+        Key(shell, PhysicalKey.Space);
+        Assert.True(Tick(shell, "NEW_KEY").IsChecked);
+        Key(shell, PhysicalKey.Enter);
+        Eventually.Holds(() => { shell.Settle(); return !project.Paste.IsPreviewing; }, TimeSpan.FromSeconds(10), "Return never saved the paste");
+        Assert.Equal(
+            ["NEW_KEY", "STRIPE_KEY"],
+            shell.Session.Read(vault => EnvResolution.List(vault, "billing", "dev").Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal).ToList(), []));
+        Assert.Equal(RenderedShell.EnvValue, shell.Session.Read(vault => EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables.Single(variable => variable.Key == "STRIPE_KEY").Value, string.Empty));
+    });
+
     [Fact]
     public Task The_keyboard_starts_in_the_review_and_stays_in_it_until_Escape_which_saves_nothing() => WithReview((shell, project, unchanged) =>
     {

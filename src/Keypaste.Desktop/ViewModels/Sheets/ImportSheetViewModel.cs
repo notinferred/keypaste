@@ -19,6 +19,23 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
     private readonly ImportDestinations _open;
     private readonly Action _close;
 
+    /// <summary>The sheet for an item whose text holds the variables: there is no file to choose, only the project.</summary>
+    /// <param name="sub">Which item, and the vault it is in.</param>
+    /// <param name="projects">The vault's projects, by name.</param>
+    /// <param name="open">Reviews the item's text in the project chosen.</param>
+    /// <param name="close">Closes the sheet.</param>
+    internal ImportSheetViewModel(string sub, IReadOnlyList<string> projects, Action<string> open, Action close)
+    {
+        Title = Strings.ImportAsVariables;
+        Sub = sub;
+        Projects = projects;
+        _pick = new ImportPickers(static () => Task.FromResult<string?>(null), static () => Task.FromResult<string?>(null));
+        _open = new ImportDestinations(static _ => { }, (project, _) => open(project));
+        _close = close;
+        ChoosesFile = false;
+        Kind = ImportKind.DotEnv;
+    }
+
     /// <param name="vault">The vault the items come into, by name.</param>
     /// <param name="projects">The vault's projects, by name.</param>
     /// <param name="project">The project in view, or null.</param>
@@ -34,6 +51,11 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
         _open = open;
         _close = close;
     }
+
+    internal string Title { get; } = Strings.Import;
+
+    /// <summary>Whether the sheet asks what kind of file and which; an item's own text is neither.</summary>
+    internal bool ChoosesFile { get; } = true;
 
     /// <summary>"Items come into the Personal vault."</summary>
     internal string Sub { get; }
@@ -96,9 +118,9 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
 
     internal bool HasProjectProblem => ProjectProblem is not null;
 
-    private bool GoesIntoProject => IsDotEnv && !File.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+    private bool GoesIntoProject => !ChoosesFile || IsDotEnv && !File.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
 
-    private bool CanContinue => HasFile && (!GoesIntoProject || (!string.IsNullOrWhiteSpace(Project) && !HasProjectProblem));
+    private bool CanContinue => (HasFile || !ChoosesFile) && (!GoesIntoProject || (!string.IsNullOrWhiteSpace(Project) && !HasProjectProblem));
 
     // A radio button also reports being let go, which says nothing about the one chosen in its place.
     private void Choose(ImportKind kind, bool chosen)

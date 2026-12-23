@@ -50,6 +50,9 @@ public sealed record EnvPasteRow(string Key, int Line, EnvPasteChange Change, st
     /// <summary>Whether the person left it out, so the save writes nothing for it.</summary>
     public bool IsLeftOut { get; init; }
 
+    /// <summary>What the reader changed or left as it is in the line's value, such as a removed inline comment.</summary>
+    public IReadOnlyList<DotEnvNoteKind> Notes { get; init; } = [];
+
     /// <inheritdoc/>
     public bool Equals(EnvPasteRow? other) =>
         other is not null
@@ -63,7 +66,8 @@ public sealed record EnvPasteRow(string Key, int Line, EnvPasteChange Change, st
         && TypeGuessed == other.TypeGuessed
         && LinkTo == other.LinkTo
         && IsLinked == other.IsLinked
-        && IsLeftOut == other.IsLeftOut;
+        && IsLeftOut == other.IsLeftOut
+        && Notes.SequenceEqual(other.Notes);
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Key, Line, Change, Reason, AlsoIn.Count, Entry, Type, IsLinked);

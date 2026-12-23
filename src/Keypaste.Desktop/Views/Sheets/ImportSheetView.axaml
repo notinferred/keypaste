@@ -4,20 +4,21 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Sheets.ImportSheetView"
-             x:DataType="sheetsvm:ImportSheetViewModel">
+             x:DataType="sheetsvm:ImportSheetViewModel"
+             ClipToBounds="False">
 
   <!-- DESIGN 204: what kind of file, which file, the plaintext warning for an export, the project for a .env, then Cancel and Continue into its dialog. -->
   <ctl:SheetBox Name="ImportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
     <Grid RowDefinitions="Auto,*,Auto">
       <StackPanel>
-        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" />
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" />
         <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
       </StackPanel>
 
       <!-- Scrolls so a sheet taller than the window keeps its buttons in reach. -->
       <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
         <StackPanel>
-          <StackPanel Classes="sheets-options">
+          <StackPanel Classes="sheets-options" IsVisible="{Binding ChoosesFile}">
             <RadioButton Name="ImportKeePass" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
                          AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
               <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
@@ -41,8 +42,8 @@
             </RadioButton>
           </StackPanel>
 
-          <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.File}" />
-          <Border Classes="sheets-field">
+          <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.File}" IsVisible="{Binding ChoosesFile}" />
+          <Border Classes="sheets-field" IsVisible="{Binding ChoosesFile}">
             <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
               <TextBlock Name="ImportFile" Classes="sheets-file-name" Text="{Binding FileShown}" ToolTip.Tip="{Binding FileShown}"
                          Classes.muted="{Binding !HasFile}" ctl:MachineRuns.InText="True" />

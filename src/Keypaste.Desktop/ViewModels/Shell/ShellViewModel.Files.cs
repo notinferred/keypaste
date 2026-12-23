@@ -50,7 +50,7 @@ internal sealed partial class ShellViewModel
             }
 
             return (Content as EnvSetsViewModel)?.OpenProject?.Name is { } project
-                ? new FileDrop($"Import {name} into {Shown(project)}", () => ReviewDotEnv(project, path), OnItem: false, Icon: "braces")
+                ? new FileDrop($"Import {name} into {Shown(project)}", () => ReviewDotEnv(_itemsVault, project, path), OnItem: false, Icon: "braces")
                 : _picker is null ? null
                 : new FileDrop($"Import {name}", () => OpenImportSheetAsync(ImportKind.DotEnv, path), OnItem: false, Icon: "braces");
         }
@@ -158,9 +158,9 @@ internal sealed partial class ShellViewModel
             || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase));
 
-    private void ReviewDotEnv(string project, string path) => Leave(() =>
+    private void ReviewDotEnv(VaultSection vault, string project, string path) => Leave(() =>
     {
-        ShowProject(project);
+        ShowProject(project, vault);
         (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewChosen(path);
     });
 }

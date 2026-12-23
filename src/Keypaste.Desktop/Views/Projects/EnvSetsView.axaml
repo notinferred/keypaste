@@ -27,25 +27,31 @@
       </Button>
     </DataTemplate>
 
-    <!-- One line of a review: its tick, its name, what saving does to it and the other stages it changes, Link to, and its type; never a value. -->
+    <!-- One line of a review: its tick, its whole name, what saving does to it and the other stages it changes, Link to, its type and, under them, what
+         reading the file changed in its value; never a value. The names share one column, 200 or as wide as the longest needs. -->
     <DataTemplate x:Key="ReviewRow" x:DataType="vm:EnvPastePreviewRow">
       <Border Classes="review-row" Classes.quiet="{Binding IsQuiet}">
-        <Grid>
+        <ctl:ReviewGrid NameReserve="{StaticResource KpReviewNameReserve}">
+          <Grid.RowDefinitions>
+            <RowDefinition MinHeight="{StaticResource KpReviewLineHeight}" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="{StaticResource KpReviewTickColumn}" />
-            <ColumnDefinition Width="{StaticResource KpReviewNameColumn}" />
+            <ColumnDefinition Width="Auto" MinWidth="{StaticResource KpReviewNameColumn}" SharedSizeGroup="ReviewName" />
             <ColumnDefinition />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <CheckBox IsChecked="{Binding IsTicked, Mode=OneWay}" Command="{Binding Toggle}" IsVisible="{Binding Toggle, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Status}" />
-          <TextBlock Grid.Column="1" Classes="review-name" Text="{Binding Key}" ToolTip.Tip="{Binding NameTip}" AutomationProperties.AccessibilityView="Raw" />
+          <CheckBox IsChecked="{Binding IsTicked, Mode=OneWay}" Command="{Binding Toggle}" IsVisible="{Binding Toggle, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Heard}" />
+          <TextBlock Grid.Column="1" Classes="review-name" Text="{Binding NameToWrap}" ToolTip.Tip="{Binding NameTip}" AutomationProperties.AccessibilityView="Raw" />
           <StackPanel Grid.Column="2">
             <TextBlock Classes="review-status" Text="{Binding Status}" ToolTip.Tip="{Binding Tip}" />
             <!-- Link to stores a reference to the one other item's field holding the same value, so the value lives once. -->
             <CheckBox Classes="review-link" Content="{Binding LinkLabel}" IsVisible="{Binding HasLink}" IsChecked="{Binding IsLinked, Mode=OneWay}" Command="{Binding ToggleLink}" />
           </StackPanel>
           <ContentControl Grid.Column="3" Content="{Binding Chip}" ContentTemplate="{StaticResource TypeChip}" />
-        </Grid>
+          <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Classes="review-reading" Text="{Binding Reading}" IsVisible="{Binding Reading.Length}" />
+        </ctl:ReviewGrid>
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="ReviewLine" x:DataType="vm:EnvReviewLine">
@@ -686,8 +692,8 @@
                         </ctl:GroupedRows>
                       </Border>
                       <!-- Under the row, where its value starts: why it was not saved, or how it works. -->
-                      <ContentControl Classes="item-field-problem" IsVisible="{Binding Paste.HasNewProblem}" Content="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
-                      <ContentControl Name="NewVariableHelp" Classes="item-field-problem help" IsVisible="{Binding Paste.ShowsNewHelp}" Content="{Binding Paste.NewHelp}" />
+                      <ContentControl Name="NewVariableProblem" ctl:ShowInView.Scrolls="True" Classes="item-field-problem page-end" IsVisible="{Binding Paste.HasNewProblem}" Content="{Binding Paste.NewProblem}" ctl:Announcer.Says="{Binding Paste.NewProblem}" />
+                      <ContentControl Name="NewVariableHelp" ctl:ShowInView.Scrolls="True" Classes="item-field-problem help page-end" IsVisible="{Binding Paste.ShowsNewHelp}" Content="{Binding Paste.NewHelp}" />
                     </StackPanel>
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ProtectedStageAsksAgents}" />
@@ -911,12 +917,14 @@
         <TextBlock Grid.Row="1" Name="PasteSub" Classes="sheets-sub" Text="{Binding Paste.ReviewSub, FallbackValue={x:Null}}" />
         <!-- What the reader made of the text scrolls with the lines it is about, so it never takes their room. -->
         <Panel Grid.Row="2" Classes="review-rows">
-          <ScrollViewer Classes="sheets-scroll">
-            <StackPanel>
-              <ItemsControl Name="PasteRows" ItemsSource="{Binding Paste.Lines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}" />
-              <TextBlock Classes="review-note" Text="{Binding Paste.Notes, FallbackValue={x:Null}}" IsVisible="{Binding Paste.HasNotes, FallbackValue=False}" ctl:Announcer.Says="{Binding Paste.Notes, FallbackValue={x:Null}}" />
-            </StackPanel>
-          </ScrollViewer>
+          <ctl:WholeLines>
+            <ScrollViewer Classes="sheets-scroll">
+              <StackPanel>
+                <ItemsControl Name="PasteRows" Classes="review-lines" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Paste.Lines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}" />
+                <TextBlock Classes="review-note" Text="{Binding Paste.Notes, FallbackValue={x:Null}}" IsVisible="{Binding Paste.HasNotes, FallbackValue=False}" ctl:Announcer.Says="{Binding Paste.Notes, FallbackValue={x:Null}}" />
+              </StackPanel>
+            </ScrollViewer>
+          </ctl:WholeLines>
         </Panel>
         <Grid Grid.Row="3" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
@@ -933,8 +941,8 @@
        convert to references, which replaces it with .env.keypaste. -->
   <ctl:WindowSheet Name="MoveReview" TakesKeyboard="True" IsOpen="{Binding OpenProject.Folder.IsReviewingMove, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet env-review" KeyboardNavigation.TabNavigation="Cycle">
-      <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto"
-            ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}">
+      <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
+            ctl:FormKeys.OnlyButtons="True" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}">
         <TextBlock Name="MoveTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Folder.ReviewTitle, FallbackValue={x:Null}}" />
         <TextBlock Grid.Row="1" Name="MoveSub" Classes="sheets-sub" Text="{Binding Folder.ReviewSub, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewSubWords, FallbackValue={x:Null}}" />
         <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the lines below follow. -->
@@ -968,48 +976,52 @@
             </Border>
           </StackPanel>
         </ctl:BoxedTable>
-        <StackPanel Grid.Row="3" IsVisible="{Binding Folder.IsNamingStage, FallbackValue=False}">
-          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.StageName}" />
-          <ctl:ReviewStageInput Name="NewReviewStage" Classes="field mono" Text="{Binding Folder.NewReviewStage, FallbackValue={x:Null}}"
-                                DataValidationErrors.HasErrors="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}"
-                                AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageHelp, FallbackValue={x:Null}}" />
-          <TextBlock Classes="fw-help" Text="{x:Static res:Strings.ItsFirstVariableSavesIt}" IsVisible="{Binding !Folder.HasNewReviewStageProblem, FallbackValue=False}" />
-          <TextBlock Name="NewReviewStageProblem" Classes="fw-help error" Text="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}"
-                     IsVisible="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}" />
-        </StackPanel>
-        <!-- What the import does beside its lines scrolls with them, so the two choices stay in reach. -->
-        <Panel Grid.Row="4" Classes="review-rows under-table">
-          <ScrollViewer Classes="sheets-scroll">
-            <StackPanel>
-              <ItemsControl Name="MoveRows" ItemsSource="{Binding Folder.MoveLines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}"
-                            IsVisible="{Binding Folder.MoveLines.Count, FallbackValue=False}" />
-              <ctl:Note Name="MoveRefusal" Classes="danger review-warning" IsVisible="{Binding Folder.HasMoveRefusal, FallbackValue=False}">
-                <Grid ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                  <TextBlock Grid.Column="1" Text="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" />
-                </Grid>
-              </ctl:Note>
-              <ctl:Note Name="GitWarning" Classes="warn review-warning" IsVisible="{Binding Folder.HasGitWarning, FallbackValue=False}">
-                <Grid ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-                  <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
-                </Grid>
-              </ctl:Note>
-              <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
-              <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
-                         IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
-              <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
-                         IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
-            </StackPanel>
-          </ScrollViewer>
+        <!-- A new stage's name and what the import does beside its lines scroll with them, so the two choices stay in reach. -->
+        <Panel Grid.Row="3" Classes="review-rows from-table">
+          <ctl:WholeLines>
+            <ScrollViewer Classes="sheets-scroll">
+              <StackPanel>
+                <StackPanel IsVisible="{Binding Folder.IsNamingStage, FallbackValue=False}">
+                  <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.StageName}" />
+                  <ctl:ReviewStageInput Name="NewReviewStage" Classes="field mono" Text="{Binding Folder.NewReviewStage, FallbackValue={x:Null}}"
+                                        DataValidationErrors.HasErrors="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}"
+                                        AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageHelp, FallbackValue={x:Null}}" />
+                  <TextBlock Classes="fw-help" Text="{x:Static res:Strings.ItsFirstVariableSavesIt}" IsVisible="{Binding !Folder.HasNewReviewStageProblem, FallbackValue=False}" />
+                  <TextBlock Name="NewReviewStageProblem" Classes="fw-help error" Text="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}"
+                             IsVisible="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}" />
+                </StackPanel>
+                <StackPanel Classes="review-under-table">
+                  <ItemsControl Name="MoveRows" Classes="review-lines" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Folder.MoveLines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}"
+                                IsVisible="{Binding Folder.MoveLines.Count, FallbackValue=False}" />
+                  <ctl:Note Name="MoveRefusal" Classes="danger review-warning" IsVisible="{Binding Folder.HasMoveRefusal, FallbackValue=False}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                      <TextBlock Grid.Column="1" Text="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" />
+                    </Grid>
+                  </ctl:Note>
+                  <ctl:Note Name="GitWarning" Classes="warn review-warning" IsVisible="{Binding Folder.HasGitWarning, FallbackValue=False}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+                      <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
+                    </Grid>
+                  </ctl:Note>
+                  <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
+                             IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </ctl:WholeLines>
         </Panel>
+        <!-- Converting deletes the file for good, so what it does stays beside its button and never scrolls away from it. -->
+        <TextBlock Grid.Row="4" Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
+                   IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
         <!-- Cancel first, as every sheet here; at a large zoom the convert choice wraps under the others. -->
         <Grid Grid.Row="5" Classes="sheet-foot sheets-foot">
           <WrapPanel>

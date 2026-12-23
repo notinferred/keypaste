@@ -245,13 +245,14 @@ public static class EnvImport
             refusals.TryAdd(key, reason);
         }
 
+        var notes = document.Notes.ToLookup(note => note.Key, note => note.Kind, StringComparer.Ordinal);
         List<EnvPasteRow> rows = [];
 
         foreach (var variable in document.Variables)
         {
             if (refusals.TryGetValue(variable.Key, out var reason) || write.For(variable.Key) is not { } key)
             {
-                rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty));
+                rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty) { Notes = [.. notes[variable.Key]] });
                 continue;
             }
 
@@ -266,6 +267,7 @@ public static class EnvImport
                 LinkTo = offers.GetValueOrDefault(variable.Key),
                 IsLinked = links.ContainsKey(variable.Key),
                 IsLeftOut = choices.LeftOut.Contains(variable.Key),
+                Notes = [.. notes[variable.Key]],
             });
         }
 

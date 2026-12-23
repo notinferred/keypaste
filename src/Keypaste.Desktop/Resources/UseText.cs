@@ -100,6 +100,10 @@ internal static class UseText
         return (parts[0], parts[^1]);
     }
 
+    /// <summary>The import sheet's sub line for an item's own text: <c>From deploy notes, in the Personal vault.</c></summary>
+    internal static string VariablesFromItem(string item, string vault) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.VariablesFromItemValue, EntryNameSanitizer.Sanitize(item).Text, vault);
+
     /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
 
@@ -579,6 +583,17 @@ internal static class UseText
 
     /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
     internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
+
+    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing.</summary>
+    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
+    {
+        DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
+        DotEnvNoteKind.LiteralInterpolation => Strings.ReadingKeptLiteral,
+        _ => throw new ArgumentOutOfRangeException(nameof(notes), note, "a note with no sentence"),
+    }));
+
+    /// <summary>"new. ${...} is stored as written, not filled in.": a line's status, then what reading did to its value, as a screen reader hears them.</summary>
+    internal static string StatusThen(string status, string reading) => string.Format(CultureInfo.CurrentCulture, Strings.StatusThenReading, status, reading);
 
     /// <summary>What a paste's save did, for its toast: "Saved 3 variables in dev."</summary>
     internal static string Saved(int count, string stage) => count == 1

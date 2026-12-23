@@ -11,6 +11,9 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="IsRefused">Whether it is not saved.</param>
 internal sealed record EnvPastePreviewRow(string Key, string Change, string Also, bool IsRefused)
 {
+    /// <summary>The name with a place to wrap after each <c>_</c>, so one too long for its column breaks between its words.</summary>
+    internal string NameToWrap => Key.Replace("_", "_\u200B", StringComparison.Ordinal);
+
     /// <summary>The whole reason a refused line is refused, for its tooltip; null for any other.</summary>
     internal string? Tip { get; init; }
 
@@ -25,6 +28,12 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
 
     /// <summary>What saving does to the line and which other stages change with it, after its name.</summary>
     internal string Status => Also.Length > 0 ? UseText.StatusAnd(Change, Also) : Change;
+
+    /// <summary>What reading a file changed in the line's value, in words and never the value; empty when nothing was, and in a paste's review, which says it under the lines.</summary>
+    internal string Reading { get; init; } = string.Empty;
+
+    /// <summary>What a screen reader hears after the name: what saving does to the line, then what reading changed in it.</summary>
+    internal string Heard => Reading.Length > 0 ? UseText.StatusThen(Status, Reading) : Status;
 
     /// <summary>The type the line is given, or null when it keeps its own.</summary>
     internal FieldType? Type { get; init; }

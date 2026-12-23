@@ -699,7 +699,9 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Shows a vault's Environments or Trash.</summary>
-    private void ShowVaultScreen(VaultSection vault, DestinationKind kind) => Leave(() =>
+    private void ShowVaultScreen(VaultSection vault, DestinationKind kind) => Leave(() => ShowVaultScreenNow(vault, kind));
+
+    private void ShowVaultScreenNow(VaultSection vault, DestinationKind kind)
     {
         var switched = vault != _itemsVault;
         _itemsVault = vault;
@@ -718,7 +720,7 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(SelectedSidebarRow));
         OnPropertyChanged(nameof(VaultHeading));
         OnPropertyChanged(nameof(VaultMenuRows));
-    });
+    }
 
     private List<object> SidebarOf()
     {
