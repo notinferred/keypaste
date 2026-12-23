@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Records in keypaste-app the macOS SDK its window code was built with, which macOS reads to choose the look of its windows.
 #
-# macOS gives an app the window buttons, corners, menus and panels of the release whose SDK the app's executable names.
+# macOS gives an app the window buttons and corners of the release whose SDK the app's executable names.
 # Ours is .NET's prebuilt single-file host, which names the older SDK .NET is built with, while the library that makes
 # the windows, libAvaloniaNative.dylib, names a newer one. `set` writes the library's SDK into the executable with
 # Apple's vtool and leaves the least macOS it runs on alone; it runs before sign-macos.sh, since it breaks the
