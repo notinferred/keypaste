@@ -36,7 +36,7 @@ public sealed class TerminalEditWindowTests
 
             Assert.Equal("work/github", Text(window, "TitleText"));
             Assert.Equal("keypaste set", Text(window, "CommandText"));
-            Assert.Equal("Any program you run could have sent this. Allow only a change you made.", Text(window, "WarningText"));
+            Assert.Equal("Any program you run could have sent this.", Text(window, "WarningText"));
             Assert.Equal(["Replaces the password of work/github with the password the terminal sent; the old one stays in its history."], Changes(window));
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.False(IsArmed(window));

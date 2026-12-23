@@ -39,8 +39,8 @@ internal sealed class TerminalEditViewModel : PromptViewModel
 
     internal string AllowLabel => DeletesForGood ? "Delete for good" : "Change";
 
-    /// <summary>Where the request came from, which never proves the person asked, and what to check, on one line.</summary>
-    internal string Warning { get; } = "Any program you run could have sent this. Allow only a change you made.";
+    /// <summary>Where the request came from, which never proves the person asked.</summary>
+    internal string Warning { get; } = "Any program you run could have sent this.";
 
     /// <inheritdoc/>
     internal override string Wants => "wants to change a value";
