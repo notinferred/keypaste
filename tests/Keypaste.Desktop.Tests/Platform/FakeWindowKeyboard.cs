@@ -14,8 +14,14 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
 
     internal int Taken { get; private set; }
 
-    public void Show(Window card)
+    public bool KeysProveIt { get; set; }
+
+    /// <summary>What the card asked to be told of a click about to give it the keyboard.</summary>
+    internal Action? BeforeClick { get; private set; }
+
+    public void Show(Window card, Action beforeClickTakesIt)
     {
+        BeforeClick = beforeClickTakesIt;
         card.Show();
         Take(card);
     }
@@ -26,7 +32,14 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
         card.Activate();
     }
 
-    public bool Holds(Window window) => Gives && window.IsActive;
+    /// <summary>How often it was asked whether a window holds the keyboard.</summary>
+    internal int Looks { get; private set; }
+
+    public bool Holds(Window window)
+    {
+        Looks++;
+        return Gives && window.IsActive;
+    }
 
     public nint InUse() => App;
 

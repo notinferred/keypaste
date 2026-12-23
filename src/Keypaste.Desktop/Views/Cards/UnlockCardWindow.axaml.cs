@@ -35,6 +35,9 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private int _waits;
     private nint _earlier;
     private bool _asksSystem;
+    private long? _shownAt;
+    private long? _rowPressedAt;
+    private ITimer? _firstSecond;
     private PixelPoint? _placed;
 
     public UnlockCardWindow()
@@ -46,7 +49,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         _clock = clock;
         _hold = new KeyboardHold(this, () => Keyboard, clock);
-        _hold.Held += (_, _) => Wait();
+        _hold.Changed += (_, _) => OnKeyboard();
         AvaloniaXamlLoader.Load(this);
         FrameCard();
 
@@ -55,16 +58,15 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         password.Submitted += (_, _) => _form?.UnlockCommand.Press();
 
         Hold(true);
-        Opened += (_, _) => Place();
-        Resized += (_, _) => Place();
-        Activated += (_, _) =>
+        Opened += (_, _) =>
         {
-            // Read again, as a Mac can still name the app left before while the card loses the keyboard; keypaste's own or none tells nothing.
-            if (!_asksSystem && Keyboard.InUse() is var inUse and not 0)
-            {
-                _earlier = inUse;
-            }
+            Place();
+            _shownAt = _clock.GetTimestamp();
+            _firstSecond = _clock.CreateTimer(_ => UiThread.Post(ShowPrompt), null, ArmingDelay, Timeout.InfiniteTimeSpan);
         };
+        Resized += (_, _) => Place();
+        // Read again, as a Mac can still name the app left before while the card loses the keyboard.
+        Activated += (_, _) => NoteInUse();
         Deactivated += (_, _) =>
         {
             Disarm();
@@ -94,6 +96,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             }
         }, RoutingStrategies.Tunnel);
 
+        AddHandler(PointerPressedEvent, OnPasswordRowPressed, RoutingStrategies.Tunnel);
+
         // A press on a button as the card appears, or before it has had focus a moment, only brings it forward.
         AddHandler(PointerPressedEvent, (_, e) => e.Handled |= (!IsArmed || !HasBeenInFront) && IsOnButton(e.Source), RoutingStrategies.Tunnel);
         this.FindControl<Button>("CardQuickUnlock")!.Click += (_, _) => _asksSystem = true;
@@ -104,6 +108,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         {
             Follow(null);
             _armTimer?.Dispose();
+            _firstSecond?.Dispose();
         };
     }
 
@@ -124,7 +129,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     internal void ShowOver(UnlockCardWindow? replaced = null)
     {
         _earlier = Keyboard.InUse() is var inUse and not 0 ? inUse : replaced?._earlier ?? 0;
-        Keyboard.Show(this);
+        Keyboard.Show(this, NoteInUse);
     }
 
     protected override void TakeKeyboard() => Keyboard.Take(this);
@@ -138,6 +143,70 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         {
             CardPlacement.Place(this);
             _placed = Position;
+        }
+    }
+
+    // The app a press on the card, or the system, takes the keyboard from; keypaste's own or none tells nothing.
+    private void NoteInUse()
+    {
+        if (!_asksSystem && Keyboard.InUse() is var inUse and not 0)
+        {
+            _earlier = inUse;
+        }
+    }
+
+    private bool IsPastFirstSecond => _shownAt is { } shown && _clock.GetElapsedTime(shown) >= ArmingDelay;
+
+    private void OnKeyboard()
+    {
+        ShowPrompt();
+
+        if (!_hold.IsHeld)
+        {
+            return;
+        }
+
+        // An X11 window manager gives the keyboard only after the press that asks for it.
+        if (_rowPressedAt is { } pressed && _clock.GetElapsedTime(pressed) < ArmingDelay)
+        {
+            Arm();
+        }
+        else
+        {
+            Wait();
+        }
+    }
+
+    // Past the card's first second a press on the password's row is the person choosing the card, so what they type next is meant for it (THREATS.md T-7).
+    private void OnPasswordRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var row = this.FindControl<Control>("CardPasswordRow")!;
+
+        if (IsArmed || !IsPastFirstSecond || !row.IsEffectivelyVisible || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || !new Rect(row.Bounds.Size).Contains(e.GetPosition(row)))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _rowPressedAt = _clock.GetTimestamp();
+
+        if (_hold.Look())
+        {
+            Arm();
+        }
+        else
+        {
+            TakeKeyboard();
+        }
+    }
+
+    // Once the first second is over and the system still keeps the keyboard elsewhere, the line over the box says to click first.
+    private void ShowPrompt()
+    {
+        if (_form is { } form)
+        {
+            form.CardAwaitsClick = IsPastFirstSecond && !_hold.IsHeld && !_asksSystem;
         }
     }
 
@@ -165,11 +234,22 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         _armTimer.Dispose();
         _armTimer = null;
 
-        if (!_hold.Look())
+        if (_hold.Look())
+        {
+            Arm();
+        }
+    }
+
+    private void Arm()
+    {
+        if (IsArmed)
         {
             return;
         }
 
+        _armTimer?.Dispose();
+        _armTimer = null;
+        _rowPressedAt = null;
         IsArmed = true;
         Hold(false);
         PasswordField.Focus();
@@ -180,6 +260,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         _armTimer?.Dispose();
         _armTimer = null;
+        _rowPressedAt = null;
         IsArmed = false;
         Hold(true);
     }
@@ -219,6 +300,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         if (_form is not null)
         {
             _form.PropertyChanged -= OnFormChanged;
+            _form.CardAwaitsClick = false;
         }
 
         _form = form;
@@ -242,6 +324,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             {
                 TakeKeyboard();
             }
+
+            ShowPrompt();
         }
 
         if (e.PropertyName != nameof(UnlockViewModel.HasWaitingAnywhere) || _form is not { } form)

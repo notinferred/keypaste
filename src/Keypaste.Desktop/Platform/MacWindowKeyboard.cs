@@ -17,12 +17,31 @@ namespace Keypaste.Desktop.Platform;
 internal sealed class MacWindowKeyboard : IWindowKeyboard
 {
     private const string _objc = "/usr/lib/libobjc.A.dylib";
+    private const string _cardPanel = "KeypasteCardPanel";
     private const nint _nonactivatingPanel = 1 << 7;
     private const nint _movesToTheSpaceInUse = 1 << 1;
     private const nint _besideFullScreen = 1 << 8;
     private const nint _ignoringOtherApps = 1 << 1;
 
-    public void Show(Window card)
+    // Held, as the class calls it for as long as keypaste runs.
+    private static readonly IsKindOf _isKindOf = (instance, _, kind) =>
+    {
+        for (var type = ClassOf(instance); type != 0; type = Superclass(type))
+        {
+            if (type == kind)
+            {
+                return 1;
+            }
+        }
+
+        return (byte)(kind == Class("AvnWindow") ? 1 : 0);
+    };
+
+    // Its own answer is always current.
+    public bool KeysProveIt => false;
+
+    // A click on the panel leaves the app in use as it is, so there is nothing to read before it.
+    public void Show(Window card, Action beforeClickTakesIt)
     {
         ArgumentNullException.ThrowIfNull(card);
 
@@ -116,11 +135,31 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
     {
         if (ClassOf(window) == Class("AvnWindow") && LayOutAlike())
         {
-            _ = SetClass(window, Class("AvnPanel"));
+            _ = SetClass(window, CardPanel());
         }
 
         return IsPanel(window);
     }
+
+    /// <summary>
+    /// Avalonia's panel, answering that it is Avalonia's window too: Avalonia lists a window's parts to a screen reader, and finds the one under
+    /// the pointer for it, only where the window says so, and asks it for nothing its panel lacks.
+    /// </summary>
+    internal static nint CardPanel()
+    {
+        if (Class(_cardPanel) is var made and not 0)
+        {
+            return made;
+        }
+
+        var panel = AllocateClass(Class("AvnPanel"), _cardPanel, 0);
+        _ = AddMethod(panel, Selector("isKindOfClass:"), Marshal.GetFunctionPointerForDelegate(_isKindOf), "B@:#");
+        RegisterClass(panel);
+        return panel;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate byte IsKindOf(nint instance, nint selector, nint kind);
 
     private static bool IsPanel(nint window) => window != 0 && (byte)Send(window, "isKindOfClass:", Class("NSPanel")) != 0;
 
@@ -151,6 +190,19 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
 
     [DllImport(_objc, EntryPoint = "object_setClass")]
     private static extern nint SetClass(nint instance, nint type);
+
+    [DllImport(_objc, EntryPoint = "class_getSuperclass")]
+    private static extern nint Superclass(nint type);
+
+    [DllImport(_objc, EntryPoint = "objc_allocateClassPair", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern nint AllocateClass(nint superclass, string name, nuint extraBytes);
+
+    [DllImport(_objc, EntryPoint = "objc_registerClassPair")]
+    private static extern void RegisterClass(nint type);
+
+    [DllImport(_objc, EntryPoint = "class_addMethod", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool AddMethod(nint type, nint selector, nint implementation, string types);
 
     [DllImport(_objc, EntryPoint = "class_getInstanceSize")]
     private static extern nuint InstanceSize(nint type);

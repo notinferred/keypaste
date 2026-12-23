@@ -57,7 +57,7 @@
           </StackPanel>
         </Button>
         <StackPanel Name="CardPasswordRow" Classes="labelled">
-          <TextBlock Name="CardPasswordPrompt" Classes="label field-label" Text="{Binding CardPasswordLabel}" />
+          <TextBlock Name="CardPasswordPrompt" Classes="label field-label" ctl:Announcer.Says="{Binding CardClickSpoken}" Text="{Binding CardPasswordLabel}" />
           <ctl:MaskedInput Name="Password"
                            Sink="{Binding MasterInput}"
                            Classes="field awaits-keyboard"

@@ -71,19 +71,20 @@ public sealed partial class SearchBoxesTests
         }
     }
 
-    /// <summary>Every box a card or the unlock form takes typing in awaits the keyboard, so one added later does too.</summary>
+    /// <summary>Every box on a card, the unlock form or New item, which a browser can bring up, awaits the keyboard itself or in a part that does, so one added later does too.</summary>
     [Fact]
-    public void Every_box_on_a_card_and_the_unlock_form_awaits_the_keyboard()
+    public void Every_box_a_request_can_bring_up_awaits_the_keyboard()
     {
         var views = Path.Combine(Desktop(), "Views");
         var boxes = Directory.EnumerateFiles(Path.Combine(views, "Cards"), "*.axaml")
             .Append(Path.Combine(views, "Vaults", "UnlockForm.axaml"))
+            .Append(Path.Combine(views, "Items", "NewItemSheet.axaml"))
             .SelectMany(file => System.Xml.Linq.XDocument.Load(file).Descendants()
-                .Where(box => box.Name.LocalName is "MaskedInput" or "SecretEditor" or "TextBox" or "AutoCompleteBox" or "NumericUpDown")
-                .Select(box => (File: Path.GetFileName(file), Classes: ((string?)box.Attribute("Classes") ?? string.Empty).Split(' '))))
+                .Where(box => box.Name.LocalName is "MaskedInput" or "SecretEditor" or "TextBox" or "AutoCompleteBox" or "UsernameBox" or "CalendarDatePicker" or "NumericUpDown")
+                .Select(box => (File: Path.GetFileName(file), Classes: box.AncestorsAndSelf().SelectMany(part => ((string?)part.Attribute("Classes") ?? string.Empty).Split(' ')))))
             .ToList();
 
-        Assert.True(boxes.Count >= 8, "the boxes were not found");
+        Assert.True(boxes.Count >= 20, "the boxes were not found");
         Assert.All(boxes, box => Assert.True(box.Classes.Contains("awaits-keyboard"), box.File));
     }
 

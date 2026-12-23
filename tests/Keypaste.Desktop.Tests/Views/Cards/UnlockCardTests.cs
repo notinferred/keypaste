@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -141,7 +142,7 @@ public sealed class UnlockCardTests
             AssertNotReady(card);
 
             keyboard.Gives = true;
-            clock.Advance(KeyboardHold.Poll);
+            clock.Advance(KeyboardHold.SlowPoll);
             WindowInput.Drain();
             AssertNotReady(card);
             clock.Advance(UnlockCardWindow.ArmingDelay);
@@ -291,6 +292,176 @@ public sealed class UnlockCardTests
         AssertNotReady(card);
     });
 
+    /// <summary>
+    /// A press on the password's row, once the card has been up for its first second, is the person choosing the card, so what they type next is
+    /// kept from its first letter: on a Mac's panel and on Windows the keyboard is there by the press, under an X11 window manager just after it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_press_on_the_passwords_row_makes_the_box_ready_at_once(bool keyboardFirst)
+    {
+        var keyboard = new FakeWindowKeyboard { Gives = false };
+        return WithCard((card, form, clock) =>
+        {
+            clock.Advance(UnlockCardWindow.ArmingDelay * 2);
+            WindowInput.Drain();
+            WindowInput.Type(card, "before");
+            Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, Prompt(card).Text);
+            AssertNotReady(card);
+
+            keyboard.Gives = keyboardFirst;
+            PressRow(card);
+
+            if (!keyboardFirst)
+            {
+                Assert.False(card.IsArmed, "the box was ready without the keyboard");
+                WindowInput.Type(card, "between");
+                keyboard.Gives = true;
+                clock.Advance(KeyboardHold.Poll);
+                WindowInput.Drain();
+            }
+
+            AssertReady(card);
+            Assert.Equal(Strings.TypeTheVaultPassword, Prompt(card).Text);
+            WindowInput.Type(card, TempVault.Password);
+            Assert.Equal(TempVault.Password.Length, form.MaskedLength);
+        }, keyboard);
+    }
+
+    /// <summary>A press as the card appears may have been meant for what it covers, so it counts for nothing, then or later.</summary>
+    [Fact]
+    public Task A_press_in_the_first_second_gives_nothing_early() => WithCard((card, form, clock) =>
+    {
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.5);
+        PressRow(card);
+        AssertNotReady(card);
+        WindowInput.Type(card, "too soon");
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.75);
+        WindowInput.Drain();
+        AssertNotReady(card);
+
+        clock.Advance(UnlockCardWindow.ArmingDelay * 0.25);
+        WindowInput.Drain();
+        AssertReady(card);
+        Assert.Equal(0, form.MaskedLength);
+    });
+
+    /// <summary>Only a press on the row hurries the box: one elsewhere on the card, a key, or the keyboard coming by itself leaves it its second.</summary>
+    [Fact]
+    public Task Nothing_but_a_press_on_the_row_makes_the_box_ready_early()
+    {
+        var keyboard = new FakeWindowKeyboard { Gives = false };
+        return WithCard((card, form, clock) =>
+        {
+            clock.Advance(UnlockCardWindow.ArmingDelay * 2);
+            WindowInput.Drain();
+            keyboard.Gives = true;
+            WindowInput.Press(card, card.FindControl<TextBlock>("CardTitle")!);
+            WindowInput.Release(card, card.FindControl<TextBlock>("CardTitle")!);
+            clock.Advance(KeyboardHold.Poll);
+            WindowInput.Drain();
+            Press(card, Key.Tab);
+            WindowInput.Type(card, "early");
+            AssertNotReady(card);
+
+            WindowInput.Deactivate(card);
+            card.Activate();
+            WindowInput.Drain();
+            AssertNotReady(card);
+            Assert.Equal(0, form.MaskedLength);
+        }, keyboard);
+    }
+
+    /// <summary>
+    /// Past its first second a card the system gives no keyboard says to click it, in the line that asks for the password, told once to a screen
+    /// reader; with the keyboard it says what it always said, and nothing in the card moves.
+    /// </summary>
+    [Fact]
+    public Task The_line_over_the_box_says_to_click_while_typing_goes_elsewhere()
+    {
+        var keyboard = new FakeWindowKeyboard { Gives = false };
+        return WithCard((card, _, clock) =>
+        {
+            Assert.Equal(Strings.TypeTheVaultPassword, Prompt(card).Text);
+            Assert.Null(Announcer.GetSays(Prompt(card)));
+            var (line, height) = (Prompt(card).Bounds.Height, card.Bounds.Height);
+
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            WindowInput.Drain();
+            DrawnFrame.AssertDrawn(card);
+            Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, Prompt(card).Text);
+            Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, Announcer.GetSays(Prompt(card)));
+            Assert.Equal((line, height), (Prompt(card).Bounds.Height, card.Bounds.Height));
+
+            keyboard.Gives = true;
+            clock.Advance(KeyboardHold.Poll);
+            WindowInput.Drain();
+            Assert.Equal(Strings.TypeTheVaultPassword, Prompt(card).Text);
+            Assert.Null(Announcer.GetSays(Prompt(card)));
+        }, keyboard);
+    }
+
+    /// <summary>Where Touch ID or Windows Hello leads, its line asks for the click too, but not while the system's own prompt has the keyboard.</summary>
+    [Fact]
+    public Task The_line_under_Touch_ID_says_to_click_too() => WithTouchId(async (card, form, keyboard, prompt) =>
+    {
+        WindowInput.Deactivate(card);
+        Assert.Equal(Strings.OrTypeTheVaultPassword, Prompt(card).Text);
+        keyboard.App = 9;
+        prompt.Answer(KeyOutcome.Cancelled);
+        await Eventually.HoldsAsync(() => { WindowInput.Drain(); return !form.Busy; }, TimeSpan.FromSeconds(10), "the refusal never reached the card");
+        Assert.Equal(Strings.OrClickHereThenTypeTheVaultPassword, Prompt(card).Text);
+        card.Close();
+        Assert.False(form.CardAwaitsClick);
+    });
+
+    /// <summary>Windows names keypaste as the app in use by the time a click has given the card the keyboard, so the app it leaves is read just before.</summary>
+    [Fact]
+    public Task A_card_clicked_from_another_app_gives_the_keyboard_back_there()
+    {
+        var keyboard = new FakeWindowKeyboard { App = 7, Gives = false };
+        return WithCard((card, _, _) =>
+        {
+            WindowInput.Deactivate(card);
+            keyboard.App = 9;
+            keyboard.BeforeClick!();
+            keyboard.App = 0;
+            keyboard.Gives = true;
+            card.Activate();
+            WindowInput.Drain();
+            card.Close();
+            Assert.Equal(9, keyboard.GivenTo);
+        }, keyboard);
+    }
+
+    /// <summary>What a screen reader is given of the card: its words, its box by name and its button, and never what is typed.</summary>
+    [Fact]
+    public Task A_screen_reader_is_given_the_cards_parts_and_not_the_password() => WithCard((card, _, clock) =>
+    {
+        clock.Advance(UnlockCardWindow.ArmingDelay);
+        WindowInput.Drain();
+        const string sample = "demo-card-value";
+        WindowInput.Type(card, sample);
+        var parts = Parts(ControlAutomationPeer.CreatePeerForElement(card)).ToList();
+
+        Assert.Contains(parts, part => part.GetName() == card.FindControl<TextBlock>("CardTitle")!.Text);
+        Assert.Contains(parts, part => part.GetName() == Strings.TypeTheVaultPassword && part.IsKeyboardFocusable() && part.IsEnabled());
+        Assert.Contains(parts, part => part.GetName() == Strings.Unlock && part.GetAutomationControlType() == AutomationControlType.Button);
+        AutomationSurface.AssertNothingExposes(card, sample);
+    });
+
+    private static IEnumerable<AutomationPeer> Parts(AutomationPeer peer) => peer.GetChildren().SelectMany(child => Parts(child).Prepend(child));
+
+    private static TextBlock Prompt(UnlockCardWindow card) => card.FindControl<TextBlock>("CardPasswordPrompt")!;
+
+    private static void PressRow(UnlockCardWindow card)
+    {
+        var row = card.FindControl<StackPanel>("CardPasswordRow")!;
+        WindowInput.Press(card, row);
+        WindowInput.Release(card, row);
+    }
+
     private static void Press(UnlockCardWindow card, Key key) =>
         card.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
 
@@ -329,6 +500,40 @@ public sealed class UnlockCardTests
 
         Assert.True(MacWindowKeyboard.LayOutAlike());
     }
+
+    /// <summary>
+    /// The card's class on a Mac, on an instance no window server knows: still the panel that takes the keyboard, and Avalonia's window to
+    /// Avalonia, which gives a screen reader nothing of a window that is not.
+    /// </summary>
+    [Fact]
+    public void The_cards_panel_is_avalonias_window_to_a_screen_reader()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "only a Mac has it");
+        NativeLibrary.Load("libAvaloniaNative", typeof(AvaloniaNativePlatformExtensions).Assembly, null);
+
+        Assert.Equal((false, true, false), Kinds(NamedClass("AvnPanel")));
+        Assert.Equal((true, true, false), Kinds(MacWindowKeyboard.CardPanel()));
+
+        static (bool AvaloniasWindow, bool Panel, bool Button) Kinds(nint type)
+        {
+            var instance = NewInstance(type, 0);
+            return (Is("AvnWindow"), Is("NSPanel"), Is("NSButton"));
+
+            bool Is(string kind) => (byte)Ask(instance, NamedSelector("isKindOfClass:"), NamedClass(kind)) != 0;
+        }
+    }
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_getClass", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern nint NamedClass(string name);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "sel_registerName", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern nint NamedSelector(string name);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "class_createInstance")]
+    private static extern nint NewInstance(nint type, nuint extraBytes);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+    private static extern nint Ask(nint receiver, nint selector, nint argument);
 
     private static void AssertNotReady(UnlockCardWindow card)
     {

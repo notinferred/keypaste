@@ -10,9 +10,30 @@ namespace Keypaste.Desktop.Platform;
 /// </summary>
 internal sealed class SystemWindowKeyboard : IWindowKeyboard
 {
-    public void Show(Window card)
+    // Sent to a window a mouse, a touch or a pen is about to make active, while the window it leaves is still in front.
+    private const uint _mouseActivate = 0x0021;
+    private const uint _pointerActivate = 0x024B;
+
+    public bool KeysProveIt => true;
+
+    public void Show(Window card, Action beforeClickTakesIt)
     {
         ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(beforeClickTakesIt);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Win32Properties.AddWndProcHookCallback(card, (nint _, uint message, nint _, nint _, ref bool _) =>
+            {
+                if (message is _mouseActivate or _pointerActivate)
+                {
+                    beforeClickTakesIt();
+                }
+
+                return 0;
+            });
+        }
+
         card.Show();
         Take(card);
     }

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
@@ -13,6 +14,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
@@ -36,7 +38,7 @@ public sealed class KeyboardHoldTests
         AssertLooksAtRest(Password(main));
 
         keyboard.Gives = true;
-        clock.Advance(KeyboardHold.Poll);
+        clock.Advance(KeyboardHold.SlowPoll);
         WindowInput.Drain();
         AssertLooksReady(Password(main));
 
@@ -125,6 +127,122 @@ public sealed class KeyboardHoldTests
         Assert.NotEqual(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(box.CaretBrush).Color);
         window.Close();
     });
+
+    /// <summary>
+    /// Some window managers never tell a window it is active, so a key that reaches it is the only sign it has the keyboard; the box stays ready
+    /// until the window is told it lost it. A Mac's own answer is current, so there a key proves nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_key_shows_a_window_never_told_it_is_active_has_the_keyboard(bool keysProveIt) => HeadlessSession.On(() =>
+    {
+        var clock = new ManualClock();
+        var window = new Window { ShowActivated = false, Width = 300, Height = 100 };
+        var hold = new KeyboardHold(window, () => new FakeWindowKeyboard { KeysProveIt = keysProveIt }, clock);
+        window.Show();
+        WindowInput.Deactivate(window);
+        Assert.False(hold.IsHeld);
+
+        WindowInput.Type(window, "k");
+        Assert.False(window.IsActive);
+        Assert.Equal(keysProveIt, hold.IsHeld);
+        clock.Advance(KeyboardHold.Settled);
+        Assert.Equal(keysProveIt, hold.Look());
+
+        WindowInput.Deactivate(window);
+        Assert.False(hold.IsHeld);
+        window.Close();
+    });
+
+    /// <summary>A system that keeps the keyboard elsewhere may do so for as long as the window is up, so it is asked less once the keyboard would have come.</summary>
+    [Fact]
+    public Task The_looks_slow_down_once_the_keyboard_would_have_come() => HeadlessSession.On(() =>
+    {
+        var clock = new ManualClock();
+        var keyboard = new FakeWindowKeyboard { Gives = false };
+        var window = new Window { Width = 300, Height = 100 };
+        var hold = new KeyboardHold(window, () => keyboard, clock);
+        window.Show();
+        window.Activate();
+        WindowInput.Drain();
+        Assert.Equal(1, LooksIn(KeyboardHold.Poll));
+
+        for (var waited = KeyboardHold.Poll; waited < KeyboardHold.Settled; waited += KeyboardHold.Poll)
+        {
+            LooksIn(KeyboardHold.Poll);
+        }
+
+        Assert.Equal(0, LooksIn(KeyboardHold.SlowPoll - KeyboardHold.Poll));
+        Assert.Equal(1, LooksIn(KeyboardHold.Poll));
+
+        keyboard.Gives = true;
+        LooksIn(KeyboardHold.SlowPoll);
+        Assert.True(hold.IsHeld);
+
+        keyboard.Gives = false;
+        WindowInput.Deactivate(window);
+        window.Activate();
+        WindowInput.Drain();
+        Assert.Equal(1, LooksIn(KeyboardHold.Poll));
+        window.Close();
+
+        int LooksIn(TimeSpan time)
+        {
+            var before = keyboard.Looks;
+            clock.Advance(time);
+            WindowInput.Drain();
+            return keyboard.Looks - before;
+        }
+    });
+
+    /// <summary>New login, which a paired browser brings the window up for, keeps its title's focus but shows no caret and no line to type on until the window holds the keyboard; nothing in it moves.</summary>
+    [Fact]
+    public Task New_login_looks_ready_only_once_the_window_holds_the_keyboard() => WithApp(async (app, main, keyboard, clock) =>
+    {
+        WindowInput.Click(main, Password(main));
+        WindowInput.Type(main, TempVault.Password);
+        Password(main).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is ShellView);
+        WindowInput.Deactivate(main);
+        keyboard.Gives = false;
+        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login")));
+        await ClosingTheMainWindowTests.Until(() => main.IsActive && Named<TextBox>(main, "NewItemTitle") is { IsKeyboardFocusWithin: true });
+        DrawnFrame.AssertDrawn(main);
+
+        var title = Named<TextBox>(main, "NewItemTitle")!;
+        var titleLine = title.FindAncestorOfType<FieldCell>()!.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Cell");
+        var password = Named<MaskedInput>(main, "NewEntryPassword")!;
+        var username = Named<UsernameBox>(main, "NewEntryUsername")!.GetVisualDescendants().OfType<TextBox>().First();
+        var row = password.FindAncestorOfType<FieldRow>()!;
+        var places = (title.Bounds, password.Bounds, row.Bounds);
+        Assert.Equal(title.FindResource(title.ActualThemeVariant, "KpLineUnder"), titleLine.BoxShadow);
+        AssertCarets(shown: false);
+        Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(title.SelectionBrush).Color);
+
+        password.Focus();
+        WindowInput.Drain();
+        Assert.Equal(default, Part("Surface").BoxShadow);
+        Assert.True(Part("Rule").IsVisible);
+
+        keyboard.Gives = true;
+        clock.Advance(KeyboardHold.Poll);
+        WindowInput.Drain();
+        DrawnFrame.AssertDrawn(main);
+        Assert.Equal(title.FindResource(title.ActualThemeVariant, "KpEditLine"), Part("Surface").BoxShadow);
+        Assert.False(Part("Rule").IsVisible);
+        AssertCarets(shown: true);
+        Assert.Equal(places, (title.Bounds, password.Bounds, row.Bounds));
+
+        Border Part(string name) => row.GetVisualDescendants().OfType<Border>().First(part => part.Name == name);
+
+        void AssertCarets(bool shown) => Assert.All(
+            [title.CaretBrush, username.CaretBrush, password.Editor!.CaretBrush],
+            brush => Assert.Equal(shown, Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color != Colors.Transparent));
+    });
+
+    private static T? Named<T>(Window main, string name)
+        where T : Control => main.GetVisualDescendants().OfType<T>().FirstOrDefault(part => part.Name == name);
 
     private static void AssertLooksAtRest(MaskedInput box)
     {

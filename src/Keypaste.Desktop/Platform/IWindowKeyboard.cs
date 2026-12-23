@@ -8,8 +8,13 @@ namespace Keypaste.Desktop.Platform;
 /// </summary>
 internal interface IWindowKeyboard
 {
+    /// <summary>Whether a key that reaches a window shows it has the keyboard, even one never told it is active, as some window managers leave it.</summary>
+    bool KeysProveIt { get; }
+
     /// <summary>Shows <paramref name="card"/> over the app in use, with the keyboard where the system lets it have it.</summary>
-    void Show(Window card);
+    /// <param name="card">The card, not yet shown.</param>
+    /// <param name="beforeClickTakesIt">Called as a click is about to give the card the keyboard, while <see cref="InUse"/> still names the app it leaves.</param>
+    void Show(Window card, Action beforeClickTakesIt);
 
     /// <summary>Asks for the keyboard again for a card already up.</summary>
     void Take(Window card);

@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.Desktop.Controls">
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:plat="using:Keypaste.Desktop.Platform">
 
   <!--
     New item in place (Views/Items/NewItemSheet): the item pane's own parts (ItemPane.axaml) in
@@ -12,6 +13,7 @@
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
+      UserControl.awaits-keyboard  every box in it stays at rest while what is typed lands in another app (KeyboardHold)
       ComboBox.field-pick        a quiet choice at the start of the value cell
       Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
   -->
@@ -37,6 +39,27 @@
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- A paired browser's New login may come up while the system keeps the keyboard in the browser: no line to type on, no caret and no selection, as a box
+       styled awaits-keyboard itself (Inputs.axaml). The focus is kept, and a refusal's red line stays. -->
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|FieldCell.new-title:not(:error) /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:not(:error):focus-within /template/ Border#Surface,
+                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:error:keyboard-edit /template/ Border#ErrorFocus">
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:not(:error):focus-within /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] TextBox,
+                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|UsernameBox /template/ TextBox#PART_TextBox">
+    <Setter Property="CaretBrush" Value="Transparent" />
+    <Setter Property="SelectionBrush" Value="Transparent" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|MaskedInput /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="CaretBrush" Value="Transparent" />
   </Style>
 
   <!-- A row's link, such as Add setup key…, at the value's size. -->

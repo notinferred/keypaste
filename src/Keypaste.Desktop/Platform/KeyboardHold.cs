@@ -16,6 +16,12 @@ internal sealed class KeyboardHold
     /// <summary>How soon a window told it is active is looked at again while the keyboard is elsewhere.</summary>
     internal static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>How soon it is looked at again once <see cref="Settled"/> has passed, for a system that keeps the keyboard elsewhere for good.</summary>
+    internal static readonly TimeSpan SlowPoll = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long after a window is told it is active the keyboard usually follows.</summary>
+    internal static readonly TimeSpan Settled = TimeSpan.FromSeconds(3);
+
     /// <summary>Whether what is typed lands somewhere other than the window, which a box styled <c>awaits-keyboard</c> shows; never in a window nothing keeps this for.</summary>
     public static readonly AttachedProperty<bool> IsElsewhereProperty =
         AvaloniaProperty.RegisterAttached<KeyboardHold, StyledElement, bool>("IsElsewhere", inherits: true);
@@ -24,6 +30,8 @@ internal sealed class KeyboardHold
     private readonly Func<IWindowKeyboard> _keyboard;
     private readonly TimeProvider _clock;
     private ITimer? _again;
+    private long _activeSince;
+    private bool _byKey;
 
     /// <param name="window">The window, not yet shown.</param>
     /// <param name="keyboard">How this system says who has the keyboard.</param>
@@ -38,18 +46,27 @@ internal sealed class KeyboardHold
         {
             if (change.Property == WindowBase.IsActiveProperty)
             {
+                _activeSince = _clock.GetTimestamp();
+                _byKey &= _window.IsActive;
                 Look();
             }
+        };
+
+        // Raised as the keyboard leaves even a window never told it was active.
+        window.Deactivated += (_, _) =>
+        {
+            _byKey = false;
+            Look();
         };
         window.Closed += (_, _) => Rest();
 
         // A key comes only to the window that holds the keyboard, so none waits for the next look.
-        window.AddHandler(InputElement.KeyDownEvent, (_, _) => Look(), RoutingStrategies.Tunnel);
-        window.AddHandler(InputElement.TextInputEvent, (_, _) => Look(), RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.KeyDownEvent, (_, _) => LookAtKey(), RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.TextInputEvent, (_, _) => LookAtKey(), RoutingStrategies.Tunnel);
     }
 
-    /// <summary>Raised on the UI thread as the window is given the keyboard.</summary>
-    internal event EventHandler? Held;
+    /// <summary>Raised on the UI thread as the window is given the keyboard, and as it loses it.</summary>
+    internal event EventHandler? Changed;
 
     /// <summary>Whether what is typed lands in the window, as last looked at.</summary>
     internal bool IsHeld { get; private set; }
@@ -71,25 +88,27 @@ internal sealed class KeyboardHold
     internal bool Look()
     {
         Rest();
-        var held = _window.IsActive && _keyboard().Holds(_window);
+        var held = _byKey || (_window.IsActive && _keyboard().Holds(_window));
 
         if (!held && _window.IsActive)
         {
-            _again = _clock.CreateTimer(_ => UiThread.PostAfterInput(() => Look()), null, Poll, Timeout.InfiniteTimeSpan);
+            _again = _clock.CreateTimer(_ => UiThread.PostAfterInput(() => Look()), null, _clock.GetElapsedTime(_activeSince) < Settled ? Poll : SlowPoll, Timeout.InfiniteTimeSpan);
         }
 
         if (held != IsHeld)
         {
             IsHeld = held;
             SetIsElsewhere(_window, !held);
-
-            if (held)
-            {
-                Held?.Invoke(this, EventArgs.Empty);
-            }
+            Changed?.Invoke(this, EventArgs.Empty);
         }
 
         return held;
+    }
+
+    private void LookAtKey()
+    {
+        _byKey = _keyboard().KeysProveIt;
+        Look();
     }
 
     private void Rest()
