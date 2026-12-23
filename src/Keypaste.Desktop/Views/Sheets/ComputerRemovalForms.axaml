@@ -4,7 +4,8 @@
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Sheets"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Sheets.ComputerRemovalForms"
-             x:DataType="vm:ComputerRemovalViewModel">
+             x:DataType="vm:ComputerRemovalViewModel"
+             ClipToBounds="False">
 
   <UserControl.Resources>
     <DataTemplate x:Key="RemovalRowTemplate" x:DataType="vm:RemovalRow">
@@ -21,25 +22,28 @@
     </DataTemplate>
   </UserControl.Resources>
 
+  <!-- Unclipped, since a list's scroll bar stands in the sheet's padding, past this form's edge. -->
   <!-- The list first (144), then the removal and a quit, or what is left (A36) and a choice to quit or stay. -->
   <Panel>
     <!-- DESIGN's Confirmation form: one boxed statement, what is removed and what stays, then Cancel and the action named for it. -->
     <Grid Name="RemovalForm" RowDefinitions="*,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-      <ScrollViewer Classes="sheets-scroll">
-        <StackPanel>
-          <ctl:Note Classes="sheets-spaced removal-stays">
-            <DockPanel>
-              <ctl:KpIcon DockPanel.Dock="Left" Icon="info" />
-              <TextBlock Name="RemovalVaultsStay" Classes="note-text" Text="{Binding VaultsStay}" />
-            </DockPanel>
-          </ctl:Note>
-          <TextBlock Classes="removal-label label" Text="{x:Static res:Strings.RemovalRemovedLabel}" />
-          <ItemsControl Name="RemovalList" ItemsSource="{Binding Removed}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
-          <TextBlock Name="RemovalAdministrator" Classes="removal-caption" Text="{x:Static res:Strings.MacOSAsksForAnAdministratorsPassword}" IsVisible="{Binding AsksForAdministrator}" />
-          <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalStaysLabel}" />
-          <ItemsControl Name="RemovalStays" ItemsSource="{Binding Stays}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
-        </StackPanel>
-      </ScrollViewer>
+      <ctl:WholeLines>
+        <ScrollViewer Classes="sheets-scroll">
+          <StackPanel>
+            <ctl:Note Classes="sheets-spaced removal-stays">
+              <DockPanel>
+                <ctl:KpIcon DockPanel.Dock="Left" Icon="info" />
+                <TextBlock Name="RemovalVaultsStay" Classes="note-text" Text="{Binding VaultsStay}" />
+              </DockPanel>
+            </ctl:Note>
+            <TextBlock Classes="removal-label label" Text="{x:Static res:Strings.RemovalRemovedLabel}" />
+            <ItemsControl Name="RemovalList" ItemsSource="{Binding Removed}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+            <TextBlock Name="RemovalAdministrator" Classes="removal-caption" Text="{x:Static res:Strings.MacOSAsksForAnAdministratorsPassword}" IsVisible="{Binding AsksForAdministrator}" />
+            <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalStaysLabel}" />
+            <ItemsControl Name="RemovalStays" ItemsSource="{Binding Stays}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+          </StackPanel>
+        </ScrollViewer>
+      </ctl:WholeLines>
       <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="1">
           <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
@@ -52,17 +56,19 @@
       <ProgressBar Classes="thin" IsIndeterminate="True" AutomationProperties.Name="{x:Static res:Strings.RemovingKeypasteFromThisComputer}" />
     </StackPanel>
     <Grid Name="RemovalUnfinished" RowDefinitions="*,Auto" IsVisible="{Binding IsUnfinished}" ctl:ShowInView.OnShow="True">
-      <ScrollViewer Classes="sheets-scroll">
-        <StackPanel>
-          <StackPanel Classes="removal-guide">
-            <TextBlock Text="{x:Static res:Strings.RemoveTheRestByHand}" />
-            <Button Name="RemovalGuide" Classes="link" Content="{x:Static res:Strings.SeeTheGuide}" AutomationProperties.HelpText="{x:Static res:Strings.RemoveTheRestByHand}" />
-            <TextBlock Text="." />
+      <ctl:WholeLines>
+        <ScrollViewer Classes="sheets-scroll">
+          <StackPanel>
+            <StackPanel Classes="removal-guide">
+              <TextBlock Text="{x:Static res:Strings.RemoveTheRestByHand}" />
+              <Button Name="RemovalGuide" Classes="link" Content="{x:Static res:Strings.SeeTheGuide}" AutomationProperties.HelpText="{x:Static res:Strings.RemoveTheRestByHand}" />
+              <TextBlock Text="." />
+            </StackPanel>
+            <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalLeftLabel}" />
+            <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
           </StackPanel>
-          <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalLeftLabel}" />
-          <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
-        </StackPanel>
-      </ScrollViewer>
+        </ScrollViewer>
+      </ctl:WholeLines>
       <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="1">
           <Button Name="StayAfterRemoval" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />

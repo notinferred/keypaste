@@ -618,7 +618,8 @@
 
             <Panel IsVisible="{Binding ConnectsSeveral}">
             <StackPanel Classes="sheet-body" DataContext="{Binding Tools}" x:DataType="agentsvm:ConnectToolsViewModel">
-              <!-- What connecting each tool changes, a row for each, with its exact lines or commands opened in place. -->
+              <!-- What connecting each tool changes, a row for each, with its exact lines or commands opened in place;
+                   the whole plan, every full path and what else it does are the row's tip. -->
               <StackPanel IsVisible="{Binding HasWaiting}">
                 <Grid Classes="lines-label">
                   <TextBlock Name="ConnectWaitingHeading" Text="{Binding WaitingHeading}" />
@@ -632,12 +633,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
-                        <StackPanel>
-                          <ctl:FieldRow Classes="boxed tall" Label="{Binding Client.DisplayName}">
+                        <StackPanel Name="ConnectToolRow" ToolTip.Tip="{Binding ActionTip}">
+                          <ctl:FieldRow Classes="boxed tall" Label="{Binding Client.DisplayName}" AutomationProperties.HelpText="{Binding ActionTip}">
                             <ItemsControl Name="ConnectChanges" ItemsSource="{Binding Changes}">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                  <TextBlock Classes="cell mono" Text="{Binding}" ToolTip.Tip="{Binding}" />
+                                  <TextBlock Classes="cell mono" Text="{Binding}" />
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>

@@ -390,6 +390,29 @@ public sealed class AgentActivityViewTests
         Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
     });
 
+    /// <summary>
+    /// Each row says what a tool connected alone says of its plan, to the pointer over any of it and to a screen reader by the tool's name:
+    /// where the first original of its file is kept, and that Gemini CLI starts keypaste only in a folder it trusts.
+    /// </summary>
+    [Fact]
+    public Task Each_of_several_tools_rows_says_where_its_original_is_kept_and_what_else_it_needs() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+
+        foreach (var part in agents.Model.Tools!.Parts)
+        {
+            var row = Assert.Single(On<StackPanel>(sheet, "ConnectToolRow"), row => row.DataContext == part);
+            var said = Assert.Single(row.Children.OfType<FieldRow>());
+            Assert.Equal((part.Client.DisplayName, part.ActionTip, part.ActionTip), (said.Label, AutomationProperties.GetHelpText(said), ToolTip.GetTip(row)));
+            Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>(), text => ToolTip.GetTip(text) is not null);
+        }
+
+        string Tip(string id) => agents.Model.Tools!.Parts.Single(part => part.Client.Id == id).ActionTip;
+        Assert.Contains("keeps the first original as " + Keypaste.Core.Clients.McpConfigFile.BackupPath(Path.Combine(agents.Fixture.Home, "computer", "user", ".cursor", "mcp.json")), Tip("cursor"), StringComparison.Ordinal);
+        Assert.Contains("trust", Tip("gemini-cli"), StringComparison.Ordinal);
+    });
+
     private static async Task<AgentsFirstLevelTests.Agents> ThreeTicked()
     {
         var agents = await AgentsFirstLevelTests.Agents.StartAsync(finds: tools => tools.ClaudeCode(connected: false).Cursor(connected: false).GeminiUnreadable());

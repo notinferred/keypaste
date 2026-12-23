@@ -144,7 +144,7 @@
             </Grid>
           </ctl:Note>
 
-          <TextBlock Classes="fw-help error"
+          <TextBlock Classes="fw-help error under-table"
                      ctl:MachineRuns.InText="True"
                      ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
                      IsVisible="{Binding HasTrailingMessage}" />

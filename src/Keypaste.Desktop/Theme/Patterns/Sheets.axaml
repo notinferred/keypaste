@@ -26,6 +26,7 @@
       Grid.sheets-code                  a code typed on the field's line, its Confirm at the end of the line
       Grid.sheets-group                 a group of the file and where it lands: tick, name and count, arrow and destination, 8 apart
       ScrollViewer.sheets-scroll        what scrolls between the title and the footer at a large zoom, with room for its bar at the card's edge
+                                        in a ctl:WholeLines, ending between two lines
       TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
