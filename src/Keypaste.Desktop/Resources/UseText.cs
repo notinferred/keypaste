@@ -610,6 +610,9 @@ internal static class UseText
     /// <summary>A file review's heading: "Import .env.staging".</summary>
     internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
 
+    /// <summary>The line under it: "From ~/code/acme-api into acme-api."</summary>
+    internal static string FromFolderIntoProject(string folder, string project) => string.Format(CultureInfo.CurrentCulture, Strings.FromFolderIntoProjectValue, folder, project);
+
     internal static string ReviewStageRule => string.Format(CultureInfo.CurrentCulture, Strings.ReviewStageRuleValue, EnvProfileNames.MaximumLength);
 
     internal static string ImportedIntoStage(string file, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedIntoStageValue, file, stage);

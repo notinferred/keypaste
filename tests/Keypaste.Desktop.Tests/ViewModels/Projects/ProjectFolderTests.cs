@@ -251,7 +251,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         project.Folder.BeginMoveCommand.Execute(null);
 
-        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
+        Assert.Equal(Resources.UseText.GitTracksFile(".env"), project.Folder.GitWarning);
         // T-64: a sealed .env.keypaste works whether git tracks or ignores it, so ignoring it is no warning.
         Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains("ignores .env.keypaste", StringComparison.Ordinal));
         screen.Dispose();
@@ -274,7 +274,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Contains("keypaste never writes over it, so it can only be imported", project.Folder.MoveOnlyRefusal, StringComparison.Ordinal);
         Assert.DoesNotContain(Resources.Strings.MoveKeepsReferences, project.Folder.MoveNotes);
         Assert.DoesNotContain(Resources.UseText.MoveIgnoresFile(".env"), project.Folder.MoveNotes);
-        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
+        Assert.Equal(Resources.UseText.GitTracksFile(".env"), project.Folder.GitWarning);
         Assert.False(project.Folder.ConfirmMoveCommand.CanExecute(null));
         Assert.True(project.Folder.ImportKeepCommand.CanExecute(null));
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
@@ -310,14 +310,14 @@ public sealed class ProjectFolderTests : IDisposable
         var ignore = Assert.Single(review.MoveNotes, note => note.Contains(".gitignore", StringComparison.Ordinal));
         Assert.Contains(selected, ignore, StringComparison.Ordinal);
         Assert.Contains("if needed", ignore, StringComparison.Ordinal);
-        var warnings = review.MoveNotes.Where(note => note != ignore && note != Resources.Strings.MoveWritesReferences).ToList();
+        Assert.Equal([ignore, Resources.Strings.MoveWritesReferences], review.MoveNotes);
+        var warning = review.GitWarning;
         if (tracked == false)
         {
-            Assert.Empty(warnings);
+            Assert.Empty(warning);
             return;
         }
 
-        var warning = Assert.Single(warnings);
         Assert.Contains(selected, warning, StringComparison.Ordinal);
         if (tracked == true)
         {
@@ -579,8 +579,7 @@ public sealed class ProjectFolderTests : IDisposable
         void AssertNoPlan(bool invalid = false)
         {
             Assert.True(review.IsReviewingMove);
-            Assert.True(review.HasNewReviewStageProblem);
-            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : Resources.Strings.EnterReviewStage, review.NewReviewStageProblem);
+            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : null, review.NewReviewStageProblem);
             Assert.False(review.HasMoveRefusal);
             Assert.False(review.ConfirmMoveCommand.CanExecute(null));
             Assert.False(review.ImportKeepCommand.CanExecute(null));
@@ -588,6 +587,56 @@ public sealed class ProjectFolderTests : IDisposable
             Assert.Empty(review.MoveRows);
             Assert.Empty(review.MoveNotes);
         }
+    }
+
+    /// <summary>
+    /// A line left out is saved nowhere and stays only in the file, so the file can be imported and kept but not converted, which deletes it; the type
+    /// chosen is the one saved, and with every change left out there is nothing to import.
+    /// </summary>
+    [Fact]
+    public void A_line_left_out_keeps_the_file_and_a_type_chosen_is_the_one_saved()
+    {
+        var dotenv = Path.Combine(_folder, ".env");
+        var text = $"FOLDER_KEY={_folderValue}\nPORT=8001\n";
+        File.WriteAllText(dotenv, text);
+        var project = Mapped(out var screen);
+        var review = project.Folder;
+        var before = File.ReadAllBytes(_fixture.Path_);
+        review.BeginMoveCommand.Execute(null);
+        var line = review.MoveLines[1];
+
+        review.MoveRows[0].Toggle!.Execute(null);
+
+        Assert.Equal([("FOLDER_KEY", false), ("PORT", true)], review.MoveRows.Select(row => (row.Key, row.IsTicked)));
+        Assert.Same(line, review.MoveLines[1]);
+        Assert.Contains("holds lines you left out, so it can only be imported and kept.", review.MoveOnlyRefusal, StringComparison.Ordinal);
+        Assert.False(review.HasMoveRefusal);
+        Assert.False(review.CanConvert);
+        Assert.DoesNotContain(Resources.Strings.MoveWritesReferences, review.MoveNotes);
+        Assert.False(review.ConfirmMoveCommand.CanExecute(null));
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        review.MoveRows[1].Toggle!.Execute(null);
+        Assert.False(review.ImportKeepCommand.CanExecute(null));
+        review.MoveRows[1].Toggle!.Execute(null);
+        review.MoveRows[1].TypeMenu!.Options[0].Command.Execute(review.MoveRows[1].TypeMenu!.Options.Single(option => option.Type == FieldType.Secret));
+        Assert.Equal((FieldType.Secret, false), (review.MoveRows[1].Type, review.MoveRows[1].TypeGuessed));
+        Assert.DoesNotContain(review.MoveRows[1].TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+
+        review.ImportKeepCommand.Press();
+
+        Assert.Null(screen.Error);
+        var held = EnvResolution.List(_session.Unlocked!, "acme-api", "dev").Variables.Select(variable => variable.Key).ToList();
+        Assert.Contains("PORT", held);
+        Assert.DoesNotContain("FOLDER_KEY", held);
+        Assert.Equal(FieldType.Secret, _session.Unlocked!.TypeOfCustom(EnvStore.VariableItem("acme-api", "PORT"), "PORT"));
+        Assert.Equal(text, File.ReadAllText(dotenv));
+
+        // The next review starts from the file as it is, not from what was chosen for the last one.
+        review.BeginMoveCommand.Execute(null);
+        Assert.True(review.MoveRows[0].IsTicked);
+        screen.Dispose();
     }
 
     [Fact]

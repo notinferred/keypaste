@@ -488,57 +488,6 @@
                 </ctl:Card>
 
 
-                <!-- A .env, the folder's or one chosen from anywhere: what bringing it in does, by name, and what git says first; then its two choices,
-                     Import and keep the file, which leaves it exactly as it is, or Import and convert to references, which replaces it with .env.keypaste. -->
-                <ctl:Card Name="MoveReview" IsVisible="{Binding Folder.IsReviewingMove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="dialog-title" Text="{Binding Folder.ReviewTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
-                    <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the rows below follow. -->
-                    <WrapPanel Classes="projects-form-wrap wide">
-                      <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.OffersFiles}">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.File}" VerticalAlignment="Center" />
-                        <ComboBox Name="ReviewFile" ItemsSource="{Binding Folder.ReviewFiles}" SelectedItem="{Binding Folder.ReviewFileName}" Classes="field review-choice"
-                                  AutomationProperties.Name="{x:Static res:Strings.File}" />
-                      </StackPanel>
-                      <StackPanel Classes="form-buttons">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.Stage}" VerticalAlignment="Center" />
-                        <ComboBox Name="ReviewStage" ItemsSource="{Binding Folder.ReviewStages}" SelectedItem="{Binding Folder.ReviewStage}" Classes="field review-choice"
-                                  AutomationProperties.Name="{x:Static res:Strings.Stage}" />
-                      </StackPanel>
-                      <StackPanel Classes="form-buttons" IsVisible="{Binding Folder.IsNamingStage}">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <ctl:ReviewStageInput Name="NewReviewStage" Classes="field mono review-choice" Text="{Binding Folder.NewReviewStage}" PlaceholderText="staging"
-                                 DataValidationErrors.HasErrors="{Binding Folder.HasNewReviewStageProblem}"
-                                 AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageProblem}" />
-                      </StackPanel>
-                    </WrapPanel>
-                    <TextBlock Name="NewReviewStageProblem" Classes="caption danger" TextWrapping="Wrap"
-                               Text="{Binding Folder.NewReviewStageProblem}" IsVisible="{Binding Folder.HasNewReviewStageProblem}"
-                               ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem}" />
-                    <TextBlock Classes="caption danger" Text="{Binding Folder.MoveRefusal}" IsVisible="{Binding Folder.HasMoveRefusal}" TextWrapping="Wrap"
-                               ctl:Announcer.Says="{Binding Folder.MoveRefusal}" />
-                    <ItemsControl ItemsSource="{Binding Folder.MoveRows}" ItemTemplate="{StaticResource ReviewRow}" />
-                    <ItemsControl ItemsSource="{Binding Folder.MoveNotes}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="caption" Text="{Binding Folder.MoveOnlyRefusal}" IsVisible="{Binding Folder.HasMoveOnlyRefusal}" TextWrapping="Wrap" />
-                    <!-- Cancel first, as every form here; at a large zoom the convert choice wraps under the others. -->
-                    <WrapPanel Classes="projects-form-wrap">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelMoveCommand}" />
-                      <Button Name="ImportKeep" Content="{x:Static res:Strings.ImportAndKeepTheFile}" Command="{Binding Folder.ImportKeepCommand}" />
-                      <Button Name="ConfirmMove" Classes="primary" Content="{x:Static res:Strings.ImportAndConvertToReferences}" Command="{Binding Folder.ConfirmMoveCommand}"
-                              ToolTip.Tip="{Binding Folder.DeleteWarning}" />
-                    </WrapPanel>
-                    <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
-                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.InText="True"
-                               ctl:MachineRuns.Words=".env|.env.keypaste" IsVisible="{Binding Folder.CanConvert}" />
-                  </StackPanel>
-                </ctl:Card>
-
                 <!-- Undo import: what undoing the latest conversion does to each file, what changed since and stays, and the variables
                      still as it wrote them, removed only when chosen; nothing is written until Undo import. -->
                 <ctl:Card Name="UndoReview" IsVisible="{Binding Folder.IsReviewingUndo}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmUndoCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelUndoCommand}">
@@ -1011,6 +960,99 @@
             <Button Name="CancelPaste" Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CancelCommand, FallbackValue={x:Null}}" />
             <Button Name="SavePaste" Classes="primary" Content="{Binding Paste.SaveLabel, FallbackValue={x:Null}}" Command="{Binding Paste.ConfirmCommand, FallbackValue={x:Null}}" />
           </StackPanel>
+        </Grid>
+      </Grid>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- What bringing a .env in does, the folder's or one chosen from anywhere, as a sheet over the window: the stage it goes to, a line for each name
+       and never a value, and what git says first; then its two choices, Import and keep the file, which leaves it exactly as it is, or Import and
+       convert to references, which replaces it with .env.keypaste. -->
+  <ctl:WindowSheet Name="MoveReview" TakesKeyboard="True" IsOpen="{Binding OpenProject.Folder.IsReviewingMove, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet env-review" KeyboardNavigation.TabNavigation="Cycle">
+      <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+            ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}">
+        <TextBlock Name="MoveTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Folder.ReviewTitle, FallbackValue={x:Null}}" />
+        <TextBlock Grid.Row="1" Name="MoveSub" Classes="sheets-sub" Text="{Binding Folder.ReviewSub, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewSubWords, FallbackValue={x:Null}}" />
+        <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the lines below follow. -->
+        <ctl:BoxedTable Grid.Row="2" Classes="sheets-spaced">
+          <StackPanel Classes.one-file="{Binding !Folder.OffersFiles, FallbackValue=False}">
+            <Border Classes="boxed-row" IsVisible="{Binding Folder.OffersFiles, FallbackValue=False}">
+              <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.File}" />
+                <ComboBox Name="ReviewFile" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.File}"
+                          ItemsSource="{Binding Folder.ReviewFiles, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="mono" Text="{Binding}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </Border>
+            <Border Classes="boxed-row">
+              <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Stage}" />
+                <ComboBox Name="ReviewStage" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Stage}"
+                          ItemsSource="{Binding Folder.ReviewStages, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewStage, FallbackValue={x:Null}}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes.mono="{Binding Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static res:Strings.NewStageLabel}}" Text="{Binding}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ctl:BoxedTable>
+        <StackPanel Grid.Row="3" IsVisible="{Binding Folder.IsNamingStage, FallbackValue=False}">
+          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.StageName}" />
+          <ctl:ReviewStageInput Name="NewReviewStage" Classes="field mono" Text="{Binding Folder.NewReviewStage, FallbackValue={x:Null}}"
+                                DataValidationErrors.HasErrors="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}"
+                                AutomationProperties.Name="{x:Static res:Strings.StageName}" AutomationProperties.HelpText="{Binding Folder.NewReviewStageHelp, FallbackValue={x:Null}}" />
+          <TextBlock Classes="fw-help" Text="{x:Static res:Strings.ItsFirstVariableSavesIt}" IsVisible="{Binding !Folder.HasNewReviewStageProblem, FallbackValue=False}" />
+          <TextBlock Name="NewReviewStageProblem" Classes="fw-help error" Text="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}"
+                     IsVisible="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}" />
+        </StackPanel>
+        <!-- What the import does beside its lines scrolls with them, so the two choices stay in reach. -->
+        <ScrollViewer Grid.Row="4" Classes="review-rows under-table">
+          <StackPanel>
+            <ItemsControl Name="MoveRows" ItemsSource="{Binding Folder.MoveLines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}"
+                          IsVisible="{Binding Folder.MoveLines.Count, FallbackValue=False}" />
+            <ctl:Note Name="MoveRefusal" Classes="danger review-warning" IsVisible="{Binding Folder.HasMoveRefusal, FallbackValue=False}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Text="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" />
+              </Grid>
+            </ctl:Note>
+            <ctl:Note Name="GitWarning" Classes="warn review-warning" IsVisible="{Binding Folder.HasGitWarning, FallbackValue=False}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
+              </Grid>
+            </ctl:Note>
+            <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
+            <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
+                       IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
+            <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
+                       IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </ScrollViewer>
+        <!-- Cancel first, as every sheet here; at a large zoom the convert choice wraps under the others. -->
+        <Grid Grid.Row="5" Classes="sheet-foot sheets-foot">
+          <WrapPanel>
+            <Button Name="CancelMove" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}" />
+            <Button Name="ImportKeep" Content="{x:Static res:Strings.ImportAndKeepTheFile}" Command="{Binding Folder.ImportKeepCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmMove" Classes="primary" Content="{x:Static res:Strings.ImportAndConvertToReferences}" Command="{Binding Folder.ConfirmMoveCommand, FallbackValue={x:Null}}"
+                    ToolTip.Tip="{Binding Folder.DeleteWarning, FallbackValue={x:Null}}" />
+          </WrapPanel>
         </Grid>
       </Grid>
     </ctl:SheetBox>

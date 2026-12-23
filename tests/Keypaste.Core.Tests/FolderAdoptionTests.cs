@@ -70,6 +70,42 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal(SavedRead.Current, _vault.ReadSaved(out _));
     }
 
+    /// <summary>
+    /// A line left out would be lost with the file, so the move is refused and the file can only be imported and kept; a line whose chosen type its
+    /// value doesn't fit stays in the review and stops both, and choosing again brings both back without reading the file again.
+    /// </summary>
+    [Fact]
+    public void A_line_left_out_never_moves_and_a_type_its_value_does_not_fit_stops_everything()
+    {
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        ProjectVariables.Set(_vault, "acme", "API_KEY", "old-key");
+        var adoption = Prepare();
+
+        adoption.Choose(_vault, new() { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["API_KEY"] = FieldType.Date } });
+        Assert.Equal([EnvPasteChange.New, EnvPasteChange.Refused], adoption.Rows.Select(row => row.Change));
+        Assert.NotNull(adoption.ImportRefusal);
+        Assert.Empty(adoption.ImportOnly(Writer).Done);
+        AssertNothingWritten(_dotenv);
+
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "API_KEY", "DATABASE_URL" } });
+        Assert.True(adoption.LeavesEverythingOut);
+
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "API_KEY" } });
+        Assert.Null(adoption.ImportRefusal);
+        Assert.False(adoption.LeavesEverythingOut);
+        Assert.Contains("holds lines you left out", adoption.Refusal, StringComparison.Ordinal);
+        Assert.Empty(adoption.Apply(Writer, deleteDotEnv: true).Done);
+        AssertNothingWritten(_dotenv);
+
+        var kept = adoption.ImportOnly(Writer);
+
+        Assert.True(kept.Succeeded, kept.Problem);
+        Assert.Equal("postgres://db-secret", _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"), StringComparer.Ordinal);
+        Assert.Equal("old-key", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+        Assert.Equal(_dotenv, File.ReadAllText(_folder.File_(".env")));
+        Assert.False(File.Exists(_folder.File_(".env.keypaste")));
+    }
+
     [Fact]
     public void Outside_git_there_is_no_gitignore_step_and_dotenv_is_kept_unless_asked()
     {

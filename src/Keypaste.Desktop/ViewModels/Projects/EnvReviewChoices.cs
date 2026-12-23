@@ -8,7 +8,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// field already holding their value. Every line starts ticked, and a line another item's field holds starts linked. Holds names, never a value.
 /// </summary>
 /// <param name="planAgain">Plans the text anew once a choice changes.</param>
-internal sealed class EnvReviewChoices(Action planAgain)
+/// <param name="offersLinks">Whether a line can be linked rather than copied; a file's are always copied.</param>
+internal sealed class EnvReviewChoices(Action planAgain, bool offersLinks = true)
 {
     private readonly HashSet<string> _linked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlinked = new(StringComparer.Ordinal);
@@ -35,7 +36,7 @@ internal sealed class EnvReviewChoices(Action planAgain)
     /// <summary>The lines as the review draws them, each with its tick, its link and its type menu.</summary>
     internal IReadOnlyList<EnvPastePreviewRow> Rows(IReadOnlyList<EnvPasteRow> rows, string project, string stage) =>
     [
-        .. rows.Select(row => EnvPastePreviewRow.Of(row, project, stage) with
+        .. rows.Select(row => offersLinks ? row : row with { LinkTo = null }).Select(row => EnvPastePreviewRow.Of(row, project, stage) with
         {
             Toggle = new RelayCommand(() => LeaveOut(row.Key), () => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces),
             ToggleLink = row.LinkTo is null ? null : new RelayCommand(() => Link(row.Key)),

@@ -880,7 +880,8 @@
   <data name="ImportFromFolderLabel" xml:space="preserve"><value>Import from folder…</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
-  <data name="EnterReviewStage" xml:space="preserve"><value>Enter a stage name to review this file.</value></data>
+  <data name="FromFolderIntoProjectValue" xml:space="preserve"><value>From {0} into {1}.</value></data>
+  <data name="ItsFirstVariableSavesIt" xml:space="preserve"><value>Its first variable saves it.</value></data>
   <data name="ChooseReviewFile" xml:space="preserve"><value>Choose a file to review.</value></data>
   <data name="ChooseReviewStage" xml:space="preserve"><value>Choose a stage to review this file.</value></data>
   <data name="ReviewStageRuleValue" xml:space="preserve"><value>Use up to {0} letters (a–z), digits or dashes. Start with a letter or digit.</value></data>

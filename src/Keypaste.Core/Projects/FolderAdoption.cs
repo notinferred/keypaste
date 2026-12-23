@@ -74,6 +74,8 @@ public sealed class FolderAdoption
     private readonly IProcessRunner _git;
     private string _references;
     private readonly string _fileName;
+    private EnvImportChoices _choices = EnvImportChoices.None;
+    private string? _conflict;
 
     private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, byte[] original, SourceSnapshot? read, string references)
     {
@@ -106,13 +108,17 @@ public sealed class FolderAdoption
     public string ReferencePath => Path.Combine(Folder, EnvReferenceFile.FileName);
 
     /// <summary>Why the file cannot be moved, naming files and lines and never a value; null when it can.</summary>
-    public string? Refusal { get; private init; }
+    /// <remarks>A line the person left out is only in the file, so moving it, which deletes the file, would lose its value.</remarks>
+    public string? Refusal => ImportRefusal ?? _conflict ?? (Rows.Any(row => row.IsLeftOut && Changes(row)) ? $"{DotEnvPath} holds lines you left out" : null);
 
-    /// <summary>Why its values cannot even be imported, leaving the file as it is; null when they can, though a different <c>.env.keypaste</c> may stop the move.</summary>
-    public string? ImportRefusal { get; private init; }
+    /// <summary>Why its values cannot even be imported, leaving the file as it is; null when they can, though a different <c>.env.keypaste</c> or a line left out may stop the move.</summary>
+    public string? ImportRefusal { get; private set; }
+
+    /// <summary>Whether the person left out every line that would change the stage, so importing would do nothing.</summary>
+    public bool LeavesEverythingOut => Rows.Any(Changes) && Rows.Where(Changes).All(row => row.IsLeftOut);
 
     /// <summary>Each name and what moving does to it in the stage: new, replaces or unchanged, and which other stages change too.</summary>
-    public IReadOnlyList<EnvPasteRow> Rows { get; private init; } = [];
+    public IReadOnlyList<EnvPasteRow> Rows { get; private set; } = [];
 
     /// <summary>Whether <c>.env.keypaste</c> is written; false when the same file is already there.</summary>
     public bool WritesReferenceFile { get; private init; }
@@ -192,11 +198,10 @@ public sealed class FolderAdoption
             return Refused(dotenv, project, stage, git, $"{dotenv}: {refusal}");
         }
 
-        if (plan.RefusesAny)
+        if (RefusedRows(dotenv, plan) is { } refused)
         {
             CryptographicOperations.ZeroMemory(bytes);
-            var refused = plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal);
-            return Refused(dotenv, project, stage, git, $"{dotenv}: {string.Join("; ", refused)}");
+            return Refused(dotenv, project, stage, git, refused);
         }
 
         var referencePath = Path.Combine(folder, EnvReferenceFile.FileName);
@@ -230,7 +235,7 @@ public sealed class FolderAdoption
 
         return new FolderAdoption(dotenv, project, stage, git, text, bytes, read, string.Empty)
         {
-            Refusal = conflict,
+            _conflict = conflict,
             Rows = plan.Rows,
             ExistingReference = reviewed,
             WritesReferenceFile = conflict is null && reviewed is null,
@@ -238,6 +243,34 @@ public sealed class FolderAdoption
             Warnings = warnings,
         };
     }
+
+    /// <summary>Plans the text already read again with what the person chose for its lines, writing nothing and reading no file.</summary>
+    /// <param name="vault">The open vault, only read.</param>
+    /// <param name="choices">What they chose.</param>
+    /// <remarks>A line the chosen type refuses stays in <see cref="Rows"/> with why, and nothing can be imported until it is chosen again.</remarks>
+    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
+    public void Choose(Vault vault, EnvImportChoices choices)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(choices);
+
+        if (_read is null)
+        {
+            return;
+        }
+
+        var plan = EnvImport.PlanText(new EnvStore(vault), Project, Stage, _text, choices);
+        _choices = choices;
+        Rows = plan.Rows;
+        ImportRefusal = plan.Refusal is { } refusal ? $"{DotEnvPath}: {refusal}" : RefusedRows(DotEnvPath, plan);
+    }
+
+    private static bool Changes(EnvPasteRow row) => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces;
+
+    /// <summary>Why the plan refuses some of the file's lines, each reason once; null when it refuses none.</summary>
+    private static string? RefusedRows(string dotenv, EnvPastePlan plan) => plan.RefusesAny
+        ? $"{dotenv}: {string.Join("; ", plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal))}"
+        : null;
 
     /// <summary>Imports the values into the stage and leaves the file exactly as it is: the vault step alone.</summary>
     /// <param name="writeVault">Runs the vault step's edit on the open vault and saves it.</param>
@@ -389,7 +422,7 @@ public sealed class FolderAdoption
 
         var references = converting && WritesReferenceFile;
         var store = new EnvStore(vault);
-        var plan = EnvImport.PlanText(store, Project, Stage, _text);
+        var plan = EnvImport.PlanText(store, Project, Stage, _text, _choices);
 
         if (plan.Refusal is not null || plan.RefusesAny || !plan.Rows.SequenceEqual(Rows))
         {
@@ -489,5 +522,5 @@ public sealed class FolderAdoption
     }
 
     private static FolderAdoption Refused(string dotenv, string project, string stage, IProcessRunner git, string refusal) =>
-        new(dotenv, project, stage, git, string.Empty, [], null, string.Empty) { Refusal = refusal, ImportRefusal = refusal };
+        new(dotenv, project, stage, git, string.Empty, [], null, string.Empty) { ImportRefusal = refusal };
 }

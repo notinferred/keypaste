@@ -28,9 +28,6 @@ internal static partial class ScreenDrawing
         ["422b-remove-stage"] = "Remove stage… and its ask are none the stage's ⋯ menu offers",
         ["422c-rename-project"] = "the project's name is being renamed in place in the sidebar, which the sidebar doesn't offer; Rename project… asks in the stage's page",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
-        ["A72-import-env--review"] = "the import's review comes from a folder's .env, which the sample doesn't record",
-        ["A72-import-env--tracked-by-git"] = "the import's review comes from a folder's .env, which the sample doesn't record",
-        ["A72-import-env--new-stage"] = "the import's review comes from a folder's .env, which the sample doesn't record",
         ["A73-stage-rename--renaming"] = "the name being typed isn't in the sample",
         ["A73-stage-rename--taken"] = "the name being typed isn't in the sample",
         ["A73-stage-rename--drops-protection"] = "the rename's ask comes from a typed name, which the sample doesn't record",
@@ -48,6 +45,9 @@ internal static partial class ScreenDrawing
 
     // The lines the paste's review draws, whose names, changes and types the sample doesn't record.
     private const string _pastedLines = "STRIPE_WEBHOOK_SECRET=demo-whsec\nSENTRY_DSN=demo-dsn\nNEWSLETTER_LIST_ID=demo-list\nNEWSLETTER_FROM=team@acme.dev\nNODE_ENV=development\nKPXC_NOTE=demo\n";
+
+    // The file the import's review draws, which the sample doesn't record.
+    private const string _reviewedFile = "STRIPE_WEBHOOK_SECRET=demo-whsec\nFEATURE_FLAGS=beta\nSENTRY_DSN=demo-dsn\n";
 
     // The pages whose states the seeder shows a project's stage for: the app additions' Projects pages. The final pass's other project pages
     // (421, 422, 1110 to 1117, 315) stay with Projects' own screens.
@@ -104,8 +104,8 @@ internal static partial class ScreenDrawing
             return "the file discovery needs an Import… action on its floating notice";
         }
 
-        // Copy as .env's ask, which the stage's own button opens, Delete project's, which its ⋯ menu does, and a paste's review are the sheets the seeder opens.
-        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample) && !IsPaste(sample))
+        // Copy as .env's ask, which the stage's own button opens, Delete project's, which its ⋯ menu does, a paste's review and a file's are the sheets the seeder opens.
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample) && !IsPaste(sample) && !IsFile(sample))
         {
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
@@ -126,6 +126,9 @@ internal static partial class ScreenDrawing
     /// <summary>Whether the sheet a project's sample draws is a paste's review, by its title naming the chosen stage.</summary>
     private static bool IsPaste(DrawnSample sample) =>
         sample is { Sheet.Title: { } title, Item: { } stage } && title == Keypaste.Desktop.Resources.UseText.PasteInto(stage.Title);
+
+    /// <summary>Whether the sheet a project's sample draws is a file's review, by its title naming the file.</summary>
+    private static bool IsFile(DrawnSample sample) => sample.Sheet?.Title == Keypaste.Desktop.Resources.UseText.ImportFile(Core.Projects.FolderEnvScan.DotEnvName);
 
     /// <summary>The stages the list names: the rows before Add a stage.</summary>
     private static IReadOnlyList<string> StagesOf(DrawnSample sample) =>
@@ -220,6 +223,48 @@ internal static partial class ScreenDrawing
         }
 
         return new FakeVaultFilePicker { DotEnvPath = source };
+    }
+
+    /// <summary>Import .env…'s review of the drawn folder's file, under the disposable home, with git's warning and the new stage's typed name as drawn.</summary>
+    private static void ReviewFile(MainWindow window, EnvProjectViewModel opened, DrawnSample sample, string home)
+    {
+        // The sheet writes the home folder as ~, read from HOME, so the drawing's ~/code is this folder's.
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
+        Environment.SetEnvironmentVariable("HOME", home);
+
+        try
+        {
+            ReviewFileAt(window, opened, sample, Directory.CreateDirectory(Path.Combine(home, "code", opened.Name)).FullName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+        }
+    }
+
+    private static void ReviewFileAt(MainWindow window, EnvProjectViewModel opened, DrawnSample sample, string folder)
+    {
+        var source = Path.Combine(folder, Core.Projects.FolderEnvScan.DotEnvName);
+        File.WriteAllText(source, _reviewedFile);
+        opened.Folder.ReviewFile(source);
+        WindowInput.Drain();
+
+        if (sample.Sheet?.Note is not null)
+        {
+            SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.GitWarning), Resources.UseText.GitTracksFile(Core.Projects.FolderEnvScan.DotEnvName));
+            SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.MoveNotes),
+                (IReadOnlyList<string>)[Resources.UseText.MoveIgnoresFile(Core.Projects.FolderEnvScan.DotEnvName), Resources.Strings.MoveWritesReferences]);
+        }
+
+        if (sample.Sheet is { Name: { } stage })
+        {
+            opened.Folder.ReviewStage = Resources.Strings.NewStageLabel;
+            WindowInput.Drain();
+            WindowInput.Click(window, window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NewReviewStage"));
+            WindowInput.Type(window, stage);
+        }
+
+        WindowInput.Drain();
     }
 
     private static void DrawProjectsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
@@ -346,6 +391,11 @@ internal static partial class ScreenDrawing
                 var pasting = opened.Paste.PasteCommand.ExecuteAsync(null);
                 Eventually.Holds(() => { WindowInput.Drain(); return pasting.IsCompleted; }, TimeSpan.FromSeconds(30), "the paste never finished");
                 WindowInput.Drain();
+            }
+
+            if (IsFile(sample))
+            {
+                ReviewFile(window, opened, sample, directory);
             }
 
             // A value being replaced: its row's editor, with as many characters typed as the drawing's dots.

@@ -49,15 +49,15 @@ internal sealed class FormKeys : AvaloniaObject
         // Removed first because Confirm and Cancel each arrive here, and one form answers a key once.
         form.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
         form.AddHandler(InputElement.KeyDownEvent, OnKeyDown);
-        form.RemoveHandler(InputElement.KeyDownEvent, OnReturnInDropdown);
-        form.AddHandler(InputElement.KeyDownEvent, OnReturnInDropdown, RoutingStrategies.Tunnel);
+        form.RemoveHandler(InputElement.KeyDownEvent, OnReturnInChoice);
+        form.AddHandler(InputElement.KeyDownEvent, OnReturnInChoice, RoutingStrategies.Tunnel);
     }
 
-    // A closed dropdown would take Return to open itself, so it opens only while the form cannot yet be confirmed.
-    private static void OnReturnInDropdown(object? sender, KeyEventArgs e)
+    // A closed dropdown would take Return to open itself and a box to tick or untick itself, so each does only while the form cannot yet be confirmed.
+    private static void OnReturnInChoice(object? sender, KeyEventArgs e)
     {
         if (sender is Control form && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None
-            && e.Source is ComboBox { IsDropDownOpen: false }
+            && e.Source is ComboBox { IsDropDownOpen: false } or CheckBox
             && GetConfirm(form) is { } confirm && confirm.CanExecute(null))
         {
             confirm.Execute(null);

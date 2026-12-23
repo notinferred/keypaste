@@ -151,9 +151,8 @@ public sealed class ProjectSetupTests
         var error = Named<TextBlock>("NewReviewStageProblem");
         var keep = Named<Button>("ImportKeep");
         var convert = Named<Button>("ConfirmMove");
-        Assert.True(error.IsEffectivelyVisible);
-        Assert.Equal(Strings.EnterReviewStage, error.Text);
-        Assert.Equal(error.Text, AutomationProperties.GetHelpText(input));
+        Assert.False(error.IsEffectivelyVisible);
+        Assert.Equal(Strings.ItsFirstVariableSavesIt, AutomationProperties.GetHelpText(input));
         Assert.False(keep.IsEffectivelyEnabled);
         Assert.False(convert.IsEffectivelyEnabled);
 
@@ -163,7 +162,6 @@ public sealed class ProjectSetupTests
         Assert.True(keep.IsEffectivelyEnabled);
         Assert.True(convert.IsEffectivelyEnabled);
         WindowInput.Backspace(window, 2);
-        Assert.True(error.IsEffectivelyVisible);
         Assert.False(keep.IsEffectivelyEnabled);
         Assert.False(convert.IsEffectivelyEnabled);
         WindowInput.Enter(window);
@@ -273,7 +271,7 @@ public sealed class ProjectSetupTests
         stages.SelectedItem = Strings.NewStageLabel;
         WindowInput.Drain();
         Assert.Equal(typeof(TextBox), field.StyleKey);
-        Assert.Equal(stages.MinWidth, field.MinWidth);
+        Assert.Equal(stages.FindAncestorOfType<BoxedTable>()!.Bounds.Width, field.Bounds.Width);
         WindowInput.Click(window, field);
         WindowInput.Type(window, "EU");
         Assert.Equal("eu", field.Text);
