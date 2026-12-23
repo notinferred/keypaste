@@ -95,6 +95,13 @@ internal static class UseText
     /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
     internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
 
+    /// <summary>The import review's line on where the items go, before and after the folder's name: <c>All 234 items go into the folder imports.</c></summary>
+    internal static (string Before, string After) ItemsGoIntoFolder(int count)
+    {
+        var parts = Plural(count, Strings.ItemsGoIntoFolderValueOne, Strings.ItemsGoIntoFolderValue, '\n').Split('\n');
+        return (parts[0], parts[^1]);
+    }
+
     /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
 
@@ -778,9 +785,6 @@ internal static class UseText
 
     /// <summary>"1 value", "3 values".</summary>
     internal static string Values(int count) => Plural(count, Strings.ValueCountOne, Strings.ValueCount);
-
-    /// <summary>"1 duplicate", "3 duplicates".</summary>
-    internal static string Duplicates(int count) => Plural(count, Strings.DuplicateCountOne, Strings.DuplicateCount);
 
     /// <summary>How many times a share link opens: "1 view", "3 views".</summary>
     internal static string Views(int count) => Plural(count, Strings.ViewCountOne, Strings.ViewCount);

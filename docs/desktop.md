@@ -222,7 +222,7 @@ Select text in an item's username, website, modification and expiry dates and ot
 
 ### Import from another app
 
-File › Import… opens a sheet that asks what you are importing, a KeePass file or another app's export from 1Password, Bitwarden, LastPass or KeePassXC, and which file; for an export it warns that the file holds every secret in plain text. Continue opens the KeePass file's dialog or previews where each item will land ([Import](import.md)).
+File › Import… opens a sheet that asks what you are importing, a KeePass file or another app's export from 1Password, Bitwarden, LastPass or KeePassXC, and which file; for an export it warns that the file holds every secret in plain text. Continue opens the KeePass file's dialog, or for an export a review: how many of each kind come in, how many names your vault already has, which are kept beside yours or skipped, and the folder they go into, `imports`. Once the items are in, the sheet names everything it left out and says to delete the export ([Import](import.md)).
 
 <a id="projects"></a>
 <a id="environments"></a>

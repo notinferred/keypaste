@@ -164,7 +164,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Settings in three panes: General, This vault, Locking and privacy, Browser, Account and About in the list, Diagnostics opened from About, the open section as tables in the item pane; the terms of use, the privacy notice and every licence to read under About; the vault's folder opened from This vault | Unreleased |
 | The states: an empty list's one line and link, loading rows while Shared links and the Activity log are read, Saving… then Saved in the item's header, a failed save's line and notice, and the reason across the pane while the vault's file can't be written | Unreleased. Read-only is shown for a file that can't be written; keypaste does not yet tell when KeePassXC holds the file open |
 | Settings › Account: signed in as, sign out, sign out of every computer | The service's account routes are deployed |
-| Import from KeePass and other managers, with an editable plan; unreleased: File › Import… and File › Export… open a sheet first | Not observed in an installed app |
+| Import from KeePass and other managers, with an editable plan for a KeePass file; unreleased: an export's review by kind; File › Import… and File › Export… open a sheet first | Not observed in an installed app |
 | System notifications while in the background | No person has seen one ([T-51]) |
 | Drag and drop, and Open With for `.kdbx` | Never run for real |
 | The AppImage in the applications menu: opened from the AppImage, keypaste adds its entry, icon and Open With for `.kdbx`, pointed at that AppImage at each start; Help › Uninstall keypaste… and `keypaste uninstall` remove them | 1.0.2; never run on a real Linux desktop |

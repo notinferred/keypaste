@@ -1,17 +1,22 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Import;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.Views.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Sheets;
 
 /// <summary>
-/// The export import dialog, driven through its view model against a Bitwarden export written by hand: the preview names
-/// where each item lands and everything that does not, a name the vault has is kept beside it or skipped, the import
-/// copies everything or nothing, the report says what it did and to delete the file, which it leaves, and an encrypted
+/// The export import dialog, driven through its view model against a Bitwarden export written by hand: the review counts
+/// what comes in by kind and names the one folder it goes into, a name the vault has is kept beside it or skipped, the import
+/// copies everything or nothing, the report says what it did, everything it left out and to delete the file, which it leaves, and an encrypted
 /// export is refused in Bitwarden's words.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -41,7 +46,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         }
         """;
 
-    private static readonly EntryName _held = new("imported/Work", "GitHub");
+    private static readonly EntryName _held = new("imports/Work", "GitHub");
 
     private readonly TempVault _vault = new();
     private readonly AppVaultSession _session;
@@ -71,66 +76,121 @@ public sealed class ExportImportViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task The_preview_says_where_each_item_lands_and_names_everything_that_does_not_and_writes_nothing()
+    public async Task The_review_counts_what_comes_in_and_names_its_folder_and_writes_nothing()
     {
         var vaultBefore = File.ReadAllBytes(_vault.Path_);
         using var import = NewImport();
         Assert.True(import.IsReading);
+        Assert.True(import.IsReviewing);
         Assert.Equal("Reading…", import.CardDetail);
+        Assert.Empty(import.Kinds);
 
         await import.ReadAsync();
 
         Assert.True(import.IsPreviewing, import.Message);
         Assert.Equal("bitwarden_export.json", import.FileName);
-        Assert.Equal("Bitwarden JSON · 3 items", import.CardDetail);
-        Assert.Equal("bitwarden_export", import.Into);
-        Assert.Equal(
-            [("Work/GitHub", "bitwarden_export/Work/GitHub"), ("Bank", "bitwarden_export/Bank"), ("Bank", "bitwarden_export/Bank (2)")],
-            import.Rows.Select(row => (row.Item, row.Lands)));
-        Assert.Equal("'Bank' is another item of this export", import.Rows[2].Note);
-        Assert.False(import.HasHeld);
+        Assert.Equal([new ImportCountRow("Logins", "3")], import.Kinds);
+        Assert.Equal("All 3 items go into the folder imports.", import.GoesIntoBefore + ExportImportViewModel.Folder + import.GoesIntoAfter);
         Assert.Equal("Import 3 items", import.ConfirmText);
         Assert.True(import.CanConfirm);
-
-        Assert.Contains(import.NotImported, loss => loss is { Item: "Work/GitHub" } && loss.What.StartsWith("field Password: ", StringComparison.Ordinal));
-        Assert.Contains(import.NotImported, loss => loss is { HasItem: false } && loss.What.StartsWith("item Old: ", StringComparison.Ordinal));
-        Assert.Contains(import.NotImported, loss => loss is { HasItem: false } && loss.What.StartsWith("attachments: ", StringComparison.Ordinal));
-        Assert.Equal($"Not imported ({import.NotImported.Count})", import.NotImportedLabel);
-        Assert.True(import.HasNotImported);
+        Assert.False(import.HasNotImported);
 
         Assert.Equal(vaultBefore, File.ReadAllBytes(_vault.Path_));
         Assert.Equal(_export, File.ReadAllText(_path));
         AssertNoValue(import);
     }
 
+    /// <summary>205: each kind the export holds has its count, the most first, under the name the app's kinds have; an item with no kind counts where the app lists it.</summary>
+    [Fact]
+    public async Task What_comes_in_is_counted_by_kind_the_most_first()
+    {
+        File.WriteAllText(_path, """
+            { "encrypted": false, "folders": [], "items": [
+              { "type": 3, "name": "Visa", "card": { "brand": "Visa", "number": "bw-4111" } },
+              { "type": 2, "name": "Wi-Fi at home", "notes": "bw-note", "secureNote": { "type": 0 } },
+              { "type": 2, "name": "Passport", "notes": "bw-note-two", "secureNote": { "type": 0 } },
+              { "type": 4, "name": "Me", "identity": { "firstName": "bw-maya" } },
+              { "type": 1, "name": "a", "login": { "username": "bw-a", "password": "bw-pw-a" } },
+              { "type": 1, "name": "b", "login": { "username": "bw-b", "password": "bw-pw-b" } },
+              { "type": 1, "name": "c", "login": { "password": "bw-pw-c" } }
+            ] }
+            """);
+        using var import = NewImport();
+
+        await import.ReadAsync();
+
+        Assert.Equal([("Logins", "3"), ("Notes", "2"), ("Cards", "1"), ("Other", "1")], import.Kinds.Select(row => (row.Label, row.Count)));
+        AssertNoValue(import);
+    }
+
+    [Fact]
+    public async Task One_item_is_said_as_one()
+    {
+        File.WriteAllText(_path, """{ "encrypted": false, "folders": [], "items": [ { "type": 1, "name": "a", "login": { "password": "bw-pw-a" } } ] }""");
+        using var import = NewImport();
+
+        await import.ReadAsync();
+
+        Assert.Equal("1 item goes into the folder imports.", import.GoesIntoBefore + ExportImportViewModel.Folder + import.GoesIntoAfter);
+        Assert.Equal("Import 1 item", import.ConfirmText);
+    }
+
     [Fact]
     public async Task A_name_the_vault_has_is_kept_beside_it_or_skipped_and_one_the_export_holds_twice_is_always_kept()
     {
         using var import = NewImport();
+
         await import.ReadAsync();
 
-        import.Into = "imported";
-
-        Assert.Equal("imported/Work/GitHub (2)", import.Rows[0].Lands);
-        Assert.Equal("'GitHub' is already an item there", import.Rows[0].Note);
         Assert.True(import.HasHeld);
-        Assert.Equal("3 items to import, 1 duplicate", import.Summary);
-        Assert.True(import.KeepHeld);
+        Assert.Equal("1", import.HeldText);
+        Assert.Equal(["Keep both", "Skip them"], import.HeldChoices);
+        Assert.Equal("Keep both", import.HeldChoice);
         Assert.Equal("Import 3 items", import.ConfirmText);
 
-        import.SkipHeld = true;
+        import.HeldChoice = "Skip them";
 
-        Assert.False(import.KeepHeld);
-        Assert.True(import.Rows[0].Skipped);
-        Assert.Equal("skipped", import.Rows[0].Lands);
-        Assert.Equal("imported/Bank (2)", import.Rows[2].Lands);
+        Assert.True(import.SkipHeld);
+        Assert.Equal([new ImportCountRow("Logins", "2")], import.Kinds);
+        Assert.Equal("All 2 items go into the folder imports.", import.GoesIntoBefore + ExportImportViewModel.Folder + import.GoesIntoAfter);
         Assert.Equal("Import 2 items", import.ConfirmText);
+
+        import.HeldChoice = "Keep both";
+
+        Assert.Equal("Import 3 items", import.ConfirmText);
+
+        import.HeldChoice = "Skip them";
+        import.ConfirmCommand.Press();
+
+        Assert.Equal("Imported 2 items into imports", import.ImportedText);
         Assert.Contains(new ExportLossRow("Work/GitHub", "skipped: 'GitHub' is already an item there"), import.NotImported);
+        Assert.Equal("vault-pw-github", _session.Unlocked!.Find(_held)!.Password);
+        Assert.Null(_session.Unlocked!.Find(new EntryName("imports/Work", "GitHub (2)")));
+        Assert.NotNull(_session.Unlocked!.Find(new EntryName("imports", "Bank (2)")));
+    }
 
-        import.KeepHeld = true;
+    /// <summary>Back leaves the review for the sheet that chose the file: the export is let go and nothing is copied. With no such sheet there is no Back.</summary>
+    [Fact]
+    public async Task Back_lets_the_export_go_and_copies_nothing()
+    {
+        var vaultBefore = File.ReadAllBytes(_vault.Path_);
+        var back = 0;
+        using var import = new ExportImportViewModel(_session, _path, _announced.Add, back: () => back++);
+        await import.ReadAsync();
+        var source = import.Source!;
+        Assert.True(import.CanGoBack);
 
-        Assert.Equal("imported/Work/GitHub (2)", import.Rows[0].Lands);
-        Assert.DoesNotContain(import.NotImported, loss => loss.What.StartsWith("skipped", StringComparison.Ordinal));
+        import.BackCommand.Press();
+
+        Assert.Equal(1, back);
+        Assert.Throws<ObjectDisposedException>(() => source.Plan(null!, null));
+        Assert.Empty(_announced);
+        Assert.Equal(vaultBefore, File.ReadAllBytes(_vault.Path_));
+
+        using var alone = NewImport();
+        await alone.ReadAsync();
+        Assert.False(alone.CanGoBack);
+        Assert.False(alone.BackCommand.CanExecute(null));
     }
 
     [Fact]
@@ -138,15 +198,18 @@ public sealed class ExportImportViewModelTests : IDisposable
     {
         using var import = NewImport();
         await import.ReadAsync();
-        import.Into = "imported";
 
         import.ConfirmCommand.Press();
 
         Assert.True(import.IsImported, import.Message);
         Assert.False(import.IsPreviewing);
         Assert.Null(import.Source);
-        Assert.Equal("Imported 3 items into imported", import.ImportedText);
+        Assert.Equal("Imported 3 items into imports", import.ImportedText);
         Assert.True(import.HasNotImported);
+        Assert.Contains(import.NotImported, loss => loss is { Item: "Work/GitHub" } && loss.What.StartsWith("field Password: ", StringComparison.Ordinal));
+        Assert.Contains(import.NotImported, loss => loss is { HasItem: false } && loss.What.StartsWith("item Old: ", StringComparison.Ordinal));
+        Assert.Contains(import.NotImported, loss => loss is { HasItem: false } && loss.What.StartsWith("attachments: ", StringComparison.Ordinal));
+        Assert.Equal($"Not imported ({import.NotImported.Count})", import.NotImportedLabel);
         Assert.Equal(Path.GetFullPath(_path), import.FilePath);
         Assert.Equal(_export, File.ReadAllText(_path));
         Assert.Empty(_announced);
@@ -161,14 +224,46 @@ public sealed class ExportImportViewModelTests : IDisposable
 
         _session.Lock(VaultLockReason.Manual);
         using var reopened = ClaimedVault.Open(_vault.Path_, TempVault.Password);
-        var kept = new EntryName("imported/Work", "GitHub (2)");
+        var kept = new EntryName("imports/Work", "GitHub (2)");
         Assert.Equal("bw-pw-github", reopened.Find(kept)!.Password);
         Assert.Equal("bw-user-github", reopened.Find(kept)!.Username);
         Assert.Contains(reopened.Fields(kept)!, field => field is { Name: "otp", IsProtected: true });
         Assert.Equal("vault-pw-github", reopened.Find(_held)!.Password);
-        Assert.Equal("bw-pw-bank", reopened.Find(new EntryName("imported", "Bank"))!.Password);
-        Assert.Equal("bw-pw-bank-two", reopened.Find(new EntryName("imported", "Bank (2)"))!.Password);
+        Assert.Equal("bw-pw-bank", reopened.Find(new EntryName("imports", "Bank"))!.Password);
+        Assert.Equal("bw-pw-bank-two", reopened.Find(new EntryName("imports", "Bank (2)"))!.Password);
     }
+
+    /// <summary>A62: the words to delete the export are drawn only once its items are in, whole, over the file's own path.</summary>
+    [Fact]
+    public Task The_words_to_delete_the_file_are_drawn_once_it_is_imported_and_not_before() => HeadlessSession.On(async () =>
+    {
+        using var import = NewImport();
+        await import.ReadAsync();
+        var window = new Window { Width = 720, Height = 520, Content = new ExportImportView { DataContext = import } };
+        window.Show();
+
+        string[] Warning() => [.. window.GetVisualDescendants().OfType<Note>()
+            .Where(note => note.IsEffectivelyVisible && note.Classes.Contains("sheets-warning"))
+            .SelectMany(note => note.GetVisualDescendants().OfType<TextBlock>().Select(line => line.Text!))];
+
+        try
+        {
+            WindowInput.Drain();
+            Assert.Empty(Warning());
+
+            import.ConfirmCommand.Press();
+            WindowInput.Drain();
+
+            Assert.Equal(
+                ["Delete bitwarden_export.json now.", "It holds your passwords unencrypted. Empty the trash too.", "Backups and snapshots may still hold a copy.", Path.GetFullPath(_path)],
+                Warning());
+            Assert.True(File.Exists(_path));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 
     /// <summary>
     /// While the import's write waits its turn, Cancel is refused, and a close lets the export go only once the write has
@@ -179,7 +274,6 @@ public sealed class ExportImportViewModelTests : IDisposable
     {
         using var import = NewImport();
         await import.ReadAsync();
-        import.Into = "imported";
         var source = import.Source!;
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -208,7 +302,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => source.Plan(null!, null));
         _session.Lock(VaultLockReason.Manual);
         using var reopened = ClaimedVault.Open(_vault.Path_, TempVault.Password);
-        Assert.Equal("bw-pw-github", reopened.Find(new EntryName("imported/Work", "GitHub (2)"))!.Password);
+        Assert.Equal("bw-pw-github", reopened.Find(new EntryName("imports/Work", "GitHub (2)"))!.Password);
     }
 
     /// <summary>A refused import's reason already says nothing was imported, so the sheet adds nothing to it.</summary>
@@ -217,8 +311,6 @@ public sealed class ExportImportViewModelTests : IDisposable
     {
         using var import = NewImport();
         await import.ReadAsync();
-        import.Into = "imported";
-        Assert.Equal("imported/Work/GitHub (2)", import.Rows[0].Lands);
         _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = _held.GroupPath, Title = "GitHub (2)", Password = "x" });
 
         import.ConfirmCommand.Press();
@@ -257,7 +349,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Contains("Reload to see it", import.Message, StringComparison.Ordinal);
         Assert.EndsWith("Nothing was imported.", import.Message, StringComparison.Ordinal);
         Assert.True(import.HasTrailingMessage);
-        Assert.DoesNotContain(_session.Unlocked!.Search(string.Empty), match => match.Name.GroupPath.StartsWith("bitwarden_export", StringComparison.Ordinal));
+        Assert.DoesNotContain(_session.Unlocked!.Search(string.Empty), match => match.Name.GroupPath == "imports");
         Assert.Empty(_announced);
     }
 
@@ -287,23 +379,18 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Equal(1, asked);
     }
 
+    /// <summary>With two folders named imports, neither is the one, so nothing is imported and the sheet says why.</summary>
     [Fact]
-    public async Task A_group_keypaste_refuses_stops_the_import_and_says_why()
+    public async Task A_folder_the_vault_has_twice_stops_the_import_and_says_why()
     {
+        _session.Unlocked!.AddGroupUnchecked(string.Empty, "imports");
         using var import = NewImport();
+
         await import.ReadAsync();
 
-        import.Into = ".keypaste/x";
         Assert.StartsWith("Nothing can be imported: ", import.Message, StringComparison.Ordinal);
+        Assert.False(import.HasLanding);
         Assert.False(import.ConfirmCommand.CanExecute(null));
-
-        import.Into = string.Empty;
-        Assert.Equal("Nothing can be imported: name a group to import into. Choose another file.", import.Message);
-        Assert.False(import.CanConfirm);
-
-        import.Into = "imported";
-        Assert.False(import.HasMessage);
-        Assert.True(import.ConfirmCommand.CanExecute(null));
     }
 
     [Fact]
@@ -320,7 +407,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.True(closed);
         Assert.False(import.IsPreviewing);
         Assert.Null(import.Source);
-        Assert.Empty(import.Rows);
+        Assert.Empty(import.Kinds);
         Assert.Empty(import.NotImported);
         Assert.False(import.CanConfirm);
         Assert.Throws<ObjectDisposedException>(() => source.Plan(null!, null));
@@ -349,8 +436,8 @@ public sealed class ExportImportViewModelTests : IDisposable
     {
         IEnumerable<string> shown =
         [
-            import.FileName, import.CardDetail, import.Into, import.Message, import.ConfirmText, import.ImportedText, import.NotImportedLabel,
-            .. import.Rows.SelectMany(row => new[] { row.Item, row.Lands, row.Note }),
+            import.FileName, import.CardDetail, import.GoesIntoBefore, import.GoesIntoAfter, import.HeldText, import.Message, import.ConfirmText, import.ImportedText, import.NotImportedLabel,
+            .. import.Kinds.SelectMany(row => new[] { row.Label, row.Count }),
             .. import.NotImported.SelectMany(loss => new[] { loss.Item, loss.What }),
         ];
 

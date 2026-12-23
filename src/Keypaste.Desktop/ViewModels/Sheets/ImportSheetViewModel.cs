@@ -21,8 +21,11 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
     /// <param name="pick">The system's file picker, answering null when cancelled.</param>
     /// <param name="open">Opens the chosen file in the dialog that imports it.</param>
     /// <param name="close">Closes the sheet.</param>
-    internal ImportSheetViewModel(string vault, Func<Task<string?>> pick, Action<string> open, Action close)
+    /// <param name="export">The export whose review went back to this sheet, still chosen; null for a sheet that starts empty.</param>
+    internal ImportSheetViewModel(string vault, Func<Task<string?>> pick, Action<string> open, Action close, string? export = null)
     {
+        IsKeePass = export is null;
+        File = export ?? string.Empty;
         Sub = UseText.ItemsComeInto(vault);
         _pick = pick;
         _open = open;

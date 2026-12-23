@@ -96,7 +96,6 @@
   <data name="OtherPlace" xml:space="preserve"><value>Other</value></data>
   <data name="GenerateANewPasswordLabel" xml:space="preserve"><value>Generate a new password…</value></data>
   <data name="Copy" xml:space="preserve"><value>Copy</value></data>
-  <data name="CopyIntoThisGroup" xml:space="preserve"><value>Copy into this group</value></data>
   <data name="CopyLatestHash" xml:space="preserve"><value>Copy latest hash</value></data>
   <data name="CopyPassword" xml:space="preserve"><value>Copy password</value></data>
   <data name="CopyThisRevisionsPassword" xml:space="preserve"><value>Copy this revision's password</value></data>
@@ -165,7 +164,6 @@
   <data name="GenerateAPassword" xml:space="preserve"><value>Generate a password</value></data>
   <data name="GenerateAValue" xml:space="preserve"><value>Generate a value</value></data>
   <data name="GeneratePasswordXf22f07" xml:space="preserve"><value>Generate password…</value></data>
-  <data name="GroupToCopyInto" xml:space="preserve"><value>Group to copy into</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide</value></data>
   <data name="HideKeypaste" xml:space="preserve"><value>Hide keypaste</value></data>
   <data name="HideOthers" xml:space="preserve"><value>Hide others</value></data>
@@ -182,7 +180,6 @@
   <data name="ItemsYouCanAdd" xml:space="preserve"><value>Items you can add</value></data>
   <data name="KeePassXCsDatabases" xml:space="preserve"><value>KeePassXC's databases</value></data>
   <data name="KeepBoth" xml:space="preserve"><value>Keep both</value></data>
-  <data name="KeepBothLandsEachBesideYoursUnderX77358f" xml:space="preserve"><value>Keep both lands each beside yours under a numbered name, such as GitHub (2). Nothing in your vault is replaced.</value></data>
   <data name="KeyFile" xml:space="preserve"><value>Key file</value></data>
   <data name="KeypasteHelp" xml:space="preserve"><value>keypaste help</value></data>
   <data name="KeypasteHome" xml:space="preserve"><value>keypaste home</value></data>
@@ -235,7 +232,6 @@
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
   <data name="NoProjectsYet" xml:space="preserve"><value>No projects yet</value></data>
   <data name="None" xml:space="preserve"><value>(none)</value></data>
-  <data name="NotEncrypted" xml:space="preserve"><value>Not encrypted</value></data>
   <data name="Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="NothingInThisLogMatchesThisFilter" xml:space="preserve"><value>Nothing in this log matches this filter.</value></data>
   <data name="FieldType" xml:space="preserve"><value>Type</value></data>
@@ -386,7 +382,6 @@
   <data name="Version" xml:space="preserve"><value>Version</value></data>
   <data name="Views" xml:space="preserve"><value>Views</value></data>
   <data name="WhatYouTypedHasNotBeenSaved" xml:space="preserve"><value>What you typed has not been saved.</value></data>
-  <data name="WhereEachItemLands" xml:space="preserve"><value>Where each item lands</value></data>
   <data name="WhereValueGoes" xml:space="preserve"><value>Where {0} goes</value></data>
   <data name="Words" xml:space="preserve"><value>Words</value></data>
   <data name="You" xml:space="preserve"><value>You</value></data>
@@ -950,8 +945,6 @@
   <data name="SecondCountOne" xml:space="preserve"><value>{0} second</value></data>
   <data name="VariableCount" xml:space="preserve"><value>{0} variables</value></data>
   <data name="VariableCountOne" xml:space="preserve"><value>{0} variable</value></data>
-  <data name="DuplicateCount" xml:space="preserve"><value>{0} duplicates</value></data>
-  <data name="DuplicateCountOne" xml:space="preserve"><value>{0} duplicate</value></data>
   <data name="ViewCount" xml:space="preserve"><value>{0} views</value></data>
   <data name="ViewCountOne" xml:space="preserve"><value>{0} view</value></data>
   <data name="KeyCount" xml:space="preserve"><value>{0} keys</value></data>
@@ -1421,6 +1414,11 @@
   <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
   <data name="CheckHistory" xml:space="preserve"><value>Check history</value></data>
+  <data name="ReviewImport" xml:space="preserve"><value>Review import</value></data>
+  <data name="WhatComesIn" xml:space="preserve"><value>What comes in</value></data>
+  <data name="AlreadyInYourVault" xml:space="preserve"><value>Already in your vault</value></data>
+  <data name="ItemsGoIntoFolderValue" xml:space="preserve"><value>All {0} items go into the folder {1}.</value></data>
+  <data name="ItemsGoIntoFolderValueOne" xml:space="preserve"><value>{0} item goes into the folder {1}.</value></data>
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
   <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>

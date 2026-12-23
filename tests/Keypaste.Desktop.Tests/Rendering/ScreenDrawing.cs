@@ -1936,10 +1936,10 @@ internal static partial class ScreenDrawing
                   ]
                 }
                 """);
+            session.Unlocked!.AddEntry(new VaultEntry { GroupPath = ExportImportViewModel.Folder, Title = "github", Password = "demo-held" });
             shell.OpenImport(export);
             var exported = shell.ExportImport!;
             Wait(exported.ReadAsync());
-            exported.Into = "Work";
             Assert.True(exported.HasHeld);
             Save(window, output, "9a-export-preview");
 

@@ -61,6 +61,10 @@ internal static class ItemPlaces
         _ => false,
     };
 
+    /// <summary>The place that lists items of <paramref name="kind"/> and no others but its own.</summary>
+    internal static ItemPlace Of(EntryKind kind) =>
+        kind == EntryKind.Project ? ItemPlace.Environments : InOrder.First(place => place != ItemPlace.All && Holds(place, kind));
+
     /// <summary>The template a place holds one kind of, which its "+" opens; null for a place of every kind or of none New item makes.</summary>
     internal static ItemTemplate? TemplateOf(ItemPlace place) => place switch
     {

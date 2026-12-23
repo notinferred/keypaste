@@ -536,7 +536,7 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ExportReview ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
@@ -635,7 +635,7 @@ internal static partial class ScreenDrawing
                 window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(list => list.Name == "Rows")?.ScrollIntoView(0);
             }
 
-            ShowSheet(window, shell, sample, shares, picker, directory);
+            ShowSheet(window, shell, session, sample, shares, picker, directory);
 
             if (!ShowNotice(shell, sample, out var unshown))
             {
