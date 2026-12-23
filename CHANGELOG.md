@@ -225,6 +225,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Advice on two terminal cards:** The card for a change from a terminal says only that any program you run could have sent it, and the card for a `keypaste run` only that keypaste can't check the command. Neither adds what to allow.
 - **Disable automatic updates on the update strip:** The strip offers What's new and Update now; Settings › About › Install updates automatically turns automatic installs off, as before.
 - **High contrast:** The app no longer turns to a high-contrast palette when the system asks for more contrast, and Settings › General's Accessibility no longer lists Increase contrast; the app is dark only, as the design specifies.
+- **Copy references and Copy run command:** A project's ⋯ menu, right-click menu and app menu no longer copy every `kp://` line or a `keypaste run` command. Copy reference on a variable still copies its line, a folder's sealed `.env.keypaste` loads every variable of its project, and `keypaste run --stage <stage> <project> -- <command>` runs a stage from a terminal.
 
 ### Fixed
 

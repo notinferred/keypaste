@@ -768,7 +768,6 @@
   <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
   <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>
-  <data name="CopyReferences" xml:space="preserve"><value>Copy references</value></data>
   <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>

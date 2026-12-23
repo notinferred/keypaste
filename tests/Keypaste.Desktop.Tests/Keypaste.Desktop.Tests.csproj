@@ -18,9 +18,8 @@
     <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
   </ItemGroup>
 
-  <!-- The programs these tests start, a Run's child and the CLI a terminal runs: built beside them, never referenced. -->
+  <!-- The CLI a terminal runs, which these tests start: built beside them, never referenced. -->
   <ItemGroup>
-    <ProjectReference Include="../Keypaste.EnvReporter/Keypaste.EnvReporter.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Keypaste.Cli/Keypaste.Cli.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

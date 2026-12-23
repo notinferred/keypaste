@@ -276,13 +276,6 @@
                           <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
-                        <MenuItem Name="CopyReferences" Header="{x:Static res:Strings.CopyReferences}" Command="{Binding Copy.CopyReferencesCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="CopyRunCommand" Header="{x:Static res:Strings.CopyRunCommand}" Command="{Binding Copy.CopyRunCommandCommand}"
-                                  ToolTip.Tip="{Binding Copy.RunCommandNote}" ToolTip.ShowOnDisabled="True">
-                          <MenuItem.Icon><ctl:KpIcon Icon="terminal" /></MenuItem.Icon>
-                        </MenuItem>
                         <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Folder.ChooseFileCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="file-input" /></MenuItem.Icon>
                         </MenuItem>

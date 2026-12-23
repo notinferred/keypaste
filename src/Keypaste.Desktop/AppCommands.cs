@@ -339,9 +339,7 @@ internal sealed class AppCommands : IShellMenus
         var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand) with { Icon = "plus" };
         var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand) with { Icon = "plus" };
         var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry) with { Icon = "plus" };
-        var copyRunCommand = Routed(Strings.CopyRunCommand, Project, project => project.Copy.CopyRunCommandCommand) with { Icon = "terminal" };
         var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand) with { Icon = "copy" };
-        var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand) with { Icon = "copy" };
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand) with { Icon = "clipboard-check" };
         var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand) with { Icon = "copy" };
         var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Icon = "link", Tip = () => Variable()?.Reference };
@@ -398,7 +396,7 @@ internal sealed class AppCommands : IShellMenus
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" }];
-        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, renameProject, deleteProject];
+        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, exportReferences, _line, renameProject, deleteProject];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
@@ -453,7 +451,7 @@ internal sealed class AppCommands : IShellMenus
         var projects = new AppMenuGroup(Strings.Project,
         [
             addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line,
-            copyDotEnv, copyReferences, copyRunCommand, _line,
+            copyDotEnv, _line,
             renameProject, deleteProject, _line,
             Folder(Strings.KeyMenu, copyVariable, copyVariableReference, replaceVariable, _line, removeVariable),
             removeMember,

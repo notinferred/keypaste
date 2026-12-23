@@ -29,7 +29,7 @@ A project's variable reference may end with `?id=` and the variable's ID, such a
 
   Rename the field back, or write the reference as the warning or `keypaste project export` gives it now.
 - A reference without an ID resolves by its name, as it always has.
-- The app's Copy reference and Copy references write each reference with its ID, giving the project and its variables IDs the first time.
+- The app's Copy reference writes a reference with its ID, giving the project and its variables IDs the first time.
 
 ## Reference fields
 

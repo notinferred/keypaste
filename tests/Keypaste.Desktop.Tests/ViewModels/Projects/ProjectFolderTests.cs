@@ -49,7 +49,7 @@ public sealed class ProjectFolderTests : IDisposable
         _fixture.Dispose();
     }
 
-    /// <summary>A project's folder is the first one this computer allowed through its sealed file; nothing writes projects.json and the run line's command is a placeholder.</summary>
+    /// <summary>A project's folder is the first one this computer allowed through its sealed file; nothing writes projects.json.</summary>
     [Fact]
     public void The_projects_folder_is_the_first_one_this_computer_allowed_and_nothing_writes_projects_json()
     {
@@ -58,7 +58,6 @@ public sealed class ProjectFolderTests : IDisposable
             var unlinked = Open(before);
             Assert.Null(unlinked.Folder.Folder);
             Assert.Null(unlinked.Folder.ReferencePath);
-            Assert.EndsWith("--stage dev acme-api -- npm start", unlinked.Copy.RunCommand, StringComparison.Ordinal);
         }
 
         using var screen = MappedScreen();

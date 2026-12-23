@@ -277,7 +277,6 @@ public static class Strings
     public static string CopyProtectedValues => Manager.GetString("CopyProtectedValues", CultureInfo.CurrentUICulture)!;
     public static string CopyPublicKey => Manager.GetString("CopyPublicKey", CultureInfo.CurrentUICulture)!;
     public static string CopyReference => Manager.GetString("CopyReference", CultureInfo.CurrentUICulture)!;
-    public static string CopyReferences => Manager.GetString("CopyReferences", CultureInfo.CurrentUICulture)!;
     public static string CopyRunCommand => Manager.GetString("CopyRunCommand", CultureInfo.CurrentUICulture)!;
     public static string CopyTheConfiguration => Manager.GetString("CopyTheConfiguration", CultureInfo.CurrentUICulture)!;
     public static string CopyTheGeneratedValue => Manager.GetString("CopyTheGeneratedValue", CultureInfo.CurrentUICulture)!;

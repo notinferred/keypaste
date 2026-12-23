@@ -121,27 +121,6 @@ public sealed class EnvCopyTests : IDisposable
         Assert.DoesNotContain("second-copy", screen.Error, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task References_and_the_run_command_are_copied_plainly_and_hold_no_value()
-    {
-        using var screen = new EnvSetsViewModel(_session, _countdown);
-        var copy = Open(screen).Copy;
-
-        await copy.CopyReferencesCommand.ExecuteAsync(null);
-        await _countdown.SettledAsync();
-        Assert.False(_clipboard.ContentWasSetAsASecret);
-        Assert.Equal(copy.ReferenceLines, _clipboard.Content);
-        Assert.Contains("DATABASE_URL=kp://acme-api/DATABASE_URL", _clipboard.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain("kp://acme-api/dev/", _clipboard.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain(_devValue, _clipboard.Content, StringComparison.Ordinal);
-        Assert.False(_countdown.IsCounting);
-
-        await copy.CopyRunCommandCommand.ExecuteAsync(null);
-        await _countdown.SettledAsync();
-        Assert.False(_clipboard.ContentWasSetAsASecret);
-        Assert.Equal(copy.RunCommand, _clipboard.Content);
-    }
-
     /// <summary>A variable's Copy reference copies the line a run resolves to that variable's own field, with its ID, plainly, and never its value.</summary>
     [Fact]
     public async Task A_variables_Copy_reference_copies_the_reference_a_run_resolves_to_its_field_and_no_value()
@@ -171,17 +150,16 @@ public sealed class EnvCopyTests : IDisposable
     }
 
     [Fact]
-    public void A_stage_with_no_variable_offers_neither_copy()
+    public void A_stage_with_no_variable_offers_no_copy()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         project.SelectedProfile = "staging";
 
         Assert.False(project.Copy.CopyDotEnvCommand.CanExecute(null));
-        Assert.False(project.Copy.CopyReferencesCommand.CanExecute(null));
     }
 
-    /// <summary>The stage's ⋯ menu, which holds the copies other than Copy as .env, opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
+    /// <summary>The stage's ⋯ menu, opens under its button with their right edges together, as a Mac's button menus do, at any width and zoom.</summary>
     [Theory]
     [InlineData(1280, 100)]
     [InlineData(720, 100)]

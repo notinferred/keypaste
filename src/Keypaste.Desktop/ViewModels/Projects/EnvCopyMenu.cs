@@ -8,13 +8,12 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
-/// Copy ▾ on a project: the selected stage as a <c>.env</c> of values, its <c>kp://</c> references, or the run command
-/// for a terminal; and Export .env.keypaste, which writes the project's sealed file to a folder.
+/// What leaves a project: Copy as .env, the selected stage's values, and Export .env.keypaste, which writes the project's
+/// sealed file to a folder.
 /// </summary>
 /// <remarks>
 /// Values leave through the clipboard that clears itself and carries the secret markers, all or nothing as
-/// <c>project export --reveal</c> writes them (<see cref="EnvDotEnvCopy"/>), and a protected stage asks first. References and
-/// the run command hold no value, so they are copied plainly and stay.
+/// <c>project export --reveal</c> writes them (<see cref="EnvDotEnvCopy"/>), and a protected stage asks first.
 /// </remarks>
 internal sealed partial class EnvCopyMenu : ObservableObject
 {
@@ -27,7 +26,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private readonly Func<string?> _folder;
 
     private IReadOnlyList<string> _referenceKeys = [];
-    private IReadOnlyDictionary<string, string> _referenceIds = new Dictionary<string, string>(StringComparer.Ordinal);
     private (string Id, string? KeyId)? _sealing;
 
     /// <param name="session">The vault the project is in.</param>
@@ -61,7 +59,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         CopyDotEnvCommand = new AsyncRelayCommand(CopyDotEnvAsync, () => HasVariables && !IsConfirmingCopy);
         ConfirmCopyCommand = new AsyncRelayCommand(ConfirmCopyAsync, () => IsConfirmingCopy);
         CancelCopyCommand = new RelayCommand(() => IsConfirmingCopy = false, () => IsConfirmingCopy);
-        CopyReferencesCommand = new AsyncRelayCommand(CopyReferencesAsync, () => HasVariables);
     }
 
     /// <summary>Whether the stage has a variable to copy.</summary>
@@ -74,9 +71,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     internal AsyncRelayCommand ConfirmCopyCommand { get; }
 
     internal RelayCommand CancelCopyCommand { get; }
-
-    /// <summary>Copy references: the stage's <c>kp://</c> lines, which hold no value.</summary>
-    internal AsyncRelayCommand CopyReferencesCommand { get; }
 
     /// <summary>Whether Copy as .env waits for the person to confirm a protected stage.</summary>
     [ObservableProperty]
@@ -97,30 +91,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     private string DisplayName => EntryNameSanitizer.Sanitize(Project).Text;
 
-    /// <summary>Whether another open vault has a project of this name, which <see cref="RunCommand"/> then names its vault for.</summary>
-    internal Func<string, bool> ProjectElsewhere { get; set; } = static _ => false;
-
-    /// <summary>Told once <see cref="RunCommand"/> is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied { get; set; }
-
-    /// <summary>The command that injects the selected stage, for the copy helper and the card, or null when the vault's path or the project's name gets none.</summary>
-    /// <remarks>
-    /// It names the project and the stage, so it runs from any directory and not only the project's folder, and the vault
-    /// where <see cref="CopiedRunCommand.NamesVault"/> says a terminal needs it; the command is <c>npm start</c>, to edit.
-    /// </remarks>
-    internal string? RunCommand => _session.VaultPath is { } vault
-        ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(Project)) ? vault : null, Project, _stage(), "npm start")
-        : null;
-
-    /// <summary>Whether the card offers <see cref="RunCommand"/>, which a vault path or a name a terminal could run never gets.</summary>
-    internal bool HasRunCommand => RunCommand is not null;
-
-    /// <summary>What the card says in place of <see cref="RunCommand"/> when it offers none, or empty.</summary>
-    internal string RunCommandNote =>
-        HasRunCommand ? string.Empty
-        : CopiedRunCommand.IsCopyable(Project, OperatingSystem.IsWindows()) ? CopiedRunCommand.NoCommandForVaultNote
-        : CopiedRunCommand.NoCommandNote;
-
     /// <summary>
     /// The <c>.env.keypaste</c> Export writes: the project's header and its seal, which load the stage chosen at run time, safe to
     /// commit; before the project's first seal its key and MAC are not known yet.
@@ -129,34 +99,18 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         ? $"{SealedEnvFile.Header(Project, sealing.Id)}\n{EnvSeal.Prefix} {EnvSeal.Version} {sealing.KeyId ?? "<key ID>"} …\n"
         : $"{SealedEnvFile.Header(Project, "<project ID>")}\n{EnvSeal.Prefix} sealed when written\n";
 
-    /// <summary>The stage's variables as references that follow the stage a run chooses, each with its ID; no value and no stage.</summary>
-    internal string ReferenceLines => string.Concat(_referenceKeys.Select(key =>
-        $"{key}={KpReferences.WithId(KpReferences.For(Project, key), _referenceIds.GetValueOrDefault(key))}\n"));
-
     /// <summary>Asks where to save <see cref="ReferencePreview"/> and writes it there.</summary>
     internal AsyncRelayCommand ExportReferencesCommand { get; }
 
-    /// <summary>Takes the selected stage's keys, and the IDs its project's record gives them, after the project reads them again.</summary>
-    internal void Refresh(IReadOnlyList<string> referenceKeys, IReadOnlyDictionary<string, string>? ids = null)
+    /// <summary>Takes the selected stage's keys after the project reads them again.</summary>
+    internal void Refresh(IReadOnlyList<string> referenceKeys)
     {
         _referenceKeys = referenceKeys;
-        _referenceIds = ids ?? new Dictionary<string, string>(StringComparer.Ordinal);
         _sealing = _session.Read(vault => ProjectRecords.Find(vault, Project) is { } record ? (record.Id, ProjectSealKey.Current(vault, record)?.Id) : ((string, string?)?)null, null);
         IsConfirmingCopy = false;
         OnPropertyChanged(nameof(ReferencePreview));
         OnPropertyChanged(nameof(HasVariables));
         CopyDotEnvCommand.NotifyCanExecuteChanged();
-        CopyReferencesCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>Says that the stage changed what the menu copies.</summary>
-    internal void Changed()
-    {
-        OnPropertyChanged(nameof(RunCommand));
-        OnPropertyChanged(nameof(HasRunCommand));
-        OnPropertyChanged(nameof(RunCommandNote));
-        OnPropertyChanged(nameof(ReferencePreview));
-        CopyRunCommandCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Writes <see cref="ReferencePreview"/> to a file, never a value.</summary>
@@ -211,7 +165,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         if (written)
         {
             AllowFolder(vault, target, export.Text);
-            Refresh(_referenceKeys, _referenceIds);
+            Refresh(_referenceKeys);
         }
 
         return (export.Outcome switch
@@ -306,13 +260,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         }
     }
 
-    private async Task CopyReferencesAsync()
-    {
-        _report(null);
-        await GiveIdsAsync().ConfigureAwait(true);
-        await _clipboard.CopyPlainAsync(ReferenceLines, $"{DisplayName} references").ConfigureAwait(true);
-    }
-
     /// <summary>Records this computer's Yes for the folder a <c>.env.keypaste</c> was exported into, since the person made it here.</summary>
     private void AllowFolder(Vault vault, string target, string text)
     {
@@ -328,32 +275,13 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     }
 
     /// <summary>
-    /// Gives the project and its variables their IDs where its record has none, saved before a reference leaves, so the reference
-    /// still finds its variable after a rename. A save that fails leaves the IDs in the open vault, which the next save writes.
+    /// Gives the project and its variables their IDs where its record has none, saved before the file leaves, so a reference
+    /// written in it still finds its variable after a rename. A save that fails leaves the IDs in the open vault, which the next save writes.
     /// </summary>
     private async Task GiveIdsAsync()
     {
         var project = Project;
         await _session.WriteAsync(vault => ProjectRecords.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
-
-        using (var read = _session.Read())
-        {
-            if (read.Vault is { } vault)
-            {
-                _referenceIds = ProjectRecords.IdsOf(vault, Project, EnvResolution.List(vault, Project, _stage()).Sources);
-            }
-        }
-
         OnPropertyChanged(nameof(ReferencePreview));
-    }
-
-    [RelayCommand(CanExecute = nameof(HasRunCommand))]
-    private async Task CopyRunCommandAsync()
-    {
-        if (RunCommand is { } command)
-        {
-            await _clipboard.CopyPlainAsync(command, "Run command").ConfigureAwait(true);
-            RunCommandCopied?.Invoke();
-        }
     }
 }

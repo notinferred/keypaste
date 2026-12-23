@@ -25,7 +25,6 @@
     <Project Path="tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj" />
     <Project Path="tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj" />
     <Project Path="tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj" />
-    <Project Path="tests/Keypaste.EnvReporter/Keypaste.EnvReporter.csproj" />
     <Project Path="tests/Keypaste.FakeMcpClient/Keypaste.FakeMcpClient.csproj" />
     <Project Path="tests/Keypaste.ClipboardObserver/Keypaste.ClipboardObserver.csproj" />
   </Folder>

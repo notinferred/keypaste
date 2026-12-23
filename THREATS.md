@@ -571,7 +571,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Threat.** Projects' Copy as .env puts every value of a stage on the clipboard at once, where another process, a clipboard manager, history or a remote session can read them all, and a process driving the window could press it.
 
-**Mitigation.** It is the person's own copy, through the clipboard that clears itself, on lock and on quit, with the secret markers (T-19). A protected stage, by name or by an item's tag, asks first in the window, with Cancel first. The stage is copied whole or not at all, as `project export --dotenv` writes it, so a copy missing a variable is never mistaken for the stage. Copy references and Copy run command hold no value.
+**Mitigation.** It is the person's own copy, through the clipboard that clears itself, on lock and on quit, with the secret markers (T-19). A protected stage, by name or by an item's tag, asks first in the window, with Cancel first. The stage is copied whole or not at all, as `project export --dotenv` writes it, so a copy missing a variable is never mistaken for the stage.
 
 **Limit.** Everything T-19 says of one value holds for the whole stage at once. A same-user process driving the window through UI Automation, AT-SPI or macOS accessibility can press Copy as .env, and confirm a protected stage's question, then read the clipboard (assumption 1).
 

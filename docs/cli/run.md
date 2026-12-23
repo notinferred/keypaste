@@ -24,7 +24,7 @@ keypaste run --stage staging acme-api -- ./deploy.sh
 - **Then its literals** are listed, as `keypaste run: literal NAME=value`, before anything is released, and the run goes on as every run does.
 - While the app has the vault unlocked, the run sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal and resolves from those same bytes.
 
-The desktop app starts no program itself: its Copy ▾ › Copy run command gives you this command for a terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
+The desktop app starts no program itself; this command does, in your terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
 
 ## A value the stage doesn't have
 
