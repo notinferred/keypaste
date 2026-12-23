@@ -33,6 +33,9 @@ public sealed class UseTextTests
         ["Plural.count"] = "the helper itself, whose forms its callers give; each sentence built on it is walked as its own method",
         ["SaveCounts.added"] = "a button's count after its verb: Add 1",
         ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
+        ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
+        ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
+        ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
     };
 
     // Each count whose sentence says none as it says one, and why.
