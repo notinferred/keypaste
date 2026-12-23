@@ -156,6 +156,10 @@
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
+      <!-- A stage's row while its name is typed in it has no fill, since the edit line marks it. -->
+      <Style Selector="^.editing /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
       <Style Selector="^.heading">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsEnabled" Value="False" />

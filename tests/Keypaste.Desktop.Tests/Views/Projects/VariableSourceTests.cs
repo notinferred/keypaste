@@ -92,7 +92,7 @@ public sealed class VariableSourceTests
         await shell.Session.WritingAsync(() => true);
         shell.Settle();
 
-        Assert.Contains(shell.Shell.Toasts.Shown, shown => shown.Message == "Resend is no longer where it was, so it was not put back.");
+        Assert.Contains(shell.Shell.Toasts.Shown, shown => shown.Message == "Resend changed since, so nothing was undone.");
         Assert.Null(shell.Session.Read(vault => vault.Tags(_resend), []));
     });
 

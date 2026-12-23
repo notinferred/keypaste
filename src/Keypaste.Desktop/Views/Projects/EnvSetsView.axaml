@@ -94,7 +94,7 @@
                   </DataTemplate>
                   <DataTemplate DataType="vm:EnvProfileColumn">
                     <Panel>
-                      <!-- A double-click renames the stage in place; Return saves and Escape cancels, as in any form. -->
+                      <!-- A double-click renames the stage in place. -->
                       <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" Background="Transparent"
                             ctl:DoubleTapCommand.Command="{Binding Rename}"
                             ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
@@ -102,18 +102,7 @@
                         <TextBlock Grid.Column="1" Classes="mono" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding State}" />
                       </Grid>
-                      <!-- Its label stays beside it, since a field is named by a label a person sees. -->
-                      <Grid Classes="list-row" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsRenaming}">
-                        <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" />
-                        <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.StageName}" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="2" Name="StageRenameBox" Classes="field mono"
-                                 DataValidationErrors.HasErrors="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).HasStageRenameProblem, FallbackValue={x:False}}"
-                                 Text="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameTo, FallbackValue={x:Null}}"
-                                 ctl:FocusOn.Requests="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).StageRenameFocusRequests, FallbackValue=0}"
-                                 ctl:FormKeys.Confirm="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).ConfirmRenameStageCommand, FallbackValue={x:Null}}"
-                                 ctl:FormKeys.Cancel="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext).CancelRenameStageCommand, FallbackValue={x:Null}}"
-                                 AutomationProperties.Name="{x:Static res:Strings.StageName}" />
-                      </Grid>
+                      <projects:StageNameEdit Classes="in-row" DataContext="{Binding $parent[ListBox].((vm:EnvProjectViewModel)DataContext)}" IsVisible="{Binding $parent[ListBoxItem].((vm:EnvProfileColumn)DataContext).IsRenaming, FallbackValue=False}" />
                     </Panel>
                   </DataTemplate>
                 </ListBox.DataTemplates>
@@ -217,7 +206,23 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <ctl:IconTile x:Name="StageTile" Icon="{Binding StageIcon}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
-                  <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis">
+                    <TextBlock.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="!IsRenamingShownStage" />
+                        <Binding Path="!#Split.ShowsBack" />
+                      </MultiBinding>
+                    </TextBlock.IsVisible>
+                  </TextBlock>
+                  <!-- With no room for the list, the stage in view is renamed here. -->
+                  <projects:StageNameEdit Classes="in-title in-header">
+                    <projects:StageNameEdit.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsRenamingShownStage" />
+                        <Binding Path="#Split.ShowsBack" />
+                      </MultiBinding>
+                    </projects:StageNameEdit.IsVisible>
+                  </projects:StageNameEdit>
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
@@ -264,6 +269,41 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
+                <!-- Add an item to a stage: a search at the button that opened it, whose rows tag an item in at once. -->
+                <Popup x:Name="AddItemPopover"
+                       Grid.Column="2"
+                       PlacementTarget="{Binding #ProjectMore}"
+                       Placement="BottomEdgeAlignedRight"
+                       IsLightDismissEnabled="True"
+                       IsOpen="{Binding IsAddingEntry, Mode=TwoWay}"
+                       Opened="OnAddItemOpened"
+                       Closed="OnAddItemClosed">
+                  <Border Classes="popover add-item-box"
+                          ctl:FormKeys.Confirm="{Binding AddFirstMatchCommand}"
+                          ctl:FormKeys.Cancel="{Binding CancelAddEntryCommand}">
+                    <StackPanel>
+                      <TextBlock Classes="section-heading menu-heading" Text="{Binding AddEntryTitle}" />
+                      <ctl:SearchField x:Name="EntryFind" Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.FindAnItem}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
+                      <ScrollViewer Classes="entry-candidates">
+                        <ItemsControl x:Name="EntryCandidates" ItemsSource="{Binding EntryCandidates}" AutomationProperties.Name="{x:Static res:Strings.ItemsYouCanAdd}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EnvEntryCandidate">
+                              <Button Classes="menu-row" Command="{Binding $parent[ItemsControl].((vm:EnvProjectViewModel)DataContext).AddItemCommand}" CommandParameter="{Binding}"
+                                      ToolTip.Tip="{Binding DisplayPath}" AutomationProperties.Name="{Binding Spoken}">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                  <ctl:KpIcon Icon="{Binding Icon}" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding ReadBy}" />
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <TextBlock Classes="caption candidate-note" Text="{Binding CandidateNote}" IsVisible="{Binding CandidateNote.Length}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                </Popup>
               </Grid>
             </Border>
           </DataTemplate>
@@ -272,42 +312,6 @@
 
   <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Classes="item-column">
-
-        <!-- A tag that starts env: and breaks the grammar puts its item in no project; one cased wrong offers the lower-case stage, asked before it is written. -->
-        <ctl:Note Classes="warn" IsVisible="{Binding HasMalformedTags}">
-          <StackPanel Classes="form-body">
-            <ItemsControl Name="MalformedTags" ItemsSource="{Binding MalformedTags}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Classes="form-body" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:EnvTagProblemRow">
-                  <Grid Classes="tag-problem" ColumnDefinitions="Auto,*,Auto">
-                    <ctl:KpIcon Classes="warn small" Icon="alert-triangle" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Sentence}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="2" Classes="form-buttons" VerticalAlignment="Center">
-                      <Button Classes="sm" Content="{Binding FixLabel}" IsVisible="{Binding HasFix}" Command="{Binding Change}" />
-                      <Button Classes="sm ghost" Content="{x:Static res:Strings.OpenItem}" Command="{Binding Open}" />
-                    </StackPanel>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <StackPanel Classes="form-body" IsVisible="{Binding IsConfirmingFix}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmFixCommand}" ctl:FormKeys.Cancel="{Binding CancelFixCommand}">
-              <ItemsControl ItemsSource="{Binding FixLines}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="note-text" Text="{Binding}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <StackPanel Classes="form-buttons">
-                <Button Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelFixCommand}" />
-                <Button Classes="sm primary" Content="{x:Static res:Strings.ChangeTag}" Command="{Binding ConfirmFixCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-        </ctl:Note>
 
         <!-- New project's starts, each needing the name: dimmed until there is one nothing refuses; the folder start reads its folder with a spinner. -->
         <StackPanel x:Name="NewProjectStarts" Classes="fields-block" IsVisible="{Binding IsAdding}">
@@ -445,7 +449,7 @@
                                        Text="{Binding Setup.Link.Instructions, FallbackValue={x:Null}}" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <!-- The folders this computer allowed to use the project, each with Remove, and Rotate seal key's confirmation. -->
+                <!-- The folders this computer allowed to use the project, each with Remove, their switch and what to run. -->
                 <StackPanel Name="AllowedFolders" Classes="folder-list" IsVisible="{Binding Seal.HasAllowedFolders}">
                   <TextBlock Classes="caption" Text="{x:Static res:Strings.FoldersAllowedHere}" />
                   <ItemsControl ItemsSource="{Binding Seal.AllowedFolders}">
@@ -466,36 +470,6 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
-                <ctl:Card Name="RotateConfirm" IsVisible="{Binding Seal.IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Seal.RotateCommand}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="size-13 primary" Text="{x:Static res:Strings.RotateSealKeyQuestion}" TextWrapping="Wrap" />
-                    <StackPanel Classes="form-buttons" HorizontalAlignment="Right">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Seal.CancelRotateCommand}" />
-                      <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </ctl:Card>
-
-
-                <!-- A stage renamed in place: what it changes, protection included, and the folder's references, written only on Rename. -->
-                <ctl:Card Name="StageRenameForm" IsVisible="{Binding IsRenamingStage}" ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameStageCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasStageRenameProblem}" Text="{Binding StageRenameProblem}" ctl:Announcer.Says="{Binding StageRenameProblem}" />
-                    <ItemsControl ItemsSource="{Binding StageRenameLines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <CheckBox Name="StageRenameReferences" IsChecked="{Binding UpdatesStageReferences}" Content="{Binding StageReferenceUpdate}" IsVisible="{Binding OffersStageReferenceUpdate}" />
-                    <StackPanel Classes="form-buttons">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRenameStageCommand}" />
-                      <Button Name="ConfirmStageRename" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding ConfirmRenameStageCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </ctl:Card>
-
                 <StackPanel Classes="project-page" IsVisible="{Binding ShowingKeys}" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                   <!-- A stage with no variable: how to give it one. -->
                   <Panel Classes="no-variables" IsVisible="{Binding ShowsEmptyStage}">
@@ -667,33 +641,11 @@
                     <TextBlock Classes="caption projects-protected-note" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ProtectedStageAsksAgents}" />
                   </StackPanel>
-
-                  <!-- A form opens under the table, beside the rows that open it. -->
-                  <ctl:Card IsVisible="{Binding IsAddingProfile}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddProfileCommand}" ctl:FormKeys.Cancel="{Binding CancelAddProfileCommand}" ctl:FormKeys.Draft="{Binding ProfileDraft}">
-                    <StackPanel Classes="form-body">
-                      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.NewStage}" />
-                      <TextBlock Classes="caption"
-                                 Text="{x:Static res:Strings.LowercaseLettersDigitsAndDashesSuchAsX8d843c}" />
-                      <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" />
-                      <StackPanel Classes="form-buttons">
-                        <TextBox Classes="field mono stage-input" DataValidationErrors.HasErrors="{Binding HasNewProfileProblem}" Text="{Binding NewProfile}" PlaceholderText="staging" AutomationProperties.Name="{x:Static res:Strings.StageName}" />
-                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddProfileCommand}" />
-                        <Button Classes="primary" Content="{x:Static res:Strings.AddStage}" Command="{Binding ConfirmAddProfileCommand}" />
-                      </StackPanel>
-                      <TextBlock x:Name="NewProfileProblem" ctl:ShowInView.Scrolls="True"
-                                 Classes="caption danger"
-                                 TextWrapping="Wrap"
-                                 IsVisible="{Binding HasNewProfileProblem}"
-                                 ctl:Announcer.Says="{Binding NewProfileProblem}" Text="{Binding NewProfileProblem}" />
-                    </StackPanel>
-                  </ctl:Card>
-
-
                 </StackPanel>
 
                 <StackPanel Classes="project-page" IsVisible="{Binding ShowingItems}">
                   <!-- Each stage's items: the tag env:<project> or env:<project>:<stage> on an item puts its variables in. Add item tags
-                       one and Remove takes the tag off, each after saying what it reaches; neither deletes an item or a field. -->
+                       one and Remove takes the tag off, each at once with Undo; neither deletes an item or a field. -->
                   <ctl:HeaderRow Classes="project-head">
                     <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ItemsInEachStage}" VerticalAlignment="Center" />
                     <Button Name="ItemsDone" Content="{x:Static res:Strings.Done}" Command="{Binding ShowKeysCommand}" />
@@ -715,7 +667,7 @@
                                 <ctl:KpIcon Classes="secondary small" Icon="shield-check" />
                               </Border>
                             </StackPanel>
-                            <Button Grid.Column="1" Classes="ghost sm" Command="{Binding AddEntry}"
+                            <Button Grid.Column="1" Classes="ghost sm" Command="{Binding AddEntry}" Click="OnAddItemPressed"
                                     ToolTip.Tip="{x:Static res:Strings.TagAnItemFromYourVaultIntoX85a64e}"
                                     AutomationProperties.Name="{Binding AddName}">
                               <StackPanel Classes="icon-words">
@@ -762,46 +714,6 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-
-                  <ctl:Card IsVisible="{Binding IsAddingEntry}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelAddEntryCommand}">
-                    <StackPanel Classes="form-body">
-                      <TextBlock Classes="dialog-title" Text="{Binding AddEntryTitle}" />
-                      <StackPanel Classes="field-stack">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.FindAnItem}" />
-                        <ctl:SearchField x:Name="EntryFind" Text="{Binding EntryFilter}" PlaceholderText="{x:Static res:Strings.ExampleItemTitle}" Classes="entry-find"
-                                         HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}" AutomationProperties.Name="{x:Static res:Strings.FindAnItem}" />
-                      </StackPanel>
-                      <ListBox Name="EntryCandidates" ItemsSource="{Binding EntryCandidates}" SelectedItem="{Binding ChosenEntry}"
-                               Classes="entry-find" HorizontalAlignment="Left" Width="{Binding $parent[StackPanel].Bounds.Width}"
-                               AutomationProperties.Name="{x:Static res:Strings.ItemsYouCanAdd}">
-                        <ListBox.ItemTemplate>
-                          <DataTemplate x:DataType="vm:EnvEntryCandidate">
-                            <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayPath}" />
-                          </DataTemplate>
-                        </ListBox.ItemTemplate>
-                      </ListBox>
-                      <TextBlock Classes="caption" Text="{Binding CandidateNote}" IsVisible="{Binding CandidateNote.Length}" />
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddEntryCommand}"
-                              IsVisible="{Binding !IsConfirmingTagChange}" HorizontalAlignment="Left" />
-                    </StackPanel>
-                  </ctl:Card>
-                  <!-- What a tag change reaches, asked before it is written, as the item pane asks it. -->
-                  <ctl:Card Classes="outline" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
-                    <StackPanel Classes="form-body">
-                      <ItemsControl ItemsSource="{Binding TagChangeLines}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="x:String">
-                            <TextBlock Classes="body primary projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <StackPanel Classes="form-buttons">
-                        <Button Name="CancelTagChange" Classes="ghost" Content="{x:Static res:Strings.Cancel}"
-                                Command="{Binding CancelTagChangeCommand}" />
-                        <Button Name="ConfirmTagChange" Classes="primary" Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </ctl:Card>
                 </StackPanel>
 
               </StackPanel>
@@ -846,6 +758,72 @@
           <StackPanel Grid.Column="1">
             <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemovalCommand, FallbackValue={x:Null}}" />
             <Button Name="ConfirmRemoval" Classes="danger" Content="{Binding Removal.Action, FallbackValue={x:Null}}" Command="{Binding ConfirmRemovalCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- A stage's new name that drops its protection asks first (A73): that agents stop being asked, and whose tag moves. -->
+  <ctl:WindowSheet Name="LooseningSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsConfirmingLoosening, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelLooseningCommand, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Loosening.Question, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding Loosening.Question, FallbackValue={x:Null}}" />
+        <ctl:Note Classes="warn">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Loosening.Warning, FallbackValue={x:Null}}" />
+          </Grid>
+        </ctl:Note>
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Loosening.Items, FallbackValue={x:Null}}"
+                   IsVisible="{Binding Loosening.Items, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="1">
+            <Button Name="CancelLoosening" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelLooseningCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmLoosening" Classes="primary" Content="{Binding Loosening.Action, FallbackValue={x:Null}}" Command="{Binding ConfirmRenameStageCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- Rotate seal key… asks first: which folders are sealed again and which copies ask to be. -->
+  <ctl:WindowSheet Name="RotateSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.Seal.IsConfirmingRotate, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Confirm="{Binding Seal.RotateCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{x:Static res:Strings.RotateSealKeyQuestion}" />
+        <TextBlock Classes="body primary" TextWrapping="Wrap" Text="{x:Static res:Strings.RotateSealKeyChanges}" />
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="1">
+            <Button Name="CancelRotate" Content="{x:Static res:Strings.Cancel}" Command="{Binding Seal.CancelRotateCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- Add a stage: its name, which its first variable saves. -->
+  <ctl:WindowSheet Name="NewStageSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsAddingProfile, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Confirm="{Binding ConfirmAddProfileCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelAddProfileCommand, FallbackValue={x:Null}}"
+                  ctl:FormKeys.Draft="{Binding ProfileDraft, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.NewStage}" />
+        <StackPanel Classes="field-stack">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" />
+          <TextBox Name="NewStageName" Classes="field mono" DataValidationErrors.HasErrors="{Binding HasNewProfileProblem, FallbackValue=False}" Text="{Binding NewProfile, FallbackValue={x:Null}}"
+                   PlaceholderText="staging" AutomationProperties.Name="{x:Static res:Strings.StageName}" />
+          <TextBlock x:Name="NewProfileProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasNewProfileProblem, FallbackValue=False}"
+                     ctl:Announcer.Says="{Binding NewProfileProblem, FallbackValue={x:Null}}" Text="{Binding NewProfileProblem, FallbackValue={x:Null}}" />
+        </StackPanel>
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.LowercaseLettersDigitsAndDashesSuchAsX8d843c}" />
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="1">
+            <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddProfileCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmNewStage" Classes="primary" Content="{x:Static res:Strings.AddStage}" Command="{Binding ConfirmAddProfileCommand, FallbackValue={x:Null}}" />
           </StackPanel>
         </Grid>
       </StackPanel>

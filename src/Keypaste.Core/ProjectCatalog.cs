@@ -183,7 +183,7 @@ public sealed class ProjectCatalog
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {
-                    problems.Add(new ProjectTagProblem(name, tag.Tag, tag.Problem, tag.Protects));
+                    problems.Add(new ProjectTagProblem(name with { Uuid = entry.Uuid }, tag.Tag, tag.Problem, tag.Protects));
                 }
                 else if (tag.Kind == ProjectTagKind.Member)
                 {

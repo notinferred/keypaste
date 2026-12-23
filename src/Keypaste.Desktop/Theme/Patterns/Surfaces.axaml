@@ -70,6 +70,10 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
+  <!-- A name in the monospace sits lower on its line, so the sentence moves up to share the links' middle. -->
+  <Style Selector="Border.strip > Grid > TextBlock.with-code">
+    <Setter Property="Margin" Value="{StaticResource KpStripCodeLineMargin}" />
+  </Style>
   <Style Selector="Border.strip ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>

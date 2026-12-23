@@ -1,0 +1,23 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.StageNameEdit"
+             x:DataType="vm:EnvProjectViewModel">
+
+  <!-- A stage renamed where its name reads, as a project is: Return saves, Escape keeps the name it has, and what is wrong with the name typed reads under it. -->
+  <Grid Classes="name-edit" ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto"
+        ctl:FormKeys.Confirm="{Binding ConfirmRenameStageCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelRenameStageCommand, FallbackValue={x:Null}}">
+    <TextBlock Classes="label" Text="{x:Static res:Strings.StageName}" />
+    <ctl:KpIcon Classes="row-kind" Icon="{Binding RenamingStageIcon, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+    <TextBox Name="StageRenameBox" Classes="field mono" VerticalAlignment="Center"
+             Text="{Binding StageRenameTo, FallbackValue={x:Null}}"
+             DataValidationErrors.HasErrors="{Binding HasStageRenameProblem, FallbackValue=False}"
+             ctl:FocusOn.Requests="{Binding StageRenameFocusRequests, FallbackValue=0}"
+             AutomationProperties.Name="{x:Static res:Strings.StageName}" />
+    <TextBlock Name="StageRenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasStageRenameProblem, FallbackValue=False}"
+               Text="{Binding StageRenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding StageRenameProblem, FallbackValue={x:Null}}" />
+  </Grid>
+
+</UserControl>

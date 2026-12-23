@@ -7,7 +7,7 @@
              x:DataType="vm:EnvProjectViewModel">
 
   <!-- A project renamed where its name reads: Return saves, Escape keeps the name it has, and what is wrong with the name typed reads under it. Its label stays, since a field is named by a label a person sees. -->
-  <Grid Classes="project-name" ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto"
+  <Grid Classes="name-edit" ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto"
         ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand, FallbackValue={x:Null}}">
     <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectName}" />
     <ctl:KpIcon Classes="place-icon" Icon="box" VerticalAlignment="Center" />

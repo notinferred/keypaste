@@ -241,15 +241,15 @@ public sealed class FormFieldTests
         shell.Settle();
         var stage = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(input => input is { Name: "StageRenameBox", IsEffectivelyVisible: true });
         Assert.True(stage.IsFocused);
-        Assert.Equal(30, stage.Bounds.Height);
+        Assert.Equal(28, stage.Bounds.Height);
         var line = stage.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
-        Assert.Equal(30, line.Bounds.Bottom);
+        Assert.Equal(27, line.Bounds.Bottom);
         stage.Text = "dev";
         shell.Settle();
         Assert.True(project.HasStageRenameProblem);
         Assert.Contains(":error", stage.Classes);
         Assert.Equal(Application.Current!.FindResource(stage.ActualThemeVariant, "KpDangerLine"), line.BoxShadow);
-        Assert.Equal(30, stage.Bounds.Height);
+        Assert.Equal(28, stage.Bounds.Height);
         stage.Text = "preview";
         shell.Settle();
         Assert.False(project.HasStageRenameProblem);

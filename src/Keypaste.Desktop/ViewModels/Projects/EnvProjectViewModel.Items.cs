@@ -6,9 +6,11 @@ using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
-// Where a variable's value comes from when it is not typed in the project: the item, opening it, and taking it out of a stage.
+// The items a stage reads besides its own values: where a value comes from, tagging an item in and taking it out, each at once with Undo.
 internal sealed partial class EnvProjectViewModel
 {
+    private const int _shownCandidates = 50;
+
     /// <summary>Opens an item in its own place, as the window does it.</summary>
     internal Action<EntryName>? OpenItem { get; init; }
 
@@ -49,14 +51,139 @@ internal sealed partial class EnvProjectViewModel
         };
     }
 
+    /// <summary>Whether the search that tags an item into a stage is open; closing it by any way stops the adding.</summary>
+    internal bool IsAddingEntry
+    {
+        get => AddingEntryTo is not null;
+        set
+        {
+            if (!value)
+            {
+                CloseEntryForms();
+            }
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAddingEntry), nameof(AddEntryTitle), nameof(IsFormOpen))]
+    [NotifyCanExecuteChangedFor(nameof(CancelAddEntryCommand))]
+    private partial string? AddingEntryTo { get; set; }
+
+    internal string AddEntryTitle => AddingEntryTo is { } stage ? UseText.TagAnItemInto(EntryNameSanitizer.Sanitize(stage).Text) : string.Empty;
+
+    /// <summary>What the list is narrowed to: part of an item's title, in any case.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EntryCandidates), nameof(CandidateNote))]
+    internal partial string EntryFilter { get; set; } = string.Empty;
+
+    /// <summary>The items offered for <see cref="EntryFilter"/>: never one already in the stage, one in Trash or one of keypaste's own.</summary>
+    internal IReadOnlyList<EnvEntryCandidate> EntryCandidates => [.. Matching().Take(_shownCandidates)];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EntryCandidates), nameof(CandidateNote))]
+    private partial IReadOnlyList<EnvEntryCandidate> Candidates { get; set; } = [];
+
+    /// <summary>What the list says under it: that nothing matches, or how many more the filter hides.</summary>
+    internal string CandidateNote
+    {
+        get
+        {
+            var count = Matching().Count();
+
+            return count == 0 ? "No other item matches."
+                : count > _shownCandidates ? $"{UseText.Count(count - _shownCandidates)} more. Type part of a title to narrow the list."
+                : string.Empty;
+        }
+    }
+
+    private void BeginAddEntry(string stage)
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            _report("The vault is locked. Unlock it, then try again.");
+            return;
+        }
+
+        CloseKeyForms();
+        var members = MembersOf(stage).ToHashSet();
+        Candidates =
+        [
+            .. vault.ReadEntries()
+                .DistinctBy(EntryName.Of)
+                .Where(entry => !members.Contains(EntryName.Of(entry)))
+                .Select(entry => new EnvEntryCandidate(EntryName.Of(entry), TitleOf(EntryName.Of(entry)), EntryKinds.Icon(EntryKinds.Of(entry)), UseText.InStages(Elsewhere(EntryName.Of(entry), stage))))
+                .OrderBy(candidate => candidate.Display, StringComparer.Ordinal),
+        ];
+        EntryFilter = string.Empty;
+        AddingEntryTo = stage;
+        _report(null);
+    }
+
+    [RelayCommand(CanExecute = nameof(IsAddingEntry))]
+    private void CancelAddEntry() => CloseEntryForms();
+
+    private void CloseEntryForms()
+    {
+        AddingEntryTo = null;
+        Candidates = [];
+        EntryFilter = string.Empty;
+    }
+
+    private IEnumerable<EnvEntryCandidate> Matching()
+    {
+        var filter = EntryFilter.Trim();
+
+        return filter.Length == 0
+            ? Candidates
+            : Candidates.Where(candidate => candidate.Display.Contains(filter, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [RelayCommand]
+    private Task AddFirstMatchAsync() => EntryCandidates is [var first, ..] ? AddItemAsync(first) : Task.CompletedTask;
+
+    /// <summary>Tags an item into the stage, names the variables that joined, and offers to take it back out.</summary>
+    [RelayCommand]
+    private async Task AddItemAsync(EnvEntryCandidate? chosen)
+    {
+        if (chosen is null || AddingEntryTo is not { } stage)
+        {
+            return;
+        }
+
+        CloseEntryForms();
+
+        if (!ProjectTag.TryFor(Name, stage, out var tag, out var invalid))
+        {
+            _report(invalid);
+            return;
+        }
+
+        IReadOnlyList<string> joined = [];
+        var shown = EntryNameSanitizer.Sanitize(stage).Text;
+
+        if (await RetagAsync(
+            vault =>
+            {
+                joined = ProjectTagChange.Preview(vault, chosen.Entry, [tag], adding: true)?.Fields ?? [];
+                return vault.AddTag(chosen.Entry, tag);
+            },
+            $"{EntryName.Shown(chosen.Entry)} is already in {shown} or no longer in this vault, so nothing was written. Check the list, then try again.").ConfigureAwait(true))
+        {
+            Offer(UseText.AddedItem(chosen.Display, shown, [.. joined.Select(name => EntryNameSanitizer.Sanitize(name).Text)]), chosen.Entry, [tag], (vault, held) => vault.RemoveTags(chosen.Entry, held));
+        }
+    }
+
     /// <summary>Takes an item out of a stage by every tag of its own that puts it there, and offers to put it back; the item and its fields stay.</summary>
     private async Task TakeOutAsync(EntryName item, string stage)
     {
-        CloseForms();
+        CloseKeyForms();
         CloseEntryForms();
         List<string> tags = [];
-        var save = Setup.PrepareSave();
-        var write = await save.WriteAsync(
+        var shown = EntryNameSanitizer.Sanitize(stage).Text;
+
+        if (await RetagAsync(
             vault =>
             {
                 tags =
@@ -67,67 +194,73 @@ internal sealed partial class EnvProjectViewModel
                 ];
                 return tags.Count > 0 && vault.RemoveTags(item, tags);
             },
-            undoes: true).ConfigureAwait(true);
-        var shown = EntryNameSanitizer.Sanitize(stage).Text;
-
-        if (write.Outcome == WriteOutcome.NothingToSave)
+            $"{EntryName.Shown(item)} is no longer in {shown}, so nothing was written. Check the list, then try again.").ConfigureAwait(true))
         {
-            _report($"{EntryName.Shown(item)} is no longer in {shown}, so nothing was written. Check the list, then try again.");
-            Reload();
-            return;
+            Offer(UseText.TookOut(TitleOf(item), shown), item, tags, PutBack);
         }
 
-        if (write.Problem("make this change again") is { } problem)
+        bool PutBack(Vault vault, IReadOnlyList<string> held)
         {
-            _report(problem);
+            var changed = false;
+
+            foreach (var tag in held)
+            {
+                changed |= vault.AddTag(item, tag);
+            }
+
+            return changed;
+        }
+    }
+
+    /// <summary>Changes an item's tags at once, or says why nothing changed.</summary>
+    private async Task<bool> RetagAsync(Func<Vault, bool> edit, string unchanged)
+    {
+        var save = Setup.PrepareSave();
+        var write = await save.WriteAsync(edit, undoes: true).ConfigureAwait(true);
+        var problem = write.Outcome == WriteOutcome.NothingToSave ? unchanged : write.Problem("make this change again");
+        _report(problem);
+
+        if (problem is not null)
+        {
             Reload();
-            return;
+            return false;
         }
 
         await Setup.SavedAsync(save).ConfigureAwait(true);
         ReloadWithProjects();
-        var said = UseText.TookOut(TitleOf(item), shown);
+        return true;
+    }
 
+    private void Offer(string said, EntryName item, IReadOnlyList<string> tags, Func<Vault, IReadOnlyList<string>, bool> undo)
+    {
         if (OfferUndo is { } offer)
         {
-            offer(said, new ToastAction(Strings.Undo, () => _ = PutBackAsync(item, tags)));
+            offer(said, new ToastAction(Strings.Undo, () => _ = UndoAsync()));
         }
         else
         {
             _announce(said, ToastTone.Success);
         }
-    }
 
-    private async Task PutBackAsync(EntryName item, IReadOnlyList<string> tags)
-    {
-        var save = Setup.PrepareSave();
-        var write = await save.WriteAsync(
-            vault =>
+        async Task UndoAsync()
+        {
+            var save = Setup.PrepareSave();
+            var write = await save.WriteAsync(vault => undo(vault, tags), undoes: true).ConfigureAwait(true);
+
+            if (write.Outcome == WriteOutcome.NothingToSave)
             {
-                var changed = false;
+                _announce(UseText.CouldNotUndoTags(TitleOf(item)), ToastTone.Warning);
+            }
+            else if (write.Problem("undo it again") is { } problem)
+            {
+                _announce(problem, ToastTone.Warning);
+            }
+            else
+            {
+                await Setup.SavedAsync(save).ConfigureAwait(true);
+            }
 
-                foreach (var tag in tags)
-                {
-                    changed |= vault.AddTag(item, tag);
-                }
-
-                return changed;
-            },
-            undoes: true).ConfigureAwait(true);
-
-        if (write.Outcome == WriteOutcome.NothingToSave)
-        {
-            _announce(UseText.CouldNotPutBack(TitleOf(item)), ToastTone.Warning);
+            _screenChanged();
         }
-        else if (write.Problem("put it back again") is { } problem)
-        {
-            _announce(problem, ToastTone.Warning);
-        }
-        else
-        {
-            await Setup.SavedAsync(save).ConfigureAwait(true);
-        }
-
-        _screenChanged();
     }
 }

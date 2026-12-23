@@ -522,13 +522,9 @@
   <data name="ShowEachKey" xml:space="preserve"><value>Show each key</value></data>
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
-  <data name="ChangeTag" xml:space="preserve"><value>Change tag</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
-  <data name="ValueHasNoVariablesToAddToValue" xml:space="preserve"><value>{0} has no variables to add to {1}.</value></data>
-  <data name="ValueAddsValueToValue" xml:space="preserve"><value>{0} adds {1} to {2}.</value></data>
-  <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't a stage name.</value></data>
+  <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't a stage name, so no stage reads it</value></data>
   <data name="ChangeToValue" xml:space="preserve"><value>Change to {0}</value></data>
-  <data name="ExampleItemTitle" xml:space="preserve"><value>github</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
   <data name="DefaultVault" xml:space="preserve"><value>Default vault</value></data>
   <data name="AToolAlreadyRunningKeepsItsVault" xml:space="preserve"><value>An AI tool that is already running keeps its vault until it restarts</value></data>
@@ -871,8 +867,6 @@
   <data name="DeleteProjectValue" xml:space="preserve"><value>Delete the project {0}?</value></data>
   <data name="DeletedProjectValue" xml:space="preserve"><value>Deleted {0}.</value></data>
   <data name="RenamedProjectValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
-  <data name="UpdateOneReferenceValue" xml:space="preserve"><value>Update the reference in {0}</value></data>
-  <data name="UpdateReferencesValue" xml:space="preserve"><value>Update {0} references in {1}</value></data>
   <data name="ImportAndKeepTheFile" xml:space="preserve"><value>Import and keep the file</value></data>
   <data name="RenameProjectLabel" xml:space="preserve"><value>Rename project…</value></data>
   <data name="DeleteProjectLabel" xml:space="preserve"><value>Delete project…</value></data>
@@ -1187,7 +1181,8 @@
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
   <data name="RotateSealKeyLabel" xml:space="preserve"><value>Rotate seal key…</value></data>
   <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
-  <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key? The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
+  <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key?</value></data>
+  <data name="RotateSealKeyChanges" xml:space="preserve"><value>The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
   <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
@@ -1696,5 +1691,15 @@
   <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
   <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
-  <data name="CouldNotPutBackValue" xml:space="preserve"><value>{0} is no longer where it was, so it was not put back.</value></data>
+  <data name="CouldNotUndoTagsValue" xml:space="preserve"><value>{0} changed since, so nothing was undone.</value></data>
+  <data name="TagAnItemIntoValue" xml:space="preserve"><value>Tag an item from your vault into {0}</value></data>
+  <data name="InStagesValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="AddedItemWithVariables" xml:space="preserve"><value>Added {0} to {1}: {2}.</value></data>
+  <data name="AddedItemWithoutVariables" xml:space="preserve"><value>Added {0} to {1}. It has no variables.</value></data>
+  <data name="RenameStageQuestion" xml:space="preserve"><value>Rename {0} to {1}?</value></data>
+  <data name="StageIsntProtected" xml:space="preserve"><value>{0} isn't protected: agents stop being asked.</value></data>
+  <data name="GetsTheNewTag" xml:space="preserve"><value>{0} gets the new tag.</value></data>
+  <data name="GetTheNewTag" xml:space="preserve"><value>{0} get the new tag.</value></data>
+  <data name="RenameToName" xml:space="preserve"><value>Rename to {0}</value></data>
+  <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
 </root>

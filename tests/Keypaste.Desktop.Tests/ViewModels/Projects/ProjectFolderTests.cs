@@ -627,8 +627,8 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     /// <summary>
-    /// Renaming a stage in place moves its tags and home and, when asked, the folder's references,
-    /// says when protection changes, and tells the approver so a terminal allowed the old stage asks again.
+    /// Renaming a stage in place moves its tags and home and the folder's references,
+    /// asks first when protection drops, and tells the approver so a terminal allowed the old stage asks again.
     /// </summary>
     [Fact]
     public void Renaming_a_stage_moves_the_folders_references_and_ends_its_terminal_grants()
@@ -648,13 +648,14 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(project.Columns.Single(column => column.Name == "prod").IsRenaming);
         project.StageRenameTo = "Q A";
         Assert.Equal("q-a", project.StageRenameTo);
-        Assert.Contains("q-a is not a protected name: prod's values stop being asked about every time.", project.StageRenameLines);
-        Assert.Equal("Update the reference in " + ProjectFolderViewModel.ShownPath(Path.Combine(_folder, EnvReferenceFile.FileName)), project.StageReferenceUpdate);
         project.StageRenameTo = "dev";
         Assert.Equal("dev is already a stage of acme-api.", project.StageRenameProblem);
         Assert.False(project.ConfirmRenameStageCommand.CanExecute(null));
         project.StageRenameTo = "q-a";
 
+        project.ConfirmRenameStageCommand.Press();
+        Assert.Equal("q-a isn't protected: agents stop being asked.", project.Loosening?.Warning);
+        Assert.Empty(ended);
         project.ConfirmRenameStageCommand.Press();
 
         Assert.Null(screen.Error);

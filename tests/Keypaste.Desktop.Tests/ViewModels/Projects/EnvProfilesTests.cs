@@ -438,15 +438,15 @@ public sealed class EnvProfilesTests : IDisposable
         project.Environments[0].AddEntry.Press();
         Assert.True(project.IsAddingEntry);
         Assert.False(project.IsReplacing);
-        Assert.True(project.ShowingItems);
+        Assert.True(project.ShowingKeys, "the search opens over the page in view");
 
-        project.ShowKeysCommand.Press();
+        project.ShowItemsCommand.Press();
         Assert.False(project.IsAddingEntry);
-        Assert.True(project.ShowingKeys);
+        Assert.True(project.ShowingItems);
     }
 
     [Fact]
-    public void Add_entry_says_what_it_reaches_and_writes_the_tag_only_when_confirmed()
+    public void Add_entry_offers_only_items_the_stage_lacks_and_tags_the_one_chosen()
     {
         var stripe = TaggedStripe();
         var queue = Tagged("services", "Queue", "QUEUE_KEY");
@@ -459,7 +459,7 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.Environments[0].AddEntry.Press();
         Assert.True(project.IsAddingEntry);
-        Assert.Equal("Add an item to dev", project.AddEntryTitle);
+        Assert.Equal("Tag an item from your vault into dev", project.AddEntryTitle);
         var offered = project.EntryCandidates.Select(candidate => candidate.Entry).ToList();
         Assert.Contains(queue, offered);
         Assert.Contains(ProjectVariables.Home("acme-api", "prod"), offered);
@@ -468,22 +468,18 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.DoesNotContain(offered, entry => entry.Title is "planted" or "Deleted");
 
         project.EntryFilter = "QUEUE";
-        project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        Assert.Equal("Queue", project.ChosenEntry!.Display);
-        Assert.Equal(["Queue adds QUEUE_KEY to dev."], project.TagChangeLines);
-        Assert.Equal("Add to dev", project.TagChangeAction);
-
+        Assert.Equal("Queue", Assert.Single(project.EntryCandidates).Display);
         var before = File.ReadAllBytes(_fixture.Path_);
-        project.CancelTagChangeCommand.Press();
-        Assert.False(project.IsConfirmingTagChange);
+        project.CancelAddEntryCommand.Press();
+        Assert.False(project.IsAddingEntry);
         Assert.Empty(_session.Unlocked.Tags(queue)!);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
 
-        project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        project.ConfirmTagChangeCommand.Press();
+        project.Environments[0].AddEntry.Press();
+        project.EntryFilter = "QUEUE";
+        project.AddFirstMatchCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.Equal("Added services/Queue to acme-api/dev.", screen.Notice);
         Assert.False(project.IsAddingEntry);
         Assert.Contains(queue, project.Environments[0].Members.Select(member => member.Entry));
         Assert.Contains("QUEUE_KEY", project.Variables.Select(row => row.Key));
@@ -518,28 +514,20 @@ public sealed class EnvProfilesTests : IDisposable
 
         Assert.Equal(2, screen.MalformedTags.Count);
         var cased = screen.MalformedTags.Single(problem => problem.HasFix);
-        Assert.Equal("Odd's tag Prod isn't a stage name.", cased.Sentence);
-        Assert.Equal("Change to prod", cased.FixLabel);
+        Assert.Equal("Odd's tag env:acme-api:Prod isn't a stage name, so no stage reads it", cased.Sentence);
+        Assert.Equal("Change to prod", cased.ActLabel);
         var broken = screen.MalformedTags.Single(problem => !problem.HasFix);
         Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no project: ", broken.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Odd", Open(screen).Environments.SelectMany(environment => environment.Members).Select(member => member.Display));
     }
 
     [Fact]
-    public void A_tag_cased_wrong_changes_to_its_stage_only_once_what_it_reaches_is_confirmed()
+    public void A_tag_cased_wrong_changes_to_its_stage_at_once()
     {
         var odd = Tagged("services", "Odd", "ODD_KEY", "env:acme-api:Prod");
         using var screen = new EnvSetsViewModel(_session, _countdown);
-        var before = File.ReadAllBytes(_fixture.Path_);
 
         screen.MalformedTags[0].Change.Press();
-        Assert.True(screen.IsConfirmingFix);
-        Assert.Contains(screen.FixLines, line => line.Contains("acme-api/prod", StringComparison.Ordinal));
-        screen.CancelFixCommand.Press();
-        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
-
-        screen.MalformedTags[0].Change.Press();
-        screen.ConfirmFixCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Empty(screen.MalformedTags);

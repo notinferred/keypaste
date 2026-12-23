@@ -563,9 +563,9 @@ public sealed class NewProjectTests : IDisposable
         using var screen = Adding();
         var project = await ChooseAsync(screen, folder);
         project.BeginAddEntryToStageCommand.Press();
-        project.ChosenEntry = Assert.Single(project.EntryCandidates, candidate => candidate.Entry.Title == "Web");
+        var web = Assert.Single(project.EntryCandidates, candidate => candidate.Entry.Title == "Web");
         Assert.True(project.Setup.IsPending);
-        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await project.AddItemCommand.ExecuteAsync(web);
         Assert.Null(screen.Error);
         Assert.Equal(!variable, project.Setup.IsPending);
         Assert.Equal(variable, File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));

@@ -62,6 +62,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         if (read.Vault is not { } vault)
         {
             AllowedFolders = [];
+            IsConfirmingRotate = false;
             OnPropertyChanged(nameof(HasAllowedFolders));
             return;
         }

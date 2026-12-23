@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Keypaste.Core.Projects;
 
 /// <summary>One item a deleted or renamed environment changes, and the tags it carries for it.</summary>
@@ -191,21 +189,6 @@ public sealed class ProjectRename
         return new ProjectRename(project, renamed, retagged, movesGroup, refusal);
     }
 
-    /// <summary>What renaming does, in sentences a front end shows before asking; names are sanitized and no value appears.</summary>
-    public IReadOnlyList<string> Describe()
-    {
-        var from = EntryNameSanitizer.Sanitize(Project).Text;
-        var to = EntryNameSanitizer.Sanitize(Renamed).Text;
-        List<string> lines = [string.Create(CultureInfo.InvariantCulture, $"{Retagged.Count} {(Retagged.Count == 1 ? "item is" : "items are")} tagged env:{to} in place of env:{from}.")];
-
-        if (MovesGroup)
-        {
-            lines.Add($"The group {EnvConvention.GroupPath(from)} becomes {EnvConvention.GroupPath(to)}.");
-        }
-
-        return lines;
-    }
-
     /// <summary>Renames the environment as previewed, or nothing when the vault no longer holds what the preview read.</summary>
     /// <param name="vault">The open vault, which the caller saves.</param>
     /// <param name="problem">Why nothing was written, or empty.</param>
@@ -336,22 +319,6 @@ public sealed class StageRename
         }
 
         return new StageRename(project, stage, renamed, retagged, refusal);
-    }
-
-    /// <summary>What renaming does, in sentences a front end shows before asking; names are sanitized and no value appears.</summary>
-    public IReadOnlyList<string> Describe()
-    {
-        var project = EntryNameSanitizer.Sanitize(Project).Text;
-        List<string> lines = [string.Create(CultureInfo.InvariantCulture, $"{Retagged.Count} {(Retagged.Count == 1 ? "item is" : "items are")} tagged env:{project}:{Renamed} in place of env:{project}:{Stage}.")];
-
-        if (BecomesProtected is { } protects)
-        {
-            lines.Add(protects
-                ? $"{Renamed} is a protected name: every release of it through an agent, a token or a terminal is asked every time."
-                : $"{Renamed} is not a protected name: {Stage}'s values stop being asked about every time.");
-        }
-
-        return lines;
     }
 
     /// <summary>Renames the stage as previewed, or nothing when the vault no longer holds what the preview read.</summary>

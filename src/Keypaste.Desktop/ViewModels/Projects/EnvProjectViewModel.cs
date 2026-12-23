@@ -30,8 +30,6 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// </remarks>
 internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposable
 {
-    private const int _shownCandidates = 50;
-
     private readonly AppVaultSession _session;
 
     private readonly Action<string?> _report;
@@ -42,7 +40,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private readonly Action _projectsChanged;
 
     private ProjectCatalog? _catalog;
-    private EnvEntryCandidate? _chosenEntry;
     private string _selectedProfile = EnvProfileNames.Default;
     private GeneratorPopoverViewModel? _generatorPopover;
 
@@ -117,13 +114,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             BeginRename();
         }));
         BeginRenameSelectedStageCommand = new RelayCommand(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
-        ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && _stageRename is not null);
+        ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && StageRenameProblem is null);
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
         ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null);
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming);
         ShowItemsCommand = new RelayCommand(ShowItems);
-        ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
-        CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
+        CancelLooseningCommand = new RelayCommand(CancelLoosening, () => IsConfirmingLoosening);
 
         _screenChanged = imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); };
         Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, _screenChanged)
@@ -349,7 +345,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>Whether a form, preview or confirmation is open or a variable is ready to save.</summary>
     internal bool IsFormOpen =>
-        Paste.CanSaveNew || Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
+        Paste.CanSaveNew || Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry
         || Folder.IsReviewingMove || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingRemoval || IsRenamingStage;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
@@ -555,7 +551,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
     internal string? UnsavedDraft => EditingDraft ?? Setup.Draft;
 
-    private string? EditingDraft => ProfileDraft() ?? RenameDraft ?? Paste.Draft() ?? ReplaceDraft();
+    private string? EditingDraft => ProfileDraft() ?? RenameDraft ?? StageRenameDraft ?? Paste.Draft() ?? ReplaceDraft();
 
     private string? RenameDraft => IsRenaming && RenameTo.Trim() is { Length: > 0 } typed && !string.Equals(typed, Name, StringComparison.Ordinal) ? "this new name" : null;
 
@@ -585,92 +581,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     internal partial IReadOnlyList<EnvEnvironmentEntries> Environments { get; private set; } = [];
 
-    /// <summary>Whether the form that tags an entry into an environment is open.</summary>
-    internal bool IsAddingEntry => AddingEntryTo is not null;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAddingEntry), nameof(AddEntryTitle), nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(CancelAddEntryCommand))]
-    private partial string? AddingEntryTo { get; set; }
-
-    internal string AddEntryTitle => AddingEntryTo is { } environment
-        ? $"Add an item to {EntryNameSanitizer.Sanitize(environment).Text}"
-        : string.Empty;
-
-    /// <summary>What the add form's list is narrowed to: part of an entry's path, in any case.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EntryCandidates), nameof(CandidateNote))]
-    internal partial string EntryFilter { get; set; } = string.Empty;
-
-    /// <summary>
-    /// The entries the add form offers for <see cref="EntryFilter"/>: never one already in the
-    /// environment, one in the recycle bin or one of keypaste's own.
-    /// </summary>
-    internal IReadOnlyList<EnvEntryCandidate> EntryCandidates => [.. Matching().Take(_shownCandidates)];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EntryCandidates), nameof(CandidateNote))]
-    private partial IReadOnlyList<EnvEntryCandidate> Candidates { get; set; } = [];
-
-    /// <summary>What the add form says under its list: that nothing matches, or how many more the filter hides.</summary>
-    internal string CandidateNote
-    {
-        get
-        {
-            var count = Matching().Count();
-
-            return count == 0 ? "No other item matches."
-                : count > _shownCandidates ? $"{UseText.Count(count - _shownCandidates)} more. Type part of a title to narrow the list."
-                : string.Empty;
-        }
-    }
-
-    /// <summary>The entry chosen in the add form; choosing one says what tagging it does, before anything is written.</summary>
-    internal EnvEntryCandidate? ChosenEntry
-    {
-        get => _chosenEntry;
-        set
-        {
-            if (SetProperty(ref _chosenEntry, value))
-            {
-                PreviewAdd(value);
-            }
-        }
-    }
-
-    /// <summary>The tag change waiting for the person's answer, as the entry pane asks it.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingTagChange), nameof(TagChangeLines), nameof(TagChangeAction), nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmTagChangeCommand), nameof(CancelTagChangeCommand))]
-    internal partial ProjectTagChange? PendingTagChange { get; private set; }
-
-    internal bool IsConfirmingTagChange => PendingTagChange is not null;
-
-    /// <summary>What the change does: the stage it reaches and the fields that join or leave it, never a value; an item added is named by its title.</summary>
-    internal IReadOnlyList<string> TagChangeLines => PendingTagChange switch
-    {
-        null => [],
-        { Adding: true, Moves: true, ShownStage: { } stage } change => AddingLines(change, stage),
-        var change => change.Describe(),
-    };
-
-    private static List<string> AddingLines(ProjectTagChange change, string stage)
-    {
-        var title = TitleOf(change.Entry);
-        var adds = change.FieldNames is { } names
-            ? UseText.AddsVariables(title, names, stage)
-            : UseText.NoVariablesToAdd(title, stage);
-
-        return change.Protects ? [adds, Resources.Strings.AgentsAreAskedEveryTimeForAProtectedStage] : [adds];
-    }
-
-    internal string TagChangeAction => PendingTagChange is { ShownStage: { } stage } ? $"Add to {stage}" : string.Empty;
-
-    /// <summary>Writes the pending tag change.</summary>
-    internal AsyncRelayCommand ConfirmTagChangeCommand { get; }
-
-    internal RelayCommand CancelTagChangeCommand { get; }
-
     /// <summary>Reads the project again.</summary>
     internal void Reload()
     {
@@ -685,6 +595,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Copy.Refresh([]);
             Seal.Refresh();
             Removal = null;
+            RenamingStage = null;
+            Loosening = null;
             Profiles = [];
             Matrix = null;
             Columns = [];
@@ -1053,163 +965,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand CancelRenameCommand { get; }
 
-    /// <summary>The stage whose name is being edited in place, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRenamingStage), nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmRenameStageCommand), nameof(CancelRenameStageCommand))]
-    internal partial string? RenamingStage { get; private set; }
-
-    internal bool IsRenamingStage => RenamingStage is not null;
-
-    /// <summary>The stage's new name, in lower case with dashes as it is typed.</summary>
-    internal string StageRenameTo
-    {
-        get => _stageRenameTo;
-        set
-        {
-            if (SetProperty(ref _stageRenameTo, EnvNameTyping.Stage(value ?? string.Empty)))
-            {
-                PreviewStageRename();
-            }
-        }
-    }
-
-    /// <summary>What renaming the stage does, protection included, before it is written.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> StageRenameLines { get; private set; } = [];
-
-    /// <summary>Why the name typed cannot be used, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStageRenameProblem))]
-    internal partial string? StageRenameProblem { get; private set; }
-
-    internal bool HasStageRenameProblem => StageRenameProblem is not null;
-
-    /// <summary>"Update 2 references in …/.env.keypaste", when the folder's references name the stage; empty otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersStageReferenceUpdate))]
-    internal partial string StageReferenceUpdate { get; private set; } = string.Empty;
-
-    internal bool OffersStageReferenceUpdate => StageReferenceUpdate.Length > 0;
-
-    /// <summary>Whether the folder's references follow the stage's rename; on by default.</summary>
-    [ObservableProperty]
-    internal partial bool UpdatesStageReferences { get; set; } = true;
-
-    /// <summary>Asks the in-place name for the keyboard.</summary>
-    [ObservableProperty]
-    internal partial int StageRenameFocusRequests { get; private set; }
-
-    /// <summary>Rename stage… from the ⋯ menu: the stage in view.</summary>
-    internal RelayCommand BeginRenameSelectedStageCommand { get; }
-
-    internal AsyncRelayCommand ConfirmRenameStageCommand { get; }
-
-    internal RelayCommand CancelRenameStageCommand { get; }
-
-    private StageRename? _stageRename;
-    private string _stageRenameTo = string.Empty;
-
     /// <summary>How many lines of the folder's reference file a rename changes, and the file as it then reads, sealed again when it was sealed; none while locked.</summary>
     private (int Count, string Text) PlanReferences(Func<Vault, (int Count, string Text)> plan) => _session.Read(plan, (0, string.Empty));
-
-    internal void BeginRenameStage(string stage)
-    {
-        CloseKeyForms();
-        CancelRename();
-        CancelRemoval();
-        _stageRename = null;
-        _stageRenameTo = stage;
-        OnPropertyChanged(nameof(StageRenameTo));
-        StageRenameLines = [];
-        StageRenameProblem = null;
-        UpdatesStageReferences = true;
-        var references = Folder.ReferencePath is { } path ? PlanReferences(vault => (ProjectReferenceRename.PlanStage(vault, path, Name, stage, stage + "-", out var planned), planned)).Count : 0;
-        StageReferenceUpdate = references > 0 && Folder.ReferencePath is { } shown ? UseText.UpdateReferences(references, ProjectFolderViewModel.ShownPath(shown)) : string.Empty;
-        RenamingStage = stage;
-        Layout();
-        StageRenameFocusRequests++;
-        _report(null);
-    }
-
-    private void PreviewStageRename()
-    {
-        var renamed = StageRenameTo;
-
-        using var read = _session.Read();
-
-        if (RenamingStage is not { } stage || read.Vault is not { } vault || renamed.Length == 0 || string.Equals(renamed, stage, StringComparison.Ordinal))
-        {
-            _stageRename = null;
-            StageRenameLines = [];
-            StageRenameProblem = null;
-            ConfirmRenameStageCommand.NotifyCanExecuteChanged();
-            return;
-        }
-
-        var rename = StageRename.Preview(vault, Name, stage, renamed);
-        _stageRename = rename.Refusal is null ? rename : null;
-        StageRenameLines = rename.Refusal is null ? rename.Describe() : [];
-        StageRenameProblem = rename.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + "." : null;
-        ConfirmRenameStageCommand.NotifyCanExecuteChanged();
-    }
-
-    private async Task ConfirmRenameStageAsync()
-    {
-        if (_stageRename is not { } rename)
-        {
-            return;
-        }
-
-        string? stopped = null;
-        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
-
-        if (write.Outcome != WriteOutcome.Saved)
-        {
-            _report(stopped is { Length: > 0 } ? EntryNameSanitizer.SanitizeProse(stopped, 1024).Text.TrimEnd('.') + "." : write.Problem("rename it again"));
-            PreviewStageRename();
-            return;
-        }
-
-        var problems = new List<string>();
-
-        if (stopped is { Length: > 0 })
-        {
-            problems.Add(EntryNameSanitizer.SanitizeProse(stopped, 1024).Text.TrimEnd('.') + ".");
-        }
-
-        if (OffersStageReferenceUpdate && UpdatesStageReferences && Folder.ReferencePath is { } path
-            && PlanReferences(vault => (ProjectReferenceRename.PlanStage(vault, path, Name, rename.Stage, rename.Renamed, out var planned), planned)) is { Count: > 0 } stageFile
-            && !ProjectReferenceRename.TryWrite(path, stageFile.Text, out var error))
-        {
-            problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
-        }
-
-        EndTerminalGrants?.Invoke(Name, rename.Stage);
-        RenamingStage = null;
-        _stageRename = null;
-        ReloadWithProjects();
-        _renamingSelected = string.Equals(SelectedProfile, rename.Stage, StringComparison.Ordinal);
-
-        // Another stage renamed leaves a variable being typed where it is.
-        if (_renamingSelected || Paste.Draft() is null)
-        {
-            SelectedProfile = rename.Renamed;
-        }
-
-        _renamingSelected = false;
-        _report(problems.Count > 0 ? string.Join(" ", problems) : null);
-        _announce(UseText.RenamedEnvironment(EntryNameSanitizer.Sanitize(rename.Stage).Text, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
-    }
-
-    private void CancelRenameStage()
-    {
-        RenamingStage = null;
-        _stageRename = null;
-        StageRenameLines = [];
-        StageRenameProblem = null;
-        Layout();
-    }
 
     private ProjectRename? _rename;
     private string _renameTo = string.Empty;
@@ -1533,44 +1290,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Reload();
     }
 
-    /// <summary>Opens the form that tags another entry into an environment.</summary>
-    private void BeginAddEntry(string environment)
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        ShowingItems = true;
-        CloseKeyForms();
-        PendingTagChange = null;
-
-        var members = MembersOf(environment).ToHashSet();
-        Candidates =
-        [
-            .. vault.ReadEntries()
-                .Select(EntryName.Of)
-                .Distinct()
-                .Where(entry => !members.Contains(entry))
-                .Select(entry => new EnvEntryCandidate(entry, TitleOf(entry)))
-                .OrderBy(candidate => candidate.Display, StringComparer.Ordinal),
-        ];
-        ChosenEntry = null;
-        EntryFilter = string.Empty;
-        AddingEntryTo = environment;
-        _report(null);
-    }
-
-    [RelayCommand(CanExecute = nameof(IsAddingEntry))]
-    private void CancelAddEntry()
-    {
-        CloseEntryForms();
-        _report(null);
-    }
-
     private void ShowKeys()
     {
         CloseEntryForms();
@@ -1580,6 +1299,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private void ShowItems()
     {
         CloseKeyForms();
+        CloseEntryForms();
         ShowingItems = true;
     }
 
@@ -1588,107 +1308,5 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         IsAddingProfile = false;
         Removing = null;
         CancelReplaceQuietly();
-    }
-
-    private void CloseEntryForms()
-    {
-        PendingTagChange = null;
-
-        if (AddingEntryTo is null)
-        {
-            return;
-        }
-
-        AddingEntryTo = null;
-        Candidates = [];
-        ChosenEntry = null;
-        EntryFilter = string.Empty;
-    }
-
-    private IEnumerable<EnvEntryCandidate> Matching()
-    {
-        var filter = EntryFilter.Trim();
-
-        return filter.Length == 0
-            ? Candidates
-            : Candidates.Where(candidate => candidate.Display.Contains(filter, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>Says what tagging the chosen entry into the environment does; nothing is written until it is confirmed.</summary>
-    private void PreviewAdd(EnvEntryCandidate? chosen)
-    {
-        using var read = _session.Read();
-
-        if (chosen is null || AddingEntryTo is not { } environment || read.Vault is not { } vault)
-        {
-            PendingTagChange = null;
-            return;
-        }
-
-        if (!ProjectTag.TryFor(Name, environment, out var tag, out var invalid))
-        {
-            PendingTagChange = null;
-            _report(invalid);
-            return;
-        }
-
-        Preview(vault, chosen.Entry, tag);
-    }
-
-    private void Preview(Vault vault, EntryName entry, string tag)
-    {
-        try
-        {
-            PendingTagChange = ProjectTagChange.Preview(vault, entry, [tag], adding: true);
-            _report(null);
-        }
-        catch (VaultException e)
-        {
-            PendingTagChange = null;
-            _report(e.Message);
-        }
-    }
-
-    private void CancelTagChange()
-    {
-        PendingTagChange = null;
-        ChosenEntry = null;
-        _report(null);
-    }
-
-    private async Task ConfirmTagChangeAsync()
-    {
-        if (PendingTagChange is not { } change)
-        {
-            return;
-        }
-
-        var entry = EntryName.Shown(change.Entry);
-        var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
-        var save = Setup.PrepareSave();
-        var write = await save.WriteAsync(
-            vault => vault.AddTag(change.Entry, change.Tags[0]),
-            DroppedEdit.Of(_session.Identity, change.Entry)).ConfigureAwait(true);
-
-        if (write.Outcome == WriteOutcome.NothingToSave)
-        {
-            _report($"{entry} is already in {environment} or no longer in this vault, so nothing was written. Check the list, then try again.");
-            CloseEntryForms();
-            Reload();
-            return;
-        }
-
-        if (write.Problem("make this change again") is { } problem)
-        {
-            _report(problem);
-            return;
-        }
-
-        CloseEntryForms();
-        _report(null);
-        await Setup.SavedAsync(save).ConfigureAwait(true);
-        _announce($"Added {entry} to {environment}.", ToastTone.Success);
-        Reload();
-        _projectsChanged();
     }
 }

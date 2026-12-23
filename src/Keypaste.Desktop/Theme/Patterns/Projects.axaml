@@ -21,14 +21,12 @@
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
       WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart
-      TextBox.stage-input               a new stage's name, 200 wide
-      Grid.project-name                 a project's new name typed where its name reads, under its label; in-title on its view puts the label before it on the title's line
+      Grid.name-edit                    a project's or a stage's new name typed where its name reads, under its label; in-title on its view puts the label before it on the title's line, in-row keeps a list row's columns
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
-      Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
       ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
       Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
                                         each and under the last, which ItemsControl.review-lines draws; from-table one that starts under a table,
@@ -47,7 +45,8 @@
       Border.member-rule                the hairline over each item after the first, 14 in
       Grid.member-cells                 its title, its variables and Remove, 12 apart, 14 in and 8 down, 24 high at least
       StackPanel.member-lines           its title over the other stages it serves, 2 apart; ctl:EmptyState.member-empty a stage with none, 14 in and 10 down
-      :is(Control).entry-find           Add item's search and its matches, 420 wide at most, the matches 240 high
+      Border.add-item-box               Add an item's popover, 330 wide: its search, ScrollViewer.entry-candidates its matches, 240 high at most, and
+                                        TextBlock.candidate-note how many more there are
   -->
 
   <Style Selector="Button.place-row.add /template/ ContentPresenter#PART_ContentPresenter">
@@ -156,10 +155,6 @@
   <Style Selector="StackPanel.edit-in-row">
     <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />
   </Style>
-  <!-- Renaming a stage leaves its row and the stages below it in place. -->
-  <Style Selector="Grid.list-row > TextBox.field">
-    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
-  </Style>
   <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
@@ -223,22 +218,15 @@
   <Style Selector="Button.projects-start > Grid > ctl|KpIcon.start-go">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- A stage renamed in its list row draws its line at the row's foot, where a row has no hairline. -->
-  <Style Selector="Grid.list-row > TextBox.field:focus /template/ Border#PART_BorderElement, Grid.list-row > TextBox.field:error /template/ Border#PART_BorderElement">
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="TextBox.stage-input">
-    <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />
-  </Style>
   <!-- The label over the input, both where the name reads; in the title over the rail, before it on one line. -->
-  <Style Selector="Grid.project-name > TextBlock.label">
+  <Style Selector="Grid.name-edit > TextBlock.label">
     <Setter Property="Grid.Column" Value="1" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="Grid.project-name > ctl|KpIcon">
+  <Style Selector="Grid.name-edit > ctl|KpIcon">
     <Setter Property="Grid.Row" Value="1" />
   </Style>
-  <Style Selector="Grid.project-name > TextBox.field">
+  <Style Selector="Grid.name-edit > TextBox.field">
     <Setter Property="Grid.Row" Value="1" />
     <Setter Property="Grid.Column" Value="1" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
@@ -246,31 +234,39 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
   </Style>
   <!-- In the danger text on the chosen row too, whose captions take the row's ink. -->
-  <Style Selector="Grid.project-name > TextBlock.caption">
+  <Style Selector="Grid.name-edit > TextBlock.caption">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     <Setter Property="Grid.Row" Value="2" />
     <Setter Property="Grid.Column" Value="1" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.project-name">
+  <Style Selector=":is(UserControl).in-title Grid.name-edit">
     <Setter Property="MinHeight" Value="{DynamicResource KpBarHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpProjectNameTitleMargin}" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.project-name > ctl|KpIcon">
+  <!-- In a list's row the name keeps the column its neighbours' names have. -->
+  <Style Selector=":is(UserControl).in-row Grid.name-edit">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title.in-header Grid.name-edit">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.name-edit > ctl|KpIcon">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBlock.label">
+  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBlock.label">
     <Setter Property="Grid.Row" Value="1" />
     <Setter Property="Grid.ColumnSpan" Value="1" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="{DynamicResource KpPlaceIconMargin}" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBox.field">
+  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBox.field">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
     <Setter Property="Grid.Column" Value="2" />
     <Setter Property="Grid.ColumnSpan" Value="1" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBlock.caption">
+  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBlock.caption">
     <Setter Property="Grid.Column" Value="2" />
     <Setter Property="Grid.ColumnSpan" Value="1" />
   </Style>
@@ -282,9 +278,6 @@
   </Style>
   <Style Selector="ContentControl.item-field-problem.page-end">
     <Setter Property="Margin" Value="{StaticResource KpPageEndLineMargin}" />
-  </Style>
-  <Style Selector="Grid.tag-problem">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
 
   <!-- A review of .env text, a paste's or a file's: a sheet as wide as its lines need, and one line for each name. -->
@@ -427,10 +420,13 @@
   <Style Selector="ctl|EmptyState.member-empty">
     <Setter Property="Margin" Value="{StaticResource KpMemberEmptyMargin}" />
   </Style>
-  <Style Selector="ctl|SearchField.entry-find, ListBox.entry-find">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpEntryFindMaxWidth}" />
+  <Style Selector="Border.add-item-box">
+    <Setter Property="Width" Value="{StaticResource KpAddItemBoxWidth}" />
   </Style>
-  <Style Selector="ListBox.entry-find">
+  <Style Selector="ScrollViewer.entry-candidates">
     <Setter Property="MaxHeight" Value="{StaticResource KpEntryCandidatesMaxHeight}" />
+  </Style>
+  <Style Selector="TextBlock.candidate-note">
+    <Setter Property="Margin" Value="{StaticResource KpMenuRowPadding}" />
   </Style>
 </Styles>

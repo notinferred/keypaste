@@ -75,7 +75,7 @@ public sealed class ProjectEditsTests : IDisposable
 
         Assert.Null(rename.Refusal);
         Assert.True(rename.MovesGroup);
-        Assert.Equal(["5 items are tagged env:billing in place of env:acme.", "The group env/acme becomes env/billing."], rename.Describe());
+        Assert.Equal(5, rename.Retagged.Count);
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
         _vault.Save();
@@ -108,9 +108,7 @@ public sealed class ProjectEditsTests : IDisposable
         var rename = StageRename.Preview(_vault, "acme", "prod", "qa");
         Assert.Null(rename.Refusal);
         Assert.False(rename.BecomesProtected);
-        Assert.Equal(
-            ["2 items are tagged env:acme:qa in place of env:acme:prod.", "qa is not a protected name: prod's values stop being asked about every time."],
-            rename.Describe());
+        Assert.Equal(2, rename.Retagged.Count);
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
         _vault.Save();
@@ -124,7 +122,6 @@ public sealed class ProjectEditsTests : IDisposable
 
         var back = StageRename.Preview(_vault, "acme", "qa", "production");
         Assert.True(back.BecomesProtected);
-        Assert.Contains("production is a protected name: every release of it through an agent, a token or a terminal is asked every time.", back.Describe());
     }
 
     [Theory]

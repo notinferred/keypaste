@@ -3102,10 +3102,13 @@ internal static partial class ScreenDrawing
         Save(window, output, "49e-env-import-new-stage");
         project.Folder.CancelMoveCommand.Execute(null);
 
-        // A stage renamed in place, from a double-click on its tab: prod to release stops it being protected, and says so.
+        // A stage renamed in its row: prod to release stops it being protected, which its sheet asks about first.
         project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
         project.StageRenameTo = "release";
         Save(window, output, "49f-env-stage-rename");
+        project.ConfirmRenameStageCommand.Execute(null);
+        Save(window, output, "49h-env-stage-rename-unprotected");
+        project.CancelLooseningCommand.Execute(null);
         project.StageRenameTo = "staging";
         Save(window, output, "49g-env-stage-rename-taken");
         project.CancelRenameStageCommand.Execute(null);
@@ -3129,7 +3132,6 @@ internal static partial class ScreenDrawing
         project.Folder.CancelMoveCommand.Press();
 
         project.Environments[0].AddEntry.Press();
-        project.ChosenEntry = project.EntryCandidates[0];
         Save(window, output, "46-env-add-entry");
         project.CancelAddEntryCommand.Press();
 

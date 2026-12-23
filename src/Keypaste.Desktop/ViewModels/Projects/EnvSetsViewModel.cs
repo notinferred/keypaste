@@ -65,8 +65,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         StartFolderCommand = new AsyncRelayCommand(StartFolderAsync, () => StartsReady && _picker is not null);
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
         BeginImportCommand = new RelayCommand(BeginAdd, () => !IsAdding);
-        ConfirmFixCommand = new AsyncRelayCommand(ConfirmFixAsync, () => PendingFix is not null);
-        CancelFixCommand = new RelayCommand(() => PendingFix = null, () => PendingFix is not null);
 
         Reload();
     }
@@ -85,26 +83,16 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Every tag in the vault that starts like a project tag and puts its entry in no project, as <c>keypaste project ls</c> warns of them.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMalformedTags))]
+    [NotifyPropertyChangedFor(nameof(IgnoredTag), nameof(HasIgnoredTag))]
     internal partial IReadOnlyList<EnvTagProblemRow> MalformedTags { get; private set; } = [];
 
-    internal bool HasMalformedTags => MalformedTags.Count > 0;
+    // Closed for as long as Projects shows; opening it again says them again.
+    private readonly HashSet<ProjectTagProblem> _closedTags = [];
 
-    /// <summary>The tag whose change to lower case is being asked about, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingFix))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmFixCommand), nameof(CancelFixCommand))]
-    internal partial EnvTagProblemRow? PendingFix { get; private set; }
+    /// <summary>The ignored tag the window's foot names, one at a time, or null.</summary>
+    internal EnvTagProblemRow? IgnoredTag => MalformedTags.FirstOrDefault(row => !_closedTags.Contains(row.Problem));
 
-    internal bool IsConfirmingFix => PendingFix is not null;
-
-    /// <summary>What changing the tag reaches, shown before it is written.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> FixLines { get; private set; } = [];
-
-    internal AsyncRelayCommand ConfirmFixCommand { get; }
-
-    internal RelayCommand CancelFixCommand { get; }
+    internal bool HasIgnoredTag => IgnoredTag is not null;
 
     /// <summary>Import .env… with no project yet: opens New project, whose starts take a .env from the clipboard or a folder once it is named.</summary>
     internal RelayCommand BeginImportCommand { get; }
@@ -321,15 +309,18 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     {
         var catalog = ProjectCatalog.Read(vault);
         Projects = catalog.Names;
-        PendingFix = null;
         MalformedTags = [.. catalog.Problems.Select(Row)];
 
-        EnvTagProblemRow Row(ProjectTagProblem problem)
-        {
-            EnvTagProblemRow? row = null;
-            row = new EnvTagProblemRow(problem, new RelayCommand(() => _openItem?.Invoke(problem.Entry)), new RelayCommand(() => AskFix(row!)));
-            return row;
-        }
+        EnvTagProblemRow Row(ProjectTagProblem problem) => new(
+            problem,
+            new RelayCommand(() => _openItem?.Invoke(problem.Entry)),
+            new AsyncRelayCommand(() => ChangeTagAsync(problem)),
+            new RelayCommand(() =>
+            {
+                _closedTags.Add(problem);
+                OnPropertyChanged(nameof(IgnoredTag));
+                OnPropertyChanged(nameof(HasIgnoredTag));
+            }));
     }
 
     /// <summary>How many variables a project holds, without opening it.</summary>
@@ -420,47 +411,22 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    private void AskFix(EnvTagProblemRow row)
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault || row.Fixed is not { } tag)
-        {
-            return;
-        }
-
-        try
-        {
-            FixLines = ProjectTagChange.Preview(vault, row.Problem.Entry, [tag], adding: true)?.Describe() ?? [];
-            PendingFix = row;
-            Error = null;
-        }
-        catch (VaultException e)
-        {
-            Error = e.Message;
-        }
-    }
-
     /// <summary>Takes the cased-wrong tag off its item and puts the lower-case one on, and saves.</summary>
-    private async Task ConfirmFixAsync()
+    private async Task ChangeTagAsync(ProjectTagProblem problem)
     {
-        if (PendingFix is not { Fixed: { } tag } row)
+        if (EnvTagProblemRow.FixedOf(problem) is not { } tag)
         {
             return;
         }
 
-        PendingFix = null;
-        var entry = row.Problem.Entry;
-        var write = await _session.WriteAsync(vault => vault.RemoveTags(entry, [row.Problem.Tag]) | vault.AddTag(entry, tag), changed => changed, DroppedEdit.Of(_session.Identity, entry)).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.RemoveTags(problem.Entry, [problem.Tag]) | vault.AddTag(problem.Entry, tag), changed => changed, DroppedEdit.Of(_session.Identity, problem.Entry)).ConfigureAwait(true);
+        Error = write.Problem("change the tag again");
 
-        if (write.Problem("change the tag again") is { } problem)
+        if (Error is null)
         {
-            Error = problem;
-            return;
+            Announce(UseText.ItemIsInStage(EntryNameSanitizer.Sanitize(problem.Entry.Title).Text, EntryNameSanitizer.Sanitize(ProjectTag.Read(tag).Environment!).Text), ToastTone.Success);
+            Reload();
         }
-
-        Error = null;
-        Reload();
     }
 
     private void BeginAdd()
