@@ -104,7 +104,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Clipboard = new ClipboardCountdown(
             clipboard ?? NoClipboard.Instance,
             _clock,
-            post);
+            post,
+            () => Preferences.ClearsCopiedAfter);
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
@@ -385,7 +386,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!Core.Import.KdbxImport.TryProbe(path, out _, out _) && Core.Import.ExportImport.Recognize(path, readers) is not null)
         {
-            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post);
+            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post, _picker is null ? null : () => ShowImportSheet(path));
 
             export.Closed += (_, _) =>
             {
@@ -440,12 +441,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private Task OpenImportSheetAsync()
     {
+        ShowImportSheet();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The import sheet, empty or with the export its review went back from still chosen.</summary>
+    private void ShowImportSheet(string? export = null)
+    {
         if (_picker is { } picker && !_disposed)
         {
-            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null);
+            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null, export);
         }
-
-        return Task.CompletedTask;
     }
 
     private void OpenExportSheet()
@@ -1114,6 +1120,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             CliProgram = CliProgram,
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
+            Away = Away,
+            ShowFile = _web is { } web ? web.ShowFileAsync : null,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
@@ -1342,6 +1350,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }
+
+    /// <summary>What says this computer sleeps or its screen locked, so Settings offers only the locks it can make; none offers both.</summary>
+    internal ISystemAway? Away { get; init; }
 
     /// <summary>The browsers' hosts, which Settings › Browser turns on and off beside the pairings; none lists no browsers.</summary>
     internal BrowserHostSetup? BrowserHosts { get; init; }
@@ -2208,15 +2219,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether the notice offers Show backup.</summary>
     internal bool ShowsUpgradeBackup => UpgradeBackup is not null && HasNotice;
 
-    /// <summary>Show backup: the folder holding the copy the upgrade kept, in Finder, Explorer or the file manager.</summary>
+    /// <summary>Show backup: the copy the upgrade kept, in Finder, Explorer or the file manager.</summary>
     [RelayCommand]
     private async Task ShowBackupAsync()
     {
-        if (UpgradeBackup is { } copy && Path.GetDirectoryName(copy) is { } folder && _web is not null)
+        if (UpgradeBackup is { } copy && _web is { } web)
         {
-#pragma warning disable RS0030 // The backups folder the person asked to see with Show backup.
-            await _web.OpenAsync(new Uri(folder)).ConfigureAwait(true);
-#pragma warning restore RS0030
+            await web.ShowFileAsync(copy).ConfigureAwait(true);
         }
     }
 

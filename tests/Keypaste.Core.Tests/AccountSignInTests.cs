@@ -294,19 +294,6 @@ public sealed class AccountSignInTests : IDisposable
         Assert.NotNull(Store.Read());
     }
 
-    [Fact]
-    public async Task Delete_EndsTheAccountAndItsLinks_ThenSignsOut()
-    {
-        TestAccount.SignIn(Path.Combine(_directory, "home"));
-        _server.Shares["abc"] = new FakeShareServer.Share("{}", 1, _clock.GetUtcNow().AddDays(1), "h", TestAccount.Id);
-
-        Assert.True((await SignIn.DeleteAsync(CancellationToken.None)).Ok);
-
-        Assert.Empty(_server.Accounts);
-        Assert.Empty(_server.Shares);
-        Assert.Null(Store.Read());
-    }
-
     private PendingSignIns Pending => new(Path.Combine(_directory, "home"), _clock);
 
     /// <summary>The emailed link opened on this computer, which asked for the sign-in: confirmed and collected, with nothing asked of the person.</summary>

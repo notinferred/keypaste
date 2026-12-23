@@ -114,6 +114,23 @@
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Margin" Value="{StaticResource KpQuietSelectGlyphMargin}" />
       </Style>
+      <!-- One at its row's end reaches the end as a wide one does, so a page's chevrons stand in one column: its words run on into the
+           chevron's own column, 4 before it. -->
+      <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ ContentControl#ContentPresenter">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+      </Style>
+      <!-- Rounded, the two columns the words run across can add up to half a pixel more than the choice, and the chevron leaves its column by it. -->
+      <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ Grid">
+        <Setter Property="UseLayoutRounding" Value="False" />
+      </Style>
+      <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ PathIcon#DropDownGlyph">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Margin" Value="{StaticResource KpQuietSelectWideGlyphMargin}" />
+      </Style>
+      <Style Selector="^.quiet.wide /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Margin" Value="{StaticResource KpQuietSelectWideGlyphMargin}" />
+      </Style>
     </ControlTheme>
 
     <!-- A choice's row in its list, as a menu row (DX-030): menu-height, 10 in, radius r-small, in text2; pointed at, holding the keyboard or

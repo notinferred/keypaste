@@ -261,14 +261,12 @@ public sealed class SearchShortcutHandBackTests
             Assert.Null(running.Clipboard.Content);
         });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Off_a_Mac_a_copy_sends_an_open_window_behind_without_minimizing_or_locking_and_hides_one_that_was_hidden(bool lockWhenMinimized) =>
+    [Fact]
+    public Task Off_a_Mac_a_copy_sends_an_open_window_behind_without_minimizing_or_locking_and_hides_one_that_was_hidden() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
-            using var running = await Running.UnlockedAsync(fixture, hidden: false, options: new Options(Mac: false, LockWhenMinimized: lockWhenMinimized));
+            using var running = await Running.UnlockedAsync(fixture, hidden: false, options: new Options(Mac: false));
 
             // The person is in another app: the window lost activation, and nothing still queued from the unlock gives it back.
             WindowInput.Drain();
@@ -342,7 +340,7 @@ public sealed class SearchShortcutHandBackTests
     }
 
     /// <summary>How a test's app hands back: a Mac's hide, or off a Mac sending its window behind; and what minimizing does.</summary>
-    internal sealed record Options(bool Mac = true, bool LockWhenMinimized = false, TimeProvider? Clock = null);
+    internal sealed record Options(bool Mac = true, TimeProvider? Clock = null);
 
     /// <summary>The app composed by launch over a vault holding a login with every kind of value, unlocked on its own screen.</summary>
     private sealed class Running : IDisposable
@@ -364,7 +362,7 @@ public sealed class SearchShortcutHandBackTests
             }
 
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true, LockWhenMinimized = options.LockWhenMinimized });
+            preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
 
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(Lifetime);

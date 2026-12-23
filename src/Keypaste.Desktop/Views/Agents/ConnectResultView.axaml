@@ -1,0 +1,45 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.ConnectResultView"
+             x:DataType="agentsvm:ConnectClientViewModel"
+             IsVisible="{Binding ShowsResult}">
+
+  <StackPanel Classes="sheet-body">
+    <!-- Whether the tool reaches keypaste once connected, and why not; then what connecting did and the copy it kept. -->
+    <ctl:Note IsVisible="{Binding HasCheckMessage}" Classes.warn="{Binding !Reaches}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Reaches}" />
+        <ctl:KpIcon Classes="small warn" Icon="alert-triangle" IsVisible="{Binding !Reaches}" />
+        <TextBlock Grid.Column="1" Name="CheckMessage" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" />
+      </Grid>
+    </ctl:Note>
+    <ctl:Note Classes="warn" IsVisible="{Binding HasRunFailure}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Name="ConnectFailure" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
+      </Grid>
+    </ctl:Note>
+    <TextBlock Name="ConnectMessage" Classes="sheet-sub" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding ShowsMessageLine}" />
+    <TextBlock Name="KeptCopy" Classes="sheet-sub" Text="{Binding KeptCopy}" IsVisible="{Binding HasKeptCopy}" />
+
+    <!-- The tool's entry to paste into its file by hand, for when connecting here isn't wanted. -->
+    <Expander Name="ToolManualSetup" Classes="in-sheet" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+              IsVisible="{Binding ShowsByHand}"
+              AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+      <StackPanel>
+        <Grid Classes="lines-label" ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding ByHandHeading}" />
+          <TextBlock Grid.Column="1" Name="ConfigPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
+        </Grid>
+        <ctl:BoxedTable Classes="diff">
+          <SelectableTextBlock Name="ToolConfig" Classes="diff-lines plain" Text="{Binding ByHandLines}" />
+        </ctl:BoxedTable>
+        <Button Name="CopyToolConfig" Classes="sm terminal-copy under" HorizontalAlignment="Right" Content="{x:Static res:Strings.Copy}"
+                AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+      </StackPanel>
+    </Expander>
+  </StackPanel>
+</UserControl>

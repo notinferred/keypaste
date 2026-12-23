@@ -70,6 +70,27 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(path));
     }
 
+    /// <summary>The ask holds the typed password, so a lock while it waits takes that back: Upgrade now opens nothing, and the vault asks for its password.</summary>
+    [Fact]
+    public async Task Upgrade_now_after_a_lock_opens_nothing_and_forgets_the_password()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var before = File.ReadAllBytes(path);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
+        using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+        Assert.True(unlock.IsAskingUpgrade);
+
+        session.Lock(VaultLockReason.Slept);
+        await unlock.UpgradeNowAsync();
+
+        Assert.False(session.IsUnlocked);
+        Assert.Equal((false, 0), (unlock.IsAskingUpgrade, unlock.MaskedLength));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
     /// <summary>An upgrade that can't save the file keeps the ask, with Try again, and the vault locked and unchanged; Try again upgrades it once it can.</summary>
     [Fact]
     public async Task An_upgrade_that_cant_save_keeps_the_ask_and_try_again_upgrades_it()

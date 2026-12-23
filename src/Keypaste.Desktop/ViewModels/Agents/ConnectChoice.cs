@@ -1,6 +1,6 @@
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>A tool the Connect sheet found, as its row ticks it: its name, what keypaste found, and whether it is the one being connected.</summary>
+/// <summary>A tool the Connect sheet found, as its row ticks it: its name, what keypaste found, and whether it is one to connect.</summary>
 internal sealed partial class ConnectChoice : ObservableObject
 {
     internal ConnectChoice(AgentRow row)
@@ -21,7 +21,7 @@ internal sealed partial class ConnectChoice : ObservableObject
     /// <summary>Whether it can be chosen: a tool keypaste can connect.</summary>
     internal bool CanChoose => Row.OffersConnect;
 
-    /// <summary>Whether it is the tool the sheet connects.</summary>
+    /// <summary>Whether it is a tool the sheet connects.</summary>
     [ObservableProperty]
     internal partial bool IsChosen { get; set; }
 }

@@ -103,6 +103,40 @@ public sealed class DropdownMenusTests
         window.Close();
     });
 
+    /// <summary>
+    /// A page's quiet choices end in one column of chevrons (A30), whether the choice fills its row or ends it and however many pixels its
+    /// words take, with the words of one that ends it 4 before its chevron.
+    /// </summary>
+    [Fact]
+    public Task Quiet_choices_stand_their_chevrons_in_one_column() => HeadlessSession.On(() =>
+    {
+        var column = new StackPanel { Width = 390, Children = { new ComboBox { Classes = { "quiet", "wide" }, ItemsSource = new[] { "Default" }, SelectedIndex = 0 } } };
+
+        foreach (var words in new[] { "Personal", "14 days", "30 days", "7 days", "An aA", "iii", "1" })
+        {
+            column.Children.Add(new ComboBox { Classes = { "quiet" }, ItemsSource = new[] { words }, SelectedIndex = 0 });
+        }
+
+        var window = new Window { Width = 400, Height = 500, Content = column };
+        window.Show();
+        WindowInput.Drain();
+
+        foreach (var choice in column.Children.OfType<ComboBox>())
+        {
+            var chevron = choice.GetVisualDescendants().OfType<PathIcon>().Single(icon => icon.Name == "DropDownGlyph");
+            var words = choice.GetVisualDescendants().OfType<TextBlock>().Last(text => text.IsEffectivelyVisible);
+            var left = chevron.TranslatePoint(default, column)!.Value.X;
+            Assert.Equal((378d, 12d), (left, chevron.Bounds.Width));
+
+            if (!choice.Classes.Contains("wide"))
+            {
+                Assert.Equal(left - 4, words.TranslatePoint(new Point(words.Bounds.Width, 0), column)!.Value.X, tolerance: 1);
+            }
+        }
+
+        window.Close();
+    });
+
     private static void OpenEach(TopLevel window, string frame, HashSet<string> seen, List<string> problems)
     {
         foreach (var choice in window.GetVisualDescendants().OfType<ComboBox>().ToList())

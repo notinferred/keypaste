@@ -92,7 +92,7 @@ public sealed class ExportSource : IDisposable
 
                 if (decision == CollisionDecision.Skip)
                 {
-                    rows.Add(new ExportRow(index, label, null, collision, decision, string.Join("; ", notes)));
+                    rows.Add(new ExportRow(index, label, null, collision, decision, string.Join("; ", notes)) { Kind = landing.Kind });
                     continue;
                 }
 
@@ -101,16 +101,18 @@ public sealed class ExportSource : IDisposable
 
             landed.Add(Joined(group, title));
             groups.Add(group);
-            rows.Add(new ExportRow(index, label, new EntryName(group, title), collision, decision, notes.Count == 0 ? null : string.Join("; ", notes)));
+            rows.Add(new ExportRow(index, label, new EntryName(group, title), collision, decision, notes.Count == 0 ? null : string.Join("; ", notes)) { Kind = landing.Kind });
 
             losses.AddRange(landing.Losses.Select(loss => new ExportLoss(index, label, loss.Part, loss.Reason)));
             projects.UnionWith(landing.Projects);
         }
 
-        var refusal = ImportSource.RefuseDestination(intoGroup, groupCounts)
-            ?? groups.Select(group => ImportSource.RefuseDestination(group, groupCounts)).FirstOrDefault(refused => refused is not null);
+        var refused = groups.Prepend(intoGroup).FirstOrDefault(group => ImportSource.RefuseDestination(group, groupCounts) is not null);
 
-        return new ExportPlan(intoGroup, rows, losses, [.. projects], refusal);
+        return new ExportPlan(intoGroup, rows, losses, [.. projects], refused is null ? null : ImportSource.RefuseDestination(refused, groupCounts))
+        {
+            RepeatedGroup = refused is null ? null : ImportSource.RepeatedGroup(refused, groupCounts),
+        };
     }
 
     /// <summary>Copies what <paramref name="plan"/> says into <paramref name="target"/> and saves it, all of it or none.</summary>
@@ -232,7 +234,8 @@ public sealed class ExportSource : IDisposable
             title,
             notes,
             parts.Losses,
-            [.. parts.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => tag.Project).OfType<string>()]);
+            [.. parts.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => tag.Project).OfType<string>()],
+            ItemKinds.Of(ItemKinds.Name(item.Kind), parts.Tags, ItemKind.None, item.Username.Length > 0 || item.Urls.Count > 0, item.Password.Length > 0, item.Notes.Length > 0));
     }
 
     /// <summary>What of an item lands beyond its standard fields, and what does not, with why.</summary>
@@ -410,7 +413,8 @@ public sealed class ExportSource : IDisposable
         string Title,
         IReadOnlyList<string> Notes,
         IReadOnlyList<(string Part, string Reason)> Losses,
-        IReadOnlyList<string> Projects);
+        IReadOnlyList<string> Projects,
+        ItemKind Kind);
 
     private sealed record ItemParts(
         IReadOnlyList<FieldWrite> Fields,

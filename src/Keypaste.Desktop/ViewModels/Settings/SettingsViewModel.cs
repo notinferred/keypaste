@@ -37,9 +37,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     private AppSettings _settings;
     private IdleChoice _idle;
+    private IdleChoice _clearCopied;
+    private IdleChoice _hideRevealed;
     private LogKeepChoice _keepLog;
     private ExpiryReminderChoice _expiryReminder;
-    private bool _lockWhenMinimized;
     private bool _stayInTray;
     private bool? _openAtLogin;
     private bool _exporting;
@@ -66,10 +67,13 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         // The preferences the app was composed from, not a second read of the same file: what is
         // shown here is what is in force.
         _settings = preferences.Current;
-        _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
 
-        IdleChoices = ChoicesFor(_settings.IdleTimeoutSeconds);
+        ClearCopiedChoices = ChoicesFor(OfferedClears, _settings.ClearCopiedSeconds);
+        _clearCopied = ClearCopiedChoices.Single(choice => choice.Seconds == _settings.ClearCopiedSeconds);
+        HideRevealedChoices = ChoicesFor(OfferedHides, _settings.HideRevealedSeconds);
+        _hideRevealed = HideRevealedChoices.Single(choice => choice.Seconds == _settings.HideRevealedSeconds);
+        IdleChoices = ChoicesFor(Offered, _settings.IdleTimeoutSeconds);
         _idle = IdleChoices.Single(choice => choice.Seconds == _settings.IdleTimeoutSeconds);
         KeepLogChoices = KeepChoicesFor(_settings.KeepLogDays);
         _keepLog = KeepLogChoices.Single(choice => choice.Days == _settings.KeepLogDays);
@@ -201,6 +205,35 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Where the vault's file is, for This vault's Location row.</summary>
     internal string VaultLocation => _session.VaultPath is { } path ? Core.Approval.FolderAllowPrompt.ShownFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : string.Empty;
 
+    /// <summary>Shows the file it is given in its folder; null where the shell can show none, and the row offers nothing.</summary>
+    internal Func<string, Task<bool>>? ShowFile { get; init; }
+
+    internal bool OffersShowInFolder => ShowFile is not null && _session.VaultPath is not null;
+
+    /// <summary>Show in Finder, in the words of the system the app runs on.</summary>
+#pragma warning disable CA1822 // A binding needs an instance's property.
+    internal string ShowInFolderLabel => DrawnSystem.Current switch
+    {
+        DesktopSystem.MacOS => Strings.ShowInFinder,
+        DesktopSystem.Windows => Strings.ShowInFileExplorer,
+        _ => Strings.ShowInFolder,
+    };
+
+    /// <summary>The commit this copy was built from, or null where the build recorded none and About leaves the row out.</summary>
+    internal string? Build => CoreInfo.Commit;
+#pragma warning restore CA1822
+
+    internal bool ShowsThisCopy => Updates is not null || Build is not null;
+
+    [RelayCommand]
+    private async Task ShowInFolderAsync()
+    {
+        if (ShowFile is { } show && _session.VaultPath is { } path)
+        {
+            await show(path).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Opens Diagnostics, About's screen of its own; null where the shell composed none.</summary>
     internal Action? OpenDiagnostics { get; init; }
 
@@ -220,6 +253,83 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             {
                 _session.IdleTimeout = TimeSpan.FromSeconds(value.Seconds);
                 Persist(_settings with { IdleTimeoutSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>How long a copied value may stay on the clipboard; there is no "never", as for <see cref="Offered"/>. Read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<IdleChoice> OfferedClears =>
+        [.. new[] { 10, AppSettings.DefaultClearCopiedSeconds, 30, AppSettings.MaximumClearCopiedSeconds }.Select(seconds => new IdleChoice(seconds, Label(seconds)))];
+
+    /// <summary>What this screen's list shows: <see cref="OfferedClears"/>, plus the time in force when <c>app.toml</c> names another.</summary>
+    internal IReadOnlyList<IdleChoice> ClearCopiedChoices { get; }
+
+    /// <summary>How long a copied value stays on the clipboard, from the next copy on.</summary>
+    internal IdleChoice ClearCopied
+    {
+        get => _clearCopied;
+        set
+        {
+            if (value is not null && SetProperty(ref _clearCopied, value))
+            {
+                Persist(_settings with { ClearCopiedSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>How long a revealed value may stay shown; there is no "never". Read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<IdleChoice> OfferedHides =>
+        [.. new[] { 15, 30, AppSettings.DefaultHideRevealedSeconds, AppSettings.MaximumHideRevealedSeconds }.Select(seconds => new IdleChoice(seconds, Label(seconds)))];
+
+    /// <summary>What this screen's list shows: <see cref="OfferedHides"/>, plus the time in force when <c>app.toml</c> names another.</summary>
+    internal IReadOnlyList<IdleChoice> HideRevealedChoices { get; }
+
+    /// <summary>How long a revealed value stays shown, from the next reveal on.</summary>
+    internal IdleChoice HideRevealed
+    {
+        get => _hideRevealed;
+        set
+        {
+            if (value is not null && SetProperty(ref _hideRevealed, value))
+            {
+                Persist(_settings with { HideRevealedSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>What says this computer sleeps or its screen locked; none offers both locks.</summary>
+    internal ISystemAway? Away { get; init; }
+
+    /// <summary>Whether this system says it is going to sleep; a switch that could do nothing is left out.</summary>
+    internal bool OffersLockOnSleep => Away is null or { TellsSleep: true };
+
+    /// <summary>Whether this system says its screen locked; a switch that could do nothing is left out.</summary>
+    internal bool OffersLockWithScreen => Away is null or { TellsScreenLock: true };
+
+    /// <summary>Whether every vault locks as the computer goes to sleep.</summary>
+    internal bool LockOnSleep
+    {
+        get => _settings.LockOnSleep;
+        set
+        {
+            if (_settings.LockOnSleep != value)
+            {
+                Persist(_settings with { LockOnSleep = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>Whether every vault locks when the screen locks.</summary>
+    internal bool LockWithScreen
+    {
+        get => _settings.LockWithScreen;
+        set
+        {
+            if (_settings.LockWithScreen != value)
+            {
+                Persist(_settings with { LockWithScreen = value });
+                OnPropertyChanged();
             }
         }
     }
@@ -298,39 +408,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             if (value is not null && SetProperty(ref _certificateWarning, value))
             {
                 Persist(_settings with { CertificateWarningDays = value.Days });
-            }
-        }
-    }
-
-    /// <summary>Whether this platform can tell the app that its window was minimized.</summary>
-    /// <remarks>
-    /// The checkbox is omitted where the answer is no, rather than offered and inert. An instance
-    /// property because a binding needs one, in the shape <see cref="ShellViewModel"/> already uses.
-    /// </remarks>
-#pragma warning disable CA1822
-    internal bool MinimizeLockSupported => MinimizeLock.IsSupported;
-#pragma warning restore CA1822
-
-    /// <summary>Whether minimizing counts as leaving.</summary>
-    /// <remarks>
-    /// <para>
-    /// Off by default. Minimizing is not a security event for most people, and for the few for whom
-    /// it is the gesture that means "I am leaving", it is one checkbox.
-    /// </para>
-    /// <para>
-    /// Writing it is applying it. <see cref="MinimizeLock"/> asks the same
-    /// <see cref="DesktopPreferences"/> this screen writes through, at each minimize, so there is
-    /// no second step here and no restart between ticking the box and being protected by it.
-    /// </para>
-    /// </remarks>
-    internal bool LockWhenMinimized
-    {
-        get => _lockWhenMinimized;
-        set
-        {
-            if (SetProperty(ref _lockWhenMinimized, value))
-            {
-                Persist(_settings with { LockWhenMinimized = value });
             }
         }
     }
@@ -1035,18 +1112,18 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             ? offered
             : [.. offered.Append(new ExpiryReminderChoice(days, UseText.Days(days))).OrderBy(choice => choice.Days)];
 
-    /// <summary>The offered timeouts, widened by the one in force if it is not among them.</summary>
-    private static IReadOnlyList<IdleChoice> ChoicesFor(int seconds)
+    /// <summary>The offered times, widened by the one in force if it is not among them.</summary>
+    private static IReadOnlyList<IdleChoice> ChoicesFor(IReadOnlyList<IdleChoice> offered, int seconds)
     {
-        foreach (var choice in Offered)
+        foreach (var choice in offered)
         {
             if (choice.Seconds == seconds)
             {
-                return Offered;
+                return offered;
             }
         }
 
-        var widened = new List<IdleChoice>(Offered) { new(seconds, Label(seconds)) };
+        var widened = new List<IdleChoice>(offered) { new(seconds, Label(seconds)) };
         widened.Sort((left, right) => left.Seconds.CompareTo(right.Seconds));
 
         return widened;

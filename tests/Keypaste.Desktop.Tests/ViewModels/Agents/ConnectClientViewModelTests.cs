@@ -865,6 +865,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
             $"create {link.LinkPath}, a script that starts {_image} cli\n" + Plan("claude-code", Registration(server, McpServerPins.EveryVault, "claude-code")),
             model.Preview);
         Assert.Contains($"It first creates {link.LinkPath}, which starts this AppImage.", model.ActionTip, StringComparison.Ordinal);
+        Assert.Equal(3, model.Changes.Count);
+        Assert.Equal(link.LinkPath, model.Changes[0]);
+        Assert.Equal(model.Preview, model.RowLines);
         Assert.Equal(0, link.Links);
 
         await model.ConfirmCommand.PressAsync();

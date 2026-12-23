@@ -110,9 +110,8 @@ public sealed class AccountClientTests : IDisposable
         await Client.PollAsync(started!, _now, CancellationToken.None);
         await Client.ReadAsync(TestAccount.Token, CancellationToken.None);
         await Client.SignOutAsync(TestAccount.Token, everywhere: false, CancellationToken.None);
-        await Client.DeleteAsync(TestAccount.Token, CancellationToken.None);
 
-        Assert.Equal(5, _server.Requests.Count);
+        Assert.Equal(4, _server.Requests.Count);
         Assert.All(_server.Requests, request => Assert.Equal("https://api.keypaste.com", request.Uri.GetLeftPart(UriPartial.Authority)));
     }
 
@@ -195,9 +194,8 @@ public sealed class AccountClientTests : IDisposable
         Assert.Equal(LoginPoll.Failed, (await Client.PollAsync(new LoginStarted("abc", "def", "1234", _now.AddMinutes(1)), _now, CancellationToken.None)).State);
         Assert.Equal(ShareFailure.Protocol, (await Client.ReadAsync(TestAccount.Token, CancellationToken.None)).Failure);
         Assert.Equal(ShareFailure.Protocol, await Client.SignOutAsync(TestAccount.Token, everywhere: true, CancellationToken.None));
-        Assert.Equal(ShareFailure.Protocol, await Client.DeleteAsync(TestAccount.Token, CancellationToken.None));
 
-        Assert.Equal(5, _server.Requests.Count);
+        Assert.Equal(4, _server.Requests.Count);
         Assert.DoesNotContain(_server.Requests, request => request.Uri.Host == "evil.example");
     }
 

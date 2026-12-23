@@ -131,6 +131,9 @@ internal sealed class FakeTools
         /// <summary>Holds every other command until it is set, so a test sees a plan still running.</summary>
         internal ManualResetEventSlim? HoldChanges { get; set; }
 
+        /// <summary>The start of each command its tool refuses, or none.</summary>
+        internal string? Refuses { get; set; }
+
         internal IReadOnlyList<string> Calls
         {
             get
@@ -146,14 +149,18 @@ internal sealed class FakeTools
 
         public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
         {
+            var command = new McpClientCommand(new McpClientProgram(fileName, []), Path.GetFileNameWithoutExtension(fileName), arguments, MayFail: false).Display;
+
             lock (_calls)
             {
-                _calls.Add(new McpClientCommand(new McpClientProgram(fileName, []), Path.GetFileNameWithoutExtension(fileName), arguments, MayFail: false).Display);
+                _calls.Add(command);
             }
 
             (arguments is ["--version"] ? Hold : HoldChanges)?.Wait(timeout);
 
-            return new ProcessResult(ToolFound: true, ExitCode: 0, string.Empty, string.Empty);
+            return Refuses is { } refused && command.StartsWith(refused, StringComparison.Ordinal)
+                ? new ProcessResult(ToolFound: true, ExitCode: 1, string.Empty, "its settings are locked")
+                : new ProcessResult(ToolFound: true, ExitCode: 0, string.Empty, string.Empty);
         }
     }
 }

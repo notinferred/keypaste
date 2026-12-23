@@ -314,6 +314,19 @@
     <Setter Property="Spacing" Value="{StaticResource KpIconNameGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A boxed table's row that opens something, pressed anywhere along it. -->
+  <Style Selector="Button.boxed-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.boxed-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
   <!-- The paired device row takes the hover fill beneath its button. -->
   <Style Selector="Button.row">
     <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />

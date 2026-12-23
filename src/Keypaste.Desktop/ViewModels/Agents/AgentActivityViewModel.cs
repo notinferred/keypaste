@@ -104,7 +104,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         ChangeReachCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false, changesReach: true), row => row is { ShowsReach: true } && CanConnect);
         EndAccessCommand = new RelayCommand<AgentRow>(EndAccess, row => row is { HasAccessNow: true } && _authority is not null);
         _chosenVault = ChosenVault.Read(home);
-        CloseSheetCommand = new RelayCommand(CloseSheet, () => Connection is not { IsBusy: true });
+        CloseSheetCommand = new RelayCommand(CloseSheet, () => Tools is not { IsBusy: true });
         EveryAgent = authority is null ? null : new AgentRulesViewModel(authority, _post) { Toast = _toast };
 
         Refresh();
@@ -250,7 +250,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(HasSheet), nameof(ListsFound))]
     internal partial ConnectSheetViewModel? Sheet { get; private set; }
 
-    internal bool HasSheet => Sheet is not null || Connection is not null;
+    internal bool HasSheet => Sheet is not null || Tools is not null;
 
     /// <summary>Opens the Connect sheet: the tools found, and the entry for a tool set up by hand.</summary>
     [RelayCommand]
@@ -269,11 +269,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OpenSheet(string name)
     {
         CloseSheet();
-        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name);
+        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], ShowTicked, () => CanConnect, _clipboard, _toast, name);
         Sheet.ChooseFirst();
     }
 
-    /// <summary>Whether the sheet lists the tools found over the chosen one's part, rather than one tool's part alone.</summary>
+    /// <summary>Whether the sheet lists the tools found over the part of each one ticked, rather than one tool's part alone.</summary>
     internal bool ListsFound => Sheet is not null;
 
     /// <summary>The AI tools found and the agents of this vault; a row stays where it was first listed while the screen is open.</summary>
@@ -305,17 +305,23 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Closes the sheet, unless its plan or check is running.</summary>
     internal RelayCommand CloseSheetCommand { get; }
 
-    /// <summary>A tool's part of the Connect sheet, connecting or disconnecting it or changing its vaults, or null.</summary>
+    /// <summary>What the sheet works on, a part for each tool, or null while none is ticked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(HasConnection), nameof(ShowsDone), nameof(ShowsFoot))]
-    internal partial ConnectClientViewModel? Connection { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(Connection), nameof(HasConnection), nameof(ConnectsSeveral), nameof(ShowsDone), nameof(ShowsFoot))]
+    internal partial ConnectToolsViewModel? Tools { get; private set; }
+
+    /// <summary>The one tool's part of the Connect sheet, connecting or disconnecting it or changing its vaults; null with none or several.</summary>
+    internal ConnectClientViewModel? Connection => Tools?.Only;
 
     internal bool HasConnection => Connection is not null;
 
-    /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
-    internal bool ShowsDone => Connection is null || Connection.Removes || (Connection.Connects && !Connection.IsReady);
+    /// <summary>Whether several tools are ticked, each showing its own lines and result.</summary>
+    internal bool ConnectsSeveral => Tools is { IsSeveral: true };
 
-    /// <summary>Whether the sheet's foot shows: not under Disconnect's form or a change of vaults, which end with their own buttons.</summary>
+    /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
+    internal bool ShowsDone => Connection is { Removes: true } || (Connection is not { ChangesReach: true } && Tools is not { IsReady: true });
+
+    /// <summary>Whether the sheet's own foot shows; a change of a tool's vaults and a confirmation end with their own buttons.</summary>
     internal bool ShowsFoot => Connection is not ({ ChangesReach: true } or { ConfirmsRemoval: true });
 
     /// <summary>The tool's part composing its plan, or a completed task.</summary>
@@ -369,7 +375,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     internal bool HasWaiting => _waiting.Count > 0;
 
-    private bool CanConnect => _connector is not null && _authority is not null && Connection is not { IsBusy: true };
+    private bool CanConnect => _connector is not null && _authority is not null && Tools is not { IsBusy: true };
 
     private void EndAccess(AgentRow? row)
     {
@@ -877,44 +883,82 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Opens a tool's part of the Connect sheet, closing what is open, and composes its plan.</summary>
-    /// <remarks>A tool connected already starts from the vaults it reaches, so neither Repair… nor Change… widens it unasked.</remarks>
-    // keepsSheet: the Connect sheet's list of tools found stays over the tool's part, as when a tool is ticked in it.
-    private void Open(AgentRow? row, bool removes, bool changesReach = false, bool keepsSheet = false)
+    private void Open(AgentRow? row, bool removes, bool changesReach = false)
     {
-        if (row?.Tool is not { } tool || _authority is null || _connector is null || !CanConnect)
+        if (row?.Tool is not { } tool || !CanConnect)
         {
             return;
         }
 
-        if (keepsSheet)
-        {
-            CloseConnection();
-        }
-        else
-        {
-            CloseSheet();
-        }
-
+        CloseSheet();
         Choose(row);
-
-        var pane = new ConnectClientViewModel(
-            _authority.Session,
-            _connector,
-            tool,
-            removes,
-            ran: Look,
-            clipboard: _clipboard,
-            web: _web,
-            accountVaults: LocalAccount.Vaults(_authority.Session.Home),
-            current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
-            changesReach: changesReach,
-            saved: Saved,
-            narrower: McpClientSetup.NarrowerExposure(row.Launch));
-        pane.PropertyChanged += OnConnectionChanged;
-        Connection = pane;
-        RaiseConnectCommands();
-        Opening = pane.PreviewAsync();
+        List<ConnectClientViewModel> parts = [];
+        parts.Add(PartOf(row, tool, removes, changesReach));
+        Show(parts);
+        Opening = parts[0].PreviewAsync();
     }
+
+    /// <summary>Shows a part for each tool ticked, keeping those already shown, and starts a new one from the vaults they reach.</summary>
+    /// <param name="ticked">The tool just ticked, or null once one lost its tick.</param>
+    private void ShowTicked(AgentRow? ticked)
+    {
+        if (Sheet is not { } sheet || !CanConnect)
+        {
+            return;
+        }
+
+        var shown = Tools?.Parts ?? [];
+
+        if (ticked is not null)
+        {
+            sheet.Leave(sheet.Chosen.Where(row => shown.Any(part => part.Client == row.Tool && !part.ShowsReach)));
+            Choose(ticked);
+        }
+
+        List<Task> composing = [];
+        List<ConnectClientViewModel> parts = [];
+
+        foreach (var row in sheet.Chosen)
+        {
+            if (shown.FirstOrDefault(part => part.Client == row.Tool) is { } kept)
+            {
+                parts.Add(kept);
+            }
+            else if (row.Tool is { } tool)
+            {
+                parts.Add(PartOf(row, tool, removes: false, changesReach: false));
+
+                // The vaults chosen for the tools ticked already hold for this one, whose plan that composes.
+                if (shown.FirstOrDefault(part => part.ShowsReach) is { } leading && parts[^1].ReachAs(leading))
+                {
+                    composing.Add(parts[^1].Choosing);
+                }
+                else
+                {
+                    composing.Add(parts[^1].PreviewAsync());
+                }
+            }
+        }
+
+        Show(parts);
+        Opening = Task.WhenAll(composing);
+    }
+
+    /// <summary>A tool's part, its plan not composed yet.</summary>
+    /// <remarks>A tool connected already starts from the vaults it reaches, so neither Repair… nor Change… widens it unasked.</remarks>
+    private ConnectClientViewModel PartOf(AgentRow row, McpClient tool, bool removes, bool changesReach) => new(
+        _authority!.Session,
+        _connector!,
+        tool,
+        removes,
+        ran: LookOnceRun,
+        clipboard: _clipboard,
+        web: _web,
+        accountVaults: LocalAccount.Vaults(_authority.Session.Home),
+        current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
+        changesReach: changesReach,
+        saved: Saved,
+        narrower: McpClientSetup.NarrowerExposure(row.Launch));
 
     /// <summary>Closes the sheet once Save has changed a tool's vaults, and says what it did.</summary>
     private void Saved(string said)
@@ -926,34 +970,48 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void CloseSheet()
     {
         Sheet = null;
-        CloseConnection();
+        Show([]);
     }
 
-    private void CloseConnection()
+    /// <summary>Shows <paramref name="parts"/> and ends each part shown before that is not one of them.</summary>
+    private void Show(List<ConnectClientViewModel> parts)
     {
-        if (Connection is not { } pane)
+        var before = Tools;
+        Tools = parts.Count == 0 ? null : new ConnectToolsViewModel(parts, LookOnceRun);
+
+        if (Tools is { } tools)
         {
-            return;
+            tools.PropertyChanged += OnToolsChanged;
         }
 
-        Connection = null;
-        pane.PropertyChanged -= OnConnectionChanged;
-        pane.Dispose();
+        if (before is not null)
+        {
+            before.PropertyChanged -= OnToolsChanged;
+            before.Dispose();
+
+            foreach (var part in before.Parts.Except(parts))
+            {
+                part.Dispose();
+            }
+        }
+
         RaiseConnectCommands();
     }
 
-    private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
+    // The tools are looked for again once every plan has run, not after each of several.
+    private void LookOnceRun()
     {
-        if (e.PropertyName == nameof(ConnectClientViewModel.IsBusy))
+        if (Tools is not { IsBusy: true })
         {
-            RaiseConnectCommands();
+            Look();
         }
+    }
 
-        if (e.PropertyName is nameof(ConnectClientViewModel.IsReady) or nameof(ConnectClientViewModel.ConfirmsRemoval))
-        {
-            OnPropertyChanged(nameof(ShowsDone));
-            OnPropertyChanged(nameof(ShowsFoot));
-        }
+    private void OnToolsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        RaiseConnectCommands();
+        OnPropertyChanged(nameof(ShowsDone));
+        OnPropertyChanged(nameof(ShowsFoot));
     }
 
     private void RaiseConnectCommands()
@@ -963,6 +1021,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         DisconnectCommand.NotifyCanExecuteChanged();
         ChangeReachCommand.NotifyCanExecuteChanged();
         CloseSheetCommand.NotifyCanExecuteChanged();
+        Sheet?.TickCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ToolActionsTip));
     }
 

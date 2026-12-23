@@ -447,9 +447,9 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Empty(Audit());
     }
 
-    /// <summary>The person's path in a terminal: refused, signed in, sharing, signed out and asked again, then the account deleted with its links.</summary>
+    /// <summary>The person's path in a terminal: refused, signed in, sharing, then signed out and asked again.</summary>
     [Fact]
-    public void A_person_signs_in_shares_signs_out_and_deletes_the_account_and_its_links()
+    public void A_person_signs_in_shares_and_signs_out()
     {
         int Account(params string[] args) => CliApp.Run(["account", .. args], _cli.NewContext(shareTransport: _server));
         Assert.True(new AccountStore(Home).Forget());
@@ -469,15 +469,6 @@ public sealed class ShareVerbTests : IDisposable
         Clear();
         _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
-
-        Clear();
-        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
-        _cli.AssertExit(ExitCode.Success, Account("delete", "--yes"));
-        Assert.Empty(_server.Shares);
-        Assert.Null(new AccountStore(Home).Read());
-
-        Clear();
-        _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Removal;
 using Keypaste.Desktop.Resources;
@@ -10,14 +12,25 @@ namespace Keypaste.Desktop.ViewModels.Sheets;
 /// </summary>
 internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisposable
 {
+    /// <summary>keypaste's guide to uninstalling, which says what to remove by hand.</summary>
+    internal static readonly Uri Guide = new(AppCommands.HelpAddress + "uninstall-keypaste/");
+
+    // How many lines Removed shows before it counts the rest.
+    private const int _shownRemoved = 3;
+
+    // The command as a person types it.
+    private const string _command = "keypaste";
+
     private readonly Func<ComputerRemoval> _removal;
     private readonly string _home;
     private readonly Action _stopSettingUpBrowsers;
     private readonly Action _resumeSettingUpBrowsers;
     private readonly Action _quit;
     private readonly string _finish;
+    private readonly List<RemovalRow> _kept;
     private ComputerRemoval? _finding;
     private RemovalPlan? _plan;
+    private List<RemovalRow> _unchecked = [];
     private readonly TimeProvider _clock;
     private bool _browsersStopped;
     private bool _disposed;
@@ -29,7 +42,18 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <param name="stopSettingUpBrowsers">Stops the app's own check, which would set each browser up again before the app quits.</param>
     /// <param name="resumeSettingUpBrowsers">Starts that check again once the person stays after an unfinished removal.</param>
     /// <param name="quit">Quits the app.</param>
-    internal ComputerRemovalViewModel(Func<ComputerRemoval> removal, string keptFolder, InstallRoute route, TimeProvider clock, Action stopSettingUpBrowsers, Action resumeSettingUpBrowsers, Action quit)
+    /// <param name="vaults">The vaults this computer knows, by path, which stay.</param>
+    /// <param name="signedIn">Whether this computer is signed in to a keypaste account, which stays.</param>
+    internal ComputerRemovalViewModel(
+        Func<ComputerRemoval> removal,
+        string keptFolder,
+        InstallRoute route,
+        TimeProvider clock,
+        Action stopSettingUpBrowsers,
+        Action resumeSettingUpBrowsers,
+        Action quit,
+        IReadOnlyList<string>? vaults = null,
+        bool signedIn = false)
     {
         ArgumentNullException.ThrowIfNull(removal);
         ArgumentException.ThrowIfNullOrEmpty(keptFolder);
@@ -43,15 +67,21 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         _home = keptFolder;
         _clock = clock;
         _finish = UseText.FinishRemoval(route);
-        Kept = $"{UseText.VaultsAndFolderStay(keptFolder)} {_finish}";
-        Unfinished = $"{Strings.KeypasteCouldNotRemoveAllOfIt} {_finish}";
+        VaultsStay = vaults is [_] ? Strings.YourVaultFileStaysSentence : Strings.YourVaultFilesStaySentence;
+        _kept = [vaults is [var only] ? new RemovalRow("file", UseText.VaultAndItsBackups(System.IO.Path.GetFileNameWithoutExtension(Shown(only))), Shown(HomeFolder.Shorten(only))) : new RemovalRow("file", Strings.YourVaultsAndTheirBackups)];
+
+        if (signedIn)
+        {
+            _kept.Add(new RemovalRow("user", Strings.YourKeypasteAccount));
+        }
+
         _stopSettingUpBrowsers = stopSettingUpBrowsers;
         _resumeSettingUpBrowsers = resumeSettingUpBrowsers;
         _quit = quit;
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLooking), nameof(IsConfirming), nameof(IsRemoving), nameof(IsUnfinished), nameof(ShowsForm), nameof(Status), nameof(IsOpen))]
+    [NotifyPropertyChangedFor(nameof(IsLooking), nameof(IsConfirming), nameof(IsRemoving), nameof(IsUnfinished), nameof(ShowsForm), nameof(Status), nameof(IsOpen), nameof(Title))]
     [NotifyCanExecuteChangedFor(nameof(AskCommand), nameof(CancelCommand), nameof(RemoveCommand), nameof(CloseCommand))]
     internal partial RemovalStage Stage { get; private set; }
 
@@ -68,6 +98,14 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>Whether the dialog shows: a look, a list, a removal, or what the last look found.</summary>
     internal bool IsOpen => Stage != RemovalStage.Idle || Found is not null;
 
+    /// <summary>The sheet's title: the question, what an unfinished removal came to, or its menu's name while it looks and removes.</summary>
+    internal string Title => Stage switch
+    {
+        RemovalStage.Confirming => Strings.RemoveKeypasteFromThisComputerAsked,
+        RemovalStage.Unfinished => Strings.KeypasteCouldntRemoveAllOfIt,
+        _ => Strings.UninstallKeypaste,
+    };
+
     /// <summary>The row's line: what the action does, what it is doing now, or what the last look found.</summary>
     internal string Status => Stage switch
     {
@@ -82,29 +120,19 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     [NotifyCanExecuteChangedFor(nameof(CloseCommand))]
     internal partial string? Found { get; private set; }
 
-    /// <summary>What stays, and what the person does afterwards.</summary>
-    internal string Kept { get; }
+    /// <summary>The sheet's one statement: the vault files stay.</summary>
+    internal string VaultsStay { get; }
 
-    /// <summary>What an unfinished removal leaves the person to do, ending with what removes keypaste itself.</summary>
-    internal string Unfinished { get; }
-
-    /// <summary>Each thing the removal takes out, in the person's words.</summary>
+    /// <summary>What the removal takes out, the AI tools on one line and the browsers on another; past three lines, the rest counted on a fourth.</summary>
     [ObservableProperty]
-    internal partial IReadOnlyList<string> Listed { get; private set; } = [];
+    internal partial IReadOnlyList<RemovalRow> Removed { get; private set; } = [];
 
-    /// <summary>What keypaste could not read and leaves, each with why.</summary>
+    /// <summary>
+    /// What stays: the vaults and their backups, the account this computer is signed in to, then what sits where keypaste writes but isn't
+    /// keypaste's, such as the person's own login entry, and what it could not check, each with why.
+    /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUnchecked))]
-    internal partial IReadOnlyList<string> Unchecked { get; private set; } = [];
-
-    internal bool HasUnchecked => Unchecked.Count > 0;
-
-    /// <summary>What sits where keypaste writes but is not keypaste's, such as the person's own login entry, each with why it stays.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLeftAlone))]
-    internal partial IReadOnlyList<string> LeftAlone { get; private set; } = [];
-
-    internal bool HasLeftAlone => LeftAlone.Count > 0;
+    internal partial IReadOnlyList<RemovalRow> Stays { get; private set; } = [];
 
     /// <summary>Whether removing the terminal link opens the system's administrator dialog.</summary>
     [ObservableProperty]
@@ -112,7 +140,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
     /// <summary>What could not be removed or checked, each with why.</summary>
     [ObservableProperty]
-    internal partial IReadOnlyList<string> NotRemoved { get; private set; } = [];
+    internal partial IReadOnlyList<RemovalRow> NotRemoved { get; private set; } = [];
 
     public void Dispose()
     {
@@ -145,9 +173,10 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
         _finding = removal;
         _plan = plan;
-        Listed = [.. plan.Steps.Select(Listing)];
-        Unchecked = [.. plan.Unchecked.Select(note => UseText.CouldNotCheck(note.Name, Sentence(note.Reason)))];
-        LeftAlone = [.. plan.LeftAlone.Select(note => UseText.Leaves(note.Name, Sentence(note.Reason)))];
+        _unchecked = [.. plan.Unchecked.Select(note => new RemovalRow("info", UseText.CouldNotCheck(note.Name, Sentence(note.Reason))))];
+        List<RemovalRow> leftAlone = [.. plan.LeftAlone.Select(note => new RemovalRow("info", UseText.Leaves(note.Name, Sentence(note.Reason))))];
+        Removed = Counted(Lines(plan.Steps));
+        Stays = [.. _kept, .. leftAlone, .. _unchecked];
         AsksForAdministrator = OperatingSystem.IsMacOS() && plan.Steps.Any(step => step.Kind == RemovalKind.TerminalLink);
 
         if (plan.IsEmpty)
@@ -157,7 +186,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
                 LeaveUninstalledMark();
             }
 
-            Found = string.Join(' ', [Strings.KeypasteAddedNothingHereThatNeedsRemoving, _finish, .. Unchecked, .. LeftAlone]);
+            Found = string.Join(' ', [Strings.KeypasteAddedNothingHereThatNeedsRemoving, _finish, .. _unchecked.Concat(leftAlone).Select(row => row.Text)]);
             Stage = RemovalStage.Idle;
             return;
         }
@@ -199,7 +228,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
             return;
         }
 
-        NotRemoved = [.. notRemoved.Select(result => $"{Listing(result.Step)}: {Sentence(result.Reason!)}"), .. Unchecked];
+        NotRemoved = [.. notRemoved.Select(result => Left(result.Step, Sentence(result.Reason!))), .. _unchecked];
         Stage = RemovalStage.Unfinished;
 
         // Settings or the unlock screen went away while it removed, so no one stays to read it.
@@ -243,18 +272,56 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         }
     }
 
-    private static string Listing(RemovalStep step) => step switch
+    /// <summary>The steps as lines, in the plan's order: the AI tools together, the browsers together and each other thing alone.</summary>
+    private static List<RemovalRow> Lines(IReadOnlyList<RemovalStep> steps)
     {
-        { Kind: RemovalKind.AiTool } => UseText.KeypasteIn(step.Name),
-        { Kind: RemovalKind.Browser } => UseText.BrowserFillIn(step.Name),
-        { Kind: RemovalKind.TerminalLink, Restores: { } backup } => UseText.KeypasteCommandAtPuttingBack(step.Name, backup),
-        { Kind: RemovalKind.TerminalLink } => UseText.KeypasteCommandAt(step.Name),
-        { Kind: RemovalKind.LinkHandler } => Strings.KeypasteLinksOpeningInKeypaste,
-        { Kind: RemovalKind.MenuEntry } => Strings.KeypasteInTheApplicationsMenu,
-        { Kind: RemovalKind.WindowsHelloKey } => Strings.KeypastesWindowsHelloKey,
-        { Kind: RemovalKind.TouchIdKeys } => Strings.KeypastesTouchIdKeys,
+        List<RemovalRow> lines = [];
+
+        foreach (var kind in steps.GroupBy(step => step.Kind))
+        {
+            string[] names = [.. kind.Select(step => step.Name)];
+            lines.Add(kind.Key switch
+            {
+                RemovalKind.AiTool => new RemovalRow(Icon(kind.Key), UseText.KeypasteIn(UseText.Listed(names))),
+                RemovalKind.Browser => new RemovalRow(Icon(kind.Key), UseText.BrowserFillIn(UseText.Listed(names))),
+                RemovalKind.TerminalLink => new RemovalRow(Icon(kind.Key), Strings.TheKeypasteCommand, Shown(HomeFolder.Shorten(names[0])), Typed: _command),
+                _ => new RemovalRow(Icon(kind.Key), Name(kind.First())),
+            });
+        }
+
+        return lines;
+    }
+
+    private static List<RemovalRow> Counted(List<RemovalRow> lines) => lines.Count <= _shownRemoved
+        ? lines
+        : [.. lines.Take(_shownRemoved), new RemovalRow("ellipsis", UseText.AndMore(lines.Count - _shownRemoved), Rest: string.Join(Environment.NewLine, lines.Skip(_shownRemoved).Select(line => line.Text)))];
+
+    private static RemovalRow Left(RemovalStep step, string reason) =>
+        new(Icon(step.Kind), step.Kind == RemovalKind.TerminalLink ? UseText.KeypasteCommandAt(Shown(HomeFolder.Shorten(step.Name))) : Name(step), Reason: reason, Typed: step.Kind == RemovalKind.TerminalLink ? _command : null);
+
+    private static string Name(RemovalStep step) => step.Kind switch
+    {
+        RemovalKind.AiTool => UseText.KeypasteIn(step.Name),
+        RemovalKind.Browser => UseText.BrowserFillIn(step.Name),
+        RemovalKind.LinkHandler => Strings.KeypasteLinksOpeningInKeypaste,
+        RemovalKind.MenuEntry => Strings.KeypasteInTheApplicationsMenu,
+        RemovalKind.WindowsHelloKey => Strings.KeypastesWindowsHelloKey,
+        RemovalKind.TouchIdKeys => Strings.KeypastesTouchIdKeys,
         _ => Strings.OpenAtLogin,
     };
+
+    private static string Icon(RemovalKind kind) => kind switch
+    {
+        RemovalKind.AiTool => "plug",
+        RemovalKind.Browser => "globe",
+        RemovalKind.TerminalLink => "terminal",
+        RemovalKind.LinkHandler => "link",
+        RemovalKind.MenuEntry => "app-window",
+        RemovalKind.WindowsHelloKey or RemovalKind.TouchIdKeys => "fingerprint",
+        _ => "play",
+    };
+
+    private static string Shown(string path) => DisplayTextSanitizer.Sanitize(path).Text;
 
     private static string Sentence(string reason) =>
         reason.Length == 0 ? reason : char.ToUpperInvariant(reason[0]) + reason[1..].TrimEnd('.') + ".";

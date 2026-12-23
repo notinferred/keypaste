@@ -1,13 +1,13 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.Views.Sheets;
@@ -85,7 +85,7 @@ public sealed class SheetWindowTests
                 Assert.True(body.Viewport.Height > 0, $"{window.Title} left no room for its text");
                 var footer = Assert.Single(window.GetVisualDescendants().OfType<Grid>(), grid => grid.Classes.Contains("sheet-foot"));
                 Assert.True(InWindow(body, window).Bottom <= InWindow(footer, window).Top);
-                if (window is TermsWindow)
+                if (window is LegalTextWindow)
                 {
                     var rule = Assert.Single(window.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("terms-foot"));
                     Assert.True(InWindow(body, window).Bottom <= InWindow(rule, window).Top);
@@ -139,30 +139,44 @@ public sealed class SheetWindowTests
     {
         var heading = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("dialog-title"));
         Assert.Equal(1, ControlAutomationPeer.CreatePeerForElement(heading).GetHeadingLevel());
-        if (window is AboutWindow)
-        {
-            var initial = Assert.IsType<Button>(window.FocusManager!.GetFocusedElement());
-            Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(initial)!.Children));
-        }
-
-        // Start with no ring so the walk can see the first ring appear even when Close is the only stop.
+        // Start with no ring so the walk can see the first ring appear.
         window.FocusManager!.Focus(null);
         WindowInput.Drain();
         string[] expected = window switch
         {
-            AboutWindow => ["Close"],
-            TermsWindow => ["Terms of use", "Close"],
+            LegalTextWindow => ["Terms of use", "Open on keypaste.com", "Close"],
             TermsAgreementWindow => ["Read the terms", "Source code", "Cancel", "Agree"],
             _ => throw new InvalidOperationException(window.Title),
         };
         Assert.Equal("order: " + string.Join(" → ", expected.Select(name => $"\"{name}\"")), Assert.Single(StateChecks.Walk(window)));
     }, new ScreenArea(new PixelRect(0, 0, 1280, 800), 1)));
 
+    /// <summary>141: the terms say when they were last updated, a line that stays as they scroll, and open where they are published, leaving the sheet up.</summary>
+    [Fact]
+    public Task The_terms_say_when_they_were_updated_and_open_on_keypaste_com() => HeadlessSession.On(() =>
+    {
+        var window = new LegalTextWindow { DataContext = LegalText.Terms };
+        List<Uri> opened = [];
+        window.OpenAddress = opened.Add;
+        window.Show();
+        WindowInput.Drain();
+
+        var words = "Last updated " + TermsOfUse.Carried.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        var updated = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == words);
+        Assert.False(window.FindControl<ScrollViewer>("LegalText")!.IsVisualAncestorOf(updated));
+
+        WindowInput.Tap(window, window.FindControl<Button>("OpenOnline")!);
+
+        Assert.Equal([new Uri("https://keypaste.com/terms")], opened);
+        Assert.True(window.IsVisible);
+        window.Close();
+    });
+
     [Fact]
     public Task The_reader_refits_when_zoom_or_the_working_area_changes() => HeadlessSession.On(() =>
     {
         var room = new ScreenArea(new PixelRect(0, 0, 1440, 900), 1);
-        var window = new TermsWindow { DataContext = TermsOfUse.Carried, OpensOn = () => room };
+        var window = new LegalTextWindow { DataContext = LegalText.Terms, OpensOn = () => room };
         window.Show();
         try
         {
@@ -190,7 +204,7 @@ public sealed class SheetWindowTests
     [Fact]
     public Task A_window_without_transparency_gives_the_sheet_its_whole_area() => HeadlessSession.On(() =>
     {
-        var window = new AboutWindow();
+        var window = new LegalTextWindow { DataContext = LegalText.Terms };
         window.Show();
         try
         {
@@ -202,7 +216,7 @@ public sealed class SheetWindowTests
             Assert.Equal(default(CornerRadius), sheet.CornerRadius);
             Assert.Equal(0, sheet.BoxShadow.Count);
             Assert.Equal(new Thickness(1), sheet.BorderThickness);
-            Assert.True(window.FindControl<Button>("Dismiss")!.IsFocused);
+            Assert.True(window.FindControl<ScrollViewer>("LegalText")!.IsFocused);
             WindowInput.Escape(window);
             Assert.False(window.IsVisible);
         }
@@ -244,8 +258,7 @@ public sealed class SheetWindowTests
 
     private static IEnumerable<SheetWindow> Windows()
     {
-        yield return new AboutWindow();
-        yield return new TermsWindow { DataContext = TermsOfUse.Carried };
+        yield return new LegalTextWindow { DataContext = LegalText.Terms };
         yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingTurnsCrashReportsOn, () => { }) };
     }
 

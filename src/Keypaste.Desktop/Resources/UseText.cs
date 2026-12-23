@@ -10,6 +10,9 @@ namespace Keypaste.Desktop.Resources;
 /// <summary>How the Items rows and the detail pane word when something was last used.</summary>
 internal static class UseText
 {
+    /// <summary>When a legal text last changed: <c>Last updated 12 Dec 2026</c>.</summary>
+    internal static string LastUpdated(DateOnly day) => string.Format(CultureInfo.CurrentCulture, Strings.LastUpdatedValue, day.ToString("d MMM yyyy", CultureInfo.CurrentCulture));
+
     /// <summary>"in use", "4m ago", "3h ago", "2d ago" or "never".</summary>
     /// <param name="use">The entry's use.</param>
     /// <param name="now">The time to measure from.</param>
@@ -63,6 +66,12 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
 
+    /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
+    internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
+
+    /// <summary>The accessible name of what opens or closes one tool's lines among several: <c>Show lines for Cursor</c>.</summary>
+    internal static string LinesFor(string tool, bool shown) => string.Format(CultureInfo.CurrentCulture, shown ? Strings.HideLinesForValue : Strings.ShowLinesForValue, tool);
+
     /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
     internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
 
@@ -83,6 +92,13 @@ internal static class UseText
 
     /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
     internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
+
+    /// <summary>The import review's line on where the items go, before and after the folder's name: <c>All 234 items go into the folder imports.</c></summary>
+    internal static (string Before, string After) ItemsGoIntoFolder(int count)
+    {
+        var parts = Plural(count, Strings.ItemsGoIntoFolderValueOne, Strings.ItemsGoIntoFolderValue, '\n').Split('\n');
+        return (parts[0], parts[^1]);
+    }
 
     /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
@@ -192,17 +208,17 @@ internal static class UseText
     /// <summary>The terminal link a removal takes out, by its path.</summary>
     internal static string KeypasteCommandAt(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValue, path);
 
-    /// <summary>The terminal link a removal takes out, and the backup it puts back in its place.</summary>
-    internal static string KeypasteCommandAtPuttingBack(string path, string backup) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValuePuttingBackValue, path, backup);
-
     /// <summary>Something a removal could not read, so it leaves it, and why.</summary>
     internal static string CouldNotCheck(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteCouldNotCheckValueSoItLeavesItValue, what, reason);
 
     /// <summary>Something at a place keypaste writes that keypaste did not write, or a quick unlock key it could not check, which a removal leaves, and why.</summary>
     internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
 
-    /// <summary>What a removal keeps: the vaults, their backups and keypaste's own folder.</summary>
-    internal static string VaultsAndFolderStay(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.YourVaultsTheirBackupsAndValueStay, folder);
+    /// <summary>The one vault a removal keeps: <c>Personal and its backups</c>.</summary>
+    internal static string VaultAndItsBackups(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.VaultAndItsBackupsValue, vault);
+
+    /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
+    internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
 
     /// <summary>What removes keypaste itself after a removal, the way this copy was installed.</summary>
     internal static string FinishRemoval(InstallRoute route) => route.LastRemovalStep switch
@@ -493,7 +509,8 @@ internal static class UseText
         return seeing.Count > 0 ? $"{Listed(seeing)} can see it · nothing released" : "None active";
     }
 
-    private static string Listed(IReadOnlyList<string> names) => names.Count == 1
+    /// <summary>Names as one list: <c>Claude Code, Cursor and VS Code</c>.</summary>
+    internal static string Listed(IReadOnlyList<string> names) => names.Count == 1
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
@@ -768,9 +785,6 @@ internal static class UseText
     /// <summary>"1 value", "3 values".</summary>
     internal static string Values(int count) => Plural(count, Strings.ValueCountOne, Strings.ValueCount);
 
-    /// <summary>"1 duplicate", "3 duplicates".</summary>
-    internal static string Duplicates(int count) => Plural(count, Strings.DuplicateCountOne, Strings.DuplicateCount);
-
     /// <summary>How many times a share link opens: "1 view", "3 views".</summary>
     internal static string Views(int count) => Plural(count, Strings.ViewCountOne, Strings.ViewCount);
 
@@ -982,6 +996,9 @@ internal static class UseText
     /// <summary>Why an import did nothing: a refused one's reason already says that nothing was imported, a failed copy's or save's doesn't.</summary>
     internal static string ImportNotDone(string reason, bool refused) =>
         refused ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+
+    /// <summary>Why an export can't come in while the vault has its folder twice, and what to do.</summary>
+    internal static string FolderNamedMoreThanOnce(string folder, int count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderNamedMoreThanOnceValue, count, folder);
 
     /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
     internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);

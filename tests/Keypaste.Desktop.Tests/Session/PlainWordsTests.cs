@@ -15,6 +15,7 @@ using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -227,7 +228,7 @@ public sealed partial class PlainWordsTests
         said.AddRange(Shown(notice, "the terms of use asked for"));
         notice.Close();
 
-        var terms = new TermsWindow { DataContext = TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         RenderedShell.Drain();
         said.AddRange(Shown(terms, "the terms of use"));
@@ -361,31 +362,34 @@ public sealed partial class PlainWordsTests
               ]
             }
             """);
-        vaultSession.Unlocked!.AddEntry(new VaultEntry { GroupPath = "imported/Work", Title = "GitHub", Password = "plain-pw-held" });
+        vaultSession.Unlocked!.AddEntry(new VaultEntry { GroupPath = "imports/Work", Title = "GitHub", Password = "plain-pw-held" });
 
         using (var exported = new ExportImportViewModel(vaultSession, export, _ => { }))
         {
             var exportDialog = Show(new ExportImportView { DataContext = exported });
             await exported.ReadAsync();
-            exported.Into = "imported";
             RenderedShell.Drain();
-            said.AddRange(Shown(exportDialog, "the export dialog, its preview"));
+            said.AddRange(Shown(exportDialog, "the export dialog, its review"));
 
             exported.SkipHeld = true;
             RenderedShell.Drain();
             said.AddRange(Shown(exportDialog, "the export dialog, skipping the names the vault has"));
 
-            exported.Into = string.Empty;
-            RenderedShell.Drain();
-            said.AddRange(Shown(exportDialog, "the export dialog, a group it refuses"));
-
-            exported.Into = "imported";
-            exported.KeepHeld = true;
+            exported.SkipHeld = false;
             exported.ConfirmCommand.Press();
             RenderedShell.Drain();
             Assert.True(exported.IsImported, exported.Message);
             said.AddRange(Shown(exportDialog, "the export dialog, its report"));
             exportDialog.Close();
+        }
+
+        vaultSession.Unlocked!.AddGroupUnchecked(string.Empty, ExportImportViewModel.Folder);
+
+        using (var refused = new ExportImportViewModel(vaultSession, export, _ => { }))
+        {
+            await refused.ReadAsync();
+            Assert.False(refused.CanConfirm);
+            said.AddRange(Seen(new ExportImportView { DataContext = refused }, "the export dialog, a folder it can't import into"));
         }
 
         File.WriteAllText(export, """{ "encrypted": true, "passwordProtected": true }""");

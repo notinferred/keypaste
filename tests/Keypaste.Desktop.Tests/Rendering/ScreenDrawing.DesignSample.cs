@@ -80,6 +80,8 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A60-share-account-errors.html",
         "app-additions-2026-12-17/screens/A61-receive-share-warnings.html",
         "app-additions-2026-12-17/screens/A62-import-keepass.html",
+        "final-2026-12-13/screens/205-import-review.html",
+        "app-additions-2026-12-17/screens/A36-uninstall-unfinished.html",
         "app-additions-2026-12-19/screens/A76-item-edit.html",
         "app-additions-2026-12-19/screens/A77-item-more-menu.html",
         "app-additions-2026-12-19/screens/A78-details-marks.html",
@@ -104,6 +106,7 @@ internal static partial class ScreenDrawing
         ["1101b-add-field-row"] = "the field being added isn't in the sample, which lists it as a stored field",
         ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
         ["142-migration"] = "the sample omits the folder results, and the app opens their summary in a separate window with Done",
+        ["A36-uninstall-unfinished--over-lock"] = "the sheet is drawn over the lock screen, which the sample doesn't record",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
         ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
         ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
@@ -554,9 +557,9 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ExportReview || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates };
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates, ComputerRemoval = () => UnfinishedRemoval(directory) };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
             var listed = sample.List!.Rows!;
             var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && listed is not [{ Agent: true }, ..];
@@ -653,7 +656,7 @@ internal static partial class ScreenDrawing
                 window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(list => list.Name == "Rows")?.ScrollIntoView(0);
             }
 
-            ShowSheet(window, shell, sample, shares, picker, directory);
+            ShowSheet(window, shell, session, sample, shares, picker, directory);
 
             if (!ShowNotice(shell, sample, out var unshown))
             {

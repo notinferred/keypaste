@@ -4,12 +4,18 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
+using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 using Strings = Keypaste.Desktop.Resources.Strings;
@@ -33,7 +39,9 @@ internal static partial class ScreenDrawing
         Share,
         Received,
         KeePassImport,
+        ExportReview,
         ExportImported,
+        RemovalUnfinished,
         FieldNote,
     }
 
@@ -48,7 +56,9 @@ internal static partial class ScreenDrawing
         { Title: { } title } when title.StartsWith(Strings.ShareSheetTitle + " ", StringComparison.Ordinal) => SeededSheet.Share,
         { Title: { } title } when title == Strings.SharedWithYou => SeededSheet.Received,
         { Title: { } title } when title == Strings.ImportAKeePassDatabase => SeededSheet.KeePassImport,
+        { Title: { } title } when title == Strings.ReviewImport => SeededSheet.ExportReview,
         { Title: { } title, Actions: [var done] } when title == Strings.Import && done == Strings.Done => SeededSheet.ExportImported,
+        { Title: { } title } when title.Replace('\u2019', '\'') == Strings.KeypasteCouldntRemoveAllOfIt => SeededSheet.RemovalUnfinished,
         _ => null,
     };
 
@@ -72,7 +82,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>Opens the sheet the sample draws and walks it to the drawn step, or says why it can't.</summary>
-    private static void ShowSheet(Window window, ShellViewModel shell, DrawnSample sample, FakeShareServer? shares, FakeVaultFilePicker? picker, string home)
+    private static void ShowSheet(Window window, ShellViewModel shell, AppVaultSession session, DrawnSample sample, FakeShareServer? shares, FakeVaultFilePicker? picker, string home)
     {
         switch (SheetOf(sample))
         {
@@ -88,6 +98,12 @@ internal static partial class ScreenDrawing
             case SeededSheet.KeePassImport:
                 ShowKeePassImport(shell, sample, picker, home);
                 break;
+            case SeededSheet.ExportReview:
+                ShowExportReview(shell, session, sample, picker!, home);
+                break;
+            case SeededSheet.RemovalUnfinished:
+                ShowRemovalUnfinished(shell);
+                break;
             case SeededSheet.ExportImported:
                 ShowExportImported(shell, sample, home);
                 break;
@@ -96,6 +112,26 @@ internal static partial class ScreenDrawing
         }
 
         WindowInput.Drain();
+    }
+
+    /// <summary>The uninstall a drawing shows unfinished: this computer's keypaste command, which the administrator dialog's cancel leaves.</summary>
+    private static ComputerRemovalViewModel UnfinishedRemoval(string home) => new(
+        () => new ComputerRemoval(McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? home : null, McpClientMachine.CurrentPlatform), new NothingRuns())
+        {
+            TerminalLink = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled)),
+        },
+        home,
+        new InstallRoute(InstalledBy.Unknown, null, null),
+        TimeProvider.System,
+        () => { },
+        () => { },
+        () => { });
+
+    private static void ShowRemovalUnfinished(ShellViewModel shell)
+    {
+        shell.AskRemoval();
+        Until(() => shell.Removal?.Stage == RemovalStage.Confirming);
+        Wait(shell.Removal!.RemoveCommand.ExecuteAsync(null));
     }
 
     private static void ShowFieldNote(Window window, string name)
@@ -371,6 +407,37 @@ internal static partial class ScreenDrawing
         }
 
         source.Save();
+    }
+
+    // Another app's export in review, reached from the import sheet: a Bitwarden export of the drawn kinds and counts, of which as many as the
+    // sheet says the vault has are named after items of the folder it goes into.
+    private static void ShowExportReview(ShellViewModel shell, AppVaultSession session, DrawnSample sample, FakeVaultFilePicker picker, string home)
+    {
+        var file = sample.Text.FirstOrDefault(run => run.EndsWith(".json", StringComparison.Ordinal)) ?? throw new UnseededException("its sheet names no export file");
+        int Count(string row) => sample.Table(row) is { } drawn ? int.Parse(drawn.Split(" | ")[0], CultureInfo.InvariantCulture) : 0;
+
+        // The seeder draws the folder's count without its items, so the names the vault is said to have already are put there now.
+        foreach (var at in Enumerable.Range(0, Count(Strings.AlreadyInYourVault)))
+        {
+            session.Unlocked!.AddEntry(new VaultEntry { Title = $"{Strings.Logins} {at}", GroupPath = ExportImportViewModel.Folder });
+        }
+
+        IEnumerable<string> Items(string kind, int type, string holds) => Enumerable.Range(0, Count(kind)).Select(at =>
+            $$"""{ "type": {{type}}, "name": "{{kind}} {{at}}", {{holds}} }""");
+        var path = Path.Combine(home, file);
+        File.WriteAllText(path, $$"""{ "encrypted": false, "folders": [], "items": [ {{string.Join(",\n", [
+            .. Items(Strings.Logins, 1, "\"login\": { \"username\": \"demo\", \"password\": \"demo-bw\" }"),
+            .. Items(Strings.Notes, 2, "\"notes\": \"demo note\", \"secureNote\": { \"type\": 0 }"),
+            .. Items(Strings.Cards, 3, "\"card\": { \"brand\": \"Visa\" }")])}} ] }""");
+
+        // Through the import sheet, which the review's Back returns to.
+        picker.ExistingPath = path;
+        Wait(shell.ImportCommand.ExecuteAsync(null));
+        Wait(shell.ImportSheet!.ChooseCommand.ExecuteAsync(null));
+        shell.ImportSheet.ContinueCommand.Execute(null);
+        var export = shell.ExportImport ?? throw new UnseededException($"{file} opened no export's import");
+        Wait(export.ReadAsync());
+        Assert.True(export.IsPreviewing, export.Message);
     }
 
     // Another app's export, imported: a Bitwarden export with as many items as the sheet says it held, of which the ones it says weren't

@@ -430,6 +430,10 @@
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
                       <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ShowInFolder" Classes="ghost" IsVisible="{Binding OffersShowInFolder}"
+                                Command="{Binding ShowInFolderCommand}" Content="{Binding ShowInFolderLabel}" />
+                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Backups}">
                       <TextBlock Name="BackupsSummary" Classes="cell" Text="{x:Static res:Strings.ACopyBesideTheFileAtEachSave}" />
@@ -450,33 +454,76 @@
             <StackPanel Classes="sections" IsVisible="{Binding ShowsLockingAndPrivacy}">
 
               <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Clipboard}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ClearCopiedValuesAfter}">
+                      <ComboBox Name="ClearCopied" Classes="quiet wide"
+                                ItemsSource="{Binding ClearCopiedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.ClearCopiedValuesAfter}"
+                                SelectedItem="{Binding ClearCopied}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Locking}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockAfter}">
+                      <ComboBox Name="LockAfter" Classes="quiet wide"
+                                ItemsSource="{Binding IdleChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.LockAfter}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                ToolTip.Tip="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                SelectedItem="{Binding Idle}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockOnSleep}" IsVisible="{Binding OffersLockOnSleep}">
                       <ctl:FieldRow.Actions>
-                        <ComboBox Name="LockAfter" Classes="quiet"
-                                  ItemsSource="{Binding IdleChoices}"
-                                  AutomationProperties.Name="{x:Static res:Strings.LockAfter}"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
-                                  ToolTip.Tip="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
-                                  SelectedItem="{Binding Idle}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="settingsvm:IdleChoice">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <ToggleSwitch Name="LockOnSleep"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockOnSleep}"
+                                      IsChecked="{Binding LockOnSleep}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenMinimized}" IsVisible="{Binding MinimizeLockSupported}">
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenTheScreenLocks}" IsVisible="{Binding OffersLockWithScreen}">
                       <ctl:FieldRow.Actions>
-                        <ToggleSwitch Name="LockWhenMinimized"
-                                      AutomationProperties.Name="{x:Static res:Strings.LockWhenMinimized}"
-                                      AutomationProperties.HelpText="{x:Static res:Strings.LocksWhenTheWindowIsMinimized}"
-                                      ToolTip.Tip="{x:Static res:Strings.LocksWhenTheWindowIsMinimized}"
-                                      IsChecked="{Binding LockWhenMinimized}" />
+                        <ToggleSwitch Name="LockWithScreen"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockWhenTheScreenLocks}"
+                                      IsChecked="{Binding LockWithScreen}" />
                       </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Revealing}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideARevealedValueAfter}">
+                      <ComboBox Name="HideRevealed" Classes="quiet wide"
+                                ItemsSource="{Binding HideRevealedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.HideARevealedValueAfter}"
+                                SelectedItem="{Binding HideRevealed}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
@@ -508,20 +555,18 @@
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeepActivityFor}">
-                      <ctl:FieldRow.Actions>
-                        <ComboBox Name="KeepLog" Classes="quiet"
-                                  ItemsSource="{Binding KeepLogChoices}"
-                                  AutomationProperties.Name="{x:Static res:Strings.KeepActivityFor}"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.KeepActivityForHelp}"
-                                  ToolTip.Tip="{x:Static res:Strings.KeepActivityForHelp}"
-                                  SelectedItem="{Binding KeepLog}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="settingsvm:LogKeepChoice">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </ctl:FieldRow.Actions>
+                      <ComboBox Name="KeepLog" Classes="quiet wide"
+                                ItemsSource="{Binding KeepLogChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.KeepActivityFor}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.KeepActivityForHelp}"
+                                ToolTip.Tip="{x:Static res:Strings.KeepActivityForHelp}"
+                                SelectedItem="{Binding KeepLog}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:LogKeepChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
@@ -707,12 +752,11 @@
                     </ctl:BoxedTable>
                     <TextBlock Classes="table-note" Text="{x:Static res:Strings.YourVaultsStayOnThisComputer}" />
                   </StackPanel>
-                  <!-- A32: the account's actions, then the ask that the one chosen opens under them; the chosen action waits, greyed, until it is answered. -->
+                  <!-- The account's two sign-outs, then the ask that Sign out of every computer… opens under them. -->
                   <StackPanel Classes="section" IsVisible="{Binding !IsBusy}">
                     <WrapPanel Classes="button-row">
                       <Button Name="AccountSignOut" Content="{x:Static res:Strings.SignOutOfThisComputer}" Command="{Binding SignOutCommand}" />
                       <Button Name="AccountSignOutEverywhere" Content="{x:Static res:Strings.SignOutOfEveryComputerEllipsis}" Command="{Binding AskSignOutEverywhereCommand}" />
-                      <Button Name="AccountDelete" Content="{x:Static res:Strings.DeleteAccountEllipsis}" Command="{Binding AskDeleteCommand}" />
                     </WrapPanel>
                     <ctl:BoxedTable Name="SignOutEverywhereForm" Classes="padded" IsVisible="{Binding IsConfirmingSignOutEverywhere}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                       <StackPanel Classes="form-body">
@@ -720,18 +764,6 @@
                         <StackPanel Classes="form-buttons end">
                           <Button Name="CancelSignOutEverywhere" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
                           <Button Name="ConfirmSignOutEverywhere" Classes="danger" Content="{x:Static res:Strings.SignOutOfEveryComputer}" Command="{Binding SignOutEverywhereCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </ctl:BoxedTable>
-                    <ctl:BoxedTable Name="DeleteAccountForm" Classes="padded" IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                      <StackPanel Classes="form-body">
-                        <DockPanel>
-                          <ctl:KpIcon Classes="danger" Icon="alert-triangle" DockPanel.Dock="Left" Margin="{DynamicResource KpNoteIconGap}" />
-                          <TextBlock Classes="form-text" Text="{x:Static res:Strings.DeleteYourKeypasteAccount}" />
-                        </DockPanel>
-                        <StackPanel Classes="form-buttons end">
-                          <Button Name="CancelDeleteAccount" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-                          <Button Name="ConfirmDeleteAccount" Classes="danger" Content="{x:Static res:Strings.DeleteAccount}" Command="{Binding DeleteCommand}" />
                         </StackPanel>
                       </StackPanel>
                     </ctl:BoxedTable>
@@ -758,7 +790,7 @@
             <StackPanel Name="AboutSection" Classes="sections" IsVisible="{Binding ShowsAbout}">
 
               <!-- Updates: the switches, where they stand and Update now; nothing here opens over the person's work. -->
-              <StackPanel Classes="section" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Classes="section" IsVisible="{Binding ShowsThisCopy}">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisCopy}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
@@ -783,7 +815,8 @@
                                       IsChecked="{Binding InstallUpdates}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}">
+                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}"
+                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
                       <StackPanel Classes="cell-lines">
                         <TextBlock Name="UpdateStatus" Classes="cell wraps"
                                    ctl:Announcer.Says="{Binding Status, FallbackValue=''}" Text="{Binding Status, FallbackValue=''}" />
@@ -807,6 +840,9 @@
                                 IsVisible="{Binding OffersUpdateNow, FallbackValue=False}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Build}" IsVisible="{Binding Build, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <SelectableTextBlock Name="BuildCommit" Classes="cell mono" Text="{Binding Build}" />
+                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>
@@ -820,6 +856,35 @@
                       <Button Name="OpenDiagnostics" Classes="ghost" Content="{x:Static res:Strings.DiagnosticsEllipsis}" Command="{Binding ShowDiagnosticsCommand}" />
                     </ctl:FieldRow.Actions>
                   </ctl:FieldRow>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Legal}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <Button Name="ReadTerms" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.TermsOfUse}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.TermsOfUse}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadPrivacy" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.PrivacyNotice}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.PrivacyNotice}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadLicences" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.Licences}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Licences}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                  </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>
             </StackPanel>

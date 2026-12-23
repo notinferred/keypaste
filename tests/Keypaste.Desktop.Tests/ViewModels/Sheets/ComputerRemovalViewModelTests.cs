@@ -35,8 +35,10 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         await screen.AskCommand.ExecuteAsync(null);
 
         Assert.Equal(RemovalStage.Confirming, screen.Stage);
-        Assert.Equal([$"The keypaste command at {FakeCliLink.Location}", "Open at login"], screen.Listed);
-        Assert.Equal($"Your vaults, their backups and {Kept} stay. Then delete the files you unpacked from keypaste's archive.", screen.Kept);
+        Assert.Equal([new RemovalRow("terminal", "The keypaste command", FakeCliLink.Location, Typed: "keypaste"), new RemovalRow("play", "Open at login")], screen.Removed);
+        Assert.Equal("Remove keypaste from this computer?", screen.Title);
+        Assert.Equal("Your vault files stay.", screen.VaultsStay);
+        Assert.Equal([new RemovalRow("file", "Your vaults and their backups")], screen.Stays);
         Assert.False(screen.AskCommand.CanExecute(null));
 
         screen.CancelCommand.Execute(null);
@@ -70,8 +72,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         await screen.RemoveCommand.ExecuteAsync(null);
 
         Assert.Equal(RemovalStage.Unfinished, screen.Stage);
-        Assert.Equal("keypaste couldn't remove all of it. Remove what's left by hand as keypaste's guide says. Then delete the files you unpacked from keypaste's archive.", screen.Unfinished);
-        Assert.Equal([$"The keypaste command at {FakeCliLink.Location}: The administrator dialog was cancelled."], screen.NotRemoved);
+        Assert.Equal("keypaste couldn't remove all of it", screen.Title);
+        Assert.Equal([new RemovalRow("terminal", $"The keypaste command at {FakeCliLink.Location}", Reason: "The administrator dialog was cancelled.", Typed: "keypaste")], screen.NotRemoved);
         Assert.Equal(1, _login.Disables);
         Assert.Equal(["stopped setting up browsers"], _happened);
         Assert.False(UninstalledMark.IsLeft(Kept), "an unfinished removal left the mark");
@@ -117,12 +119,13 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         File.WriteAllText(vsCode, "{ not json");
         using var screen = Screen(_link);
         await screen.AskCommand.ExecuteAsync(null);
-        Assert.StartsWith("keypaste couldn't check VS Code, so it leaves it. ", Assert.Single(screen.Unchecked), StringComparison.Ordinal);
+        var left = screen.Stays[^1];
+        Assert.StartsWith("keypaste couldn't check VS Code, so it leaves it. ", left.Text, StringComparison.Ordinal);
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
         Assert.Equal(RemovalStage.Unfinished, screen.Stage);
-        Assert.Equal(screen.Unchecked, screen.NotRemoved);
+        Assert.Equal([left], screen.NotRemoved);
         Assert.Equal(["stopped setting up browsers"], _happened);
     }
 
@@ -134,8 +137,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.AskCommand.ExecuteAsync(null);
 
-        Assert.Equal([$"The keypaste command at {FakeCliLink.Location}"], screen.Listed);
-        Assert.Equal([$"keypaste leaves Open at login: {_login.Place} is not an entry keypaste wrote."], screen.LeftAlone);
+        Assert.Equal(["The keypaste command"], screen.Removed.Select(row => row.Text));
+        Assert.Equal($"keypaste leaves Open at login: {_login.Place} is not an entry keypaste wrote.", screen.Stays[^1].Text);
     }
 
     [Fact]
@@ -146,7 +149,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.AskCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Open at login", "keypaste's Windows Hello key"], screen.Listed);
+        Assert.Equal(["Open at login", "keypaste's Windows Hello key"], screen.Removed.Select(row => row.Text));
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
@@ -161,9 +164,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.AskCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Open at login"], screen.Listed);
-        Assert.Empty(screen.Unchecked);
-        Assert.StartsWith("keypaste leaves Windows Hello key: Not checked (Windows Hello did not answer: busy)", Assert.Single(screen.LeftAlone), StringComparison.Ordinal);
+        Assert.Equal(["Open at login"], screen.Removed.Select(row => row.Text));
+        Assert.StartsWith("keypaste leaves Windows Hello key: Not checked (Windows Hello did not answer: busy)", screen.Stays[^1].Text, StringComparison.Ordinal);
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
@@ -197,7 +199,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.AskCommand.ExecuteAsync(null);
 
-        Assert.Equal(["keypaste in the applications menu", "keypaste's Touch ID keys"], screen.Listed);
+        Assert.Equal(["keypaste in the applications menu", "keypaste's Touch ID keys"], screen.Removed.Select(row => row.Text));
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
@@ -231,31 +233,72 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     [InlineData(InstalledBy.App, UpdateKind.MacBundle, null, "Then drag keypaste from Applications to the Trash.")]
     [InlineData(InstalledBy.App, UpdateKind.LinuxAppImage, null, "Then delete the keypaste AppImage.")]
     [InlineData(InstalledBy.Unknown, null, null, "Then delete the app.")]
-    public async Task Each_says_last_how_keypaste_itself_is_removed_the_way_it_was_installed(InstalledBy by, UpdateKind? kind, string? command, string last)
+    public async Task With_nothing_added_it_says_last_how_keypaste_itself_is_removed_the_way_it_was_installed(InstalledBy by, UpdateKind? kind, string? command, string last)
     {
         _route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/installed") : null, null) { RemoveCommand = command };
-        using var screen = Screen(FakeCliLink.At(CliLinkState.ThisCopy, answer: new CliLinkResult(CliLinkOutcome.Cancelled)));
+        _login.Entry = LoginEntry.None;
+        using var screen = Screen(link: null);
+
         await screen.AskCommand.ExecuteAsync(null);
 
-        Assert.EndsWith(" " + last, screen.Kept, StringComparison.Ordinal);
+        Assert.EndsWith(" " + last, screen.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>144: the AI tools are one line and the browsers one, three lines show and the rest are counted, each still named to a pointer and a screen reader.</summary>
+    [Fact]
+    public async Task Past_three_lines_the_rest_are_counted_and_still_named()
+    {
+        foreach (var (tool, servers) in new[] { ("cursor", "mcpServers"), ("vscode", "servers") })
+        {
+            var file = McpClientCatalog.Find(tool)!.Configuration!.PathOn(Machine)!;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, $"{{\"{servers}\": {{\"keypaste\": {{\"command\": \"k\"}}}}}}");
+        }
+
+        using var screen = Screen(_link, new RecordingHelloKey());
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(["plug", "terminal", "play", "ellipsis"], screen.Removed.Select(row => row.Icon));
+        Assert.StartsWith("keypaste in ", screen.Removed[0].Text, StringComparison.Ordinal);
+        Assert.Contains(" and ", screen.Removed[0].Text, StringComparison.Ordinal);
+        Assert.Equal(("and 1 more", "keypaste's Windows Hello key"), (screen.Removed[3].Text, screen.Removed[3].Rest));
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.EndsWith(" " + last, screen.Unfinished, StringComparison.Ordinal);
+        Assert.Equal((1, 1), (_link.Unlinks, _login.Disables));
+    }
+
+    /// <summary>144: one vault is named with its path, and the account only where this computer is signed in to one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_stays_names_the_one_vault_and_the_account(bool signedIn)
+    {
+        var vault = Path.Combine(_home, "Personal.kdbx");
+        using var screen = Screen(_link, vaults: [vault], signedIn: signedIn);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal("Your vault file stays.", screen.VaultsStay);
+        RemovalRow[] stays = [new("file", "Personal and its backups", HomeFolder.Shorten(vault)), new("user", "Your keypaste account")];
+        Assert.Equal(signedIn ? stays : stays[..1], screen.Stays);
     }
 
     private McpClientMachine Machine => McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home : name is "APPDATA" ? Path.Combine(_home, "AppData", "Roaming") : name is "XDG_CONFIG_HOME" ? Path.Combine(_home, ".config") : null, McpClientMachine.CurrentPlatform);
 
     private string Kept => Path.Combine(_home, ".keypaste");
 
-    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null) => new(
+    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null, IReadOnlyList<string>? vaults = null, bool signedIn = false) => new(
         () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
         Kept,
         _route,
         _clock,
         () => _happened.Add("stopped setting up browsers"),
         () => _happened.Add("started setting up browsers"),
-        () => _happened.Add("quit"));
+        () => _happened.Add("quit"),
+        vaults,
+        signedIn);
 
     /// <summary>A Windows Hello key Windows never answers for, which is never to be deleted.</summary>
     private sealed class UncheckedHelloKey : IWindowsHelloKey

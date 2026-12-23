@@ -424,6 +424,12 @@ public static class McpClientSetup
     {
         ArgumentNullException.ThrowIfNull(link);
 
+        // Another tool's plan, composed at the same time, has made the link since; making it again would find its backup in the way.
+        if (link.Link.Read() is { State: CliLinkState.ThisCopy, Stale: false })
+        {
+            return new McpSetupResult(McpSetupStatus.Done, Said: null, Backup: null);
+        }
+
         var result = link.Change == McpLinkChange.Replace ? link.Link.Replace() : link.Link.Link();
 
         if (result.Outcome is CliLinkOutcome.Linked or CliLinkOutcome.Replaced && link.Link.Read().State == CliLinkState.ThisCopy)

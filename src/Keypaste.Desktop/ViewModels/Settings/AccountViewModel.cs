@@ -9,8 +9,8 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Settings;
 
 /// <summary>
-/// Settings › Account: the keypaste account this computer is signed in to, signing out of it here or everywhere, and
-/// deleting it; signed out, the sign-in the Share sheet offers.
+/// Settings › Account: the keypaste account this computer is signed in to, signing out of it here or everywhere;
+/// signed out, the sign-in the Share sheet offers.
 /// </summary>
 /// <remarks>Opening it asks the service nothing: it shows the sign-in this computer keeps.</remarks>
 internal sealed partial class AccountViewModel : ObservableObject, IDisposable
@@ -36,11 +36,9 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
         };
 
         SignOutCommand = new AsyncRelayCommand(() => SignOutAsync(everywhere: false), () => IsSignedIn && !IsBusy);
-        AskSignOutEverywhereCommand = new RelayCommand(() => Ask(everywhere: true), () => IsSignedIn && !IsBusy);
+        AskSignOutEverywhereCommand = new RelayCommand(() => IsConfirmingSignOutEverywhere = true, () => IsSignedIn && !IsBusy);
         SignOutEverywhereCommand = new AsyncRelayCommand(() => SignOutAsync(everywhere: true), () => IsConfirmingSignOutEverywhere && !IsBusy);
-        AskDeleteCommand = new RelayCommand(() => Ask(everywhere: false), () => IsSignedIn && !IsBusy);
-        DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => IsConfirmingDelete && !IsBusy);
-        CancelCommand = new RelayCommand(() => Ask(null));
+        CancelCommand = new RelayCommand(() => IsConfirmingSignOutEverywhere = false);
 
         Show(signIn.Current);
     }
@@ -51,7 +49,7 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     /// <summary>Whether this computer is signed in.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSignedOut))]
-    [NotifyCanExecuteChangedFor(nameof(SignOutCommand), nameof(AskSignOutEverywhereCommand), nameof(AskDeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SignOutCommand), nameof(AskSignOutEverywhereCommand))]
     internal partial bool IsSignedIn { get; private set; }
 
     internal bool IsSignedOut => !IsSignedIn;
@@ -73,14 +71,9 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial string SignOutEverywhereQuestion { get; private set; } = string.Empty;
 
-    /// <summary>Whether Delete account… asks to confirm.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
-    internal partial bool IsConfirmingDelete { get; private set; }
-
     /// <summary>Whether the service is being asked.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SignOutCommand), nameof(AskSignOutEverywhereCommand), nameof(SignOutEverywhereCommand), nameof(AskDeleteCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SignOutCommand), nameof(AskSignOutEverywhereCommand), nameof(SignOutEverywhereCommand))]
     internal partial bool IsBusy { get; private set; }
 
     /// <summary>Where what an action did, or why it did not, is said: the window's floating notice.</summary>
@@ -94,12 +87,6 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
 
     /// <summary>Signs out every computer signed in to the account.</summary>
     internal AsyncRelayCommand SignOutEverywhereCommand { get; }
-
-    /// <summary>Asks before deleting the account.</summary>
-    internal RelayCommand AskDeleteCommand { get; }
-
-    /// <summary>Deletes the account.</summary>
-    internal AsyncRelayCommand DeleteCommand { get; }
 
     /// <summary>Takes a question back.</summary>
     internal RelayCommand CancelCommand { get; }
@@ -118,13 +105,7 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
         SignOutEverywhereQuestion = account is null
             ? string.Empty
             : UseText.SignOutEveryComputer(Shown(account.Email));
-        Ask(null);
-    }
-
-    private void Ask(bool? everywhere)
-    {
-        IsConfirmingSignOutEverywhere = everywhere == true;
-        IsConfirmingDelete = everywhere == false;
+        IsConfirmingSignOutEverywhere = false;
     }
 
     private async Task SignOutAsync(bool everywhere)
@@ -134,15 +115,6 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
         IsBusy = false;
 
         Finish(change, everywhere ? Strings.SignedOutOfEveryComputer : Strings.SignedOut);
-    }
-
-    private async Task DeleteAsync()
-    {
-        IsBusy = true;
-        var change = await _signIn.DeleteAsync(CancellationToken.None).ConfigureAwait(true);
-        IsBusy = false;
-
-        Finish(change, Strings.YourKeypasteAccountWasDeleted);
     }
 
     private void Finish(AccountChange change, string done)

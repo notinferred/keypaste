@@ -32,6 +32,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
@@ -290,7 +291,9 @@ internal static partial class ScreenDrawing
                 TimeProvider.System,
                 () => { },
                 () => { },
-                () => { });
+                () => { },
+                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")],
+                signedIn: true);
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
             using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })
@@ -1252,13 +1255,9 @@ internal static partial class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.Account;
         WindowInput.Drain();
         Save(window, output, "04-settings-account");
-        settingsScreen.Account!.AskDeleteCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "04-settings-account-delete");
-        settingsScreen.Account.CancelCommand.Execute(null);
 
         // Signed out, the link sent: the sign-in sheet over Settings (121).
-        var account = settingsScreen.Account;
+        var account = settingsScreen.Account!;
         SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), false);
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.WaitingText), "We sent a link to sam@acme.dev. Open it on this computer, or type the code its page shows.");
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), true);
@@ -1948,10 +1947,10 @@ internal static partial class ScreenDrawing
                   ]
                 }
                 """);
+            session.Unlocked!.AddEntry(new VaultEntry { GroupPath = ExportImportViewModel.Folder, Title = "github", Password = "demo-held" });
             shell.OpenImport(export);
             var exported = shell.ExportImport!;
             Wait(exported.ReadAsync());
-            exported.Into = "Work";
             Assert.True(exported.HasHeld);
             Save(window, output, "9a-export-preview");
 
@@ -2139,7 +2138,7 @@ internal static partial class ScreenDrawing
 
     private static void DrawTerms(string output)
     {
-        var terms = new TermsWindow { DataContext = Core.Terms.TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         Save(terms, output, "00e-terms-window");
         terms.Close();
@@ -2188,7 +2187,6 @@ internal static partial class ScreenDrawing
             Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-        DrawWindow(new AboutWindow(), output, "00d-about-window");
 
         var run = new RunPrompt
         {
@@ -3599,7 +3597,7 @@ internal static partial class ScreenDrawing
                 if (drawn is not null)
                 {
                     // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
-                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow { Classes: var classes } && !classes.Contains("opaque") ? CardShadow * scale : 0;
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow prompt ? prompt.ShadowBand * scale : default;
                     var at = OffsetIn(window, menu) * scale;
                     var card = new Rect(drawn.Size).Deflate(band);
                     context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));

@@ -13,6 +13,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Cards;
@@ -644,19 +645,32 @@ public sealed class WaitingListTests
             card.Close();
         });
 
-    [Theory]
-    [InlineData(false, 1.0, 1608, 0)]
-    [InlineData(true, 1.0, 1608, 796)]
-    [InlineData(true, 2.0, 1296, 512)]
-    public Task The_card_sits_8_px_in_from_the_icons_corner_under_the_menu_bar_or_above_the_tray(bool windows, double scaling, int x, int y) => HeadlessSession.On(() =>
-    {
-        // A 1920 × 1080 working area from the top left, and a window of 328 × 300 at scale 1, its 24 px shadow band included.
-        var size = new Avalonia.PixelSize((int)(328 * scaling), (int)(300 * scaling));
+    /// <summary>
+    /// The card says what 114 draws and no more: Unlock and the vault's name, one sentence on who asked, then the password under its line
+    /// and Unlock, each across the card, with no timer, no Deny and nothing on what unlocking doesn't answer.
+    /// </summary>
+    [Fact]
+    public Task The_card_holds_its_heading_one_sentence_and_the_way_in() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.WaitingAnywhere.Count == 1);
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            WindowInput.Drain();
 
-        var at = UnlockCardWindow.PositionIn(new Avalonia.PixelRect(0, 0, 1920, 1080), size, scaling, UnlockCardWindow.CornerFor(windows));
+            string[] words = [.. card.GetVisualDescendants().OfType<TextBlock>()
+                .Where(text => text is { IsEffectivelyVisible: true } && text.Bounds.Height > 0 && text.TextLayout.TextLines.Sum(line => line.Length) > 0)
+                .Select(text => text.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)) : text.Text!)];
+            Assert.Equal(["Unlock waiting", screen.WaitingAnywhere[0].CardSentence, Strings.TypeTheVaultPassword, Strings.Unlock], words);
 
-        Assert.Equal(new Avalonia.PixelPoint(x, y), at);
-    });
+            var body = card.FindControl<StackPanel>("Live")!;
+            var password = card.FindControl<Keypaste.Desktop.Controls.MaskedInput>("Password")!;
+            var unlock = card.FindControl<Button>("CardUnlock")!;
+            Assert.Equal((body.Bounds.Width, body.Bounds.Width), (password.Bounds.Width, unlock.Bounds.Width));
+            Assert.Equal(380 - 32 - 2, body.Bounds.Width);
+            card.Close();
+        });
 
     private static Task WithList(Func<WaitingList, WaitingToUnlock, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>

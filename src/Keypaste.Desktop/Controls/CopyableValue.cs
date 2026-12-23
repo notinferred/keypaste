@@ -74,7 +74,7 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly StyledProperty<string?> CopyWordProperty =
         AvaloniaProperty.Register<CopyableValue, string?>(nameof(CopyWord));
 
-    /// <summary>The clock <see cref="CheckShownFor"/> runs on, inherited so a test can set it on a window.</summary>
+    /// <summary>The clock <see cref="CheckShownFor"/> and a revealed value's time run on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
 

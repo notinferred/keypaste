@@ -132,7 +132,7 @@ internal sealed class AppCommands : IShellMenus
         var command = Mac ? KeyModifiers.Meta : KeyModifiers.Control;
         KeyGesture[] Chord(Key key, KeyModifiers also = KeyModifiers.None) => [new(key, command | also)];
 
-        var about = new AppCommand(Strings.AboutKeypaste, [], () => host.About is not null, () => host.About?.Invoke());
+        var about = new AppCommand(Strings.AboutKeypaste, [], () => host.About is not null && (host.Shell() is null || Unmodal() is not null), () => host.About?.Invoke());
 
         // Shown only while a release is offered; it does what the notice's and Settings' Update now do, naming the version since a menu has no notice beside it.
         var update = new AppCommand(Strings.UpdateToValue, [], () => host.Updates?.UpdateCommand.CanExecute(null) == true, () => host.Updates?.UpdateCommand.Execute(null))
@@ -216,8 +216,7 @@ internal sealed class AppCommands : IShellMenus
             Folder(
                 Strings.KeypasteAccount,
                 Routed(Strings.SignOut, () => Settings()?.Account, account => account.SignOutCommand),
-                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand),
-                Routed(Strings.DeleteAccountEllipsis, () => Settings()?.Account, account => account.AskDeleteCommand)),
+                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand)),
         ]);
 
         _delete = new AppCommand(Strings.Delete, [DeleteKeys(Mac)], CanDelete, Delete);

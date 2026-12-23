@@ -258,7 +258,7 @@ public sealed class TermsWhenFirstNeededTests
         Assert.Empty(online.Asked);
         Assert.True(online.Shared);
 
-        online.Preferences.Update(online.Preferences.Current with { LockWhenMinimized = true });
+        online.Preferences.Update(online.Preferences.Current with { LockOnSleep = false });
         Assert.Equal(TermsOfUse.Carried.Version, online.AgreedOnDisk);
     });
 
@@ -306,7 +306,7 @@ public sealed class TermsWhenFirstNeededTests
         var question = Assert.IsType<TermsAgreementWindow>(Assert.Single(window.OwnedWindows));
         var read = Named<Button>(question, "OpenTerms");
         WindowInput.Tap(question, read);
-        var reader = Assert.IsType<TermsWindow>(Assert.Single(question.OwnedWindows));
+        var reader = Assert.IsType<LegalTextWindow>(Assert.Single(question.OwnedWindows));
         WindowInput.Escape(reader);
         Assert.True(read.IsFocused);
         question.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -409,16 +409,18 @@ public sealed class TermsWhenFirstNeededTests
         Key(window, PhysicalKey.Enter);
         RenderedShell.Drain();
 
-        var terms = Assert.IsType<TermsWindow>(Assert.Single(window.OwnedWindows));
-        var text = Named<ScrollViewer>(terms, "TermsText");
+        var terms = Assert.IsType<LegalTextWindow>(Assert.Single(window.OwnedWindows));
+        var text = Named<ScrollViewer>(terms, "LegalText");
         Assert.True(text.IsFocused);
         var shown = Texts(terms).ToList();
         Assert.Contains(TermsOfUse.Carried.Title, shown);
-        Assert.Contains(TermsOfUse.Carried.Status, shown);
+        Assert.Contains(shown, words => words.StartsWith("Last updated ", StringComparison.Ordinal));
         Assert.All(TermsOfUse.Carried.Sections, section => Assert.Contains(section.Heading, shown));
 
-        var paragraphs = terms.GetVisualDescendants().OfType<SelectableTextBlock>().ToList();
-        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs), paragraphs.Select(block => block.Text));
+        var paragraphs = terms.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.IsVisible).ToList();
+        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs).Select(words => words.StartsWith("- ", StringComparison.Ordinal) ? "• " + words[2..] : words), paragraphs.Select(block => block.Text));
+        Key(terms, PhysicalKey.Tab);
+        Assert.True(Named<Button>(terms, "OpenOnline").IsFocused);
         Key(terms, PhysicalKey.Tab);
         Assert.True(Named<Button>(terms, "Dismiss").IsFocused);
         Key(terms, PhysicalKey.Tab);

@@ -20,7 +20,7 @@ namespace Keypaste.Desktop.ViewModels.Vaults;
 /// <b>This object owns the backup's password</b>, for <see cref="UnlockViewModel"/>'s reason, and
 /// holds it from the check until the restore so the restored vault opens without asking twice. That
 /// is a correct master password one click from an unlocked vault, so it does not wait indefinitely:
-/// cancelling, choosing another copy, any outcome, a minimize and a spell of idleness each zero it.
+/// cancelling, choosing another copy, any outcome, the computer's sleep or screen lock and a spell of idleness each zero it.
 /// </para>
 /// <para>
 /// What the check shows is counts and the backup's own time. No entry name and no value reaches this
@@ -272,7 +272,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         }
     }
 
-    /// <summary>Drops a pending restore without a word, as a minimize does.</summary>
+    /// <summary>Drops a pending restore without a word, as the computer's sleep and screen lock do.</summary>
     internal void CancelPending()
     {
         if (!_disposed && !Busy)

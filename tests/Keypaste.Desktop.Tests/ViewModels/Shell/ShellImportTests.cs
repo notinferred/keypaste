@@ -255,6 +255,28 @@ public sealed class ShellImportTests : IDisposable
             refused.Message);
     }
 
+    /// <summary>205: Back returns to the import sheet, the export still chosen as another app's export, and Continue reviews it again.</summary>
+    [Fact]
+    public async Task Back_from_an_export_s_review_returns_to_the_import_sheet_with_the_file_still_chosen()
+    {
+        using var shell = NewShell();
+        var path = _picker.ExistingPath = KeePassXcExport();
+        await PickAsync(shell);
+        await shell.ExportImport!.ReadAsync();
+
+        shell.ExportImport.BackCommand.Press();
+
+        Assert.Null(shell.ExportImport);
+        var sheet = Assert.IsType<ImportSheetViewModel>(shell.ImportSheet);
+        Assert.Equal((path, true, true), (sheet.File, sheet.IsExport, sheet.WarnsPlaintext));
+
+        sheet.ContinueCommand.Execute(null);
+
+        Assert.Null(shell.ImportSheet);
+        Assert.NotNull(shell.ExportImport);
+        Assert.Empty(shell.Toasts.Shown);
+    }
+
     [Fact]
     public async Task An_export_imported_stays_open_to_report_and_Done_closes_it_saying_what_it_copied()
     {
@@ -268,7 +290,7 @@ public sealed class ShellImportTests : IDisposable
         Assert.True(export.IsImported, export.Message);
         Assert.True(shell.HasImport);
         Assert.Empty(shell.Toasts.Shown);
-        Assert.NotNull(_session.Unlocked!.Find(new EntryName("keepassxc", "site")));
+        Assert.NotNull(_session.Unlocked!.Find(new EntryName("imports", "site")));
 
         export.CancelCommand.Press();
 

@@ -27,7 +27,7 @@ namespace Keypaste.Desktop.Session;
 /// </para>
 /// <para>
 /// <b>Every lock ends the unlock's <see cref="SessionLifetime"/> first</b>, before the vault is
-/// disposed, whatever the reason: manual, idle, minimize, an access change, a replaced vault or
+/// disposed, whatever the reason: manual, idle, the computer's sleep or screen lock, an access change, a replaced vault or
 /// shutdown. That one transition is what withdraws requests an agent has waiting
 ///; a reload withdraws them too, keeping the lifetime.
 /// </para>
@@ -154,7 +154,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// changed and quitting force the full unlock.
     /// </remarks>
     internal static bool AllowsQuickResume(VaultLockReason reason) =>
-        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Minimized or VaultLockReason.Closed;
+        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked;
 
     /// <summary>Raised with <see langword="true"/> when a hardware key this session asked waits to be touched, and <see langword="false"/> when it stops.</summary>
     /// <remarks>Raised on whichever thread asked or answered, which may be the UI thread pumping a save.</remarks>
@@ -798,12 +798,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </para>
     /// </remarks>
     /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked; otherwise it is upgraded.</param>
+    /// <param name="asked"><see cref="LocksSoFar"/> as the person asked, for a caller that hands this to another thread; a lock since then refuses it.</param>
     internal UnlockOutcome TryUnlock(
-        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true)
+        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true, long? asked = null)
     {
+        var locks = asked ?? LocksSoFar;
+
         try
         {
-            return Unlock(path, master, keyfilePath, hardwareKeySlot, asksBeforeUpgrade);
+            return Unlock(path, master, keyfilePath, hardwareKeySlot, asksBeforeUpgrade, locks);
         }
         finally
         {
@@ -811,7 +814,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade)
+    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade, long locks)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -858,10 +861,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 #pragma warning disable CA2000
         var hardwareKey = hardwareKeySlot is { } slot ? NewHardwareKey(slot) : null;
 #pragma warning restore CA2000
-        return Open(path, master, keyfilePath, hardwareKey, claim, asksBeforeUpgrade);
+        return Open(path, master, keyfilePath, hardwareKey, claim, asksBeforeUpgrade, locks);
     }
 
-    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim, bool asksBeforeUpgrade)
+    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim, bool asksBeforeUpgrade, long locks)
     {
         Vault opened;
 
@@ -879,7 +882,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return Refused(ex, hardwareKey, claim);
         }
 
-        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, out var upgraded) ?? Adopt(opened, claim, hardwareKey, upgraded);
+        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, locks, out var upgraded) ?? Adopt(opened, claim, hardwareKey, locks, upgraded);
     }
 
     /// <summary>Gives back what an open that threw took, and says why it was refused.</summary>
@@ -923,10 +926,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </para>
     /// </remarks>
     /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked.</param>
-    internal UnlockOutcome TryResume(string path, bool asksBeforeUpgrade = true)
+    /// <param name="asked"><see cref="LocksSoFar"/> as the person asked, for a caller that hands this to another thread; a lock since then refuses it.</param>
+    internal UnlockOutcome TryResume(string path, bool asksBeforeUpgrade = true, long? asked = null)
     {
         ArgumentNullException.ThrowIfNull(path);
 
+        var locks = asked ?? LocksSoFar;
         LastHardwareKeyFailure = null;
         LastQuickUnlock = null;
 
@@ -997,7 +1002,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 #pragma warning restore CA2000
 
-        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, out var upgraded) ?? Adopt(opened, claim, hardwareKey, upgraded);
+        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, locks, out var upgraded) ?? Adopt(opened, claim, hardwareKey, locks, upgraded);
     }
 
     /// <summary>
@@ -1358,18 +1363,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>
-    /// Takes ownership of an open vault and starts its idle countdown.
-    /// </summary>
-    /// <remarks>
-    /// Shared by unlocking and creating so there is one place a vault becomes <c>_vault</c>, and one
-    /// place that disposes whatever it replaced. Two of these would be two chances to leak a vault
-    /// that is still holding a master key.
-    /// </remarks>
-    /// <summary>
     /// Upgrades a vault just opened, before anything reads it, or leaves it locked: unasked before its first upgrade when
     /// <paramref name="asksBeforeUpgrade"/>, or when the upgrade can't be saved. Null when it may be adopted.
     /// </summary>
-    private UnlockOutcome? UpgradeFirst(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade, out Core.Upgrades.VaultUpgradeReport? upgraded)
+    /// <remarks>One refused after a lock arrived since <paramref name="locks"/> was read is refused for the lock, so the form asks nothing after it.</remarks>
+    private UnlockOutcome? UpgradeFirst(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade, long locks, out Core.Upgrades.VaultUpgradeReport? upgraded)
     {
         upgraded = null;
         UnlockOutcome? refused = null;
@@ -1402,10 +1400,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             Release(claim);
         }
 
-        return refused;
+        return refused is not null && LocksSoFar != locks ? UnlockOutcome.LockedMeanwhile : refused;
     }
 
-    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, Core.Upgrades.VaultUpgradeReport? upgraded = null)
+    /// <summary>
+    /// Takes ownership of an open vault and starts its idle countdown, unless a lock arrived since <paramref name="locks"/> was read.
+    /// </summary>
+    /// <remarks>
+    /// Shared by unlocking and creating so there is one place a vault becomes <c>_vault</c>, and one
+    /// place that disposes whatever it replaced. Two of these would be two chances to leak a vault
+    /// that is still holding a master key.
+    /// </remarks>
+    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, long locks, Core.Upgrades.VaultUpgradeReport? upgraded = null)
     {
         ProjectUpkeep.Attach(opened);
 
@@ -1420,10 +1426,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         VaultReads? previousReads = null;
         HardwareKey? previousKey = null;
         var adopted = false;
+        var lockedMeanwhile = false;
 
         lock (_gate)
         {
-            if (_disposed)
+            lockedMeanwhile = locks != _locks;
+
+            if (_disposed || lockedMeanwhile)
             {
                 opened.Dispose();
 
@@ -1478,7 +1487,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         if (!adopted)
         {
             hardwareKey?.Dispose();
-            return UnlockOutcome.Failed;
+            return lockedMeanwhile ? UnlockOutcome.LockedMeanwhile : UnlockOutcome.Failed;
         }
 
         Retire(ended, previousReads, previousKey);
@@ -1504,7 +1513,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="hardwareKeySlot">The YubiKey slot the vault will need as well, or <see langword="null"/>; the first save asks it.</param>
     /// <returns>
     /// What <see cref="VaultCreation"/> decided, or <see cref="VaultCreationOutcome.Failed"/> with
-    /// <see cref="LastHardwareKeyFailure"/> saying why when the YubiKey did not answer.
+    /// <see cref="LastHardwareKeyFailure"/> saying why when the YubiKey did not answer. A vault made while a lock arrived is
+    /// <see cref="VaultCreationOutcome.Created"/> and stays locked.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -1520,15 +1530,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// an unlock's does.
     /// </para>
     /// </remarks>
+    /// <param name="asked"><see cref="LocksSoFar"/> as the person asked, for a caller that hands this to another thread; a lock since then leaves the new vault locked.</param>
     internal VaultCreationOutcome TryCreate(
         string path,
         ReadOnlySpan<char> password,
         ReadOnlySpan<char> confirmation,
         string? keyfilePath = null,
-        int? hardwareKeySlot = null)
+        int? hardwareKeySlot = null,
+        long? asked = null)
     {
         ArgumentNullException.ThrowIfNull(path);
 
+        var locks = asked ?? LocksSoFar;
         LastHardwareKeyFailure = null;
 
         if (hardwareKeySlot is not null && HardwareKeys is null)
@@ -1574,7 +1587,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return outcome;
         }
 
-        return Adopt(created, claim, hardwareKey) == UnlockOutcome.Opened
+        return Adopt(created, claim, hardwareKey, locks) is UnlockOutcome.Opened or UnlockOutcome.LockedMeanwhile
             ? VaultCreationOutcome.Created
             : VaultCreationOutcome.Failed;
     }
@@ -2466,13 +2479,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Quitting and the locks nobody asked for let a change the window was saving reach the file first, as long as quitting waits for the uses' save;
         // otherwise the write queued behind it would answer its screen as locked.
-        if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Minimized or VaultLockReason.Closed)
+        if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked)
         {
             WaitForQueuedWrites(UsesSaveWait);
         }
 
         lock (_gate)
         {
+            _locks++;
             locked = _vault is not null;
             ended = _lifetime;
             _lifetime = null;
@@ -2482,6 +2496,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _vault = null;
             reads = _reads;
             _reads = null;
+            _keyDropped = reads?.Closed ?? _keyDropped;
             hardwareKey = _hardwareKey;
             _hardwareKey = null;
 
@@ -2581,6 +2596,34 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     _savingUsesClaim = null;
                     claim.Dispose();
                 }
+            }
+        }
+    }
+
+    private long _locks;
+
+    /// <summary>How many locks this session has had, whether or not a vault was open, so an unlock under way sees one that arrived meanwhile.</summary>
+    internal long LocksSoFar
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _locks;
+            }
+        }
+    }
+
+    private Task _keyDropped = Task.CompletedTask;
+
+    /// <summary>Completes once the vault the last lock closed holds its key no more: its uses are saved and the reads under way have finished.</summary>
+    internal Task KeyDropped
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _keyDropped;
             }
         }
     }

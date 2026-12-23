@@ -400,7 +400,6 @@ public sealed class ImportSource : IDisposable
             return $"{ReservedGroups.Root} is keypaste's own group; nothing is imported into it";
         }
 
-        var prefix = string.Empty;
         foreach (var segment in destination.Split('/'))
         {
             if (!VaultNameRules.IsValidGroupName(segment, out var error))
@@ -412,15 +411,30 @@ public sealed class ImportSource : IDisposable
             {
                 return $"{KeePassInterop.RecycleBinName} is the Trash's name in a KeePass file";
             }
-
-            prefix = prefix.Length == 0 ? segment : prefix + "/" + segment;
-            if (groupCounts.GetValueOrDefault(prefix) > 1)
-            {
-                return Invariant($"{prefix} names {groupCounts[prefix]} groups in this vault; rename one in KeePassXC");
-            }
         }
 
-        return null;
+        return RepeatedGroup(destination, groupCounts) is { } repeated
+            ? Invariant($"{repeated.Path} names {repeated.Count} groups in this vault; rename one in KeePassXC")
+            : null;
+    }
+
+    /// <summary>The first group on the way to <paramref name="destination"/> whose path the vault holds more than once, and how often; null when each is one group.</summary>
+    internal static (string Path, int Count)? RepeatedGroup(string destination, IReadOnlyDictionary<string, int> groupCounts)
+    {
+        for (var end = destination.IndexOf('/', StringComparison.Ordinal); ; end = destination.IndexOf('/', end + 1, StringComparison.Ordinal))
+        {
+            var path = end < 0 ? destination : destination[..end];
+
+            if (groupCounts.GetValueOrDefault(path) is > 1 and var count)
+            {
+                return (path, count);
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+        }
     }
 
     private sealed record Unit(

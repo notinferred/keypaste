@@ -50,7 +50,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/ViewModels/Items/EntryDetailViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Security/RecommendationsViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Shell/AppUpdates.cs"] = 1,
-        ["src/Keypaste.Desktop/ViewModels/Shell/ShellViewModel.cs"] = 6,
+        ["src/Keypaste.Desktop/ViewModels/Shell/ShellViewModel.cs"] = 5,
     };
 
     [Fact]

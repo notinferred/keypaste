@@ -29,6 +29,7 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -69,12 +70,13 @@ internal sealed partial class App : Application, IDisposable
     private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
-    private MinimizeLock? _minimize;
+    private ISystemAway? _away;
+    private AwayLock? _awayLock;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
     private NativeMenu? _appMenu;
-    private AboutWindow? _about;
+    private readonly LegalTextOpener _licences = new();
     private Action<UnlockViewModel>? _afterLock;
     private MainWindow? _window;
     private UnlockViewModel? _unlock;
@@ -164,7 +166,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
     /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock of the vault it names, <see cref="HandedPath"/>, without the keyboard, its field asleep.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
     {
         ArgumentNullException.ThrowIfNull(desktop);
@@ -176,6 +178,7 @@ internal sealed partial class App : Application, IDisposable
 
         // Before any window shows, so the first one is followed too.
         _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
+        Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -260,7 +263,9 @@ internal sealed partial class App : Application, IDisposable
 
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
-        _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
+
+        _away = AwayFor?.Invoke();
+        _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAwayAsync) : null;
 
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
@@ -308,7 +313,7 @@ internal sealed partial class App : Application, IDisposable
             platform.ColorValuesChanged += OnColorValuesChanged;
         }
 
-        _searchShortcut = GlobalShortcutFor is { } system ? new SearchShortcut(system(), _preferences, SearchAtPersonsAct) : null;
+        _searchShortcut = GlobalShortcutFor is { } shortcut ? new SearchShortcut(shortcut(), _preferences, SearchAtPersonsAct) : null;
         _preferences.Changed += OnPreferencesChanged;
         _window.Closing += OnMainWindowClosing;
 
@@ -376,6 +381,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The system-wide chord the search shortcut registers; this platform's when <c>Program</c> starts the app, none unless a test gives one.</summary>
     internal Func<IGlobalShortcut>? GlobalShortcutFor { get; init; }
+
+    /// <summary>What says this computer sleeps or its screen locked; null where the launch gives none, as every test's does unless it gives a double.</summary>
+    internal Func<ISystemAway>? AwayFor { get; init; }
 
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
     internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
@@ -598,7 +606,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>
     /// After a copy from the search the shortcut opened: keypaste goes back where it was, so the app the person was in is in front. A Mac
     /// hides the app as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind
-    /// the app in use, never minimized, since minimizing can lock. An agent's prompt waiting beside it keeps keypaste in front.
+    /// the app in use, never minimized, so it stays where the person left it. An agent's prompt waiting beside it keeps keypaste in front.
     /// </summary>
     private void HandBackFromSearch()
     {
@@ -886,17 +894,19 @@ internal sealed partial class App : Application, IDisposable
         });
     }
 
+    /// <summary>About keypaste: Settings › About, or with every vault locked the licences, so the copyright and warranty notice is always a menu away.</summary>
     private void ShowAbout()
     {
-        if (_about is { } open)
-        {
-            open.Activate();
-            return;
-        }
+        OpenWindow();
 
-        _about = new AboutWindow();
-        _about.Closed += (_, _) => _about = null;
-        _about.Show();
+        if (_shell is { } shell)
+        {
+            shell.OpenSettings(SettingsSectionChoice.About);
+        }
+        else if (_window is { OwnedWindows.Count: 0 } window)
+        {
+            _licences.Open(window.EditTarget as Control ?? window, LegalText.Licences);
+        }
     }
 
     private void OpenWeb(Uri address)
@@ -944,14 +954,34 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    private ComputerRemovalViewModel Removal() => new(
-        RemovalFor ?? RemovalFromThisComputer,
-        KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
-        _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
-        TimeProvider.System,
-        StopSettingUpBrowsers,
-        StartSettingUpBrowsers,
-        QuitAfterRemoval);
+    private ComputerRemovalViewModel Removal()
+    {
+        var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+        return new(
+            RemovalFor ?? RemovalFromThisComputer,
+            home,
+            _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
+            TimeProvider.System,
+            StopSettingUpBrowsers,
+            StartSettingUpBrowsers,
+            QuitAfterRemoval,
+            KnownVaults(home),
+            signedIn: new AccountStore(home).ReadAsIs() is not null);
+    }
+
+    // The vaults this computer opened before and the one open now, which a cleared list leaves out.
+    private List<string> KnownVaults(string home)
+    {
+        List<string> known = [.. RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(vault => vault.Path)];
+
+        if (_session?.VaultPath is { } open && !known.Exists(path => string.Equals(path, open, PathIdentity.Comparison)))
+        {
+            known.Add(open);
+        }
+
+        return known;
+    }
 
     // Installing a ready update at this quit would put back the copy the person is removing.
     private void QuitAfterRemoval()
@@ -1046,6 +1076,7 @@ internal sealed partial class App : Application, IDisposable
         {
             _tray?.Show(preferences.StaysInTray);
             _window?.AskForVibrancy(preferences.ReduceTransparency);
+            Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         }
     }
 
@@ -1131,42 +1162,43 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="site">The block, one of <see cref="CrashReporting"/>'s site names.</param>
     internal void Unexpected(Exception exception, string site) => Crashes?.Unexpected(exception, site);
 
-    /// <summary>
-    /// Arms the minimize-lock setting against a window.
-    /// </summary>
-    /// <param name="window">The window a person minimizes.</param>
-    /// <param name="preferences">The preferences this process was composed from.</param>
-    /// <param name="session">The session a minimize locks.</param>
-    /// <param name="whileLocked">What else a minimize drops: a restore pending on the unlock screen.</param>
-    /// <param name="lockAll">What locks every open vault, which launch gives so a minimize reaches a vault the session in view is not; null locks <paramref name="session"/>.</param>
-    /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <remarks>
-    /// <c>internal</c> for the same reason <see cref="Compose"/> is: a saved setting that composition
-    /// never wires to any behaviour is the failure to catch, so a test has to run this method rather
-    /// than a hand-built equivalent, which would pass against an app that never armed it. The setting is passed as a function rather than a value, so
-    /// a change in Settings is in force at the next minimize rather than at the next launch.
-    /// </remarks>
-    internal static MinimizeLock Watch(
-        Window window,
-        DesktopPreferences preferences,
-        AppVaultSession session,
-        Action? whileLocked = null,
-        Action<VaultLockReason>? lockAll = null)
+    /// <summary>Arms Lock on sleep and Lock when the screen locks against <paramref name="system"/>.</summary>
+    /// <param name="system">What says the computer sleeps or its screen locked.</param>
+    /// <param name="preferences">Where both settings are read, at each signal.</param>
+    /// <param name="lockNow">What a lock for that reason is, complete once nothing of a vault is left.</param>
+    /// <returns>The watch, which owns <paramref name="system"/> from here.</returns>
+    internal static AwayLock WatchAway(ISystemAway system, DesktopPreferences preferences, Func<VaultLockReason, Task> lockNow)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(lockNow);
 
-        // The locked screen can hold a checked backup's password one click from an open vault, so the
-        // setting that closes a vault on minimize drops that too.
-        return new MinimizeLock(
-            window,
-            () => preferences.LockWhenMinimized,
-            () =>
-            {
-                (lockAll ?? session.Lock)(VaultLockReason.Minimized);
-                whileLocked?.Invoke();
-            });
+        return new AwayLock(system, () => LockIf(preferences.LocksOnSleep, VaultLockReason.Slept), () => _ = LockIf(preferences.LocksWithScreen, VaultLockReason.ScreenLocked));
+
+        Task LockIf(bool on, VaultLockReason reason) => on ? lockNow(reason) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Locks every vault as the computer sleeps or its screen locks, off the UI thread, so the clipboard and the window are given back
+    /// meanwhile whatever a vault still has to save.
+    /// </summary>
+    /// <returns>Completes once the copied value, each open vault's key and the vault on screen are gone; an unlock under way is not waited for.</returns>
+    private async Task LockWhileAwayAsync(VaultLockReason reason)
+    {
+        // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
+        _unlock?.CancelPendingRestore();
+
+        var clipboard = _shell?.Clipboard;
+        var locking = _vaults?.LockEachAsync(reason) ?? Task.CompletedTask;
+
+        if (clipboard is not null)
+        {
+            await Dispatcher.UIThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
+        }
+
+        await locking.ConfigureAwait(false);
+
+        // After what the locks queued for the window, and the layout it asked for.
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -1177,7 +1209,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="clock">The clock the pointer throttle measures against.</param>
     /// <param name="onActivity">What else a keystroke, click, wheel turn or counted pointer move does.</param>
     /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static ActivityWatch Observe(
         Window window,
         IIdleWatched session,
@@ -1193,7 +1225,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="unlock">The unlock screen, while it is showing.</param>
     /// <param name="shell">The unlocked shell, while it is showing.</param>
     /// <returns>The binding, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static Shortcuts Bind(
         Window window,
         AppVaultSession session,
@@ -1538,6 +1570,12 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // A lock that came while Touch ID or Windows Hello still asked closed the vault again, so the unlock screen stays.
+        if (!_session.IsUnlocked)
+        {
+            return;
+        }
+
         // An unlock that finishes after its screen was replaced, by closing into the tray, opened a vault nobody is looking at.
         if (screen != _unlockScreens)
         {
@@ -1596,6 +1634,7 @@ internal sealed partial class App : Application, IDisposable
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
             GlobalSearch = _searchShortcut,
+            Away = _away,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
@@ -1895,8 +1934,9 @@ internal sealed partial class App : Application, IDisposable
     public void Dispose()
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
-        _minimize?.Dispose();
-        _minimize = null;
+        _awayLock?.Dispose();
+        _awayLock = null;
+        _away = null;
         _activity?.Dispose();
         _activity = null;
         _shortcuts?.Dispose();

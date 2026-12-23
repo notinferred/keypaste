@@ -310,19 +310,6 @@ public sealed class AccountClient(HttpMessageHandler handler)
             : Map(status);
     }
 
-    /// <summary>Deletes the account, its tokens and its live links; <see cref="ShareFailure.AccountRequired"/> when the service no longer takes the token.</summary>
-    public async Task<ShareFailure> DeleteAsync(string token, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(token);
-
-        using var request = Bearer(HttpMethod.Delete, "/v1/account", token);
-        var (status, _, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
-
-        return failure != ShareFailure.None ? failure
-            : status == HttpStatusCode.NoContent ? ShareFailure.None
-            : Map(status);
-    }
-
     /// <summary>The sentence a front end shows for a failure.</summary>
     public static string Describe(ShareFailure failure) => failure switch
     {

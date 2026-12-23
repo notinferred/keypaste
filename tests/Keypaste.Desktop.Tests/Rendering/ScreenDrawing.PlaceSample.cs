@@ -16,6 +16,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
+using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -44,8 +45,8 @@ internal static partial class ScreenDrawing
         ["143-uninstall"] = "the Remove row's focus isn't in the sample",
         ["144-uninstall-confirm"] = "the uninstall sheet isn't in the sample",
         ["141-terms"] = "the sample omits the terms text, and the app opens its bundled terms in a separate window over its caller",
-        ["A32-settings-account-delete--ask"] = "the delete ask comes from Delete account…, which the sample doesn't record",
-        ["A32-settings-account-delete--deleting"] = "the delete in progress isn't in the sample",
+        ["A32-settings-account-delete--ask"] = "the app no longer deletes an account",
+        ["A32-settings-account-delete--deleting"] = "the app no longer deletes an account",
         ["A33-settings-browser--rest"] = "its paired browsers come from pairings the extension makes with keys of its own, which the sample doesn't give",
         ["A33-settings-browser--unpair-ask"] = "the unpair ask comes from Unpair…, which the sample doesn't record",
         ["A33-settings-browser--update-help"] = "the update help comes from Update…, which the sample doesn't record",
@@ -101,6 +102,16 @@ internal static partial class ScreenDrawing
             RecentVaults.Save(
                 KeypasteHome.RecentPath(home),
                 [.. Enumerable.Range(0, count).Select(i => new RecentVault(Path.Combine(home, i == 0 ? (sample.Vault ?? "Personal") + ".kdbx" : $"Vault {i + 1}.kdbx"), _sampleNow.AddDays(-i)))]);
+        }
+    }
+
+    // The time Locking and privacy shows beside Clear copied values after, "30 seconds".
+    private static void ClearCopiedFromSample(string home, DrawnSample sample)
+    {
+        if (Count(sample.Table(Keypaste.Desktop.Resources.Strings.ClearCopiedValuesAfter)?.Split(' ')[0]) is { } seconds)
+        {
+            var preferences = new DesktopPreferences(home);
+            Assert.True(preferences.Update(preferences.Current with { ClearCopiedSeconds = seconds }));
         }
     }
 
@@ -168,16 +179,19 @@ internal static partial class ScreenDrawing
                 ChosenVault.Choose(directory, path, onlyIfNone: false);
             }
 
+            ClearCopiedFromSample(directory, sample);
+            using var away = new FakeSystemAway();
             using var search = SearchFromSample(directory, sample);
             using var crashes = CrashesFromSample(directory, sample);
             using var updates = UpdatesFromSample(directory, sample);
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock)
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, web: new DrawnWebLauncher())
             {
                 Crashes = crashes,
                 Updates = updates,
                 LoginItem = new SeededLoginItem(),
                 CliLink = sample.Table(Keypaste.Desktop.Resources.Strings.UseKeypasteFromTheTerminal) is { } linkPath ? FakeCliLink.At(CliLinkState.ThisCopy, location: linkPath) : null,
                 GlobalSearch = search,
+                Away = away,
             };
             // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
             using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);

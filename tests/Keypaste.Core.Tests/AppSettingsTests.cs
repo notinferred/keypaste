@@ -116,7 +116,6 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.Equal(AppSettings.Default, settings);
         Assert.Equal(1800, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     [Fact]
@@ -125,7 +124,7 @@ public sealed class AppSettingsTests : IDisposable
         var written = AppSettings.Default with
         {
             IdleTimeoutSeconds = 900,
-            LockWhenMinimized = true,
+            LockOnSleep = false,
         };
 
         Assert.True(AppSettings.Save(SettingsFile, written));
@@ -162,12 +161,12 @@ public sealed class AppSettingsTests : IDisposable
     [InlineData(true)]
     public void The_flag_round_trips_as_a_number(bool locked)
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = locked });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { StayInTray = locked });
 
         var text = File.ReadAllText(SettingsFile);
 
-        Assert.Contains($"lock_when_minimized = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
-        Assert.Equal(locked, AppSettings.Load(SettingsFile).LockWhenMinimized);
+        Assert.Contains($"stay_in_tray = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
+        Assert.Equal(locked, AppSettings.Load(SettingsFile).StayInTray);
     }
 
     [Theory]
@@ -225,6 +224,55 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.False(AppSettings.Load(SettingsFile).HideFromCapture);
     }
+
+    /// <summary>An app.toml from before the four existed says nothing of them, so it runs at the defaults: both locks on, 15 seconds, a minute.</summary>
+    [Fact]
+    public void An_earlier_files_vaults_lock_on_sleep_and_with_the_screen_and_its_copies_and_reveals_keep_their_times()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = 1\n");
+
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.Equal((true, true, 15, 60), Protection(settings));
+
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("[[protection]]", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("lock_when_minimized", text, StringComparison.Ordinal);
+        Assert.Equal((true, true, 15, 60), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    [Fact]
+    public void The_locks_and_times_round_trip_in_their_own_section_beside_a_key_a_later_version_wrote()
+    {
+        File.WriteAllText(SettingsFile, "[[protection]]\nlater = 7\n");
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { LockOnSleep = false, LockWithScreen = false, ClearCopiedSeconds = 30, HideRevealedSeconds = 15 }));
+
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Contains("lock_on_sleep = 0", text, StringComparison.Ordinal);
+        Assert.Contains("lock_with_screen = 0", text, StringComparison.Ordinal);
+        Assert.Contains("later = 7", text, StringComparison.Ordinal);
+        Assert.Equal((false, false, 30, 15), Protection(AppSettings.Load(SettingsFile)));
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { LockOnSleep = true, LockWithScreen = true }));
+        Assert.Equal((true, true, 30, 15), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    /// <summary>No file turns a clear or a hide off, and only a 0 turns a lock off: anything keypaste can't read as an answer keeps the protection.</summary>
+    [Theory]
+    [InlineData("lock_on_sleep = \"0\"\nlock_with_screen = \"off\"", 15, 60)]
+    [InlineData("clear_copied_seconds = 0\nhide_revealed_seconds = 0", 5, 5)]
+    [InlineData("clear_copied_seconds = 86400\nhide_revealed_seconds = 86400", 60, 300)]
+    [InlineData("clear_copied_seconds = \"never\"\nhide_revealed_seconds = \"never\"", 15, 60)]
+    public void No_value_in_the_file_leaves_a_secret_out_for_good(string written, int clear, int hide)
+    {
+        File.WriteAllText(SettingsFile, "[[protection]]\n" + written + "\n");
+
+        Assert.Equal((true, true, clear, hide), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    private static (bool Sleep, bool Screen, int Clear, int Hide) Protection(AppSettings settings) =>
+        (settings.LockOnSleep, settings.LockWithScreen, settings.ClearCopiedSeconds, settings.HideRevealedSeconds);
 
     [Theory]
     [InlineData(false)]
@@ -499,7 +547,7 @@ public sealed class AppSettingsTests : IDisposable
     [Fact]
     public void The_file_it_writes_contains_no_true_or_false()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { LockOnSleep = false });
 
         var text = File.ReadAllText(SettingsFile);
 
@@ -558,7 +606,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(
             SettingsFile,
-            "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = true\n");
+            "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = true\n");
 
         Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
     }
@@ -595,7 +643,6 @@ public sealed class AppSettingsTests : IDisposable
         var settings = AppSettings.Load(SettingsFile);
 
         Assert.Equal(900, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     /// <summary>What a newer version wrote and this one does not read survives this one's Settings and its <c>keypaste use</c>.</summary>
@@ -611,6 +658,8 @@ public sealed class AppSettingsTests : IDisposable
             SendCrashReports = false,
             TermsAgreed = "2026-01-01",
             Window = window,
+            LockOnSleep = false,
+            ClearCopiedSeconds = 30,
         };
 
         Assert.True(AppSettings.Save(SettingsFile, settings));

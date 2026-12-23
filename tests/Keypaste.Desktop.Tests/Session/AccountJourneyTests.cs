@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// A person's path through keypaste accounts, pressed where the window draws it, against a fake account service: signing in
-/// from the Share sheet to make a link, signing out and in again, signing out every computer, deleting the account, and a
+/// from the Share sheet to make a link, signing out and in again, signing out every computer, and a
 /// sign-in that expires or is cancelled and is sent again.
 /// </summary>
 [Trait("Level", "UI")]
@@ -122,6 +122,9 @@ public sealed class AccountJourneyTests : IDisposable
         OpenAccountSettings(shell);
 
         Assert.Equal("sam@acme.dev", Text(window, "AccountEmail"));
+        Assert.Equal(
+            ["AccountSignOut", "AccountSignOutEverywhere"],
+            window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Name?.StartsWith("Account", StringComparison.Ordinal) == true).Select(button => button.Name));
         Press(window, Named<Button>(window, "AccountSignOut"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
@@ -168,40 +171,6 @@ public sealed class AccountJourneyTests : IDisposable
 
         Assert.Equal("Signed out of every computer.", shell.Said());
         Assert.Empty(_server.Tokens);
-        window.Close();
-    });
-
-    [Fact]
-    public Task Deleting_the_account_asks_first_then_signs_out_and_its_links_stop_opening() => HeadlessSession.On(async () =>
-    {
-        TestAccount.SignIn(_fixture.Home);
-        var (shell, window) = Open();
-        using var _ = shell;
-        shell.ShareCommand.Press(_example);
-        WindowInput.Drain();
-        Press(window, Named<Button>(window, "CreateLink"));
-        await Until(() => Shows(window, "SharedLink"));
-        Press(window, Named<Button>(window, "DoneShare"));
-        Assert.Single(_server.Shares);
-
-        OpenAccountSettings(shell);
-        Press(window, Named<Button>(window, "AccountDelete"));
-        Assert.True(Shows(window, "DeleteAccountForm"));
-        Assert.Contains(
-            "Delete your account? Your share links stop opening.",
-            window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
-        Press(window, Named<Button>(window, "CancelDeleteAccount"));
-        Assert.False(Shows(window, "DeleteAccountForm"));
-        Assert.Single(_server.Accounts);
-
-        Press(window, Named<Button>(window, "AccountDelete"));
-        Press(window, Named<Button>(window, "ConfirmDeleteAccount"));
-        await Until(() => Shows(window, "AccountSendSignInLink"));
-
-        Assert.Equal("Your keypaste account was deleted.", shell.Said());
-        Assert.Empty(_server.Accounts);
-        Assert.Empty(_server.Shares);
-        Assert.Null(Store.Read());
         window.Close();
     });
 

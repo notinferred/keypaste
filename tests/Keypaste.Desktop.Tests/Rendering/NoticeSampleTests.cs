@@ -79,7 +79,8 @@ public sealed class NoticeSampleTests
             var install = Action("UpdateNoticeUpdateNow");
             Assert.True(install.IsEffectivelyVisible);
             Assert.Same(update.UpdateCommand, install.Command);
-            Assert.True(Action("UpdateNoticeWhatsNew").IsEffectivelyVisible);
+            // A31 and 212: the ready strip's one action is Update now; What's new comes with the result once updated.
+            Assert.Equal(["UpdateNoticeUpdateNow", "UpdateNoticeDismiss"], strip.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).Select(button => button.Name));
             WindowInput.Tap(window, Action("UpdateNoticeDismiss"));
             Assert.False(strip.IsEffectivelyVisible);
             Assert.True(update.IsReady);

@@ -10,9 +10,9 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 ## Connect it
 
 1. Click **Agents** at the left of keypaste's window, then click **+** (Connect an AI tool…).
-2. Under **Found on this computer**, click **Connect…** beside your tool.
-3. keypaste shows the lines it will add to the tool's settings and the file they go in, or the command it will run. If you have more than one vault, choose which ones it can reach: **All vaults**, which includes vaults you add later, or **Only these**, and tick them.
-4. Click **Connect**, which names your tool, such as **Connect Cursor**.
+2. Tick your tool. You can tick several to connect them at once.
+3. keypaste shows the lines it will add to each tool's settings and the file they go in, or the command it will run. With several tools ticked, each has a row naming what keypaste changes; click **Show lines** to read its exact lines or command. If you have more than one vault, choose which ones it can reach: **All vaults**, which includes vaults you add later, or **Only these**, and tick them.
+4. Click **Connect**, which names your tool, such as **Connect Cursor**, or says how many you ticked.
 5. If keypaste says to restart the tool, quit it and open it again.
 
 ![The Connect an AI tool sheet listing the tools found on this computer](images/connect-ai-tool.png)

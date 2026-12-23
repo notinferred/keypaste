@@ -15,7 +15,7 @@ internal sealed class PromptFrame : LayoutTransformControl
 {
     private readonly Func<ScreenArea?> _screen;
     private readonly StackPanel _content = new();
-    private bool _held;
+    private double? _held;
 
     internal PromptFrame(Control card, Func<ScreenArea?> screen)
     {
@@ -37,13 +37,19 @@ internal sealed class PromptFrame : LayoutTransformControl
 
     /// <summary>
     /// Keeps the scale from here on: the prompt has opened, and nothing may move under the pointer. The scale is measured once more
-    /// first, once the layout pass the opening queued has run, since a line whose words arrive by binding can wrap only then.
+    /// first, once the layout pass the opening queued has run, since a line whose words arrive by binding can wrap only then. Only a
+    /// card that grows past its screen, as Details can on a small one, is drawn smaller, so its answers stay on it.
     /// </summary>
     internal void Hold()
     {
         InvalidateMeasure();
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => _held = true, Avalonia.Threading.DispatcherPriority.Loaded);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _held = Scale, Avalonia.Threading.DispatcherPriority.Loaded);
     }
+
+    /// <summary>The card's margin, its shadow band, as it is drawn at the card's scale.</summary>
+    internal Thickness Band => _content.Children[0].Margin * Scale;
+
+    private double Scale => LayoutTransform is ScaleTransform { ScaleX: var scale } ? scale : 1;
 
     /// <summary>The scale that shows a card of <paramref name="natural"/> size at <paramref name="zoom"/>, or whole in <paramref name="room"/> when that is too small for it.</summary>
     internal static double ScaleFor(double zoom, Size natural, Size room) =>
@@ -53,16 +59,16 @@ internal sealed class PromptFrame : LayoutTransformControl
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (!_held && Child is { } panel)
+        if (Child is { } panel)
         {
             panel.Measure(Size.Infinity);
 
             // What the window offers is as far as the platform will size it, which can stop short of the screen.
             var screen = _screen()?.Size ?? Size.Infinity;
             var room = new Size(Math.Min(screen.Width, availableSize.Width), Math.Min(screen.Height, availableSize.Height));
-            var scale = ScaleFor(InterfaceZoom.Factor, panel.DesiredSize, room);
+            var scale = ScaleFor(_held ?? InterfaceZoom.Factor, panel.DesiredSize, room);
 
-            if (LayoutTransform is not ScaleTransform { ScaleX: var current } || current != scale)
+            if (Scale != scale)
             {
                 LayoutTransform = new ScaleTransform(scale, scale);
             }

@@ -7,24 +7,22 @@
              x:Class="Keypaste.Desktop.Views.Sheets.ComputerRemovalDialog"
              x:DataType="vm:ComputerRemovalViewModel">
 
-  <!-- Uninstall keypaste…, over the unlock screen or Settings › About › Diagnostics: the look, then the list, the removal and what is left, on the modal backdrop. -->
+  <!-- Uninstall keypaste…, over the unlock screen or the window (144, A36): the look, then the list, the removal and what is left, on the modal backdrop. -->
   <Border Name="RemovalSheet" Classes="backdrop" IsVisible="{Binding IsOpen}">
     <ctl:SheetBox Name="RemovalDialog" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseCommand}">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="{StaticResource KpRemovalSheetGap}">
-          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.UninstallKeypaste}" />
-          <StackPanel Spacing="{StaticResource KpRemovalStatusGap}" IsVisible="{Binding !ShowsForm}">
-            <TextBlock Name="RemovalLookStatus" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Status}" Classes="secondary size-13" TextWrapping="Wrap" Text="{Binding Status}" />
-            <ProgressBar Classes="thin" IsIndeterminate="True" IsVisible="{Binding IsLooking}" AutomationProperties.Name="{Binding Status}" />
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpSheetFooterGap}" HorizontalAlignment="Right">
-              <Button Name="CancelRemovalLook" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding IsLooking}" />
-              <Button Name="CloseRemovalLook" Classes="primary" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
-            </StackPanel>
+      <Grid RowDefinitions="Auto,Auto,*">
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+        <StackPanel Grid.Row="1" Classes="removal-stage" IsVisible="{Binding !ShowsForm}">
+          <TextBlock Name="RemovalLookStatus" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Status}" Classes="secondary size-13" TextWrapping="Wrap" Text="{Binding Status}" />
+          <ProgressBar Classes="thin" IsIndeterminate="True" IsVisible="{Binding IsLooking}" AutomationProperties.Name="{Binding Status}" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpSheetFooterGap}" HorizontalAlignment="Right">
+            <Button Name="CancelRemovalLook" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding IsLooking}" />
+            <Button Name="CloseRemovalLook" Classes="primary" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
           </StackPanel>
-          <sheets:ComputerRemovalForms IsVisible="{Binding ShowsForm}" />
         </StackPanel>
-      </ScrollViewer>
+        <sheets:ComputerRemovalForms Grid.Row="2" IsVisible="{Binding ShowsForm}" />
+      </Grid>
     </ctl:SheetBox>
   </Border>
 

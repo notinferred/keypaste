@@ -124,6 +124,17 @@ public sealed class AppMenuTests : IDisposable
     });
 
     [Fact]
+    public Task The_account_menu_holds_the_two_sign_outs_alone() => HeadlessSession.On(() =>
+    {
+        var commands = Commands(null!, mac: false);
+
+        var flyout = AppMenu.Flyout(commands.AppMenu, commands.Menus);
+        var account = Child(flyout.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "File"), "keypaste account");
+
+        Assert.Equal(["Sign out", "Sign out of every computer…"], account.Items.OfType<MenuItem>().Select(item => (string?)item.Header));
+    });
+
+    [Fact]
     public Task The_Dock_menu_searches_locks_and_opens_a_vault() => HeadlessSession.On(() =>
     {
         var opened = 0;
