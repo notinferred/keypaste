@@ -210,8 +210,7 @@ internal sealed class AppCommands : IShellMenus
             Folder(
                 Strings.KeypasteAccount,
                 Routed(Strings.SignOut, () => Settings()?.Account, account => account.SignOutCommand),
-                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand),
-                Routed(Strings.DeleteAccountEllipsis, () => Settings()?.Account, account => account.AskDeleteCommand)),
+                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand)),
         ]);
 
         _delete = new AppCommand(Strings.Delete, Mac ? [new(Key.Back, KeyModifiers.Meta)] : [new(Key.Delete)], CanDelete, Delete);

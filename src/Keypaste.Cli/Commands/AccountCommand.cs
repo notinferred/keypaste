@@ -11,7 +11,7 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// <c>keypaste account</c>: signs this computer in to the free keypaste account that makes share links on keypaste.com,
-/// says which it is, signs it out and deletes the account.
+/// says which it is and signs it out.
 /// </summary>
 /// <remarks>The sign-in is <c>account.json</c> under keypaste's home, which the app reads too.</remarks>
 internal static class AccountCommand
@@ -31,7 +31,6 @@ internal static class AccountCommand
         new CliVerb("login", "email a sign-in link and wait for it", Login) { _email },
         new CliVerb("status", "say which account this computer is signed in to", Status),
         new CliVerb("logout", "sign this computer out", Logout) { _everywhere },
-        new CliVerb("delete", "delete the account and stop its share links opening", Delete) { CliOptions.Yes },
     };
 
     private static int Login(ParseResult line, CliContext context) => Signing(context, signIn =>
@@ -158,34 +157,6 @@ internal static class AccountCommand
         var change = signIn.SignOutAsync(everywhere, CancellationToken.None).GetAwaiter().GetResult();
         return change.Ok
             ? Done(context, everywhere ? "signed out of every computer" : "signed out")
-            : Refuse(context, change.Message, ExitCode.InternalError);
-    });
-
-    private static int Delete(ParseResult line, CliContext context) => Signing(context, signIn =>
-    {
-        var assumeYes = line.GetValue(CliOptions.Yes);
-
-        // Deleting ends every link the account made, so a piped run says so rather than whatever stdin's next line is.
-        if (!assumeYes && !context.Prompt.IsInteractive)
-        {
-            return Refuse(context, "--yes is required when stdin is not a terminal", ExitCode.UsageError);
-        }
-
-        if (signIn.Current is not { } account)
-        {
-            return Refuse(context, "this computer is not signed in to a keypaste account", ExitCode.UsageError);
-        }
-
-        if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine(
-                $"Delete the keypaste account {Shown(account.Email)}? Your share links stop opening. Your vaults aren't affected. [y/N] ")))
-        {
-            context.Refuse("Cancelled.");
-            return ExitCode.Refused;
-        }
-
-        var change = signIn.DeleteAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return change.Ok
-            ? Done(context, $"deleted the keypaste account {Shown(account.Email)}")
             : Refuse(context, change.Message, ExitCode.InternalError);
     });
 

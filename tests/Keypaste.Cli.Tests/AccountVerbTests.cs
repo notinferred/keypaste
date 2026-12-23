@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Keypaste.Cli.Tests;
 
-/// <summary><c>keypaste account</c> against a fake account service: signing in by an emailed link, saying which account, signing out and deleting.</summary>
+/// <summary><c>keypaste account</c> against a fake account service: signing in by an emailed link, saying which account and signing out.</summary>
 [Trait("Level", "Integration")]
 public sealed class AccountVerbTests : IDisposable
 {
@@ -278,53 +278,31 @@ public sealed class AccountVerbTests : IDisposable
         Assert.Empty(_server.Requests);
     }
 
-    [Fact]
-    public void Delete_AsksFirst_ThenDeletesTheAccount()
+    /// <summary>An old script that deletes the account, signed in and saying yes, is told to email instead; nothing is asked, sent or forgotten.</summary>
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("delete", "--yes")]
+    [InlineData("delete", "-y")]
+    public void Delete_IsRefused_SayingToEmail_AndKeepsTheAccount(params string[] args)
     {
         TestAccount.SignIn(Home);
         _cli.Prompt.Interactive = true;
-        _cli.Prompt.Enqueue("y");
 
-        _cli.AssertExit(ExitCode.Success, Account("delete"));
+        _cli.AssertExit(ExitCode.UsageError, Account(args));
 
-        Assert.Equal(["Delete the keypaste account sam@acme.dev? Your share links stop opening. Your vaults aren't affected. [y/N] "], _cli.Prompt.PromptsSeen);
-        Assert.Equal(Lines("  ✓ deleted the keypaste account sam@acme.dev"), _cli.Err);
-        Assert.Empty(_server.Accounts);
-        Assert.Null(Store.Read());
-    }
-
-    [Fact]
-    public void Delete_AnythingButYes_KeepsTheAccount()
-    {
-        TestAccount.SignIn(Home);
-        _cli.Prompt.Interactive = true;
-        _cli.Prompt.Enqueue("n");
-
-        _cli.AssertExit(ExitCode.Refused, Account("delete"));
-
+        Assert.Equal(Lines("keypaste: keypaste account delete was removed; to delete your account, email contact@keypaste.com from its address"), _cli.Err);
+        Assert.Empty(_cli.Out);
+        Assert.Empty(_cli.Prompt.PromptsSeen);
         Assert.Empty(_server.Requests);
         Assert.NotNull(Store.Read());
     }
 
     [Fact]
-    public void Delete_Piped_NeedsYes()
+    public void Help_ListsNoDelete()
     {
-        TestAccount.SignIn(Home);
+        _cli.AssertExit(ExitCode.Success, Account("--help"));
 
-        _cli.AssertExit(ExitCode.UsageError, Account("delete"));
-        Assert.Equal(Lines("keypaste account: --yes is required when stdin is not a terminal"), _cli.Err);
-        Assert.Empty(_server.Requests);
-
-        _cli.AssertExit(ExitCode.Success, Account("delete", "--yes"));
-        Assert.Empty(_server.Accounts);
-    }
-
-    [Fact]
-    public void Delete_SignedOut_IsRefused()
-    {
-        _cli.AssertExit(ExitCode.UsageError, Account("delete", "--yes"));
-
-        Assert.Equal(Lines("keypaste account: this computer is not signed in to a keypaste account"), _cli.Err);
-        Assert.Empty(_server.Requests);
+        Assert.Contains("logout", _cli.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("delete", _cli.Out, StringComparison.Ordinal);
     }
 }

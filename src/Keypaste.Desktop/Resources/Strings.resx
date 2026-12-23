@@ -655,12 +655,8 @@
   <data name="SignOutOfEveryComputerEllipsis" xml:space="preserve"><value>Sign out of every computer…</value></data>
   <data name="SignOutOfEveryComputer" xml:space="preserve"><value>Sign out of every computer</value></data>
   <data name="SignOutEveryComputerSignedInAsValue" xml:space="preserve"><value>Sign out every computer signed in as {0}? Each one needs a new sign-in link to make share links.</value></data>
-  <data name="DeleteAccountEllipsis" xml:space="preserve"><value>Delete account…</value></data>
-  <data name="DeleteAccount" xml:space="preserve"><value>Delete account</value></data>
-  <data name="DeleteYourKeypasteAccount" xml:space="preserve"><value>Delete your account? Your share links stop opening.</value></data>
   <data name="SignedOut" xml:space="preserve"><value>Signed out.</value></data>
   <data name="SignedOutOfEveryComputer" xml:space="preserve"><value>Signed out of every computer.</value></data>
-  <data name="YourKeypasteAccountWasDeleted" xml:space="preserve"><value>Your keypaste account was deleted.</value></data>
   <data name="KeypasteAccount" xml:space="preserve"><value>keypaste account</value></data>
   <data name="EmailExample" xml:space="preserve"><value>you@example.com</value></data>
   <data name="NoNewLinkValue" xml:space="preserve"><value>No new link was sent: {0} The link sent before still works.</value></data>

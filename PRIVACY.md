@@ -30,7 +30,7 @@ The desktop app checks for updates by default: it asks dl.keypaste.com whether a
 
 You sign in to a free keypaste account with your email address and a link we email you. The account holds your email address, when you made it, a fingerprint of each computer's sign-in token with when it was made and last used, and which of your live share links it made. It holds nothing from your vault.
 
-A token is deleted after 180 days unused, and an account unused for 180 days is deleted with its share links. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
+A token is deleted after 180 days unused, and an account unused for 180 days is deleted with its share links. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you ask us to delete it by emailing contact@keypaste.com from its address; keypaste 1.0.2 and earlier can also delete it, under Settings › Account or with `keypaste account delete`. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
 
 ## The keypaste newsletter
 
@@ -53,7 +53,7 @@ We don't sell or share personal information, and we don't use it for advertising
 
 ## Your choices and rights
 
-You can turn crash reports off at any time, cancel a share link you made, delete your keypaste account, and ask us to delete your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you made a keypaste account or subscribed to the newsletter.
+You can turn crash reports off at any time, cancel a share link you made, and ask us to delete your keypaste account or your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you made a keypaste account or subscribed to the newsletter.
 
 Our services are in the United States, so information you send them is processed there.
 
