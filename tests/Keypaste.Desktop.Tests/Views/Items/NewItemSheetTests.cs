@@ -229,7 +229,7 @@ public sealed class NewItemSheetTests
 
         Assert.Same(shell.Named<TextBox>("NewItemTitle"), shell.Window.FocusManager?.GetFocusedElement());
         Assert.Equal(Strings.Save, shell.Named<Button>("CreateItem").Content);
-        Assert.False(shell.Named<ComboBox>("NewItemSaveIn").IsEffectivelyVisible, "Save in shows with one vault open");
+        Assert.Equal(Strings.NoFolder, shell.Named<TextBlock>("NewItemLocation").Text);
 
         var addField = shell.Named<Button>("AddFieldMenu");
         Assert.Equal(Strings.AddAField, Avalonia.Automation.AutomationProperties.GetName(addField));
@@ -322,18 +322,16 @@ public sealed class NewItemSheetTests
 
     private static double Top(Visual control, RenderedShell shell) => control.TranslatePoint(default, shell.Window)!.Value.Y;
 
+    /// <summary>With another vault open the form has no vault to choose: Details names the one in view, and the item is saved there.</summary>
     [Fact]
-    public Task Save_in_shows_at_the_foot_only_while_another_vault_is_open() => HeadlessSession.On(() =>
+    public Task With_another_vault_open_Details_names_the_vault_the_item_goes_to() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-new-item-save-in-", secondVault: "acme");
+        using var shell = new RenderedShell("keypaste-new-item-vaults-", secondVault: "acme");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.BeginAddCommand.Execute(null);
         RenderedShell.Drain();
 
-        var saveIn = shell.Named<ComboBox>("NewItemSaveIn");
-        Assert.True(saveIn.IsEffectivelyVisible);
-        Assert.True(
-            saveIn.TranslatePoint(default, shell.Window)!.Value.Y > shell.Named<ScrollViewer>("NewItemRows").TranslatePoint(default, shell.Window)!.Value.Y,
-            "Save in is not under the rows");
+        Assert.Equal($"{shell.Shell.VaultInView.Title} › {Strings.NoFolder}", shell.Named<TextBlock>("NewItemLocation").Text);
+        Assert.DoesNotContain(shell.Named<Border>("NewItemDialog").GetVisualDescendants().OfType<ComboBox>(), choice => choice.IsEffectivelyVisible);
     });
 }

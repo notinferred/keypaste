@@ -13,8 +13,8 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
-/// New item: the chosen template's form, its preset fields and any other, saved in any open
-/// vault, in the folder the list showed or in No folder, and created in one change with no history item.
+/// New item: the chosen template's form, its preset fields and any other, saved in the
+/// vault in view, in the folder the list showed or in No folder, and created in one change with no history item.
 /// </summary>
 /// <remarks>
 /// A secret it takes, a password, an API key's value or a one-time code's setup, lives in a <see cref="SecretField"/> and is
@@ -53,12 +53,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _titleRefused;
     private string? _titleRefusal;
     private bool _keyNameRefused;
-    private SaveInChoice _saveIn;
     // A new item's password starts empty, waiting for one typed or Generate (DESIGN, New item: fields empty with placeholders).
     private bool _generatePassword;
     private bool _takesSetupKey;
     private RelayCommand? _addSetupKey;
 
+    private readonly AppVaultSession _vault;
     private readonly ClipboardCountdown _clipboard;
     private bool _hasUsername;
     private bool _hasPassword;
@@ -70,21 +70,23 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _hasConnectionString;
     private bool _hasKey;
     private GeneratorPopoverViewModel? _generatorPopover;
-    private UsernameSuggestions _usernames = new(null);
+    private UsernameSuggestions _usernames;
 
-    /// <param name="places">The open vaults it can be saved in, the one in view first, where it starts.</param>
+    /// <param name="vault">The vault in view, which it is saved in.</param>
     /// <param name="clipboard">What the masked fields paste from.</param>
     /// <param name="template">The template whose form opens.</param>
-    internal NewItemViewModel(IReadOnlyList<SaveInChoice> places, ClipboardCountdown clipboard, ItemTemplate template)
+    internal NewItemViewModel(AppVaultSession vault, ClipboardCountdown clipboard, ItemTemplate template)
     {
-        ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(clipboard);
-        ArgumentOutOfRangeException.ThrowIfZero(places.Count);
 
-        Places = places;
+        _vault = vault;
         _clipboard = clipboard;
-        _saveIn = places[0];
-        ReadVault();
+
+        using (var read = vault.Read())
+        {
+            _usernames = new UsernameSuggestions(read.Vault);
+        }
 
         Password = new SecretField(clipboard);
         KeyValue = new SecretField(clipboard);
@@ -124,54 +126,18 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     });
 
     /// <summary>Where the item will be, as Details says it, keeping the vault name when several are open.</summary>
-    internal string LocationLine => SaveInGroup.Length > 0 ? $"{Strings.Folders} › {Folder}"
-        : ShowsSaveIn ? $"{_saveIn.Vault} › {Strings.NoFolder}" : Strings.NoFolder;
+    internal string LocationLine => Folder.Length > 0 ? $"{Strings.Folders} › {Folder}"
+        : VaultName is { } vault ? $"{vault} › {Strings.NoFolder}" : Strings.NoFolder;
 
-    /// <summary>The open vaults the Save in pop-up lists, each under its account.</summary>
-    internal IReadOnlyList<SaveInChoice> Places { get; }
-
-    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in while it is saved in that folder's vault; empty for No folder.</summary>
+    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in; empty for No folder.</summary>
     internal string Folder
     {
         get => _folder;
         init => _folder = value;
     }
 
-    /// <summary>The group the item is saved in: the folder the list showed, in its own vault, else No folder.</summary>
-    private string SaveInGroup => ReferenceEquals(_saveIn, Places[0]) ? Folder : string.Empty;
-
-    /// <summary>Whether Save in shows: only while there is another vault to save in.</summary>
-    internal bool ShowsSaveIn => Places.Count > 1;
-
-    /// <summary>The vault the item is saved in.</summary>
-    internal SaveInChoice SaveIn
-    {
-        get => _saveIn;
-        set
-        {
-            if (value is not null && SetProperty(ref _saveIn, value))
-            {
-                ReadVault();
-                OnPropertyChanged(nameof(LocationLine));
-                _titleRefusal = null;
-                OnPropertyChanged(nameof(TitleProblem));
-                OnPropertyChanged(nameof(HasTitleProblem));
-            }
-        }
-    }
-
-    /// <summary>Reads the chosen vault's usernames, which the form offers.</summary>
-    private void ReadVault()
-    {
-        using (var read = _saveIn.Session.Read())
-        {
-            _usernames = new UsernameSuggestions(read.Vault);
-        }
-
-        OnPropertyChanged(nameof(UsedUsernames));
-        OnPropertyChanged(nameof(SuggestedUsernames));
-        OnPropertyChanged(nameof(SuggestUsernames));
-    }
+    /// <summary>The name of the vault it is saved in while several are open; null while there is no other.</summary>
+    internal string? VaultName { get; init; }
 
     private void ChooseTemplate(ItemTemplate template)
     {
@@ -657,7 +623,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     }
 
     private Task<string?> KeepGeneratedAsync(SecretField value) =>
-        GeneratorHistoryViewModel.KeepAsync(_saveIn.Session, value, null);
+        GeneratorHistoryViewModel.KeepAsync(_vault, value, null);
 
     private void UseGenerated(SecretField value)
     {
@@ -947,7 +913,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Why the field types the item was made with could not be recorded on this computer, or null once they were.</summary>
     internal string? TypesUnrecorded { get; private set; }
 
-    /// <summary>Creates the item in the vault <see cref="SaveIn"/> names, with one core call and one save.</summary>
+    /// <summary>Creates the item in the vault in view, with one core call and one save.</summary>
     /// <returns>The item's name, or null when it was refused and its field or the floating notice says why; nothing is written then.</returns>
     internal async Task<EntryName?> CreateAsync()
     {
@@ -967,7 +933,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         // A title or place core refuses is the title's own problem, said under it.
-        if (!Vault.IsCreatable(new EntryName(SaveInGroup, title), out var refused))
+        if (!Vault.IsCreatable(new EntryName(Folder, title), out var refused))
         {
             _titleRefusal = refused;
             OnPropertyChanged(nameof(TitleProblem));
@@ -1053,8 +1019,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         var keepsPassword = ShowsPassword && Password.IsGenerated && Password.HasValue ? Generator.Recipe : null;
         // A later Copy can be an alternative to the password chosen with Use.
         var keptBeforeCreate = Password.GeneratedHistoryIds?.ToArray();
-        var session = _saveIn.Session;
-        var groupPath = SaveInGroup;
+        var session = _vault;
+        var groupPath = Folder;
         var entry = new VaultEntry
         {
             Title = title,

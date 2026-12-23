@@ -318,7 +318,6 @@ public sealed class ItemAddMenuTests
         var newItem = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemLabel);
         shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
         Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
-        Assert.Same(items.NewItem.Places[0], items.NewItem.SaveIn);
     });
 
     [Fact]

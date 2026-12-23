@@ -651,50 +651,28 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([new EntryField("Cardholder name", false, false)], Reopened(new EntryName(string.Empty, "card")).Fields);
     }
 
+    /// <summary>With several vaults open the form names the vault in view, which the item is saved in; the other's file is not written.</summary>
     [Fact]
-    public void Save_in_lists_every_open_vault_and_another_takes_the_item_and_its_groups()
+    public void With_several_vaults_open_a_new_item_names_the_vault_in_view_and_is_saved_there()
     {
-        var otherPath = Path.Combine(_directory, "work.kdbx");
-
-        using (var vault = ClaimedVault.Create(otherPath, _master))
-        {
-            vault.AddEntry(new VaultEntry { Title = "aws", GroupPath = "Cloud", Password = "a" });
-            vault.Save();
-        }
-
-        using var other = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using (var master = TempVault.Secret(_master))
-        {
-            Assert.Equal(UnlockOutcome.Opened, other.TryUnlock(otherPath, master.Value));
-        }
-
         var toasts = new List<string>();
         using var entries = new EntriesViewModel(_session, _countdown)
         {
             VaultTitle = "vault",
-            SaveInPlaces = () => [new SaveInChoice(other, "On this Mac", "work"), new SaveInChoice(_session, "On this Mac", "vault")],
+            AddsToOneOfSeveralVaults = () => true,
             Toast = (text, _) => toasts.Add(text),
+            Place = ItemPlace.Cards,
         };
-        var before = File.ReadAllBytes(_vaultPath);
         var form = NewItemForm.Open(entries);
 
-        Assert.Equal(["On this Mac › vault", "On this Mac › work"], form.Places.Select(place => place.Label));
-        Assert.Same(_session, form.SaveIn.Session);
-
         Assert.Equal("vault › No folder", form.LocationLine);
-        var changed = false;
-        form.PropertyChanged += (_, args) => changed |= args.PropertyName == nameof(form.LocationLine);
-        form.SaveIn = form.Places[1];
-        Assert.True(changed);
-        Assert.Equal("work › No folder", form.LocationLine);
         form.Title = "gcp";
         entries.ConfirmAddCommand.Press();
 
+        // Cards does not list a login, so the notice says where it went.
         Assert.False(entries.IsAdding);
-        Assert.Equal(["Saved gcp in work."], toasts);
-        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
-        using var reopened = ClaimedVault.Open(otherPath, _master);
-        Assert.Equal(ItemKind.Login, reopened.Find(new EntryName(string.Empty, "gcp"))?.Kind);
+        Assert.Equal(["Saved gcp in vault."], toasts);
+        Assert.Equal(ItemKind.Login, Reopened(new EntryName(string.Empty, "gcp")).Entry.Kind);
     }
 
     [Fact]

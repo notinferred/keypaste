@@ -1058,44 +1058,20 @@ public sealed class GeneratorPopoverTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task Reopening_one_generated_password_in_two_destinations_keeps_it_once_in_each_vault(bool copyAgainInFirst) => HeadlessSession.On(() =>
+    public Task Copying_a_used_password_again_keeps_it_once_and_a_second_open_vault_keeps_nothing(bool copyAgain) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-vaults-", secondVault: "acme");
         var entries = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
         var form = NewItemForm.Open(entries, "New account");
-        var first = form.SaveIn;
-        var second = Assert.Single(form.Places, place => !ReferenceEquals(place.Session, first.Session));
+        var vault = shell.Session.Unlocked!;
+        var other = Assert.Single(shell.Shell.Account.Vaults, section => !ReferenceEquals(section.Session, shell.Session)).Session.Unlocked!;
         form.OpenGeneratorCommand.Execute(null);
         var chosen = form.GeneratorPopover!.Reveal()!;
         form.GeneratorPopover.UseCommand.Press();
         shell.Settle();
-        var original = Assert.Single(first.Session.Unlocked!.ReadGeneratorHistory());
-        form.SaveIn = second;
-        CopyInThisVault();
-        var other = Assert.Single(second.Session.Unlocked!.ReadGeneratorHistory());
-        using var inSecond = second.Session.Unlocked.ReadGenerated(other.Id);
-        Assert.True(inSecond!.Value.SequenceEqual(chosen));
-        form.SaveIn = first;
-        if (copyAgainInFirst)
-        {
-            CopyInThisVault();
-        }
+        var original = Assert.Single(vault.ReadGeneratorHistory());
 
-        Assert.Equal(original.Id, Assert.Single(first.Session.Unlocked!.ReadGeneratorHistory()).Id);
-        Assert.Single(second.Session.Unlocked.ReadGeneratorHistory());
-        entries.ConfirmAddCommand.Press();
-        shell.Settle();
-        Assert.False(entries.IsAdding);
-        var vault = first.Session.Unlocked!;
-        var name = new EntryName(string.Empty, "New account");
-        Assert.True(vault.Find(name)!.Password == chosen);
-        var item = Assert.Single(vault.ReadGeneratorHistory());
-        Assert.Equal(vault.EntryUuid(name), item.ItemUuid);
-        using var inFirst = vault.ReadGenerated(item.Id);
-        Assert.True(inFirst!.Value.SequenceEqual(chosen));
-        Assert.Equal(other.Id, Assert.Single(second.Session.Unlocked!.ReadGeneratorHistory()).Id);
-
-        void CopyInThisVault()
+        if (copyAgain)
         {
             form.OpenGeneratorCommand.Execute(null);
             shell.Settle();
@@ -1106,6 +1082,19 @@ public sealed class GeneratorPopoverTests : IDisposable
             reopened.CancelCommand.Execute(null);
             shell.Settle();
         }
+
+        Assert.Equal(original.Id, Assert.Single(vault.ReadGeneratorHistory()).Id);
+        entries.ConfirmAddCommand.Press();
+        shell.Settle();
+        Assert.False(entries.IsAdding);
+        var name = new EntryName(string.Empty, "New account");
+        Assert.True(vault.Find(name)!.Password == chosen);
+        var item = Assert.Single(vault.ReadGeneratorHistory());
+        Assert.Equal(vault.EntryUuid(name), item.ItemUuid);
+        using var kept = vault.ReadGenerated(item.Id);
+        Assert.True(kept!.Value.SequenceEqual(chosen));
+        Assert.Empty(other.ReadGeneratorHistory());
+        Assert.Null(other.Find(name));
     });
 
     [Fact]
@@ -1114,7 +1103,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         using var shell = new RenderedShell("keypaste-generator-alternative-");
         var entries = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
         var form = NewItemForm.Open(entries, "New account");
-        var vault = form.SaveIn.Session.Unlocked!;
+        var vault = shell.Session.Unlocked!;
         form.OpenGeneratorCommand.Execute(null);
         var chosen = form.GeneratorPopover!.Reveal()!;
         form.GeneratorPopover.UseCommand.Press();

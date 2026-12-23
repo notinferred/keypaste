@@ -262,21 +262,6 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- With another vault open, which one the item goes into; with one, nothing. -->
-          <Grid Classes="save-in" ColumnDefinitions="Auto,Auto" IsVisible="{Binding ShowsSaveIn}">
-            <TextBlock Classes="label" Text="{x:Static res:Strings.SaveIn}" />
-            <ComboBox x:Name="NewItemSaveIn" Classes="field" Grid.Column="1" ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" AutomationProperties.Name="{x:Static res:Strings.SaveIn}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="itemsvm:SaveInChoice">
-                  <StackPanel Classes="icon-label">
-                    <ctl:KpIcon Classes="small" Icon="users" />
-                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-
           <!-- Details, as the item pane has them: where the item will be. -->
           <StackPanel x:Name="NewItemDetails" Classes="details">
             <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />

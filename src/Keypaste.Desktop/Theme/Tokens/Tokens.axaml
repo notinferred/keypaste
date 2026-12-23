@@ -655,7 +655,6 @@
   <x:Double x:Key="KpNewItemTitleWidth">420</x:Double>
   <GridLength x:Key="KpNewItemTitleGrow">1000*</GridLength>
   <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
-  <x:Double x:Key="KpSaveInWidth">240</x:Double>
   <Thickness x:Key="KpNewItemRowsMargin">0,2,0,0</Thickness>
   <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
   <Thickness x:Key="KpRowHelpMargin">0,6,0,4</Thickness>

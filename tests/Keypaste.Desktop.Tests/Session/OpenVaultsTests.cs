@@ -548,6 +548,32 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal(2, handedBack);
     }
 
+    /// <summary>With several vaults open a new item goes to the one in view, which New's menu names, and to the other once it is in view.</summary>
+    [Fact]
+    public void A_new_item_goes_to_the_vault_in_view()
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+
+        foreach (var (vault, title) in new[] { ("test", "first"), ("acme", "second") })
+        {
+            ShowIn(shell, vault, ItemPlace.All);
+            Assert.True(shell.AddsToOneOfSeveralVaults);
+            Assert.Equal($"New in {vault}", shell.NewItemHeading);
+            shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+            var items = Assert.IsType<EntriesViewModel>(shell.Content);
+            Assert.Equal($"{vault} › No folder", items.NewItem!.LocationLine);
+            items.NewItem.Title = title;
+            items.ConfirmAddCommand.Press();
+            Assert.Equal(title, items.Selected?.Title);
+        }
+
+        Assert.Equal((true, false), (Holds(_personal, "first"), Holds(_acme, "first")));
+        Assert.Equal((false, true), (Holds(_personal, "second"), Holds(_acme, "second")));
+
+        static bool Holds(OpenVault vault, string title) => vault.Session.Unlocked!.Find(new EntryName(string.Empty, title)) is not null;
+    }
+
     /// <summary>An edit of one vault counts its places again, and a vault locked or unlocked since its count is counted with it.</summary>
     [Fact]
     public void An_edit_counts_its_vaults_places_and_a_vault_locked_or_unlocked_since_its_count()
