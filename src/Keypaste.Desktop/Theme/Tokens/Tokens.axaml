@@ -408,7 +408,7 @@
   <x:Double x:Key="KpChoiceGap">16</x:Double>
   <!-- A quiet choice in a boxed table: 28 high, its words 8 in, its chevron 12. -->
   <x:Double x:Key="KpQuietSelectHeight">28</x:Double>
-  <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>
+  <Thickness x:Key="KpQuietSelectPad">8,0,16,0</Thickness>
   <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
   <!-- An item's mark in Details: its chevron 6 after its value. -->
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>

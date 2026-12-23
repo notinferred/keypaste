@@ -205,10 +205,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Where the vault's file is, for This vault's Location row.</summary>
     internal string VaultLocation => _session.VaultPath is { } path ? Core.Approval.FolderAllowPrompt.ShownFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : string.Empty;
 
-    /// <summary>Opens the folder holding the file it is given; null where the shell can open none, and the row offers nothing.</summary>
-    internal Func<string, Task>? ShowFolderOf { get; init; }
+    /// <summary>Shows the file it is given in its folder; null where the shell can show none, and the row offers nothing.</summary>
+    internal Func<string, Task<bool>>? ShowFile { get; init; }
 
-    internal bool OffersShowInFolder => ShowFolderOf is not null && _session.VaultPath is not null;
+    internal bool OffersShowInFolder => ShowFile is not null && _session.VaultPath is not null;
 
     /// <summary>Show in Finder, in the words of the system the app runs on.</summary>
 #pragma warning disable CA1822 // A binding needs an instance's property.
@@ -228,7 +228,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     [RelayCommand]
     private async Task ShowInFolderAsync()
     {
-        if (ShowFolderOf is { } show && _session.VaultPath is { } path)
+        if (ShowFile is { } show && _session.VaultPath is { } path)
         {
             await show(path).ConfigureAwait(true);
         }

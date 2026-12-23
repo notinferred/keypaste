@@ -39,7 +39,7 @@ internal sealed record LegalText(string Name, string Title, string Status, IRead
     internal static LegalText Of(TermsOfUse terms)
     {
         ArgumentNullException.ThrowIfNull(terms);
-        return new(Strings.TermsOfUse, terms.Title, terms.Status, Spaced(terms.Sections.SelectMany(section => section.Paragraphs.Select(paragraph => new LegalBlock(paragraph)).Prepend(new LegalBlock(section.Heading, IsHeading: true)))));
+        return new(Strings.TermsOfUse, terms.Title, terms.Status, Spaced(terms.Sections.SelectMany(section => section.Paragraphs.Select(paragraph => new LegalBlock(LegalMarkdown.Bulleted(paragraph))).Prepend(new LegalBlock(section.Heading, IsHeading: true)))));
     }
 
     private static LegalText ReadPrivacy()

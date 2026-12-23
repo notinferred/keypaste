@@ -113,9 +113,9 @@ public sealed class AboutRowsTests
         }
     }
 
-    /// <summary>The shell hands the system the folder, never the vault's file, which would open it in another app.</summary>
+    /// <summary>The shell asks for the vault's file to be shown, and opens nothing: not the file, which another app would take, nor the folder.</summary>
     [Fact]
-    public Task The_shell_opens_the_folder_and_not_the_file() => HeadlessSession.On(async () =>
+    public Task The_shell_shows_the_file_and_opens_nothing() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
@@ -130,7 +130,8 @@ public sealed class AboutRowsTests
 
         await Assert.IsType<SettingsViewModel>(shell.Content).ShowInFolderCommand.ExecuteAsync(null);
 
-        Assert.Equal(Path.GetDirectoryName(fixture.Path_), Assert.Single(web.Opened).LocalPath);
+        Assert.Empty(web.Opened);
+        Assert.Equal(fixture.Path_, Assert.Single(web.Shown));
     });
 
     private static List<string?> Paragraphs(Window reader) =>
@@ -150,13 +151,13 @@ public sealed class AboutRowsTests
         }
 
         List<string> shown = [];
-        Task Show(string path)
+        Task<bool> Show(string path)
         {
             shown.Add(path);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
-        using var settings = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Section = section, ShowFolderOf = Show };
+        using var settings = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Section = section, ShowFile = Show };
         var window = new Window { Width = 1280, Height = 800, Content = new SettingsView { DataContext = settings } };
         window.Show();
         WindowInput.Drain();
@@ -175,9 +176,17 @@ public sealed class AboutRowsTests
     {
         internal List<Uri> Opened { get; } = [];
 
+        internal List<string> Shown { get; } = [];
+
         public Task<bool> OpenAsync(Uri address)
         {
             Opened.Add(address);
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> ShowFileAsync(string path)
+        {
+            Shown.Add(path);
             return Task.FromResult(true);
         }
     }

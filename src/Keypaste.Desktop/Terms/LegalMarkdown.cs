@@ -84,6 +84,13 @@ internal static partial class LegalMarkdown
         return blocks;
     }
 
+    /// <summary>A list item's hyphen as the one bullet every text shows.</summary>
+    internal static string Bulleted(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.StartsWith("- ", StringComparison.Ordinal) ? "• " + line[2..] : line;
+    }
+
     private static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n');
 
     private static string Unquoted(string line) => line.StartsWith('>', StringComparison.Ordinal) ? line[1..] : line;
@@ -96,9 +103,9 @@ internal static partial class LegalMarkdown
         {
             text = string.Join(" · ", text.Trim('|').Split('|').Select(cell => cell.Trim()).Where(cell => cell.Length > 0));
         }
-        else if (text.StartsWith("- ", StringComparison.Ordinal))
+        else
         {
-            text = "• " + text[2..];
+            text = Bulleted(text);
         }
 
         text = WebLink().Replace(text, "$1 ($2)");

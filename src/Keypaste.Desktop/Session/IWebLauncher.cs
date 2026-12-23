@@ -11,4 +11,9 @@ internal interface IWebLauncher
     /// <param name="address">An absolute <c>http</c> or <c>https</c> address, or a link <c>McpInstallLink</c> composed.</param>
     /// <returns>Whether the platform said it opened it.</returns>
     Task<bool> OpenAsync(Uri address);
+
+    /// <summary>Asks the platform to show <paramref name="path"/> in Finder, Explorer or the file manager, opening neither the file nor anything around it.</summary>
+    /// <param name="path">A file's full path.</param>
+    /// <returns>Whether the platform said it showed it.</returns>
+    Task<bool> ShowFileAsync(string path) => Task.FromResult(false);
 }

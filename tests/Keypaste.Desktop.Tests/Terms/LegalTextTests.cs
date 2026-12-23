@@ -35,6 +35,20 @@ public sealed class LegalTextTests
         Assert.Contains(shown, block => block is { IsHeading: true, Text: "KeePassLib" });
     }
 
+    /// <summary>The terms are the carried file's lines word for word, in order, with its notes left out and its list hyphens as the bullet every text shows.</summary>
+    [Fact]
+    public void The_terms_are_their_file_word_for_word_with_the_one_bullet()
+    {
+        var file = File.ReadAllLines(Path.Combine(RepoRoot(), "src", "Keypaste.Core", "Terms", "terms-of-use.txt"))
+            .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal))
+            .Select(line => line.StartsWith("## ", StringComparison.Ordinal) ? line[3..] : line.StartsWith("- ", StringComparison.Ordinal) ? "• " + line[2..] : line)
+            .ToList();
+
+        Assert.Equal(file, [LegalText.Terms.Title, LegalText.Terms.Status, .. LegalText.Terms.Blocks.Select(block => block.Text)]);
+        Assert.DoesNotContain(LegalText.Terms.Blocks, block => block.Text.StartsWith("- ", StringComparison.Ordinal));
+        Assert.Contains(LegalText.Terms.Blocks, block => block.Text.StartsWith("• ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void The_privacy_notice_opens_with_its_title_and_date_and_keeps_every_heading()
     {
