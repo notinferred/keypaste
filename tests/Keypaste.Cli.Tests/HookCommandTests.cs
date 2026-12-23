@@ -376,6 +376,18 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_load_while_another_programs_save_waits_for_its_reload_is_asked_again_at_the_next_prompt()
+    {
+        _owner.Refuses = (EnvOutcome.ChangedOnDisk, string.Empty);
+        _owner.RefusalMethod = AuditMethod.VaultChanged;
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("not loaded yet: another program saved the vault file", _harness.Err, StringComparison.Ordinal);
+        Assert.False(HookState.Parse(StateAfter()).Declined);
+    }
+
     /// <summary>Busy and a moment's cooldown are told from a person's Deny by the reply's code, never by its words.</summary>
     [Theory]
     [InlineData(AuditMethod.Busy, "the approver has a question open")]

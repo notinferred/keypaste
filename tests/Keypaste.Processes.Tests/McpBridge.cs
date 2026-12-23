@@ -48,13 +48,9 @@ internal sealed class McpBridge : IDisposable
         var deadline = Stopwatch.StartNew();
         while (deadline.Elapsed < RunningProcess.Wait)
         {
-            foreach (var line in _bridge.Output)
+            if (Answered(id) is { } reply)
             {
-                if (line.StartsWith('{') && JsonElement.Parse(line) is { } reply
-                    && reply.TryGetProperty("id", out var answered) && answered.GetInt32() == id)
-                {
-                    return reply.Clone();
-                }
+                return reply;
             }
 
             Thread.Sleep(50);
@@ -62,6 +58,21 @@ internal sealed class McpBridge : IDisposable
 
         Assert.Fail($"keypaste mcp gave no reply to {id}:\n{string.Join('\n', _bridge.Output)}\n{string.Join('\n', _bridge.Error)}");
         return default;
+    }
+
+    /// <summary>The reply to the call <paramref name="id"/>, or null while none has come.</summary>
+    internal JsonElement? Answered(int id)
+    {
+        foreach (var line in _bridge.Output)
+        {
+            if (line.StartsWith('{') && JsonElement.Parse(line) is { } reply
+                && reply.TryGetProperty("id", out var answered) && answered.GetInt32() == id)
+            {
+                return reply.Clone();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Tells the bridge the client gave up on the call <paramref name="id"/>, as MCP's cancellation does.</summary>

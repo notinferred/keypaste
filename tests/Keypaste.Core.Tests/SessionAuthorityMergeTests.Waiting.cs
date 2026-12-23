@@ -1,0 +1,458 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+// Requests that wait in the line while another program's save waits to be reloaded, and how each wait ends.
+public sealed partial class SessionAuthorityMergeTests
+{
+    [Fact]
+    public async Task AnAlwaysAllow_ReleasesNothingUntilTheReload_ThenTheReloadedValueOnce()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        await Task.Delay(TimeSpan.FromMilliseconds(400), Token);
+
+        Assert.False(pending.IsCompleted);
+        Assert.Empty(_log.Lines());
+
+        owner.Authority.Merge(_vault, Swap, _surface);
+        var reply = await pending.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _theirs), (reply!.Decision, reply.Method, reply.Value));
+        Assert.Equal(0, _channel.Asked);
+        Assert.Empty(owner.Authority.Line.WaitingForReload);
+        Assert.Equal(("granted", "allowed"), Decided(Assert.Single(_log.Lines())));
+    }
+
+    [Fact]
+    public async Task ARuleChangedWhileARequestWaits_DecidesIt()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        _settings.Rules = AgentRules.Defaults.Setting(TypeRuleTesting.Scope(FieldType.Secret), AccessRule.Block, confirmed: true);
+        owner.Authority.Merge(_vault, Swap, _surface);
+        var reply = await pending.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply!.Decision, reply.Method, reply.Value));
+        Assert.Equal(("denied", "blocked"), Decided(Assert.Single(_log.Lines())));
+    }
+
+    [Fact]
+    public async Task AnItemTheReloadDeleted_IsRefusedAsNotThere()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Purge(database, _github, _theirEdit));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        owner.Authority.Merge(_vault, Swap, _surface);
+        var reply = await pending.WaitAsync(_wait, Token);
+        var absent = await client.RequestAsync(Request(new EntryName("work", "never-there")), Token);
+
+        Assert.Equal((AuditDecision.Denied, null), (reply!.Decision, reply.Value));
+        Assert.Equal((absent!.Method, absent.Reason), (reply.Method, reply.Reason));
+        Assert.NotEqual(AuditMethod.VaultChanged, reply.Method);
+        Assert.DoesNotContain("github-0", _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, "another program saved the vault, and nobody reloaded it in keypaste in time")]
+    [InlineData(true, "another program saved the vault, keypaste could not merge that save, and nobody reloaded it in time")]
+    public async Task AWaitNobodyEnds_ExpiresWithItsReason(bool mergeRefused, string reason)
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this, _clock);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        if (mergeRefused)
+        {
+            owner.Authority.Merge(_vault, Swap, _surface, _ => new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "two items share an identity"));
+        }
+
+        _clock.Advance(WaitingToUnlock.Expiry - TimeSpan.FromSeconds(1));
+        await Task.Delay(50, Token);
+        Assert.False(pending.IsCompleted);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var reply = await pending.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged, reason, null), (reply!.Decision, reply.Method, reply.Reason, reply.Value));
+        var line = Assert.Single(_log.Lines());
+        Assert.Equal(("denied", "vault-changed"), Decided(line));
+        Assert.Equal(reason, line.GetProperty("reason").GetString());
+    }
+
+    [Theory]
+    [InlineData(false, "the vault was locked before it was reloaded")]
+    [InlineData(true, "keypaste closed before the vault was reloaded")]
+    public async Task ALock_AndAQuit_EndTheWaitWithTheirReason(bool closing, string reason)
+    {
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        if (closing)
+        {
+            owner.Authority.Line.Close();
+        }
+
+        _lifetime.End();
+        var line = await LineAsync();
+
+        Assert.Equal(("denied", "vault-locked"), Decided(line));
+        Assert.Equal(reason, line.GetProperty("reason").GetString());
+        Assert.Empty(owner.Authority.Line.WaitingForReload);
+        await AnsweredOrDroppedAsync(pending);
+    }
+
+    [Fact]
+    public async Task ARequesterThatGoesAway_LeavesTheLine_AndIsRecordedAsWithdrawn()
+    {
+        await using var owner = Owner.Start(this);
+        InFile(database => Edit(database, _github, _theirs));
+
+        var client = await owner.AttachAsync();
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        await client.DisposeAsync();
+        await owner.HoldsAsync(0);
+
+        var line = await LineAsync();
+        Assert.Equal(("denied", "cancelled"), Decided(line));
+        Assert.Equal("the request was withdrawn before the vault was reloaded", line.GetProperty("reason").GetString());
+        await AnsweredOrDroppedAsync(pending);
+    }
+
+    /// <summary>A requester gone while the vault is being reloaded is given nothing, and no line says it was.</summary>
+    [Fact]
+    public async Task ARequesterThatGoesAwayDuringTheReload_IsGivenNothing()
+    {
+        await using var owner = Owner.Start(this, _clock);
+        InFile(database => Edit(database, _github, _theirs));
+
+        var client = await owner.AttachAsync();
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        var merged = await Task.Run(
+            () => owner.Authority.Merge(
+                _vault,
+                reloaded =>
+                {
+                    client.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    owner.HoldsAsync(0).GetAwaiter().GetResult();
+                    return Swap(reloaded);
+                },
+                _surface),
+            Token);
+
+        Assert.Equal(VaultMergeSaveOutcome.Updated, merged.Outcome);
+        Assert.Equal(("denied", "cancelled"), Decided(await LineAsync()));
+        await AnsweredOrDroppedAsync(pending);
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    [Fact]
+    public async Task TheLinesLimits_HoldForOneRequester_AndInAll()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        List<ApproverClient> clients = [];
+        InFile(database => Edit(database, _github, _theirs));
+
+        async Task<Task<CredentialReply?>> AskAsync(string agent)
+        {
+            var client = await owner.AttachAsync();
+            clients.Add(client);
+            return client.RequestAsync(Request(_github) with { ClientLabel = agent }, Token).AsTask();
+        }
+
+        try
+        {
+            List<Task<CredentialReply?>> held = [];
+
+            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            {
+                held.Add(await AskAsync($"agent-{i / WaitingToUnlock.MostPerRequester}"));
+                await owner.HoldsAsync(i + 1);
+
+                if (i == WaitingToUnlock.MostPerRequester - 1)
+                {
+                    var over = await (await AskAsync("agent-0")).WaitAsync(_wait, Token);
+                    Assert.Equal((AuditDecision.Denied, AuditMethod.Busy, null), (over!.Decision, over.Method, over.Value));
+                    Assert.StartsWith("this requester already has as many requests waiting", over.Reason, StringComparison.Ordinal);
+                }
+            }
+
+            var full = await (await AskAsync("one-more")).WaitAsync(_wait, Token);
+            Assert.Equal((AuditMethod.Busy, "too many requests are waiting for the vault to be reloaded; ask again once it is"), (full!.Method, full.Reason));
+
+            owner.Authority.Merge(_vault, Swap, _surface);
+
+            foreach (var reply in await Task.WhenAll(held).WaitAsync(_wait, Token))
+            {
+                Assert.Equal(_theirs, reply!.Value);
+            }
+        }
+        finally
+        {
+            foreach (var client in clients)
+            {
+                await client.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>Requests that arrive as the vault is reloaded are given the reloaded value, whichever comes first, and never the one before it.</summary>
+    [Fact]
+    public async Task RequestsArrivingDuringAReload_AreGivenOnlyTheReloadedValue()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var first = await owner.AttachAsync();
+        await using var second = await owner.AttachAsync();
+
+        for (var round = 1; round <= 12; round++)
+        {
+            var saved = $"github-{round}";
+            var at = _theirEdit.AddMinutes(round);
+            InFile(database => Edit(database, _github, saved, at));
+
+            var early = first.RequestAsync(Request(_github), Token).AsTask();
+            var merging = Task.Run(() => owner.Authority.Merge(_vault, Swap, _surface), Token);
+            await Task.Delay(round, Token);
+            var late = second.RequestAsync(Request(_github), Token).AsTask();
+
+            Assert.Equal(VaultMergeSaveOutcome.Updated, (await merging).Outcome);
+
+            foreach (var reply in await Task.WhenAll(early, late).WaitAsync(_wait, Token))
+            {
+                Assert.Equal((AuditDecision.Granted, saved), (reply!.Decision, reply.Value));
+            }
+        }
+
+        Assert.All(_log.Lines(), line => Assert.Equal("granted", line.GetProperty("decision").GetString()));
+    }
+
+    /// <summary>A vault saved again as it is reloaded waits for the next reload, and gives nothing of the first.</summary>
+    [Fact]
+    public async Task ASecondSaveDuringTheReload_KeepsTheRequestWaitingForTheSecondReload()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, "github-first"));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        await Task.Run(
+            () => owner.Authority.Merge(
+                _vault,
+                reloaded =>
+                {
+                    InFile(database => Edit(database, _github, _theirs, _theirEdit.AddMinutes(1)));
+                    return Swap(reloaded);
+                },
+                _surface),
+            Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(400), Token);
+
+        Assert.False(pending.IsCompleted);
+        await owner.HoldsAsync(1);
+        Assert.DoesNotContain("credential", _log.Lines().Select(line => line.GetProperty("tool").GetString()));
+
+        owner.Authority.Merge(_vault, Swap, _surface);
+        Assert.Equal(_theirs, (await pending.WaitAsync(_wait, Token))!.Value);
+    }
+
+    /// <summary>However often the file is saved again, one request waits for one expiry in all.</summary>
+    [Fact]
+    public async Task ReloadsThatKeepComing_DoNotLengthenTheWait()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this, _clock);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, "github-first"));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+
+        await Task.Run(
+            () => owner.Authority.Merge(
+                _vault,
+                reloaded =>
+                {
+                    InFile(database => Edit(database, _github, _theirs, _theirEdit.AddMinutes(1)));
+                    return Swap(reloaded);
+                },
+                _surface),
+            Token);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await owner.HoldsAsync(1);
+        Assert.False(pending.IsCompleted);
+
+        _clock.Advance(TimeSpan.FromSeconds(14));
+        var reply = await pending.WaitAsync(_wait, Token);
+        Assert.Equal((AuditMethod.VaultChanged, null), (reply!.Method, reply.Value));
+    }
+
+    /// <summary>Every request an owner answers, but a shell's load, waits, and is answered once the vault is reloaded, never as changed.</summary>
+    [Theory]
+    [InlineData("list")]
+    [InlineData("find")]
+    [InlineData("credential")]
+    [InlineData("set")]
+    [InlineData("save")]
+    [InlineData("change")]
+    [InlineData("value")]
+    [InlineData("agent-run")]
+    [InlineData("terminal-run")]
+    [InlineData("terminal-edit")]
+    [InlineData("terminal-lookup")]
+    public async Task EveryWayIn_WaitsForTheReload(string way)
+    {
+        const string connection = "way-in";
+        await using var owner = Owner.Start(this);
+        var authority = owner.Authority;
+        Assert.True((await authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", ApproverFixture.Agent) }, connection, Token)).Attached);
+        InFile(database => Edit(database, _github, _theirs));
+
+        string[] program = [OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm", "npm"];
+        var answering = way switch
+        {
+            "list" => Method(authority.ListAsync(new NamesRequest(["work/**"]) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
+            "find" => Method(authority.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
+            "credential" => Method(authority.RequestAsync(Request(_github), connection, Token), reply => reply.Method),
+            "set" => Method(
+                authority.RequestSetAsync(
+                    new SetRequest { Items = [new SetItem("work/github", "password")], Reason = "deploy", Exposure = ["work/**"], ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token),
+                reply => reply.Method),
+            "save" => Method(
+                authority.SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"], ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token),
+                reply => reply.Method),
+            "change" => Method(
+                authority.ChangeItemAsync(
+                    new ItemChangeRequest { Entry = "work/github", Change = ItemChangeRules.MarkNeedsUpdate, Reason = "old", Exposure = ["**"], ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token),
+                reply => reply.Method),
+            "value" => Method(
+                authority.RequestValueAsync(
+                    new ValueRequest { Item = "work/github", Field = "API_TOKEN", Reason = "deploy", Exposure = ["**"], ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token),
+                reply => reply.Method),
+            "agent-run" => Method(
+                authority.ReleaseRunAsync(
+                    new RunRequest { Program = program[0], Command = ["npm"], Directory = _directory, Project = "billing", Reason = "run", Exposure = ["**"], ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" },
+                    connection,
+                    Token),
+                reply => reply.Method),
+            "terminal-run" => Method(
+                authority.ReleaseEnvAsync(new EnvRequest("billing", ["npm"], _directory) { Vault = VaultPath, Session = "session-one" }, connection, Token),
+                reply => reply.Set.Outcome == EnvOutcome.ChangedOnDisk ? AuditMethod.VaultChanged : reply.Refusal),
+            "terminal-edit" => Method(
+                authority.EditAsync(new EditRequest(new RemoveItem("work/github")) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
+            "terminal-lookup" => Method(authority.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
+            _ => throw new ArgumentOutOfRangeException(nameof(way), way, null),
+        };
+
+        await owner.HoldsAsync(1);
+        Assert.False(answering.IsCompleted);
+        Assert.Equal(way.StartsWith("terminal", StringComparison.Ordinal) ? UnlockWaitKind.Terminal : UnlockWaitKind.Agent, Assert.Single(authority.Line.WaitingForReload).Kind);
+        Assert.Empty(authority.Line.Waiting);
+        Assert.Equal(0, _channel.Asked);
+
+        owner.Authority.Merge(_vault, Swap, _surface);
+        Assert.NotEqual(AuditMethod.VaultChanged, await answering.WaitAsync(_wait, Token));
+        Assert.Empty(authority.Line.WaitingForReload);
+    }
+
+    /// <summary>The shell hook holds no prompt: its load is refused at once, and the hook asks again at the terminal's next prompt.</summary>
+    [Fact]
+    public async Task AShellLoad_WaitsForNoReload()
+    {
+        const string connection = "shell";
+        await using var owner = Owner.Start(this);
+        Assert.True((await owner.Authority.AttachAsync(new AttachRequest(VaultPath), connection, Token)).Attached);
+        InFile(database => Edit(database, _github, _theirs));
+
+        var reply = await owner.Authority.LoadShellAsync(
+            new ShellLoadRequest("billing", EnvProfileNames.Default, _directory, ShellKind.Zsh, Environment.ProcessId) { Vault = VaultPath, Session = "session-one" }, connection, Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.NotEqual(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Empty(owner.Authority.Line.WaitingForReload);
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>A bridge serving several vaults asks each without waiting first, so one that waits for a reload does not hold the others' answer.</summary>
+    [Fact]
+    public async Task AListingThatDoesNotWait_IsRefusedAtOnce()
+    {
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+
+        var listed = await client.ListAsync(new NamesRequest(["work/**"]) { Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
+        var found = await client.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.Equal([AuditMethod.VaultChanged, AuditMethod.VaultChanged], [listed!.Refusal, found!.Refusal]);
+        Assert.Empty(owner.Authority.Line.WaitingForReload);
+    }
+
+    private static async Task<AuditMethod?> Method<T>(ValueTask<T> answering, Func<T, AuditMethod?> method) => method(await answering);
+
+    private static (string? Decision, string? Method) Decided(System.Text.Json.JsonElement line) =>
+        (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString());
+
+    /// <summary>The one line the log holds of a credential request, once it is written.</summary>
+    private async Task<System.Text.Json.JsonElement> LineAsync()
+    {
+        for (var left = _wait; ; left -= TimeSpan.FromMilliseconds(20))
+        {
+            var lines = _log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Credential).ToList();
+
+            if (lines.Count > 0 || left <= TimeSpan.Zero)
+            {
+                return Assert.Single(lines);
+            }
+
+            await Task.Delay(20, Token);
+        }
+    }
+
+    /// <summary>Whatever a requester whose connection may be gone read, it was no value.</summary>
+    private static async Task AnsweredOrDroppedAsync(Task<CredentialReply?> pending)
+    {
+        try
+        {
+            Assert.Null((await pending.WaitAsync(_wait, Token))?.Value);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            // Its connection ended with it.
+        }
+    }
+}

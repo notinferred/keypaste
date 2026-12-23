@@ -127,7 +127,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="routes">The vaults to ask.</param>
     /// <param name="ask">The listing or search, asked of one vault's names.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <param name="waits">Whether vaults locked in the app wait on their unlock screens where no vault can answer: one vault, or every one reached locked; a lookup to route a request waits for none.</param>
+    /// <param name="waits">Whether vaults locked in the app wait on their unlock screens, and vaults another program saved wait for their reload, where no vault can answer; a lookup to route a request waits for none.</param>
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
     internal async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
@@ -140,7 +140,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
         IEntryNameSource Waiting(VaultRoute route) => route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
 
-        // One vault waits on its locked app's unlock screen as any request does.
+        // One vault waits on its locked app's unlock screen, or for its reload, as any request does.
         if (waits && routes.Count == 1)
         {
             return [await OneAsync(routes[0], Waiting(routes[0]), ask).ConfigureAwait(false)];
@@ -153,8 +153,8 @@ internal sealed class BridgeVaults : IAsyncDisposable
             return answers;
         }
 
-        var locked = answers.Where(answer => answer.Listing.LockedInApp).ToList();
-        if (locked.Count == 0)
+        var waitable = answers.Where(answer => answer.Listing.LockedInApp || answer.Listing.Availability == VaultAvailability.Changed).ToList();
+        if (waitable.Count == 0)
         {
             return answers;
         }
@@ -165,8 +165,8 @@ internal sealed class BridgeVaults : IAsyncDisposable
             return await LockedApp.TellAsync(answers, cancellationToken, InputEnded).ConfigureAwait(false);
         }
 
-        // No vault could answer, so those locked in the app wait on their unlock screens.
-        var again = await Task.WhenAll(locked.Select(answer => OneAsync(answer.Route, Waiting(answer.Route), ask))).ConfigureAwait(false);
+        // No vault could answer, so those locked in the app wait on their unlock screens and those another program saved for their reload.
+        var again = await Task.WhenAll(waitable.Select(answer => OneAsync(answer.Route, Waiting(answer.Route), ask))).ConfigureAwait(false);
         return [.. answers.Select(answer => again.FirstOrDefault(waited => waited.Route == answer.Route) ?? answer)];
     }
 

@@ -120,7 +120,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |
 | Client setup: `keypaste setup` for Claude Code and Codex, printed configuration for Cursor and Claude Desktop | `v0.3.0` | |
 | Client setup for Gemini CLI, Devin, VS Code, Cursor and Claude Desktop; the desktop's Connect an AI tool… | 1.0.0 | On Windows, pnpm or yarn installs are refused; the macOS app opened from Finder misses Node version manager installs ([T-40]) |
-| One vault open in one app: a second desktop is refused | 1.0.0 | A KeePassXC save behind the app stops agents until it merges ([T-29]) |
+| One vault open in one app: a second desktop is refused | 1.0.0 | 1.0.2 and earlier refuse agents from a KeePassXC save behind the app until it merges; unreleased, their requests wait up to 45 seconds for it ([T-29], [T-11]) |
 | Audit log: every call in `~/.keypaste/audit.jsonl`, hash-chained, without the released value | `v0.3.0` | 1.0.0 summarizes lookups older than 30 days ([T-5]) |
 
 ## Desktop app

@@ -791,6 +791,88 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Empty(lockedPick!.Logins);
     }
 
+    /// <summary>A fill of a login in the vault another program saved waits for its reload, and fills what the reloaded vault holds.</summary>
+    [Fact]
+    public async Task A_fill_waits_while_its_vault_waits_to_be_reloaded_then_fills_the_reloaded_password()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var filling = link.ReleaseAsync(Release("https://github.com/", github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        Assert.Equal((UnlockWaitKind.Browser, "laptop"), (owner.Line.WaitingForReload[0].Kind, owner.Line.WaitingForReload[0].Requester));
+        Assert.False(filling.IsCompleted);
+        Reload();
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("n3w-s3cret", Assert.Single((await filling.WaitAsync(_wait, Token))!.Logins).Password);
+        Assert.DoesNotContain("denied", _log.Lines().Select(line => line.GetProperty("decision").GetString()));
+    }
+
+    [Fact]
+    public async Task A_fill_nobody_reloads_for_is_refused_unfilled_and_recorded_with_its_page()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var filling = link.ReleaseAsync(Release("https://github.com/", github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        _fixture.Clock.Advance(WaitingToUnlock.Expiry);
+        var reply = await filling.WaitAsync(_wait, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, "another program saved the vault, and nobody reloaded it in keypaste in time"), (reply!.Outcome, reply.Reason));
+        Assert.Empty(reply.Logins);
+        var line = _log.Lines()[^1];
+        Assert.Equal(("denied", "vault-changed", "fill"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("field").GetString()));
+        Assert.Equal("another program saved the vault, and nobody reloaded it in keypaste in time, on https://github.com:443", line.GetProperty("reason").GetString());
+    }
+
+    /// <summary>One vault waiting for its reload holds up only what is asked of it: another vault's fill and a page's list go on.</summary>
+    [Fact]
+    public async Task A_vault_waiting_for_its_reload_holds_up_no_other_vaults_fill_and_no_list_another_answers()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        using var other = new SecondVault(this, "acme");
+        var acme = other.AddLogin("GitHub", "dana@acme", "acme-s3cret", "https://github.com");
+        await using var owner = Owner.Start(this, () => [new PairingVault(_vault, edit => Write(_lifetime, edit)), other.Pairing]);
+        other.Serve(owner);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var picked = await link.ReleaseAsync(Release("https://github.com/login", acme), Token).AsTask().WaitAsync(_wait, Token);
+        var listed = await link.ListAsync(List("https://github.com/login"), Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.Equal("acme-s3cret", Assert.Single(picked!.Logins).Password);
+        Assert.Equal(["acme"], listed!.Names.Select(name => name.Vault));
+
+        Reload();
+        ForeignEdit.InFile(other.Path_, _master, database => SetPassword(database, "acme-n3w"));
+        var filling = link.ReleaseAsync(Release("https://github.com/login", acme), Token).AsTask();
+        await owner.HoldsAsync(1);
+        var own = await CheckedLinkAsync(owner);
+        await using (own)
+        {
+            Assert.Equal("n3w-s3cret", Assert.Single((await own.ReleaseAsync(Release("https://github.com/login", github), Token).AsTask().WaitAsync(_wait, Token))!.Logins).Password);
+        }
+
+        other.Reload();
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        var filled = await filling.WaitAsync(_wait, Token);
+        Assert.Equal((BrowserOutcome.Done, string.Empty), (filled!.Outcome, filled.Reason));
+        Assert.Equal("acme-n3w", Assert.Single(filled.Logins).Password);
+    }
+
+    /// <summary>Changes the GitHub login's password as another KeePass app does.</summary>
+    private static void SetPassword(KeePassLib.PwDatabase database, string password)
+    {
+        var entry = database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "GitHub");
+        entry.Strings.Set(KeePassLib.PwDefs.PasswordField, new KeePassLib.Security.ProtectedString(true, password));
+    }
+
     /// <summary>Adds a login and returns its UUID as the vault's rules keep one, in lower case.</summary>
     private string AddLogin(string group, string title, string username, string password, string url, DateTimeOffset? expires = null)
     {
@@ -809,6 +891,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private void EditElsewhere(Action<KeePassLib.PwDatabase> edit)
     {
         ForeignEdit.InFile(VaultPath, _master, edit);
+        Reload();
+    }
+
+    private void Reload()
+    {
         var reloaded = _vault.Reload();
         _vault.Dispose();
         _vault = reloaded;
@@ -878,6 +965,12 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         internal OwnerPairings Pairings { get; private init; } = null!;
 
+        internal WaitingToUnlock Line => _served.Authority.Line;
+
+        /// <summary>Waits until that many requests wait in the line for a reload.</summary>
+        internal Task HoldsAsync(int count) =>
+            Eventually.HoldsAsync(() => Line.WaitingForReload.Count == count, _wait, () => $"{Line.WaitingForReload.Count} waiting for a reload, not {count}");
+
         internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null)
         {
             var identity = VaultIdentity.Of(test._directory, test.VaultPath);
@@ -897,6 +990,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 () => test._lifetime.IsLive ? test._lifetime : null,
                 test._fixture.Handler,
                 () => test._log.Log,
+                new SessionEnvironments(test._fixture.Gate, lifetime => ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null, test._fixture.Clock),
                 clock: test._fixture.Clock,
                 browsers: browsers);
             browsers.Removed += (_, pairing) => authority.Unbind(pairing);
@@ -927,7 +1021,16 @@ public sealed partial class SessionBrowsersTests : IDisposable
     {
         private readonly SessionBrowsersTests _test;
         private readonly string _path;
-        private readonly Vault _vault;
+        private Vault _vault;
+
+        internal string Path_ => _path;
+
+        internal void Reload()
+        {
+            var reloaded = _vault.Reload();
+            _vault.Dispose();
+            _vault = reloaded;
+        }
 
         internal SecondVault(SessionBrowsersTests test, string name)
         {
@@ -935,12 +1038,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
             _path = Path.Combine(test._directory, name + ".kdbx");
             _vault = ClaimedVault.Create(_path, _master);
             _vault.Save();
-            Pairing = new PairingVault(_vault, edit => OwnersWrite.To(_vault, edit));
         }
 
         internal SessionLifetime Lifetime { get; } = new("session-acme");
 
-        internal PairingVault Pairing { get; }
+        internal PairingVault Pairing => new(_vault, edit => OwnersWrite.To(_vault, edit));
 
         internal string AddLogin(string title, string username, string password, string url)
         {

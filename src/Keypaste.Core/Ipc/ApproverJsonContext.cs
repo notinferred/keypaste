@@ -77,6 +77,7 @@ internal sealed class NamesRequestFrame(NamesRequest request)
     public string Session => request.Session;
     public IReadOnlyList<string> Exposure => request.Exposure;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Waits => request.Waits ? null : false;
 }
 
 internal sealed class NamesReplyFrame(NamesReply reply)
@@ -125,6 +126,7 @@ internal sealed class FindRequestFrame(FindRequest request)
     public int? ItemKind => (int?)request.Kind;
     public string? RelatedTo => request.RelatedTo;
     public string? Project => request.Project;
+    public bool? Waits => request.Waits ? null : false;
 }
 
 internal sealed class FindReplyFrame(FindReply reply)

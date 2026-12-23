@@ -584,6 +584,17 @@ public sealed class SessionBrowsers : IBrowserRequests
     public string? DatabaseHash() =>
         _unlockedFor(_lifetime) is not null && _pairings.File.HomeId() is { } home ? HashOf(home) : null;
 
+    /// <inheritdoc/>
+    /// <remarks>An item's own vault is the one waited for, and a page's list waits only when no open vault can answer it.</remarks>
+    public Vault? Awaited(BrowserAct act, string uuid)
+    {
+        var open = Serving().Select(vault => vault._unlockedFor(vault._lifetime)).OfType<Vault>().ToList();
+
+        return uuid.Length > 0 ? open.Find(vault => vault.EntryNameOf(InvariantUpper.Of(uuid)) is not null)
+            : act == BrowserAct.List ? open.Find(vault => vault.AwaitsReload() == false)
+            : null;
+    }
+
     /// <summary>The database hash keypaste answers for a home of this identity.</summary>
     /// <param name="home">The home's identity, as the pairings file keeps it.</param>
     /// <returns>The hash in lowercase hex.</returns>

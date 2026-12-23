@@ -87,7 +87,7 @@ public sealed class ShellStatusTests
             clock.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.Equal($"Another program saved {name}; agents are refused until you reload.", shell.VaultChanged);
+        Assert.Equal($"Another program saved {name}; agents wait until you reload.", shell.VaultChanged);
 
         session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "env/app", Title = "MINE", Password = "z" });
         Assert.Throws<VaultChangedOnDiskException>(session.Unlocked.Save);
@@ -723,7 +723,7 @@ public sealed class ShellStatusTests
         File.Copy(other, fixture.Path_, overwrite: true);
         await MergedByThePoll(shell, clock);
 
-        Assert.Equal($"Another program saved {name}; agents are refused until you reload.", shell.VaultChanged);
+        Assert.Equal($"Another program saved {name}; agents wait until you reload.", shell.VaultChanged);
         Assert.Equal("keypaste could not merge it: the file now holds another vault.", shell.VaultChangedDetail);
         Assert.Equal("changed on disk", shell.VaultSaveWords);
         Assert.Equal(1, merges);

@@ -349,11 +349,13 @@ internal static class HookCommand
                 context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(target.Shown)} ({request.Stage}), so nothing loaded");
                 return;
 
+            // The prompt never waits, for its turn in the line or for a reload of a vault another program saved.
             case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
+            case EnvOutcome.ChangedOnDisk:
                 // Asked again at a later prompt, said once.
                 if (!turn.State.Noted)
                 {
-                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {Shown(reply.Reason)}"));
+                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {Shown(reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal)}"));
                 }
 
                 turn.State = turn.State with { Noted = true };

@@ -79,7 +79,7 @@
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
   <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
-  <data name="ValueChangedElsewhere" xml:space="preserve"><value>Another program saved {0}; agents are refused until you reload.</value></data>
+  <data name="ValueChangedElsewhere" xml:space="preserve"><value>Another program saved {0}; agents wait until you reload.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
   <data name="NoFavoritesYet" xml:space="preserve"><value>Star an item to keep it here</value></data>

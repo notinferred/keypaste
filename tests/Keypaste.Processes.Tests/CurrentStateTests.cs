@@ -5,8 +5,8 @@ namespace Keypaste.Processes.Tests;
 
 /// <summary>
 /// The owning session answers from the vault as last saved when the save that changed it is another process's: the built keypaste
-/// under another home saves the vault the app holds, the built bridge's next request is refused as vault-changed, and once the app merges
-/// that save with its own edit the same session answers from the merged copy and asks again.
+/// under another home saves the vault the app holds, the built bridge's next requests wait unanswered, and once the app merges
+/// that save with its own edit the same session answers them from the merged copy and asks again.
 /// </summary>
 /// <remarks>Edits, moves, deletes, regroups, access changes, merges and reloads are Desktop.Tests' <c>CurrentStateTests</c>, over a real pipe.</remarks>
 [Trait("Level", "Process")]
@@ -17,7 +17,7 @@ public sealed class CurrentStateTests
     private const string _external = "SENTINEL-CURRENT-V3-3b9d";
 
     [Fact]
-    public void Another_programs_save_is_refused_until_the_app_merges_it_and_the_same_session_then_answers_from_the_merge()
+    public void Another_programs_save_holds_requests_until_the_app_merges_it_and_the_same_session_then_answers_from_the_merge()
     {
         using var workspace = new Workspace();
         workspace.Add(_entry, _first);
@@ -37,11 +37,13 @@ public sealed class CurrentStateTests
             Assert.Equal(0, set.WaitForExit());
         }
 
-        var refused = bridge.Call("request_credential", Request());
-        Assert.True(McpBridge.IsError(refused));
-        var line = Workspace.Lines(workspace.OwnerLog)[^1];
-        Assert.Equal(("denied", "vault-changed", app.Session), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
-        Assert.True(McpBridge.IsError(bridge.Call("list_entry_names")));
+        var recorded = Workspace.Lines(workspace.OwnerLog).Count;
+        var asked = app.Driver.Output.Count(l => l.StartsWith("approved", StringComparison.Ordinal));
+        var waiting = bridge.Send("request_credential", Request());
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+        Assert.Null(bridge.Answered(waiting));
+        Assert.Equal(recorded, Workspace.Lines(workspace.OwnerLog).Count);
+        Assert.Equal(asked, app.Driver.Output.Count(l => l.StartsWith("approved", StringComparison.Ordinal)));
 
         app.Act("edit personal/KEEP");
         app.WaitFor("^saved personal/KEEP");
@@ -49,8 +51,7 @@ public sealed class CurrentStateTests
         var merges = Workspace.Lines(workspace.OwnerLog).Where(l => l.GetProperty("tool").GetString() == "vault_merge").ToList();
         Assert.Equal(("merged", app.Session), (Assert.Single(merges).GetProperty("method").GetString(), merges[0].GetProperty("session").GetString()));
 
-        var asked = app.Driver.Output.Count(l => l.StartsWith("approved", StringComparison.Ordinal));
-        var released = bridge.Call("request_credential", Request());
+        var released = bridge.Reply(waiting);
         Assert.Contains(_external, released.ToString(), StringComparison.Ordinal);
         Assert.Equal(app.Session, Workspace.Lines(workspace.OwnerLog)[^1].GetProperty("session").GetString());
         app.Driver.WaitForOutput("^approved", asked + 1);

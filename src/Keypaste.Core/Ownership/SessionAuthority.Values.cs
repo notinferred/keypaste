@@ -55,19 +55,30 @@ public sealed partial class SessionAuthority
             return Answer(Refused(AuditMethod.NoSession, _noValues) with { Session = lifetime.Id });
         }
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
-
         // A suggestion's line also names the item released by its ID; the request_credential line beside it names the field.
         bool Record(ValueReply reply, string? origin, string? item) => _recorder.Recorded(NamingItem(LineOf(reply, origin), item));
 
-        var decided = await Decided(
-            token => DecideValueAsync(request, connectionId, lifetime, values, environments, Record, waiting, token),
+        async ValueTask<ValueReply> Judge()
+        {
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
+
+            return await Decided(
+                token => DecideValueAsync(request, connectionId, lifetime, values, environments, Record, waiting, token),
+                lifetime,
+                Refused,
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
+        }
+
+        var decided = await JudgedAsync(
+            Requester.Agent(request.ClientLabel, request.ClientName),
             lifetime,
             Refused,
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
+            reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+            Judge,
+            cancellationToken).ConfigureAwait(false);
 
         // A held value's release went through the request for its field, which recorded it and carries the value.
         return decided.Outcome == ValueOutcome.Released ? decided with { Session = request.Session } : Answer(decided with { Session = lifetime.Id });
@@ -145,20 +156,23 @@ public sealed partial class SessionAuthority
         if (survey is { Holding: ValueHolding.Held, Holder: { } holder })
         {
             // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
-            var released = await RequestAsync(
-                new CredentialRequest
-                {
-                    Entry = TerminalEditPath(holder),
-                    Field = survey.HolderField,
-                    Reason = request.Reason,
-                    Exposure = request.Exposure,
-                    ClientName = request.ClientName,
-                    ClientVersion = request.ClientVersion,
-                    ClientLabel = request.ClientLabel,
-                    Vault = request.Vault,
-                    Session = request.Session,
-                },
+            var held = new CredentialRequest
+            {
+                Entry = TerminalEditPath(holder),
+                Field = survey.HolderField,
+                Reason = request.Reason,
+                Exposure = request.Exposure,
+                ClientName = request.ClientName,
+                ClientVersion = request.ClientVersion,
+                ClientLabel = request.ClientLabel,
+                Vault = request.Vault,
+                Session = request.Session,
+            };
+            var released = await RequestThroughAsync(
+                held,
                 connectionId,
+                token => _inner.RequestAsync(held, connectionId, token),
+                waits: false,
                 cancellationToken).ConfigureAwait(false);
 
             return new ValueReply(released.Decision, released.Method, released.Reason)
@@ -221,6 +235,7 @@ public sealed partial class SessionAuthority
                 asked,
                 connectionId,
                 token => ValueTask.FromResult(_inner.ReleaseChosen(asked, chosen.Item, forAgent: true, token)),
+                waits: false,
                 cancellationToken).ConfigureAwait(false);
             var used = released.Decision == AuditDecision.Granted
                 ? new ValueReply(AuditDecision.Granted, released.Method, "a person chose a value the vault holds under another name, released as its request_credential line says") { Outcome = ValueOutcome.Released, Value = released.Value, Where = released.Entry }

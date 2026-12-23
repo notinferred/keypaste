@@ -429,6 +429,25 @@ public sealed class Vault : IDisposable
         return _pending ? SavedRead.Unsaved : SavedRead.Current;
     }
 
+    /// <summary>Whether another program's save to the file waits to be taken in here, whatever change of this vault's waits too.</summary>
+    /// <returns>Null while a save here is writing or the file cannot be read, when it cannot be told.</returns>
+    /// <remarks>Reads the whole file only when <see cref="QuickSaveState"/> would, so a wait may poll it.</remarks>
+    internal bool? AwaitsReload()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return Compare(unlessUnchanged: true) switch
+            {
+                SavedRead.ChangedOnDisk => true,
+                SavedRead.Current => false,
+                SavedRead.Unsaved when !_writing && _stamp is not null => false,
+                _ => null,
+            };
+        }
+    }
+
     /// <summary>The size and last-write time of the file <see cref="Path"/> names, through a link; null when they cannot be read.</summary>
     private (long Length, DateTime WrittenAt)? FileFacts()
     {
